@@ -75,3 +75,8 @@ fn a_configured_delimiter_is_a_hint_and_other_values_stay_reported() {
     assert_reports_marked("UnquotedRegexValue", "Delimiters.java", "// reported");
     assert_reports_marked("ConfiguredRegexDelimiter", "Delimiters.java", "// hint");
 }
+
+#[test]
+fn a_filtered_or_mapped_presence_check_guards_the_optional() {
+    assert_reports_marked("OptionalGet", "Guards.java", "// reported");
+}

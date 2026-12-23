@@ -21,7 +21,13 @@
           else string-join($receiver/descendant-or-self::*/concat(local-name(), ':', @Name, @MethodName), '/')
         },
         $name := $key(*[1][not(self::ArgumentList)]),
-        $same := function($call) { $key($call/*[1][not(self::ArgumentList)]) = $name },
+        $narrowing := ('filter', 'map', 'flatMap'),
+        $same := function($call) {
+          some $receiver in ($call/*[1],
+              $call/*[1]/self::MethodCall[@MethodName = $narrowing]/*[1],
+              $call/*[1]/self::MethodCall[@MethodName = $narrowing]/*[1]/self::MethodCall[@MethodName = $narrowing]/*[1])
+          satisfies $key($receiver[not(self::ArgumentList)]) = $name
+        },
         $only := function($atom, $root, $op) {
           $atom is $root or ($root/self::InfixExpression[@Operator = $op]
             and not($atom/ancestor::*[ancestor::*[. is $root]][not(self::InfixExpression[@Operator = $op])]))
