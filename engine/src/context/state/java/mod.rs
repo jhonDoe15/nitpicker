@@ -5,7 +5,7 @@ mod statements;
 mod values;
 
 use super::facts::{Field, Open, OwnerKind, Value};
-use super::steps::{Body, Declared, Step};
+use super::steps::{Body, Declared, Step, writes};
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::collections::{HashMap, HashSet};
@@ -212,19 +212,6 @@ fn outside(lower: &mut Lower, owner: Node, out: &mut Vec<Body>) {
         lower.deferred.extend(lambdas.into_iter().filter(|body| writes(&body.steps)));
         out.extend(body.map(|body| Body { deferred: true, ..body }));
     }
-}
-
-fn writes(steps: &[Step]) -> bool {
-    steps.iter().any(|step| match step {
-        Step::Write { .. } => true,
-        Step::Branch(then, otherwise) => writes(then) || writes(otherwise),
-        Step::Choice(arms) => arms.iter().any(|arm| writes(arm)),
-        Step::Loop(body) => writes(body),
-        Step::Try { body, handlers, last } => {
-            writes(body) || writes(last) || handlers.iter().any(|handler| writes(handler))
-        }
-        _ => false,
-    })
 }
 
 fn declared(file: &SourceFile, declaration: Node, kind: OwnerKind) -> Declared {

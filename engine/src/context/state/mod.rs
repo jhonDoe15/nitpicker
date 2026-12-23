@@ -1,6 +1,7 @@
 pub mod facts;
 mod java;
 mod paths;
+mod rust;
 mod steps;
 mod typescript;
 
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 const PASS: &str = "state";
-const LANGUAGES: &[&str] = &["java", "typescript"];
+const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
 
 pub struct JavaProbe;
 
@@ -52,20 +53,33 @@ struct FileState {
 }
 
 fn read_java(project: &Path, relative: &str) -> Result<FileState, Value> {
+    read_tree(project, relative, &crate::java::Java, java::of)
+}
+
+fn read_rust(project: &Path, relative: &str) -> Result<FileState, Value> {
+    read_tree(project, relative, &crate::rust::Rust, rust::of)
+}
+
+fn read_tree(
+    project: &Path,
+    relative: &str,
+    language: &dyn Language,
+    lower: fn(&SourceFile) -> Vec<steps::Declared>,
+) -> Result<FileState, Value> {
     let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
     if !crate::context::command::inside(relative) {
         return lost("outside the project");
     }
-    let Some(file) = engine::runner::parse(&project.join(relative), &crate::java::Java) else {
+    let Some(file) = engine::runner::parse(&project.join(relative), language) else {
         return lost("cannot read");
     };
-    if crate::java::Java.broken(&file) {
+    if language.broken(&file) {
         return lost("syntax error");
     }
     if !engine::guard::within_limit(&file.tree) {
         return lost(engine::guard::TOO_DEEP);
     }
-    let owners = engine::guard::file(PASS, relative, || java::of(&file).into_iter().map(paths::owner).collect());
+    let owners = engine::guard::file(PASS, relative, || lower(&file).into_iter().map(paths::owner).collect());
     match owners {
         Ok(owners) => Ok(FileState { file: relative.to_string(), owners }),
         Err(reason) => lost(&reason),
@@ -119,7 +133,11 @@ pub fn run(args: &[String]) {
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> =
         listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
-    let reader = if language == "java" { read_java } else { read_typescript };
+    let reader = match language.as_str() {
+        "java" => read_java,
+        "rust" => read_rust,
+        _ => read_typescript,
+    };
     let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| reader(&project, name)).collect();
     let (mut states, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {

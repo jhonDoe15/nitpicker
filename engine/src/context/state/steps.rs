@@ -36,3 +36,16 @@ pub struct Declared {
     pub fields: Vec<Field>,
     pub bodies: Vec<Body>,
 }
+
+pub fn writes(steps: &[Step]) -> bool {
+    steps.iter().any(|step| match step {
+        Step::Write { .. } => true,
+        Step::Branch(then, otherwise) => writes(then) || writes(otherwise),
+        Step::Choice(arms) => arms.iter().any(|arm| writes(arm)),
+        Step::Loop(body) => writes(body),
+        Step::Try { body, handlers, last } => {
+            writes(body) || writes(last) || handlers.iter().any(|handler| writes(handler))
+        }
+        _ => false,
+    })
+}
