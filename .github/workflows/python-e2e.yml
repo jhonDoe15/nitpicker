@@ -140,10 +140,7 @@ jobs:
             printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
             echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
           fi
-      - run: >-
-          node scripts/test-coverage/child-coverage.mts reports/e2e-coverage
-          npm run test:python -- --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/python-e2e/shard-${{ matrix.shard }}.json
-          --coverage --coverage.reporter=json --coverage.reportsDirectory=reports/e2e-coverage/coverage --coverage.reportOnFailure
+      - run: npm run test:python -- --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/python-e2e/shard-${{ matrix.shard }}.json
         if: env.SHARD_RUNS == 'true'
       - uses: actions/cache/save@v5.1.0
         if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true') }}
@@ -152,13 +149,6 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
           key: python-gradle-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-      - uses: actions/upload-artifact@v7.0.2
-        if: always() && env.SHARD_RUNS == 'true'
-        with:
-          name: e2e-coverage-python-${{ matrix.shard }}
-          path: reports/e2e-coverage/e2e-coverage.json
-          overwrite: true
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         if: always() && env.SHARD_RUNS == 'true'
         with:

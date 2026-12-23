@@ -184,10 +184,7 @@ jobs:
             echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
           fi
       - name: Kotlin end-to-end suite
-        run: >-
-          node scripts/test-coverage/child-coverage.mts reports/e2e-coverage
-          npm run test:kotlin -- --no-file-parallelism --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/kotlin-e2e/shard-${{ matrix.shard }}.json
-          --coverage --coverage.reporter=json --coverage.reportsDirectory=reports/e2e-coverage/coverage --coverage.reportOnFailure
+        run: npm run test:kotlin -- --no-file-parallelism --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/kotlin-e2e/shard-${{ matrix.shard }}.json
         if: env.SHARD_RUNS == 'true'
       - uses: actions/cache/save@v5.1.0
         if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true') }}
@@ -201,13 +198,6 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
           key: kotlin-gradle-v2-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-      - uses: actions/upload-artifact@v7.0.2
-        if: always() && env.SHARD_RUNS == 'true'
-        with:
-          name: e2e-coverage-kotlin-${{ matrix.shard }}
-          path: reports/e2e-coverage/e2e-coverage.json
-          overwrite: true
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         if: always() && env.SHARD_RUNS == 'true'
         with:
