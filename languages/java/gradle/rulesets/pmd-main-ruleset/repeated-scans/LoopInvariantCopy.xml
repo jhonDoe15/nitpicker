@@ -35,6 +35,21 @@ let $iterations := ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'fla
             [@MethodName = ('map', 'mapToObj')][*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
           or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]])
     },
+    $leaving := function($copy, $pass) {
+      let $loops := $pass/ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement],
+          $callbacks := $pass/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = $iterations]]
+      return exists($pass/self::*[not(self::LambdaExpression)])
+      and empty($copy/ancestor::TryStatement[CatchClause][ancestor::* intersect $pass])
+      and empty($callbacks)
+      and (exists($copy/ancestor::ReturnStatement[ancestor::* intersect $pass]
+             [empty(ancestor::LambdaExpression[ancestor::* intersect $pass])])
+        or (empty($loops) and exists($copy/ancestor::Block[ancestor-or-self::* intersect $pass]
+             [empty(ancestor-or-self::LambdaExpression[ancestor::* intersect $pass])]
+             [empty(.//ContinueStatement)]
+             [*[last()][self::ReturnStatement or self::BreakStatement[not(@Label != '')][
+                ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement
+                  or self::SwitchStatement][1] is $pass]]])))
+    },
     $small := function($pass) {
       exists($pass/self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])
         or exists($pass/self::ForStatement/*[2][self::InfixExpression]/*[2][self::NumericLiteral])
@@ -49,7 +64,7 @@ return
        $scope := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
        $declared := ($scope//VariableDeclarator[VariableId/@Name = $name]
          | ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $name])[1]
-   return exists($from) and exists($pass) and not($small($pass))
+   return exists($from) and exists($pass) and not($small($pass)) and not($leaving($copy, $pass))
      and empty($pass//VariableId[@Name = $name])
      and empty($pass//AssignmentExpression[*[1]/descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $name]])
      and empty($pass//MethodCall[@MethodName = $changes][*[1][self::VariableAccess or self::FieldAccess][@Name = $name]])

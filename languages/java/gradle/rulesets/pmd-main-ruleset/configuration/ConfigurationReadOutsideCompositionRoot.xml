@@ -22,8 +22,16 @@ return
      or @MethodName = 'getLong' and *[1][pmd-java:typeIs('java.lang.Long')]
      or @MethodName = 'getBoolean' and *[1][pmd-java:typeIs('java.lang.Boolean')]]
 )
-[not(ArgumentList/*[1][self::StringLiteral]
-  [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
+[not((let $key := ArgumentList/*[1]
+      return ($key[self::StringLiteral],
+              $key[self::VariableAccess]
+                [empty(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                   or self::LambdaExpression]//VariableId[@Name = $key/@Name][not(ancestor::FieldDeclaration)])]
+                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody or self::InterfaceBody]
+                  [FieldDeclaration/VariableDeclarator/VariableId/@Name = $key/@Name][1]
+                /FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
+                  [VariableId/@Name = $key/@Name]/StringLiteral))
+     [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
 [empty($mainMethods)]
 [not(ancestor::*/ModifierList/Annotation[
   pmd-java:typeIs('org.springframework.context.annotation.Configuration')

@@ -418,6 +418,22 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     <exclude name="UnusedAssignment"/>
     <exclude name="UseTryWithResources"/>
     <exclude name="LooseCoupling"/>
+    <exclude name="ConstantsInInterface"/>
+    <exclude name="JUnit5TestShouldBePackagePrivate"/>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/ConstantsInInterface">
+    <properties>
+      <!-- A Testcontainers declaration interface holds containers the test framework manages, not constants. -->
+      <property name="violationSuppressXPath"
+                value=".[ModifierList/Annotation[@SimpleName = ('Container', 'ServiceConnection')]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/JUnit5TestShouldBePackagePrivate">
+    <properties>
+      <!-- Java forbids an override to be less visible than the method it overrides. -->
+      <property name="violationSuppressXPath"
+                value=".[self::MethodDeclaration][ModifierList/Annotation[@SimpleName = 'Override']]"/>
+    </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
     <properties>
@@ -671,6 +687,18 @@ return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
     <exclude name="InsufficientStringBufferDeclaration"/>
     <exclude name="UseStringBufferForStringAppends"/>
     <exclude name="RedundantFieldInitializer"/>
+    <exclude name="OptimizableToArrayCall"/>
+  </rule>
+  <rule ref="category/java/performance.xml/OptimizableToArrayCall">
+    <properties>
+      <!-- A test of toArray(T[]) passes a sized array on purpose. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[ancestor::MethodDeclaration[contains(lower-case(@Name), 'toarray')]
+  [ModifierList/Annotation[@SimpleName = ('Test', 'ParameterizedTest')]]]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/performance.xml/RedundantFieldInitializer">
     <properties>

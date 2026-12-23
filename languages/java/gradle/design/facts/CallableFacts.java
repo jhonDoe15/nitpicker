@@ -52,6 +52,7 @@ public final class CallableFacts {
     map.put("owner", method.owner.id);
     map.put("exported", surface.exported(method));
     map.put("entry", surface.entry(method) ? Boolean.TRUE : null);
+    map.put("refuses", Refusals.refuses(method) ? Boolean.TRUE : null);
     return map;
   }
 

@@ -55,7 +55,7 @@ export async function kotlinScanRegistrySource(repositoryRoot) {
   const options = (await prettier.resolveConfig(target)) ?? {};
   const imports = files.map(
     (file) =>
-      `import { kotlinSourceRules as ${identifier(file)} } from '${path.posix.relative(REGISTRY_FOLDER, file).replace(/^(?!\.)/u, './')}';`,
+      `import { kotlinSourceRules as ${identifier(file)} } from ${JSON.stringify(path.posix.relative(REGISTRY_FOLDER, file).replace(/^(?!\.)/u, './'))};`,
   );
   const entries = files.map((file) => `  ${identifier(file)},`);
   const text = `${imports.join('\n')}\n\nexport const directoryRules = [\n${entries.join('\n')}\n];\n`;
