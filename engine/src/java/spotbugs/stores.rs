@@ -49,6 +49,9 @@ fn array_view(context: &Context, value: Node) -> bool {
     found
 }
 
+/// Views SpotBugs does not know to be read-only (#4227).
+const UNMODIFIABLE: &[&str] = &["unmodifiableCollection", "unmodifiableSequencedCollection", "unmodifiableSequencedMap", "unmodifiableSequencedSet"];
+
 /// The class and name of a call when it makes a value nobody can change.
 fn producer<'s>(context: &'s Context, call: Node) -> Option<(String, &'s str)> {
     if call.kind() != "method_invocation" {
@@ -68,7 +71,8 @@ fn producer<'s>(context: &'s Context, call: Node) -> Option<(String, &'s str)> {
         "List" | "Set" | "Map" => matches!(name, "of" | "copyOf"),
         _ => false,
     };
-    known.then_some((owner, name))
+    let more = super::hardened() && owner == "Collections" && UNMODIFIABLE.contains(&name);
+    (known || more).then_some((owner, name))
 }
 
 /// The collection a call wraps or copies: `unmodifiableList(x)`, `List.copyOf(x)`.

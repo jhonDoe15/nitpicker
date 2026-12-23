@@ -76,6 +76,7 @@ fn run(command: &str, rest: &[String]) {
         "session" => engine::session::run(rest, &java::module::unit::UNITS),
         "java-requests" => cli::java::requests::run(rest),
         "java-design-facts" => java::design_facts::run(rest),
+        "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),

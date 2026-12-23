@@ -1,6 +1,6 @@
 use super::{Lower, ordered};
 use crate::context::state::facts::{Field, Open, OwnerKind, Value};
-use crate::context::state::steps::{Body, Declared, Step};
+use crate::context::state::facts::{Body, Declared, Step};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 

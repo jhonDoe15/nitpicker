@@ -131,6 +131,9 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
+    internal("call-sites", "what every caller does around each call, and which library members are called", "\
+nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
+  [--entries <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\

@@ -1,6 +1,6 @@
 use super::{Lower, children};
 use crate::context::state::facts::{Check, Value};
-use crate::context::state::steps::Step;
+use crate::context::state::facts::Step;
 use std::collections::HashMap;
 use tree_sitter::Node;
 

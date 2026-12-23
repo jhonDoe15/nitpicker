@@ -1,5 +1,5 @@
 use super::{Lower, ordered};
-use crate::context::state::steps::{Body, Step};
+use crate::context::state::facts::{Body, Step};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 

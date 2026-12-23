@@ -1,5 +1,5 @@
 use super::facts::{Check, Group, Leave, Method, Open, Origin, Owner, Read, Value, Write};
-use super::steps::{Body, Declared, Step};
+use super::facts::{Body, Declared, Step};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MOST_PATHS: usize = 256;

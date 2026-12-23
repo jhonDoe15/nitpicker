@@ -1,6 +1,6 @@
 use super::{Lower, Types, base, children};
 use crate::context::state::facts::{Field, Open, OwnerKind};
-use crate::context::state::steps::{Body, Declared};
+use crate::context::state::facts::{Body, Declared};
 use crate::engine::source::{SourceFile, parent, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -118,7 +118,7 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
         let body = lower.callable(function);
         let outside = !lower.implementing();
         let prefix = implemented.filter(|_| outside);
-        let kept = body.filter(|body| !outside || super::super::steps::writes(&body.steps));
+        let kept = body.filter(|body| !outside || super::super::facts::writes(&body.steps));
         bodies.extend(kept.map(|body| match prefix {
             Some(prefix) => Body { name: format!("{prefix}.{}", body.name), ..body },
             None => body,
@@ -165,7 +165,7 @@ impl Lower<'_> {
         self.unstable = super::values::unstable(self.file, block);
         let mut steps = Vec::new();
         self.tail(block, &mut steps);
-        let construction = self.implementing() && !receiver && super::super::steps::writes(&steps);
+        let construction = self.implementing() && !receiver && super::super::facts::writes(&steps);
         Some(Body { name, line, construction, parameters, steps, ..Body::default() })
     }
 }

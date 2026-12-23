@@ -3,6 +3,7 @@
 //! returns or dereferences, HSM_HIDING_METHOD from its
 //! declaration and the class's supertypes, and NN_NAKED_NOTIFY from the instructions javac writes for it.
 mod booleans;
+mod documented;
 mod equals;
 mod hiding;
 mod marked_params;

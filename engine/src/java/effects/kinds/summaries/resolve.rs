@@ -1,6 +1,8 @@
 //! What a call resolves to while the rounds run: the live summary of a method with a body, the summary another
 //! module worked out, or what all implementations of an abstract method share.
 use super::{Sum, Summaries};
+use crate::java::effects::kinds::imports::Which;
+use crate::java::effects::starts;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::kinds::targets::{Body, Target};
 use std::cell::RefCell;
@@ -38,6 +40,10 @@ impl Summaries {
         match &*self.targets.get(program, key, owner, name, desc) {
             Target::Missing => Known::Fixed(Rc::default()),
             Target::Body(body) => sum_of(body),
+            Target::Implementations(bodies) if self.which == Which::Starts => {
+                let sum = |body: &Option<Body>| body.as_ref().map(|body| sum_of(body).sum()).unwrap_or_default();
+                Known::Fixed(Rc::new(starts::common(bodies.iter().map(sum).collect())))
+            }
             Target::Implementations(bodies) => {
                 let mut common: Option<Sum> = None;
                 for body in bodies {

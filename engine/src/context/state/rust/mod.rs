@@ -5,7 +5,7 @@ mod statements;
 mod values;
 
 use super::facts::Open;
-use super::steps::{Body, Declared};
+use super::facts::{Body, Declared};
 use crate::engine::source::{SourceFile, named_children, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;

@@ -1,20 +1,6 @@
+import { versionDifference } from '../../../shared/support/versions.mts';
+
 const MINIMUM_RANGE = /^>=\s*(?<version>\d+(?:\.\d+){0,2})$/u;
-
-function numbers(version: string): number[] {
-  return version
-    .replace(/^v/u, '')
-    .split('.')
-    .map((part: string) => Number.parseInt(part, 10));
-}
-
-export function versionDifference(nodeVersion: string, minimum: string): number {
-  const actual = numbers(nodeVersion);
-  return (
-    numbers(minimum)
-      .map((part, index) => (actual[index] ?? 0) - part)
-      .find((delta) => delta !== 0) ?? 0
-  );
-}
 
 export function minimumNodeVersion(range: string): string | undefined {
   return MINIMUM_RANGE.exec(range.trim())?.groups?.['version'];

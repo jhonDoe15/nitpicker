@@ -2,7 +2,6 @@ pub mod facts;
 mod java;
 mod paths;
 mod rust;
-mod steps;
 mod typescript;
 
 use crate::engine::report::{self, Reason};
@@ -64,7 +63,7 @@ fn read_tree(
     project: &Path,
     relative: &str,
     language: &dyn Language,
-    lower: fn(&SourceFile) -> Vec<steps::Declared>,
+    lower: fn(&SourceFile) -> Vec<facts::Declared>,
 ) -> Result<FileState, Value> {
     let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
     if !crate::context::command::inside(relative) {

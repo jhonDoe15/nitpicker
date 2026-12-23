@@ -1,6 +1,6 @@
 use super::{Lower, ordered};
 use crate::context::state::facts::Value;
-use crate::context::state::steps::Step;
+use crate::context::state::facts::Step;
 use crate::typescript::rules::support::view::Node;
 
 const MUTATING: &[&str] = &[

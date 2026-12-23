@@ -5,7 +5,7 @@ mod statements;
 mod values;
 
 use super::facts::{Field, Open, OwnerKind, Value};
-use super::steps::{Body, Declared, Step, writes};
+use super::facts::{Body, Declared, Step, writes};
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::collections::{HashMap, HashSet};

@@ -4,7 +4,7 @@ mod owners;
 mod statements;
 mod values;
 
-use super::steps::{Body, Declared};
+use super::facts::{Body, Declared};
 use crate::typescript::ParsedFile;
 use crate::typescript::lines::LineTable;
 use crate::typescript::rules::support::view::{Node, View};
