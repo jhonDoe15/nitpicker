@@ -16,7 +16,8 @@
 //! - `getChannel()` on a stream hands it over to the channel, as a `close()` would;
 //! - a stream, or a database resource, that is returned, stored into a field or array, handed to any call or to `new`
 //!   of a class that is no stream, or used as a try-with-resources variable, is not leaked; a lambda that uses it takes
-//!   nothing; a `close()` on it (through any alias or cast) closes it, also in `finally`, also under `if (s != null)`
+//!   nothing; outside `--spotbugs-exact` a stream handed to `super(...)` or `this(...)` is the constructor's (#4280);
+//!   a `close()` on it (through any alias or cast) closes it, also in `finally`, also under `if (s != null)`
 //!   (SpotBugs knows a stream the method opened is not null, so the other side of such a test is not followed);
 //! - one finding per method and kind of the outermost stream (`InputStream`, `OutputStream`, `Reader`, `Writer`,
 //!   `ZipFile`, and apart from those what `Files.newBufferedReader`, `newBufferedWriter`, `newDirectoryStream` and
@@ -265,6 +266,7 @@ impl Resource for Streams {
                 }
                 events
             }
+            "explicit_constructor_invocation" if super::super::hardened() => arguments(step).into_iter().flat_map(|arg| self.handed(context, keys, arg)).collect(),
             "assignment_expression" => {
                 let left = step.child_by_field_name("left").map(unwrap);
                 let stored = left.is_some_and(|left| match left.kind() {

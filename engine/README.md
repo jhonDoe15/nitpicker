@@ -1697,7 +1697,8 @@ Known upstream bug: SpotBugs 4.9.8 throws on a `REGEX` value Java cannot compile
 
 The maintainers decided in #3900 to harden patterns against false positives even where the result then differs from
 SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
-SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
+SpotBugs reports; `tests/spotbugs_false_positives.rs` and `tests/spotbugs_resource_false_positives.rs` hold a
+fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
@@ -1719,6 +1720,8 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   an exponential pattern behind 64 characters still runs for seconds. A line keeps its most urgent call. The message
   says the time grows at least polynomially with the input length and asks for a cap.
   `tests/redos_false_positives.rs` holds the cases.
+- `OS_OPEN_STREAM` (#4280): a stream handed to `super(...)` or `this(...)` belongs to that constructor. One that
+  neither keeps nor closes it is missed; PMD's `UnclosedInlineResource` draws the same line (#4083).
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.

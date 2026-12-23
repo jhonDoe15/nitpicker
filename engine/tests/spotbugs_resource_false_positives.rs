@@ -69,3 +69,21 @@ class T {
 fn a_connection_closed_in_finally_or_returned_is_not_left_open() {
     assert_eq!(lines("ODR_OPEN_DATABASE_RESOURCE", DATABASE, &[]), [22]);
 }
+
+const STREAMS: &str = "package e;
+import java.io.*;
+class Base { final InputStream in; Base(InputStream in) { this.in = in; } }
+class T extends Base {
+  T(File file) throws IOException { super(new BufferedInputStream(new FileInputStream(file))); }
+  T(String name) throws IOException { this(new File(name)); InputStream left = new FileInputStream(name); left.read(); }
+  T(int fd) throws IOException { this(new FileInputStream(\"a\")); }
+  T(InputStream in) { super(in); }
+  void read(File file) throws IOException { InputStream in = new FileInputStream(file); in.read(); }
+}
+";
+
+#[test]
+fn a_stream_handed_to_the_superclass_constructor_is_not_left_open() {
+    assert_eq!(lines("OS_OPEN_STREAM", STREAMS, &[]), [6, 9]);
+    assert_eq!(lines("OS_OPEN_STREAM", STREAMS, &["--spotbugs-exact"]), [5, 6, 7, 9]);
+}
