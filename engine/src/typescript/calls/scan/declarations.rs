@@ -33,6 +33,9 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .iter()
         .map(|item| Parameter {
             tested: tested(site, &item.pattern),
+            bag: item.type_annotation.as_ref().is_some_and(|written| {
+                matches!(written.type_annotation, TSType::TSTypeReference(_) | TSType::TSTypeLiteral(_))
+            }) || matches!(item.initializer.as_deref(), Some(Expression::ObjectExpression(_))),
             name: text(item.pattern.span()),
             optional: item.optional || item.initializer.is_some(),
             rest: false,
@@ -40,7 +43,7 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .collect();
     if let Some(rest) = &params.rest {
         let name = text(rest.rest.argument.span());
-        listed.push(Parameter { name, optional: true, rest: true, tested: false });
+        listed.push(Parameter { name, optional: true, rest: true, tested: false, bag: false });
     }
     listed
 }
@@ -135,6 +138,18 @@ fn refuse(function: &mut Function, reason: &str) {
     function.incomplete.get_or_insert_with(|| reason.to_string());
 }
 
+/// Whether a body reads `arguments`, so that the place of each parameter matters.
+fn reads_arguments(site: &Site, node: NodeId) -> bool {
+    let span = site.kind(node).span();
+    let unresolved = site.semantic.scoping().root_unresolved_references();
+    unresolved.iter().filter(|(name, _)| name.as_str() == "arguments").any(|(_, references)| {
+        references.iter().any(|reference| {
+            let used = site.semantic.scoping().get_reference(*reference).node_id();
+            span.contains_inclusive(site.kind(used).span())
+        })
+    })
+}
+
 pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Function {
     let promised = |written: &ReturnType| written.text.starts_with("Promise");
     let return_type = return_type(site, found.annotation);
@@ -142,7 +157,7 @@ pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Funct
     let built = found.body.and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
     let mut function = Function {
         result: built,
-        shaped: found.shaped,
+        shaped: found.shaped || reads_arguments(site, found.node),
         file: site.relative.to_string(),
         line: site.line(site.kind(found.node).span()),
         name: found.name,

@@ -10,7 +10,34 @@ function spread(flag?: boolean) { return flag; }
 function once(flag?: boolean) { return flag; }
 function passedOn(flag?: boolean) { return flag; }
 const typed: (flag?: boolean) => void = (flag?: boolean) => flag;
+function reassigned(first: boolean) { if (first) { first = false; } return first; }
+function compared(role: string, roles: string[]) { return roles.filter((one) => one === role); }
+function carried(text: string, on: number) { return on && text; }
+function negated(flag: boolean) { return !flag; }
+function defaulted(on = true) { if (on) return 1; return 0; }
+function indexed(flag: boolean, text: string) { if (flag) return arguments[1]; return text; }
+function unpacked({ retries = 1 }: { retries?: number } = {}) { return retries; }
+export function shared(options?: { deep: boolean }) { return options; }
+function tested(flag: boolean) { return flag ? 1 : 2; }
 export function main(rest: [boolean], items: string[]) {
+  reassigned(true);
+  reassigned(true);
+  compared('a', items);
+  compared('a', items);
+  carried('a', 1);
+  carried('a', 1);
+  negated(true);
+  negated(true);
+  defaulted(undefined);
+  defaulted(undefined);
+  indexed(true, 'a');
+  indexed(true, 'b');
+  unpacked();
+  unpacked();
+  shared();
+  shared();
+  tested(true);
+  tested(false);
   folded(true, items);
   folded(true, items);
   padded(items);
@@ -58,7 +85,8 @@ fn lists_the_parameters_no_caller_chooses() {
         found,
         vec![
             ("folded".to_string(), "true".to_string()),
-            ("padded".to_string(), String::new())
+            ("padded".to_string(), String::new()),
+            ("carried".to_string(), "1".to_string()),
         ]
     );
 }

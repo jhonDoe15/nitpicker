@@ -747,9 +747,9 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
 - `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
   `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
+  tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
   `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+  another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 

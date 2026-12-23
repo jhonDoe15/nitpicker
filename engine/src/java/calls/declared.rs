@@ -91,6 +91,7 @@ fn one(
             let rest = part.kind() == "spread_parameter";
             Parameter {
                 tested: false,
+                bag: false,
                 name: written.map_or_else(String::new, |it| file.text_of(it).to_string()),
                 optional: false,
                 rest,

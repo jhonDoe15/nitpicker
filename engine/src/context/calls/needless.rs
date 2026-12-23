@@ -16,8 +16,19 @@ pub struct Needless {
     pub exported: bool,
 }
 
+/// Whether a constant reads the same value everywhere. A dotted name may be a different enum in each file, and
+/// `undefined` picks the parameter's default instead of being the value.
+fn written_out(value: &str) -> bool {
+    matches!(value, "true" | "false" | "null") || value.starts_with(['\'', '"', '`', '-']) || {
+        value.starts_with(|first: char| first.is_ascii_digit())
+    }
+}
+
 /// What every call gives at `position`: nothing at all, or one constant. A spread may give anything.
 fn given(calls: &[Call], position: usize, parameter: &Parameter) -> Option<Option<String>> {
+    if parameter.name.starts_with(['{', '[']) {
+        return None;
+    }
     let spread = calls
         .iter()
         .any(|call| call.args.iter().take(position + 1).any(|a| *a == Argument::Spread));
@@ -32,13 +43,16 @@ fn given(calls: &[Call], position: usize, parameter: &Parameter) -> Option<Optio
         return None;
     };
     let same = passed.all(|argument| matches!(argument, Some(Argument::Constant { value: other }) if other == value));
-    (parameter.tested && same).then(|| Some(value.clone()))
+    (parameter.tested && same && written_out(value)).then(|| Some(value.clone()))
 }
 
 fn judged(function: &Function) -> impl Iterator<Item = Needless> {
     let parameters = function.params.iter().enumerate();
     parameters.filter_map(|(position, parameter)| {
         let value = given(&function.calls, position, parameter)?;
+        if value.is_none() && parameter.bag && function.exported {
+            return None;
+        }
         Some(Needless {
             file: function.file.clone(),
             line: function.line,

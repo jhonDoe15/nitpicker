@@ -54,6 +54,9 @@ pub struct Parameter {
     /// Whether the body branches on the value.
     #[serde(skip)]
     pub tested: bool,
+    /// Whether it takes an object of options.
+    #[serde(skip)]
+    pub bag: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
