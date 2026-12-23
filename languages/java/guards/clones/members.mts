@@ -22,7 +22,7 @@ type Masks = {
   readonly source: string;
   readonly skeleton: string;
   readonly code: string;
-  readonly newlines: readonly number[];
+  readonly numbers: Int32Array;
 };
 
 type Frame = { readonly owner: number; constants: boolean };
@@ -38,6 +38,7 @@ type Scan = Masks & {
 };
 
 const ANNOTATION = /@(?!interface\b)[\w.]+(?:\s*\()?/g;
+const CONSTANT = 'constant';
 const PUNCTUATION = /[(){};,]/g;
 const TYPE_KEYWORD = /(?<![\w.$])(?:class|interface|enum|record)\s+[\w$]/;
 const ENUM_KEYWORD = /(?<![\w.$])enum\s+[\w$]/;
@@ -78,16 +79,17 @@ function isShortAnnotation(text: string): boolean {
   return text.split('\n').length < LONG_ANNOTATION_LINES;
 }
 
-function lineAt({ newlines }: Masks, offset: number): number {
-  let low = 0;
-  let span = newlines.length;
-  for (const _halving of newlines.length.toString(2)) {
-    const middle = low + Math.floor(span / 2);
-    const isAfter = (newlines[middle] ?? offset) < offset;
-    low = isAfter ? middle + 1 : low;
-    span = isAfter ? span - Math.floor(span / 2) - 1 : Math.floor(span / 2);
+function lineNumbers(source: string): Int32Array {
+  const starts = [0, ...[...source.matchAll(/\n/g)].map((match) => match.index + 1)];
+  const numbers = new Int32Array(source.length + 1);
+  for (const [index, start] of starts.entries()) {
+    numbers.fill(index + 1, start, starts[index + 1]);
   }
-  return low + 1;
+  return numbers;
+}
+
+function lineAt({ numbers }: Masks, offset: number): number {
+  return numbers[offset] ?? 0;
 }
 
 function firstCode(text: string, from: number): number {
@@ -149,7 +151,7 @@ function closeBody(scan: Scan, at: number): void {
 
 function closeType(scan: Scan, at: number): void {
   if (scan.frames.at(-1)?.constants === true) {
-    addMember(scan, 'constant', at - 1);
+    addMember(scan, CONSTANT, at - 1);
   }
   scan.frames.pop();
   scan.from = at + 1;
@@ -158,7 +160,7 @@ function closeType(scan: Scan, at: number): void {
 function endStatement(scan: Scan, at: number): void {
   const frame = scan.frames.at(-1);
   if (frame?.constants === true) {
-    addMember(scan, 'constant', at);
+    addMember(scan, CONSTANT, at);
     frame.constants = false;
   } else if (frame !== undefined) {
     const header = headerBefore(scan, at);
@@ -183,7 +185,7 @@ function readInType(scan: Scan, character: string, at: number): void {
   } else if (character === ';') {
     endStatement(scan, at);
   } else if (scan.frames.at(-1)?.constants === true) {
-    addMember(scan, 'constant', at);
+    addMember(scan, CONSTANT, at);
     scan.from = at + 1;
   }
 }
@@ -205,8 +207,7 @@ export function javaOutline(source: string): JavaOutline {
     withoutComments(source),
     annotations.filter(([from, to]) => isShortAnnotation(source.slice(from, to))),
   );
-  const newlines = [...source.matchAll(/\n/g)].map((match) => match.index);
-  const masks = { source, skeleton, code, newlines };
+  const masks = { source, skeleton, code, numbers: lineNumbers(source) };
   const scan: Scan = {
     ...masks,
     members: [],
