@@ -1,6 +1,6 @@
 //! Checks on `java.time` and `TimeUnit` calls: TimeUnitConversionChecker, JavaTimeDefaultTimeZone and the `Duration` pair.
 use crate::engine::nodes::java_kinds::Tag;
-use super::Context;
+use super::{Context, time_payload};
 use super::call_consts::package_starts_with;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -120,7 +120,7 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
         "dateNow" => !resolved.method.is_static && DATE_NOW_INSTANCE.contains(&owner),
         _ => resolved.method.is_static && owner == "java.time.Clock",
     };
-    if !listed {
+    if !listed || name == "now" && time_payload::opaque(context, call, owner) {
         return;
     }
     let mut fix = Fix::new();

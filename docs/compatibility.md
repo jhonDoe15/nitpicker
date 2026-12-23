@@ -13,7 +13,9 @@ date, so it shows what CI runs, not what someone remembered to write down.
   `kotlin-e2e` and `python-e2e` workflows).
 - **Sample run**: the `platforms` workflow runs the CLI the way a user does on a small sample
   project (`scripts/platforms/samples.mts`). It runs `--all` once, then again after a change that
-  adds one violation. The findings, tool errors and exit codes must match the Linux run under
+  adds one violation, in a folder whose path has spaces and a non-ASCII letter. On Linux, macOS and
+  Windows the engine is built there, no report may say an engine step did not run, and the native tools must start.
+  The findings, tool errors and exit codes must match the Linux run under
   Node.js, apart from the differences in the second table, and the Linux run itself must have no
   tool errors. The samples are the TypeScript strict-clean fixture, a Gradle and
   a Maven Java project, and a Python project.
@@ -70,16 +72,26 @@ instead:
 
 - **tsrs**: the static musl build, then `tsgo`.
 - **jscpd**: the static musl build. With no working build the duplicates analyzer reports a tool
-  error that names the loader error.
+  error that names the loader error. The pinned jscpd publishes no arm64 musl build, so there
+  nitpicker downloads the one of jscpd 5.1.2. On x64, 5.1.2 and the pinned version report the same
+  clones on nitpicker's own sources.
 
 npm installs the musl builds only on musl systems, so on a glibc system nitpicker downloads the
 static build with `npm pack` into `~/.cache/nitpicker/native` (`NITPICKER_NATIVE_CACHE` changes the
-folder) the first time the glibc build cannot start. Without network access, tsrs falls back to
-`tsgo`.
+folder) the first time the glibc build cannot start. When that folder cannot be written, as for a
+container user without a home directory, it uses `nitpicker-cache-<user>` under the temporary
+directory; the Java, Kotlin, Go and Rust tool caches do the same. Without network access, tsrs falls back to
+`tsgo`, and a warning names the download that failed.
+
+TypeScript mutation testing stops its worker processes with procps `ps`. Where `ps` is missing or
+does not take those options (slim and minimal images, BusyBox), nitpicker puts a small stand-in
+that reads `/proc` in front of the `PATH` of that run.
+
+The oldest glibc the supported Node.js versions run on is 2.28.
 
 The `old-libc` job of the `platforms` workflow runs the native tools and the TypeScript sample in
-Ubuntu 20.04 (glibc 2.31) and Alpine (musl), and fails when a tool cannot start without a
-replacement.
+Ubuntu 20.04 (glibc 2.31), Rocky Linux 8 (glibc 2.28, no `ps`), Alpine (musl) and Alpine on arm64,
+and fails when a tool cannot start without a replacement.
 
 ## Runtimes
 
