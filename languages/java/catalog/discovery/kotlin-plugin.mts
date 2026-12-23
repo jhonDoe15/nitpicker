@@ -150,7 +150,7 @@ export function gradleAppliesKotlin(projectRoot: string): boolean {
   );
   return [...scripts, ...conventionSources(projectRoot)].some((file) =>
     readFileSync(file, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .some((line) => appliesOnLine(line, aliases)),
   );
 }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
@@ -68,7 +69,7 @@ function importReader(): ImportsOf {
     if (cached !== undefined) {
       return cached;
     }
-    const read = importedNames(existsSync(file) ? readFileSync(file, 'latin1') : '');
+    const read = importedNames(isFile(file) ? readFileSync(file, 'latin1') : '');
     known.set(file, read);
     return read;
   };

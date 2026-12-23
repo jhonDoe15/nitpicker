@@ -671,6 +671,30 @@
       "rule": "nitpicker/no-null",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/builds/host/client/host-client.mts"],
+      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/fix/project/project-lines.mts"],
+      "reason": "A git grep over the files a fix names, and a result past the buffer only means the fix is not offered."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/maven/parallel/concurrent-tools.mts"],
+      "reason": "The supervisor prints one short outcome per task, and the tools write their reports to files."
+    },
+    {
+      "rule": "nitpicker/no-truncating-pair-split",
+      "paths": [
+        "languages/java/maven/guards/maven-dependencies.mts",
+        "languages/java/maven/quick/maven-build-arguments.mts",
+        "languages/java/maven/reactor/failed-modules.mts"
+      ],
+      "reason": "Maven groupId and artifactId cannot contain a colon."
     }
   ],
   "analyzerTimeoutMinutes": {

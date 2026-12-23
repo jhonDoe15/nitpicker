@@ -23,7 +23,7 @@ import { executionsWithGoal, pluginsOf, textAt } from './configuration/pom-eleme
 import { compilerSettings } from './errorprone/maven-compiler.mts';
 import { kotlinRoots } from './kotlin/kotlin-roots.mts';
 import { testJvmArguments } from './configuration/surefire-jvm.mts';
-import { isStrictlyInside } from '../../../shared/filesystem.mts';
+import { isStrictlyInside, isFile } from '../../../shared/filesystem.mts';
 import { coordinates, requiredCoordinates } from './reactor/required-coordinates.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 
@@ -151,7 +151,7 @@ function withKotlin(project: XmlElement, module: MavenModule): ReactorModule {
 }
 
 function rawCoordinates(pomFile: string): string | undefined {
-  return existsSync(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
+  return isFile(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
 }
 
 function pomFileOf(directory: string, module: string): string {

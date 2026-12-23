@@ -9,6 +9,7 @@ import type {
   SourceProject,
   StaticImport,
 } from './review-types.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 type DirectoryEntry = { readonly name: string };
 
@@ -133,7 +134,7 @@ export function javaFilesUnder(root: string): string[] {
 }
 
 export function readJavaSource(file: string): string | undefined {
-  return existsSync(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
+  return isFile(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
 }
 
 export function packageOf(text: string): string {

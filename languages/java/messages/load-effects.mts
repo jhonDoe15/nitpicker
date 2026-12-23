@@ -6,6 +6,7 @@ import type { Fields } from '../../../shared/values/readers.mts';
 import { javaOutline, placeAt } from '../source/frames/java-members.mts';
 import { factsReader, mapResults, factsAt, withEvidence } from './sarif-results.mts';
 import type { Member, OutlineType } from '../source/frames/java-members.mts';
+import { shortened } from '../../../shared/values/text/cut.mts';
 
 const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
@@ -49,7 +50,7 @@ export function shortCall(text: string): string {
     /\s+/gu,
     ' ',
   );
-  return call.length > MAX_CALL_LENGTH ? `${call.slice(0, MAX_CALL_LENGTH)}...` : call;
+  return shortened(call, MAX_CALL_LENGTH, '...');
 }
 
 function callText(facts: Facts, start: number): string {

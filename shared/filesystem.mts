@@ -157,3 +157,13 @@ export function writeLines<T>(
     closeSync(descriptor);
   }
 }
+
+export function readJsonFile(file: string): unknown {
+  const text = readFileSync(file, 'utf8');
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch (error) {
+    throw new Error(`${file} is not valid JSON, so it cannot be read`, { cause: error });
+  }
+}

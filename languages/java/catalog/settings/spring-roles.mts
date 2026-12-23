@@ -10,6 +10,7 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 
 export const SPRING_ROLES = ['controller', 'service', 'repository'];
 const ROLES_KEY = 'roles';
@@ -58,6 +59,6 @@ export function writeSpringRoles(springRoles: unknown, directory: string): strin
     textsOf(fieldOf(springRoles, role)).map((name) => `${role}=${name}`),
   );
   const file = path.join(directory, ROLES_FILE);
-  writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+  writeLines(file, lines, textOf);
   return file;
 }
