@@ -168,7 +168,9 @@ function highest(
       ? [declaration.value]
       : [],
   );
-  return values.toSorted((left, right) => order.indexOf(right) - order.indexOf(left))[0];
+  return values.length === 0
+    ? undefined
+    : values.reduce((best, value) => (order.indexOf(value) > order.indexOf(best) ? value : best));
 }
 
 function raised({

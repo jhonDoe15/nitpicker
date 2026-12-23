@@ -45,7 +45,7 @@ function prefixOf(projectRoot: string, moduleDir: string): string {
 
 function inModulePath(prefix: string, relativePath: string): string {
   const joined = inModule(prefix, relativePath);
-  return String(joined);
+  return joined;
 }
 
 export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFinding {

@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { configError } from '../../../../shared/config.mts';
 import { suggestionOrAllowed } from '../../../../shared/messages/closest-match.mts';

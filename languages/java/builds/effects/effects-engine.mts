@@ -78,16 +78,19 @@ function removeReports(modules: readonly EffectsModuleRun[]): void {
 export function writeUnavailable(
   output: string,
   reason: string,
-  { failed = false }: { readonly failed?: boolean } = {},
+  outcome: 'not-run' | 'broken' = 'not-run',
 ): void {
   rmSync(output, { force: true });
   const unavailable = `The effects rules did not run: ${reason}`;
-  writeFileSync(output, `${JSON.stringify(failed ? { unavailable, failed } : { unavailable })}\n`);
+  writeFileSync(
+    output,
+    `${JSON.stringify(outcome === 'broken' ? { unavailable, failed: true } : { unavailable })}\n`,
+  );
 }
 
 function notRun(modules: readonly EffectsModuleRun[], reason: string, failed = false): void {
   for (const { output } of modules) {
-    writeUnavailable(output, reason, { failed });
+    writeUnavailable(output, reason, failed ? 'broken' : 'not-run');
   }
 }
 

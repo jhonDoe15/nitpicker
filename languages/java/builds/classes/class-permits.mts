@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { classSummaries, classSummary } from './class-summary.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';

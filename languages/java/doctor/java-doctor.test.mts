@@ -65,7 +65,8 @@ describe('the Java checks of nitpicker doctor', () => {
 
     const [jdk, maven] = checks({ NITPICKER_MAVEN: path.join(root, 'no-mvn') });
 
-    const problem = { status: 'problem', found: expect.any(String) };
+    const anyText: unknown = expect.any(String);
+    const problem = { status: 'problem', found: anyText };
     expect(jdk).toEqual({ ...problem, name: 'JDK', override: 'JAVA_HOME' });
     expect(maven).toEqual({ ...problem, name: 'mvn', override: 'NITPICKER_MAVEN' });
   });

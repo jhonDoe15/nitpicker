@@ -163,7 +163,7 @@ export function typeReferences(type: string): Reference[] {
       .map(([index]) => index),
   );
   return [...type.matchAll(TYPE_NAME)]
-    .filter((match) => !KEYWORDS.has(match[0]) && !opaque.has(match.index))
+    .filter((match) => !(KEYWORDS.has(match[0]) || opaque.has(match.index)))
     .map((match) => ({ name: match[0], many: isMany(depths.get(match.index) ?? [], type) }));
 }
 

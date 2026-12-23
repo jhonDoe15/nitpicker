@@ -171,7 +171,7 @@ function superFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   const declaring = parent === undefined ? undefined : fieldDeclaringClass(parent, project);
   return declaring === undefined
     ? []
-    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, declaring.name) }];
+    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, () => declaring.name) }];
 }
 
 const FILTERS: Record<string, Filter> = {

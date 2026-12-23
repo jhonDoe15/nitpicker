@@ -180,7 +180,7 @@ function readYamlPair(state: YamlState, { content, indent, line }: YamlRow): voi
 
 function readScalar(state: YamlState, { key, value, indent, line }: ScalarRead): void {
   state.blockIndent = indent;
-  if (!/^[|>]/.test(value) && !isOpenFlow(value) && !isOpenQuote(value)) {
+  if (!(/^[|>]/.test(value) || isOpenFlow(value) || isOpenQuote(value))) {
     for (const entry of flowEntries(key, value, line)) {
       state.entries.push(entry);
     }
