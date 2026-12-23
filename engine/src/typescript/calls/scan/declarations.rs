@@ -93,7 +93,11 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                     }
                     _ => return None,
                 };
-            let body = body.filter(|_| declarator.type_annotation.is_none());
+            let cast = matches!(
+                declarator.init.as_ref()?.without_parentheses(),
+                Expression::TSAsExpression(_) | Expression::TSSatisfiesExpression(_) | Expression::TSTypeAssertion(_)
+            );
+            let body = body.filter(|_| declarator.type_annotation.is_none() && !cast);
             let params = parameters(site, params);
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();

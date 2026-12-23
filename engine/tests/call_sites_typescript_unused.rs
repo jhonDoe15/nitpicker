@@ -13,11 +13,21 @@ function generic<T>(run: () => T): T { return run(); }
 function asserted(value: unknown): asserts value is string {}
 function handed(items: string[]) { items.pop(); return items; }
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+type Done = Promise<void>;
+function flush(): Done { return Promise.resolve(); }
+function like(): PromiseLike<void> { return Promise.resolve(); }
+function acquire() { return { close() {} }; }
+const cast = ((x: number) => x + 1) satisfies (x: number) => number;
+const removed = (items: Record<string, number>) => delete items.a;
+function chain() { return { then: () => 1 }; }
+function held() { const pending = write(); return pending; }
+export function kept() { return 1; }
+function valued() { return 1; }
 function read() { return 1; }
 function lazy() { return undefined; }
 const typed: () => number = () => 1;
 function* steps() { return 1; }
-export function main(items: string[]) {
+export async function main(items: string[]) {
   written('a');
   written('b');
   counted(items);
@@ -30,6 +40,16 @@ export function main(items: string[]) {
   asserted(items);
   handed(items);
   sleep(1);
+  flush();
+  like();
+  using lock = acquire();
+  cast(1);
+  removed({});
+  chain();
+  await held();
+  kept();
+  [1].map(valued);
+  valued();
   const total = read() + 1;
   lazy();
   typed();
@@ -69,6 +89,6 @@ fn lists_the_results_that_every_caller_drops() {
         .collect();
     assert_eq!(
         found,
-        vec![("written", "error"), ("counted", ""), ("listed", ""), ("awaited", "")]
+        vec![("written", "error"), ("counted", ""), ("listed", ""), ("awaited", ""), ("kept", "")]
     );
 }

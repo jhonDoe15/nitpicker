@@ -22,7 +22,10 @@ struct Returned {
 }
 
 /// What each function of a file returns, by the offset the function starts at.
-pub(super) struct Returns(HashMap<u32, Returned>);
+pub(super) struct Returns {
+    by_start: HashMap<u32, Returned>,
+    types: HashMap<String, Written>,
+}
 
 pub(super) fn generics(declared: Option<&TSTypeParameterDeclaration>) -> Vec<String> {
     declared
@@ -39,7 +42,7 @@ fn plain(value: &Expression) -> bool {
         Expression::NewExpression(it) => !matches!(&it.callee, Expression::Identifier(of) if of.name == "Promise"),
         Expression::StringLiteral(_) | Expression::NumericLiteral(_) | Expression::BooleanLiteral(_) => true,
         Expression::BigIntLiteral(_) | Expression::TemplateLiteral(_) | Expression::BinaryExpression(_) => true,
-        Expression::UnaryExpression(it) => !it.operator.is_void(),
+        Expression::UnaryExpression(it) => !it.operator.is_void() && !it.operator.is_delete(),
         Expression::Identifier(it) => it.name != "undefined",
         Expression::ConditionalExpression(it) => plain(&it.consequent) && plain(&it.alternate),
         Expression::StaticMemberExpression(_) | Expression::ComputedMemberExpression(_) => true,
@@ -76,13 +79,43 @@ impl Returned {
     }
 }
 
-/// Whether the written type is a value of its own, and the members it lists.
-fn written(written: &TSType, generics: &[String], listed: &mut Vec<String>) -> bool {
-    match written {
-        TSType::TSVoidKeyword(_) | TSType::TSNeverKeyword(_) | TSType::TSUndefinedKeyword(_) => false,
-        TSType::TSAnyKeyword(_) | TSType::TSUnknownKeyword(_) | TSType::TSNullKeyword(_) => false,
-        TSType::TSThisType(_) | TSType::TSTypePredicate(_) => false,
-        TSType::TSUnionType(union) => union.types.iter().any(|one| self::written(one, generics, listed)),
+/// What a written type says the function builds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Written {
+    Value,
+    Nothing,
+    /// A name declared elsewhere, which may stand for `void`: the returned values must show one.
+    Elsewhere,
+}
+
+/// Names the language gives that are always a value.
+const BUILT_IN: &[&str] = &[
+    "Array",
+    "ReadonlyArray",
+    "Record",
+    "Map",
+    "Set",
+    "Partial",
+    "Readonly",
+    "Date",
+];
+
+fn written(kind: &TSType, generics: &[String], known: &HashMap<String, Written>, listed: &mut Vec<String>) -> Written {
+    match kind {
+        TSType::TSVoidKeyword(_) | TSType::TSNeverKeyword(_) | TSType::TSUndefinedKeyword(_) => Written::Nothing,
+        TSType::TSAnyKeyword(_) | TSType::TSUnknownKeyword(_) | TSType::TSNullKeyword(_) => Written::Nothing,
+        TSType::TSThisType(_) | TSType::TSTypePredicate(_) => Written::Nothing,
+        TSType::TSUnionType(union) => {
+            let each: Vec<Written> = union
+                .types
+                .iter()
+                .map(|one| written(one, generics, known, listed))
+                .collect();
+            let first = [Written::Value, Written::Elsewhere]
+                .into_iter()
+                .find(|wanted| each.contains(wanted));
+            first.unwrap_or(Written::Nothing)
+        }
         TSType::TSTypeLiteral(literal) => {
             let named = |member: &TSSignature| match member {
                 TSSignature::TSPropertySignature(it) => {
@@ -91,25 +124,46 @@ fn written(written: &TSType, generics: &[String], listed: &mut Vec<String>) -> b
                 _ => None,
             };
             listed.extend(literal.members.iter().filter_map(named));
-            true
+            Written::Value
         }
         TSType::TSTypeReference(reference) => {
             let TSTypeName::IdentifierReference(name) = &reference.type_name else {
-                return true;
+                return Written::Elsewhere;
             };
-            if generics.iter().any(|generic| generic == name.name.as_str()) {
-                return false;
+            let name = name.name.as_str();
+            if generics.iter().any(|generic| generic == name) {
+                return Written::Nothing;
             }
-            let arguments = reference.type_arguments.as_ref().map(|list| &list.params);
-            match arguments {
-                Some(list) if name.name == "Promise" => {
-                    list.first().is_some_and(|one| self::written(one, generics, listed))
-                }
-                _ => true,
+            if let Some(local) = known.get(name) {
+                return *local;
+            }
+            let first = reference.type_arguments.as_ref().and_then(|list| list.params.first());
+            match first {
+                Some(one) if name == "Promise" || name == "PromiseLike" => written(one, generics, known, listed),
+                _ if BUILT_IN.contains(&name) => Written::Value,
+                _ => Written::Elsewhere,
             }
         }
-        _ => true,
+        _ => Written::Value,
     }
+}
+
+/// The types the file declares itself, so that an alias of `void` is read as `void`.
+fn declared_types(semantic: &Semantic) -> HashMap<String, Written> {
+    let mut known = HashMap::new();
+    for node in semantic.nodes().iter() {
+        match node.kind() {
+            AstKind::TSInterfaceDeclaration(it) => {
+                known.insert(it.id.name.to_string(), Written::Value);
+            }
+            AstKind::TSTypeAliasDeclaration(it) => {
+                let kind = written(&it.type_annotation, &[], &HashMap::new(), &mut Vec::new());
+                known.insert(it.id.name.to_string(), kind);
+            }
+            _ => {}
+        }
+    }
+    known
 }
 
 impl Returns {
@@ -135,7 +189,10 @@ impl Returns {
                 _ => {}
             }
         }
-        Returns(found)
+        Returns {
+            by_start: found,
+            types: declared_types(semantic),
+        }
     }
 
     /// The value the function starting at `start` builds, judged by its written type when it has one.
@@ -146,20 +203,25 @@ impl Returns {
         generics: &[String],
         params: &[Parameter],
     ) -> Option<Built> {
-        let returned = self.0.get(&start)?;
+        let returned = self.by_start.get(&start)?;
         let handed_back = |name: &String| params.iter().any(|param| &param.name == name);
         if !returned.other && returned.names.iter().all(handed_back) {
             return None;
         }
         let mut listed = returned.members.clone();
         let valued = match annotation {
-            Some(annotation) => returned.any && written(&annotation.type_annotation, generics, &mut listed),
+            Some(annotation) => match written(&annotation.type_annotation, generics, &self.types, &mut listed) {
+                Written::Value => returned.any,
+                Written::Elsewhere => returned.plain,
+                Written::Nothing => false,
+            },
             None => returned.plain,
         };
         let failure = FAILURES
             .iter()
             .find(|failure| listed.iter().any(|name| name == *failure));
-        valued.then(|| Built {
+        let chained = listed.iter().any(|name| name == "then" || name == "catch");
+        (valued && !chained).then(|| Built {
             failure: failure.map(ToString::to_string),
         })
     }
