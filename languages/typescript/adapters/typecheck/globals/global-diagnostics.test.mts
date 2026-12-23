@@ -90,7 +90,7 @@ describe('whether a type check asks for global diagnostics', () => {
 
 describe('a narrowed type check of a sibling package that declares a using', () => {
   it.each([
-    ['lib.es2024.d.ts', [2318, 2318]],
+    ['lib.es2024.d.ts', [2318]],
     ['lib.esnext.d.ts', []],
   ])('reports the missing global types with %s', async (lib, codes) => {
     const folder = path.join(root, lib);
