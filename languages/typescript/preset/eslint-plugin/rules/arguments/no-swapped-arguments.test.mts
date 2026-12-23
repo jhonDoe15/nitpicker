@@ -69,6 +69,9 @@ tester.run('no-swapped-arguments', ruleModule(rule), {
       'js',
     ),
     source('export function run(a, b) { return JSON.stringify(b, a); }', 'js'),
+    'function inside(root: string, relative: string) { return [root, relative]; }\nexport function run(projectRoot: string, root: string) { return inside(projectRoot, root); }',
+    'function isOlder(version: string, than: string) { return version < than; }\nexport function run(minimum: string, version: string) { return isOlder(minimum, version); }',
+    'function allowed(site: object, options: object, names: Set<string>) { return [site, options, names]; }\nexport function run(site: object, argument: object, OPTIONS: Set<string>) { return allowed(site, argument, OPTIONS); }',
   ].map((code) => (typeof code === 'string' ? source(code) : code)),
   invalid: [
     reported(
