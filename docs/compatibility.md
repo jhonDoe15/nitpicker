@@ -93,10 +93,24 @@ The `old-libc` job of the `platforms` workflow runs the native tools and the Typ
 Ubuntu 20.04 (glibc 2.31), Rocky Linux 8 (glibc 2.28, no `ps`), Alpine (musl) and Alpine on arm64,
 and fails when a tool cannot start without a replacement.
 
+## Java build tools
+
+The Java and Kotlin presets need Gradle 7.5 or newer and Maven 3.6.3 or newer. CI builds with the versions in
+the table. Gradle 7.5, 7.6, 8.0, 8.5 and 9.2, and Maven 3.6.3 and 3.8, were run by hand on the
+small Java sample projects when this floor was set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
+one with Windows line endings cannot start, and nitpicker says so.
+
+## Package managers
+
+npm, pnpm, Yarn (with `nodeLinker: node-modules`; Plug'n'Play is refused) and Bun can install
+nitpicker. Yarn 2 to 4.17 need the step in
+[unsupported Yarn setup](troubleshooting.md#unsupported-yarn-setup).
+
 ## Runtimes
 
 nitpicker is a Node.js tool. It needs Node.js 22.14 or newer, and CI uses Node.js 24. The analyzers
-nitpicker starts run on the runtime that started the CLI (`process.execPath`).
+nitpicker starts run on the runtime that started the CLI (`process.execPath`). A project on
+TypeScript 7 needs Node.js 22.19 or newer.
 
 ### Deno
 
@@ -123,16 +137,9 @@ for a new release on every analyzer process it starts.
 
 ### Bun
 
-Bun is not supported, and the maintainers decided against a Bun mode. nitpicker reads every child
-report from a file (#475) and finds packages without `node:module`'s `findPackageJSON`, so it starts
-under Bun, and the oxlint rule listing arrives whole. The TypeScript 7 type check works, through the
-same asynchronous API as under Deno (#476). Bun 1.4.2 still fails in two places:
-
-- `node:module` has no `stripTypeScriptTypes`, so every analyzer that loads the coverage reader
-  fails to start (coding-standards, coupling, coverage, dead-code, duplicates, mutation, structure
-  and test-runtime).
-- Stryker cannot start its worker server, so TypeScript mutation testing needs Node.js. Bun's own
-  coverage has no branch data, which the coverage and CRAP checks need.
+Bun is not supported as a runtime, and the maintainers decided against a Bun mode: it has no
+`stripTypeScriptTypes` for the coverage reader, Stryker cannot start its worker server under it, and
+its coverage has no branch data. Started under Bun, nitpicker says so and stops.
 
 A project that installs with Bun is supported: the base snapshot's install uses `bun install` (see
 [what it compares](usage.md#what-it-compares)), and only the CLI runs on Node.js.
