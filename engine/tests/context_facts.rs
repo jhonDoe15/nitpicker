@@ -284,3 +284,9 @@ fn spring_unused_context_leaves_context_loads_alone() {
 }
 
 /// A copy on the way out of a loop (returned, or followed by a `break` of that loop) is made at most once (#4155).
+
+/// Still reported: a copy on every pass, before a `continue` or a `switch`'s own `break`, and per stream element.
+#[test]
+fn loop_invariant_copy_leaves_copies_on_the_way_out_alone() {
+    assert_eq!(lines("leaving-copies", "LoopInvariantCopy"), ["Copies.java:29", "Copies.java:36", "Copies.java:46", "Copies.java:56"]);
+}

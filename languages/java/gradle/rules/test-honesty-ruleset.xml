@@ -49,6 +49,12 @@ let $tests := //MethodDeclaration[ModifierList/Annotation[@SimpleName = ('Test',
                                             $declared := $scope//VariableDeclarator[VariableId/@Name = $name]
                                         return count($declared) = 1 and $literal($declared/*[2])
                                           and empty($scope//AssignmentExpression/*[1][self::VariableAccess][@Name = $name])]) },
+    $constants := function($n) {
+      exists($n/self::MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0]/*[1][self::TypeExpression][pmd-java:typeIs('java.lang.Enum')])
+      or exists($n/self::MethodCall[@MethodName = ('stream', 'asList', 'of')][ArgumentList/@Size = 1]
+           [*[1][self::TypeExpression/ClassType/@SimpleName = ('Arrays', 'Stream')
+                 or self::AmbiguousName/@Name = ('Arrays', 'Stream')]]
+           /ArgumentList/MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0]/*[1][self::TypeExpression][pmd-java:typeIs('java.lang.Enum')]) },
     $sized := function($loop, $n) {
       let $name := string($n/self::VariableAccess/@Name), $before := $loop/ancestor::MethodDeclaration[1]//MethodCall[. << $loop][not($conditional(.))]
       return $name != '' and (
@@ -73,10 +79,11 @@ let $tests := //MethodDeclaration[ModifierList/Annotation[@SimpleName = ('Test',
           or (ForInit/LocalVariableDeclaration/VariableDeclarator/NumericLiteral/@ValueAsInt) <= (InfixExpression[@Operator = '<='][VariableAccess]/NumericLiteral/@ValueAsInt)
           or (ForInit/LocalVariableDeclaration/VariableDeclarator/NumericLiteral/@ValueAsInt) > (InfixExpression[@Operator = '>'][VariableAccess]/NumericLiteral/@ValueAsInt)
           or (ForInit/LocalVariableDeclaration/VariableDeclarator/NumericLiteral/@ValueAsInt) >= (InfixExpression[@Operator = '>='][VariableAccess]/NumericLiteral/@ValueAsInt))]
-        | ForeachStatement[not($fixed(*[2]) or $sized(., *[2]) or $checkedAfter(.))] | WhileStatement
+        | ForeachStatement[not($fixed(*[2]) or $constants(*[2]) or $sized(., *[2]) or $checkedAfter(.))] | WhileStatement
         | LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'mapToObj', 'mapToInt', 'mapToLong', 'mapToDouble', 'flatMap', 'filter', 'peek', 'anyMatch', 'allMatch', 'noneMatch', 'takeWhile', 'dropWhile', 'reduce')]]
           [not((../../*[1] | ../../*[1][@MethodName = $pass]/*[1] | ../../*[1][@MethodName = $pass]/*[1][@MethodName = $pass]/*[1]) intersect $ranges)]
-          [not($fixed(../../*[1]) or ../..[@MethodName = ('forEach', 'forEachOrdered')]/*[1][$sized(../.., .)])]),
+          [not($fixed(../../*[1]) or $constants(../../*[1]) or $constants(../../*[1][@MethodName = 'stream']/*[1])
+              or ../..[@MethodName = ('forEach', 'forEachOrdered')]/*[1][$sized(../.., .)])]),
     $branches := ($tests | $helpers)//(IfStatement[not($bothWays(.))] | SwitchStatement | SwitchExpression | ConditionalExpression),
     $controls := $loops | $branches
 return $controls[not(ancestor::* intersect $controls)][exists($asserts(.))]
