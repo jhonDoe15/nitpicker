@@ -372,3 +372,7 @@ fn guard_log_statement_allows_getter_chains_but_not_rendering() {
     assert_eq!(lines("guard-getters", "GuardLogStatement"), expected);
 }
 
+#[test]
+fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
+    assert_eq!(lines("close-spring-helper", "CloseResource"), ["Helpers.java:17", "Own.java:8"]);
+}

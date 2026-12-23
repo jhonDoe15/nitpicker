@@ -63,7 +63,8 @@
            class's own name) whose first action on that parameter is close() (a null check aside), or ends a metric
            timer with observeDuration(). A local initialised to null and assigned once, directly in that try's block,
            counts as not reassigned there. Output-side wrappers stay reported: closing what they wrap neither flushes
-           them nor writes their trailer. -->
+           them nor writes their trailer. It is not reported either when a finally block of its block hands it to
+           Spring's JdbcUtils.closeStatement, closeResultSet or closeConnection. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name),
@@ -201,6 +202,9 @@ return .[
        or (@MethodName = 'putCloseable' and *[1][self::TypeExpression/ClassType/@SimpleName = 'MDC'])])
   or exists($scope//MethodCall[@MethodName = ('shutdown', 'shutdownNow')][*[1][self::VariableAccess[@Name = $name]]])
   or exists($scope//MethodCall[@MethodName = ('close', 'closeQuietly', 'closeSilently', 'closeStream', 'closeResource')]
+       [ancestor::FinallyClause][ArgumentList/VariableAccess[@Name = $name]])
+  or exists($scope//MethodCall[@MethodName = ('closeStatement', 'closeResultSet', 'closeConnection')]
+       [*[1][self::TypeExpression/ClassType[pmd-java:typeIs('org.springframework.jdbc.support.JdbcUtils')]]]
        [ancestor::FinallyClause][ArgumentList/VariableAccess[@Name = $name]])
   or exists($scope//MethodCall[@MethodName = 'renderBinary']/ArgumentList/VariableAccess[@Name = $name])
   or exists($scope//AssignmentExpression[*[2][self::VariableAccess[@Name = $name]]]
