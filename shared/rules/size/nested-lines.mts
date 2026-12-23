@@ -21,37 +21,16 @@ function isNested(inner: Span, outer: Span): boolean {
   );
 }
 
-function ownLines(spans: readonly Span[], limit: number): Map<FunctionEntry, number> {
-  const counted = new Map<FunctionEntry, number>();
-  const reported: Span[] = [];
-  const innermostFirst = spans.toSorted(
-    (left, right) =>
-      left.end - left.start - (right.end - right.start) ||
-      textOf(right.entry['name']).length - textOf(left.entry['name']).length,
-  );
-  for (const span of innermostFirst) {
-    const nested = reported.filter((other) => isNested(other, span));
-    const outermost = nested.filter(
-      (other) => !nested.some((wider) => wider !== other && isNested(other, wider)),
-    );
-    const repeated = outermost.reduce((total, other) => total + other.end - other.start, 0);
-    const lines = numberOr(span.entry['lines'], Number.NaN) - repeated;
-    counted.set(span.entry, lines);
-    if (lines > limit) {
-      reported.push(span);
-    }
-  }
-  return counted;
-}
-
-export function withoutReportedNestedLines(
+export function insideLongFunction(
   functions: readonly FunctionEntry[],
   limit: number,
-): (entry: FunctionEntry) => FunctionEntry {
-  const byFile = Map.groupBy(functions.map(spanOf), ({ entry }) => textOf(entry['file']));
-  const counted = new Map([...byFile.values()].flatMap((spans) => [...ownLines(spans, limit)]));
+): (entry: FunctionEntry) => boolean {
+  const long = functions
+    .filter((entry) => numberOr(entry['lines'], 0) > limit)
+    .map((entry) => spanOf(entry));
+  const byFile = Map.groupBy(long, ({ entry }) => textOf(entry['file']));
   return (entry) => {
-    const lines = counted.get(entry);
-    return lines === undefined || lines === entry['lines'] ? entry : { ...entry, lines };
+    const span = spanOf(entry);
+    return (byFile.get(textOf(entry['file'])) ?? []).some((outer) => isNested(span, outer));
   };
 }

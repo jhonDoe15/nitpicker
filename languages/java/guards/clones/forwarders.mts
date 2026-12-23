@@ -11,6 +11,7 @@ const FORWARDER = new RegExp(
 );
 const GENERIC = /<[^<>]*>/g;
 const OVERRIDE = /@Override\b/;
+const SELF = new Set(['this', 'super']);
 
 function parameterNames(parameters: string): string[] {
   let flat = parameters;
@@ -37,6 +38,7 @@ export function isForwarder({ kind, annotations, code }: Member): boolean {
     .map((argument) => argument.trim())
     .filter((argument) => argument !== '');
   return (
+    !SELF.has(found['delegate'] ?? '') &&
     !names.includes(found['delegate'] ?? '') &&
     names.length === passed.length &&
     names.every((name, index) => name === passed[index])

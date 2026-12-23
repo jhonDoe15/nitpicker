@@ -8,6 +8,15 @@ function holds(member: Member, { line, endLine }: Window): boolean {
   return member.start <= line && endLine <= member.end;
 }
 
+function linesWithin(member: Member, window: Window, code: ReadonlySet<number>): number {
+  let count = 0;
+  const last = Math.min(member.end, window.endLine);
+  for (let line = Math.max(member.start, window.line); line <= last; line += 1) {
+    count += Number(code.has(line));
+  }
+  return count;
+}
+
 function isBelowMemberMinimum(side: OutlinedWindow): boolean {
   const lines = codeLineNumbers(side);
   if (lines.length === 0) {
@@ -17,10 +26,11 @@ function isBelowMemberMinimum(side: OutlinedWindow): boolean {
   if (members.some((member) => member.kind !== 'header' && holds(member, side.window))) {
     return false;
   }
+  const code = new Set(lines);
   let whole = 0;
   let largest = 0;
   for (const member of members) {
-    const inside = lines.filter((line) => member.start <= line && line <= member.end).length;
+    const inside = linesWithin(member, side.window, code);
     largest = Math.max(largest, inside);
     const isWhole = member.kind !== 'header' && member.start >= side.window.line;
     whole += isWhole && member.end <= side.window.endLine ? inside : 0;

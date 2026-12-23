@@ -12,28 +12,30 @@ function reported(functions: readonly object[]): string[] {
 }
 
 describe('long lambdas nested in functions', () => {
-  it('reports only the innermost unit that is over the limit', () => {
+  it('reports only the outermost function that is over the limit', () => {
     const units = [
       unit('start', 1, 61),
       unit('start.<lambda>', 2, 58),
       unit('start.<lambda>.<lambda>', 3, 52),
     ];
-    expect(reported(units)).toEqual(['start.<lambda>.<lambda> 52']);
+    expect(reported(units)).toEqual(['start 61']);
   });
 
-  it('still reports a function that is long in its own statements', () => {
-    const units = [unit('start', 1, 130), unit('start.<lambda>', 2, 55)];
-    expect(reported(units)).toEqual(['start 76', 'start.<lambda> 55']);
+  it('reports no new function when a change shortens both without reaching the limit', () => {
+    const base = [unit('start', 1, 61), unit('start.<lambda>', 2, 58)];
+    const head = [unit('start', 1, 52), unit('start.<lambda>', 2, 49)];
+    expect(reported(base)).toEqual(['start 61']);
+    expect(reported(head)).toEqual(['start 52']);
   });
 
-  it('counts a lambda that is not itself over the limit', () => {
-    const units = [unit('start', 1, 60), unit('start.<lambda>', 2, 40)];
-    expect(reported(units)).toEqual(['start 60']);
+  it('reports a long lambda in a function within the limit', () => {
+    const units = [unit('start', 1, 50), unit('other', 60, 80), unit('start.<lambda>', 2, 55)];
+    expect(reported(units)).toEqual(['other 80', 'start.<lambda> 55']);
   });
 
-  it('subtracts a lambda spanning the same lines as its function', () => {
+  it('keeps the outer one of two units on the same lines', () => {
     const units = [unit('make', 1, 55), unit('make.<lambda>', 1, 55)];
-    expect(reported(units)).toEqual(['make.<lambda> 55']);
+    expect(reported(units)).toEqual(['make 55']);
   });
 
   it('keeps units of different files apart', () => {

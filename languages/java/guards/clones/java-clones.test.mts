@@ -172,6 +172,70 @@ describe('forwarding decorator windows', () => {
   });
 });
 
+describe('shapes that only look like declarations', () => {
+  function loop(name: string, head: string): string {
+    const body = ['total', 'count', 'sum', 'seen', 'last', 'first'].map(
+      (word) => `      int ${word}${name} = ${name}.${word}() + 1;`,
+    );
+    return ['class Totals {', head, ...body, '  };', '}', ''].join('\n');
+  }
+
+  it.each([
+    '  static final Function<List<Integer>, Integer> SUM = items -> {',
+    '  static final Runnable RUN = new Runnable() {',
+  ])('keeps renamed logic in a field: %s', (head) => {
+    const rows: Range = [3, 8];
+    expect(isNoise([loop('order', head), rows], [loop('bill', head), rows])).toBe(false);
+  });
+
+  it('keeps renamed logic in an enum constant body', () => {
+    const source = (name: string) => loop(name, '  ONE {').replace('class Totals', 'enum Totals');
+    const rows: Range = [3, 8];
+    expect(isNoise([source('order'), rows], [source('bill'), rows])).toBe(false);
+  });
+
+  it('keeps a long annotation copied between one-line methods', () => {
+    const lines = Array.from({ length: 8 }, (_, index) => `      select column${String(index)}`);
+    const source = [
+      'interface Repo {',
+      '  @Query(value = """',
+      ...lines,
+      '      """)',
+      '  List<Row> rows();',
+      '}',
+      '',
+    ].join('\n');
+    expect(isNoise([source, [2, 11]])).toBe(false);
+  });
+
+  it('checks a long nested call without backtracking', () => {
+    const long = 'c'.repeat(60);
+    const source = [
+      'class A {',
+      '  void fill() {',
+      `    items.add(${long}.get());`,
+      '  }',
+      '  void more() {',
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+    const started = performance.now();
+    isNoise([source, [3, 6]]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+
+function forwardsTo(delegate: string): string {
+  return forwarding((name) => `return ${delegate}.${name}(request);`);
+}
+
+describe('calls that are not forwarding', () => {
+  it.each(['this', 'super'])('keeps methods that call %s', (delegate) => {
+    expect(isNoise([forwardsTo(delegate), [1, 14]])).toBe(false);
+  });
+});
+
 describe('files that cannot be outlined', () => {
   it('keeps clones of files outside Java', () => {
     const root = trees.tree({ 'A.kt': 'val a = 1\n' });

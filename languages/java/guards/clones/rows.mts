@@ -2,36 +2,40 @@ import type { Member } from './members.mts';
 import { codeLineNumbers, MINIMUM_LINES, touched, type OutlinedWindow } from './windows.mts';
 
 const PUNCTUATION_ONLY = /^[\s{}()[\];,]*$/;
-const REGISTRATION =
-  /^[\w$.]+\.(?:put|add|register)\((?:\s*(?:"(?:[^"\\]|\\.)*"|[\w$.]+)\s*,?)+\);$/;
+const ARGUMENT = String.raw`\s*(?:"(?:[^"\\]|\\.)*"|[\w$.]+)\s*`;
+const REGISTRATION = new RegExp(
+  String.raw`^[\w$.]+\.(?:put|add|register)\(${ARGUMENT}(?:,${ARGUMENT})*\);$`,
+);
+const BLOCK_BODY = /(?:->|\))\s*\{/;
 
-function isHeaderLine(members: readonly Member[], line: number): boolean {
-  return members.some(
-    (member) => member.kind === 'header' && member.start <= line && line <= member.end,
-  );
+function isRowMember({ kind, code }: Member): boolean {
+  if (kind === 'constant') {
+    return !code.includes('{');
+  }
+  return kind === 'field' && !BLOCK_BODY.test(code);
 }
 
-function isDeclarationRow(members: readonly Member[], line: number, text: string): boolean {
-  return (
-    REGISTRATION.test(text) ||
-    members.some(
-      (member) =>
-        (member.kind === 'field' || member.kind === 'constant') &&
-        member.start <= line &&
-        line <= member.end,
-    )
-  );
+function linesOfMembers(side: OutlinedWindow, isWanted: (member: Member) => boolean): Set<number> {
+  const lines = new Set<number>();
+  for (const member of touched(side).filter(isWanted)) {
+    const last = Math.min(member.end, side.window.endLine);
+    for (let line = Math.max(member.start, side.window.line); line <= last; line += 1) {
+      lines.add(line);
+    }
+  }
+  return lines;
 }
 
 function declarationRows(side: OutlinedWindow): string[] | undefined {
-  const members = touched(side);
+  const headers = linesOfMembers(side, ({ kind }) => kind === 'header');
+  const declarations = linesOfMembers(side, isRowMember);
   const rows: string[] = [];
   for (const line of codeLineNumbers(side)) {
     const text = (side.outline.lines[line - 1] ?? '').trim().replaceAll(/\s+/g, ' ');
-    if (PUNCTUATION_ONLY.test(text) || isHeaderLine(members, line)) {
+    if (PUNCTUATION_ONLY.test(text) || headers.has(line)) {
       continue;
     }
-    if (!isDeclarationRow(members, line, text)) {
+    if (!(declarations.has(line) || REGISTRATION.test(text))) {
       return undefined;
     }
     rows.push(text.replace(/[,;]$/, ''));

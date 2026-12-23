@@ -33,6 +33,7 @@ const ANNOTATION = /@(?!interface\b)[\w.]+(?:\s*\()?/g;
 const TYPE_KEYWORD = /(?<![\w.$])(?:class|interface|enum|record)\s+[\w$]/;
 const ENUM_KEYWORD = /(?<![\w.$])enum\s+[\w$]/;
 const NON_BLANK = /\S/g;
+const LONG_ANNOTATION_LINES = 5;
 
 function spaces(text: string): string {
   return text.replaceAll(/[^\n]/g, ' ');
@@ -82,6 +83,10 @@ function blankSpans(text: string, spans: readonly [number, number][]): string {
   return output + text.slice(cursor);
 }
 
+function isShortAnnotation(text: string): boolean {
+  return text.split('\n').length < LONG_ANNOTATION_LINES;
+}
+
 function lineAt({ newlines }: Scan, offset: number): number {
   let low = 0;
   let high = newlines.length;
@@ -118,13 +123,14 @@ function addMember(
   { from, first }: Span,
   { kind, end, owner }: Pick<Member, 'kind' | 'owner'> & { readonly end: number },
 ): void {
+  const written = Math.min(first, firstCode(scan.code, from));
   scan.members.push({
     kind,
     owner,
-    start: lineAt(scan, first),
+    start: lineAt(scan, written),
     end: lineAt(scan, end),
-    annotations: scan.source.slice(from, first),
-    code: scan.code.slice(first, end + 1),
+    annotations: scan.source.slice(from, written),
+    code: scan.code.slice(written, end + 1),
   });
 }
 
@@ -159,6 +165,10 @@ function readConstants(scan: Scan, start: number, owner: number): number {
   }
 }
 
+function isDeclaredValue(header: string): boolean {
+  return header.includes('=') || !header.includes('(');
+}
+
 function readPastBraces(scan: Scan, span: Span, stop: Stop): { at: number; isField: boolean } {
   let found = stop;
   let isField = false;
@@ -171,7 +181,10 @@ function readPastBraces(scan: Scan, span: Span, stop: Stop): { at: number; isFie
     isField = true;
     found = nextStop(scan.skeleton, close + 1, '{;');
   }
-  return { at: found.at, isField: true };
+  return {
+    at: found.at,
+    isField: isField || isDeclaredValue(scan.skeleton.slice(span.first, found.at)),
+  };
 }
 
 function readBody(scan: Scan, start: number, owner: number): number {
@@ -207,7 +220,10 @@ export function javaOutline(source: string): JavaOutline {
   const bare = blanked(source);
   const annotations = annotationSpans(bare);
   const skeleton = blankSpans(bare, annotations);
-  const code = blankSpans(withoutComments(source), annotations);
+  const code = blankSpans(
+    withoutComments(source),
+    annotations.filter(([from, to]) => isShortAnnotation(source.slice(from, to))),
+  );
   const newlines = [...source.matchAll(/\n/g)].map((match) => match.index);
   const scan: Scan = { source, skeleton, code, newlines, members: [], types: [] };
   readTopLevel(scan);
