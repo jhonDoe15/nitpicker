@@ -102,7 +102,7 @@ function acceptsOf({
   const excluded = callUntyped(excludedBy, fieldOf(headPolicy, 'exclude'));
   const withKotlin = fieldOf(config, 'preset') === 'kotlin';
   const withBuildFiles = selectedRules.includes(UNRUN_TESTS_RULE);
-  const roots: unknown = declaredSourceRoots(projectRoot);
+  const roots = declaredSourceRoots(projectRoot);
   function isExcluded(name: string): boolean {
     return callUntyped(excluded, name) === true;
   }

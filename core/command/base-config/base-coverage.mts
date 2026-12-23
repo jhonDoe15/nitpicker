@@ -56,8 +56,8 @@ function coveringLayout(baseLayout: LayoutConfig, headLayout: LayoutConfig): Lay
   return Object.fromEntries(
     Object.entries({ ...roots, excludedGlobs, entryPoints }).filter(
       ([key, value]) =>
-        baseLayout[key] !== undefined ||
-        (headLayout[key] !== undefined && !sameJson(value, DEFAULT_LAYOUT[key])),
+        Object.hasOwn(baseLayout, key) ||
+        (Object.hasOwn(headLayout, key) && !sameJson(value, DEFAULT_LAYOUT[key])),
     ),
   );
 }
@@ -146,11 +146,11 @@ function withHeadAnalysisSettings(
   return {
     ...Object.fromEntries(
       Object.entries(baseConfig).filter(
-        ([key]) => !HEAD_ANALYSIS_KEYS.includes(key) || headConfig[key] !== undefined,
+        ([key]) => !HEAD_ANALYSIS_KEYS.includes(key) || Object.hasOwn(headConfig, key),
       ),
     ),
     ...Object.fromEntries(
-      HEAD_ANALYSIS_KEYS.filter((key) => headConfig[key] !== undefined).map((key) => [
+      HEAD_ANALYSIS_KEYS.filter((key) => Object.hasOwn(headConfig, key)).map((key) => [
         key,
         headConfig[key],
       ]),

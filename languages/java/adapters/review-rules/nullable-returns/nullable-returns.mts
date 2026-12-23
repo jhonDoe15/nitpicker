@@ -157,7 +157,7 @@ export function nullableReturnUses(sources: readonly SourceText[]): Reported[] {
     const callers = counts.get(target.key) ?? { total: 0, checked: 0 };
     const origin = use === undefined ? undefined : originOf(target, callers);
     const symbol = `${target.owner}.${target.method.name}`;
-    const identity = `${file}:${String(use?.line)}:${symbol}`;
+    const identity = JSON.stringify([file, use?.line, symbol]);
     if (use === undefined || origin === undefined || reported.has(identity)) {
       return [];
     }

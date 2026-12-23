@@ -23,6 +23,7 @@ import {
   type RecipeRun,
   type VerifyResult,
 } from './verify-types.mts';
+import { addToGroup } from '../../../shared/lists/lists.mts';
 
 const SURFACED_LABELS = new Set(['simplification']);
 const labelsOf = findingLabeler({ areaOf: () => 'other' });
@@ -85,7 +86,7 @@ function findingLines(findings: readonly AnalyzedFinding[]): Map<string, number[
   for (const finding of findings) {
     const line = fieldOf(finding.location, 'line');
     if (finding.classification === 'enforceable' && typeof line === 'number') {
-      lines.set(findingKeyOf(finding), [...(lines.get(findingKeyOf(finding)) ?? []), line]);
+      addToGroup(lines, findingKeyOf(finding), line);
     }
   }
   return lines;

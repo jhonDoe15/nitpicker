@@ -27,7 +27,8 @@ package only.
 
 The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
 project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
-preset installs nothing. A missing `cargo` or a missing component is a tool error that names the
+preset installs nothing. It needs Rust 1.74 or newer
+([oldest versions](compatibility.md#oldest-versions)). A missing `cargo` or a missing component is a tool error that names the
 command to run, such as `rustup component add clippy`. The file limits and nitpicker's own rules
 read only the files, so they still report when cargo is missing or cannot load the project; the
 tool error still fails the run. To check the files on purpose without a build, see
@@ -111,6 +112,7 @@ diagnostics for workspace members.
 | Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`                                          |
 | Function size and shape             | nitpicker engine (`rust-structure`)                 | `structure/function-lines-limit` and the other `function-*-limit` rules |
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
+| Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |

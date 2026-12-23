@@ -226,6 +226,7 @@ describe('changed line ranges', () => {
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
         cwd: root,
         encoding: 'utf8',
+        timeout: 30_000,
         env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       }).trim();
     copyGitTemplate(gitTemplateRoot, root);

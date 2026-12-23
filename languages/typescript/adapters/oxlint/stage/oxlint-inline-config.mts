@@ -6,6 +6,8 @@ import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
+const MARKER_LENGTH = 2;
+
 export type Directive = {
   readonly comment: string;
   readonly start: number;
@@ -60,7 +62,9 @@ function addRanges(
   ranges: Map<number, TypeScript.CommentRange>,
   found: readonly TypeScript.CommentRange[] | undefined,
 ): void {
-  for (const range of found ?? []) ranges.set(range.pos, range);
+  for (const range of found ?? []) {
+    ranges.set(range.pos, range);
+  }
 }
 
 function directiveAt(
@@ -69,13 +73,15 @@ function directiveAt(
 ): Directive | undefined {
   const comment = sourceFile.text.slice(range.pos, range.end);
   const isLine = range.kind === ts.SyntaxKind.SingleLineCommentTrivia;
-  const body = isLine ? comment.slice(2) : comment.slice(2, -2);
+  const body = isLine ? comment.slice(MARKER_LENGTH) : comment.slice(MARKER_LENGTH, -MARKER_LENGTH);
   const match = (isLine ? LINE_DIRECTIVE : BLOCK_DIRECTIVE).exec(body);
-  if (match === null) return undefined;
+  if (match === null) {
+    return undefined;
+  }
   const space = textOf(match.groups?.['space']);
   const keyword = textOf(match.groups?.['keyword']);
   const { line, character } = sourceFile.getLineAndCharacterOfPosition(range.pos);
-  const keywordStart = range.pos + 2 + space.length;
+  const keywordStart = range.pos + MARKER_LENGTH + space.length;
   const hasSpace = space.length > 0;
   const neutralizedAt = hasSpace ? keywordStart - 1 : keywordStart;
   const neutralized = sourceFile.getLineAndCharacterOfPosition(neutralizedAt);
@@ -153,7 +159,9 @@ export function materializedDirectory({
   for (const segment of segments) {
     stagePath = path.join(stagePath, segment);
     projectPath = path.join(projectPath, segment);
-    if (lstatSync(stagePath).isSymbolicLink()) materializeDirectory(stagePath, projectPath);
+    if (lstatSync(stagePath).isSymbolicLink()) {
+      materializeDirectory(stagePath, projectPath);
+    }
   }
   return stagePath;
 }

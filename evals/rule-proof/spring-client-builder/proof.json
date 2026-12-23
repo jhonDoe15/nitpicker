@@ -1,0 +1,72 @@
+{
+  "issue": 5062,
+  "language": "java",
+  "rules": ["HttpClientWithoutBootBuilder"],
+  "expect": "Reports set-up code of a Boot application with tracing or Actuator that gives an HTTP client its own timeouts without the auto-configured builder, which the Spring timeout and per-call rules leave silent. No wrong reports.",
+  "cases": [
+    {
+      "name": "payment-client",
+      "kind": "fix",
+      "repo": "https://github.com/yokozi-jp/spring-modulith-ai-dlc",
+      "commit": "7f489b456e9291349b7f6ffce76c900ca606a1d1",
+      "fixed": "95e53d7acc1d8d2bccca344af77fdc0d69a9648b",
+      "files": ["backend/src/main/java/com/example/demo/payment/infrastructure/client"],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.0/spring-web-7.0.0.jar",
+          "sha256": "0c5f5389011acf9b2a18f20887df0e5868b22b587f98bf3155084e4209f8e063"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-restclient/4.0.0/spring-boot-restclient-4.0.0.jar",
+          "sha256": "c8d8cde9fdc1f10fb614509da361ffecb1a84d664f5600affbd60d42ce1be610"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-actuator/4.0.0/spring-boot-actuator-4.0.0.jar",
+          "sha256": "006ed20b798043eccc93da217e91e1f4ca0ae30ff1e9d07b2481c95547f73d9f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webmvc/7.0.0/spring-webmvc-7.0.0.jar",
+          "sha256": "c0cb664953c6fc4e9c1bbcf2f6c74744d8003139cb68ae4135ee8353398774bb"
+        }
+      ],
+      "at": [
+        {
+          "file": "backend/src/main/java/com/example/demo/payment/infrastructure/client/PaymentGatewayClient.java",
+          "lines": [75, 75]
+        }
+      ]
+    },
+    {
+      "name": "otel-propagation",
+      "kind": "fix",
+      "repo": "https://github.com/Jomruizgo/Insurance-Quoter-Back",
+      "commit": "9d77451b009dace2ff4416684c01dcadde217403",
+      "fixed": "ceef8f724460745eae6e80058ae4c81b128671f3",
+      "files": ["src/main/java/com/sofka/insurancequoter/back/calculation/infrastructure/config"],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.0/spring-web-7.0.0.jar",
+          "sha256": "0c5f5389011acf9b2a18f20887df0e5868b22b587f98bf3155084e4209f8e063"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-restclient/4.0.0/spring-boot-restclient-4.0.0.jar",
+          "sha256": "c8d8cde9fdc1f10fb614509da361ffecb1a84d664f5600affbd60d42ce1be610"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-actuator/4.0.0/spring-boot-actuator-4.0.0.jar",
+          "sha256": "006ed20b798043eccc93da217e91e1f4ca0ae30ff1e9d07b2481c95547f73d9f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webmvc/7.0.0/spring-webmvc-7.0.0.jar",
+          "sha256": "c0cb664953c6fc4e9c1bbcf2f6c74744d8003139cb68ae4135ee8353398774bb"
+        }
+      ],
+      "at": [
+        {
+          "file": "src/main/java/com/sofka/insurancequoter/back/calculation/infrastructure/config/CalculationConfig.java",
+          "lines": [51, 51]
+        }
+      ]
+    }
+  ]
+}

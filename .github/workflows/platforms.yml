@@ -389,6 +389,20 @@ jobs:
             node scripts/platforms/smoke.mts maven --output reports/floors/maven-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/maven.txt \
             reports/floors/maven reports/floors/maven-floor
+      - name: Install the oldest and the current Rust toolchain
+        run: |
+          for toolchain in 1.74.0 stable; do
+            rustup toolchain install "$toolchain" --profile minimal --component clippy,rustfmt,llvm-tools-preview
+          done
+      - uses: taiki-e/install-action@v2.77.0
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - name: Oldest Rust gives the findings of stable Rust
+        run: |
+          RUSTUP_TOOLCHAIN=stable node scripts/platforms/smoke.mts rust --output reports/floors/rust
+          RUSTUP_TOOLCHAIN=1.74.0 node scripts/platforms/smoke.mts rust --output reports/floors/rust-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/rust.txt \
+            reports/floors/rust reports/floors/rust-floor
       - name: Every engine step ran
         run: |
           if grep -rIlE "did not run: |the engine failed" reports/floors; then exit 1; fi

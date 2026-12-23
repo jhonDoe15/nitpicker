@@ -7,6 +7,8 @@ import {
   UNUSED_DIRECTIVE_RULES,
 } from '../messages/non-rule-diagnostics.mts';
 
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
+
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 const PREFERRED_REPORTER = 'eslint-lint';
 
@@ -56,7 +58,7 @@ function reportersOf(reports: Reports) {
   for (const [name, report] of reports) {
     for (const finding of report.findings.filter(isUnusedDirective)) {
       const key = directiveKey(finding);
-      reporters.set(key, [...(reporters.get(key) ?? []), { name, finding }]);
+      addToGroup(reporters, key, { name, finding });
     }
   }
   return reporters;
@@ -134,7 +136,7 @@ function inlineDisabledOwners(reports: Reports, scopes: ReadonlyMap<string, Scop
   for (const [name, report] of reports) {
     for (const finding of scopes.has(name) ? report.findings.filter(isInlineDisabled) : []) {
       const key = directiveKey(finding);
-      reporters.set(key, [...(reporters.get(key) ?? []), { name, finding }]);
+      addToGroup(reporters, key, { name, finding });
     }
   }
   return new Map([...reporters].map(([key, group]) => [key, owner(group).name]));

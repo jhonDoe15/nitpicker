@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TEST_CONSOLE_REPORT_PATH } from '../quality-areas/reporting/test-report.mts';
@@ -64,7 +64,9 @@ function recordedCall(line: string): RecordedCall | undefined {
 }
 
 function entriesOf(linesPath: string, root: string): unknown[] {
-  const lines = existsSync(linesPath) ? readFileSync(linesPath, 'utf8').split('\n') : [];
+  const lines = statSync(linesPath, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(linesPath, 'utf8').split(/\r?\n/u)
+    : [];
   return lines
     .map((line) => recordedCall(line))
     .filter((line) => line !== undefined)

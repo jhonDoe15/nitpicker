@@ -13,8 +13,8 @@ function returnedField(tree: FlowNode): boolean {
   return rest.length === 0 && isField && value.unstable !== true;
 }
 
-export function getterTable(units: readonly DecidedUnit[]): Set<string> {
-  const getters = new Set<string>();
+export function getterTable(units: readonly DecidedUnit[]): Map<string, Set<string>> {
+  const getters = new Map<string, Set<string>>();
   for (const unit of units) {
     const groups = LABEL.exec(unit.name)?.groups;
     const owner = groups?.['owner'];
@@ -27,17 +27,8 @@ export function getterTable(units: readonly DecidedUnit[]): Set<string> {
       present(unit.tree.children[1]).children.length === 0 &&
       returnedField(unit.tree);
     if (isGetter) {
-      getters.add(`${unit.file}|${owner}#${name}`);
+      getters.set(unit.file, (getters.get(unit.file) ?? new Set<string>()).add(`${owner}#${name}`));
     }
   }
   return getters;
-}
-
-export function gettersOfFile(table: ReadonlySet<string>, file: string): Set<string> {
-  const prefix = `${file}|`;
-  return new Set(
-    [...table]
-      .filter((entry) => entry.startsWith(prefix))
-      .map((entry) => entry.slice(prefix.length)),
-  );
 }

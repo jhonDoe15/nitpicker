@@ -18,6 +18,8 @@ import { JVM_BUILDS } from '../catalog-rules.mts';
 import { blockingMessage } from '../../adapters/kotlin/review-rules/blocking/blocking-findings.mts';
 import { timeoutMessage } from '../../adapters/kotlin/review-rules/blocking/timeouts.mts';
 
+const GUIDE_LABEL = 'Kotlin preset guide';
+
 const kotlinSourceMessages: Record<string, string> = KOTLIN_SOURCE_MESSAGES;
 const kotlincAdvice: Record<string, string> = KOTLINC_ADVICE;
 const lintNotRunOf: (
@@ -52,7 +54,7 @@ function kotlincEntries(): RuleEntry[] {
         ...KOTLIN,
         tool: 'kotlinc',
         why: 'The kotlinc lint compiles the main Kotlin sources with the pinned compiler and reports these warnings as findings, like -Werror on the code the change touched; a build setting cannot hide them.',
-        docs: [{ label: 'Kotlin preset guide', path: GUIDE, anchor: 'compiler-warnings' }],
+        docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'compiler-warnings' }],
       },
       Object.entries(kotlincAdvice).map(([rule, allowed]): EntryRow => [
         rule,
@@ -69,7 +71,7 @@ function kotlincEntries(): RuleEntry[] {
       why: 'Without the lint compile, the compiler warnings above are not checked, so the run says so.',
       allowed: adviceOf(lintNotRunOf('', undefined).message),
       exception: { note: DESCRIPTIVE },
-      docs: [{ label: 'Kotlin preset guide', path: GUIDE, anchor: 'compiler-warnings' }],
+      docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'compiler-warnings' }],
     }),
   ];
 }
@@ -80,7 +82,7 @@ function sourceEntries(): RuleEntry[] {
       ...KOTLIN,
       tool: 'kotlin-source',
       why: SOURCE_WHY,
-      docs: [{ label: 'Kotlin preset guide', path: GUIDE, anchor: 'source-checks' }],
+      docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'source-checks' }],
     },
     [
       ...Object.entries(kotlinSourceMessages),
@@ -100,7 +102,7 @@ function scanEntries(): RuleEntry[] {
       ...KOTLIN,
       tool: 'detekt',
       why: 'A scan of the Kotlin sources on the Node side reports it under the tool detekt.',
-      docs: [{ label: 'Kotlin preset guide', path: GUIDE, anchor: 'source-scans' }],
+      docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'source-scans' }],
       exceptionRule: (rule) => rule,
     },
     [
@@ -135,7 +137,7 @@ function suppressionEntry(): RuleEntry {
     exception: {
       note: 'No exception applies: the routes are to fix the code, and `exclude` for generated code.',
     },
-    docs: [{ label: 'Kotlin preset guide', path: GUIDE, anchor: 'one-way-rules' }],
+    docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'one-way-rules' }],
   });
 }
 
@@ -151,7 +153,7 @@ function formatEntries(): RuleEntry[] {
       exception: {
         note: 'No exception applies: format the file, or choose another formatter with `kotlin.formatter`.',
       },
-      docs: [{ label: 'Kotlin preset guide', path: GUIDE }],
+      docs: [{ label: GUIDE_LABEL, path: GUIDE }],
     }),
     ruleEntry({
       ...KOTLIN,
@@ -165,7 +167,7 @@ function formatEntries(): RuleEntry[] {
       exception: {
         note: `No exception applies. ${asSentence(ktlintText(FORMAT_ADVICE, 'standard:<rule>'))}`,
       },
-      docs: [{ label: 'Kotlin preset guide', path: GUIDE }],
+      docs: [{ label: GUIDE_LABEL, path: GUIDE }],
     }),
     suppressionEntry(),
   ];

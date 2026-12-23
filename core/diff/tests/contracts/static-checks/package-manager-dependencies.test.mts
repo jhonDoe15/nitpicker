@@ -14,7 +14,7 @@ import {
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
 } from '../../../../../languages/typescript/adapters/static-checks/dependencies.mts';
-import { installFakeManagers } from '../../../../../languages/typescript/adapters/dependency-graph/package-managers/test-support/fake-managers.mts';
+import { installFakeManagers } from '../../../../../languages/typescript/adapters/dependency-graph/dependency-install/test-support/fake-package-binaries.mts';
 import { toolRoot, useStaticCheckFixtures } from './test-support/static-check-fixtures.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 
@@ -216,7 +216,7 @@ describe('dependency preparation for every package manager', () => {
   it('installs the base with the manager it uses and removes the installed folders afterwards', () => {
     vi.stubEnv(
       'PATH',
-      `${installFakeManagers(temporaryDirectory('fake-managers-'))}${path.delimiter}${String(process.env['PATH'])}`,
+      `${installFakeManagers(temporaryDirectory('fake-package-binaries-'))}${path.delimiter}${String(process.env['PATH'])}`,
     );
     const { projectRoot, liveProjectRoot } = snapshotAndLive({
       snapshot: {
@@ -247,7 +247,7 @@ describe('dependency preparation for every package manager', () => {
   it('installs a shared base once and lets the next project reuse it as it is', () => {
     vi.stubEnv(
       'PATH',
-      `${installFakeManagers(temporaryDirectory('fake-managers-'))}${path.delimiter}${process.env['PATH'] ?? ''}`,
+      `${installFakeManagers(temporaryDirectory('fake-package-binaries-'))}${path.delimiter}${process.env['PATH'] ?? ''}`,
     );
     const { projectRoot, liveProjectRoot } = snapshotAndLive({
       snapshot: {
