@@ -52,6 +52,9 @@ object`. Instance methods are left to the duplicates check, as class methods are
   message tells to rename one or to use both by their fully qualified names. Functions are left out
   in both languages: two same-named functions imported into one file are overloads, and extension
   functions of one name on different receivers are idiomatic Kotlin.
+- **`near-duplicate` on `Object` methods.** Two `equals`, `hashCode` or `toString` methods of different classes that
+  differ only in their class names, their own fields and those names inside string literals are not reported: a shared
+  function could not express them.
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
