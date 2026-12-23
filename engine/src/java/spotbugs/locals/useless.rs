@@ -17,7 +17,7 @@
 //!   brace. Only the plain collections and `StringBuilder`, for
 //!   which SpotBugs gives medium priority; for arrays, `LinkedList` and methods with nothing but unused values it
 //!   gives other priorities that are not learned yet, so the engine does not report those methods.
-use super::super::{Context, names, place, returns};
+use super::super::{Context, lombok, names, place, returns};
 use super::nested;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::types::expr::Binding;
@@ -90,7 +90,8 @@ pub fn member<'a>(context: &Context<'a>, member: Node<'a>) {
             vec![label.clone()],
         );
     }
-    if let Some(first) = only_useless(context, member, body, &useless) {
+    let locked = empty_locked(context, member, body).then_some(body);
+    if let Some(first) = only_useless(context, member, body, &useless).or(locked) {
         context.report_listed(
             VOID,
             first,
@@ -405,6 +406,13 @@ fn changing(part: Node, array: bool) -> Option<Node> {
         return (plain && left && parent(store)?.kind() == "expression_statement").then_some(store);
     }
     None
+}
+
+/// An empty `void` method under Lombok's `@Synchronized`, whose compiled form holds only the lock (#4605).
+fn empty_locked(context: &Context, member: Node, body: Node) -> bool {
+    let void = member.child_by_field_name("type").is_some_and(|written| written.kind() == "void_type");
+    let empty = named_children(body).iter().all(|part| part.kind().ends_with("comment"));
+    void && empty && lombok::annotated(context, member, "Synchronized")
 }
 
 /// The first value of a `void` method whose body is only followed objects and calls changing them, with the

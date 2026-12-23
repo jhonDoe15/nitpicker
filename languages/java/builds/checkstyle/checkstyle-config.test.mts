@@ -43,6 +43,8 @@ describe('withGuardChecks', () => {
             leaf('VisibilityModifier'),
             leaf('SuppressionXpathSingleFilter'),
             leaf('SuppressionXpathSingleFilter'),
+            leaf('SuppressionXpathSingleFilter'),
+            leaf('SuppressionXpathSingleFilter'),
             leaf('A'),
           ],
         },
