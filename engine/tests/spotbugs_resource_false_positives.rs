@@ -185,3 +185,20 @@ class T {
 fn a_null_path_an_else_if_chain_rules_out_is_not_reported() {
     assert_eq!(lines("NP_NULL_ON_SOME_PATH", CHAINS, &[]), [18, 23, 28]);
 }
+
+const SENTINEL: &str = "package e;
+import java.util.List;
+class T {
+  int longest(List<List<String>> all) {
+    int best = -1;
+    for (List<String> list : all) { int count = list.size(); if (count > best) best = count; }
+    return best;
+  }
+  boolean negative(List<String> list) { return list.size() < -1; }
+}
+";
+
+#[test]
+fn a_maximum_that_starts_at_a_negative_sentinel_is_not_a_bad_comparison() {
+    assert_eq!(lines("INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE", SENTINEL, &[]), [9]);
+}
