@@ -80,7 +80,11 @@ function jarPath(store: Store, jar: Jar): string {
   if (!existsSync(file)) {
     mkdirSync(folder, { recursive: true });
     const partial = insideFolder(folder, `${jar.sha256}.partial`, 'cached file');
-    run('curl', ['-fsSL', '-o', partial, '--', jar.url], store.environment);
+    run(
+      'curl',
+      ['-fsSL', '--retry', '6', '--retry-delay', '10', '-o', partial, '--', jar.url],
+      store.environment,
+    );
     const found = sha256(readFileSync(partial));
     if (found !== jar.sha256) {
       rmSync(partial);
