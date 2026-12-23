@@ -3,6 +3,7 @@ name: weekly-versions
 # The newest releases and two mixed sets of versions on the sample projects, one change at a time from the set
 # the other workflows use, so a failing line names the release that broke. Not a required check. It runs weekly
 # and by hand (both only once this file is on the default branch), and when a push to integration changes it.
+# Releases the project has to keep working with are also held at one version in the floors job of platforms.yml.
 
 on:
   schedule:
