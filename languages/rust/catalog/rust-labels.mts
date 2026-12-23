@@ -29,6 +29,7 @@ const CLIPPY_LINTS: ReadonlyMap<string, Labels> = new Map([
 ]);
 
 const RUSTC_LINTS: ReadonlyMap<string, Labels> = new Map([
+  ['unreachable_pub', MAINTAINABILITY],
   ['unused_must_use', RELIABILITY],
   ['unreachable_code', BUG],
   ['unused_variables', SIMPLIFICATION],
