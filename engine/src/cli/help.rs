@@ -132,8 +132,10 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
-nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
-  [--entries <list>]"),
+nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
+  [--tests <list>] [--entries <list>]
+  typescript: [--packages <file>]
+  java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--release <n>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
