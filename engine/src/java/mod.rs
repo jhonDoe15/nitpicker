@@ -59,6 +59,7 @@ impl Java {
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(wiring::BypassedCollaborator));
+        rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

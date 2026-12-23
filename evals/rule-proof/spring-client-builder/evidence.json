@@ -1,0 +1,60 @@
+{
+  "id": "spring-client-builder",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "payment-client",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c22b985d2731",
+          "rule": "HttpClientWithoutBootBuilder",
+          "file": "backend/src/main/java/com/example/demo/payment/infrastructure/client/PaymentGatewayClient.java",
+          "line": 75,
+          "message": "`RestClient.builder` builds a client that Spring Boot does not instrument or customize, so its calls are missing from metrics and traces. Build it from an injected `RestClient.Builder` and set the timeouts there.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "otel-propagation",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "351784ccac31",
+          "rule": "HttpClientWithoutBootBuilder",
+          "file": "src/main/java/com/sofka/insurancequoter/back/calculation/infrastructure/config/CalculationConfig.java",
+          "line": 51,
+          "message": "`RestClient.builder` builds a client that Spring Boot does not instrument or customize, so its calls are missing from metrics and traces. Build it from an injected `RestClient.Builder` and set the timeouts there.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}
