@@ -1,0 +1,47 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { checked, ok, versionFound } from '../../../core/doctor/doctor-checks.mts';
+import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
+import { ancestorDirectories } from '../../../shared/filesystem.mts';
+import { SUPPORT, type SupportId } from '../../../shared/support/support-table.mts';
+import { fieldOf, optionalText, parseJson, textOf } from '../../../shared/values/readers.mts';
+import { runsProjectTests } from '../preset/diff/configured-analyzers.mts';
+import { testRunnerFor } from '../preset/test-runner/detect-runner.mts';
+
+type CheckedPackage = SupportId & ('typescript' | 'vitest' | 'jest' | 'mocha');
+
+const RUNNERS: readonly string[] = ['vitest', 'jest', 'mocha'] satisfies CheckedPackage[];
+
+function packageCheck(projectRoot: string, name: CheckedPackage): readonly DoctorCheck[] {
+  const manifest = ancestorDirectories(projectRoot)
+    .map((folder) => path.join(folder, 'node_modules', name, 'package.json'))
+    .find((file) => existsSync(file));
+  if (manifest === undefined) {
+    return [];
+  }
+  return [
+    checked(SUPPORT[name].name, undefined, () => {
+      const version = textOf(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version'));
+      return versionFound(name, { version, at: path.dirname(manifest) });
+    }),
+  ];
+}
+
+function runnerCheck({ projectRoot, config, analyzers }: DoctorProject): readonly DoctorCheck[] {
+  if (analyzers !== undefined && ![...analyzers].some((name) => runsProjectTests(name))) {
+    return [];
+  }
+  let runner = '';
+  const found = checked('test runner', '"tools.tests.runner" in the config', () => {
+    runner = testRunnerFor(projectRoot, optionalText(config.tools?.tests?.runner)).runner;
+    return ok(runner);
+  });
+  if (!RUNNERS.includes(runner)) {
+    return [found];
+  }
+  return [found, ...packageCheck(projectRoot, runner as CheckedPackage)];
+}
+
+export function versionChecks(project: DoctorProject): readonly DoctorCheck[] {
+  return [...packageCheck(project.projectRoot, 'typescript'), ...runnerCheck(project)];
+}
