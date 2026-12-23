@@ -1,3 +1,4 @@
+import { appendAll } from '../../lists/lists.mts';
 import { leavesRun } from '../canonical/effects.mts';
 import { cellAt, suffixTable, type Table } from '../align/lists.mts';
 import { alignLists, alignPair } from '../align/align.mts';
@@ -45,6 +46,19 @@ function runLengths(left: readonly number[], right: readonly number[]): Table {
   );
 }
 
+function maximalFrom(
+  i: number,
+  { left, right, table, width }: Table & { left: KeyedBlock['keys']; right: KeyedBlock['keys'] },
+): Stretch[] {
+  return [...right.keys()].flatMap((j) => {
+    const length = cellAt(table, i * width + j);
+    const maximal = i === 0 || j === 0 || left[i - 1] !== right[j - 1];
+    return maximal && length >= THRESHOLDS.minRunStatements
+      ? [{ i, j, length: Math.min(length, THRESHOLDS.maxRunWindow) }]
+      : [];
+  });
+}
+
 function commonStretches(leftBlock: KeyedBlock, rightBlock: KeyedBlock): Stretch[] {
   const [left, right] = [leftBlock.keys, rightBlock.keys];
   if (
@@ -56,13 +70,7 @@ function commonStretches(leftBlock: KeyedBlock, rightBlock: KeyedBlock): Stretch
   const { table, width } = runLengths(left, right);
   const stretches: Stretch[] = [];
   for (const i of left.keys()) {
-    for (const j of right.keys()) {
-      const length = cellAt(table, i * width + j);
-      const maximal = i === 0 || j === 0 || left[i - 1] !== right[j - 1];
-      if (maximal && length >= THRESHOLDS.minRunStatements) {
-        stretches.push({ i, j, length: Math.min(length, THRESHOLDS.maxRunWindow) });
-      }
-    }
+    appendAll(stretches, maximalFrom(i, { left, right, table, width }));
   }
   return stretches;
 }

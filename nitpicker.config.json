@@ -645,6 +645,11 @@
       "reason": "dependency-cruiser fills a rule's $1 placeholders with a plain replacement string, so a $ in the captured text is expanded there too; the port keeps that so the same rules match."
     },
     {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["shared/rules/decided/decided-conditions.mts"],
+      "reason": "The counted key is the finding's printed identity: it numbers findings whose identity text is the same, so two that print alike must share a key, and the text cannot change without breaking baselines."
+    },
+    {
       "rule": "no-restricted-syntax",
       "paths": ["shared/project-files/folders/files-under.mts"],
       "reason": "Binary search over a sorted file list: each step depends on the last comparison, which for...of cannot follow, and a linear scan would make folder lookups quadratic."

@@ -308,7 +308,10 @@ describe('resolveCacheStore', () => {
         NITPICKER_CACHE_AUTH_HEADER: 'nope',
       },
     });
-    expect(header.remote).toEqual({ get: expect.any(Function), put: expect.any(Function) });
+    expect([typeof header.remote?.get, typeof header.remote?.put]).toEqual([
+      'function',
+      'function',
+    ]);
     expect(header.warnings).toEqual([
       `NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value". ${textOf(linkSentence('staleCache'))}`,
     ]);

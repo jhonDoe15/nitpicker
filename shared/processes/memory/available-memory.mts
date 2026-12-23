@@ -126,7 +126,6 @@ const sizedOnce = memoized((measure: () => number | undefined) =>
   ledgerMegabytes(machineMemory(), measure()),
 );
 
-/** Hands the size of the run's ledger, measured by the process that started the run, to its children. */
 const RUN_MEMORY_VARIABLE = 'NITPICKER_RUN_MEMORY_MB';
 
 function handedMegabytes(environment: Environment): number | undefined {

@@ -2,33 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { mutantFindings, mutantMessage } from './mutation.mts';
 import { textOf } from '../../values/readers.mts';
 
+const advice =
+  'Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.';
+
 describe('mutantMessage', () => {
-  it('shows the replacement that no test caught', () => {
-    expect(
-      mutantMessage({
-        status: 'Survived',
-        label: 'StringLiteral',
-        replacement: '"Stryker was here!"',
-      }),
-    ).toBe(
-      'Survived StringLiteral: replacing this code with `"Stryker was here!"` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.',
-    );
-  });
-
-  it('asks for an assertion when the adapter gives no replacement', () => {
-    expect(mutantMessage({ status: 'Survived', label: 'NegateConditionals' })).toBe(
-      'Survived NegateConditionals: no test fails when this code changes. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.',
-    );
-  });
-
-  it('says that no test reaches uncovered code', () => {
-    expect(mutantMessage({ status: 'NoCoverage', label: 'BlockStatement' })).toBe(
+  it.each([
+    [
+      'the replacement that no test caught',
+      { status: 'Survived', label: 'StringLiteral', replacement: '"Stryker was here!"' },
+      `Survived StringLiteral: replacing this code with \`"Stryker was here!"\` fails no test. ${advice}`,
+    ],
+    [
+      'a request for an assertion when the adapter gives no replacement',
+      { status: 'Survived', label: 'NegateConditionals' },
+      `Survived NegateConditionals: no test fails when this code changes. ${advice}`,
+    ],
+    [
+      'that no test reaches uncovered code',
+      { status: 'NoCoverage', label: 'BlockStatement' },
       'NoCoverage BlockStatement: no test runs this code. Add a test that reaches it.',
-    );
+    ],
+  ])('shows %s', (_case, mutant, message) => {
+    expect(mutantMessage(mutant)).toBe(message);
   });
-
-  const advice =
-    'Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.';
 
   it('shortens a long replacement to one line', () => {
     const message = mutantMessage({

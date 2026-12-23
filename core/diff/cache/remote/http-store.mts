@@ -11,6 +11,45 @@ const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
 const WORKER_START_GRACE_MS = 3000;
 const CACHE_MISS_STATUS = 3;
 
+type Remote = {
+  readonly root: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly authHeader: string | undefined;
+  readonly timeoutMs: number;
+  broken: boolean;
+};
+
+type Reply = { readonly status: number; readonly stdout?: Buffer };
+
+function request(
+  remote: Remote,
+  { method, key, input }: { method: string; key: string; input?: string },
+): Reply {
+  if (remote.broken) {
+    return { status: 1 };
+  }
+  const result = spawnSync(
+    process.execPath,
+    [WORKER, method, `${remote.root}/${key}.json`, String(remote.timeoutMs)],
+    {
+      input,
+      env: {
+        ...remote.environment,
+        NODE_USE_ENV_PROXY: '1',
+        NITPICKER_CACHE_AUTH_HEADER_VALUE: remote.authHeader ?? '',
+      },
+      maxBuffer: MAX_ENTRY_BYTES,
+      timeout: remote.timeoutMs + WORKER_START_GRACE_MS,
+    },
+  );
+  const status = result.error === undefined && result.status !== null ? result.status : 1;
+  if (status !== 0 && status !== CACHE_MISS_STATUS) {
+    remote.broken = true;
+    warnUnreachable(remote.root);
+  }
+  return { status, stdout: result.stdout };
+}
+
 export function createHttpStore({
   baseUrl,
   environment,
@@ -25,44 +64,20 @@ export function createHttpStore({
   readonly get: (key: string) => string | undefined;
   readonly put: (key: string, text: string) => boolean;
 } {
-  const root = baseUrl.replace(/\/+$/u, '');
-  let broken = false;
-  function request(
-    method: string,
-    key: string,
-    input?: string,
-  ): { readonly status: number; readonly stdout?: Buffer } {
-    if (broken) {
-      return { status: 1 };
-    }
-    const result = spawnSync(
-      process.execPath,
-      [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
-      {
-        input,
-        env: {
-          ...environment,
-          NODE_USE_ENV_PROXY: '1',
-          NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '',
-        },
-        maxBuffer: MAX_ENTRY_BYTES,
-        timeout: timeoutMs + WORKER_START_GRACE_MS,
-      },
-    );
-    const status = result.error === undefined && result.status !== null ? result.status : 1;
-    if (status !== 0 && status !== CACHE_MISS_STATUS) {
-      broken = true;
-      warnUnreachable(root);
-    }
-    return { status, stdout: result.stdout };
-  }
+  const remote: Remote = {
+    root: baseUrl.replace(/\/+$/u, ''),
+    environment,
+    authHeader,
+    timeoutMs,
+    broken: false,
+  };
   return {
     get(key: string): string | undefined {
-      const { status, stdout } = request('GET', key);
+      const { status, stdout } = request(remote, { method: 'GET', key });
       return status === 0 ? stdout?.toString('utf8') : undefined;
     },
     put(key: string, text: string): boolean {
-      return request('PUT', key, text).status === 0;
+      return request(remote, { method: 'PUT', key, input: text }).status === 0;
     },
   };
 }

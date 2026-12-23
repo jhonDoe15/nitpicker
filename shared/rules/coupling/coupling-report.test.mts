@@ -11,6 +11,10 @@ const INVERSION_CAUSE = {
   }),
 };
 
+function near(value: number): unknown {
+  return expect.closeTo(value, 4);
+}
+
 describe('coupling report on a neutral module graph', () => {
   it('summarizes the graph and reports each module against its file', () => {
     const report = buildCouplingReport({
@@ -30,7 +34,7 @@ describe('coupling report on a neutral module graph', () => {
         fanIn: 1,
         fanOut: 1,
         totalCoupling: 2,
-        instability: expect.closeTo(0.5, 4),
+        instability: near(0.5),
       },
       { file: 'core/b.py', fanIn: 1, fanOut: 0, totalCoupling: 1, instability: 0 },
       { file: 'ui/x.py', fanIn: 0, fanOut: 1, totalCoupling: 1, instability: 1 },
@@ -73,7 +77,7 @@ describe('coupling report on a neutral module graph', () => {
       {
         source: 'stable',
         target: 'volatile',
-        delta: expect.closeTo(0.1667, 4),
+        delta: near(0.1667),
         cause: INVERSION_CAUSE,
       },
     ]);
@@ -99,7 +103,7 @@ describe('coupling report on a neutral module graph', () => {
         fanIn: 2,
         fanOut: 1,
         totalCoupling: 3,
-        instability: expect.closeTo(0.3333, 4),
+        instability: near(0.3333),
       });
       expect(report.stabilityDirection).toEqual([]);
     });
@@ -131,7 +135,7 @@ describe('coupling report on a neutral module graph', () => {
         {
           source: 'stable',
           target: 'volatile',
-          delta: expect.closeTo(0.1667, 4),
+          delta: near(0.1667),
           cause: INVERSION_CAUSE,
         },
       ];
