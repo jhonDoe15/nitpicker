@@ -9,11 +9,13 @@ use tree_sitter::Node;
 
 /// Words that name the published description of a file or artifact.
 const PUBLISHED: &[&str] = &["manifest", "metadata"];
-/// Words that name a value an attacker must not learn, wherever it is kept.
+/// Words that name a value an attacker must not learn, wherever it is kept, without a plural `s`.
 const SECRET: &[&str] = &[
-    "password", "passwd", "pwd", "secret", "token", "key", "apikey", "signature", "hmac", "mac", "credential", "auth", "otp", "session",
-    "user", "account",
+    "password", "passwd", "passcode", "pwd", "pin", "secret", "token", "key", "apikey", "signature", "sig", "hmac", "mac",
+    "credential", "auth", "otp", "code", "nonce", "salt", "csrf", "cookie", "session", "user", "account",
 ];
+/// Words that name a holder that looks a value up, which publishes nothing.
+const LOOKUP: &[&str] = &["repository", "repo", "service", "dao", "store", "client"];
 
 fn named(context: &Context, node: Node) -> Vec<String> {
     let mut found = Vec::new();
@@ -60,17 +62,26 @@ fn published(context: &Context, node: Node) -> bool {
         "method_invocation" | "field_access" => node.child_by_field_name("object"),
         _ => None,
     };
-    holder.is_some_and(|holder| named(context, holder).iter().any(|word| PUBLISHED.contains(&word.as_str())))
+    holder.is_some_and(|holder| {
+        let words = named(context, holder);
+        words.iter().any(|word| PUBLISHED.contains(&word.as_str())) && !words.iter().any(|word| LOOKUP.contains(&word.as_str()))
+    })
 }
 
-/// Whether one side of the comparison is published and neither side names a secret.
+fn secret(word: &str) -> bool {
+    SECRET.contains(&word) || word.strip_suffix('s').is_some_and(|one| SECRET.contains(&one))
+}
+
+/// Whether one side of the comparison is published and nothing about it names a secret.
 pub fn compares_published<'a>(context: &Context<'a>, call: Node<'a>) -> bool {
     let mut sides: Vec<Node> = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
     sides.retain(|side| !children(*side).is_empty() || side.kind() == "identifier");
     if sides.len() < 2 {
         sides.extend(call.child_by_field_name("object"));
     }
-    let sides: Vec<Node> = sides.into_iter().map(|side| declared(context, side)).collect();
-    let secret = sides.iter().any(|side| named(context, *side).iter().any(|word| SECRET.contains(&word.as_str())));
-    !secret && sides.iter().any(|side| published(context, *side))
+    let resolved: Vec<Node> = sides.iter().map(|side| declared(context, *side)).collect();
+    let method = crate::engine::source::ancestor(call, &["method_declaration"]).and_then(|method| method.child_by_field_name("name"));
+    let mut written = sides.iter().chain(&resolved).copied().chain(method);
+    let hidden = written.any(|node| named(context, node).iter().any(|word| secret(word)));
+    !hidden && resolved.iter().any(|side| published(context, *side))
 }

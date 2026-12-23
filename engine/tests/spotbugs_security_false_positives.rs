@@ -107,6 +107,36 @@ class SessionRouter {
     return new Random().nextDouble() < sampleRate; // exact
   }
 
+  private Random held;
+
+  String pickAssigned(List<String> liveServers) {
+    held = new Random(); // exact
+    return liveServers.get(Math.abs(held.nextInt()) % liveServers.size());
+  }
+
+  String pickByFraction(List<String> servers) {
+    return servers.get((int) (Math.random() * servers.size())); // exact
+  }
+
+  String sessionKeyFromAlphabet(char[] instanceAlphabet) {
+    return \"\" + instanceAlphabet[new Random().nextInt(62)]; // kept
+  }
+
+  String sessionSecret(List<String> serverSecrets) {
+    return serverSecrets.get(new Random().nextInt(serverSecrets.size())); // kept
+  }
+
+  static class Held {
+    private final Random shared = new Random(); // kept
+    String pick(List<String> servers) {
+      return servers.get(shared.nextInt(servers.size()));
+    }
+  }
+
+  String sessionToken(Held other) {
+    return \"\" + other.shared.nextLong();
+  }
+
   String sessionId() {
     return Long.toHexString(new Random().nextLong()); // kept
   }
@@ -151,6 +181,23 @@ class Lab {
 
   boolean secretInMetadata(String tokenHash, Manifest userMetadata) {
     return tokenHash.equals(userMetadata.sha256()); // kept
+  }
+
+  boolean secretNames(String apiTokenHash, Manifest metadata) {
+    String given = metadata.sha256();
+    return apiTokenHash.equals(given); // kept
+  }
+
+  boolean plural(String hash, Manifest metadata) {
+    return hash.equals(metadata.secrets()); // kept
+  }
+
+  boolean verifyPassword(String hash, Manifest metadata) {
+    return hash.equals(metadata.sha256()); // kept
+  }
+
+  boolean lookedUp(String hash, Manifest metadataRepository) {
+    return hash.equals(metadataRepository.sha256()); // kept
   }
 
   boolean unknownSource(String hash, String expected) {

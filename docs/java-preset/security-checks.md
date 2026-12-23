@@ -64,18 +64,21 @@ More shapes that no one can act on are left out, each a known difference from th
 
 - `CRLF_INJECTION_LOGS`: a statement whose logged values are all numbers, booleans, `UUID`s, `java.time`
   values, enums, HTTP status codes or literals is dropped, since none can hold a line break. One whose only other
-  values are messages of caught exceptions is a note that says to pass the exception as the last argument. It stays
-  as find-sec-bugs rated it when the caught type parses or validates input, or is a broad type around a parsing
-  call. A value whose type the file does not show is kept.
-- `IMPROPER_UNICODE`: dropped when every case folding of the statement compares with a literal, a constant or an
-  enum name, and neither the method nor its class names anything an allow or deny decision is made on (a role,
-  user, password, token, path, origin, host and the like).
+  values are caught exceptions or their messages is a note. It stays as find-sec-bugs rated it when the caught type
+  parses or validates input, or is a broad type around a parsing call. A value whose type the file does not show
+  (an inherited field, a lambda parameter, a ternary) is kept.
+- `IMPROPER_UNICODE`: dropped when every case folding of the statement compares with a format or protocol literal
+  (`csv`, `json`, a MIME type, a file extension, `http` and the like) or an enum name, and neither the method nor
+  its class names anything an allow or deny decision is made on (a role, user, password, key, token, path, host and
+  the like).
 - `LI_LAZY_INIT_STATIC`: dropped for an `if (field == null)` block that only fills a `String`, boxed or enum field
-  from a literal or a configuration read, as `NonThreadSafeSingleton` does.
+  from a literal, a `System` property, a boxed `valueOf`/`parse*` of one, or a `get`, `getString`, `getInt`,
+  `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named
+  `..Config`, `..Settings` or `..Properties`.
 - `DP_DO_INSIDE_DO_PRIVILEGED` and `DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED`: dropped when the module compiles
   for Java 17 or later, where the security manager is deprecated for removal.
-- `PREDICTABLE_RANDOM`: also not reported when every number only picks a server (an index into `servers`, `nodes`,
-  `hosts` and the like) or draws a sample (compared with a `sampleRate`, `probability` and the like), even in a
+- `PREDICTABLE_RANDOM`: also not reported when every number only picks a server (an index into a collection whose
+  name ends in `servers`, `nodes`, `hosts` and the like) or draws a sample (compared with a `sampleRate`, `probability` and the like), even in a
   class or method named after a secret.
 - `UNSAFE_HASH_EQUALS`: not reported when the expected value is read from a manifest or file metadata and neither
   side names a secret.
