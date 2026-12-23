@@ -80,3 +80,41 @@ pub fn is_fixed_table(scopes: &Scopes, node: Node) -> bool {
     let value = plain(node);
     (value.is("Identifier") && is_table_name(&value.name().unwrap_or_default())) || source_of(scopes, value).is("ArrayExpression")
 }
+
+fn is_exit(statement: Node) -> bool {
+    let last = if statement.is("BlockStatement") { statement.nodes("body").last().copied() } else { Some(statement) };
+    last.is_some_and(|last| last.is("ReturnStatement") || last.is("ThrowStatement"))
+}
+
+fn rules_out_shorter(text: &str, statement: Node, items: &str, pool: &str) -> bool {
+    if !statement.is("IfStatement") || !statement.node("consequent").is_some_and(is_exit) {
+        return false;
+    }
+    let Some(test) = statement.node("test").filter(|test| test.is("BinaryExpression")) else { return false };
+    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else { return false };
+    let (longer, shorter) = match test.text("operator").as_deref() {
+        Some(">") => (left, right),
+        Some("<") => (right, left),
+        _ => return false,
+    };
+    text_of(text, longer) == format!("{items}.length") && text_of(text, shorter) == format!("{pool}.length")
+}
+
+/// `isDealtFromPool`: a filtered constant pool that an earlier exit proves is as long as the list paired with it.
+pub fn is_dealt_from_pool<'s>(scopes: &Scopes<'_, 's>, text: &str, items: Node<'s>, pool: Node<'s>) -> bool {
+    let Some(member) = filter_of(scopes, pool).and_then(called_member) else { return false };
+    if !member.node("object").is_some_and(|object| is_fixed_table(scopes, object)) {
+        return false;
+    }
+    if is_fixed_table(scopes, items) || filter_of(scopes, items).is_some() {
+        return false;
+    }
+    let (items_text, pool_text) = (text_of(text, items), text_of(text, pool));
+    items.ancestors().filter(|ancestor| ancestor.is("BlockStatement")).any(|block| {
+        block
+            .nodes("body")
+            .into_iter()
+            .filter(|statement| statement.end() <= items.start())
+            .any(|statement| rules_out_shorter(text, statement, items_text, pool_text))
+    })
+}

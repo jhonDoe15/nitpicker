@@ -77,8 +77,20 @@ declare function use(...xs: unknown[]): void;
 export class Box { a: number[] = []; b: number[] = []; run() { for (let i = 0; i < this.a.length; i++) {
   use(this.a[i], this.b[i]); } } }
 declare function use(...xs: unknown[]): void;
+
+declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); if (holes.length > free.length) { return []; } return holes.map((hole, i) => [hole, free[i]]); }
+
+declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); if (free.length < holes.length) throw new Error(); return holes.map((hole, i) => [hole, free[i]]); }
 `),
   invalid: [
+    {
+      code: 'declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); return holes.map((hole, i) => [hole, free[i]]); }',
+      errors: [PAIRED('free')],
+    },
+    {
+      code: 'declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); if (free.length > holes.length) { return []; } return holes.map((hole, i) => [hole, free[i]]); }',
+      errors: [PAIRED('free')],
+    },
     {
       code: 'export function f(a: number[], b: number[]) { const ka = a.filter((x) => x > 0).map((x) => x * 2); return ka.map((x, i) => x + b[i]!); }',
       errors: [PAIRED('ka')],
