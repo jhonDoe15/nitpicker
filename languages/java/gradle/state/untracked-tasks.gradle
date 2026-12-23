@@ -8,9 +8,10 @@ def keepsState = { Task task ->
 }
 
 gradle.allprojects { project ->
-    if (temporaryCheckout(project.rootDir)) {
+    if (gradle.parent == null && temporaryCheckout(project.rootDir)) {
         project.tasks.configureEach { task ->
-            if (task instanceof Checkstyle || task.name.startsWith('nitpicker') && !keepsState(task)) {
+            def added = task instanceof Checkstyle || task.name.startsWith('nitpicker') && !keepsState(task)
+            if (added && task.respondsTo('doNotTrackState')) {
                 task.doNotTrackState('nitpicker runs in a new temporary checkout, so this state is never read again')
             }
         }
