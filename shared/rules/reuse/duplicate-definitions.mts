@@ -25,7 +25,12 @@ function isLargeEnoughForDuplicatesAnalyzer({ lines, size }: ReuseDefinition): b
 function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
   const assigned = tokens.indexOf('=');
   const modifiers = tokens.slice(0, Math.max(0, assigned));
-  if (kind !== 'const' || !modifiers.includes('static')) {
+  const packageStatic =
+    modifiers.includes('static') &&
+    !modifiers.includes('public') &&
+    !modifiers.includes('protected');
+  const moduleConstant = modifiers.includes('internal') && modifiers.includes('const');
+  if (kind !== 'const' || !(packageStatic || moduleConstant)) {
     return false;
   }
   const value = tokens
@@ -35,7 +40,7 @@ function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
     .replaceAll('_', '')
     .replace(/(?<=^-?(?:0x[\da-f]+|[\d.e+-]+))[lfd]$/iu, '');
   const isSmallNumber = Math.abs(Number(value.replace(/^-/u, ''))) <= LARGEST_SMALL_NUMBER;
-  return isSmallNumber && !modifiers.includes('public') && !modifiers.includes('protected');
+  return isSmallNumber;
 }
 
 function isShared({ kind, literal, exported }: ReuseDefinition): boolean {
