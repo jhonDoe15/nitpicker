@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
-import { containedPath } from './package-managers/contained-path.mts';
-import { managerRoot } from './package-managers/detect.mts';
+import { containedPath } from './dependency-install/contained-path.mts';
+import { managerRoot } from './dependency-install/detect.mts';
 
 const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 

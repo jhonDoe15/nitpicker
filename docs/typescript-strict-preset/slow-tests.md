@@ -43,5 +43,5 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   top-level `exceptions`, as printed in the message.
 - **Tests.** `languages/typescript/adapters/slow-tests/` (fake runner reports with a temporary
   project and baseline, the rerun, the title patterns, the path rules) and
-  `slow-tests-runners.test.mjs` (a test that really waits, on each of the four runners, asserting
+  `slow-tests-runners.integration.test.mts` (a test that really waits, on each of the four runners, asserting
   only that the rule fires).

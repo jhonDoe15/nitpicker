@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { nodeChain, enclosingSymbol, findReportedNode, stableSyntaxAnchor } from '../syntax.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { appendAll, addToGroup } from '../../../../../shared/lists/lists.mts';
 
 type Node = TypeScript.Node;
 type SourceFile = TypeScript.SourceFile;
@@ -265,7 +265,7 @@ export function collapseAnyChains(messages: readonly unknown[], sourceFile: Sour
     const grouping = groupingOf(message, sourceFile);
     if (grouping !== undefined) {
       groupingOfMessage.set(message, grouping);
-      groups.set(grouping.key, [...(groups.get(grouping.key) ?? []), message]);
+      addToGroup(groups, grouping.key, message);
     }
   }
   const emitted = new Set<string>();

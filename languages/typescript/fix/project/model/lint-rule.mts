@@ -1,5 +1,5 @@
 import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../../preset/eslint-plugin/index.mts';
 import type { LintMessage, Project } from '../typed/project-types.mts';
 
@@ -25,7 +25,7 @@ function configFor(project: Project, { ruleId, options, typed }: LintConfig): Li
     {
       files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
       languageOptions: {
-        parser: tseslint.parser,
+        parser: typescriptParser,
         sourceType: 'module',
         ecmaVersion: 'latest',
         parserOptions: typed ? { programs: [project.program] } : {},
