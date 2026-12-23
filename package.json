@@ -50,7 +50,7 @@
     "measure:shard-weights": "node scripts/shard-weights/measure.mts",
     "process-log:summary": "node scripts/process-log/summarize-cli.mts",
     "release:changelog": "node scripts/release/changelog.mts",
-    "test:installed": "NITPICKER_INSTALLED_TEST=1 vitest run --config vitest.config.mts core/installed.test.mts",
+    "test:installed": "NITPICKER_INSTALLED_TEST=1 vitest run --config vitest.config.mts core/installed.test.mts core/installed-floor/older-typescript.test.mts",
     "test:record-eslint": "node scripts/record-eslint-reports.mts",
     "test:conformance": "vitest run --config vitest.config.mts core/diff/comparison/conformance.test.mts",
     "test:java": "NITPICKER_JAVA_E2E=1 vitest run --config vitest.config.mts --no-file-parallelism",
