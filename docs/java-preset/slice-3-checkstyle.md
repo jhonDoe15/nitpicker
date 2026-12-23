@@ -139,3 +139,6 @@ differs from the original tool's:
   `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
   (`javaStyle` `spring`), both checks are suppressed (`checkstyle-suppressions-spring.xml`), in Gradle, in Maven and
   on the engine. Projects with any other formatter, or none, keep them.
+- **Lambdas as switch branches, on the engine.** In `case RED -> s -> ...` the case constant is not a lambda
+  parameter, so `LambdaParameterName` does not report it (#4151). The engine still checks the lambda the branch holds
+  (`case RED -> Bad -> ...` reports `Bad`), which Checkstyle does not.
