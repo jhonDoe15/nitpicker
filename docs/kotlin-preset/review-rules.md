@@ -705,7 +705,8 @@ guessed at.
   in an `afterEach`, `afterAll`, `afterTest`, `afterSpec`, `close` or `tearDown` function or a Kotest `afterTest { }`,
   `afterEach { }`, `afterSpec { }` or `afterContainer { }` block of the class, or in a function of the class that one of
   those calls; `Dispatchers.resetMain()` and a `reset...`, `clear...` or `restore...` call on the same project type count
-  too. A change inside one of those places is not reported, nor one in a `.use { }` block on the changed type or a
+  too. The line that writes back a `val` saved from the same state (`System.setOut(saved)`), after the function
+  changed that state, is not reported; the change before it is. A change inside one of those places is not reported, nor one in a `.use { }` block on the changed type or a
   restoring extension type (`Clock.frozen().use { }`), nor one under junit-pioneer `@RestoreSystemProperties`,
   `@DefaultLocale`, `@DefaultTimeZone` or `@StdIo`, next to a system-stubs `@SystemStub` or JUnit 4 `@Rule` field of the
   matching kind, with a Kotest `SystemPropertyTestListener`, `LocaleTestListener` or `TimeZoneTestListener`, or inside
@@ -751,6 +752,8 @@ guessed at.
   argument. That is a read in a function or test body whose statement asserts or verifies nothing and assigns to nothing,
   and, when the statement declares a `val` or `var`, whose name no later asserting statement uses, or uses only to read
   a property back that was set from it.
+  A read in a `return` statement, or in an expression-bodied function outside a test, is reported: the helper's
+  caller may compare it.
 - `RandomInTest`: the same rule id as the Java preset, reported in every test source file. Reported: `Random()` and
   `SplittableRandom()` without a seed (when `java.util` supplies the name), `Math.random()`,
   `ThreadLocalRandom.current()`, `Collections.shuffle(list)` with one argument, `Random.Default` and `Random.nextX()`
@@ -876,8 +879,8 @@ guessed at.
   `verify(m, times(n))` and `then(m).should().f(any())` with only `any*` matchers. Not reported:
   `exactly = 0`, `inverse = true`, `atMost = n`, `wasNot Called`, `never()`, `times(0)`, a call with no
   argument or with a real argument. Allowed form: assert the exact value, contents or length, and the
-  arguments of the call. The Java preset reports the same forms with the same rule id; JUnit 4 and TestNG
-  assertions are covered there.
+  arguments of the call. The Java preset has the same rule id and covers the JUnit 4 and TestNG
+  assertions.
 - `CoroutineEscapesTest`: in a test body, a `launch`, `async` or `future`, and a `launchIn`,
   `produceIn`, `stateIn` or `shareIn`, on a scope the test does not own: `CoroutineScope(...)`,
   `MainScope()`, a name declared in the file as a `CoroutineScope` (a field, `lateinit var`, local or
