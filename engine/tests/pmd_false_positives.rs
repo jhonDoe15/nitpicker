@@ -364,3 +364,11 @@ fn varargs_array_holding_only_null_is_kept() {
     assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
 }
 
+#[test]
+fn guard_log_statement_allows_getter_chains_but_not_rendering() {
+    let expected = [13, 14, 15, 16, 17, 18, 19, 20, 21].map(|line| format!("Guards.java:{line}"));
+    let mut expected = expected.to_vec();
+    expected.sort();
+    assert_eq!(lines("guard-getters", "GuardLogStatement"), expected);
+}
+

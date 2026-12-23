@@ -617,11 +617,19 @@ self::ArrayAllocation/ArrayInitializer[count(*) = 1]/NullLiteral
       <property name="guardsMethods" value="isTraceEnabled,isDebugEnabled,isLoggable"/>
       <property name="violationSuppressXPath">
         <value><![CDATA[
-let $plain := function($argument) as xs:boolean {
+let $renders := '^((to|getAs)\w*(String|Json|JSON|Xml|XML|Yaml)|get\w*(Json|JSON|Xml|XML|Yaml)\w*)$',
+    $getter := function($call) as xs:boolean {
+      exists($call/self::MethodCall[ArgumentList[@Size = 0]][not(matches(@MethodName, $renders))][matches(@MethodName, '^((get|is|has)\p{Lu}\w*|size|length|name|ordinal)$')])
+    },
+    $plain := function($argument) as xs:boolean {
       exists($argument[self::VariableAccess or self::FieldAccess or self::ThisExpression or self::StringLiteral
         or self::NumericLiteral or self::BooleanLiteral or self::CharLiteral or self::NullLiteral
-        or (self::MethodCall[ArgumentList[@Size = 0]]
+        or (self::MethodCall[ArgumentList[@Size = 0]][not(matches(@MethodName, $renders))]
             [*[1][self::VariableAccess or self::FieldAccess or self::ThisExpression]])])
+      or (exists($argument/self::MethodCall) and (every $step in $argument/descendant-or-self::*
+        satisfies (exists($step/self::VariableAccess) or exists($step/self::FieldAccess) or exists($step/self::ThisExpression)
+          or exists($step/self::TypeExpression) or exists($step/self::ClassType) or exists($step/self::ArgumentList)
+          or $getter($step))))
     }
 return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
   [every $argument in ArgumentList/*[position() > 1] satisfies $plain($argument)]
