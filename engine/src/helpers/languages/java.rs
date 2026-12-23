@@ -1,0 +1,159 @@
+use super::Listing;
+use crate::helpers::{Declared, Source, Traits, Visibility};
+use crate::engine::source::{named_children, walk};
+use crate::java::helpers::has_modifier;
+use std::collections::HashMap;
+use tree_sitter::Node;
+
+const IDENTITY: &[&str] = &["equals", "hashCode", "toString", "compareTo"];
+const QUIET: &[&str] = &["Nullable", "NotNull", "NonNull", "Nonnull", "SuppressWarnings", "Deprecated", "SafeVarargs"];
+const HOLDERS: &[&str] =
+    &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
+
+struct File<'t> {
+    text: &'t str,
+    name: &'t str,
+}
+
+impl<'t> File<'t> {
+    fn of(&self, node: Node) -> &'t str {
+        &self.text[node.byte_range()]
+    }
+
+    fn holder(&self, node: Node) -> (String, bool, bool) {
+        let (mut names, mut public, mut interface) = (Vec::new(), true, false);
+        let mut at = node.parent();
+        while let Some(parent) = at {
+            if HOLDERS.contains(&parent.kind()) {
+                if names.is_empty() {
+                    interface = parent.kind() == "interface_declaration";
+                }
+                public &= has_modifier(parent, "public");
+                names.extend(parent.child_by_field_name("name").map(|name| self.of(name)));
+            }
+            at = parent.parent();
+        }
+        names.reverse();
+        (names.join("."), public, interface)
+    }
+
+    fn annotated(&self, node: Node) -> bool {
+        named_children(node)
+            .into_iter()
+            .filter(|child| child.kind() == "modifiers")
+            .flat_map(named_children)
+            .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
+            .filter_map(|part| part.child_by_field_name("name"))
+            .any(|name| !QUIET.contains(&self.of(name).rsplit('.').next().unwrap_or_default()))
+    }
+
+    fn declared(&self, method: Node, unit: String, package: &str) -> Option<Declared> {
+        let name = self.of(method.child_by_field_name("name")?).to_string();
+        let (owner, open, interface) = self.holder(method);
+        let private = has_modifier(method, "private");
+        let visibility = if private {
+            Visibility::File
+        } else if open && (has_modifier(method, "public") || interface) {
+            Visibility::Public
+        } else {
+            Visibility::Package
+        };
+        let test = self.name.contains("src/test/") || self.name.ends_with("Test.java");
+        let traits = Traits {
+            test,
+            generated: self.text.contains("@Generated") || self.name.contains("/generated"),
+            generic: method.child_by_field_name("type_parameters").is_some(),
+            instance: !has_modifier(method, "static"),
+            identity: IDENTITY.contains(&name.as_str()),
+            wired: self.annotated(method),
+            ..Traits::default()
+        };
+        let line = method.start_position().row as u32 + 1;
+        let owner = if package.is_empty() { owner } else { format!("{package}.{owner}") };
+        Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner: Some(owner), traits })
+    }
+}
+
+pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
+    let units = crate::java::reuse::parse_units(text, name)?;
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_java::LANGUAGE.into()).map_err(|problem| problem.to_string())?;
+    let tree = parser.parse(text, None).ok_or("the parser gave no tree")?;
+    if tree.root_node().has_error() {
+        return Err("syntax error".to_string());
+    }
+    let file = File { text, name };
+    let mut source = Source { file: name.to_string(), text: text.to_string(), ..Source::default() };
+    let mut methods = Vec::new();
+    walk(tree.root_node(), |node| match node.kind() {
+        "package_declaration" => {
+            let written = named_children(node).into_iter().last().map(|part| file.of(part));
+            source.space = written.unwrap_or_default().split_whitespace().collect();
+        }
+        "import_declaration" => {
+            let full = file.of(node).trim_start_matches("import").trim_end_matches(';').trim();
+            let full = full.strip_prefix("static ").unwrap_or(full).trim();
+            match full.rsplit_once('.') {
+                Some((package, "*")) => source.unresolved |= !package.starts_with("java."),
+                Some((_, simple)) => {
+                    source.origins.insert(simple.to_string(), full.to_string());
+                    source.imports.insert(full.to_string());
+                }
+                None => {}
+            }
+        }
+        "method_declaration" => methods.push(node),
+        _ => {}
+    });
+    let starts: HashMap<u32, Node> =
+        methods.into_iter().map(|method| (method.start_position().row as u32 + 1, method)).collect();
+    source.units = units
+        .into_iter()
+        .filter_map(|unit| {
+            let method = *starts.get(&unit.start?)?;
+            let declared = file.declared(method, unit.name.clone(), &source.space)?;
+            Some((unit, declared))
+        })
+        .collect();
+    Ok(source)
+}
+
+pub fn link(sources: &mut [Source]) {
+    let mut types: HashMap<(String, String), String> = HashMap::new();
+    for source in sources.iter() {
+        let simple = source.file.rsplit('/').next().unwrap_or_default().trim_end_matches(".java");
+        types.insert((source.space.clone(), simple.to_string()), format!("{}.{simple}", source.space));
+    }
+    for source in sources.iter_mut() {
+        for ((space, simple), full) in &types {
+            if *space == source.space {
+                source.origins.entry(simple.clone()).or_insert_with(|| full.clone());
+            }
+        }
+        let own = source.file.rsplit('/').next().unwrap_or_default().trim_end_matches(".java").to_string();
+        let owner = format!("{}.{own}", source.space);
+        for (_, declared) in &source.units {
+            source.origins.insert(declared.name.clone(), format!("{owner}#{}", declared.name));
+        }
+        let fields = constants(&source.text);
+        for field in fields {
+            source.origins.insert(field.clone(), format!("{owner}#{field}"));
+        }
+    }
+}
+
+fn constants(text: &str) -> Vec<String> {
+    let mut parser = tree_sitter::Parser::new();
+    let mut found = Vec::new();
+    if parser.set_language(&tree_sitter_java::LANGUAGE.into()).is_err() {
+        return found;
+    }
+    let Some(tree) = parser.parse(text, None) else { return found };
+    walk(tree.root_node(), |node| {
+        if matches!(node.kind(), "field_declaration" | "constant_declaration" | "enum_constant") {
+            let declarator = node.child_by_field_name("declarator").unwrap_or(node);
+            found.extend(declarator.child_by_field_name("name").map(|name| text[name.byte_range()].to_string()));
+        }
+    });
+    found
+}

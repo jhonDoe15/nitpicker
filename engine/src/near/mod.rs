@@ -1,8 +1,8 @@
-mod canonical;
-mod keys;
-mod search;
+pub(crate) mod canonical;
+pub(crate) mod keys;
+pub(crate) mod search;
 mod text;
-mod tree;
+pub(crate) mod tree;
 pub mod units;
 
 use rayon::prelude::*;

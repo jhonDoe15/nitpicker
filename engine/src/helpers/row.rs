@@ -1,0 +1,131 @@
+use super::{Declared, Source, Traits, Visibility, tokens};
+use crate::near::canonical::canonical_tree;
+use crate::near::keys::{KeyMode, Bound, digest, key_of};
+use crate::near::search::parse_tree;
+use crate::near::tree::{Node, contains, make, none, pre_order};
+use crate::near::units::{TreeNode, Unit};
+use serde::Serialize;
+use std::collections::HashSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BodyShape {
+    Logic,
+    Forward,
+    Constant,
+    FieldRead,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Row {
+    pub id: String,
+    pub file: String,
+    pub name: String,
+    pub line: u32,
+    pub end: u32,
+    pub parameters: Vec<Option<String>>,
+    pub result: Option<String>,
+    pub key: String,
+    #[serde(rename = "exactKey")]
+    pub exact_key: String,
+    pub origins: Vec<String>,
+    pub operations: usize,
+    pub distinct: bool,
+    pub shape: BodyShape,
+    pub visibility: Visibility,
+    #[serde(rename = "exportedAs")]
+    pub exported_as: Vec<String>,
+    pub owner: Option<String>,
+    #[serde(flatten)]
+    pub traits: Traits,
+}
+
+const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
+const OPERATIONS: &[&str] = &["call", "new", "binary", "unary", "index", "conditional", "assign", "update"];
+
+fn text_of(node: &TreeNode) -> Option<String> {
+    node.value.clone().filter(|_| node.kind == "type")
+}
+
+fn bound_names(node: &TreeNode, found: &mut HashSet<String>) {
+    if node.kind == "name" && node.binding == Some("bound") {
+        found.extend(node.text.clone().or_else(|| node.value.clone()));
+    }
+    for child in &node.children {
+        bound_names(child, found);
+    }
+}
+
+fn parameter_name(parameter: &TreeNode) -> String {
+    let target = parameter.children.get(1);
+    target.and_then(|name| name.text.clone().or_else(|| name.value.clone())).unwrap_or_default()
+}
+
+fn distinct(node: &Node) -> bool {
+    let literal = node.is("literal") && !matches!(node.literal.as_deref(), Some("boolean" | "null"));
+    let named = node.is("member") || (node.is("name") && !node.is_bound());
+    literal || named
+}
+
+fn shape(body: &Node) -> BodyShape {
+    let [only] = body.children.as_slice() else { return BodyShape::Logic };
+    let value = if only.is("return") || only.is("evaluate") { only.child(0) } else { only };
+    if value.is("literal") || (value.is("name") && !value.is_bound()) {
+        return BodyShape::Constant;
+    }
+    if value.is("member") && value.child(0).category() == "expression" && value.child(0).children.is_empty() {
+        return BodyShape::FieldRead;
+    }
+    let plain = |node: &std::rc::Rc<Node>| node.is_bound() || node.is("literal") || node.is("this");
+    let simple = |node: &std::rc::Rc<Node>| !contains(node, &|inner| inner.is("call"), &|_| false);
+    let forwards = (value.is("call") || value.is("new"))
+        && value.children.first().is_some_and(simple)
+        && value.children.iter().skip(1).all(plain);
+    if forwards { BodyShape::Forward } else { BodyShape::Logic }
+}
+
+fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<Row> {
+    let json = serde_json::to_string(&unit.tree).ok()?;
+    let tree = canonical_tree(parse_tree(&json).ok()?).tree;
+    let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
+    let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
+    let mut bound = HashSet::new();
+    bound_names(&unit.tree, &mut bound);
+    let (start, end) = (unit.start?, unit.end?);
+    let lines = source.text.lines().skip(start as usize - 1).take((end - start) as usize + 1);
+    let written = lines.collect::<Vec<_>>().join("\n");
+    let body = tokens::body(source, &written, &bound, &names, rust);
+    let types: Vec<Option<String>> =
+        parameters.children.iter().map(|parameter| parameter.children.first().and_then(text_of)).collect();
+    let mut nodes = Vec::new();
+    pre_order(&tree, &mut nodes);
+    let operations = nodes.iter().filter(|node| OPERATIONS.contains(&&*node.kind)).count();
+    let block = tree.children.get(2)?;
+    let compared = make("function", vec![none(), tree.children.get(1)?.clone(), block.clone()]);
+    let mut inner = Vec::new();
+    pre_order(block, &mut inner);
+    let signature = format!("{types:?}|{:?}|{}", body.origins, unit.tree.value.as_deref().unwrap_or(""));
+    Some(Row {
+        id: format!("{}#{}", source.file, declared.unit),
+        file: source.file.clone(),
+        name: declared.name.clone(),
+        line: declared.line,
+        end,
+        result: unit.tree.children.first().and_then(text_of),
+        key: digest(&format!("{}|{signature}", key_of(&compared, &KEYED))),
+        exact_key: digest(&format!("{}|{signature}", body.key)),
+        parameters: types,
+        origins: body.origins.into_iter().collect(),
+        operations,
+        distinct: inner.iter().any(|node| distinct(node)),
+        shape: shape(block),
+        visibility: declared.visibility,
+        exported_as: declared.exported_as.clone(),
+        owner: declared.owner.clone(),
+        traits: declared.traits.clone(),
+    })
+}
+
+pub fn rows(source: &Source, rust: bool) -> Vec<Row> {
+    source.units.iter().filter_map(|(unit, declared)| row(source, unit, declared, rust)).collect()
+}

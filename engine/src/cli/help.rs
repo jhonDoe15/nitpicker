@@ -133,6 +133,9 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
+    internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
+nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
+  [--modules <file>] [--ask <file>] [--findings]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\

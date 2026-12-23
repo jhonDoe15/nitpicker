@@ -20,7 +20,7 @@ mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
 mod flow;
-mod helpers;
+pub(crate) mod helpers;
 pub mod javac;
 mod magic_number;
 mod naming;
