@@ -42,7 +42,11 @@ function seen(
   try {
     const lines = new Map<string, string[]>();
     const lineOf = (file: string, line: number): string => {
-      const text = lines.get(file) ?? readFileSync(path.join(found.dir, file), 'utf8').split('\n');
+      const source =
+        file.startsWith('base/') && found.base !== undefined
+          ? path.join(found.base.dir, file.slice('base/'.length))
+          : path.join(found.dir, file);
+      const text = lines.get(file) ?? readFileSync(source, 'utf8').split('\n');
       lines.set(file, text);
       return text[line - 1] ?? '';
     };
@@ -67,7 +71,9 @@ function caseRun(setup: Setup, proof: Proof, one: Case): CaseRun {
     before: found,
     after: later?.findings ?? [],
     others: others?.findings ?? [],
-    unread: [...new Set([...(own?.unread ?? []), ...(later?.unread ?? [])])].toSorted(),
+    unread: [
+      ...new Set([own, others, later].flatMap((observed) => observed?.unread ?? [])),
+    ].toSorted(),
   };
 }
 
@@ -76,7 +82,7 @@ function judgementsIn(folder: string): Judgements {
   return existsSync(file) ? judgementsOf(readFileSync(file, 'utf8')) : {};
 }
 
-export function prove(setup: Setup, proof: Proof): Evidence {
+function prove(setup: Setup, proof: Proof): Evidence {
   const runs = proof.cases.map((one) => caseRun(setup, proof, one));
   return evidenceOf(proof, runs, judgementsIn(proof.folder));
 }
@@ -97,7 +103,7 @@ function summary(evidence: Evidence): string {
   ].join('\n');
 }
 
-export function changes(previous: string, evidence: Evidence): string[] {
+function changes(previous: string, evidence: Evidence): string[] {
   const before = new Map(
     listOf(fieldOf(parseJson(previous), 'cases')).map((one) => [textOf(fieldOf(one, 'name')), one]),
   );

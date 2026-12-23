@@ -11,8 +11,10 @@
     "debatable": 0,
     "same": 3,
     "unrelated": 0,
+    "other": 0,
     "unjudged": 0
   },
+  "missed": [],
   "cases": [
     {
       "name": "codec-phonetic-encoders",
@@ -20,7 +22,7 @@
       "total": 6,
       "findings": [
         {
-          "key": "39fba8ec3047",
+          "key": "b9b03799f627",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/Caverphone.java",
           "line": 59,
@@ -28,7 +30,7 @@
           "verdict": "true"
         },
         {
-          "key": "a3ca3fa987d1",
+          "key": "577e19baf004",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/DoubleMetaphone.java",
           "line": 926,
@@ -36,7 +38,7 @@
           "verdict": "true"
         },
         {
-          "key": "60757ecff734",
+          "key": "eb4dadeb6d68",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 88,
@@ -44,7 +46,7 @@
           "verdict": "true"
         },
         {
-          "key": "5b4198608f97",
+          "key": "091ce10ab981",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 91,
@@ -52,7 +54,7 @@
           "verdict": "true"
         },
         {
-          "key": "79428de981ce",
+          "key": "93b16b28ff59",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/SoundexUtils.java",
           "line": 53,
@@ -60,7 +62,7 @@
           "verdict": "true"
         },
         {
-          "key": "c058d987a916",
+          "key": "ff85f2e88b66",
           "rule": "UseLocaleWithCaseConversions",
           "file": "src/java/org/apache/commons/codec/language/SoundexUtils.java",
           "line": 55,
@@ -71,7 +73,7 @@
       "after": [],
       "today": [
         {
-          "key": "09a5652261fd",
+          "key": "ef24fb122193",
           "rule": "StringCaseLocaleUsage",
           "file": "src/java/org/apache/commons/codec/language/DoubleMetaphone.java",
           "line": 926,
@@ -79,7 +81,7 @@
           "verdict": "same"
         },
         {
-          "key": "e5b3cc2c89e7",
+          "key": "e0b3fe0a55af",
           "rule": "StringCaseLocaleUsage",
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 88,
@@ -87,7 +89,7 @@
           "verdict": "same"
         },
         {
-          "key": "4c095e0f5dec",
+          "key": "849beac95919",
           "rule": "StringCaseLocaleUsage",
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 91,

@@ -111,8 +111,8 @@ function unpack(gitDir: string, commit: string, files: readonly string[], cache:
 export function checkout(proof: Proof, one: Case, version: Version, cache: string): Checkout {
   const commit = commitOf(one, version);
   const gitDir = fetched(cache, one.repo, commit);
-  const files =
-    version === 'base' ? one.files.filter((file) => exists(gitDir, commit, file)) : one.files;
+  const pinned = version === 'commit' || version === 'patched';
+  const files = pinned ? one.files : one.files.filter((file) => exists(gitDir, commit, file));
   const dir = unpack(gitDir, commit, files, cache);
   if (version === 'patched' && one.patch !== undefined) {
     const patch = path.resolve(proof.folder, one.patch);

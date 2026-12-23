@@ -28,6 +28,7 @@ export type Engine = {
 
 type Call = { readonly args: readonly string[]; readonly out: string; readonly binary?: string };
 
+const UNCOMPARED_GROUPS: readonly string[] = ['custom', 'development', 'group', 'typescript-typed'];
 const REPORT_EXIT_STATUSES: readonly number[] = [0, 3];
 const MAX_OUTPUT = 256 * 1024 * 1024;
 
@@ -42,7 +43,7 @@ function listedRules(engine: Engine, proof: Proof): string[] {
     },
   );
   return listOf(parseJson(listed))
-    .filter((rule) => !['custom', 'development', 'group'].includes(textOf(fieldOf(rule, 'group'))))
+    .filter((rule) => !UNCOMPARED_GROUPS.includes(textOf(fieldOf(rule, 'group'))))
     .map((rule) => textOf(fieldOf(rule, 'id')))
     .filter((id) => !id.startsWith('_') && !proof.rules.includes(id));
 }
@@ -69,6 +70,20 @@ function ownCall(engine: Engine, proof: Proof, found: Checkout, scratch: string)
   return { binary: process.execPath, args: [path.resolve(engine.root, script), ...rest], out };
 }
 
+function ruleArgs(engine: Engine, proof: Proof, selection: Selection): string[] {
+  if (selection === 'proven') {
+    return ['--rules', proof.rules.join(',')];
+  }
+  if (proof.language === 'rust') {
+    return [];
+  }
+  const rules = listedRules(engine, proof);
+  if (rules.length === 0) {
+    throw new Error(`the engine lists no ${proof.language} rule to compare with`);
+  }
+  return ['--rules', rules.join(',')];
+}
+
 function engineCall(
   engine: Engine,
   proof: Proof,
@@ -86,13 +101,11 @@ function engineCall(
   );
   const list = writeList(path.join(scratch, 'files.txt'), lines);
   const command = typescript ? 'typescript-lint' : proof.language;
-  const rules = selection === 'proven' ? proof.rules : listedRules(engine, proof);
   const args = [
     command,
     '--files',
     list,
-    '--rules',
-    rules.join(','),
+    ...ruleArgs(engine, proof, selection),
     '--out',
     out,
     ...proof.engineArgs,
@@ -156,27 +169,45 @@ function effectsObservation(
 
 function unreadOf(report: unknown): string[] {
   return listOf(fieldOf(report, 'handBacks'))
-    .filter((handBack) => textOf(fieldOf(handBack, 'reason')) === 'unparsed')
-    .map((handBack) => textOf(fieldOf(handBack, 'file')))
+    .map(
+      (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
+    )
     .toSorted();
 }
 
 function selected(proof: Proof, selection: Selection, seen: Observation): Observation {
-  if (selection === 'proven') {
-    return seen;
-  }
+  const proven = selection === 'proven';
   return {
     ...seen,
-    findings: seen.findings.filter((finding) => !proof.rules.includes(finding.rule)),
+    findings: seen.findings.filter((finding) => proof.rules.includes(finding.rule) === proven),
   };
 }
 
-export function reportObservation(found: Checkout, report: unknown): Observation {
+function within(dir: string, file: string): string | undefined {
+  const inner = path.relative(dir, path.resolve(dir, file));
+  return inner.startsWith('..') || path.isAbsolute(inner) ? undefined : inner.replaceAll('\\', '/');
+}
+
+function relative(found: Checkout, file: string): string {
+  if (file === '') {
+    return file;
+  }
+  const own = within(found.dir, file);
+  if (own !== undefined) {
+    return own;
+  }
+  const based =
+    found.base === undefined ? undefined : within(found.base.dir, path.resolve(found.dir, file));
+  if (based === undefined) {
+    throw new Error(`a finding names a file outside the case: ${file}`);
+  }
+  return `base/${based}`;
+}
+
+function reportObservation(found: Checkout, report: unknown): Observation {
   const findings = listOf(fieldOf(report, 'findings'))
     .map((row) => ({
-      file: path.isAbsolute(textOf(fieldOf(row, 'file')))
-        ? path.relative(found.dir, textOf(fieldOf(row, 'file')))
-        : textOf(fieldOf(row, 'file')),
+      file: relative(found, textOf(fieldOf(row, 'file'))),
       rule: textOf(fieldOf(row, 'rule')),
       line: numberOr(fieldOf(row, 'line'), 0),
       column: numberOr(fieldOf(row, 'column'), 0),

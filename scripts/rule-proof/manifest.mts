@@ -11,7 +11,7 @@ import {
 
 export type Spot = { readonly file: string; readonly lines: readonly [number, number] };
 export type Jar = { readonly url: string; readonly sha256: string };
-export type Kind = 'fix' | 'sample' | 'seeded';
+type Kind = 'fix' | 'sample' | 'seeded';
 
 export type Case = {
   readonly name: string;
@@ -27,7 +27,7 @@ export type Case = {
 };
 
 export type Language = 'java' | 'typescript' | 'rust';
-export type Runner = 'engine' | 'effects' | 'command' | 'script';
+type Runner = 'engine' | 'effects' | 'command' | 'script';
 
 export type Proof = {
   readonly id: string;
@@ -40,12 +40,12 @@ export type Proof = {
   readonly cases: readonly Case[];
 };
 
-export type Verdict = 'true' | 'false' | 'debatable' | 'same' | 'unrelated';
+export type Verdict = 'true' | 'false' | 'debatable' | 'same' | 'unrelated' | 'other';
 export type Judgements = Readonly<
   Record<string, { readonly verdict: Verdict; readonly reason: string }>
 >;
 
-const VERDICTS: readonly Verdict[] = ['true', 'false', 'debatable', 'same', 'unrelated'];
+const VERDICTS: readonly Verdict[] = ['true', 'false', 'debatable', 'same', 'unrelated', 'other'];
 const KINDS: readonly Kind[] = ['fix', 'sample', 'seeded'];
 const LANGUAGES: readonly Language[] = ['java', 'typescript', 'rust'];
 const RUNNERS: readonly Runner[] = ['engine', 'effects', 'command', 'script'];
@@ -118,10 +118,7 @@ function caseOf(value: unknown): Case {
     fixed === undefined || COMMIT.test(textOf(fixed)),
     `${what}: fixed must be 40 hex digits`,
   );
-  required(
-    kind !== 'fix' || base !== undefined || fixed !== undefined,
-    `${what}: a fix case needs the fixed commit`,
-  );
+  required(kind !== 'fix' || fixed !== undefined, `${what}: a fix case needs the fixed commit`);
   required(kind !== 'seeded' || patch !== undefined, `${what}: a seeded case needs patch`);
   return {
     name,

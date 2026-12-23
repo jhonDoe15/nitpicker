@@ -1,37 +1,37 @@
 {
-  "39fba8ec3047": {
+  "b9b03799f627": {
     "verdict": "true",
-    "reason": "toLowerCase() on a word to encode depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "a3ca3fa987d1": {
+  "577e19baf004": {
     "verdict": "true",
-    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "60757ecff734": {
+  "eb4dadeb6d68": {
     "verdict": "true",
-    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "5b4198608f97": {
+  "091ce10ab981": {
     "verdict": "true",
-    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "79428de981ce": {
+  "93b16b28ff59": {
     "verdict": "true",
-    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "c058d987a916": {
+  "ff85f2e88b66": {
     "verdict": "true",
-    "reason": "toUpperCase() in the cleaning loop depends on the default locale; the fix commit gave it one."
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
   },
-  "09a5652261fd": {
+  "ef24fb122193": {
     "verdict": "same",
     "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
   },
-  "e5b3cc2c89e7": {
+  "e0b3fe0a55af": {
     "verdict": "same",
     "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
   },
-  "4c095e0f5dec": {
+  "849beac95919": {
     "verdict": "same",
     "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
   }
