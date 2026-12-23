@@ -1013,7 +1013,7 @@ impl<'a, 't> Machine<'a, 't> {
                 (Some(Item::Map(entries)), Some(key)) => {
                     let mut entries: Vec<(Item, Seq)> = entries.iter().filter(|(known, _)| !self.same(known, &key)).cloned().collect();
                     entries.push((key, arguments[2].clone()));
-                    Seq::One(Item::Map(Rc::new(entries)))
+                    Seq::One(Item::Map(std::sync::Arc::new(entries)))
                 }
                 _ => Seq::Empty,
             },
@@ -1028,13 +1028,13 @@ impl<'a, 't> Machine<'a, 't> {
                         }
                     }
                 }
-                Seq::One(Item::Map(Rc::new(merged)))
+                Seq::One(Item::Map(std::sync::Arc::new(merged)))
             }
             ("map:entry", 2) => match self.atoms(&arguments[0]).into_iter().next() {
-                Some(key) => Seq::One(Item::Map(Rc::new(vec![(key, arguments[1].clone())]))),
+                Some(key) => Seq::One(Item::Map(std::sync::Arc::new(vec![(key, arguments[1].clone())]))),
                 None => Seq::Empty,
             },
-            ("array:of", 1) => Seq::One(Item::Array(Rc::new(arguments[0].items().iter().map(|item| Seq::One(item.clone())).collect()))),
+            ("array:of", 1) => Seq::One(Item::Array(std::sync::Arc::new(arguments[0].items().iter().map(|item| Seq::One(item.clone())).collect()))),
             ("array:size", 1) => match arguments[0].items().first() {
                 Some(Item::Array(members)) => Seq::whole(members.len() as i64),
                 _ => Seq::Empty,
