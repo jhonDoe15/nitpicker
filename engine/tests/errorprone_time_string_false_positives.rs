@@ -1,0 +1,77 @@
+//! Error Prone checks about times, strings and nullness, hardened against #4929, #4639, #4208, #4199, #4179, #4110 and
+//! #4109: each test pairs the shapes no longer reported with the nearest ones that still are.
+#[path = "support/errorprone_lines.rs"]
+mod errorprone_lines;
+use errorprone_lines::lines;
+
+/// The lines of the source that carry the marker.
+fn marked(source: &str) -> Vec<u64> {
+    source.lines().enumerate().filter(|(_, line)| line.ends_with("// reported")).map(|(at, _)| at as u64 + 1).collect()
+}
+
+fn check(name: &str, path: &str, source: &str, flags: &[&str]) {
+    assert_eq!(lines(name, &[(path, source)], flags), marked(source), "{name} {flags:?}");
+}
+
+#[test]
+fn a_local_date_only_stored_in_an_object_that_stays_in_the_test_is_skipped() {
+    let source = r#"
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.Test;
+
+class EventTest {
+  record Event(LocalDate date, String path) {}
+  record Stamp(LocalDateTime at, String path) {}
+  record Seen(LocalDate day, String path) {}
+
+  @Test
+  void kept() {
+    Event event = new Event(LocalDate.now(), "/x");
+    Stamp stamp = new Stamp(LocalDateTime.now(), "/y");
+    assertEquals("/x", event.path());
+    assertEquals("/y", stamp.path());
+  }
+
+  @Test
+  void handedOn() {
+    Event event = new Event(LocalDate.now(), "/x"); // reported
+    send(event);
+  }
+
+  @Test
+  void compared() {
+    Event event = new Event(LocalDate.now(), "/x"); // reported
+    assertEquals(event, event);
+  }
+
+  @Test
+  void readBack() {
+    Seen seen = new Seen(LocalDate.now(), "/x"); // reported
+    assertEquals(1, seen.day().getDayOfMonth());
+  }
+
+  @Test
+  void later(int which) {
+    switch (which) {
+      case 1:
+        Stamp stamp = new Stamp(LocalDateTime.now(), "/z"); // reported
+        stamp.path();
+      case 2:
+        take(stamp);
+    }
+  }
+
+  private void take(Stamp stamp) {}
+
+  @Test
+  void passedDirectly() {
+    send(new Event(LocalDate.now(), "/x")); // reported
+  }
+
+  private void send(Event event) {}
+}
+"#;
+    check("JavaTimeDefaultTimeZone", "src/test/java/EventTest.java", source, &[]);
+}

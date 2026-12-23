@@ -883,11 +883,13 @@ Known difference: Error Prone and PMD report both in any source they read; the m
 
 ## Known differences from Error Prone
 
-The maintainers decided in #3900 to harden checks against false positives even where the result then differs
-from Error Prone. Each difference below has a fixture and a still-reported twin in
-`engine/tests/errorprone_false_positives.rs`, except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`,
-whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
-`engine/tests/errorprone_concurrency_false_positives.rs`.
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs from Error
+Prone. Each difference below has a fixture and a still-reported twin in `engine/tests/errorprone_false_positives.rs`,
+except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`, whose fixtures are in
+`engine/tests/fixtures/errorprone-concurrency` and are tested in
+`engine/tests/errorprone_concurrency_false_positives.rs`. Those of #4929, #4639, #4208, #4199, #4179 and #4110 are
+tested in `engine/tests/errorprone_time_string_false_positives.rs`. The last bullet, on sources that do not compile, has
+no fixture.
 
 - `JavaTimeDefaultTimeZone` (#4065): in test code, `ZonedDateTime.now()` and `OffsetDateTime.now()` are not
   reported when the value is only stored: it is the whole argument of a Lombok builder setter or of a record
@@ -895,8 +897,14 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor body is not read), the test file never reads the property by a call without arguments, a field access
   or a method reference, and the method names no `ZoneId`, `ZoneOffset`, `UTC`, `Instant`, `Clock`, `atZone` or
   `atOffset`. These two types keep the instant, but code under test that takes a date or a clock time out of the
-  stored value is not seen. Still reported: `LocalDate`, `LocalDateTime` and every other type, derived values
-  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code.
+  stored value is not seen. Still reported: every other type, derived values
+  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code (`LocalDate` and
+  `LocalDateTime`: see #4929).
+- `JavaTimeDefaultTimeZone` (#4929): `LocalDate.now()` and `LocalDateTime.now()` are not reported in the stored shape
+  above when, on top of its conditions, the object is kept in a local whose every other mention calls an accessor of
+  another property, so that the object is not handed to other code. Constructor and accessor bodies are not read, so
+  one that compares the date with a zoned value is not seen. An object that is passed on, compared or returned stays
+  reported.
 - `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
   is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
   `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
