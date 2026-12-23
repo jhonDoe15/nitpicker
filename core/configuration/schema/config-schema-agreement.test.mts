@@ -418,7 +418,9 @@ describe('config schema and validator on exceptions', () => {
       python: { exceptions: [{ rule, ...entry }] },
     }));
 
-    expect(configs.filter(validatorAccepts).length).toBeGreaterThan(0);
+    expect(configs.filter(validatorAccepts)).toEqual(
+      configs.filter((_config, index) => !['E501', 'S101'].includes(ids[index] ?? '')),
+    );
     expect(wronglyRejected(configs)).toEqual([]);
     expect(
       disagreement({

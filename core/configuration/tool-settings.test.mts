@@ -187,11 +187,8 @@ describe('tool precedence', () => {
 
 describe('TypeScript project config', () => {
   it('accepts a config path independently of the compiler engine', () => {
-    expect(
-      validateConfig({
-        tools: { typescript: { project: 'config/types.json', engine: 'project' } },
-      }),
-    ).toBeDefined();
+    const tools = { typescript: { project: 'config/types.json', engine: 'project' } };
+    expect(validateConfig({ tools })).toEqual({ tools });
   });
   it.each([
     '',

@@ -302,6 +302,7 @@
   "pmd/SwitchStmtsShouldHaveDefault": ["bug"],
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
+  "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
   "pmd/ThreadLocalNeverRemoved": ["bug", "reliability", "security"],
   "pmd/TimerNotStoppedOnClose": ["reliability", "async"],

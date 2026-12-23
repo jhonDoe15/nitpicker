@@ -131,8 +131,8 @@ export async function checkoutOutput(
     stderr: output.stderr,
   });
   return `${output.stdoutText}${output.stderrText}`
-    .replaceAll(`${links.repositoryUrl}/blob/main/`, `${links.tagRoot}/`)
-    .replaceAll(`${links.repositoryUrl}/blob/${LATEST_RELEASE_TAG}/`, `${links.tagRoot}/`);
+    .replaceAll(`${links.repositoryUrl}/blob/main/`, () => `${links.tagRoot}/`)
+    .replaceAll(`${links.repositoryUrl}/blob/${LATEST_RELEASE_TAG}/`, () => `${links.tagRoot}/`);
 }
 
 export async function installedHelpText(

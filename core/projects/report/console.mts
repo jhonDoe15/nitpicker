@@ -173,7 +173,7 @@ function summaryLines(projects: readonly SummaryEntry[], details: boolean): stri
   return [
     ...ran.map(summaryLine),
     ...skippedLines(skipped, ({ reason }) => reason).map((line) =>
-      line.replace('  skip ', `  ${textOf(MARKS['skipped'])} `),
+      line.replace('  skip ', () => `  ${textOf(MARKS['skipped'])} `),
     ),
   ];
 }

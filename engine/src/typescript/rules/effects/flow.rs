@@ -3,7 +3,7 @@
 use super::views::At;
 use crate::typescript::types::tables::kind as k;
 
-const PROMISE_STEPS: [&str; 3] = ["then", "catch", "finally"];
+pub const PROMISE_STEPS: [&str; 3] = ["then", "catch", "finally"];
 const COMBINATORS: [&str; 4] = ["all", "allSettled", "any", "race"];
 const TERMINAL_METHODS: [&str; 15] = [
     "exec", "then", "first", "execute", "executeTakeFirst", "executeTakeFirstOrThrow", "getMany", "getOne", "getOneOrFail", "getRawMany",

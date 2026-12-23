@@ -2,6 +2,8 @@ import { maskKotlinSource } from '../adapters/kotlin/rules/kotlin-literals.mts';
 import { closingIndex } from './brackets.mts';
 import { maskJavaSource } from './java-masking.mts';
 
+const KOTLIN = 'kotlin';
+
 const TEST_ANNOTATION =
   /@(?:[\w.]+\.)?(?:Test|ParameterizedTest|RepeatedTest|TestTemplate)\b(\s*\((?:[^()]|\([^()]*\))*\))?/g;
 const DISABLED = /@(?:[\w.]+\.)?(?:Disabled|Ignore)\b/;
@@ -19,7 +21,7 @@ const WRAPPER = /^\s*\w+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s*\{/;
 export type TestMethod = { name: string; body: string };
 
 function maskedSource(text: string, language: string): string {
-  return language === 'kotlin' ? maskKotlinSource(text).code : maskJavaSource(text);
+  return language === KOTLIN ? maskKotlinSource(text).code : maskJavaSource(text);
 }
 
 function lineIndent(code: string, index: number): number {
@@ -69,7 +71,7 @@ function bodyOf({
 }
 
 function nameOf(head: string, language: string): string | undefined {
-  if (language === 'kotlin') {
+  if (language === KOTLIN) {
     const match = /\bfun\b/.test(head) ? KOTLIN_NAME.exec(head) : undefined;
     return match?.[1] ?? match?.[2];
   }
@@ -123,7 +125,7 @@ export function testMethods(text: string, language: string): TestMethod[] {
 export function definedFunctions(text: string, language: string): TestMethod[] {
   const code = maskedSource(text, language);
   const starts =
-    language === 'kotlin'
+    language === KOTLIN
       ? [...code.matchAll(/\bfun\b/g)].map((match) => match.index)
       : [0, ...[...code.matchAll(/[;{}]/g)].map((match) => match.index + 1)];
   const found = new Map<number, TestMethod>();

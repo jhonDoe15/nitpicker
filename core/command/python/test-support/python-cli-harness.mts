@@ -61,7 +61,7 @@ export function usePythonFixtures(runNitpickerCli: RunNitpickerCli): PythonFixtu
     vi.stubEnv('FAKE_PYTHON_LOG', log);
     return () =>
       readFileSync(log, 'utf8')
-        .split('\n')
+        .split(/\r?\n/u)
         .filter(Boolean)
         .map((line) => fakeCallOf(parseJson(line)));
   }

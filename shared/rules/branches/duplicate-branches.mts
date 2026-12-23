@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { branchKey } from './arm-keys.mts';
 import { branchGroups } from './arms.mts';
 import { guardSimplifications } from './guards/guard-merges.mts';
@@ -45,7 +46,7 @@ function equalArms(group: BranchGroup): ArmClass[] {
   const classes = new Map<string, Arm[]>();
   for (const arm of group.arms.filter((arm, index) => isComparable(group, arm, index))) {
     const armKey = branchKey(arm.body);
-    classes.set(armKey, [...(classes.get(armKey) ?? []), arm]);
+    addToGroup(classes, armKey, arm);
   }
   return [...classes].filter(([, arms]) => arms.length > 1);
 }

@@ -25,6 +25,8 @@ import type {
 } from './typed/runner-types.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
+import { isStrictlyInside } from '../../../../shared/filesystem.mts';
+
 export const TEST_TIMEOUT_MS: number = TEST_TIMEOUT_CEILING_MS;
 const MAX_WORKERS = 4;
 
@@ -102,7 +104,7 @@ export function coverageOutputFile(options: TestOptions): string {
 
 export function temporaryProjectPath(options: TestOptions, name: string): string {
   const filePath = path.resolve(options.projectRoot, `.nitpicker-diff-${name}`);
-  if (!filePath.startsWith(`${options.projectRoot}${path.sep}`)) {
+  if (!isStrictlyInside(options.projectRoot, filePath)) {
     throw new Error(`Temporary test file is outside the project: ${filePath}`);
   }
   if (existsSync(filePath)) {

@@ -43,6 +43,8 @@ const MANIFEST_ROWS: readonly ManifestRow[] = [
     'Add it to the project dependencies, in a dev group for tests and tooling (in Go, run `go mod tidy`).',
   ],
 ];
+const EXCEPTIONS_KEY = 'exceptions';
+const CHECKS_PAGE = 'checks';
 const CHECKS_DOCS: readonly DocsLink[] = [{ label: 'Checks catalog', path: 'spec/checks.md' }];
 
 const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
@@ -97,12 +99,12 @@ function deadCodeEntry([rule, summary, why, allowed, narrowing = {}]: DeadCodeRo
   return ruleEntry({
     tool: DEAD_CODE_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: TYPESCRIPT_AND_JAVASCRIPT,
     summary,
     why,
     allowed,
-    exception: { key: 'exceptions', rule, ...narrowing },
+    exception: { key: EXCEPTIONS_KEY, rule, ...narrowing },
     docs: CHECKS_DOCS,
   });
 }
@@ -118,7 +120,7 @@ function codingStandardsEntry([
   return ruleEntry({
     tool: CODING_STANDARDS_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: CODING_STANDARDS,
     summary,
     why,
@@ -126,7 +128,7 @@ function codingStandardsEntry([
     ...(pattern === undefined
       ? {}
       : { pattern, barePattern: true, samples: [`coding-standards/${String(sample)}`] }),
-    exception: { key: 'exceptions', rule },
+    exception: { key: EXCEPTIONS_KEY, rule },
     docs: CHECKS_DOCS,
   });
 }
@@ -135,12 +137,12 @@ function manifestEntry([rule, summary, why, allowed]: ManifestRow): RuleEntry {
   return ruleEntry({
     tool: 'dependencies',
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: { python: ['python'], go: ['go'] },
     summary,
     why,
     allowed,
-    exception: { key: 'exceptions', rule, presetKeys: { python: 'python.exceptions' } },
+    exception: { key: EXCEPTIONS_KEY, rule, presetKeys: { python: 'python.exceptions' } },
     docs: CHECKS_DOCS,
   });
 }

@@ -52,7 +52,8 @@ export function isDirectory(directory: string): boolean {
 
 export function isStrictlyInside(parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  const outside = relative === '..' || relative.startsWith(`..${path.sep}`);
+  return relative !== '' && !outside && !path.isAbsolute(relative);
 }
 
 export function readTextIfExists(file: string): string {
@@ -155,5 +156,15 @@ export function writeLines<T>(
     }
   } finally {
     closeSync(descriptor);
+  }
+}
+
+export function readJsonFile(file: string): unknown {
+  const text = readFileSync(file, 'utf8');
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch (error) {
+    throw new SyntaxError(`${file} is not valid JSON, so it cannot be read`, { cause: error });
   }
 }

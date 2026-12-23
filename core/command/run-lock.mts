@@ -11,9 +11,11 @@ type LockedRun = {
   readonly projectKey?: string | undefined;
 };
 
+const LOCK_HASH_LENGTH = 12;
+
 export function resolveRunLockPath(projectRoot: string, projectKey?: string): string {
   const identity = projectKey === undefined ? projectRoot : `${projectRoot}@${projectKey}`;
-  const name = `nitpicker-run-${createHash('sha256').update(identity).digest('hex').slice(0, 12)}.lock`;
+  const name = `nitpicker-run-${createHash('sha256').update(identity).digest('hex').slice(0, LOCK_HASH_LENGTH)}.lock`;
   return path.resolve(projectRoot, runGit(projectRoot, ['rev-parse', '--git-path', name]).trim());
 }
 

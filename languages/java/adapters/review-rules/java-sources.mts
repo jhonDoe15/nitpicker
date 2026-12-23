@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
@@ -9,6 +9,7 @@ import type {
   SourceProject,
   StaticImport,
 } from './review-types.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 type DirectoryEntry = { readonly name: string };
 
@@ -133,7 +134,7 @@ export function javaFilesUnder(root: string): string[] {
 }
 
 export function readJavaSource(file: string): string | undefined {
-  return existsSync(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
+  return isFile(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
 }
 
 export function packageOf(text: string): string {

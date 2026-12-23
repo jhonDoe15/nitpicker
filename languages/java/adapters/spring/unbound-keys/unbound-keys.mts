@@ -78,7 +78,7 @@ function knownIndex(
 function uniqueByLine(keys: readonly WrittenKey[]): WrittenKey[] {
   const seen = new Set<string>();
   return keys.filter(({ path: file, line, key }) => {
-    const id = `${file}\0${String(line)}\0${judgedKey(key)}`;
+    const id = JSON.stringify([file, line, judgedKey(key)]);
     const fresh = !seen.has(id);
     seen.add(id);
     return fresh;

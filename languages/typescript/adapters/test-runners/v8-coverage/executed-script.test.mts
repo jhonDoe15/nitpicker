@@ -127,5 +127,6 @@ describe('the file of a script V8 ran', () => {
     expect(scriptFile(`${pathToFileURL(file).href}?node-test-mock=0`)).toBeUndefined();
     expect(scriptFile(`${pathToFileURL(file).href}?esmk=1`)).toBeUndefined();
     expect(scriptFile('node:fs')).toBeUndefined();
+    expect(scriptFile('file://[')).toBeUndefined();
   });
 });

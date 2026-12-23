@@ -150,7 +150,12 @@ function visibleConstants(
     const mentions = sees(test, constant, namesOwner);
     if (mentions !== undefined) {
       const key = valueKey(constant.value);
-      byValue.set(key, [...(byValue.get(key) ?? []), { ...constant, mentions }]);
+      const group = byValue.get(key);
+      if (group) {
+        group.push({ ...constant, mentions });
+      } else {
+        byValue.set(key, [{ ...constant, mentions }]);
+      }
     }
   }
   return byValue;
