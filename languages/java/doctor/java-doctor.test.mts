@@ -34,8 +34,11 @@ describe('the Java checks of nitpicker doctor', () => {
     vi.stubEnv('JAVA_HOME', jdkOf('17.0.2'));
     expect(checks({})[0]?.status).toBe('ok');
 
-    vi.stubEnv('JAVA_HOME', jdkOf('11.0.1'));
-    expect(checks({})[0]?.found).toContain('needs 17 or newer');
+    const old = jdkOf('11.0.1');
+    vi.stubEnv('JAVA_HOME', old);
+    expect(checks({})[0]?.found).toBe(
+      `JDK 11 (${path.join(old, 'bin', 'java')}); nitpicker needs 17 or newer`,
+    );
   });
 
   it.skipIf(process.platform === 'win32')('finds an executable Gradle wrapper', () => {
@@ -48,8 +51,12 @@ describe('the Java checks of nitpicker doctor', () => {
       environment: {},
     });
 
-    expect(build).toMatchObject({ name: 'gradle', status: 'ok' });
-    expect(build?.found).toContain('gradlew');
+    expect(build).toEqual({
+      name: 'gradle',
+      status: 'ok',
+      found: `${path.join(gradle, 'gradlew')}, not started`,
+      override: 'NITPICKER_GRADLE',
+    });
   });
 
   it('reports a JDK and a Maven that are not there', () => {
@@ -58,8 +65,9 @@ describe('the Java checks of nitpicker doctor', () => {
 
     const [jdk, maven] = checks({ NITPICKER_MAVEN: path.join(root, 'no-mvn') });
 
-    expect(jdk).toMatchObject({ name: 'JDK', status: 'problem', override: 'JAVA_HOME' });
-    expect(maven).toMatchObject({ name: 'mvn', status: 'problem', override: 'NITPICKER_MAVEN' });
+    const problem = { status: 'problem', found: expect.any(String) };
+    expect(jdk).toEqual({ ...problem, name: 'JDK', override: 'JAVA_HOME' });
+    expect(maven).toEqual({ ...problem, name: 'mvn', override: 'NITPICKER_MAVEN' });
   });
 
   it('takes the wrapper of a parent folder before the tool on the path', () => {
@@ -73,13 +81,25 @@ describe('the Java checks of nitpicker doctor', () => {
       environment: {},
     });
 
-    expect(maven?.status).toBe('ok');
-    expect(maven?.found).toContain('mvnw');
+    expect(maven).toEqual({
+      name: 'mvn',
+      status: 'ok',
+      found: `${path.join(root, 'mvnw')}, not started`,
+      override: 'NITPICKER_MAVEN',
+    });
   });
 
   it.skipIf(process.platform === 'win32')('reports a wrapper with Windows line endings', () => {
     writeFileSync(path.join(root, 'mvnw'), '#!/bin/sh\r\n');
 
-    expect(checks({})[1]?.found).toContain('Windows line endings');
+    const script = path.join(root, 'mvnw');
+    expect(checks({})[1]).toEqual({
+      name: 'mvn',
+      status: 'problem',
+      found:
+        `${script} has Windows line endings (CRLF), so it cannot start. Convert it to LF and add ` +
+        '"mvnw text eol=lf" to .gitattributes, so a checkout keeps it that way.',
+      override: 'NITPICKER_MAVEN',
+    });
   });
 });

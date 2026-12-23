@@ -1,6 +1,6 @@
 import { FIXED_SLEEP_RULE } from '../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { withWaitAdvice } from './wait-advice.mts';
+import { AWAITILITY_ADVICE, withWaitAdvice } from './wait-advice.mts';
 import { applyRuleMessages } from './rule-messages.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { defined } from '../builds/test-support/defined.mts';
@@ -19,6 +19,18 @@ const sleep = {
 };
 const other = { ...sleep, rule: 'NegativeWaitInTest', message: 'Do not prove absence by waiting.' };
 
+const timedWait = (check: string): string =>
+  'A timed wait, join(ms) or wait(ms), returns as soon as the thread ends or is notified, so it ' +
+  'does not slow a passing test, but it also returns when the time runs out, and the test then ' +
+  `goes on as if the wait had succeeded. Check the outcome: ${check}; call wait(ms) only in a ` +
+  'loop that checks its condition against a deadline.';
+const JOIN_CHECK =
+  'assertThat(thread.join(Duration.ofSeconds(5))).isTrue() for a thread, or assert the result of ' +
+  'CountDownLatch.await(5, SECONDS)';
+const AWAIT_CHECK =
+  'await().atMost(Duration.ofSeconds(5)).until(() -> !thread.isAlive()) with Awaitility, which ' +
+  `the project's tests use, or ${JOIN_CHECK}`;
+
 const projectWith = temporaryProjectMaker('nitpicker-wait-advice-');
 
 describe('withWaitAdvice', () => {
@@ -27,11 +39,7 @@ describe('withWaitAdvice', () => {
       manifest: { testAwaitility: true },
     });
 
-    expect(advised?.message).toMatch(
-      /^A fixed wait .* with Awaitility, which the project's tests use: /u,
-    );
-    expect(advised?.message).toMatch(/not pollDelay\(\.\.\.\)\.until\(\(\) -> true\)/u);
-    expect(advised?.message).toMatch(/A sleep in a mock answer or a thread body is allowed\.$/u);
+    expect(advised?.message).toBe(AWAITILITY_ADVICE);
     expect(applyRuleMessages([defined(advised)])[0]?.message).toBe(
       `${defined(advised).message} ${hintFor('pmd/FixedSleepInTest', sleep.path)}`,
     );
@@ -54,12 +62,12 @@ describe('withWaitAdvice', () => {
     const javaRoots = { testSourceRoots: ['src/test/java'] };
     const kotlinRoots = { testSourceRoots: [], kotlinTestSourceRoots: ['src/test/kotlin'] };
 
-    expect(withWaitAdvice([sleep], { manifest: javaRoots, projectRoot: java })[0]?.message).toMatch(
-      /with Awaitility/u,
+    expect(withWaitAdvice([sleep], { manifest: javaRoots, projectRoot: java })[0]?.message).toBe(
+      AWAITILITY_ADVICE,
     );
     expect(
       withWaitAdvice([sleep], { manifest: kotlinRoots, projectRoot: kotlin })[0]?.message,
-    ).toMatch(/with Awaitility/u);
+    ).toBe(AWAITILITY_ADVICE);
   });
 
   it('does not count Awaitility named only in a comment or in main code', () => {
@@ -102,13 +110,7 @@ describe('withWaitAdvice for a timed wait', () => {
       projectRoot: root(),
     });
 
-    expect(timed?.message).toMatch(
-      /^A timed wait, join\(ms\) or wait\(ms\), returns as soon as the thread ends or is notified/u,
-    );
-    expect(timed?.message).toMatch(
-      /assertThat\(thread\.join\(Duration\.ofSeconds\(5\)\)\)\.isTrue\(\)/u,
-    );
-    expect(timed?.message).not.toMatch(/Awaitility/u);
+    expect(timed?.message).toBe(timedWait(JOIN_CHECK));
     expect(fixed).toEqual({ ...join, location: { line: 5 } });
   });
 
@@ -118,8 +120,6 @@ describe('withWaitAdvice for a timed wait', () => {
       projectRoot: root(),
     });
 
-    expect(timed?.message).toMatch(
-      /^A timed wait, .*until\(\(\) -> !thread\.isAlive\(\)\) with Awaitility/u,
-    );
+    expect(timed?.message).toBe(timedWait(AWAIT_CHECK));
   });
 });

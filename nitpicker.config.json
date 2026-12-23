@@ -98,6 +98,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-internal-module-mocks",
+      "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
+      "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
+    },
+    {
       "rule": "large-file",
       "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
       "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
@@ -755,6 +760,12 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "java-gradle-state-e2e": {
+            "language": "java",
+            "include": ["languages/java/adapters/state/untracked-tasks.gradle.e2e.test.mts"],
+            "testTimeoutMs": 400000,
+            "testDeclarationCeilingMs": 400000
           },
           "kotlin-review-e2e": {
             "language": "kotlin",

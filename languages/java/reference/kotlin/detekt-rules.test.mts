@@ -32,7 +32,7 @@ describe('detektEntries', () => {
     const pinned = nitpickerDetektRules().map(({ ruleset, rule }) => `detekt.${ruleset}.${rule}`);
 
     expect(defaults.length).toBeGreaterThan(50);
-    expect(pinned.length).toBeGreaterThan(0);
+    expect(pinned).toContain('detekt.potential-bugs.UnsafeCallOnNullableType');
     expect([...defaults, ...pinned].filter((rule) => !ids.has(rule))).toEqual([]);
     expect(entries).toHaveLength(ids.size);
   });
