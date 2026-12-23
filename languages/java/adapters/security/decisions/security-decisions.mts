@@ -5,7 +5,9 @@ import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { sourceTextReader } from '../../reporting/function-locator.mts';
 import { sourceView, type SourceView } from '../log-forging/evidence/method-headers.mts';
+import { projectEnums } from '../types/project-enums.mts';
 import { foldsNoDecision } from './case-folding.mts';
+import { fillsFromConfiguration } from './lazy-config.mts';
 
 const PRIVILEGED = new Set([
   'DP_DO_INSIDE_DO_PRIVILEGED',
@@ -21,10 +23,11 @@ export type DecisionOptions = {
 
 type Sources = {
   readonly view: (file: string) => SourceView | undefined;
+  readonly isEnum: (name: string) => boolean;
   readonly noSecurityManager: boolean;
 };
 
-function sourcesOf({ projectRoot, compiler }: DecisionOptions): Sources {
+function sourcesOf({ projectRoot, sourceRoots, compiler }: DecisionOptions): Sources {
   const read = sourceTextReader(projectRoot);
   const views = new Map<string, SourceView | undefined>();
   return {
@@ -35,6 +38,7 @@ function sourcesOf({ projectRoot, compiler }: DecisionOptions): Sources {
       }
       return views.get(file);
     },
+    isEnum: projectEnums(projectRoot, sourceRoots),
     noSecurityManager:
       compiler !== undefined && javaRelease(compilerOf(compiler)) >= WITHOUT_SECURITY_MANAGER,
   };
@@ -45,7 +49,7 @@ function kept(result: SarifResult, sources: Sources): boolean {
   if (PRIVILEGED.has(rule)) {
     return !sources.noSecurityManager;
   }
-  if (rule !== 'IMPROPER_UNICODE') {
+  if (rule !== 'IMPROPER_UNICODE' && rule !== 'LI_LAZY_INIT_STATIC') {
     return true;
   }
   const location = result.locations?.[0]?.physicalLocation;
@@ -56,7 +60,9 @@ function kept(result: SarifResult, sources: Sources): boolean {
     return true;
   }
   const line = numberOr(Reflect.get(region, 'startLine'), 0);
-  return !foldsNoDecision(view, file, line);
+  return rule === 'IMPROPER_UNICODE'
+    ? !foldsNoDecision(view, file, line)
+    : !fillsFromConfiguration(view, line, sources.isEnum);
 }
 
 /**
