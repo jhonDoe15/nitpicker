@@ -145,3 +145,70 @@ describe('disjoint-consumer-groups', () => {
     expect(designRun({ ...facts, types: published }, 'disjoint-consumer-groups')).toEqual([]);
   });
 });
+
+describe('refused-member', () => {
+  const storage = owner('src/store/storage.ts', 'Storage', { kind: 'interface' });
+  const write = fn(storage, 'write');
+  const implementer = (name: string, refuses: boolean) => {
+    const type = owner(`src/store/${name}.ts`, name, { supertypes: [storage.id] });
+    return { type, member: fn(type, 'write', refuses ? { refuses: true } : {}) };
+  };
+  const run = (implementers: ReturnType<typeof implementer>[], tests: string[] = []) =>
+    designRun(
+      designFacts({
+        types: [storage, ...implementers.map(({ type }) => type)],
+        callables: [write, ...implementers.map(({ member }) => member)],
+        tests,
+      }),
+      'refused-member',
+    );
+
+  it('reports a member that two implementations only refuse, on the interface', () => {
+    const findings = run([implementer('Archive', true), implementer('Snapshot', true)]);
+
+    expect(findings.map(({ path }) => path)).toEqual([storage.file]);
+  });
+
+  it('passes a member that one implementation refuses', () => {
+    expect(run([implementer('Archive', true), implementer('Memory', false)])).toEqual([]);
+  });
+
+  it('does not count a test double', () => {
+    const implementers = [implementer('Archive', true), implementer('Fake', true)];
+
+    expect(run(implementers, ['src/store/Fake.ts'])).toEqual([]);
+  });
+
+  it('counts classes, not the overloads one class refuses', () => {
+    const archive = implementer('Archive', true);
+    const overload = { ...archive.member, id: `${archive.member.id}(number)` };
+    const facts = designFacts({
+      types: [storage, archive.type],
+      callables: [write, archive.member, overload],
+    });
+
+    expect(designRun(facts, 'refused-member')).toEqual([]);
+  });
+
+  it('passes a refusal that a subclass overrides', () => {
+    const bases = [implementer('Archive', true), implementer('Snapshot', true)];
+    const supertypes = bases.slice(0, 1).map(({ type }) => type.id);
+    const child = owner('src/store/Child.ts', 'Child', { supertypes });
+    const facts = designFacts({
+      types: [storage, child, ...bases.map(({ type }) => type)],
+      callables: [write, fn(child, 'write'), ...bases.map(({ member }) => member)],
+    });
+
+    expect(designRun(facts, 'refused-member')).toEqual([]);
+  });
+
+  it('passes a member of a base class, which is not an interface', () => {
+    const refusing = [implementer('Archive', true), implementer('Snapshot', true)];
+    const facts = designFacts({
+      types: [{ ...storage, kind: 'class' }, ...refusing.map(({ type }) => type)],
+      callables: [write, ...refusing.map(({ member }) => member)],
+    });
+
+    expect(designRun(facts, 'refused-member')).toEqual([]);
+  });
+});

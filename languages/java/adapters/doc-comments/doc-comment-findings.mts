@@ -31,9 +31,9 @@ function mainSourceFiles({ projectRoot, manifest, kotlin }: DocCommentRequest): 
     ...(kotlin ? textsOf(fieldOf(manifest, 'kotlinSourceRoots')) : []),
   ];
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];
-  const files = roots.flatMap((root) => {
-    const directory: unknown = pathInside(projectRoot, root);
-    return typeof directory === 'string' ? sourceFilesUnder(directory, extensions) : [];
+  const files = roots.flatMap((sourceRoot) => {
+    const directory = pathInside(projectRoot, sourceRoot);
+    return directory === undefined ? [] : sourceFilesUnder(directory, extensions);
   });
   return [...new Set(files)].sort();
 }

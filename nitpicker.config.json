@@ -109,6 +109,39 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
+      "reason": "A stack frame whose URL has a stray % is kept as written: it only names a file in a report."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/adapters/lint-engine/lint-engine.mts",
+        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+      ],
+      "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/oxlint/test-support/oxlint-project.mts"],
+      "reason": "Test support: the lint run under test gets the environment the test process was started with, plus the case's policy and project variables."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"],
+      "reason": "The test run preload records what tests print, so it wraps the global console itself."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/typecheck/native-diagnostics.mts"],
+      "reason": "A diagnostic message chain is converted into the same nested shape; its depth is the depth of one compiler message."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/typecheck/globals/global-diagnostics.mts"],
+      "reason": "A file that cannot be read or parsed counts as one that declares `using`, so the type check asks for global diagnostics, which is the safe answer."
+    },
+    {
       "rule": "large-file",
       "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
       "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
@@ -202,6 +235,13 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/java/builds/jar-annotations/test-support/annotated-class.mts"],
       "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+      ],
+      "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -682,6 +722,93 @@
       "rule": "nitpicker/no-null",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
+    },
+    {
+      "rule": "nitpicker/no-real-time-random-or-network",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-process.test.mts"],
+      "reason": "Times the deadline of a real child process, which fake timers cannot drive."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": [
+        "languages/java/adapters/gradle-rulesets/ruleset-messages.test.mts",
+        "languages/java/adapters/errorprone/error-prone-report.e2e.test.mts",
+        "languages/java/adapters/kotlin/rules/kotlin-rules.test.mts"
+      ],
+      "reason": "Guards checks over tool catalogs and rule tables against passing with nothing to check; their counts change with tool versions."
+    },
+    {
+      "rule": "nitpicker/no-partial-output-assertion",
+      "paths": ["languages/java/adapters/java-e2e/pit-targets.e2e.test.mts"],
+      "reason": "A PIT XML report is too large to pin; the assertions name the parts that matter."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/java/adapters/kotlin/scan/time/units/kotlin-tokens.mts",
+        "languages/java/adapters/kotlin/scan/time/units/unit-expressions.mts",
+        "languages/java/adapters/kotlin/scan/time/units/unit-reports.mts"
+      ],
+      "reason": "A recursive-descent parser advances one shared cursor and collects into one report list; copies would lose both."
+    },
+    {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": [
+        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
+        "languages/java/adapters/reporting/sarif/processing/pmd-processing-errors.mts"
+      ],
+      "reason": "Each pairs a filtered list with the one-to-one map of that same list, so the positions match."
+    },
+    {
+      "rule": "nitpicker/require-tree-sitter-error-check",
+      "paths": [
+        "languages/java/adapters/near-duplicates/extract/creation/exceptions/catches.mts",
+        "languages/java/adapters/near-duplicates/extract/cross/names/inherited.mts",
+        "languages/java/adapters/near-duplicates/kotlin/expressions.mts",
+        "languages/java/adapters/near-duplicates/tree/expressions.mts"
+      ],
+      "reason": "A recovered tree here can only change indentation, decline a fix or change one unit shape; Kotlin units with errors are skipped, and Java annotated varargs parse as errors and are read on purpose."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": [
+        "languages/java/adapters/kotlin/review-rules/blocking/type-names.mts",
+        "languages/java/adapters/reuse/kotlin-type-aliases.mts"
+      ],
+      "reason": "Every prefix passed in ends with its separator, so the check compares whole segments."
+    },
+    {
+      "rule": "nitpicker/no-negative-count",
+      "paths": ["languages/java/adapters/kotlin/scan/log-calls.mts"],
+      "reason": "The closing index of a call is never before its start: an unterminated call ends at the length of the file."
+    },
+    {
+      "rule": "nitpicker/no-blank-number-coercion",
+      "paths": [
+        "languages/java/adapters/kotlin/scan/operands/constant-comparisons.mts",
+        "languages/java/adapters/kotlin/scan/time/units/kotlin-tokens.mts"
+      ],
+      "reason": "The text has already matched a number pattern, so it is never blank."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/adapters/kotlin/kotlin-tools.mts"],
+      "reason": "The joined parts are a constant list and a setting already validated as a project-relative path at config load."
+    },
+    {
+      "rule": "nitpicker/require-promise-reject",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-execution.mts"],
+      "reason": "Never rejects by design: a child error is recorded, close follows, and the outcome carries the error."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-supervisor.mts"],
+      "reason": "The supervisor is run directly as its own process and answers on standard output."
+    },
+    {
+      "rule": "nitpicker/no-float-equality-in-tests",
+      "paths": ["languages/java/adapters/metrics/java-coupling.test.mts"],
+      "reason": "The metrics are rounded to four decimals by the code under test, so the exact values are its contract."
     }
   ],
   "analyzerTimeoutMinutes": {

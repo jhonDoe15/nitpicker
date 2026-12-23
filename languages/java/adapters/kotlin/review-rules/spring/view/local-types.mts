@@ -15,6 +15,8 @@ import type {
   Transform,
 } from '../typed/spring-shapes.mts';
 
+const LAMBDA = 'lambda';
+const CLASS = 'class';
 const THIS = /^this\./u;
 const IDENTIFIER = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const RECEIVER_HOSTS = new Set<string | undefined>(['apply', 'run', 'with']);
@@ -30,7 +32,7 @@ const INDEXED_HOSTS = new Set<string | undefined>([
 const INITIALIZER_TYPES = new Map([['groupBy', 'Map<Any, List<Any>>']]);
 const COMPONENT_TYPES = new Map([['partition', ['List<Any>', 'List<Any>']]]);
 const DEPTH = 8;
-const BOUNDARIES = new Set(['fun', 'class', 'object']);
+const BOUNDARIES = new Set(['fun', CLASS, 'object']);
 
 function lambdaReceiver(scope: ScopeFact): Receiver | undefined {
   if (!RECEIVER_HOSTS.has(scope.host)) {
@@ -48,7 +50,7 @@ export function implicitReceiver(
   const end = chain.findIndex(({ k }) => BOUNDARIES.has(k));
   const inner = end < 0 ? chain : chain.slice(0, end);
   const receiver = inner
-    .filter(({ k }) => k === 'lambda')
+    .filter(({ k }) => k === LAMBDA)
     .map((scope) => lambdaReceiver(scope))
     .find((found) => found !== undefined);
   if (receiver !== undefined) {
@@ -62,7 +64,7 @@ export function implicitReceiver(
 function itScope(view: SpringView, scopeId: number | undefined): ScopeFact | undefined {
   return view
     .chain(scopeId)
-    .find(({ k, params }) => (k === 'lambda' && params === undefined) || k === 'fun');
+    .find(({ k, params }) => (k === LAMBDA && params === undefined) || k === 'fun');
 }
 
 export function receiverOf(view: SpringView, invocation: InvocationFact): Receiver | undefined {
@@ -72,21 +74,21 @@ export function receiverOf(view: SpringView, invocation: InvocationFact): Receiv
     return implicit?.text === undefined ? undefined : implicit;
   }
   const lambda = receiver === 'it' ? itScope(view, scope) : undefined;
-  return lambda?.k === 'lambda' && IT_HOSTS.has(lambda.host) && lambda.qualifier !== undefined
+  return lambda?.k === LAMBDA && IT_HOSTS.has(lambda.host) && lambda.qualifier !== undefined
     ? { text: lambda.qualifier, scope: lambda.parent }
     : { text: receiver, scope };
 }
 
 export function declaresLocally(view: SpringView, id: number | undefined, name: string): boolean {
   for (const scope of view.chain(id)) {
-    if (scope.k === 'class' || scope.k === 'object') {
+    if (scope.k === CLASS || scope.k === 'object') {
       return false;
     }
     const declared =
       scope.k === 'fun'
         ? view.functionOf(scope)?.parameters.some((entry) => entry.name === name)
         : (scope.params ?? []).some((entry) => entry.name === name) ||
-          (scope.k === 'lambda' && scope.params === undefined && name === 'it');
+          (scope.k === LAMBDA && scope.params === undefined && name === 'it');
     if (
       declared ||
       (view.file.locals ?? []).some((local) => local.scope === scope.id && local.name === name)
@@ -98,7 +100,7 @@ export function declaresLocally(view: SpringView, id: number | undefined, name: 
 }
 
 function iterableStep(scope: ScopeFact, component: number | undefined): Step {
-  const iterable = scope.k === 'lambda' || scope.k === 'fun' ? scope.qualifier : scope.range;
+  const iterable = scope.k === LAMBDA || scope.k === 'fun' ? scope.qualifier : scope.range;
   if (iterable === undefined) {
     return { type: undefined };
   }
@@ -125,14 +127,14 @@ function positionalComponent(
 
 function parameterStep(scope: ScopeFact, name: string): Step | undefined {
   const parameter = (scope.params ?? []).find((entry) => entry.name === name);
-  const implicit = scope.k === 'lambda' && scope.params === undefined && name === 'it';
+  const implicit = scope.k === LAMBDA && scope.params === undefined && name === 'it';
   if (parameter === undefined && !implicit) {
     return undefined;
   }
   if (parameter?.type !== undefined) {
     return { type: parameter.type };
   }
-  if (scope.k === 'lambda' && IT_HOSTS.has(scope.host)) {
+  if (scope.k === LAMBDA && IT_HOSTS.has(scope.host)) {
     return { next: { id: scope.parent, text: scope.qualifier } };
   }
   const { type, component } = positionalComponent(scope, parameter);
@@ -176,7 +178,7 @@ function classMemberType(view: SpringView, scope: ScopeFact, name: string): stri
 }
 
 function scopeStep(view: SpringView, scope: ScopeFact, name: string): Step | undefined {
-  if (scope.k === 'class') {
+  if (scope.k === CLASS) {
     const type = classMemberType(view, scope, name);
     return type === undefined ? undefined : { type };
   }

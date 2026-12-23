@@ -1,0 +1,108 @@
+use crate::context::calls::{needless, unused};
+use crate::engine::{Options, report};
+use crate::typescript::calls::{self, Request};
+use crate::typescript::context::Package;
+use crate::{context::calls::Facts, java};
+use serde_json::{Value, json};
+use std::path::Path;
+
+const PASS: &str = "call-sites";
+
+fn usage(reason: &str) -> ! {
+    crate::engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
+}
+
+fn listed(file: &str) -> Vec<String> {
+    let text = crate::cli::args::read(file);
+    text.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect()
+}
+
+#[derive(Default)]
+struct Given {
+    out: Option<String>,
+    project: Option<String>,
+    files: Option<String>,
+    packages: Option<String>,
+    tests: Vec<String>,
+    entries: Vec<String>,
+    published: Vec<String>,
+    other: Vec<String>,
+    library: Vec<String>,
+    java: bool,
+    options: Options,
+}
+
+fn given(args: &[String]) -> (crate::cli::Args, Given) {
+    let mut arguments = crate::cli::Args::new(PASS, args);
+    let mut given = Given::default();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--out" => given.out = Some(arguments.value("--out")),
+            "--project" => given.project = Some(arguments.value("--project")),
+            "--files" => given.files = Some(arguments.value("--files")),
+            "--packages" => given.packages = Some(arguments.value("--packages")),
+            "--tests" => given.tests = listed(&arguments.value("--tests")),
+            "--entries" => given.entries = listed(&arguments.value("--entries")),
+            "--published" => given.published = listed(&arguments.value("--published")),
+            "--other" => given.other = listed(&arguments.value("--other")),
+            "--library" => given.library = listed(&arguments.value("--library")),
+            "--language" => {
+                given.java = match arguments.value("--language").as_str() {
+                    "java" => true,
+                    "typescript" => false,
+                    other => usage(&format!("unknown language {other}")),
+                }
+            }
+            _ if java::settings::argument(&mut arguments, &argument, &mut given.options) => {}
+            _ => arguments.unknown(&argument),
+        }
+    }
+    (arguments, given)
+}
+
+fn java_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<Value>) {
+    java::calls::facts(&java::calls::Request {
+        project,
+        files,
+        tests: given.tests,
+        entries: given.entries,
+        published: given.published,
+        other: given.other,
+        library: given.library,
+        options: given.options,
+    })
+}
+
+fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<Value>) {
+    let packages: Vec<Package> = given.packages.map_or_else(Vec::new, |file| {
+        let request = crate::cli::args::read(&file);
+        serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
+    });
+    calls::facts(&Request { project, files, packages, tests: given.tests, entries: given.entries })
+}
+
+pub fn run(args: &[String]) {
+    let (arguments, mut given) = given(args);
+    let out = arguments.required(given.out.take(), "--out");
+    let project = arguments.required(given.project.take(), "--project");
+    let files = listed(&arguments.required(given.files.take(), "--files"));
+    let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
+    let java = given.java;
+    let tests = given.tests.clone();
+    let (facts, hand_backs) =
+        if java { java_facts(&project, files, given) } else { typescript_facts(&project, files, given) };
+    let language = if java { "java" } else { "typescript" };
+    let tests = tests.iter().map(String::as_str).collect();
+    let unused = unused::results(&facts.functions, &tests);
+    let functions = if java { &[] } else { facts.functions.as_slice() };
+    let needless = needless::parameters(functions, &tests);
+    let body = json!({
+        "language": language,
+        "functions": facts.functions,
+        "library": facts.library,
+        "unusedResults": unused,
+        "needlessParameters": needless,
+    });
+    let output = report::facts(PASS, hand_backs, body);
+    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+}

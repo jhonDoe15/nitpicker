@@ -1,5 +1,7 @@
 import { closingIndex } from '../kotlin-source.mts';
 
+const RESOURCE = 'resource';
+
 export type Segment = { name: string; call: boolean; start: number; qualifier: string | undefined };
 export type Opened = { start: number; end: number };
 type Kinds = Map<string, string>;
@@ -109,10 +111,10 @@ export function chainStart(code: string, start: number): number {
 function declaredKinds(code: string): Kinds {
   const kinds: Kinds = new Map();
   for (const [, name = '', type = ''] of code.matchAll(DECLARED_TYPE)) {
-    kinds.set(name, FILE_TYPES.has(type) ? 'file' : 'resource');
+    kinds.set(name, FILE_TYPES.has(type) ? 'file' : RESOURCE);
   }
   for (const [, name = '', value = ''] of code.matchAll(DECLARED_VALUE)) {
-    kinds.set(name, /^(?:File|Path)/.test(value) ? 'file' : 'resource');
+    kinds.set(name, /^(?:File|Path)/.test(value) ? 'file' : RESOURCE);
   }
   const typed = new Set(
     [...code.matchAll(DECLARED_TYPE), ...code.matchAll(DECLARED_VALUE)].map((m) => m.index),
@@ -140,7 +142,7 @@ function receiverKind(code: string, dot: number, kinds: Kinds): string | undefin
     ) {
       return 'file';
     }
-    return RESOURCE_CALLS.has(name) ? 'resource' : undefined;
+    return RESOURCE_CALLS.has(name) ? RESOURCE : undefined;
   }
   return qualifier === undefined || qualifier === 'this' ? kinds.get(name) : undefined;
 }
@@ -201,7 +203,7 @@ export function openedCloseables(code: string): Opened[] {
     ...members(
       code,
       RESOURCE_MEMBER,
-      (_segment, match) => receiverKind(code, match.index, kinds) === 'resource',
+      (_segment, match) => receiverKind(code, match.index, kinds) === RESOURCE,
     ),
   ].toSorted((left, right) => left.start - right.start);
 }

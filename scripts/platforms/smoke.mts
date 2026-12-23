@@ -121,6 +121,7 @@ function keepReports(repository: { readonly root: string }, directory: string): 
 }
 
 export type SampleRun = Launch & {
+  readonly packages?: readonly string[] | undefined;
   readonly sample: string;
   readonly runtime: string;
   readonly reportsDirectory: string | undefined;
@@ -130,12 +131,15 @@ export function runSample({
   sample,
   runtime,
   reportsDirectory,
+  packages = [],
   ...launch
 }: SampleRun): PlatformRun {
-  const repository = createSampleRepository(sample);
+  const repository = createSampleRepository(sample, packages);
+  const installed = path.join(repository.root, 'node_modules/nitpicker/core/cli.mjs');
+  const cli = launch.cli ?? (packages.length > 0 ? installed : undefined);
   try {
     const allReports = path.join(repository.root, 'reports/all');
-    const shared = { ...launch, runtime, root: repository.root };
+    const shared = { ...launch, cli, runtime, root: repository.root };
     function evidence(part: string): string {
       return containedPath(path.join(repository.root, 'reports/coverage-evidence'), part);
     }
@@ -178,6 +182,7 @@ function main(): void {
       runtime: { type: 'string', default: 'node' },
       node: { type: 'string' },
       cli: { type: 'string' },
+      install: { type: 'string', multiple: true },
     },
   });
   if (!Object.hasOwn(RUNTIMES, values.runtime)) {
@@ -192,6 +197,7 @@ function main(): void {
       runtime: values.runtime,
       node: values.node,
       cli: values.cli,
+      packages: values.install,
       reportsDirectory: containedPath(values.output, `${sample}-reports`),
     });
     writeFileSync(path.join(values.output, `${sample}.json`), `${JSON.stringify(run, null, 2)}\n`);

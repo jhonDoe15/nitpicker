@@ -6,8 +6,8 @@ import { replacedToolNotices } from '../../../core/tooling/native-binary/replace
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { installedDependencies } from '../adapters/dependency-graph/installed-dependencies.mts';
-import { detectPackageManager } from '../adapters/dependency-graph/package-managers/detect.mts';
-import { missingDependenciesMessage } from '../adapters/dependency-graph/package-managers/install.mts';
+import { detectPackageManager } from '../adapters/dependency-graph/dependency-install/detect.mts';
+import { missingDependenciesMessage } from '../adapters/dependency-graph/dependency-install/install.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
 import {
   compilerSetting,
@@ -15,6 +15,10 @@ import {
   tsrsResolution,
   type TypeScriptCompiler,
 } from '../adapters/typed-engine/compiler-binary.mts';
+import { versionChecks } from './version-checks.mts';
+
+const JSCPD = 'jscpd';
+const TSGOLINT = 'tsgolint';
 
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
@@ -53,18 +57,18 @@ function compilerCheck({ config, environment }: DoctorProject): DoctorCheck {
 }
 
 function duplicatesCheck({ environment }: DoctorProject): DoctorCheck {
-  return checked('jscpd', undefined, () => {
+  return checked(JSCPD, undefined, () => {
     const file = jscpdBinary(environment);
-    return replacedOr(replacedToolNotices('jscpd'), ok(`${file} starts`));
+    return replacedOr(replacedToolNotices(JSCPD), ok(`${file} starts`));
   });
 }
 
 function typedLintCheck({ config }: DoctorProject): DoctorCheck {
   const override = '"tools.eslint.engine" in the config';
   if (fieldOf(fieldOf(config.tools, 'eslint'), 'engine') === 'eslint') {
-    return { name: 'tsgolint', status: 'skipped', found: 'ESLint lints instead', override };
+    return { name: TSGOLINT, status: 'skipped', found: 'ESLint lints instead', override };
   }
-  return checked('tsgolint', override, () => {
+  return checked(TSGOLINT, override, () => {
     const file = tsgolintBinary();
     return whenStarts(file, ok(`${file} starts`), ['--help']);
   });
@@ -72,18 +76,20 @@ function typedLintCheck({ config }: DoctorProject): DoctorCheck {
 
 export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[] {
   const enabled = project.analyzers;
-  const used = (
+  function used(
     name: string,
     analyzers: readonly string[],
     check: (project: DoctorProject) => DoctorCheck,
-  ): DoctorCheck =>
-    enabled === undefined || analyzers.some((analyzer) => enabled.has(analyzer))
+  ): DoctorCheck {
+    return enabled === undefined || analyzers.some((analyzer) => enabled.has(analyzer))
       ? check(project)
       : { name, status: 'skipped', found: 'no enabled analyzer uses it' };
+  }
   return [
     dependenciesCheck(project),
+    ...versionChecks(project),
     used('TypeScript compiler', ['typescript-typecheck'], compilerCheck),
-    used('jscpd', ['duplicates'], duplicatesCheck),
-    used('tsgolint', ['eslint-lint', 'eslint-errors'], typedLintCheck),
+    used(JSCPD, ['duplicates'], duplicatesCheck),
+    used(TSGOLINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
   ];
 }

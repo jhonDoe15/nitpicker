@@ -1,0 +1,178 @@
+{
+  "003e31e538bc": {
+    "verdict": "true",
+    "reason": "The line writes framesetOk: `framesetOk = true;`."
+  },
+  "00de6b6770fb": {
+    "verdict": "true",
+    "reason": "The line writes pos: `this.pos = pos;`."
+  },
+  "03e6f6b2beb5": {
+    "verdict": "true",
+    "reason": "The line writes reader: `reader = null;`."
+  },
+  "0421e1b447fa": {
+    "verdict": "true",
+    "reason": "The line writes tags: `tags.put(namespaceEntry.getKey(), nsTags);`."
+  },
+  "07ab476132f3": {
+    "verdict": "true",
+    "reason": "The line writes tail: `tail = null;`."
+  },
+  "09313160d8f8": {
+    "verdict": "true",
+    "reason": "The line writes charBuf: `charBuf = null;`."
+  },
+  "0a287137960f": {
+    "verdict": "true",
+    "reason": "The line writes parserOptions: `private int parserOptions = 0; // internal tree-builder options; see H`."
+  },
+  "0b7e0441369b": {
+    "verdict": "true",
+    "reason": "The line writes noscriptState: `noscriptState = null;`."
+  },
+  "0bdc16753ab5": {
+    "verdict": "true",
+    "reason": "The line writes errors: `errors.add(new ParseError(reader, \"Unexpectedly reached end of file (E`."
+  },
+  "0cc70411f37d": {
+    "verdict": "true",
+    "reason": "The line writes baseUriSetFromDoc: `baseUriSetFromDoc = false;`."
+  },
+  "0ec50a799cfb": {
+    "verdict": "true",
+    "reason": "The line writes errors: `errors.add(new ParseError(reader, \"Unexpected character '%s' in input `."
+  },
+  "10af3e3eaba9": {
+    "verdict": "true",
+    "reason": "The line writes state: `private TokeniserState state = TokeniserState.Data; // current tokenis`."
+  },
+  "111116165c06": {
+    "verdict": "true",
+    "reason": "The line writes errors: `errors = maxErrors > 0 ? ParseErrorList.tracking(maxErrors) : ParseErr`."
+  },
+  "111503f9c257": {
+    "verdict": "true",
+    "reason": "The line writes emitQueue: `next = emitQueue.remove();`."
+  },
+  "11ae8997f2df": {
+    "verdict": "true",
+    "reason": "The line writes errorMsg: `this.errorMsg = errorMsg;`."
+  },
+  "120f4470db8a": {
+    "verdict": "true",
+    "reason": "The line writes tail: `current = next = tail = null;`."
+  },
+  "15bdfe9043db": {
+    "verdict": "true",
+    "reason": "The line writes emitPending: `emitPending = token;`."
+  },
+  "17a5c8229e12": {
+    "verdict": "true",
+    "reason": "The line writes emitQueue: `emitQueue.add(element);`."
+  },
+  "1c4ee167e142": {
+    "verdict": "true",
+    "reason": "The line writes hasEmptyAttrValue: `hasEmptyAttrValue = false;`."
+  },
+  "1e352848985c": {
+    "verdict": "true",
+    "reason": "The line writes preserveTagCase: `preserveTagCase = tag;`."
+  },
+  "1f30c15b5c6d": {
+    "verdict": "true",
+    "reason": "The line writes multipointHolder: `final private int[] multipointHolder = new int[2];`."
+  },
+  "20df599c83f2": {
+    "verdict": "true",
+    "reason": "The line writes ElementSelectorChars: `private static final char[] ElementSelectorChars = {'*', '|', '_', '-'`."
+  },
+  "218c458ccc0b": {
+    "verdict": "true",
+    "reason": "The line writes deferredEls: `final private HashSet<Element> deferredEls = new HashSet<>(); // off-s`."
+  },
+  "2210d9251199": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = StringUtil.releaseBuilder(builder);`."
+  },
+  "2415f33696c6": {
+    "verdict": "true",
+    "reason": "The line writes StringPool: `private static final SoftPool<String[]> StringPool = new SoftPool<>(()`."
+  },
+  "24d4b56849bf": {
+    "verdict": "true",
+    "reason": "The line writes bufLength: `bufLength -= bufPos;`."
+  },
+  "268b240119b8": {
+    "verdict": "true",
+    "reason": "The line writes errors: `errors = new ParseErrorList(copy.errors); // only copies size, not con`."
+  },
+  "27035dcffda7": {
+    "verdict": "true",
+    "reason": "The line writes bufPos: `bufPos += offset;`."
+  },
+  "27e76b184449": {
+    "verdict": "true",
+    "reason": "The line writes attrValue: `final private TokenData attrValue = new TokenData();`."
+  },
+  "295a084d1cff": {
+    "verdict": "true",
+    "reason": "The line writes maxDepth: `this.maxDepth = maxDepth;`."
+  },
+  "4538bd503c96": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = null;`."
+  },
+  "53babef12407": {
+    "verdict": "true",
+    "reason": "The line writes builder: `builder = null;`."
+  },
+  "6065c3052ad3": {
+    "verdict": "true",
+    "reason": "The line writes owners: `this.owners = owners;`."
+  },
+  "719ad030084c": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = String.valueOf(Character.toChars(codepoint));`."
+  },
+  "8131ede1ae32": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = null;`."
+  },
+  "88be07238c82": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = String.valueOf(c);`."
+  },
+  "a892092338ed": {
+    "verdict": "true",
+    "reason": "The line writes value: `this.value = null;`."
+  },
+  "be86f81a2c57": {
+    "verdict": "true",
+    "reason": "The line writes builder: `builder = StringUtil.borrowBuilder();`."
+  },
+  "c2fccec1f5e3": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = str;`."
+  },
+  "c50e8b0d4d3d": {
+    "verdict": "true",
+    "reason": "The line writes vetRepository: `this.vetRepository = vetRepository;`."
+  },
+  "c5216c25549f": {
+    "verdict": "true",
+    "reason": "The line writes types: `this.types = types;`."
+  },
+  "c8cb56d1de37": {
+    "verdict": "true",
+    "reason": "The line writes builder: `builder = null;`."
+  },
+  "f4e30c8d0d18": {
+    "verdict": "true",
+    "reason": "The line writes owners: `this.owners = owners;`."
+  },
+  "fc504792d84c": {
+    "verdict": "true",
+    "reason": "The line writes value: `value = str;`."
+  }
+}

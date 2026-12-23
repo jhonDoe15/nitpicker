@@ -165,11 +165,11 @@ export function configurationFiles(): string[] {
 }
 
 function readPinnedVersions(initScript: string = INIT_SCRIPT): string {
-  const pinned: unknown = readPinnedTools(initScript);
+  const pinned = readPinnedTools(initScript);
   const versions = Object.entries(fieldsOf(pinned)).map(
     ([name, version]) => `${name}@${textOf(version)}`,
   );
-  const jscpd: unknown = jscpdVersion();
+  const jscpd = jscpdVersion();
   return [...versions, `jscpd@${textOf(jscpd)}`].join(';');
 }
 

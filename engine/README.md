@@ -226,10 +226,15 @@ The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine
 run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
 `java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the
 session's fingerprint) starts `session --inbox <folder>/<group>` and waits up to 5 s for `session.json`; every request
-of that group then goes out as `java-module --session`. The run's end writes `finish` in every group folder, waits for
-`session.json` to go, and removes the folder. A group that is one call (not a `java-module` request) and a session that
-does not come up run as before; `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ
-(`--synthetic-parameter-names`, #4478) get their own session until that setting is per request.
+of that group then goes out as `java-module --session`. The calls that read a class
+path go there also when nothing is grouped with them (SpotBugs, the javac lint stand-in, the only Error Prone set of a
+project, the Spring architecture rules), as a request of one family, so what the session already holds is not read
+again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
+folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
+architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
+`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
+#4478) get their own session until that setting is per request.
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
@@ -448,11 +453,13 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
-- `ThreadLocalNeverRemoved`, an engine rule with no PMD counterpart, runs in the same engine call when the plan
-  lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
-  `--main-roots`. It reads every main file of the module before it reports a private or package-private
-  `ThreadLocal` field that is set and never removed, and its rows print as `pmd/ThreadLocalNeverRemoved`. When the
-  engine does not run, the rule does not run either: PMD has no implementation of it.
+- Two engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator` and `--main-roots`.
+  Their rows print as `pmd/ThreadLocalNeverRemoved` and `pmd/BypassedCollaborator`. `ThreadLocalNeverRemoved` reads
+  every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
+  never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
+  client or JSON mapper although it is given one. When the engine does not run, neither rule runs: PMD has no
+  implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
@@ -641,6 +648,17 @@ TypeScript and JavaScript from the oxc tree (`src/typescript/context/`); other l
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
 `docs/internals.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
+
+## Where state is written (`src/context/state/`)
+
+`nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
+class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
+and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
+compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
+are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
+open as findings of `state/write`, for the proof tool.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
@@ -1702,6 +1720,8 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
+  from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
   built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
   one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each
@@ -1762,6 +1782,18 @@ fixture and a still-reported twin for each.
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `EI_EXPOSE_REP` (#4227): `Collections.unmodifiableCollection` and the sequenced unmodifiable views count as values
+  nobody can change, as `List.copyOf` and `unmodifiableList` already do.
+- `EI_EXPOSE_REP2`, `EI_EXPOSE_STATIC_REP2` (#4235): a stored `java.util.concurrent` handle is not reported (atomics, locks, latches,
+  barriers, semaphores, phasers, exchangers, executors, blocking and concurrent queues): it is passed in to be
+  shared, and a copy would coordinate nothing.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` on records (#4126): a component whose implicit or compact canonical constructor
+  keeps the caller's object is reported once, as `EI_EXPOSE_REP2`. Not reported when every construction of the
+  record in the run (`new`, and `this(...)` inside it) passes an object the caller no longer holds: one made in
+  place, copied, deserialised, or a local that is only filled and looped over before the construction and never
+  used after it. A `::new` reference, or a record the run never constructs, is reported. Constructions the run does
+  not read as Java are not seen: a library consumer's, another module's and Kotlin code. A record with an explicit
+  canonical constructor or accessor keeps the two findings.
 - `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
   `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
   share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
@@ -1785,6 +1817,12 @@ fixture and a still-reported twin for each.
   count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
   only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
   JDK comparison, or any other call.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4239, #4044): nor when every added instance field is `final` and set to a
+  compile-time constant where it is declared, or, in an `@Entity` or `@MappedSuperclass` inheriting from one, is a
+  `@ManyToOne`, a `@OneToOne(mappedBy = ...)` or a JPA `@Transient` field.
+- `EC_UNRELATED_TYPES_USING_POINTER_EQUALITY` (#4223): not reported when the declared types are an interface and an
+  enum or final class that does not implement it. javac refuses that comparison, so the run's class path holds
+  another version of one of them than the sources were compiled against.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
   `Runnable` (a `Thread` is one), `call()` of a `Callable` or `doJob()`/`doJobWithResult()` of a Play `Job`, found by

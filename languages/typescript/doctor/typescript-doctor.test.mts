@@ -57,14 +57,59 @@ describe('the TypeScript checks of nitpicker doctor', () => {
     const broken = { TSRS_BINARY: script('broken-tsrs', 3) };
 
     expect(checks(TSRS, working).get('TypeScript compiler')?.status).toBe('ok');
-    expect(checks({}, working).get('TypeScript compiler')?.found).toContain('tsrs at');
+    expect(checks({}, working).get('TypeScript compiler')?.found).toBe(
+      `tsrs at ${working.TSRS_BINARY}`,
+    );
     expect(checks(TSRS, broken).get('TypeScript compiler')?.status).toBe('problem');
-    expect(checks({}, broken).get('TypeScript compiler')).toMatchObject({ status: 'replaced' });
+    expect(checks({}, broken).get('TypeScript compiler')).toEqual({
+      name: 'TypeScript compiler',
+      status: 'replaced',
+      found: 'tsrs (TSRS_BINARY) cannot start (exited with status 3); tsgo is used',
+      override: '"tools.typescript.compiler" in the config',
+    });
   });
 
   it('shows a tool that was replaced', () => {
     noteReplacedTool('jscpd (jscpd-test)', 'old library', 'the static musl build');
 
-    expect(checks().get('jscpd')).toMatchObject({ status: 'replaced' });
+    expect(checks().get('jscpd')).toEqual({
+      name: 'jscpd',
+      status: 'replaced',
+      found: 'jscpd (jscpd-test) cannot start (old library); using the static musl build instead.',
+      override: undefined,
+    });
+  });
+});
+
+describe('the versions nitpicker doctor reads for TypeScript', () => {
+  function installed(project: string, name: string, version: string): void {
+    mkdirSync(path.join(project, 'node_modules', name), { recursive: true });
+    writeFileSync(
+      path.join(project, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version }),
+    );
+  }
+
+  function versionsOf(typescript: string, vitest: string) {
+    const project = mkdtempSync(path.join(root, 'versions-'));
+    writeFileSync(path.join(project, 'package.json'), '{"devDependencies":{"vitest":"*"}}');
+    installed(project, 'typescript', typescript);
+    installed(project, 'vitest', vitest);
+    installed(project, 'mocha', '9.0.0');
+    const found = typescriptDoctor({ projectRoot: project, config: {}, environment: {} });
+    return new Map(found.map((check) => [check.name, check]));
+  }
+
+  it('refuses a version below the floor, also as a prerelease of the floor', () => {
+    expect(versionsOf('5.7.0-beta', '3.1.0').get('TypeScript')?.status).toBe('problem');
+    expect(versionsOf('5.7.2', '3.1.0').get('Vitest')?.status).toBe('problem');
+    expect(versionsOf('5.7.2', '3.2.0').get('Vitest')?.status).toBe('ok');
+  });
+
+  it('leaves out a test runner the project does not run its tests with', () => {
+    const found = versionsOf('5.9.3', '4.1.11');
+
+    expect(found.get('test runner')?.found).toBe('vitest');
+    expect(found.has('Mocha')).toBe(false);
   });
 });

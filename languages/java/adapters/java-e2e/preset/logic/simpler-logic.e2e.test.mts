@@ -39,7 +39,8 @@ describe.skipIf(!enabled)('boolean logic with an exact simpler form', () => {
         .filter((finding) => finding.rule === rule)
         .map(({ message }) => textOf(message));
 
-      expect(messages.length).toBeGreaterThan(0);
+      const marked = markedLinesIn(fixtures, 'main').filter((line) => line.endsWith(` ${rule}`));
+      expect(messages).toHaveLength(2 * marked.length);
       expect(messages.filter((message) => !forms.every((form) => message.includes(form)))).toEqual(
         [],
       );

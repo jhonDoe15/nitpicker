@@ -10,7 +10,7 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   tool helpers every language shares (`core/tooling/`: jscpd, the git base diff, the runner
   arguments, the tree-sitter grammars and the runner-language kit in `runner-language/`, which
   hands the config to a language's runner analyzers).
-- `shared/`: language-neutral policy and custom rules (`rules/`), the finding policy that applies
+- `shared/`: language-neutral policy and custom rules (`rules/`), the table of oldest supported versions (`support/`), the finding policy that applies
   `exclude`, exceptions and the legacy inventory (`findings/`) and the report readers every
   language shares (`ingest/`: SARIF, format checks, lizard CRAP, structure reports). It imports
   neither `core/` nor `languages/`.
@@ -41,7 +41,7 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
 - `engine/`: nitpicker's own analysis engine, a Rust program with its own
   [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,
-  agent evaluations and maintenance scripts. Not shipped.
+  agent evaluations, [rule proofs](evals/rule-proof/README.md) and maintenance scripts. Not shipped.
 
 Source files carry no comments; formats and protocols that names cannot express are in
 [docs/internals.md](docs/internals.md).

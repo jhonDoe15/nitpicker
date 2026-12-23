@@ -7,6 +7,8 @@ import type {
   TestReport,
 } from '../typed/runner-types.mts';
 
+const FAILED = 'failed';
+
 type MochaError = {
   readonly stack?: unknown;
   readonly message?: unknown;
@@ -42,7 +44,7 @@ export function mochaReportOf(value: unknown): MochaReport {
 }
 
 function errorMessage(error: MochaError = {}): string {
-  return typeof error.stack === 'string' ? error.stack : textOf(error.message ?? 'failed');
+  return typeof error.stack === 'string' ? error.stack : textOf(error.message ?? FAILED);
 }
 
 function hasError(test: MochaTest): boolean {
@@ -55,7 +57,7 @@ function testKey(test: MochaTest): string {
 
 function testStatus(test: MochaTest, pending: ReadonlySet<string>): string {
   if (hasError(test)) {
-    return 'failed';
+    return FAILED;
   }
   return pending.has(testKey(test)) ? 'pending' : 'passed';
 }
@@ -74,8 +76,8 @@ function assertionFor(test: MochaTest, pending: ReadonlySet<string>): AssertionR
     fullName: test.fullTitle,
     title: test.title,
     status,
-    failureMessages: status === 'failed' ? [errorMessage(test.err)] : [],
-    ...(status === 'failed' ? failureDetails(test.err) : {}),
+    failureMessages: status === FAILED ? [errorMessage(test.err)] : [],
+    ...(status === FAILED ? failureDetails(test.err) : {}),
     duration: test.duration,
   };
 }
@@ -92,7 +94,7 @@ function reportOf(testResults: readonly TestFileResult[]): TestReport {
   const assertions = testResults.flatMap(({ assertionResults = [] }) => assertionResults);
   return {
     numTotalTests: assertions.length,
-    numFailedTests: assertions.filter(({ status }) => status === 'failed').length,
+    numFailedTests: assertions.filter(({ status }) => status === FAILED).length,
     testResults,
   };
 }
@@ -106,7 +108,7 @@ export function reportFromMocha(mochaReport: MochaReport, projectRoot: string): 
       const assertionResults = fileTests.map((test) => assertionFor(test, pending));
       return {
         name: file,
-        status: assertionResults.some(({ status }) => status === 'failed') ? 'failed' : 'passed',
+        status: assertionResults.some(({ status }) => status === FAILED) ? FAILED : 'passed',
         message: '',
         assertionResults,
       };
@@ -137,7 +139,7 @@ export function loadFailureReport(
     testResults: [
       {
         name: failedFile(output, testFiles),
-        status: 'failed',
+        status: FAILED,
         message: output,
         assertionResults: [],
       },

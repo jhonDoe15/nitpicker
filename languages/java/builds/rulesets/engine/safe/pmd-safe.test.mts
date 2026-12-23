@@ -66,6 +66,10 @@ describe('pmdSafeRulesets', () => {
     expect([setup, construction, startup].map(injected)).toEqual([true, false, false]);
   });
 
+  it('reads the call kind as unknown, so a rule keeps its own answer', () => {
+    expect(pmdMoments('nitpicker:callKind()')).toBe("''");
+  });
+
   it('answers a call it does not know, or names no moment, with a test that never holds', () => {
     expect(pmdMoments("nitpicker:other('startup')")).toBe(
       pmdMoments("nitpicker:runsAt('nowhere')"),

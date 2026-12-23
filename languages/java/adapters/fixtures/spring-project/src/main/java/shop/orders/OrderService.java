@@ -123,8 +123,8 @@ public class OrderService {
     return kept + mapped + (last == null ? 0 : 1);
   }
 
-  @Scheduled(fixedRate = 1000) // violation: SpringScheduledFixedDelay
-  public void poll() {}
+  @org.springframework.scheduling.annotation.Async("jobs") @Scheduled(fixedRate = 1000) // violation: SpringScheduledFixedDelay
+  public java.util.concurrent.CompletableFuture<Void> poll() { return java.util.concurrent.CompletableFuture.completedFuture(null); }
 
   @Scheduled(fixedDelay = 1000)
   public void sweep() {
