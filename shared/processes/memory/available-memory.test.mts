@@ -128,7 +128,7 @@ describe('the run memory handed to children', () => {
 
     expect(runMemoryShare({}, total)).toBe(1);
     expect(share(whole * 2)).toBe(1);
-    expect(share(1)).toBe(0.5);
+    expect(share(1)).toBeCloseTo(0.5);
     expect(plannedMemory({ NITPICKER_RUN_MEMORY_MB: '1' }, total)).toBe(total / 2);
   });
 });

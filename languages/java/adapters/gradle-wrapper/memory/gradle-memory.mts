@@ -6,6 +6,7 @@ import { toolSlots, withToolHeap } from '../../../maven/parallel/slots/tool-slot
 import { textsOf } from '../../../../../shared/values/readers.mts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
+type Planned = { readonly memory?: number; readonly share?: number };
 type Machine = { readonly slots?: number; readonly cpus?: number };
 
 const GIB = 1024 ** 3;
@@ -44,8 +45,7 @@ export function gradleToolEnvironment(
 export function memoryAdvice(
   output: string,
   slots = toolSlots(),
-  memory = machineMemory(),
-  share = runMemoryShare(),
+  { memory = machineMemory(), share = runMemoryShare() }: Planned = {},
 ): string {
   if (!MEMORY_LOST.test(output)) {
     return '';
