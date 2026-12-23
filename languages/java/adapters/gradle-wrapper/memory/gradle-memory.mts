@@ -1,5 +1,6 @@
 import { availableParallelism } from 'node:os';
 import { gradlePropertiesTexts } from '../gradle-command.mts';
+import { runMemoryShare } from '../../../../../shared/processes/memory/available-memory.mts';
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import { toolSlots, withToolHeap } from '../../../maven/parallel/slots/tool-slots.mts';
 import { textsOf } from '../../../../../shared/values/readers.mts';
@@ -44,14 +45,18 @@ export function memoryAdvice(
   output: string,
   slots = toolSlots(),
   memory = machineMemory(),
+  share = runMemoryShare(),
 ): string {
   if (!MEMORY_LOST.test(output)) {
     return '';
   }
   const gib = (memory / GIB).toFixed(1);
+  const busy =
+    share < 1 ? ' Other programs held memory when the run started: closing them frees more.' : '';
   return (
     `\nThe Gradle daemon or one of its JVMs ran out of memory on a machine with ${gib} GB, where nitpicker ` +
     `runs ${String(slots)} tool JVM${slots === 1 ? '' : 's'} at once next to the daemon: lower the daemon heap ` +
-    '(-Xmx in org.gradle.jvmargs) or org.gradle.workers.max in gradle.properties, or run on a larger machine.'
+    '(-Xmx in org.gradle.jvmargs) or org.gradle.workers.max in gradle.properties, or run on a larger machine.' +
+    busy
   );
 }

@@ -105,11 +105,21 @@ describe('the run memory handed to children', () => {
   const total = 16 * GIB;
   const whole = admissionMemoryMegabytes(total);
 
-  it('is kept as handed down', () => {
-    const environment = { NITPICKER_RUN_MEMORY_MB: '9000' };
+  it('is kept as handed down, within what this machine could plan', () => {
+    const here = admissionMemoryMegabytes();
+    const half = Math.floor(here / 2);
+    const handed = (value: number) =>
+      runMemoryMegabytes(() => GIB, { NITPICKER_RUN_MEMORY_MB: String(value) });
 
-    expect(runMemoryMegabytes(() => GIB, environment)).toBe(9000);
-    expect(runMemoryEnvironment(environment, () => GIB)).toEqual(environment);
+    expect(handed(half + 1)).toBe(half + 1);
+    expect(handed(1)).toBe(half);
+    expect(handed(here * 2)).toBe(here);
+  });
+
+  it('is measured when nothing was handed down', () => {
+    expect(runMemoryEnvironment({}, () => undefined)).toEqual({
+      NITPICKER_RUN_MEMORY_MB: String(admissionMemoryMegabytes()),
+    });
   });
 
   it('gives the share of the machine, between half and all of it', () => {

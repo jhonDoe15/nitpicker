@@ -77,6 +77,12 @@ describe('memoryAdvice', () => {
         'runs 1 tool JVM at once next to the daemon: lower the daemon heap (-Xmx in org.gradle.jvmargs) or ' +
         'org.gradle.workers.max in gradle.properties, or run on a larger machine.',
     );
+    expect(memoryAdvice('java.lang.OutOfMemoryError', 1, 2 * GIB, 0.5)).toBe(
+      '\nThe Gradle daemon or one of its JVMs ran out of memory on a machine with 2.0 GB, where nitpicker ' +
+        'runs 1 tool JVM at once next to the daemon: lower the daemon heap (-Xmx in org.gradle.jvmargs) or ' +
+        'org.gradle.workers.max in gradle.properties, or run on a larger machine. Other programs held memory ' +
+        'when the run started: closing them frees more.',
+    );
     expect(memoryAdvice('error: cannot find symbol', 4, GIB)).toBe('');
   });
 });

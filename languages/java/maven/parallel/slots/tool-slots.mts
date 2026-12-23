@@ -1,4 +1,5 @@
 import { availableParallelism } from 'node:os';
+import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import {
   plannedMemory,
   runMemoryShare,
@@ -14,8 +15,14 @@ export function toolSlots(cpus = availableParallelism(), memory = plannedMemory(
   return Math.max(1, Math.min(cpus, byMemory));
 }
 
-export function toolHeapFlags(slots = toolSlots(), share = runMemoryShare()): string[] {
-  const percentage = ((TOOL_MEMORY_PERCENT * share) / slots).toFixed(1);
+export function toolHeapFlags(
+  slots = toolSlots(),
+  share = runMemoryShare(),
+  total = machineMemory(),
+): string[] {
+  const whole = TOOL_MEMORY_PERCENT / slots;
+  const least = Math.min(whole, (MEMORY_PER_SLOT * 100) / total);
+  const percentage = Math.max(whole * share, least).toFixed(1);
   return [`-XX:MaxRAMPercentage=${percentage}`, HEAP_GOAL];
 }
 

@@ -139,7 +139,12 @@ export function runMemoryMegabytes(
   measure: () => number | undefined = availableMemory,
   environment: Environment = process.env,
 ): number {
-  return handedMegabytes(environment) ?? sizedOnce(measure);
+  const handed = handedMegabytes(environment);
+  if (handed === undefined) {
+    return sizedOnce(measure);
+  }
+  const whole = admissionMemoryMegabytes();
+  return Math.min(whole, Math.max(Math.floor(whole / LEAST_SHARE), handed));
 }
 
 export function runMemoryEnvironment(
