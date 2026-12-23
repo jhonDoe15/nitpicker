@@ -420,7 +420,9 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   `@Repository` class without `@Transactional` on it or the class that makes two or more of those
   writes, counting each call of a non-public helper that writes, and a helper's own writes; writes inside
   `TransactionTemplate.execute`/`executeWithoutResult` or `TransactionalOperator.execute` do not
-  count, a method that uses `TransactionalOperator.transactional` is left alone, and two writes on
+  count, nor do writes inside a jOOQ `DSLContext.transaction` or `transactionResult` lambda made through
+  its configuration (`DSL.using(cfg)`, `cfg.dsl()` or a local holding one; a write through the outer
+  context still counts), a method that uses `TransactionalOperator.transactional` is left alone, and two writes on
   different branches of one `if`, `?:`, `switch` or `try`/`catch` count once, as do a write in an
   `if` branch that ends in `return` or `throw` and a write after that `if`; a `finally` block always
   runs, so its write counts. One `saveAll` is one

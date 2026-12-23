@@ -394,3 +394,8 @@ fn flush_is_kept_out_of_immediate_writes_and_native_reads() {
     assert_eq!(lines_of("SpringDataNoFlush", "no-flush"), [35, 39, 45, 50]);
 }
 
+#[test]
+fn jooq_writes_through_the_transaction_configuration_are_transactional() {
+    assert_eq!(lines_of("SpringMultiWriteWithoutTransaction", "jooq-transaction"), [27, 34, 41]);
+}
+
