@@ -1,4 +1,5 @@
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
+import { registeredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import { MODELLED_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { type DesignModule, produceDesignFacts } from './producer/design-facts.mts';
@@ -77,7 +78,7 @@ export function designFindings({
         language: 'java',
         analyzerName,
         policy: designPolicy(policy, readHeadPolicyFile(environment ?? {})),
-        rules: MODELLED_DESIGN_RULES,
+        rules: MODELLED_DESIGN_RULES.filter((rule) => registeredFactRules('java').includes(rule)),
       }),
     );
   } catch (error) {

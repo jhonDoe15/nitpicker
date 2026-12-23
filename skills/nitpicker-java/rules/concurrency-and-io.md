@@ -72,6 +72,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   (`effects/DeletedItemInMemory`).
 - Auth: a route handler carries the authorization annotation the project's other handlers carry, on the method or the
   controller (`effects/HandlerWithoutAuth`).
+- An override that hands the work to another object keeps the base class's state right: it also calls `super`, or
+  overrides the methods that read that state (`effects/OverrideDropsBaseState`).
 - A `CompletableFuture` that a listener completes is completed exceptionally on the failure path too
   (`client.onFailure(reply::completeExceptionally)`), or comes from an API that returns one itself, such as
   `CompletableFuture.supplyAsync(task, executor)` (`pmd/FutureWithoutException`).
