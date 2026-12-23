@@ -4,15 +4,30 @@
   "rules": ["no-uncoerced-request-input"],
   "expect": "Reports z.coerce.boolean() on a field parsed from the environment or from URL search parameters. No wrong reports.",
   "cases": [
-    { "name": "env-kill-switches", "kind": "fix",
-      "repo": "https://github.com/rodacato/dojo", "commit": "de55d82faa0c6d827976210f8914d04f184ef4f5", "fixed": "f11da51899eff867d39a68a19a7067865ac50394",
+    {
+      "name": "env-kill-switches",
+      "kind": "fix",
+      "repo": "https://github.com/rodacato/dojo",
+      "commit": "de55d82faa0c6d827976210f8914d04f184ef4f5",
+      "fixed": "f11da51899eff867d39a68a19a7067865ac50394",
       "files": ["apps/api/src/config.ts"],
-      "at": [{ "file": "apps/api/src/config.ts", "lines": [5, 100] }] },
-    { "name": "env-flags-cannot-turn-off", "kind": "fix",
-      "repo": "https://github.com/juanjonegris/ecommerce", "commit": "3958db63c036584e95dbf8ea5b8aad7b18b53e3d", "fixed": "b07501aa21cf78aae78d15879b2df257c5e472c8",
+      "at": [{ "file": "apps/api/src/config.ts", "lines": [5, 100] }]
+    },
+    {
+      "name": "env-flags-cannot-turn-off",
+      "kind": "fix",
+      "repo": "https://github.com/juanjonegris/ecommerce",
+      "commit": "3958db63c036584e95dbf8ea5b8aad7b18b53e3d",
+      "fixed": "b07501aa21cf78aae78d15879b2df257c5e472c8",
       "files": ["apps/api/src/config/configuration.ts"],
-      "at": [{ "file": "apps/api/src/config/configuration.ts", "lines": [3, 69] }] },
-    { "name": "response-schemas-stay-silent", "kind": "sample",
-      "repo": "https://github.com/zereight/gitlab-mcp", "commit": "52b746164b59eea00834b5418a7e7f25c0da529a", "files": ["schemas.ts"] }
+      "at": [{ "file": "apps/api/src/config/configuration.ts", "lines": [3, 69] }]
+    },
+    {
+      "name": "response-schemas-stay-silent",
+      "kind": "sample",
+      "repo": "https://github.com/zereight/gitlab-mcp",
+      "commit": "52b746164b59eea00834b5418a7e7f25c0da529a",
+      "files": ["schemas.ts"]
+    }
   ]
 }

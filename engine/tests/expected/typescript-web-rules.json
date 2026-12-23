@@ -5631,15 +5631,6 @@
   64
  ],
  [
-  "no-uncoerced-request-input/75.ts",
-  "nitpicker/no-uncoerced-request-input",
-  5,
-  33,
-  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
-  5,
-  51
- ],
- [
   "no-unencoded-url-part/42.ts",
   "nitpicker/no-unencoded-url-part",
   1,
@@ -8719,5 +8710,50 @@
   "got() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
   91
+ ],
+ [
+  "no-uncoerced-request-input/76.ts",
+  "nitpicker/no-uncoerced-request-input",
+  11,
+  23,
+  "VITE_LIVE arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  11,
+  41
+ ],
+ [
+  "no-uncoerced-request-input/76.ts",
+  "nitpicker/no-uncoerced-request-input",
+  17,
+  22,
+  "open arrives from the URL search parameters as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  17,
+  40
+ ],
+ [
+  "no-uncoerced-request-input/76.ts",
+  "nitpicker/no-uncoerced-request-input",
+  25,
+  21,
+  "DEEP arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  25,
+  39
+ ],
+ [
+  "no-uncoerced-request-input/76.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  9,
+  "LIVE arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  27
+ ],
+ [
+  "no-uncoerced-request-input/76.ts",
+  "nitpicker/no-uncoerced-request-input",
+  7,
+  57,
+  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  7,
+  75
  ]
 ]
