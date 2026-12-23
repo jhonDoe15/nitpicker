@@ -935,9 +935,8 @@ finding both report fails twice, and one exception for each lifts it.
 
 **`doc-comment-content`.** A doc comment on a top-level function, method, type, constant or
 variable, or on a struct field or interface method, fails when it only restates its name
-(`// Close closes.`) or its prose runs past 10 lines. The Go scan does not report whether a
-declaration is a type, so the larger 20-line budget the shared rule gives type declarations does
-not apply. The text is read with `go/doc/comment`:
+(`// Close closes.`) or its prose runs past 10 lines, or past 20 on a type declaration. The text
+is read with `go/doc/comment`:
 directives (`//go:generate`, `//export`, `//nolint:...`) are not part of it, list items and
 headings count as prose, and an indented code block or a `Deprecated:` paragraph is not counted
 and says more, so a comment with one is never reported as restating its name. `_test.go` and
