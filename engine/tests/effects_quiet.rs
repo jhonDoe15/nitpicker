@@ -253,3 +253,39 @@ fn a_loader_only_a_memoizing_supplier_runs_is_not_a_remote_call_under_lock() {
         assert!(reported("RemoteCallUnderLock", &format!("Loaders.{class}.load")), "{class}: {:?}", rows());
     }
 }
+
+fn check(rule: &str, class: &str, quiet: &[&str], loud: &[&str]) {
+    for method in quiet {
+        assert!(!reported(rule, &format!("{class}.{method}")), "{method}: {:?}", rows());
+    }
+    for method in loud {
+        assert!(reported(rule, &format!("{class}.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A call that leaves its loop whenever it succeeds (returned from a fallback loop, or followed by a `break`) runs
+/// once; a loop that goes on after a successful call, also through an outer loop or a lambda, still runs per item.
+#[test]
+fn a_call_that_leaves_the_loop_on_success_is_not_per_item() {
+    let loud = ["everyMirror", "firstPresent", "onePerGroup", "mapped"];
+    check("IoCallInLoop", "Attempts", &["firstAnswer", "stopOnSuccess"], &loud);
+}
+
+/// A private helper of a class that implements a client interface is remote only when its body is.
+#[test]
+fn a_private_helper_of_a_client_is_remote_only_by_its_body() {
+    check("IoCallInLoop", "Relay", &["measure"], &["forward", "sendEach", "unaryEach"]);
+}
+
+/// A jOOQ builder step runs nothing; `execute` and `fetch` do.
+#[test]
+fn building_a_jooq_query_is_not_io() {
+    let loud = ["insertedEach", "readEach", "rawEach", "batchedEach"];
+    check("IoCallInLoop", "Statements", &["collected", "prepared"], &loud);
+}
+
+/// Deleting what was read is idempotent; a delete next to another write, and an insert, are not.
+#[test]
+fn a_delete_of_what_was_read_is_not_a_race() {
+    check("CheckThenWriteWithoutLock", "Purges", &["purgeAll", "purgeOne"], &["replaceOne", "createOne"]);
+}

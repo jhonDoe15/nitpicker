@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { matchesPaths } from './graph/paths.mts';
 import {
   type Changes,
@@ -87,7 +87,7 @@ export async function selectWorkflowJobs(script: WorkflowScript): Promise<boolea
   const { run, reason } = selectJobs({
     event,
     changes: event === PULL_REQUEST ? await listChanges(script) : undefined,
-    patterns: pushPaths(readFileSync(workflow, 'utf8')),
+    patterns: pushPaths(await readFile(workflow, 'utf8')),
   });
   core.notice(`${workflow}: ${reason}.`);
   core.setOutput('run', String(run));

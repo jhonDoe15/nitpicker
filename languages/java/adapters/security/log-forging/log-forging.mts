@@ -7,6 +7,8 @@ import {
   sourceMethodName,
   type SourceFacts,
 } from './evidence/input-evidence.mts';
+import { projectEnums } from '../types/project-enums.mts';
+import { loggedValues, type Logged } from './logged-values.mts';
 import { logsJson } from './json-logs.mts';
 
 const PATTERN = 'CRLF_INJECTION_LOGS';
@@ -17,8 +19,17 @@ const JSON_NOTE =
   ' This project writes log events through a JSON encoder, which escapes line breaks, so a forged line only' +
   ' shows in an appender that writes plain text.';
 
-type Options = { readonly projectRoot: string; readonly resourceRoots: readonly string[] };
+const MESSAGE_NOTE =
+  " Only a caught exception's text is logged here, which the code that throws it writes. Log the exception as" +
+  ' the last argument, not through getMessage().';
+
+type Options = {
+  readonly projectRoot: string;
+  readonly resourceRoots: readonly string[];
+  readonly sourceRoots?: readonly string[];
+};
 type Reader = (file: string) => SourceFacts | undefined;
+type Sources = { readonly read: Reader; readonly isEnum: (name: string) => boolean };
 
 function qualifiedNameOf(result: SarifResult): string | undefined {
   return result.locations?.[0]?.logicalLocations?.[0]?.fullyQualifiedName;
@@ -39,31 +50,53 @@ function lineOf(result: SarifResult): number {
   );
 }
 
+function uriOf(result: SarifResult): string | undefined {
+  return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
+}
+
 function readsInput(result: SarifResult, read: Reader): boolean {
-  const uri = result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
+  const uri = uriOf(result);
   const method = methodName(result);
   const facts = uri === undefined ? undefined : read(uri);
   return facts !== undefined && method !== undefined && logsInput(facts, method, lineOf(result));
 }
 
-function traced(result: SarifResult, read: Reader, json: boolean): SarifResult | undefined {
+function valuesOf(result: SarifResult, { read, isEnum }: Sources): Logged {
+  const uri = uriOf(result);
+  const facts = uri?.endsWith('.java') === true ? read(uri) : undefined;
+  return facts === undefined
+    ? 'unknown'
+    : loggedValues({ view: facts.view, isEnum }, lineOf(result));
+}
+
+function noted(result: SarifResult, note: string): SarifResult {
+  const text = result.message?.text ?? '';
+  return { ...result, level: NOTE, message: { ...result.message, text: `${text}${note}` } };
+}
+
+function traced(result: SarifResult, sources: Sources, json: boolean): SarifResult | undefined {
+  const values = valuesOf(result, sources);
+  if (values === 'safe') {
+    return undefined;
+  }
+  if (values === 'messages') {
+    return noted(result, MESSAGE_NOTE);
+  }
   const level = typeof result['level'] === 'string' ? result['level'] : WARNING;
-  const kept = TRACED_LEVELS.has(level) || readsInput(result, read);
+  const kept = TRACED_LEVELS.has(level) || readsInput(result, sources.read);
   if (!kept) {
     return undefined;
   }
-  if (!json) {
-    return { ...result, level: TRACED_LEVELS.has(level) ? level : WARNING };
-  }
-  const text = result.message?.text ?? '';
-  return { ...result, level: NOTE, message: { ...result.message, text: `${text}${JSON_NOTE}` } };
+  return json
+    ? noted(result, JSON_NOTE)
+    : { ...result, level: TRACED_LEVELS.has(level) ? level : WARNING };
 }
 
-function keptRows(result: SarifResult, read: Reader, json: boolean): SarifResult[] {
+function keptRows(result: SarifResult, sources: Sources, json: boolean): SarifResult[] {
   if (result.ruleId !== PATTERN) {
     return [result];
   }
-  const kept = traced(result, read, json);
+  const kept = traced(result, sources, json);
   return kept === undefined ? [] : [kept];
 }
 
@@ -83,23 +116,27 @@ function cachedReader(projectRoot: string): Reader {
  * find-sec-bugs gives a log argument it traced from a request as a warning and any other as a note; its taint is
  * lost on invokedynamic concatenation, body getters and jakarta reads. A note whose statement logs a value the
  * source shows comes from a request or a message becomes a warning; the other notes are dropped. When the project
- * logs only JSON, every row stays a note and says so.
+ * logs only JSON, every row stays a note and says so. A statement that logs only numbers, enums, ids, times and
+ * status codes is dropped, and one that otherwise logs only messages of exceptions that do not echo input is a note.
  */
 export function withTracedLogForging(
   log: SarifLog,
-  { projectRoot, resourceRoots }: Options,
+  { projectRoot, resourceRoots, sourceRoots = [] }: Options,
 ): SarifLog {
   const runs = log.runs ?? [];
   if (!runs.some((run) => (run.results ?? []).some((result) => result.ruleId === PATTERN))) {
     return log;
   }
-  const read = cachedReader(projectRoot);
+  const sources = {
+    read: cachedReader(projectRoot),
+    isEnum: projectEnums(projectRoot, sourceRoots),
+  };
   const json = logsJson(projectRoot, resourceRoots);
   return {
     ...log,
     runs: runs.map((run) => ({
       ...run,
-      results: (run.results ?? []).flatMap((result) => keptRows(result, read, json)),
+      results: (run.results ?? []).flatMap((result) => keptRows(result, sources, json)),
     })),
   };
 }

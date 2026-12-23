@@ -2,7 +2,11 @@
 //! to support tests rather than to be run as one.
 use super::super::eval::Machine;
 use crate::java::context::{lifecycle, role};
+use crate::java::effects::kinds::table;
 use crate::java::pmd::tree::ROOT;
+use crate::java::types::model::flag;
+
+const BUILDS: &[&str] = &["builder", "newBuilder", "mutate"];
 
 fn carries(annotations: &[Vec<String>], wanted: &[&str]) -> bool {
     annotations.iter().any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
@@ -63,5 +67,26 @@ impl<'a, 't> Machine<'a, 't> {
             return true;
         }
         self.class_name(self.node_type(node)).is_some_and(|name| self.resolver.index.extended_in_sources(&name))
+    }
+
+    /// `nitpicker:callKind()`: what the effects kind table says about a call of a JDK or class path type:
+    /// `database`, `remote` or `message` when the call is I/O, `none` when the table covers the type, finds no I/O
+    /// and the call only makes something (a static call on the type, or `builder`, `newBuilder`, `mutate`), and the
+    /// empty string when nothing is known. The table lists I/O methods, not every other method of a type, so no other
+    /// call is called `none`.
+    pub fn call_kind(&self, node: u32) -> &'static str {
+        if self.name(node) != "MethodCall" {
+            return "";
+        }
+        let Some(receiver) = self.tree.nodes[node as usize].children.first().copied() else { return "" };
+        let Some(owner) = self.class_name(self.node_type(receiver)) else { return "" };
+        if self.resolver.index.get(&owner).is_some_and(|info| info.flags & flag::SOURCE != 0) {
+            return "";
+        }
+        let Some(method) = self.text_of(node, "MethodName") else { return "" };
+        match table::call_kind(&method, |row| self.node_type_is(receiver, &row.replace('/', "."), false)) {
+            "none" if self.name(receiver) != "TypeExpression" && !BUILDS.contains(&&*method) => "",
+            kind => kind,
+        }
     }
 }

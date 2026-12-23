@@ -103,6 +103,7 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     decisions: isList,
     reads: isList,
     references: optional(isStrings),
+    refuses: optional(isBoolean),
   },
 };
 

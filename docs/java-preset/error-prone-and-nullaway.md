@@ -399,7 +399,7 @@ one of three plans:
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
   `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
   start Error Prone, `the engine cannot check these files exactly for the checks named, and Error Prone does not start
-  for them`, with the files and checks it handed back (see below).
+for them`, with the files and checks it handed back (see below).
 - **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
   or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
   files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its
@@ -932,11 +932,14 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
   asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
   carry no severity of their own, so this ranking lives in the message.
-- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+- `ReturnValueIgnored` (#3890, #4216): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
-  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
-  getter of another object returns a collection or a map, which loads a lazy collection.
+  for what it throws; not a call on a `String`, a stream or an `Optional`), `owner.getItems().size();` where the
+  getter of another object returns a collection or a map (which loads a lazy collection), or lexically inside a lambda
+  or anonymous class passed to an exception-expecting assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`
+  when not chained to `doesNotThrowAnyException()`, and similar, including nested lambdas). Dropped results outside
+  such assertions (including non-final statements in `assertDoesNotThrow`) stay reported.
 - `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
   call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
   `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
@@ -955,9 +958,12 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
   A method of the project's own that takes a `Date` stays reported, since its signature can change.
-- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+- `DirectInvocationOnMock` (#3857, #4215): a field that some place of the file assigns a real object (anything but
   `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
-  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock. Calls inside a
+  lambda or anonymous-class body passed to Mockito's `thenAnswer`, `then`, `doAnswer`, `willAnswer`, `will`, or
+  `AdditionalAnswers.answer`/`answerVoid` are also skipped as answer-time delegation, while direct calls outside the
+  callback (including arguments evaluated while building the answer) stay reported.
 - `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
@@ -987,7 +993,11 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
   holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
   `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
-  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
+  `CompareObjectsWithEquals` has no such skip for boxes and still reports the cached boxes and the null branch.
+- PMD `CompareObjectsWithEquals` (#4279): not reported when one side of `==` or `!=` is `this`, or when the comparison
+  is the shortcut before a value test of the same two variables (`a == b || a.equals(b)`, `compareTo` or
+  `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. A class that does not
+  override `equals` is still reported, as the XPath rule cannot see that.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
@@ -1032,7 +1042,7 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
   `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
   `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
-  true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
   hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
 - `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
   form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
@@ -1054,11 +1064,15 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
   `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
   the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
-  ...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
-  (!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+(!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
   entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
   among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
   constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).
+- `CheckReturnValue` (#4185): a call that is the sole body of a lambda (expression or single-statement block), or a
+  method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
+  `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
+  or in multi-statement lambdas stay reported.
 
 ## Checks spared in annotated classes
 

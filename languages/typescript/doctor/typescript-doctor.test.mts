@@ -68,3 +68,36 @@ describe('the TypeScript checks of nitpicker doctor', () => {
     expect(checks().get('jscpd')).toMatchObject({ status: 'replaced' });
   });
 });
+
+describe('the versions nitpicker doctor reads for TypeScript', () => {
+  function installed(project: string, name: string, version: string): void {
+    mkdirSync(path.join(project, 'node_modules', name), { recursive: true });
+    writeFileSync(
+      path.join(project, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version }),
+    );
+  }
+
+  function versionsOf(typescript: string, vitest: string) {
+    const project = mkdtempSync(path.join(root, 'versions-'));
+    writeFileSync(path.join(project, 'package.json'), '{"devDependencies":{"vitest":"*"}}');
+    installed(project, 'typescript', typescript);
+    installed(project, 'vitest', vitest);
+    installed(project, 'mocha', '9.0.0');
+    const found = typescriptDoctor({ projectRoot: project, config: {}, environment: {} });
+    return new Map(found.map((check) => [check.name, check]));
+  }
+
+  it('refuses a version below the floor, also as a prerelease of the floor', () => {
+    expect(versionsOf('5.7.0-beta', '3.1.0').get('TypeScript')?.status).toBe('problem');
+    expect(versionsOf('5.7.2', '3.1.0').get('Vitest')?.status).toBe('problem');
+    expect(versionsOf('5.7.2', '3.2.0').get('Vitest')?.status).toBe('ok');
+  });
+
+  it('leaves out a test runner the project does not run its tests with', () => {
+    const found = versionsOf('5.9.3', '4.1.11');
+
+    expect(found.get('test runner')?.found).toBe('vitest');
+    expect(found.has('Mocha')).toBe(false);
+  });
+});

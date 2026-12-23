@@ -18,6 +18,7 @@
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
+    <exclude name="CompareObjectsWithEquals"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
     <exclude name="AvoidUsingOctalValues"/>
@@ -33,6 +34,42 @@
          declaration line of a local, next to the one on its first use, and nothing else. -->
     <exclude name="ReplaceJavaUtilCalendar"/>
     <exclude name="ReplaceJavaUtilDate"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml/CompareObjectsWithEquals">
+    <properties>
+      <!-- A comparison with this asks for the same instance, and == next to equals or compareTo of the same two
+           variables is the shortcut before the value comparison. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[let $self := .,
+      $join := if (@Operator = '==') then '||' else '&&',
+      $left := string(*[1][self::VariableAccess]/@Name),
+      $right := string(*[2][self::VariableAccess]/@Name),
+      $other := parent::InfixExpression[@Operator = $join]/*[count(. | $self) = 2],
+      $leaves := $other/self::InfixExpression[@Operator = '&&']
+        /descendant-or-self::InfixExpression[@Operator = '&&']/*[not(self::InfixExpression[@Operator = '&&'])],
+      $guarded := $leaves[every $part in $leaves satisfies exists(
+          $part/self::InfixExpression[@Operator = '!='][NullLiteral]/VariableAccess[@Name = ($left, $right)]
+          | $part/(self::MethodCall | self::InfixExpression/MethodCall)[*[1]/@Name = ($left, $right)]
+              [ArgumentList/*[1]/@Name = ($left, $right)])],
+      $tests := $other | $guarded,
+      $calls := if ($join = '||')
+        then ($tests/self::MethodCall
+              | $tests/self::InfixExpression[@Operator = '==']/MethodCall[@MethodName = 'compareTo'])
+        else ($tests/self::UnaryExpression[@Operator = '!']/MethodCall
+              | $tests/self::InfixExpression[@Operator = '!=']/MethodCall[@MethodName = 'compareTo'])
+  return exists(ThisExpression)
+    or ($left != '' and $right != ''
+        and (exists($calls[@MethodName = ('equals', 'compareTo')]
+                      [string(*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [string(ArgumentList/*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [not(*[1]/@Name = ArgumentList/*[1]/@Name)])
+             or exists($calls[@MethodName = 'equals'][*[1]/ClassType[@SimpleName = 'Objects']]
+                         [ArgumentList/*[1]/@Name = ($left, $right) and ArgumentList/*[2]/@Name = ($left, $right)]
+                         [not(ArgumentList/*[1]/@Name = ArgumentList/*[2]/@Name)])))]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>
@@ -381,6 +418,22 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     <exclude name="UnusedAssignment"/>
     <exclude name="UseTryWithResources"/>
     <exclude name="LooseCoupling"/>
+    <exclude name="ConstantsInInterface"/>
+    <exclude name="JUnit5TestShouldBePackagePrivate"/>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/ConstantsInInterface">
+    <properties>
+      <!-- A Testcontainers declaration interface holds containers the test framework manages, not constants. -->
+      <property name="violationSuppressXPath"
+                value=".[ModifierList/Annotation[@SimpleName = ('Container', 'ServiceConnection')]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/JUnit5TestShouldBePackagePrivate">
+    <properties>
+      <!-- Java forbids an override to be less visible than the method it overrides. -->
+      <property name="violationSuppressXPath"
+                value=".[self::MethodDeclaration][ModifierList/Annotation[@SimpleName = 'Override']]"/>
+    </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
     <properties>
@@ -634,6 +687,18 @@ return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
     <exclude name="InsufficientStringBufferDeclaration"/>
     <exclude name="UseStringBufferForStringAppends"/>
     <exclude name="RedundantFieldInitializer"/>
+    <exclude name="OptimizableToArrayCall"/>
+  </rule>
+  <rule ref="category/java/performance.xml/OptimizableToArrayCall">
+    <properties>
+      <!-- A test of toArray(T[]) passes a sized array on purpose. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[ancestor::MethodDeclaration[contains(lower-case(@Name), 'toarray')]
+  [ModifierList/Annotation[@SimpleName = ('Test', 'ParameterizedTest')]]]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/performance.xml/RedundantFieldInitializer">
     <properties>
@@ -1073,7 +1138,7 @@ return //FieldDeclaration[@Visibility = 'private']
     </properties>
   </rule>
   <rule name="InconsistentFieldLocking" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This write of a field holds no lock, while another write of the same field in the class holds one: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the lock the locked write holds for every write of the field (synchronized on the same monitor, or lock() and unlock() of the same Lock), or make the field an atomic or concurrent type (AtomicLong, LongAdder, ConcurrentHashMap). Constructors, initializers, a single write of a volatile field, a write in a lambda and a method the class calls while it holds a lock are not reported.">
+        message="This write of a field holds no lock, while another write of the same field in the class holds one: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the lock the locked write holds for every write of the field (synchronized on the same monitor, or lock() and unlock() of the same Lock), or make the field an atomic or concurrent type (AtomicLong, LongAdder, ConcurrentHashMap). Constructors, initializers, a single write of a volatile field, a write in a lambda, a method the class calls while it holds a lock, and a private method reached only through such calls are not reported.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -1152,21 +1217,32 @@ let $unitOf := function($n) {
           [self::VariableAccess[empty($memberOf($w)//VariableId[@Name = $name])]
             or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
     },
-    $calledLocked := function($m, $t) as xs:boolean {
-      some $c in $t//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
-        [$typeOf(.) is $t]
-      satisfies exists($held($c))
+    $callsIn := function($t) {
+      $t//MethodCall[*[1][self::ArgumentList or self::ThisExpression]][$typeOf(.) is $t]
+    },
+    $alwaysLocked := function($set, $methods, $calls, $open, $self) {
+      let $more := $methods[empty(. intersect $set)]
+            [let $name := @Name
+             return exists($calls[@MethodName = $name])
+               and (every $c in $open[@MethodName = $name]
+                    satisfies exists($unitOf($c)[self::MethodDeclaration] intersect $set))]
+      return if (empty($more)) then $set else $self(($set | $more), $methods, $calls, $open, $self)
     }
 return (//(ClassDeclaration | EnumDeclaration | RecordDeclaration | AnonymousClassDeclaration) ! (
   let $t := .,
       $all := $writes($t),
       $locked := for $w in $all[exists($held(.)[. != '?'])] return $fieldOf($w)
   return if (empty($locked)) then () else
-    let $volatile := $fields($t)[pmd-java:modifiers() = 'volatile']/VariableDeclarator/VariableId/@Name
-    return $all[let $name := $fieldOf(.)
+    let $volatile := $fields($t)[pmd-java:modifiers() = 'volatile']/VariableDeclarator/VariableId/@Name,
+        $calls := $callsIn($t),
+        $open := $calls[empty($held(.))],
+        $methods := $t/*/MethodDeclaration[not(@Name = $t//MethodReference/@MethodName)],
+        $inside := $alwaysLocked((), $methods, $calls, $open, $alwaysLocked)
+    return $all[let $name := $fieldOf(.), $unit := $unitOf(.)
       return exists($name) and $name = $locked and empty($held(.))
         and not($name = $volatile and $single(., $name))
-        and not($calledLocked($unitOf(.), $t))]
+        and not(some $c in $calls[@MethodName = $unit/@Name] satisfies exists($held($c)))
+        and not($unit[pmd-java:modifiers() = 'private'] intersect $inside)]
 )) | ()
 ]]></value>
       </property>

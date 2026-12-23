@@ -1111,7 +1111,8 @@ The other commands:
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
 - `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
   replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
-  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  preset, with the [versions](compatibility.md#oldest-versions) it finds. Each line reads `ok`,
+  `replaced`, `skipped` or `problem`, and a line that a setting can
   change names it; variables are listed by name only. It exits 2 when there is a problem. In a
   monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
   It may download a static build of a tool that a run would download too.
@@ -2137,6 +2138,8 @@ remove it. The same rules run on every preset whose column in the
   way (`card` and `paypal` as one case), a rule that belongs in one place.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
   the same fields of it, a question the class could answer.
+- `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
+  more implementations only refuse by throwing that it is not supported.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
