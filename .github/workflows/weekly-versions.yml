@@ -70,7 +70,9 @@ jobs:
             name="$1"; kind="$2"; node="$3"; shift 3
             installs=(--install "$package" --install @types/node)
             for spec in "$@"; do installs+=(--install "$spec"); done
-            node scripts/platforms/smoke.mts "$kind" --node "$node" "${installs[@]}" --output "reports/weekly/$name"
+            host="$(command -v node)"
+            PATH="$(dirname "$node"):$PATH" "$host" scripts/platforms/smoke.mts "$kind" --node "$node" \
+              "${installs[@]}" --output "reports/weekly/$name"
           }
           against() {
             name="$1"; reference="$2"; shift 2
@@ -81,17 +83,18 @@ jobs:
           }
           current="typescript@6.0.3"
           runner="vitest@4.1.11 @vitest/coverage-v8@4.1.11"
-          newest="vitest@latest @vitest/coverage-v8@latest"
-          sample current typescript node "$current" $runner
-          sample jest-current jest node "$current" jest@30.5.2 @jest/globals@30.5.2
+          # Vitest 5 asks for vite only as a peer, which the sample install does not add by itself.
+          newest="vitest@latest @vitest/coverage-v8@latest vite@latest"
+          sample current typescript "$(command -v node)" "$current" $runner
+          sample jest-current jest "$(command -v node)" "$current" jest@30.5.2 @jest/globals@30.5.2
           dom="global-jsdom@30.0.0 jsdom@30.1.0 @types/mocha@10.0.10"
-          sample mocha-current mocha node "$current" mocha@11.0.0 $dom
-          against newest-typescript current typescript node typescript@latest $runner
-          against newest-vitest current typescript node "$current" $newest
+          sample mocha-current mocha "$(command -v node)" "$current" mocha@11.0.0 $dom
+          against newest-typescript current typescript "$(command -v node)" typescript@latest $runner
+          against newest-vitest current typescript "$(command -v node)" "$current" $newest
           against newest-node current typescript "$NEWEST_NODE" "$current" $runner
-          against newest-jest jest-current jest node "$current" jest@latest @jest/globals@latest
-          against newest-mocha-11 mocha-current mocha node "$current" mocha@11 $dom
-          against oldest-typescript-newest-vitest current typescript node typescript@5.7.2 $newest
+          against newest-jest jest-current jest "$(command -v node)" "$current" jest@latest @jest/globals@latest
+          against newest-mocha-11 mocha-current mocha "$(command -v node)" "$current" mocha@11 $dom
+          against oldest-typescript-newest-vitest current typescript "$(command -v node)" typescript@5.7.2 $newest
           against newest-typescript-older-node current typescript "$OLDER_NODE" typescript@latest $runner
           if [ "${#failed[@]}" -gt 0 ]; then echo "::error::Differs: ${failed[*]}"; exit 1; fi
       - uses: actions/setup-java@v6.1.0
