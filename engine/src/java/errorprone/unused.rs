@@ -131,8 +131,59 @@ pub fn exception_testing(context: &Context, node: Node) -> bool {
     last && block.len() == 1 && method.is_some_and(|method| expects_exception(context, *method))
 }
 
-/// The call is made on what Mockito's `verify` or a stubber's `when` gives: it records, it does not compute.
+/// The argument expression when `node` is a method reference or the sole call of a lambda (either its expression body
+/// or the single statement of its block body), unwrapping surrounding parentheses and casts.
+fn sole_lambda_argument<'t>(node: Node<'t>) -> Option<Node<'t>> {
+    let mut expr = if node.kind() == "method_reference" {
+        node
+    } else {
+        let up = parent(node)?;
+        match up.kind() {
+            "lambda_expression" if up.child_by_field_name("body").is_some_and(|body| body.id() == node.id()) => up,
+            "expression_statement" => {
+                let block = parent(up).filter(|block| block.kind() == "block" && code_children(*block).len() == 1)?;
+                let lambda = parent(block).filter(|lambda| lambda.kind() == "lambda_expression")?;
+                lambda.child_by_field_name("body").filter(|body| body.id() == block.id()).map(|_| lambda)?
+            }
+            _ => return None,
+        }
+    };
+    while let Some(up) = parent(expr).filter(|up| matches!(up.kind(), "parenthesized_expression" | "cast_expression")) {
+        expr = up;
+    }
+    Some(expr)
+}
+
+/// The call (or method reference) is the sole body of the verification passed to `MockedStatic.when` or
+/// `MockedStatic.verify` (or `InOrder.verify(mocked, verification)`), which records a static stubbing/verification.
+fn mocked_static_call(context: &Context, node: Node) -> bool {
+    let Some(argument) = sole_lambda_argument(node) else { return false };
+    let Some(list) = parent(argument).filter(|list| list.kind() == "argument_list") else { return false };
+    let Some(call) = parent(list).filter(|call| call.kind() == "method_invocation") else { return false };
+    let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    if !matches!(name, "when" | "verify") {
+        return false;
+    }
+    let Some((resolved, _)) = context.resolver.call_formals(call) else { return false };
+    if resolved.method.is_static {
+        return false;
+    }
+    let index = context.resolver.index;
+    let owner = resolved.receiver.name();
+    if index.is_subtype(&owner, "org.mockito.MockedStatic") {
+        return code_children(list).first().is_some_and(|first| first.id() == argument.id());
+    }
+    name == "verify"
+        && index.is_subtype(&owner, "org.mockito.InOrder")
+        && context.resolver.type_of(argument).is_some_and(|kind| kind.name() == "org.mockito.MockedStatic.Verification")
+}
+
+/// The call is made on what Mockito's `verify` or a stubber's `when` gives, or is the sole call inside
+/// `MockedStatic.when`/`verify`: it records, it does not compute.
 pub fn mocking(context: &Context, node: Node) -> bool {
+    if mocked_static_call(context, node) {
+        return true;
+    }
     let Some(object) = node.child_by_field_name("object").filter(|object| object.kind() == "method_invocation") else { return false };
     let name = object.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
     if !matches!(name, "verify" | "when") {

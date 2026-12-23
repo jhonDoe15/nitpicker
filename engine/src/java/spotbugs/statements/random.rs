@@ -7,6 +7,7 @@
 //! call that builds one, and every `next*` method called on its module, `Random$.MODULE$.nextInt()`. A method called
 //! on another `scala.util.Random` and the static forwarders of the companion class are quiet.
 use super::super::Context;
+mod spread;
 use crate::engine::finding::Finding;
 use crate::engine::source::children;
 use std::collections::HashSet;
@@ -167,7 +168,7 @@ const STATEMENTS: &[&str] = &[
 
 /// The words of a name, split at `_`, at digits, before an upper-case letter that follows a lower-case one and before
 /// the last capital of an acronym (`OTPCode` is `otp` and `code`); digits are dropped.
-fn words(name: &str) -> Vec<String> {
+pub(crate) fn words(name: &str) -> Vec<String> {
     let letters: Vec<char> = name.chars().collect();
     let mut found = Vec::new();
     let mut word = String::new();
@@ -252,6 +253,7 @@ fn repeatable_seed(context: &Context, node: Node) -> bool {
     }
 }
 
+/// A generator whose numbers only pick a server or a sample is never reported (`spread`).
 /// FindSecBugs reports every predictable generator, though its message says jitter and sampling are fine. The engine
 /// reports one only where its numbers may become a secret: `new Random(seed)` with a literal or constant seed asks for
 /// repeatable numbers and is never reported; otherwise the generator, or the variable it or its number is stored in
@@ -297,6 +299,9 @@ fn scala(context: &Context, node: Node) -> Option<String> {
 /// A `Random` made as an anonymous class is built inside the constructor javac writes for that class.
 pub fn check(context: &Context, node: Node) {
     let Some(generator) = generator(context, node).map(str::to_string).or_else(|| scala(context, node)) else { return };
+    if super::super::hardened() && spread::only_spreads_load(context, node) {
+        return;
+    }
     if super::super::hardened() && !may_make_a_secret(context, node) {
         let users = users(context, node);
         if users.is_empty() || children(node).iter().any(|part| part.kind() == "class_body") {
