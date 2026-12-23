@@ -1709,6 +1709,8 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
+  from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
   built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
   one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each

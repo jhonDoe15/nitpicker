@@ -670,6 +670,7 @@ defect, and their thresholds are explicit here.
 | `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen |
 | `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                    |
 | `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                            |
+| `needless-parameter`       | `modules`, `needless`           | TypeScript and JavaScript: the engine's `needlessParameters` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                       |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -721,6 +722,11 @@ file that is not a module` or `only tests call it`.
   the member of the value that reports a failure (`error`, `errors`, `failure`, `failed`, `ok`, `success`), else
   `null`.
 
+- `needlessParameters`: `{ file, line, name, parameter, value, calls, exported }` for TypeScript, over
+  functions with every caller known, two calls or more and no stated type on the value that holds them. `value` is
+  the constant every call passes to a parameter the body branches on, or `null` when an optional parameter is
+  never passed (`needless-parameter`).
+
 Known limits: a module loaded through a path built at run time is not seen, and neither is a call by name from
 configuration. A function that returns a promise without saying so keeps the `catch` of a call that does not await
 it; `awaited` tells them apart. Pass such files with `--entries`.
@@ -741,9 +747,9 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
 - `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
   `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-  tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
+tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
   `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-  another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 
@@ -868,6 +874,17 @@ The effects analysis can answer, for a collection at a point in a compiled metho
 - `data`: a repository query with no `Pageable`, `Limit`, `Top<n>` or `First<n>` right after the query verb (or `Distinct`), collection parameter, `Distinct`, or narrowing `@Query` text (`limit`, `top`, `rownum`, `fetch first` or `next`, `distinct`, `group by`, an aggregate); a JPA `createQuery` or `createNativeQuery` with constant, not narrowing text and no `setMaxResults`; a JDBC list query with such SQL; a `@RequestBody` collection, or a plain getter of a `@RequestBody` object; `Files` and `BufferedReader` line reads and directory listings; `RestOperations.getForObject` of an array; `findAllById` or `saveAll` of data; a list filled from one of these.
 - `fixed`: collection factories with listed elements, enum `values()`, a new array of constant length, a constant `static final` list, a constant `limit`, `subList`, `Arrays.stream` range or a `setMaxResults` that always runs, a `Top<n>` or `First<n>` query.
 - `unknown`: everything else, including a page, a named or criteria query, an entity's relation, `Set.copyOf`, a method of a repository fragment the project implements, a collection the method removes from or hands to a method that may change it, a set or grouped map, and a call with more than one implementation (lambdas count).
+
+A MyBatis mapper method (an interface method with no body) is `data` only when all of this holds:
+
+- It returns an array, `List` or `Set`, and takes no collection, `RowBounds` or `Page`.
+- Every `<select>` with its namespace and id, in the XML files under the module's class and resource folders and its same-build dependencies (third-party jars are not read), or in `@Select`, is known. `@SelectProvider` is `unknown`.
+- With `<include>`s expanded (same namespace only; an unresolved one is `unknown`), the text has no narrowing words, window ranking functions, `id = #{...}` or `<foreach>` over a request's own list, and no `${...}` other than the `${criterion.condition}` and `${orderByClause}` of generated example queries. An `id` or list filter inside `<if>` is accepted when the call passes `null` for every argument.
+- The querying method calls no `andIdEqualTo`, `and...In` (`NotIn` is fine), `setDistinct` or narrowing or unknown `setOrderByClause`, and hands no criteria object to another method. For that reason the `<if test="distinct">` block of generated statements is skipped.
+- A statement with `${criterion.condition}` also needs its example object to be built in the querying method and used only there.
+- No paging applies. When PageHelper is on the class path, `startPage` and `offsetPage` page everything their method and its callers reach. A query is open only when every call chain to it starts at a request mapping, a scheduled or message listener method or `main`. When a chain that sets up paging starts anywhere else (a filter, interceptor, aspect or other framework hook), every query is paged.
+
+Paging set up in a module or library that is not analyzed, PageHelper's `supportMethodsArguments` and MyBatis-Plus are not read.
 
 A new `ArrayList` or `LinkedList` is followed only when every use of it is known to leave it alone: reads, `add` and `addAll`, a return, a repository or `java.util` call that copies it, and a project method that only reads it. It is `data` when an add that grows with data runs without a condition, in loops that have no `break`, no `return` and no other exit than the bound of their collection, and before the list is returned or handed on. A removal, a `subList`, a store in a field or a guarded add makes it `unknown`.
 

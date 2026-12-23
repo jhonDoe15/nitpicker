@@ -285,7 +285,7 @@ export function projectWideReport(
       layout: features.layout,
       features: withClassFiles(features.cycles),
     }),
-    ...testOnlyFindings(projectRoot, { projects }),
+    ...testOnlyFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
   const review = { projects, kotlin, policy };
