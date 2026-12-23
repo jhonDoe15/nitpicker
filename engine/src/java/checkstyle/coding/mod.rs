@@ -1,6 +1,7 @@
 mod distance;
 mod flow;
 mod order;
+mod snapshot;
 mod statements;
 
 use super::report::Report;
