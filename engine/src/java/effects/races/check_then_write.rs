@@ -20,6 +20,7 @@ use std::sync::Arc;
 pub const RULE: &str = "CheckThenWriteWithoutLock";
 const WRITES: &[&str] = &["save", "persist", "delete", "remove", "insert", "update", "upsert", "store"];
 const READS: &[&str] = &["find", "get", "read", "query", "search", "exists", "count", "is", "has", "load", "fetch"];
+const DELETES: &[&str] = &["delete", "remove"];
 const OPERATORS: &[&str] = &[
     "org/springframework/transaction/support/TransactionOperations",
     "org/springframework/transaction/reactive/TransactionalOperator",
@@ -38,6 +39,12 @@ fn prefixed(name: &str, prefixes: &[&str]) -> bool {
 /// `CheckThenWrite.WRITE`: a name that writes rows.
 pub fn writes(name: &str) -> bool {
     name == "merge" || prefixed(name, WRITES)
+}
+
+/// Whether an argument or the receiver of the write comes from what the read returned.
+fn derived(flow: &MethodFlow, origins: &Origins<'_>, read: &Site, write: &Site) -> bool {
+    let from_read = |operand: &&[u32]| origins.depends_on(Some(operand), |source| source == read.index);
+    flow.operands(write.index).iter().any(from_read)
 }
 
 struct CheckThenWrite<'a> {
@@ -91,7 +98,8 @@ impl CheckThenWrite<'_> {
             }
             for write in &written {
                 let ordered = write.index > read.index && self.repositories.same(&read.repository, &write.repository);
-                if ordered && self.decided(flow, &origins, read, write) {
+                let purge = ordered && self.purges_what_was_read(flow, &origins, read, write);
+                if ordered && !purge && self.decided(flow, &origins, read, write) {
                     self.add(flow, read, &write.call, flow, write.index);
                 }
             }
@@ -99,10 +107,22 @@ impl CheckThenWrite<'_> {
         }
     }
 
+    /// Deleting the rows the read returned, with no other write after the read: two callers that race delete the
+    /// same rows, so nothing is lost or written twice.
+    fn purges_what_was_read(&self, flow: &MethodFlow, origins: &Origins<'_>, read: &Site, write: &Site) -> bool {
+        let deletes = |name: &str| prefixed(name, DELETES);
+        let other_write = |at: usize| {
+            flow.call(at).is_some_and(|call| {
+                let database = self.program.kinds.direct(&call.owner, &call.name, &call.desc) == Some(DATABASE);
+                database && writes(&call.name) && !deletes(&call.name)
+            })
+        };
+        deletes(&write.call.name) && derived(flow, origins, read, write) && !(read.index + 1..flow.len()).any(other_write)
+    }
+
     fn decided(&self, flow: &MethodFlow, origins: &Origins<'_>, read: &Site, write: &Site) -> bool {
         let jumps = self.deciding_jumps(flow, origins, read.index, write.index);
-        let from_read = |operand: &&[u32]| origins.depends_on(Some(operand), |source| source == read.index);
-        let derived = flow.operands(write.index).iter().any(from_read);
+        let derived = derived(flow, origins, read, write);
         let versioned = self.repositories.versioned(self.repositories.entity(&write.repository).as_deref());
         jumps.iter().any(|jump| !derived || (!versioned && !self.absence(flow, origins, *jump, read.index)))
     }

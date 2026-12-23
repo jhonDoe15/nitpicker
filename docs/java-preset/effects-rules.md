@@ -235,7 +235,8 @@ with two or more repository writes and no transaction is `pmd/SpringMultiWriteWi
 repository, so a count on one repository followed by a write to another is not reported, and the
 entity of a repository is read from its `Repository<Entity, Id>` supertype. An emptiness or size guard on the read
 result (`if (old.isEmpty()) return; repo.delete(old.get(0))`) with a write that uses that same result is cleanup of
-the rows just read, not a race, and is not reported.
+the rows just read, not a race, and is not reported. Nor is a delete of what the read returned when the method writes
+nothing else after the read: two callers that race delete the same rows.
 again. A relay that publishes what a database read returned, per row in a loop or callback or for a
 single polled row, directly or through a helper, and only then updates or deletes those rows (the
 outbox pattern's second half) is not reported; a write that comes before the publish, or that does

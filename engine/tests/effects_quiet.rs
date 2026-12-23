@@ -277,3 +277,10 @@ fn a_call_that_leaves_the_loop_on_success_is_not_per_item() {
 fn a_private_helper_of_a_client_is_remote_only_by_its_body() {
     check("IoCallInLoop", "Relay", &["measure"], &["forward", "sendEach"]);
 }
+
+/// A jOOQ builder step runs nothing; `execute` and `fetch` do.
+#[test]
+fn building_a_jooq_query_is_not_io() {
+    let loud = ["insertedEach", "readEach", "rawEach"];
+    check("IoCallInLoop", "Statements", &["collected", "prepared"], &loud);
+}
