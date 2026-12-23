@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { appendAll } from '../../../../shared/lists/lists.mts';
 import {
   type Bindings,
   type Definition,
@@ -190,7 +191,9 @@ function explicitBindings(index: ProjectIndex, { parsed, module }: Entry): [stri
   for (const entry of parsed.imports.filter(({ wildcard }) => !wildcard)) {
     const local = entry.alias ?? lastSegment(entry.path);
     const targets = explicitTargets(index, entry, module);
-    explicit.set(local, [...(explicit.get(local) ?? []), ...targets]);
+    const known = explicit.get(local) ?? [];
+    appendAll(known, targets);
+    explicit.set(local, known);
   }
   return [...explicit].filter(([, targets]) => targets.length > 0);
 }

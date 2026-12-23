@@ -37,6 +37,7 @@ export type CallState = {
   readonly kotlin: boolean;
   crossed: boolean;
   method: string | undefined;
+  readonly proxied: (header: string, annotated: string) => boolean;
 };
 
 export type SiteInput = {
@@ -46,6 +47,7 @@ export type SiteInput = {
   readonly reference: boolean;
   readonly call: CallMatcher;
   readonly kotlin: boolean;
+  readonly proxied: (header: string, annotated: string) => boolean;
 };
 
 export type MethodName = {

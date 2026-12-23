@@ -24,7 +24,11 @@ import {
 import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 
 const environment = { ...process.env };
-const RULES_THE_ENGINE_DECIDES = withoutEngine('ThreadLocalNeverRemoved', 'IoCallInLoop');
+const RULES_THE_ENGINE_DECIDES = withoutEngine(
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'IoCallInLoop',
+);
 
 type Runs = { markers: string[]; gradle: JavaFinding[]; maven: JavaFinding[] };
 

@@ -27,6 +27,12 @@
       "reason": "The eval tests run the scenarios without naming each one."
     },
     {
+      "id": "rule-proof",
+      "paths": ["evals/rule-proof/**"],
+      "none": true,
+      "reason": "Pinned cases that the rule proof tool runs by hand; no test reads them."
+    },
+    {
       "id": "maintainer-tools",
       "paths": [
         ".github/dependabot.yml",

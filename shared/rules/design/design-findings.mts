@@ -16,6 +16,7 @@ import { refusedMemberFindings } from './surface/refused-member.mts';
 import { dataClumpFindings } from './surface/data-clump.mts';
 import { disjointConsumerGroupFindings } from './surface/disjoint-consumer-groups.mts';
 import { shallowModuleFindings } from './surface/shallow-module.mts';
+import { unusedResultFindings } from './results/unused-result.mts';
 
 type DesignRule = (index: DesignIndex, finding: DesignFinding, policy: FactPolicy) => Finding[];
 
@@ -47,4 +48,6 @@ export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
   ),
   [DESIGN_RULE_IDS.shallowModule]: ({ facts, context }: EvaluatorInput) =>
     shallowModuleFindings(facts, designFindingFactory(context)),
+  [DESIGN_RULE_IDS.unusedResult]: ({ facts, context }: EvaluatorInput) =>
+    unusedResultFindings(facts, designFindingFactory(context)),
 };

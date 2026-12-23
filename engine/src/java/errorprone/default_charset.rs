@@ -1,5 +1,6 @@
 //! DefaultCharset: readers, writers and conversions that fall back to the platform charset.
 use crate::engine::nodes::java_kinds::Tag;
+use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::shape::{arguments, preferred};
 use super::Context;
@@ -47,7 +48,7 @@ fn is_file(context: &Context, node: Node) -> bool {
 }
 
 fn is_ascii_constant(context: &Context, node: Node) -> bool {
-    context.resolver.constant_string(node).is_some_and(|value| value.is_ascii())
+    context.resolver.constant_string(node).is_some_and(|value| value.is_ascii()) || matches!(constant(context, node), Some(Const::Str(value)) if value.is_ascii())
 }
 
 fn is_ascii_constant_bytes(context: &Context, node: Node) -> bool {
