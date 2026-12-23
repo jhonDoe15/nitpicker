@@ -338,6 +338,22 @@ a flag.
 - **Go trees** (`languages/go/adapters/near-duplicates/`). Go trees come from web-tree-sitter with the tree-sitter-go grammar (MIT; its `.wasm` and license sit with the Java and Kotlin grammars in `core/tooling/tree-sitter/grammar/`, loaded with `loadGrammar('go')`; the node shapes and helpers Go and the JVM trees share are in `shared/near-duplicates/tree-sitter/`), run the same way as the JVM ones: `readGoUnits(projectRoot, files)` spawns `go-trees-process.mts`, and `goUnitFacts(projectRoot, report)` asks for the production files of the inspect report, so `readGoFacts` adds `nearDuplicateUnits` to the Go facts and the three rules run from `goFactFindings` as `facts/<rule>`. Units are top-level functions and methods with a body (`Recv.Name(ParameterTypes)`, `Name(ParameterTypes)`, repeats `#2`; the receiver is the first parameter); a function with a `goto` or a syntax error is skipped, and a function literal is a `lambda`. `tree/scopes.mts` resolves every identifier with Go's scopes first: each declaration is a `bound` name, and a name declared again in an inner scope (`:=` in an `if`, a block, a `case`) gets the value `name#1`, so a fact about one never reaches the other; a name whose address is taken, or that a method is called on while its type is not a pointer, slice, map, channel, func or basic type, carries `addressTaken` and counts as captured (`escapingNames`). Any other free name resolves to `<package folder>#<name>` (a package-level name), the import path (an import) or itself (`len`, `nil`, a type). Shapes follow Java and Kotlin: `if`/`else if`/`else` as nested `if` nodes (an init statement wraps the `if` in a block with its declarations), `for` with an init block, a condition and an update block, `for cond` as `while`, a range as `foreach` (two variables as a `tuple`), a `switch` with a tag as a `switch` with `rule` arms (a `label` of tests, then the body), a `switch` without a tag as a `when` without a subject, a switch with `fallthrough` or a `break` as a `switch` over `true` with `case` arms for the case that falls and the one it falls into, a type switch as `type-switch` (its arms are not compared), and a `select` as `select` with a `case` per communication (the channel operation is a call of `<-recv` or `<-send`) whose `default` arm carries a marker instead of the default label, so a `select` is never a complete branch to move statements out of. `:=`, `var` and `const` are `declare`s (a call with several results declares each name without a value and then assigns the `tuple`), `x, y = y, x` is one `assign` of tuples, a conversion to a basic type is a `cast`, `&x` an `address` expression, `*p` an index of `p` by a `deref` literal (so a write through it is a member write) and `nil` the `null` literal. A `:=` value is `int` when it is an integer literal or `len`/`cap`, `rune` for a rune literal, and a declared type is kept; `shared/near-duplicates/proof/integer-types.mts` lists the Go integer types with their widths (`isIntegerType` reads the names), which is where exact-width arithmetic hooks in.
 - **Python trees** (`languages/python/adapters/facts/trees/`). The facts scan (`import-scan.py`) builds the units from the `ast` tree it already parsed: `near_duplicate_units.py` takes every top-level function and method (named `Class.method`), and `near_statements.py` and `near_expressions.py` convert the statements and expressions (`for` is `foreach`, `and`, `or` and `not` are `&&`, `||` and `!`, a chained comparison is `&&` of its pairs, `raise ... from` a `cause` expression, comprehensions keep their generators and filters, f-strings are `template` expressions). Parameters, assigned names, comprehension targets and nested definitions are `bound` unless a `global` or `nonlocal` releases them; module-level definitions resolve to `<module>#<name>` and imports to `<module>#<name>` or the module. Module-level functions are `final`. `facts-bundle.mjs` keeps the units of production modules only.
 
+## Repeated formats and restated lists (`engine/src/stated/`)
+
+`nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format` and `restated-list` findings; each carries
+`data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
+Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
+language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
+`Cargo.toml`).
+
+- A format is compared by its written pattern and flags. It needs 12 characters, 4 of them literal (not escapes,
+  classes, quantifiers or punctuation), and more than one anchored word. `RegexBuilder` calls are left out, since
+  the options set on the builder are part of the format.
+- A list is restated only when the value sets are equal (3 values or more) and the two declarations are in one file
+  or one file imports the other (Java: also the same folder). A union built from the constant
+  (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
+
 ## Facts schema (`shared/rules/facts/`)
 
 The reuse, doc-comment, test-only-export and console rules are written once, over neutral facts. A language only produces the facts; `sharedFactFindings` turns them into findings. Lines are 1-based, a field marked optional may be left out, and unknown fields are ignored, so a producer can add its own. Every path is project-relative with `/` separators, with no leading `./`, no `.` or `..` segment, no empty segment and no trailing `/` (`app/orders/service.py`, never `./app/orders/service.py` or `app/orders/`); `validateFacts` rejects any other form.
@@ -661,11 +677,12 @@ defect, and their thresholds are explicit here.
 ## Engine call sites (`engine/src/context/calls/`)
 
 What every caller does around each call, for rules that judge an interface from all of its callers.
-`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
-[--entries <list>]` reads TypeScript and JavaScript (Java and Rust follow, #4998). `--files` must list every source file
-of the project: a caller in a file that is not listed cannot be seen. `--packages` is the file the code model takes,
-`--tests` lists the test files and `--entries` the files whose exports a framework or a tool calls by name. The output
-is the engine header with `handBacks`, then `language`, `functions` and `library`.
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
+[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default) or Java (Rust follows, #4998).
+`--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
+`--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
+is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
+the file the code model takes. Java is described under [Java call sites](#java-call-sites); the fields below are shared.
 
 - `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
   Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
@@ -702,6 +719,32 @@ it; `awaited` tells them apart. Pass such files with `--entries`.
 
 `evals/rule-proof/call-sites/oracle.mts <project> <files> <facts>` checks the answers against the TypeScript compiler:
 every reference the compiler resolves to a function with a complete caller list must be one of its calls.
+
+### Java call sites
+
+Java takes `--published <list>` (files whose public and protected methods code outside the project may call),
+`--other <list>` (files that are not Java sources but can name a method: Kotlin, XML, templates, properties),
+`--library <list>` (package or class name prefixes to limit `library` to) and the compile's `--classpath`,
+`--module-path`, `--release`, `--source` and `--lombok` flags. The JDK is read from `JAVA_HOME`.
+
+- `functions`: the methods of classes, interfaces, enums and records. Constructors are not listed. `name` is
+  `Outer.Inner.method`, `exported` is a public or protected method, `rest` marks a varargs parameter and `returnType`
+  is `null` for `void`, and its `shared` means the simple type name is written more than once in the sources.
+  `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
+- `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
+  `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
+  tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
+  `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
+  another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+- `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
+  (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
+
+Known limits: reflection by a name built at run time, calls from annotation processor output and from files that are
+listed neither in `--files` nor in `--other` are not seen.
+
+`evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
+the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
+of its calls, and every listed call must have an instruction.
 
 ## Engine code model (`engine/src/context/`)
 
