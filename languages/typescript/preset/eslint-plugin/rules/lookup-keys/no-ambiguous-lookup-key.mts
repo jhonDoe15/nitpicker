@@ -1,10 +1,12 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant } from '../analysis/constant-resolution.mts';
+import { filledWithoutJoinedKeys } from './filled-keys.mts';
 import { compositeParts } from './key-shapes.mts';
 import { hasStringIndex, partKind, receiverTypeName } from './part-types.mts';
 
 const MAP_METHODS = new Set(['set', 'get', 'has', 'delete']);
 const SET_METHODS = new Set(['add', 'has', 'delete']);
+const LOOKUP_METHODS = new Set(['get', 'has', 'delete']);
 const MIN_STRING_PARTS = 2;
 const GENERATED = /Date\.now|Math\.random|randomUUID|randomBytes|nanoid|uuid/iu;
 const MAP_TYPES = new Set(['Map', 'WeakMap']);
@@ -27,6 +29,18 @@ function isKeyedCall(
   return (
     (type !== undefined && MAP_TYPES.has(type) && MAP_METHODS.has(method)) ||
     (type === 'Set' && SET_METHODS.has(method))
+  );
+}
+
+function isForeignLookup(
+  context: Parameters<typeof filledWithoutJoinedKeys>[0],
+  { callee }: TSESTree.CallExpression,
+): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    LOOKUP_METHODS.has(callee.property.name) &&
+    filledWithoutJoinedKeys(context, callee.object)
   );
 }
 
@@ -70,7 +84,8 @@ export const rule: TSESLint.RuleModule<'ambiguousKey', [], Docs> = {
         if (
           key !== undefined &&
           key.type !== AST_NODE_TYPES.SpreadElement &&
-          isKeyedCall(context, node)
+          isKeyedCall(context, node) &&
+          !isForeignLookup(context, node)
         ) {
           check(key);
         }
