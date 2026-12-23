@@ -69,3 +69,9 @@ fn a_stop_callback_has_no_failure_to_forward() {
 fn a_key_of_parts_that_cannot_hold_the_delimiter_is_collision_free() {
     assert_reports_marked("DelimitedLookupKey", "Keys.java", "// reported");
 }
+
+#[test]
+fn a_configured_delimiter_is_a_hint_and_other_values_stay_reported() {
+    assert_reports_marked("UnquotedRegexValue", "Delimiters.java", "// reported");
+    assert_reports_marked("ConfiguredRegexDelimiter", "Delimiters.java", "// hint");
+}

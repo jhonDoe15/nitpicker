@@ -1212,6 +1212,39 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="ConfiguredRegexDelimiter" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This delimiter comes from configuration and split compiles it as a regex. If it is meant as plain text, wrap it in Pattern.quote(delimiter); if a regex is meant, say so where the setting is documented. A configured . or | otherwise splits at every character.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//MethodCall[pmd-java:matchesSig('java.lang.String#split(_*)')
+             or pmd-java:matchesSig('java.lang.String#splitWithDelimiters(_*)')]
+  /ArgumentList/*[1][pmd-java:typeIs('java.lang.String')]
+  [let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ConstantIndexBeyondGuard" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This literal index is larger than the length the guard around it has proved. The guard lets through exactly the length at which the access throws ArrayIndexOutOfBoundsException or IndexOutOfBoundsException (params.length > 1 ? params[2] : null, if (parts.length &lt; 1) return; then parts[1]). Raise the guard to the index used (params.length > 2, parts.length &lt; 2) or lower the index. Right code is not reported: a guard that admits the index (params.length > 2 ? params[2] : null), a receiver that is reassigned in the method, a variable index, and a receiver whose length is read in any other way before the access.">
     <priority>3</priority>
@@ -6485,7 +6518,28 @@ return (
   | //MethodCall[pmd-java:matchesSig('java.util.regex.Pattern#compile(_*)')
                  or pmd-java:matchesSig('java.util.regex.Pattern#matches(java.lang.String,java.lang.CharSequence)')]
     /ArgumentList/*[1][self::InfixExpression[@Operator = '+']]
-)[let $argument := .
+)[not(parent::ArgumentList/parent::MethodCall[@MethodName = ('split', 'splitWithDelimiters')]
+      and (let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+))]
+ [let $argument := .
   return descendant-or-self::*
     [not(self::InfixExpression[@Operator = '+'])]
     [ancestor::*[not(self::InfixExpression[@Operator = '+'])][1] is $argument/..]
