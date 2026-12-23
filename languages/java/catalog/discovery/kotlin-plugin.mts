@@ -6,6 +6,7 @@ import {
   pathInside as untypedPathInside,
 } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 
 type Catalog = { readonly name: string; readonly file: string };
 type PluginEntry = {
@@ -65,13 +66,15 @@ function pluginId(entry: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+const loaded = memoized((name: string): unknown => createRequire(import.meta.url)(name));
+
 function catalogPlugins(projectRoot: string, catalog: Catalog): PluginEntry[] {
   const file = pathInside(projectRoot, catalog.file);
   if (file === undefined || !existsSync(file)) {
     return [];
   }
   try {
-    const toml: unknown = createRequire(import.meta.url)('smol-toml');
+    const toml = loaded('smol-toml');
     const parse = fieldOf(toml, 'parse');
     if (typeof parse !== 'function') {
       throw new TypeError('smol-toml has no parse');

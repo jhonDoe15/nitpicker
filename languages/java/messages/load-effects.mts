@@ -74,7 +74,7 @@ function siteCalling(
 ): Member | undefined {
   const call = new RegExp(String.raw`(?<![\w$])${escapeRegExp(name)}\s*\(`, 'u');
   return type.members
-    .filter((member) => member.kind in SITE_ORDER && member.end !== undefined)
+    .filter((member) => Object.hasOwn(SITE_ORDER, member.kind) && member.end !== undefined)
     .filter((member) => call.test(text.slice(member.start, member.end)))
     .reduce<Member | undefined>(
       (best, member) =>

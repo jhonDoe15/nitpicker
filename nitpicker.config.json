@@ -695,6 +695,31 @@
         "languages/java/maven/reactor/failed-modules.mts"
       ],
       "reason": "Maven groupId and artifactId cannot contain a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/test-support/gradle-e2e.mts"],
+      "reason": "Test support that runs git with the test process environment plus a fixed identity."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/maven/maven-command.mts"],
+      "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
+    },
+    {
+      "rule": "nitpicker/no-growing-process-arguments",
+      "paths": ["languages/java/adapters/test-support/kotlin/kotlin-psi-program.mts"],
+      "reason": "The sources are the handful of PSI program files that ship in this repository."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
+      "reason": "The engine run writes its progress to the analyzer process's own stderr."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": ["languages/java/reference/spring-config-messages.mts"],
+      "reason": "The string is a Spring property placeholder, which Spring fills."
     }
   ],
   "analyzerTimeoutMinutes": {

@@ -42,9 +42,13 @@ function compilerConfigurations(plugin: XmlElement | undefined, executionId: str
   );
 }
 
+const UNSTATED_PLUGIN_MAJOR = '3';
+const NO_DEFAULT_LEVEL_MAJOR = 4;
+const DEFAULT_SOURCE_LEVEL = '8';
+
 function defaultLevel(pluginVersion: string | undefined): string | undefined {
-  const major = Number((pluginVersion ?? '3').split('.')[0]);
-  return major >= 4 ? undefined : '8';
+  const major = Number((pluginVersion ?? UNSTATED_PLUGIN_MAJOR).split('.')[0]);
+  return major >= NO_DEFAULT_LEVEL_MAJOR ? undefined : DEFAULT_SOURCE_LEVEL;
 }
 
 function managedVersion(

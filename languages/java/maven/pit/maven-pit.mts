@@ -124,7 +124,7 @@ function failureOutput(error: unknown): string {
 }
 
 function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): boolean {
-  const started = Date.now();
+  const started = performance.now();
   try {
     pitAttempt(options, { pitDir, limit, targets });
     return true;
@@ -138,7 +138,7 @@ function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): bool
       writePitFailure(pitDir, BASE_RETRY_STOPPED);
       return false;
     }
-    const left = Math.min(timeLeftMs(options), limit - (Date.now() - started));
+    const left = Math.min(timeLeftMs(options), limit - (performance.now() - started));
     return retriedWithoutFailingTests(options, { pitDir, targets, limit: left }, { error, output });
   }
 }
@@ -152,13 +152,13 @@ function retriedWithoutFailingTests(
     writePitFailure(run.pitDir, first.error);
     return false;
   }
-  const started = Date.now();
+  const started = performance.now();
   try {
     pitAttempt(options, { ...run, extra: ['--skipFailingTests'] });
     writeSkippedTests(run.pitDir);
     return true;
   } catch (retryError) {
-    if (Date.now() - started >= run.limit) {
+    if (performance.now() - started >= run.limit) {
       writeRetryStopped(run.pitDir, first.output);
     }
     writePitFailure(run.pitDir, retryError);

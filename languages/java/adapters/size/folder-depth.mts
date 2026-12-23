@@ -41,7 +41,11 @@ function dominantPrefix(entries: readonly PackageEntry[]): string[] {
   const [dominant] = [...counts].find(([, votes]) => votes >= voting.length * DOMINANT_SHARE) ?? [];
   const kept = voting.filter(([top]) => dominant === undefined || top === dominant);
   const [first = [], ...others] = kept;
-  return others.reduce((prefix, other) => prefix.slice(0, sharedLength(prefix, other)), first);
+  const length = others.reduce(
+    (shortest, other) => Math.min(shortest, sharedLength(first, other)),
+    first.length,
+  );
+  return first.slice(0, length);
 }
 
 function sharedLength(prefix: readonly string[], other: readonly string[]): number {
