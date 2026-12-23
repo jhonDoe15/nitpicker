@@ -147,3 +147,41 @@ class T {
 fn a_record_pattern_binding_is_not_a_dead_store() {
     assert_eq!(lines("DLS_DEAD_LOCAL_STORE", PATTERNS, &[]), [11]);
 }
+
+const CHAINS: &str = "package e;
+class T {
+  record Msg(boolean hasFreshKey, Long freshKey) {} record Dice(boolean six) { public boolean six() { return Math.random() > 0.8; } }
+  interface Live { boolean ready(); }
+  void repeated(Long key, Msg msg) {
+    if (key == null && msg.hasFreshKey()) { use(1); }
+    else if (key == null && !msg.hasFreshKey()) { use(2); }
+    else { use(key.longValue()); }
+  }
+  void asWritten(Long key, Msg msg) {
+    if (key == null && msg.hasFreshKey()) { use(1); }
+    else if (key == null) { use(2); }
+    else { use(key.longValue()); }
+  }
+  void impure(Long key, Live live) {
+    if (key == null && live.ready()) { use(1); }
+    else if (key == null && !live.ready()) { use(2); }
+    else { use(key.longValue()); }
+  }
+  void changed(Long key, Msg msg, Msg other) {
+    if (key == null && msg.hasFreshKey()) { use(1); }
+    else if (key == null && !other.hasFreshKey()) { use(2); }
+    else { use(key.longValue()); }
+  }
+  void rolled(Long key, Dice dice) {
+    if (key == null && dice.six()) { use(1); }
+    else if (key == null && !dice.six()) { use(2); }
+    else { use(key.longValue()); }
+  }
+  void use(long value) {}
+}
+";
+
+#[test]
+fn a_null_path_an_else_if_chain_rules_out_is_not_reported() {
+    assert_eq!(lines("NP_NULL_ON_SOME_PATH", CHAINS, &[]), [18, 23, 28]);
+}
