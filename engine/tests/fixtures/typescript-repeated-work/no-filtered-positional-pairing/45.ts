@@ -1,0 +1,1 @@
+export function f(args: number[], wanted: number[], go: boolean) { const kept = args.filter((x) => x > 0); if (kept.length !== wanted.length) return; while (go) { kept.forEach((x, i) => use(x, wanted[i])); wanted.shift(); } return kept.map((x, i) => x + wanted[i]!); }
