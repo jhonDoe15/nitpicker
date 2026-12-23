@@ -196,7 +196,7 @@
     "mayBeIntended": false
   },
   "CT_CONSTRUCTOR_THROW": {
-    "fix": "Make the class final (records already are), or validate in a static factory method before calling a private constructor.",
+    "fix": "Make the class final (records already are), or validate in a static factory method before calling a private constructor. An abstract class cannot be final: move what throws out of its constructors, into the factory that creates the subclass.",
     "mayBeIntended": true
   },
   "CWO_CLOSED_WITHOUT_OPENED": {
