@@ -456,6 +456,10 @@
                         "foreign-state-decision",
                         "shallow-module",
                         "refused-member",
+                        "repeated-format",
+                        "structure/repeated-format",
+                        "restated-list",
+                        "structure/restated-list",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -1673,7 +1677,9 @@
                     "shallow-module",
                     "refused-member",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -1931,7 +1937,9 @@
                     "shallow-module",
                     "refused-member",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -2165,6 +2173,10 @@
                             "foreign-state-decision",
                             "shallow-module",
                             "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2465,6 +2477,10 @@
                             "foreign-state-decision",
                             "shallow-module",
                             "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2929,6 +2945,10 @@
                         "foreign-state-decision",
                         "shallow-module",
                         "refused-member",
+                        "repeated-format",
+                        "structure/repeated-format",
+                        "restated-list",
+                        "structure/restated-list",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -3137,6 +3157,10 @@
                             "foreign-state-decision",
                             "shallow-module",
                             "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3380,6 +3404,10 @@
                             "foreign-state-decision",
                             "shallow-module",
                             "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3755,7 +3783,11 @@
         "facts/parallel-modules",
         "repeated-key-table",
         "structure/repeated-key-table",
-        "facts/repeated-key-table"
+        "facts/repeated-key-table",
+        "repeated-format",
+        "structure/repeated-format",
+        "restated-list",
+        "structure/restated-list"
       ]
     }
   }
