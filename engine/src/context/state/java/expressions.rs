@@ -49,7 +49,8 @@ impl Lower<'_> {
             "assignment_expression" => holder.child_by_field_name("right") == Some(node),
             "method_invocation" => {
                 let name = holder.child_by_field_name("name").map_or("", |it| self.text(it));
-                holder.child_by_field_name("object") == Some(node) && !READING.contains(&name) && !MUTATING.contains(&name)
+                let listed = READING.contains(&name) || MUTATING.contains(&name);
+                holder.child_by_field_name("object") == Some(node) && !listed
             }
             "field_access" => parent(holder).is_some_and(|outer| {
                 outer.kind() == "assignment_expression" && outer.child_by_field_name("left") == Some(holder)
@@ -117,7 +118,8 @@ impl Lower<'_> {
     fn lambda(&mut self, node: Node) {
         let parameters = node.child_by_field_name("parameters").map_or_else(Vec::new, |list| {
             let named = if list.kind() == "identifier" { vec![list] } else { named_children(list) };
-            named.into_iter().map(|it| it.child_by_field_name("name").unwrap_or(it)).map(|it| self.text(it).into()).collect()
+            let named = named.into_iter().map(|it| it.child_by_field_name("name").unwrap_or(it));
+            named.map(|it| self.text(it).into()).collect()
         });
         let body = node.child_by_field_name("body");
         self.later(node, parameters, |lower, steps| {

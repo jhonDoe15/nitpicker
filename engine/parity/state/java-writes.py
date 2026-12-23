@@ -10,7 +10,8 @@ names = sorted(str(path.relative_to(project)) for path in (project / sources).rg
 with tempfile.TemporaryDirectory() as work:
     listed, out = pathlib.Path(work, "files.txt"), pathlib.Path(work, "state.json")
     listed.write_text("\n".join(names))
-    subprocess.run([engine, "state", "--language", "java", "--project", project, "--files", listed, "--out", out], check=True)
+    flags = ["--language", "java", "--project", project, "--files", listed, "--out", out]
+    subprocess.run([engine, "state", *flags], check=True)
     state = json.loads(out.read_text())
 
 owners = {}

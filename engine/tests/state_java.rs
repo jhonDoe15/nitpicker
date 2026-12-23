@@ -19,7 +19,9 @@ fn a_field_is_open_when_an_unlisted_write_may_exist() {
            A() { inert = null; }
            void reach(Object other) { var x = make(); x.far = 1; }
          }
-         class B implements java.io.Serializable { private int kept; private transient int skipped; void s() { kept = 1; skipped = 1; } }
+         class B implements java.io.Serializable {
+           private int kept; private transient int skipped; void s() { kept = 1; skipped = 1; }
+         }
          @Entity class C { private int row; void s() { row = 1; } }",
     );
     for (field, open) in [("visible", "visible"), ("bound", "annotated"), ("far", "unknown-receiver")] {
@@ -89,7 +91,10 @@ fn a_check_counts_before_or_after_the_write() {
            void pay() { if (status != Status.PENDING) throw new IllegalStateException(); status = Status.PAID; }
          }",
     );
-    let name = |text: &str| json!({"class": "derived", "from": {"origin": "name", "name": text}, "how": {"as": "same"}});
+    let name = |text: &str| {
+        let from = json!({"origin": "name", "name": text});
+        json!({"class": "derived", "from": from, "how": {"as": "same"}})
+    };
     let zero = json!({"class": "literal", "text": "0"});
     let sizes = found.writes("A", "size");
     assert_eq!(sizes[0]["later_checks"], json!([{"subject": name("size"), "operator": ">", "other": zero}]));

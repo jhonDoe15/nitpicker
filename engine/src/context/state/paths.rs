@@ -109,7 +109,8 @@ impl Walk {
                     for path in &paths {
                         self.leave(path, Leave::Call);
                     }
-                    let thrown: Vec<Path> = paths.iter().map(|path| Path { flow: Flow::Throw, ..path.clone() }).collect();
+                    let throwing = |path: &Path| Path { flow: Flow::Throw, ..path.clone() };
+                    let thrown: Vec<Path> = paths.iter().map(throwing).collect();
                     paths.extend(thrown);
                 }
             }

@@ -19,7 +19,8 @@ impl Lower<'_> {
         match node.kind() {
             "identifier" => {
                 let name = self.text(node);
-                (!self.foreign && self.local(name).is_none() && self.fields.contains(name)).then(|| (name.to_string(), None))
+                let bare = !self.foreign && self.local(name).is_none() && self.fields.contains(name);
+                bare.then(|| (name.to_string(), None))
             }
             "field_access" => {
                 let name = self.text(node.child_by_field_name("field")?);
