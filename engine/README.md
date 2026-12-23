@@ -657,8 +657,8 @@ and why a field is `open` (a write may exist that is not listed). `docs/internal
 fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
 compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
-crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). The Java probe
-rule `_StateWrites` reports the listed writes of fields that are not open.
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
+open as findings of `state/write`, for the proof tool.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
