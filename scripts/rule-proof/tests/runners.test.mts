@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fieldOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
+import { afterAll, describe, expect, it } from 'vitest';
+import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { runProof } from '../proof.mts';
-import { repository, type Repository } from './repository.mts';
+import { repository } from './repository.mts';
 
 type Shape = Readonly<Record<string, unknown>>;
 
@@ -20,22 +20,16 @@ const findings = readFileSync(list, 'utf8').split('\\n').filter(Boolean)
 writeFileSync(out, JSON.stringify({ findings }));
 `;
 
-let repo: Repository;
-let clean = '';
-let buggy = '';
-
-beforeAll(() => {
-  repo = repository();
-  clean = repo.commit({
-    'src/p/A.java': 'class A {\n  int a = 1;\n}\n',
-    'db/1.sql': 'SELECT 1;\n',
-  });
-  buggy = repo.commit({
-    'src/p/A.java': 'class A {\n  int a = BUG;\n}\n',
-    'db/1.sql': 'DROP x;\n',
-  });
-  writeFileSync(path.join(repo.root, 'probe.mts'), SCRIPT);
+const repo = repository();
+const clean = repo.commit({
+  'src/p/A.java': 'class A {\n  int a = 1;\n}\n',
+  'db/1.sql': 'SELECT 1;\n',
 });
+const buggy = repo.commit({
+  'src/p/A.java': 'class A {\n  int a = BUG;\n}\n',
+  'db/1.sql': 'DROP x;\n',
+});
+writeFileSync(path.join(repo.root, 'probe.mts'), SCRIPT);
 
 afterAll(() => {
   repo.remove();
@@ -71,7 +65,7 @@ function judge(folder: string, list: string, verdict: string): void {
   const found = listOf(fieldOf(caseOf(evidence(folder)), list));
   const earlier = found.map((one) => [textOf(fieldOf(one, 'key')), { verdict, reason: 'seen' }]);
   const previous = existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : {};
-  const merged = { ...Object(previous), ...Object.fromEntries(earlier) };
+  const merged = { ...fieldsOf(previous), ...Object.fromEntries(earlier) };
   writeFileSync(file, JSON.stringify(merged));
 }
 
@@ -79,7 +73,7 @@ describe('rule proof runners', () => {
   it('does not count a debatable finding as a reported problem', () => {
     const folder = folderOf('debatable', {}, [{ kind: 'fix', fixed: clean }]);
     judge(folder, 'findings', 'debatable');
-    expect(fieldOf(caseOf(evidence(folder)), 'caught')).toBe(false);
+    expect(fieldOf(caseOf(evidence(folder)), 'caught')).toBe('no');
     expect(fieldOf(evidence(folder), 'status')).toBe('not-supported');
     expect(fieldOf(evidence(folder), 'missed')).toEqual(['case-0']);
   });
@@ -89,7 +83,7 @@ describe('rule proof runners', () => {
     const folder = folderOf('renamed', {}, [{ kind: 'fix', fixed: renamed }]);
     judge(folder, 'findings', 'true');
     judge(folder, 'after', 'same');
-    expect(fieldOf(caseOf(evidence(folder)), 'silentAfterFix')).toBe(false);
+    expect(fieldOf(caseOf(evidence(folder)), 'silentAfterFix')).toBe('no');
   });
 
   it('runs a seeded case on the patched code and lets the fix delete a file', () => {
@@ -110,13 +104,13 @@ describe('rule proof runners', () => {
 
     const deleted = repo.commit({ 'db/1.sql': undefined });
     const gone = folderOf('gone', {}, [{ kind: 'fix', fixed: deleted, files: ['src', 'db'] }]);
-    expect(fieldOf(caseOf(evidence(gone)), 'caught')).toBe(false);
+    expect(fieldOf(caseOf(evidence(gone)), 'caught')).toBe('no');
   });
 
   it('blocks support when the engine could not check a file', () => {
     const unread = repo.commit({ 'src/p/A.java': 'class A {\n  int a = BUG; // UNREADABLE\n}\n' });
     const folder = folderOf('unread', {}, [{ kind: 'sample', commit: unread }]);
-    expect(textOf(fieldOf(caseOf(evidence(folder)), 'unread'))).toContain('(no-types)');
+    expect(fieldOf(caseOf(evidence(folder)), 'unread')).toEqual(['src/p/A.java (no-types)']);
   });
 
   it.each(['rust', 'typescript'])('compares a %s rule with the other rules', (language) => {
@@ -166,6 +160,8 @@ describe('rule proof runners', () => {
     folderOf('changed', {}, [{ kind: 'sample', commit: clean }]);
     const printed: string[] = [];
     expect(runProof(repo.setup(printed), 'check', folder)).toBe(1);
-    expect(printed.join('')).toContain('case-0: gone ');
+    expect(printed.at(-1)).toMatch(
+      /^evidence\.json differs from this run\ncase-0: gone [0-9a-f]{12} src\/p\/A\.java\n$/u,
+    );
   });
 });

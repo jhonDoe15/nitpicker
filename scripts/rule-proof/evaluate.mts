@@ -2,7 +2,7 @@ import type { Case, Judgements, Proof, Spot, Verdict } from './manifest.mts';
 import type { Finding, Observation } from './observe.mts';
 import { sha256 } from './sources.mts';
 
-export type Keyed = Finding & { readonly key: string; readonly text: string };
+export type Keyed = Finding & { readonly key: string };
 
 type Judged = {
   readonly key: string;
@@ -21,6 +21,8 @@ export type CaseRun = {
   readonly unread: readonly string[];
 };
 
+export type Answer = 'yes' | 'no' | 'not-asked';
+
 type CaseEvidence = {
   readonly name: string;
   readonly kind: Case['kind'];
@@ -28,9 +30,9 @@ type CaseEvidence = {
   readonly findings: readonly Judged[];
   readonly after: readonly Judged[];
   readonly today: readonly Judged[];
-  readonly caught: boolean | undefined;
-  readonly newVsToday: boolean | undefined;
-  readonly silentAfterFix: boolean | undefined;
+  readonly caught: Answer;
+  readonly newVsToday: Answer;
+  readonly silentAfterFix: Answer;
   readonly unread: readonly string[];
 };
 
@@ -48,6 +50,9 @@ export type Evidence = {
 
 const JUDGED_PER_CASE = 30;
 const KEY_LENGTH = 12;
+const OWN: readonly Verdict[] = ['true', 'false', 'debatable'];
+const APPEARED: readonly Verdict[] = ['other', 'same', 'false', 'debatable'];
+const TODAY: readonly Verdict[] = ['same', 'unrelated'];
 
 function compare(first: string, second: string): number {
   if (first === second) {
@@ -73,13 +78,13 @@ export function keyed(
   return observed.findings
     .toSorted((first, second) => first.line - second.line || first.column - second.column)
     .map((finding) => {
-      const at = (offset: number): string =>
-        finding.line > 0 ? lineOf(finding.file, finding.line + offset).trim() : '';
-      const text = at(0);
-      const identity = [finding.rule, finding.file, at(-1), text, at(1)].join('\0');
+      const around = [-1, 0, 1].map((offset) =>
+        finding.line > 0 ? lineOf(finding.file, finding.line + offset).trim() : '',
+      );
+      const identity = JSON.stringify([finding.rule, finding.file, ...around]);
       const nth = seen.get(identity) ?? 0;
       seen.set(identity, nth + 1);
-      return { ...finding, text, key: sha256(`${identity}\0${String(nth)}`).slice(0, KEY_LENGTH) };
+      return { ...finding, key: sha256(JSON.stringify([identity, nth])).slice(0, KEY_LENGTH) };
     });
 }
 
@@ -106,18 +111,16 @@ function judged(judgements: Judgements, allowed: readonly Verdict[], finding: Ke
   return { key, rule, file, line, message, verdict };
 }
 
-const OWN: readonly Verdict[] = ['true', 'false', 'debatable'];
-const APPEARED: readonly Verdict[] = ['other', 'same', 'false', 'debatable'];
-const TODAY: readonly Verdict[] = ['same', 'unrelated'];
+function answer(holds: boolean): Answer {
+  return holds ? 'yes' : 'no';
+}
 
-function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {
-  const { one } = run;
-  const findings = judgedSample(run.before, one.at).map((finding) =>
-    judged(judgements, OWN, finding),
-  );
+type Problem = Pick<CaseEvidence, 'after' | 'today' | 'caught' | 'newVsToday' | 'silentAfterFix'>;
+
+function problemOf(run: CaseRun, judgements: Judgements, findings: readonly Judged[]): Problem {
   const beforeKeys = new Set(run.before.map((finding) => finding.key));
   const hitKeys = new Set(
-    run.before.filter((finding) => onSpot(finding, one.at)).map((finding) => finding.key),
+    run.before.filter((finding) => onSpot(finding, run.one.at)).map((finding) => finding.key),
   );
   const stayed = run.after
     .filter((finding) => hitKeys.has(finding.key))
@@ -126,28 +129,41 @@ function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {
     .filter((finding) => !beforeKeys.has(finding.key))
     .map((finding) => judged(judgements, APPEARED, finding));
   const today = run.others
-    .filter((finding) => onSpot(finding, one.at))
+    .filter((finding) => onSpot(finding, run.one.at))
     .toSorted(order)
     .map((finding) => judged(judgements, TODAY, finding));
-  const sample = one.kind === 'sample';
-  const caught = sample
-    ? undefined
-    : findings.some((finding) => hitKeys.has(finding.key) && finding.verdict === 'true');
+  const caught = findings.some((finding) => hitKeys.has(finding.key) && finding.verdict === 'true');
+  return {
+    after: [...stayed, ...appeared].toSorted(order),
+    today,
+    caught: answer(caught),
+    newVsToday: answer(caught && today.every((finding) => finding.verdict === 'unrelated')),
+    silentAfterFix: answer(
+      stayed.length === 0 && appeared.every((finding) => finding.verdict === 'other'),
+    ),
+  };
+}
+
+const NOT_A_PROBLEM: Problem = {
+  after: [],
+  today: [],
+  caught: 'not-asked',
+  newVsToday: 'not-asked',
+  silentAfterFix: 'not-asked',
+};
+
+function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {
+  const { one } = run;
+  const findings = judgedSample(run.before, one.at).map((finding) =>
+    judged(judgements, OWN, finding),
+  );
+  const problem = one.kind === 'sample' ? NOT_A_PROBLEM : problemOf(run, judgements, findings);
   return {
     name: one.name,
     kind: one.kind,
     total: run.before.length,
     findings,
-    after: [...stayed, ...appeared].toSorted(order),
-    today,
-    caught,
-    newVsToday:
-      caught === undefined
-        ? undefined
-        : caught && today.every((finding) => finding.verdict === 'unrelated'),
-    silentAfterFix: sample
-      ? undefined
-      : stayed.length === 0 && appeared.every((finding) => finding.verdict === 'other'),
+    ...problem,
     unread: run.unread,
   };
 }
@@ -164,26 +180,25 @@ function countsOf(cases: readonly CaseEvidence[]): Evidence['counts'] {
   return counts;
 }
 
-function reasonsOf(cases: readonly CaseEvidence[], counts: Evidence['counts']): string[] {
+function caseReasons(one: CaseEvidence): string[] {
   const reasons: string[] = [];
-  if (counts.unjudged > 0) {
-    reasons.push(`${String(counts.unjudged)} findings are not judged`);
+  if (one.silentAfterFix === 'no') {
+    reasons.push(`${one.name}: still reported without the problem`);
   }
-  if (counts.false > 0) {
-    reasons.push(`${String(counts.false)} findings are false`);
-  }
-  for (const one of cases) {
-    if (one.silentAfterFix === false) {
-      reasons.push(`${one.name}: still reported without the problem`);
-    }
-    if (one.unread.length > 0) {
-      reasons.push(`${one.name}: not checked by the engine: ${one.unread.join(', ')}`);
-    }
-  }
-  if (!cases.some((one) => one.newVsToday === true)) {
-    reasons.push("no case shows a problem that today's rules miss");
+  if (one.unread.length > 0) {
+    reasons.push(`${one.name}: not checked by the engine: ${one.unread.join(', ')}`);
   }
   return reasons;
+}
+
+function reasonsOf(cases: readonly CaseEvidence[], counts: Evidence['counts']): string[] {
+  const unjudged =
+    counts.unjudged > 0 ? [`${String(counts.unjudged)} findings are not judged`] : [];
+  const wrong = counts.false > 0 ? [`${String(counts.false)} findings are false`] : [];
+  const nothingNew = cases.some((one) => one.newVsToday === 'yes')
+    ? []
+    : ["no case shows a problem that today's rules miss"];
+  return [...unjudged, ...wrong, ...cases.flatMap(caseReasons), ...nothingNew];
 }
 
 function comparedWith(proof: Proof): string {
@@ -195,6 +210,14 @@ function comparedWith(proof: Proof): string {
     : 'every other engine rule';
 }
 
+function statusOf(cases: readonly CaseEvidence[], reasons: readonly string[]): Status {
+  if (reasons.length > 0) {
+    return 'not-supported';
+  }
+  const onFix = cases.some((one) => one.kind === 'fix' && one.newVsToday === 'yes');
+  return onFix ? 'supported' : 'supported-seeded-only';
+}
+
 export function evidenceOf(
   proof: Proof,
   runs: readonly CaseRun[],
@@ -203,15 +226,13 @@ export function evidenceOf(
   const cases = runs.map((run) => caseEvidence(run, judgements));
   const counts = countsOf(cases);
   const reasons = reasonsOf(cases, counts);
-  const onFix = cases.some((one) => one.kind === 'fix' && one.newVsToday === true);
-  const supported = onFix ? 'supported' : 'supported-seeded-only';
   return {
     id: proof.id,
     comparedWith: comparedWith(proof),
-    status: reasons.length === 0 ? supported : 'not-supported',
+    status: statusOf(cases, reasons),
     reasons,
     counts,
-    missed: cases.filter((one) => one.caught === false).map((one) => one.name),
+    missed: cases.filter((one) => one.caught === 'no').map((one) => one.name),
     cases,
   };
 }

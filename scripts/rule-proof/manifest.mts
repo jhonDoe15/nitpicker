@@ -58,6 +58,15 @@ function required(condition: boolean, message: string): void {
   }
 }
 
+export function within(base: string, name: string): string {
+  const root = path.resolve(base);
+  const file = path.resolve(root, name);
+  if (!file.startsWith(`${root}${path.sep}`)) {
+    throw new Error(`${name} is not inside ${root}`);
+  }
+  return file;
+}
+
 function oneOf<Value extends string>(
   values: readonly Value[],
   found: unknown,
@@ -98,71 +107,79 @@ function jarOf(value: unknown, what: string): Jar {
   return { url, sha256 };
 }
 
+function commitIn(value: unknown, key: string, what: string): string | undefined {
+  const found = fieldOf(value, key);
+  if (found === undefined) {
+    return undefined;
+  }
+  const commit = textOf(found);
+  required(COMMIT.test(commit), `${what}: ${key} must be 40 hex digits`);
+  return commit;
+}
+
+function requireKind(one: Case, what: string): void {
+  required(one.kind === 'sample' || one.at.length > 0, `${what}: a ${one.kind} case needs at`);
+  required(
+    one.kind !== 'fix' || one.fixed !== undefined,
+    `${what}: a fix case needs the fixed commit`,
+  );
+  required(one.kind !== 'seeded' || one.patch !== undefined, `${what}: a seeded case needs patch`);
+}
+
 function caseOf(value: unknown): Case {
   const name = textOf(fieldOf(value, 'name'));
   const what = `case ${name}`;
-  const kind = oneOf(KINDS, fieldOf(value, 'kind'), `${what}: kind`);
-  const repo = textOf(fieldOf(value, 'repo'));
-  const commit = textOf(fieldOf(value, 'commit'));
-  const fixed = fieldOf(value, 'fixed');
   const patch = fieldOf(value, 'patch');
-  const base = fieldOf(value, 'base');
-  const files = textsOf(fieldOf(value, 'files')).map((file) => inside(file, what));
-  const at = listOf(fieldOf(value, 'at')).map((spot) => spotOf(spot, what));
-  required(/^(?:https|file):\/\//u.test(repo), `${what}: repo must be an https URL`);
-  required(COMMIT.test(commit), `${what}: commit must be 40 hex digits`);
-  required(files.length > 0, `${what}: files is empty`);
-  required(kind === 'sample' || at.length > 0, `${what}: a ${kind} case needs at`);
-  required(base === undefined || COMMIT.test(textOf(base)), `${what}: base must be 40 hex digits`);
-  required(
-    fixed === undefined || COMMIT.test(textOf(fixed)),
-    `${what}: fixed must be 40 hex digits`,
-  );
-  required(kind !== 'fix' || fixed !== undefined, `${what}: a fix case needs the fixed commit`);
-  required(kind !== 'seeded' || patch !== undefined, `${what}: a seeded case needs patch`);
-  return {
+  const one: Case = {
     name,
-    kind,
-    repo,
-    commit,
-    fixed: fixed === undefined ? undefined : textOf(fixed),
-    base: base === undefined ? undefined : textOf(base),
-    files,
-    at,
+    kind: oneOf(KINDS, fieldOf(value, 'kind'), `${what}: kind`),
+    repo: textOf(fieldOf(value, 'repo')),
+    commit: commitIn(value, 'commit', what) ?? '',
+    fixed: commitIn(value, 'fixed', what),
+    base: commitIn(value, 'base', what),
+    files: textsOf(fieldOf(value, 'files')).map((file) => inside(file, what)),
+    at: listOf(fieldOf(value, 'at')).map((spot) => spotOf(spot, what)),
     patch: patch === undefined ? undefined : inside(textOf(patch), what),
     classpath: listOf(fieldOf(value, 'classpath')).map((jar) => jarOf(jar, what)),
   };
+  required(/^(?:https|file):\/\//u.test(one.repo), `${what}: repo must be an https URL`);
+  required(one.commit !== '', `${what}: commit must be 40 hex digits`);
+  required(one.files.length > 0, `${what}: files is empty`);
+  requireKind(one, what);
+  return one;
+}
+
+function requireRunner(proof: Proof): void {
+  const { id, runner } = proof;
+  const own = runner === 'command' || runner === 'script';
+  required(!own || proof.command.length > 0, `${id}: the ${runner} runner needs command`);
+  required(
+    own || proof.cases.every((one) => one.base === undefined),
+    `${id}: only the command and script runners can compare with a base commit`,
+  );
 }
 
 export function proofOf(text: string, folder: string): Proof {
   const value = parseJson(text);
   const id = path.basename(folder);
-  const runner = oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`);
-  const command = textsOf(fieldOf(value, 'command'));
-  const rules = textsOf(fieldOf(value, 'rules'));
-  const cases = listOf(fieldOf(value, 'cases')).map(caseOf);
-  required(rules.length > 0, `${id}: rules is empty`);
-  required(cases.length > 0, `${id}: cases is empty`);
-  required(
-    new Set(cases.map((one) => one.name)).size === cases.length,
-    `${id}: two cases share a name`,
-  );
-  const own = runner === 'command' || runner === 'script';
-  required(!own || command.length > 0, `${id}: the ${runner} runner needs command`);
-  required(
-    own || cases.every((one) => one.base === undefined),
-    `${id}: only the command and script runners can compare with a base commit`,
-  );
-  return {
+  const proof: Proof = {
     id,
     folder,
     language: oneOf(LANGUAGES, fieldOf(value, 'language'), `${id}: language`),
-    runner,
-    command,
+    runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`),
+    command: textsOf(fieldOf(value, 'command')),
     engineArgs: textsOf(fieldOf(value, 'engineArgs')),
-    rules,
-    cases,
+    rules: textsOf(fieldOf(value, 'rules')),
+    cases: listOf(fieldOf(value, 'cases')).map(caseOf),
   };
+  required(proof.rules.length > 0, `${id}: rules is empty`);
+  required(proof.cases.length > 0, `${id}: cases is empty`);
+  required(
+    new Set(proof.cases.map((one) => one.name)).size === proof.cases.length,
+    `${id}: two cases share a name`,
+  );
+  requireRunner(proof);
+  return proof;
 }
 
 export function judgementsOf(text: string): Judgements {
@@ -179,5 +196,6 @@ export function judgementsOf(text: string): Judgements {
 }
 
 export function readProof(folder: string): Proof {
-  return proofOf(readFileSync(path.join(folder, 'proof.json'), 'utf8'), folder);
+  const file = within(folder, 'proof.json');
+  return proofOf(readFileSync(file, 'utf8'), folder);
 }

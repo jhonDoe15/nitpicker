@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { within } from '../manifest.mts';
 import type { Setup } from '../proof.mts';
 
 const ENGINE = `#!/usr/bin/env node
@@ -43,6 +45,9 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
 fs.writeFileSync(after('--out'), JSON.stringify({ findings, handBacks }));
 `;
 
+const EXECUTABLE = 0o755;
+const ENGINE_NAME = 'engine';
+
 export type Repository = {
   readonly root: string;
   readonly url: string;
@@ -51,41 +56,60 @@ export type Repository = {
   readonly remove: () => void;
 };
 
+function writeFiles(repo: string, files: Readonly<Record<string, string | undefined>>): void {
+  for (const [file, text] of Object.entries(files)) {
+    const target = within(repo, file);
+    mkdirSync(path.dirname(target), { recursive: true });
+    if (text === undefined) {
+      rmSync(target);
+    } else {
+      writeFileSync(target, text);
+    }
+  }
+}
+
+function setupIn(root: string, printed: string[]): Setup {
+  const engine = path.join(root, ENGINE_NAME);
+  return {
+    engine: {
+      binary: engine,
+      xpathRules: 'unused',
+      root,
+      javac: 'javac',
+      valgrind: 'valgrind',
+      environment: process.env,
+    },
+    store: { cache: path.join(root, 'cache'), environment: process.env },
+    print: (text) => printed.push(text),
+  };
+}
+
 export function repository(): Repository {
-  const root = mkdtempSync(path.join(tmpdir(), 'rule-proof-test-'));
+  const root = mkdtempSync(`${tmpdir()}${path.sep}rule-proof-test-`);
   const repo = path.join(root, 'repo');
   mkdirSync(repo);
   const git = (...args: string[]): string => {
     const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid'];
-    return execFileSync('git', ['-C', repo, ...identity, ...args], { encoding: 'utf8' }).trim();
+    return execFileSync('git', ['-C', repo, ...identity, ...args], {
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+    }).trim();
   };
   git('init', '--quiet');
   git('config', 'uploadpack.allowFilter', 'true');
   git('config', 'uploadpack.allowAnySHA1InWant', 'true');
-  writeFileSync(path.join(root, 'engine'), ENGINE);
-  chmodSync(path.join(root, 'engine'), 0o755);
+  writeFileSync(path.join(root, ENGINE_NAME), ENGINE);
+  chmodSync(path.join(root, ENGINE_NAME), EXECUTABLE);
   return {
     root,
     url: `file://${repo}`,
     commit: (files) => {
-      for (const [file, text] of Object.entries(files)) {
-        const target = path.join(repo, file);
-        mkdirSync(path.dirname(target), { recursive: true });
-        if (text === undefined) {
-          rmSync(target);
-        } else {
-          writeFileSync(target, text);
-        }
-      }
+      writeFiles(repo, files);
       git('add', '--all');
       git('commit', '--quiet', '--allow-empty', '--message', 'change');
       return git('rev-parse', 'HEAD');
     },
-    setup: (printed = []) => ({
-      engine: { binary: path.join(root, 'engine'), xpathRules: 'unused', root },
-      cache: path.join(root, 'cache'),
-      print: (text) => printed.push(text),
-    }),
+    setup: (printed = []) => setupIn(root, printed),
     remove: () => {
       rmSync(root, { recursive: true, force: true });
     },
