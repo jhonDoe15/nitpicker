@@ -30,6 +30,20 @@ fn compared() {
 
 const SILENT: &str = r#"use std::collections::{BTreeMap, HashMap, HashSet};
 use rustc_hash::FxHashMap;
+fn one_file_each(map: &HashMap<String, String>) {
+    for (name, body) in map {
+        let mut file = create(name);
+        write!(file, "{body}");
+    }
+}
+fn every_client(clients: &mut HashMap<u32, Client>) {
+    for client in clients.values_mut() {
+        writeln!(client, "ping");
+    }
+}
+fn placeholders(map: &HashMap<u32, u32>) -> String {
+    map.keys().map(|_| "?").collect::<Vec<_>>().join(",")
+}
 fn returned_list(map: &HashMap<u32, u32>) -> Vec<u32> {
     map.keys().copied().collect()
 }

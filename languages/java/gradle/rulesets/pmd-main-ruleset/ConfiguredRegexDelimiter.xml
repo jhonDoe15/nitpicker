@@ -1,0 +1,33 @@
+  <rule name="ConfiguredRegexDelimiter" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This delimiter comes from configuration and split compiles it as a regex. If it is meant as plain text, wrap it in Pattern.quote(delimiter); if a regex is meant, say so where the setting is documented. A configured . or | otherwise splits at every character.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//MethodCall[pmd-java:matchesSig('java.lang.String#split(_*)')
+             or pmd-java:matchesSig('java.lang.String#splitWithDelimiters(_*)')]
+  /ArgumentList/*[1][pmd-java:typeIs('java.lang.String')]
+  [let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+]
+]]></value>
+      </property>
+    </properties>
+  </rule>

@@ -106,6 +106,60 @@ fn second() {
     guarded();
     named(&unique());
 }
+fn fixture(fx: &Fixture) {
+    let out = fx.temp_dir().join("i");
+    std::fs::remove_file(&out).ok();
+}
+fn suffix() -> String {
+    format!("{}", next_id())
+}
+fn next_id() -> u64 {
+    RUNS.fetch_add(1, Ordering::Relaxed)
+}
+fn numbered() {
+    let out = std::env::temp_dir().join(suffix());
+    std::fs::remove_file(&out).ok();
+}
+fn grown() {
+    let mut name = String::new();
+    name.push_str(&suffix());
+    let out = std::env::temp_dir().join(name);
+    std::fs::remove_file(&out).ok();
+}
+fn platform() {
+    let out = std::env::temp_dir().join("j");
+    std::fs::remove_file(&out).ok();
+}
+#[cfg(unix)]
+#[test]
+fn on_unix() {
+    fixture(&FX);
+    numbered();
+    grown();
+    platform();
+}
+#[cfg(windows)]
+#[test]
+fn on_windows() {
+    fixture(&FX);
+    numbered();
+    grown();
+    platform();
+}
+fn under_env() {
+    let out = std::env::temp_dir().join("k");
+    std::fs::remove_file(&out).ok();
+}
+#[test]
+fn held_one() {
+    let _env = env_setup();
+    under_env();
+}
+#[serial_test::serial]
+#[test]
+fn held_two() {
+    under_env();
+}
 #[test]
 fn alone() {
     by_case("three");

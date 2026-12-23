@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
+import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { type ProjectFacts, byId, factsOfFiles, factsOfFixture } from '../test-support/project.mts';
 
 let facts: ProjectFacts;
@@ -166,5 +167,101 @@ describe('the decisions of a fixture project', () => {
       ].join('\n'),
     });
     expect(byId(merged.callables, 'src/merged.ts#pick').decisions).toEqual(undefined);
+  });
+});
+
+describe('the state a condition of a fixture project decides on', () => {
+  it('counts properties, inherited ones too, and no method that shares a field name', () => {
+    const project = factsOfFiles({
+      'src/base.ts': 'export class Base { status = "new"; }',
+      'src/job.ts': [
+        "import { Base } from './base.ts';",
+        'export class Job extends Base {',
+        '  tries = 0;',
+        '  active(): boolean { return this.tries > 0; }',
+        '}',
+        'export class Switch { active = false; }',
+      ].join('\n'),
+      'src/run.ts': [
+        "import type { Job } from './job.ts';",
+        'export function run(job: Job): number {',
+        '  return job.active() && job.status === "new" && job.tries < 3 ? 1 : 0;',
+        '}',
+      ].join('\n'),
+    });
+    expect(byId(project.callables, 'src/run.ts#run').reads).toEqual([
+      expect.objectContaining({ decided: ['status', 'tries'] }),
+    ]);
+  });
+});
+
+describe('the members of a fixture project that only refuse', () => {
+  it('marks a body that only throws that it is not supported', () => {
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Storage { write(value: string): void; flush(): void; close(): void }',
+        'export class Archive implements Storage {',
+        "  write(): void { throw new Error('write is not supported'); }",
+        "  flush(): void { throw new Error('disk is full'); }",
+        '  close(): void {}',
+        '}',
+        'export class Stream {',
+        '  write(): void { throw new NotImplementedError(); }',
+        '  flush(name: string): void { throw new Error(`${name}: unsupported`); }',
+        '}',
+      ].join('\n'),
+    });
+    expect(
+      project.callables.filter((callable) => callable.refuses === true).map(({ id }) => id),
+    ).toEqual([
+      'src/store.ts#Archive.write',
+      'src/store.ts#Stream.write',
+      'src/store.ts#Stream.flush',
+    ]);
+    expect(byId(project.callables, 'src/store.ts#Storage.write').name).toBe('write');
+  });
+});
+
+describe('refused-member over a TypeScript project', () => {
+  it('matches a stub that omits parameters to a member of an extended interface', () => {
+    const stub = "write(): void { throw new Error('not supported'); }";
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Writer { write(value: string): void }',
+        'export interface Storage extends Writer { read(): string }',
+        `export class Archive implements Storage { read() { return 'a'; } ${stub} }`,
+        `export class Snapshot implements Storage { read() { return 's'; } ${stub} }`,
+      ].join('\n'),
+    });
+    const findings = sharedFactFindings(project, {
+      language: 'typescript',
+      analyzerName: 'structure',
+      rules: ['refused-member'],
+    });
+    expect(findings.map(({ message }) => message)).toEqual([
+      expect.stringContaining('implementations of Writer only refuse `write`'),
+    ]);
+  });
+});
+
+describe('refused-member over a TypeScript project', () => {
+  it('matches a stub that omits parameters to a member of an extended interface', () => {
+    const stub = "write(): void { throw new Error('not supported'); }";
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Writer { write(value: string): void }',
+        'export interface Storage extends Writer { read(): string }',
+        `export class Archive implements Storage { read() { return 'a'; } ${stub} }`,
+        `export class Snapshot implements Storage { read() { return 's'; } ${stub} }`,
+      ].join('\n'),
+    });
+    const findings = sharedFactFindings(project, {
+      language: 'typescript',
+      analyzerName: 'structure',
+      rules: ['refused-member'],
+    });
+    expect(findings.map(({ message }) => message)).toEqual([
+      expect.stringContaining('implementations of Writer only refuse `write`'),
+    ]);
   });
 });

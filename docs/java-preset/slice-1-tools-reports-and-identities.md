@@ -55,6 +55,14 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
 - **Several projects.** Each Gradle project's reports are read on their own and their findings
   joined. A finding about a whole project (path `.`, such as the mutation summary) gets
   `@<project path>` appended to its identity when the build has more than one project.
+- **SpotBugs fields reached from outside.** `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` and
+  `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` are dropped for a public class of a published library, whose consumers
+  read and write its fields. An unread field is also dropped for a class a JSON library reads or writes (bound with
+  `fromJson` or `readValue`, annotated for Jackson or Gson, or passed to `toJson` or `writeValueAsString`).
+  `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS` is dropped when the private map field is only ever assigned a new
+  `HashMap`, `LinkedHashMap`, `TreeMap` or `ConcurrentHashMap`, in a file with no Lombok annotation that writes
+  setters or constructors. Only the module's Java sources are read: a Kotlin class, or a model another module
+  serialises, stays reported.
 - **SpotBugs entity associations.** `EI_EXPOSE_REP` and `EI_EXPOSE_REP2` are dropped for a field
   annotated `@ManyToOne` or `@OneToOne`: an entity hands out its associated entity on purpose.
   Collections and other mutable values still fail, and the message names the copy (`List.copyOf`,
@@ -282,7 +290,9 @@ build of one project whose settings include no other project or build and that n
 above the folder makes part of a larger build. Any other run, every Gradle
 multi-project build included, keeps every finding.
 
-A start hook is a `@PostConstruct` method with no other annotation, in a class that extends and
+A start hook is a Play 1 plugin's `onApplicationStart` or `afterApplicationStart` method, with no parameters, in a
+class that directly extends `play.PlayPlugin` and implements nothing, or a `@PostConstruct` method with no other
+annotation in a class that extends and
 implements nothing and whose only annotations are Spring stereotypes (`@Component`, `@Service`,
 `@Repository`, `@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
 `@RestControllerAdvice`, `@SpringBootApplication`) plus `@SuppressWarnings` or `@Deprecated`. No
@@ -294,8 +304,8 @@ whose body holds a lambda, a method reference, an anonymous or local class, a ne
 `Timer`, or a `.start(`, `.parallel(`, `submit(`, `execute(`, `schedule…(`, `runAsync(`,
 `supplyAsync(`, `invoke(`, `invokeAll(`, `invokeAny(`, `fork(` or `parallelStream(` call is not a
 start hook. That guard is best effort: a thread started inside a method the hook calls is not seen.
-Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play jobs and plugins and any
-overriding method are not start hooks. A static initializer counts only for the fields of its own
+A plugin hook follows the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
+EJB beans, Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
 class. Code in a lambda, an anonymous or local class, a constructor, and any other method may run
 again on a request thread, so it stays reported.
 

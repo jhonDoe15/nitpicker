@@ -12,7 +12,8 @@ use crate::rust::rules::support::{View, callee, receiver, report};
 pub const ID: &str = "no-hash-order-output";
 
 /// Methods that walk a hash collection in the hasher's order.
-const WALKS: &[&str] = &["iter", "iter_mut", "keys", "values", "values_mut", "into_iter", "into_keys", "into_values", "drain"];
+const WALKS: &[&str] =
+    &["iter", "iter_mut", "keys", "values", "values_mut", "into_iter", "into_keys", "into_values", "drain"];
 
 /// Reports hash-ordered items reaching ordered output.
 pub struct HashOrderOutput;
@@ -54,7 +55,9 @@ impl Facts<'_, '_> {
 fn walked(view: &View, facts: &Facts, value: u32) -> bool {
     let mut at = value;
     if view.kind(at) == "reference_expression" {
-        let Some(inner) = view.field(at, "value") else { return false };
+        let Some(inner) = view.field(at, "value") else {
+            return false;
+        };
         at = inner;
     }
     if view.kind(at) == "call_expression" && callee(view, at).is_some_and(|name| WALKS.contains(&name)) {
@@ -73,14 +76,20 @@ impl crate::engine::FileRule for HashOrderOutput {
         for node in view.all() {
             let found = match view.kind(node) {
                 "call_expression" if callee(&view, node).is_some_and(|name| WALKS.contains(&name)) => {
-                    receiver(&view, node).filter(|on| facts.hashed(*on)).and_then(|on| fate::of_chain(&view, node).map(|sink| (on, sink)))
+                    receiver(&view, node)
+                        .filter(|on| facts.hashed(*on))
+                        .and_then(|on| fate::of_chain(&view, node).map(|sink| (on, sink)))
                 }
-                "for_expression" => view.field(node, "value").filter(|value| walked(&view, &facts, *value)).and_then(|value| fate::of_loop(&view, node).map(|sink| (value, sink))),
+                "for_expression" => view
+                    .field(node, "value")
+                    .filter(|value| walked(&view, &facts, *value))
+                    .and_then(|value| fate::of_loop(&view, node).map(|sink| (value, sink))),
                 _ => None,
             };
             if let Some((source, sink)) = found {
                 let message = format!(
-                    "`{}` is walked in hash order, which differs on every run, and the items {sink}: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+                    "`{}` is walked in hash order, which differs on every run, and the items {sink}: \
+                     sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
                     view.text(source)
                 );
                 report(&view, node, ID, message, out);
