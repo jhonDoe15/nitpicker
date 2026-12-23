@@ -2336,7 +2336,7 @@
   "name": "PathFromParameter",
   "file": "rules/guards-ruleset.xml",
   "xpath": "\n(\n  //MethodCall[pmd-java:matchesSig('java.nio.file.Path#of(_*)') or pmd-java:matchesSig('java.nio.file.Paths#get(_*)')][count(ArgumentList/*) >= 2]\n  | //ConstructorCall[pmd-java:typeIs('java.io.File')][count(ArgumentList/*) = 2]\n  | //MethodCall[pmd-java:matchesSig('java.nio.file.Path#resolve(java.lang.String)')]\n)[let $method := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] return\n    $method/@Visibility != 'private'\n    and ArgumentList/*[self::VariableAccess or self::InfixExpression]/descendant-or-self::VariableAccess\n      [@Name = $method/FormalParameters/FormalParameter/VariableId/@Name]\n    and not($method//MethodCall[@MethodName = ('normalize', 'toRealPath', 'getCanonicalPath', 'getCanonicalFile')\n      or @MethodName = 'startsWith' and *[1][pmd-java:typeIs('java.nio.file.Path')]])]\n",
-  "message": "Resolve the path against a fixed base directory, then call normalize() and check startsWith(base) before using it.",
+  "message": "A method parameter reaches this path. It is safe only if no caller passes request input (a request parameter, path variable or message body); otherwise resolve it against a fixed base directory, call normalize() and check startsWith(base) before using it.",
   "suppress": "",
   "properties": {}
  },

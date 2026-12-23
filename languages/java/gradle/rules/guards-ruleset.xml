@@ -239,7 +239,7 @@ return //MethodCall[
 ]]></value></property></properties>
   </rule>
   <rule name="PathFromParameter" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Resolve the path against a fixed base directory, then call normalize() and check startsWith(base) before using it.">
+        message="A method parameter reaches this path. It is safe only if no caller passes request input (a request parameter, path variable or message body); otherwise resolve it against a fixed base directory, call normalize() and check startsWith(base) before using it.">
     <description>A path built from a method parameter can escape the base directory with ../.</description>
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
