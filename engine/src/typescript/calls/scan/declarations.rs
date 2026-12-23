@@ -1,5 +1,6 @@
 use super::Found;
 use super::result::{self, Returns};
+use super::tested::tested;
 use crate::context::calls::{Function, Parameter, ReturnType};
 use crate::typescript::calls::sites::Site;
 use oxc_ast::AstKind;
@@ -31,13 +32,15 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .items
         .iter()
         .map(|item| Parameter {
+            tested: tested(site, &item.pattern),
             name: text(item.pattern.span()),
             optional: item.optional || item.initializer.is_some(),
             rest: false,
         })
         .collect();
     if let Some(rest) = &params.rest {
-        listed.push(Parameter { name: text(rest.rest.argument.span()), optional: true, rest: true });
+        let name = text(rest.rest.argument.span());
+        listed.push(Parameter { name, optional: true, rest: true, tested: false });
     }
     listed
 }
@@ -52,6 +55,7 @@ pub(super) struct Declared<'s> {
     pub annotation: Option<&'s TSTypeAnnotation<'s>>,
     /// Where the function itself starts, unless its holder states its type or it is a generator.
     body: Option<u32>,
+    shaped: bool,
     generics: Vec<String>,
 }
 
@@ -73,6 +77,7 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                 params: parameters(site, &function.params),
                 annotation: function.return_type.as_deref(),
                 body: (!function.generator).then_some(function.span.start),
+                shaped: false,
                 generics: result::generics(function.type_parameters.as_deref()),
             })
         }
@@ -97,11 +102,12 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                 declarator.init.as_ref()?.without_parentheses(),
                 Expression::TSAsExpression(_) | Expression::TSSatisfiesExpression(_) | Expression::TSTypeAssertion(_)
             );
-            let body = body.filter(|_| declarator.type_annotation.is_none() && !cast);
+            let shaped = declarator.type_annotation.is_some() || cast;
+            let body = body.filter(|_| !shaped);
             let params = parameters(site, params);
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();
-            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, generics })
+            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, shaped, generics })
         }
         _ => None,
     }
@@ -136,6 +142,7 @@ pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Funct
     let built = found.body.and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
     let mut function = Function {
         result: built,
+        shaped: found.shaped,
         file: site.relative.to_string(),
         line: site.line(site.kind(found.node).span()),
         name: found.name,

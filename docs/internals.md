@@ -670,6 +670,7 @@ defect, and their thresholds are explicit here.
 | `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen |
 | `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                    |
 | `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                            |
+| `needless-parameter`       | `modules`, `needless`           | TypeScript and JavaScript: the engine's `needlessParameters` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                       |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -721,6 +722,11 @@ file that is not a module` or `only tests call it`.
   the member of the value that reports a failure (`error`, `errors`, `failure`, `failed`, `ok`, `success`), else
   `null`.
 
+- `needlessParameters`: `{ file, line, name, parameter, value, calls, exported }` for TypeScript, over
+  functions with every caller known, two calls or more and no stated type on the value that holds them. `value` is
+  the constant every call passes to a parameter the body branches on, or `null` when an optional parameter is
+  never passed (`needless-parameter`).
+
 Known limits: a module loaded through a path built at run time is not seen, and neither is a call by name from
 configuration. A function that returns a promise without saying so keeps the `catch` of a call that does not await
 it; `awaited` tells them apart. Pass such files with `--entries`.
@@ -741,9 +747,9 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
 - `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
   `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-  tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
+tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
   `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-  another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 
