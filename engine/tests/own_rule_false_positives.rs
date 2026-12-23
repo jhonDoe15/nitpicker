@@ -385,6 +385,26 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
 }
 
 #[test]
+fn modifying_is_not_asked_of_derived_deletes() {
+    assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
+}
+
+#[test]
+fn flush_is_kept_out_of_immediate_writes_and_native_reads() {
+    assert_eq!(lines_of("SpringDataNoFlush", "no-flush"), [35, 39, 45, 50]);
+}
+
+#[test]
+fn jooq_writes_through_the_transaction_configuration_are_transactional() {
+    assert_eq!(lines_of("SpringMultiWriteWithoutTransaction", "jooq-transaction"), [27, 34, 41]);
+}
+
+#[test]
+fn tri_state_skips_validated_and_defaulted_properties() {
+    assert_eq!(lines_of("TriStateBoolean", "tri-state-validated"), [12, 15, 20, 24, 25, 33, 34]);
+}
+
+#[test]
 fn a_handler_filling_the_model_it_is_given_is_not_reported() {
     assert_eq!(lines_of("ParameterMutation", "handler-model"), [16, 22, 27]);
 }

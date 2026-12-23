@@ -117,6 +117,22 @@ describe('Java folder depth', () => {
     expect(findings([...files, source(`${shop}/billing/a/b/c/d`)])).toHaveLength(1);
   });
 
+  it('takes the root of each build module from that module alone', () => {
+    const inModule = (module: string, packagePath: string) => ({
+      ...source(packagePath),
+      path: `${module}/src/main/java/${packagePath}/A.java`,
+    });
+    const poller = 'org/example/widgets/cloud/boot/worker/poller';
+    const modules = [inModule('a', poller), inModule('b', 'org/example/gauges/probe')];
+    expect(findings(modules)).toEqual([]);
+    const nested = [...modules, inModule('a', `${poller}/a/b/c/d/e`)];
+    expect(findings(nested).map(({ path: found }) => found)).toEqual([
+      `a/src/main/java/${poller}/a/b/c/d/e`,
+    ]);
+    expect(findings(nested, { rootEntries: modules })).toHaveLength(1);
+    expect(findings(nested, { rootEntries: [inModule('b', 'org/example')] })).toHaveLength(1);
+  });
+
   it('has nothing to check without code', () => {
     expect(findings([])).toEqual([]);
   });

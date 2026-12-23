@@ -55,7 +55,7 @@ function headerOf(text: string, from: number): { header: string; open: number } 
   return { header, open: -1 };
 }
 
-function declarationsIn(file: string): Declaration[] {
+export function declarationsIn(file: string): Declaration[] {
   const raw = readFileSync(file, 'utf8');
   const text = blankLiterals(raw);
   const depths = depthsOf(text, STEP);
