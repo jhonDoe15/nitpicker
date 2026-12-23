@@ -1093,6 +1093,8 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   place or through a local that is not reassigned, are not `@Nullable`. What an `Optional.filter` lambda proves about
   its value also holds in the `map`, `flatMap` or `ifPresent` lambda right after it, as NullAway already does for
   streams.
+- `IdentifierName` (#4110): no new name is suggested or applied when it would start with a digit (`_3Widgets`). The
+  finding stays.
 
 ## Checks spared in annotated classes
 

@@ -212,3 +212,25 @@ class T {
 "#;
     check("NullAway", "demo/T.java", source, &["--nullaway-packages", "demo"]);
 }
+
+#[test]
+fn identifier_name_suggests_no_name_that_starts_with_a_digit() {
+    let root = std::env::temp_dir().join(format!("nitpicker-ep-digit-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("dir");
+    std::fs::write(root.join("T.java"), "enum T { _3Widgets, _Gadgets; void _2go() {} static class _1Thing {} }\n").expect("write");
+    let out = root.join("out.json");
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&root)
+        .args(["--rules", "_ErrorProne", "--errorprone-only", "IdentifierName", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let text = std::fs::read_to_string(&out).expect("report");
+    let _ = std::fs::remove_dir_all(&root);
+    for name in ["3Widgets", "2go", "1Thing"] {
+        assert!(!text.contains(&format!("'{name}'")), "{name}: {text}");
+    }
+    assert_eq!(text.matches("\"IdentifierName\"").count(), 4, "{text}");
+    assert!(text.contains("did you mean 'gadgets'?"), "{text}");
+}
