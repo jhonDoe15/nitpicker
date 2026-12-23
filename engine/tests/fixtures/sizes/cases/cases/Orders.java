@@ -7,6 +7,14 @@ import org.springframework.data.repository.CrudRepository;
 public interface Orders extends CrudRepository<String, Integer> {
     List<String> findByOwner(String owner);
 
+    List<String> findByFirstName(String name);
+
+    List<String> findByIdIn(List<Integer> ids);
+
+    default List<String> findLatest() {
+        return findAll().stream().limit(3).toList();
+    }
+
     List<String> findTop3ByOwner(String owner);
 
     List<String> findByOwner(String owner, Pageable page);

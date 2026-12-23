@@ -64,6 +64,10 @@ public final class Stays {
         return rows.queryForList("select name from orders limit 3");
     }
 
+    public void stored() {
+        orders.saveAll(List.of("a"));
+    }
+
     public List<String> copied() {
         return new ArrayList<>(literal());
     }

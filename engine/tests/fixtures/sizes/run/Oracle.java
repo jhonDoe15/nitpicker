@@ -2,9 +2,11 @@ import cases.Grows;
 import cases.LookAlikes;
 import cases.Orders;
 import cases.Stays;
+import cases.Traps;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.lang.reflect.Array;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -24,9 +26,9 @@ public final class Oracle {
     private static final int MUCH = 200;
 
     public static void main(String[] args) throws Exception {
-        for (Class<?> kind : List.of(Grows.class, Stays.class, LookAlikes.class)) {
+        for (Class<?> kind : List.of(Grows.class, Stays.class, LookAlikes.class, Traps.class)) {
             for (Method method : kind.getDeclaredMethods()) {
-                if (Modifier.isPublic(method.getModifiers())) {
+                if (Modifier.isPublic(method.getModifiers()) && method.getReturnType() != void.class) {
                     System.out.println(kind.getSimpleName() + "." + method.getName() + " "
                             + size(kind, method, LITTLE) + " " + size(kind, method, MUCH));
                 }
@@ -81,19 +83,28 @@ public final class Oracle {
         if (kind == Stays.class) {
             return new Stays(orders(rows), entities(rows), sql(JdbcOperations.class, rows));
         }
-        return new LookAlikes(orders(rows));
+        return kind == Traps.class ? new Traps(orders(rows), entities(rows)) : new LookAlikes(orders(rows));
     }
 
     private static <T> T sql(Class<T> type, int rows) {
         return fake(type, (proxy, method, args) -> rows(((String) args[0]).endsWith("limit 3") ? 3 : rows));
     }
 
-    private static <T> T fake(Class<T> type, java.lang.reflect.InvocationHandler handler) {
+    private static <T> T fake(Class<T> type, InvocationHandler handler) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
     }
 
     private static Orders orders(int rows) {
         return fake(Orders.class, (proxy, method, args) -> {
+            if (method.isDefault()) {
+                return InvocationHandler.invokeDefault(proxy, method, args);
+            }
+            if (method.getName().equals("saveAll")) {
+                return args[0];
+            }
+            if (method.getName().equals("findByIdIn")) {
+                return rows(((List<?>) args[0]).size());
+            }
             if (method.getName().equals("findAllById")) {
                 return rows(((List<?>) args[0]).size());
             }

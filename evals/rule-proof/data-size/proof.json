@@ -9,7 +9,7 @@
   "rules": [
     "DataSizedCollection"
   ],
-  "expect": "Names every collection whose size comes from a query with no row limit. No collection with a fixed or unknown size is reported.",
+  "expect": "Names collections whose size comes from data: unlimited queries, request bodies and file or HTTP lists. None with a fixed or unknown size.",
   "cases": [
     {
       "name": "petclinic-repositories",

@@ -7,10 +7,11 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::kinds::summaries;
 use regex::Regex;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 const QUERY: &str = "Lorg/springframework/data/jpa/repository/Query;";
 const QUERIES: &[&str] = &["jakarta/persistence/Query", "javax/persistence/Query"];
+const MANAGERS: &[&str] = &["jakarta/persistence/EntityManager", "javax/persistence/EntityManager"];
 const JDBC: &[&str] = &[
     "org/springframework/jdbc/core/JdbcOperations",
     "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
@@ -22,10 +23,11 @@ const STEPS: &[&str] = &[
     "setParameter", "setMaxResults", "setFirstResult", "setFlushMode", "setLockMode", "setTimeout", "setCacheable",
     "setReadOnly", "setHint",
 ];
-static FIRST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(find|read|get|query|search|stream)\w*?(Top|First)\d*(By|[A-Z]|$)").expect("pattern")
+static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(Top|First)\d*([A-Z]|$)").expect("pattern"));
+static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|(count|sum|min|max|avg)\s*\()")
+        .expect("pattern")
 });
-static LIMITED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(limit|fetch\s+first|top)\b").expect("pattern"));
 
 impl Sizes<'_> {
     pub(super) fn source(&self, frame: &Frame<'_>, at: usize, depth: usize) -> Option<Size> {
@@ -38,13 +40,15 @@ impl Sizes<'_> {
             if matches!(name, "findAllById" | "saveAll" | "saveAllAndFlush") {
                 return Some(self.value(frame, flow.argument(at, 0), depth + 1));
             }
-            return Some(self.repository(call));
+            let declared = self.program.declaration(owner, name, &call.desc);
+            let written = declared.is_some_and(|(node, method)| node.method(method).code.is_some());
+            return (!written).then(|| self.repository(call));
         }
         if matches!(name, "getResultList" | "getResultStream") && index.is_subtype_of_any(owner, QUERIES) {
             return Some(self.query(flow, at, &label()));
         }
         if matches!(name, "query" | "queryForList" | "queryForStream") && index.is_subtype_of_any(owner, JDBC) {
-            let open = self.text(flow, flow.argument(at, 0)).is_some_and(|sql| !LIMITED.is_match(&sql));
+            let open = self.text(flow, flow.argument(at, 0)).is_some_and(|sql| !NARROWED.is_match(&sql));
             return Some(if open && many(self, call) { Size::data(label(), true) } else { Size::Unknown });
         }
         let lines = matches!(name, "readAllLines" | "lines" | "list" | "walk") && owner == "java/nio/file/Files";
@@ -56,11 +60,13 @@ impl Sizes<'_> {
             return Some(if array { Size::data(label(), false) } else { Size::Unknown });
         }
         let getter = descriptor::argument_count(&call.desc) == 0 && many(self, call);
-        (getter && self.from_request(flow, flow.receiver(at))).then(|| Size::data("request body", false))
+        let sent = getter && self.from_request(flow, flow.receiver(at)) && self.plain_getter(call);
+        sent.then(|| Size::data("request body", false))
     }
 
     fn repository(&self, call: &Member) -> Size {
-        if FIRST.is_match(&call.name) {
+        let subject = call.name.split("By").next().unwrap_or_default();
+        if FIRST.is_match(subject) {
             return Size::Fixed;
         }
         let arguments = descriptor::arguments(&call.desc);
@@ -70,7 +76,9 @@ impl Sizes<'_> {
             annotations::strings(owner.method(method).annotation(QUERY), "value")
         });
         let finder = PREFIXES.iter().any(|prefix| call.name.starts_with(prefix)) || !text.is_empty();
-        if paged || !finder || !many(self, call) || text.iter().any(|query| LIMITED.is_match(query)) {
+        let keyed = arguments.iter().any(|kind| !kind.ends_with("/Sort;") && many_type(self, kind));
+        let narrowed = subject.contains("Distinct") || text.iter().any(|query| NARROWED.is_match(query));
+        if paged || keyed || narrowed || !finder || !many(self, call) {
             return Size::Unknown;
         }
         let whole = &*call.name == "findAll" && arguments.iter().all(|kind| kind.ends_with("/Sort;"));
@@ -79,13 +87,20 @@ impl Sizes<'_> {
 
     fn query(&self, flow: &MethodFlow, results: usize, label: &str) -> Size {
         let Some(root) = self.query_root(flow, flow.receiver(results)) else { return Size::Unknown };
-        let Some(made) = flow.call(root).filter(|call| call.name.starts_with("create")) else { return Size::Unknown };
+        let manager = |call: &&Arc<Member>| {
+            matches!(&*call.name, "createQuery" | "createNativeQuery")
+                && self.program.index.is_subtype_of_any(&call.owner, MANAGERS)
+        };
+        if flow.call(root).filter(manager).is_none() {
+            return Size::Unknown;
+        }
         for at in 0..flow.len() {
             let Some(call) = flow.call(at) else { continue };
             let limits = &*call.name == "setMaxResults" && self.query_root(flow, flow.receiver(at)) == Some(root);
             if limits {
-                let constant = self.constant(flow, flow.argument(at, 0));
-                return if constant { Size::Fixed } else { Size::Unknown };
+                let always = (root..at).all(|from| flow.jump(from).is_none());
+                let fixed = always && self.constant(flow, flow.argument(at, 0));
+                return if fixed { Size::Fixed } else { Size::Unknown };
             }
             let arguments = 0..descriptor::argument_count(&call.desc);
             let handed = arguments.into_iter().any(|position| {
@@ -95,12 +110,11 @@ impl Sizes<'_> {
                 return Size::Unknown;
             }
         }
-        let text = self.text(flow, flow.argument(root, 0));
-        if text.as_ref().is_some_and(|query| LIMITED.is_match(query)) || (text.is_none() && native(made)) {
+        let Some(text) = self.text(flow, flow.argument(root, 0)) else { return Size::Unknown };
+        if NARROWED.is_match(&text) {
             return Size::Unknown;
         }
-        let whole = text.is_some_and(|query| !query.to_ascii_lowercase().contains(" where "));
-        Size::data(label, !whole)
+        Size::data(label, text.to_ascii_lowercase().contains(" where "))
     }
 
     fn query_root(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
@@ -141,10 +155,6 @@ impl Sizes<'_> {
     fn array_class(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
         matches!(self.constant_of(flow, value), Some(Const::Class(name)) if name.starts_with('['))
     }
-}
-
-fn native(call: &Member) -> bool {
-    &*call.name == "createNativeQuery"
 }
 
 pub(super) fn many(sizes: &Sizes<'_>, call: &Member) -> bool {

@@ -111,6 +111,10 @@ public final class Grows {
         return named.queryForList("select name from orders");
     }
 
+    public void stored() {
+        orders.saveAll(orders.findAll());
+    }
+
     public List<String> read() throws IOException {
         return Files.readAllLines(file);
     }

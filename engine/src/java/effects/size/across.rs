@@ -1,6 +1,6 @@
 use super::sources::many_type;
 use super::{Frame, Size, Sizes};
-use crate::java::bytecode::code::opcodes::{ARETURN, INVOKESTATIC};
+use crate::java::bytecode::code::opcodes::{ALOAD, ARETURN, GETFIELD, INVOKESTATIC};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::annotations::find;
@@ -22,6 +22,7 @@ pub(super) struct Places {
     lambdas: HashMap<usize, (Rc<MethodFlow>, usize)>,
     sites: HashMap<(Arc<str>, Arc<str>, Arc<str>), Sites>,
     referred: HashSet<(Arc<str>, Arc<str>, Arc<str>)>,
+    implemented: HashSet<String>,
 }
 
 fn key(member: &Member) -> (Arc<str>, Arc<str>, Arc<str>) {
@@ -48,6 +49,11 @@ impl Sizes<'_> {
                     if let Some(call) = flow.call(at) {
                         places.sites.entry(key(call)).or_default().push((flow.clone(), at));
                     }
+                    if let Some(made) = flow.dynamic(at) {
+                        let kind = descriptor::returns(&made.desc);
+                        let kind = kind.strip_prefix('L').and_then(|kind| kind.strip_suffix(';'));
+                        places.implemented.extend(kind.map(String::from));
+                    }
                     let arguments = flow.dynamic(at).map(|made| &made.arguments);
                     if let Some(Const::Handle(handle)) = arguments.and_then(|arguments| arguments.get(1)) {
                         places.referred.insert(key(&handle.member));
@@ -69,34 +75,43 @@ impl Sizes<'_> {
     pub(super) fn parameter(&self, frame: &Frame<'_>, position: usize, depth: usize) -> Size {
         let flow = &frame.flow;
         let kinds = descriptor::arguments(&flow.def().desc);
-        if request_body(flow, position) && kinds.get(position).is_some_and(|kind| many_type(self, kind)) {
-            return Size::data("request body", false);
-        }
         if let Some((caller, at)) = frame.caller {
             return self.value(caller, caller.flow.argument(at, position), depth + 1);
         }
+        let sent = request_body(flow, position) && kinds.get(position).is_some_and(|kind| many_type(self, kind));
         if let Some((outer, made)) = self.places().lambdas.get(&flow.id) {
             let receiver = usize::from(flow.def().access & ACC_STATIC == 0);
             let captured = outer.operands(*made);
             let value = captured.get(position + receiver).copied();
             return self.value(&Frame::root(outer.clone()), value, depth + 1);
         }
-        if flow.def().access & ACC_PRIVATE == 0 {
+        if flow.def().access & ACC_PRIVATE == 0 && !sent {
             return Size::Unknown;
         }
         let member = (flow.owner.class.name.clone(), flow.def().name.clone(), flow.def().desc.clone());
         let places = self.places();
-        if places.referred.contains(&member) {
+        if places.referred.contains(&member) && !sent {
             return Size::Unknown;
         }
         let sites = places.sites.get(&member).map_or(&[][..], Vec::as_slice);
+        let request = sent.then(|| Size::data("request body", false));
         let found = sites.iter().map(|(site, at)| {
             self.value(&Frame::root(site.clone()), site.argument(*at, position), depth + 1)
         });
-        Size::all(found)
+        Size::all(request.into_iter().chain(found))
     }
 
-    fn target(&self, flow: &MethodFlow, at: usize) -> Option<(Arc<Loaded>, usize)> {
+    pub(super) fn plain_getter(&self, call: &Member) -> bool {
+        let Some((node, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else { return false };
+        if node.method(method).code.is_none() {
+            return false;
+        }
+        let flow = self.program.flow(&node, method);
+        let steps: Vec<i32> = (0..flow.len()).map(|at| flow.opcode(at)).filter(|opcode| *opcode >= 0).collect();
+        steps == [ALOAD, GETFIELD, ARETURN].map(i32::from)
+    }
+
+    pub(super) fn target(&self, flow: &MethodFlow, at: usize) -> Option<(Arc<Loaded>, usize)> {
         let call = flow.call(at)?;
         let (owner, name, desc) = (&*call.owner, &*call.name, &*call.desc);
         let program = self.program;
@@ -104,6 +119,9 @@ impl Sizes<'_> {
             return program.declaration(owner, name, desc);
         }
         let own = program.index.node(owner).into_iter();
+        if self.places().implemented.iter().any(|kind| program.index.is_subtype(kind, owner)) {
+            return None;
+        }
         let mut bodies: Vec<(Arc<Loaded>, usize)> = own
             .chain(program.index.implementations(owner))
             .filter_map(|node| program.declaration(&node.class.name, name, desc))
