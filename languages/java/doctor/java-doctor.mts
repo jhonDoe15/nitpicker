@@ -1,55 +1,86 @@
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { checked, ok, startedTool } from '../../../core/doctor/doctor-checks.mts';
+import {
+  checked,
+  ok,
+  reportedVersion,
+  versionFound,
+  type Found,
+} from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
 import { optionalText, fieldOf } from '../../../shared/values/readers.mts';
 import { detectJavaBuild } from '../catalog/java-build.mts';
-import { projectJava } from '../maven/jdk/jdk-probe.mts';
-import { mavenTarget } from '../maven/maven-command.mts';
-import { gradleTarget } from '../adapters/gradle-wrapper/gradle-command.mts';
-
-const MINIMUM_JDK = 17;
+import { featureJdks, installedJdks, projectJava } from '../maven/jdk/jdk-probe.mts';
+import { mavenTarget, pinnedMavenVersion } from '../maven/maven-command.mts';
+import { gradleTarget, pinnedGradleVersion } from '../adapters/gradle-wrapper/gradle-command.mts';
+import { floorOf } from '../../../shared/support/versions.mts';
 
 const BUILD_TOOLS = {
-  maven: { target: mavenTarget, tool: 'mvn', variable: 'NITPICKER_MAVEN' },
-  gradle: { target: gradleTarget, tool: 'gradle', variable: 'NITPICKER_GRADLE' },
+  maven: {
+    target: mavenTarget,
+    tool: 'mvn',
+    variable: 'NITPICKER_MAVEN',
+    pattern: /Apache Maven (\d+(?:\.\d+)+)/u,
+    pinned: pinnedMavenVersion,
+  },
+  gradle: {
+    target: gradleTarget,
+    tool: 'gradle',
+    variable: 'NITPICKER_GRADLE',
+    pattern: /^Gradle (\d+(?:\.\d+)+)/mu,
+    pinned: pinnedGradleVersion,
+  },
 } as const;
 
-const WINDOWS_LINE_END = /^#![^\n]*\r\n/u;
+type BuildTool = keyof typeof BUILD_TOOLS;
+
+function errorProneCheck(environment: DoctorProject['environment']): DoctorCheck {
+  return checked('JDK for Error Prone', 'JAVA_HOME', () => {
+    const project = projectJava(spawnSync);
+    const floor = Number(floorOf('jdkForErrorProne'));
+    const [lowest] = [project, ...featureJdks(installedJdks({ spawn: spawnSync, environment }))]
+      .filter(({ feature }) => feature >= floor)
+      .toSorted((left, right) => left.feature - right.feature);
+    if (lowest !== undefined) {
+      return ok(`${String(lowest.feature)} (${lowest.java})`);
+    }
+    const found = versionFound('jdkForErrorProne', {
+      version: String(project.feature),
+      at: project.java,
+    });
+    return { ...found, found: `${found.found}, unless a Gradle toolchain provides one` };
+  });
+}
 
 function jdkCheck(): DoctorCheck {
   return checked('JDK', 'JAVA_HOME', () => {
     const { java, feature } = projectJava(spawnSync);
-    return feature >= MINIMUM_JDK
-      ? ok(`JDK ${String(feature)} (${java})`)
-      : {
-          status: 'problem',
-          found: `JDK ${String(feature)} (${java}); nitpicker needs ${String(MINIMUM_JDK)} or newer`,
-        };
+    return versionFound('jdk', { version: String(feature), at: java });
   });
 }
 
-function wrapperCheck(name: string, script: string): DoctorCheck {
-  return checked(name, undefined, () =>
-    process.platform !== 'win32' && WINDOWS_LINE_END.test(readFileSync(script, 'utf8'))
-      ? { status: 'problem', found: `${script} has Windows line endings, so it cannot start` }
-      : ok(`${script}, not started`),
-  );
-}
-
-function buildCheck({ projectRoot, config, environment }: DoctorProject): DoctorCheck {
-  const build = detectJavaBuild(projectRoot, optionalText(fieldOf(config.java, 'buildTool')));
-  const { target, tool, variable } = BUILD_TOOLS[build === 'maven' ? 'maven' : 'gradle'];
+function toolVersion(build: BuildTool, { projectRoot, environment }: DoctorProject): Found {
+  const { target, tool, variable, pattern, pinned } = BUILD_TOOLS[build];
   const configured = environment[variable];
   const { command, args, shell } = target({ projectRoot, configured, args: [] });
   const script = command === 'sh' ? String(args[0]) : command;
-  const wrapped = (configured ?? '') === '' && script !== tool;
-  const check = wrapped
-    ? wrapperCheck(tool, script)
-    : startedTool(tool, command, { args: [...args, '--version'], shell });
-  return { ...check, override: variable };
+  if ((configured ?? '') !== '' || script === tool) {
+    const version = reportedVersion(command, { args: [...args, '--version'], pattern, shell });
+    return versionFound(build, { version, at: command });
+  }
+  const version = pinned(projectRoot);
+  const at = `${script}, not started`;
+  return version === undefined ? ok(at) : versionFound(build, { version, at });
+}
+
+function buildCheck(project: DoctorProject): DoctorCheck {
+  const declared = optionalText(fieldOf(project.config.java, 'buildTool'));
+  const detected = detectJavaBuild(project.projectRoot, declared);
+  const build: BuildTool = detected === 'maven' ? 'maven' : 'gradle';
+  const { tool, variable } = BUILD_TOOLS[build];
+  return checked(tool, variable, () => toolVersion(build, project));
 }
 
 export function javaDoctor(project: DoctorProject): readonly DoctorCheck[] {
-  return [jdkCheck(), buildCheck(project)];
+  return [jdkCheck(), buildCheck(project), errorProneCheck(project.environment)];
 }

@@ -1,5 +1,5 @@
 //! The suppressions the Java preset adds to PMD rules that reported code with nothing to change (#3790 #3806 #3816
-//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883 #4060 #4061 #4067). Each fixture under
+//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883 #4060 #4061 #4067 #4520). Each fixture under
 //! `tests/fixtures/pmd-false-positives` holds the shapes that are no longer reported next to the ones that still are;
 //! PMD 7.16.0 with the same ruleset reports the same rows, except where a suppression asks an engine fact
 //! (`nitpicker:inMemoryLock`), which PMD reads as false. The suppressions are read from the ruleset a Java run sends,
@@ -80,6 +80,21 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
         .collect();
     found.sort();
     found
+}
+
+#[test]
+fn annotated_containers_in_an_interface_are_not_constants() {
+    assert_eq!(lines("container-constants", "ConstantsInInterface"), ["Containers.java:10", "Containers.java:8"]);
+}
+
+#[test]
+fn an_overriding_test_may_keep_its_visibility() {
+    assert_eq!(lines("overriding-tests", "JUnit5TestShouldBePackagePrivate"), ["SubTests.java:9"]);
+}
+
+#[test]
+fn a_to_array_test_may_pass_a_sized_array() {
+    assert_eq!(lines("to-array-contract", "OptimizableToArrayCall"), ["SetTest.java:14", "SetTest.java:18"]);
 }
 
 #[test]
@@ -357,4 +372,30 @@ fn test_class_without_test_cases_skips_support_classes() {
 #[test]
 fn redundant_field_initializer_skips_builder_defaults() {
     assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
+}
+
+#[test]
+fn varargs_array_holding_only_null_is_kept() {
+    assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
+}
+
+#[test]
+fn guard_log_statement_allows_getter_chains_but_not_rendering() {
+    let expected = [13, 14, 15, 16, 17, 18, 19, 20, 21].map(|line| format!("Guards.java:{line}"));
+    let mut expected = expected.to_vec();
+    expected.sort();
+    assert_eq!(lines("guard-getters", "GuardLogStatement"), expected);
+}
+
+#[test]
+fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
+    assert_eq!(lines("close-spring-helper", "CloseResource"), ["Helpers.java:17", "Own.java:8"]);
+}
+
+/// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate
+/// identity comparisons (#4279). The same shortcut behind any other condition is still reported.
+#[test]
+fn compare_objects_with_equals_skips_deliberate_identity() {
+    let reported: Vec<String> = (16..=24).map(|line| format!("Item.java:{line}")).collect();
+    assert_eq!(lines("identity", "CompareObjectsWithEquals"), reported);
 }

@@ -94,7 +94,7 @@ describe('nitpicker doctor', () => {
     const bin = path.join(root, 'bin');
     mkdirSync(bin);
     for (const tool of ['python3', 'ruff', 'coverage']) {
-      writeFileSync(path.join(bin, tool), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(path.join(bin, tool), '#!/bin/sh\necho Python 3.13.1\n', { mode: 0o755 });
     }
 
     const { exitCode, text } = await doctor(root, {

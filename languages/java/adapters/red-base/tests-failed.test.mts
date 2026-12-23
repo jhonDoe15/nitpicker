@@ -137,6 +137,18 @@ describe('testsFailedFinding', () => {
     });
   });
 
+  it('does not split a surrogate pair where it cuts a long message', () => {
+    const head = 'Tests fail on the base in core:\n  ';
+    const before = 'a'.repeat(3999 - head.length);
+
+    const { message } = testsFailedFinding('java', {
+      module: 'core',
+      tests: [`${before}\u{1F600}tail`],
+    });
+
+    expect(message.split('...')[0]).toBe(`${head}${before}`);
+  });
+
   it.each([
     ['base', 'java', ' on the base'],
     ['head', HEAD_TESTS_TOOL, ''],

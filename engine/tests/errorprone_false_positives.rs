@@ -1,39 +1,10 @@
 //! Error Prone checks hardened against the false positives of #3900: each case pairs the shape that is no longer
 //! reported with a twin that still is. These depart from Error Prone on purpose (see the known differences in
 //! docs/java-preset/error-prone-and-nullaway.md).
-use std::path::PathBuf;
-use std::process::Command;
+#[path = "support/errorprone_lines.rs"]
+mod errorprone_lines;
 
-fn lines(check: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<u64> {
-    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{check}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    for (name, source) in files {
-        let path = root.join(name);
-        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
-        std::fs::write(path, source).expect("write");
-    }
-    let out = root.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .arg(&root)
-        .args(["--rules", "_ErrorProne", "--out"])
-        .arg(&out)
-        .args(["--errorprone-only", check])
-        .args(flags)
-        .status()
-        .expect("engine runs");
-    assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
-    let _ = std::fs::remove_dir_all(&root);
-    let mut found: Vec<u64> = report["findings"]
-        .as_array()
-        .expect("findings")
-        .iter()
-        .filter(|finding| finding["rule"] == check)
-        .map(|finding| finding["line"].as_u64().expect("line"))
-        .collect();
-    found.sort_unstable();
-    found
-}
+use errorprone_lines::lines;
 
 const BDD: &str = "package org.mockito;
 
@@ -399,5 +370,5 @@ class T {
 
 #[test]
 fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
-    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 38, 40]);
+    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]);
 }

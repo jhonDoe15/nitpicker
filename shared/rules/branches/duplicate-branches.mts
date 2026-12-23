@@ -2,6 +2,7 @@ import { addToGroup } from '../../lists/lists.mts';
 import { branchKey } from './arm-keys.mts';
 import { branchGroups } from './arms.mts';
 import { guardSimplifications } from './guards/guard-merges.mts';
+import { unguardedRuns } from './guards/guarded-arms.mts';
 import { testsType } from './guards/type-tests.mts';
 import { sharedEnds } from './shared-ends.mts';
 import { escapingNames } from '../../near-duplicates/canonical/effects.mts';
@@ -22,6 +23,10 @@ type ArmClass = [string, Arm[]];
 const MIN_BLOCK_NODES = 3;
 const SHORT_KEY = 12;
 const CONSTRUCTS: Readonly<Record<string, string>> = { if: '`if`', when: '`when`' };
+
+function isJava(file: string): boolean {
+  return file.endsWith('.java');
+}
 
 function isEnteredFromAbove(group: BranchGroup, index: number): boolean {
   const before = group.arms[index - 1];
@@ -46,22 +51,24 @@ function equalArms(group: BranchGroup): ArmClass[] {
   return [...classes].filter(([, arms]) => arms.length > 1);
 }
 
-function isAdjacentChain(group: BranchGroup, arms: readonly Arm[]): boolean {
-  const indexes = arms.map((arm) => group.arms.indexOf(arm));
-  return (
-    arms.every((arm) => arm.condition !== undefined) &&
-    indexes.every((index, position) => position === 0 || indexes[position - 1] === index - 1)
-  );
+function consecutive(group: BranchGroup, arms: readonly Arm[]): boolean {
+  const start = group.arms.findIndex((arm) => arm === arms[0]);
+  return arms.every((arm, offset) => group.arms[start + offset] === arm);
 }
 
 function isLeftToTool(file: string, group: BranchGroup, arms: readonly Arm[]): boolean {
-  if (file.endsWith('.java')) {
+  if (isJava(file)) {
     return group.kind === 'ternary' || (group.kind === 'if' && group.arms.length === 2);
   }
   if (file.endsWith('.go')) {
     return group.node.value !== 'select';
   }
-  return file.endsWith('.py') && group.kind === 'if' && isAdjacentChain(group, arms);
+  return (
+    file.endsWith('.py') &&
+    group.kind === 'if' &&
+    arms.every((arm) => arm.condition !== undefined) &&
+    consecutive(group, arms)
+  );
 }
 
 function armName(arm: Arm): string {
@@ -72,7 +79,15 @@ function armName(arm: Arm): string {
   return `\`${arm.condition.text ?? 'its condition'}\` (${line})`;
 }
 
+function needsSeparateLabel(arm: Arm): boolean {
+  return (
+    arm.isDefault === true ||
+    arm.conditions?.some((label) => label.children.some((part) => part.literal === 'null')) === true
+  );
+}
+
 function duplicateText(
+  file: string,
   group: BranchGroup,
   arms: readonly Arm[],
 ): { readonly subject: string; readonly fix: string } {
@@ -91,12 +106,18 @@ function duplicateText(
   if (group.kind === 'switch') {
     return {
       subject: `The cases on lines ${listNames(arms.map(({ start }) => String(start)))} have the same body`,
-      fix: 'Merge their labels into one case, or change the case that was meant to differ.',
+      fix:
+        isJava(file) && arms.some(needsSeparateLabel)
+          ? 'Check whether these cases should behave alike and change any that should differ.'
+          : 'Merge their labels into one case, or change the case that was meant to differ.',
     };
   }
   return {
     subject: `The arms for ${listNames(arms.map(armName))} have the same body`,
-    fix: 'Merge them into one arm, or change the arm that was meant to differ.',
+    fix:
+      isJava(file) && !consecutive(group, arms)
+        ? 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.'
+        : 'Merge them into one arm, or change the arm that was meant to differ.',
   };
 }
 
@@ -129,13 +150,19 @@ function groupFindings(
 ): Finding[] {
   return branchGroups(unit.tree).flatMap((group) => {
     const equal = equalArms(group);
-    const duplicates = equal.filter(([, arms]) => !isLeftToTool(unit.file, group, arms));
+    const duplicates = equal
+      .filter(([, arms]) => !isLeftToTool(unit.file, group, arms))
+      .flatMap(([key, arms]) =>
+        isJava(unit.file) && group.kind === 'if'
+          ? unguardedRuns(group.arms, arms).map((run): ArmClass => [key, run])
+          : [[key, arms] satisfies ArmClass],
+      );
     if (equal.length > 0) {
       return duplicates.map(([armKey, arms]) =>
         finding({
           identity: `${group.kind}:${digest(armKey).slice(0, SHORT_KEY)}`,
           line: arms[1]?.start,
-          values: duplicateText(group, arms),
+          values: duplicateText(unit.file, group, arms),
           classification: 'enforceable',
         }),
       );

@@ -11,9 +11,16 @@ export const DESIGN_RULE_IDS = {
   repeatedPolicyDecision: 'repeated-policy-decision',
   foreignStateDecision: 'foreign-state-decision',
   shallowModule: 'shallow-module',
+  refusedMember: 'refused-member',
+  unusedResult: 'unused-result',
+  needlessParameter: 'needless-parameter',
 };
 
-export const MODEL_DESIGN_RULES: string[] = [DESIGN_RULE_IDS.shallowModule];
+export const MODEL_DESIGN_RULES: string[] = [
+  DESIGN_RULE_IDS.shallowModule,
+  DESIGN_RULE_IDS.unusedResult,
+  DESIGN_RULE_IDS.needlessParameter,
+];
 
 export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
   (rule) => !MODEL_DESIGN_RULES.includes(rule),
@@ -26,6 +33,8 @@ const ALL_DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
 const DESIGN_LISTS = ['modules', 'types', 'callables'];
 const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
+  [DESIGN_RULE_IDS.unusedResult]: ['modules', 'unused'],
+  [DESIGN_RULE_IDS.needlessParameter]: ['modules', 'needless'],
 };
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
@@ -54,14 +63,29 @@ const MODEL_LANGUAGES: LanguageColumns = {
   rust: true,
 };
 
-const MODEL_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
+const TYPESCRIPT_AND_JAVA: LanguageColumns = {
+  typescript: true,
+  javascript: 'partial',
+  java: true,
+  python: false,
+  kotlin: false,
+  go: false,
+  rust: false,
+};
+
+const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust: false };
+
+const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
+  [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
+  [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
+  [DESIGN_RULE_IDS.needlessParameter]: TYPESCRIPT_ONLY,
 };
 
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
   ALL_DESIGN_RULES.map((rule) => [
     rule,
-    MODEL_RULE_LANGUAGES[rule] ?? {
+    OWN_LANGUAGE_COLUMNS[rule] ?? {
       typescript: true,
       javascript: 'partial',
       java: true,
@@ -72,6 +96,10 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
     },
   ]),
 );
+
+export function designRulesOf(language: 'kotlin' | 'python'): string[] {
+  return DESIGN_RULES.filter((rule) => DESIGN_RULE_LANGUAGES[rule]?.[language] === true);
+}
 
 export const DESIGN_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.protocolContract]: ['protocols'],
@@ -107,6 +135,12 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
   shallowModule:
     'report-only: a package (in Rust, a module) whose exported interface (4 or more members, a cost of 12 or more counting each parameter) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 hand their parameters on unchanged',
+  refusedMember:
+    'report-only: a member of a project interface that 2 or more production implementations answer only by throwing that it is not supported',
+  unusedResult:
+    'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
+  needlessParameter:
+    'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

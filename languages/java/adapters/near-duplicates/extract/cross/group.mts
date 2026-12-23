@@ -172,8 +172,8 @@ function extractedAll(
   typeSources: TypeSources,
 ): { results: Attempt<Extracted>[]; kept: Extracted[]; conflict: boolean } {
   const claimed = new Set([found.name]);
-  const results = group.candidates.map((candidate, index) =>
-    crossExtraction({
+  const results = group.candidates.map((candidate, index) => {
+    const result = crossExtraction({
       methods: present(group.pairs[index]),
       sources: group.sources,
       label: candidate.first.name,
@@ -181,8 +181,12 @@ function extractedAll(
       claimed,
       typeSources,
       names: { className: found.name },
-    }),
-  );
+    });
+    if (isExtracted(result)) {
+      claimed.add(result.name);
+    }
+    return result;
+  });
   const done = results.filter(isExtracted);
   const conflict = done.length > 0 && mergedInterfaces(done) === undefined;
   return { results, kept: conflict ? [] : done, conflict };

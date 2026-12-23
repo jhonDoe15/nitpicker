@@ -77,7 +77,7 @@ public class Prices {
   }
 
   public void runAndWait(Runnable task) {
-    CompletableFuture.runAsync(task).join(); // violation: UnboundedWait, FutureJoinedWhereStarted
+    CompletableFuture.runAsync(task).join(); // violation: UnboundedWait, FutureJoinedWhereStarted, BypassedCollaborator
   }
 
   public List<Integer> startThenJoin(List<String> ids) {

@@ -41,6 +41,7 @@ pub mod flow;
 pub mod frames;
 mod futures;
 mod graphql;
+mod inheritance;
 mod jdk;
 mod jobs;
 mod jpa;
@@ -54,6 +55,8 @@ mod retries;
 mod rows;
 mod rules;
 pub mod scopes;
+mod size;
+pub(crate) mod starts;
 mod writes;
 
 use build::Build;
@@ -175,6 +178,9 @@ fn export(program: &Program, sums: rules::Sums) -> Exported {
     let writes = sums.writes.unwrap_or_else(|| rules::retry_write::writes(program));
     exported.set(Which::Writes, writes.export(program));
     exported.set(Which::Events, sums.events.export(program));
+    if let Some(starts) = sums.starts {
+        exported.set(Which::Starts, starts.export(program));
+    }
     exported
 }
 
@@ -193,6 +199,9 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
     let degraded =
         vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
     report.note("degraded", degraded);
+    if crate::engine::settings::debugging("effects-sizes") {
+        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, &mut report));
+    }
     let json = report.to_json();
     let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));
     (json, dump, view.build.used(view.at).then(|| export(&program, sums)))

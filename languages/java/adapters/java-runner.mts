@@ -47,6 +47,7 @@ import {
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import { largest } from '../../../shared/lists/lists.mts';
+import { headOf } from '../../../shared/messages/cut/head-of.mts';
 
 type Budget = TimeBudget;
 type JavaSnapshotOptions = {
@@ -79,7 +80,7 @@ function truncated(message: string, rule: string): string {
   const kept = message.replace(link ?? '', '').trimEnd();
   const logAt = kept.lastIndexOf(`\n${GRADLE_LOG_LINE}`);
   const [body, log] = logAt < 0 ? [kept, ''] : [kept.slice(0, logAt), kept.slice(logAt)];
-  const cut = body.length > limit ? `${body.slice(0, limit)}...` : body;
+  const cut = body.length > limit ? `${headOf(body, limit)}...` : body;
   return `${cut}${log}${link === undefined ? '' : `\n${link}`}`;
 }
 
@@ -260,8 +261,8 @@ export function readRunnerPolicy(
   runnerArguments: readonly string[],
   environment: JavaEnvironment = process.env,
 ): { readonly projectRoot: string; readonly policy: JavaPolicy } {
-  const parsed: unknown = parseJavaRunnerArguments(runnerArguments);
-  const head: unknown = readHeadPolicyFile(environment);
+  const parsed = parseJavaRunnerArguments(runnerArguments);
+  const head = readHeadPolicyFile(environment);
   return {
     projectRoot: textOf(fieldOf(parsed, 'projectRoot')),
     policy: withHeadPolicy(javaPolicyOf(fieldOf(parsed, 'policy')), head),
