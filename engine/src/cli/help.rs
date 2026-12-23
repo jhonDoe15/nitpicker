@@ -139,8 +139,8 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
         [--release <n>] [--source <n>] [--lombok]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
-    internal("stated-values", "formats and value lists written more than once across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list]"),
+    internal("stated-values", "formats, value lists and second libraries across files", "\
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
