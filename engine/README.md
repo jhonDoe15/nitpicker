@@ -653,7 +653,9 @@ the grammar rejects is handed back and left out of every row. The format and the
 class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
 and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
 fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
-compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. The Java probe
+compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
+are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). The Java probe
 rule `_StateWrites` reports the listed writes of fields that are not open.
 
 ## Shared rule concepts (`src/context/concepts/`)

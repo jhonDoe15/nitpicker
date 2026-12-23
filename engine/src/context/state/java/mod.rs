@@ -4,9 +4,9 @@ mod openness;
 mod statements;
 mod values;
 
-use super::facts::{Field, Open, OwnerKind, Value};
 use super::facts::{Body, Declared, Step, writes};
-use crate::engine::source::{SourceFile, named_children, parent, walk};
+use super::facts::{Field, Open, OwnerKind, Value};
+use crate::engine::source::{ParentTable, SourceFile, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -23,6 +23,7 @@ struct Lower<'f> {
     shared: HashSet<String>,
     written: HashSet<String>,
     foreign: bool,
+    accounted: HashSet<usize>,
 }
 
 fn kind(node: Node) -> Option<OwnerKind> {
@@ -193,6 +194,16 @@ fn outside(lower: &mut Lower, owner: Node, out: &mut Vec<Body>) {
         }
         top = holder;
     }
+    let private: Vec<String> = members(owner)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "private"))
+        .flat_map(declarators)
+        .filter_map(|it| it.child_by_field_name("name"))
+        .map(|it| lower.text(it).to_string())
+        .collect();
+    if private.is_empty() {
+        return;
+    }
     lower.foreign = true;
     let mut items = Vec::new();
     walk(top, |node| {
@@ -202,6 +213,10 @@ fn outside(lower: &mut Lower, owner: Node, out: &mut Vec<Body>) {
         }
     });
     for item in items {
+        let text = lower.text(item);
+        if !private.iter().any(|field| text.contains(field.as_str())) {
+            continue;
+        }
         let prefix = parent(item)
             .and_then(parent)
             .and_then(|holder| holder.child_by_field_name("name"))
@@ -235,6 +250,7 @@ fn declared(file: &SourceFile, declaration: Node, kind: OwnerKind) -> Declared {
         shared: HashSet::new(),
         written: HashSet::new(),
         foreign: false,
+        accounted: HashSet::new(),
     };
     let (mut fields, initial) = field_list(&mut lower, declaration);
     let mut bodies = vec![initial];
@@ -247,19 +263,23 @@ fn declared(file: &SourceFile, declaration: Node, kind: OwnerKind) -> Declared {
     nested(&mut lower, declaration, "", &mut bodies);
     outside(&mut lower, declaration, &mut bodies);
     bodies.append(&mut lower.deferred);
+    for name in openness::unaccounted(&lower, declaration) {
+        lower.opened.insert(name, Open::Unrecognised);
+    }
     for field in &mut fields {
         let found = lower.opened.get(&field.name).copied();
         let silent = field.initial.is_some() && !lower.written.contains(&field.name);
         field.open = field.open.or(found).or(silent.then_some(Open::NeverWritten));
         field.shared = lower.shared.contains(&field.name) && !openness::immutable(&field.declared);
     }
-    let extends = declaration.child_by_field_name("superclass").map(|clause| {
-        file.text[clause.byte_range()].trim_start_matches("extends").trim().to_string()
-    });
+    let extends = declaration
+        .child_by_field_name("superclass")
+        .map(|clause| file.text[clause.byte_range()].trim_start_matches("extends").trim().to_string());
     Declared { name, kind, line: file.line(declaration), extends, fields, bodies }
 }
 
 pub fn of(file: &SourceFile) -> Vec<Declared> {
+    let _parents = ParentTable::of(file.tree.root_node());
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
         if let Some(kind) = kind(node) {

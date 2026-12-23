@@ -1,66 +1,99 @@
+mod writes;
+
 use super::{Lower, base, children};
-use crate::context::state::facts::{Open, Value};
 use crate::context::state::facts::{Body, Step};
+use crate::context::state::facts::{Open, Value};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-const MUTATING: &[&str] = &[
-    "push", "pop", "insert", "remove", "clear", "take", "replace", "extend", "retain", "truncate", "drain", "append",
-    "get_or_insert", "get_or_insert_with", "sort", "sort_by", "sort_by_key", "sort_unstable", "reverse", "dedup",
-    "push_back", "push_front", "pop_back", "pop_front", "push_str", "fetch_add", "fetch_sub", "store", "swap", "set",
+pub(super) const MUTATING: &[&str] = &[
+    "push",
+    "pop",
+    "insert",
+    "remove",
+    "clear",
+    "take",
+    "replace",
+    "extend",
+    "retain",
+    "truncate",
+    "drain",
+    "append",
+    "get_or_insert",
+    "get_or_insert_with",
+    "sort",
+    "sort_by",
+    "sort_by_key",
+    "sort_unstable",
+    "reverse",
+    "dedup",
+    "push_back",
+    "push_front",
+    "pop_back",
+    "pop_front",
+    "push_str",
+    "fetch_add",
+    "fetch_sub",
+    "store",
+    "swap",
+    "set",
 ];
 const READING: &[&str] = &[
-    "len", "is_empty", "get", "contains", "contains_key", "iter", "clone", "as_ref", "as_str", "as_deref", "is_some",
-    "is_none", "first", "last", "starts_with", "ends_with", "to_string", "to_owned", "to_vec", "cmp", "eq", "load",
+    "len",
+    "is_empty",
+    "get",
+    "contains",
+    "contains_key",
+    "iter",
+    "clone",
+    "as_ref",
+    "as_str",
+    "as_deref",
+    "is_some",
+    "is_none",
+    "first",
+    "last",
+    "starts_with",
+    "ends_with",
+    "to_string",
+    "to_owned",
+    "to_vec",
+    "cmp",
+    "eq",
+    "load",
+];
+const READ_ONLY_MACROS: &[&str] = &[
+    "write",
+    "writeln",
+    "format",
+    "format_args",
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+    "panic",
+    "vec",
+    "matches",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "log",
 ];
 const FAILING: &[&str] = &["panic", "bail", "unreachable", "todo", "unimplemented"];
 
+fn short_circuit(operator: Option<&str>) -> bool {
+    matches!(operator, Some("&&" | "||"))
+}
+
 impl Lower<'_> {
-    fn write(&mut self, node: Node, field: String, value: Value, other_instance: bool, out: &mut Vec<Step>) {
-        self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
-    }
-
-    fn receiver(&mut self, field: &str, object: Node) -> Option<bool> {
-        if self.on_self(object) {
-            return Some(false);
-        }
-        match self.type_of(object) {
-            Some(kind) if kind == self.owner => Some(true),
-            Some(_) => None,
-            None => {
-                self.opened.insert(field.to_string(), Open::UnknownReceiver);
-                None
-            }
-        }
-    }
-
-    fn assign(&mut self, node: Node, out: &mut Vec<Step>) {
-        let Some(left) = node.child_by_field_name("left") else { return };
-        let right = node.child_by_field_name("right");
-        let plain = node.kind() == "assignment_expression";
-        let field = self.field_of(left);
-        if field.is_none() {
-            self.expression(left, out);
-        }
-        if let Some((field, _)) = field.as_ref().filter(|_| !plain) {
-            out.push(Step::Read(field.clone()));
-        }
-        right.into_iter().for_each(|right| self.expression(right, out));
-        let value = right.filter(|_| plain).map_or(Value::Opaque, |right| self.value(right));
-        if self.text(left) == "*self" && self.implementing() {
-            if right.is_none_or(|right| right.kind() != "struct_expression") {
-                for field in self.fields.clone() {
-                    self.write(node, field, Value::Opaque, false, out);
-                }
-            }
-        } else if let Some((field, object)) = field {
-            if let Some(other) = self.receiver(&field, object) {
-                self.write(node, field, value, other, out);
-            }
-        }
-    }
-
     fn call(&mut self, node: Node, out: &mut Vec<Step>) {
         let Some(function) = node.child_by_field_name("function") else { return };
         let object = function.child_by_field_name("value").filter(|_| function.kind() == "field_expression");
@@ -81,9 +114,14 @@ impl Lower<'_> {
             }
         };
         out.push(Step::Call { own, may_throw: false });
-        let Some((field, holder)) = object.and_then(|object| self.field_of(object)) else { return };
+        if ["swap", "replace", "take"].iter().any(|moving| self.text(function).ends_with(&format!("mem::{moving}"))) {
+            self.moved(arguments);
+        }
+        let Some(target) = object else { return };
+        let Some((field, holder)) = self.field_of(target) else { return };
         let Some(name) = name else { return };
         if MUTATING.contains(&name) {
+            self.accounted.insert(target.id());
             if let Some(other) = self.receiver(&field, holder) {
                 let value = if name == "take" { Value::Null } else { Value::Changed { by: name.to_string() } };
                 self.write(node, field, value, other, out);
@@ -142,6 +180,10 @@ impl Lower<'_> {
                 self.opened.insert(field.clone(), Open::Borrowed);
             }
             out.push(Step::Read(field.clone()));
+            let formatting = READ_ONLY_MACROS.contains(&name.rsplit("::").next().unwrap_or(name));
+            if !formatting {
+                self.opened.insert(field.clone(), Open::Unrecognised);
+            }
             if name.starts_with("write") && tokens.contains(&format!("!({place},")) {
                 let value = Value::Changed { by: format!("{name}!") };
                 self.write(node, field, value, false, out);
@@ -165,6 +207,12 @@ impl Lower<'_> {
             }
             "assignment_expression" | "compound_assignment_expr" => self.assign(node, out),
             "call_expression" => self.call(node, out),
+            "binary_expression" if short_circuit(node.child_by_field_name("operator").map(|it| self.text(it))) => {
+                node.child_by_field_name("left").into_iter().for_each(|it| self.expression(it, out));
+                let right = node.child_by_field_name("right");
+                let skipped = self.arm(right, false);
+                out.push(Step::Branch(skipped, Vec::new()));
+            }
             "struct_expression" => self.literal(node, out),
             "macro_invocation" => self.invoked(node, out),
             "reference_expression" => {

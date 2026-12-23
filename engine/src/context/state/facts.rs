@@ -22,7 +22,7 @@ pub enum Open {
     Borrowed,
     PassedOn,
     ChildModule,
-    ChangedByMethod,
+    Unrecognised,
     TooManyPaths,
 }
 
@@ -66,6 +66,33 @@ pub struct Check {
     pub subject: Value,
     pub operator: String,
     pub other: Option<Value>,
+}
+
+impl Value {
+    pub fn mentions(&self, name: &str) -> bool {
+        let word = |c: char| !(c.is_alphanumeric() || c == '_' || c == '$' || c == '#');
+        match self {
+            Value::Derived { from: Origin::Field(from) | Origin::Name(from), .. } => from == name,
+            Value::Call { arguments, .. } => arguments.iter().any(|argument| argument.mentions(name)),
+            Value::Source { text } | Value::Constant { text } => text.split(word).any(|part| part == name),
+            _ => false,
+        }
+    }
+}
+
+impl Check {
+    pub fn mentions(&self, name: &str) -> bool {
+        self.subject.mentions(name) || self.other.as_ref().is_some_and(|other| other.mentions(name))
+    }
+
+    pub fn of(subject: Value, operator: impl Into<String>, other: Option<Value>) -> Vec<Check> {
+        vec![Check { subject, operator: operator.into(), other }]
+    }
+}
+
+pub fn opposite(operator: &str) -> Option<(&'static str, &'static str)> {
+    let pairs = [("==", "!="), ("<", ">="), (">", "<="), ("<=", ">"), (">=", "<"), ("!=", "==")];
+    pairs.into_iter().find(|(known, _)| *known == operator)
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -141,6 +168,7 @@ pub enum Step {
     Read(String),
     Call { own: Option<String>, may_throw: bool },
     Suspend,
+    Forget(String),
     Assume(Vec<Check>),
     Branch(Vec<Step>, Vec<Step>),
     Choice(Vec<Vec<Step>>),
@@ -172,15 +200,28 @@ pub struct Declared {
     pub bodies: Vec<Body>,
 }
 
-pub fn writes(steps: &[Step]) -> bool {
-    steps.iter().any(|step| match step {
-        Step::Write { .. } => true,
-        Step::Branch(then, otherwise) => writes(then) || writes(otherwise),
-        Step::Choice(arms) => arms.iter().any(|arm| writes(arm)),
-        Step::Loop(body) => writes(body),
-        Step::Try { body, handlers, last } => {
-            writes(body) || writes(last) || handlers.iter().any(|handler| writes(handler))
+pub fn each(steps: &[Step], visit: &mut dyn FnMut(&Step)) {
+    for step in steps {
+        visit(step);
+        match step {
+            Step::Branch(then, otherwise) => {
+                each(then, visit);
+                each(otherwise, visit);
+            }
+            Step::Choice(arms) => arms.iter().for_each(|arm| each(arm, visit)),
+            Step::Loop(body) => each(body, visit),
+            Step::Try { body, handlers, last } => {
+                each(body, visit);
+                handlers.iter().for_each(|handler| each(handler, visit));
+                each(last, visit);
+            }
+            _ => {}
         }
-        _ => false,
-    })
+    }
+}
+
+pub fn writes(steps: &[Step]) -> bool {
+    let mut found = false;
+    each(steps, &mut |step| found |= matches!(step, Step::Write { .. }));
+    found
 }

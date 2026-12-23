@@ -1,8 +1,13 @@
-use super::facts::{Check, Group, Leave, Method, Open, Origin, Owner, Read, Value, Write};
-use super::facts::{Body, Declared, Step};
+mod owner;
+
+use super::facts::{Check, Group, Leave, Step, Value, Write};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use owner::owner;
+
 const MOST_PATHS: usize = 256;
+const MOST_ROUNDS: usize = 8;
+const DEEPEST_LOOP: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Flow {
@@ -17,12 +22,19 @@ enum Flow {
 struct Path {
     flow: Flow,
     segment: BTreeMap<String, usize>,
+    written: BTreeSet<String>,
     done: BTreeSet<usize>,
     checks: BTreeSet<Check>,
-    written: BTreeSet<String>,
 }
 
 impl Path {
+    fn covers(&self, other: &Path) -> bool {
+        self.flow == other.flow
+            && self.segment == other.segment
+            && self.written == other.written
+            && self.checks.is_subset(&other.checks)
+    }
+
     fn throwing(&self) -> Path {
         Path { flow: Flow::Throw, ..self.clone() }
     }
@@ -38,6 +50,9 @@ struct Walk {
     overflow: bool,
     before: BTreeMap<usize, BTreeSet<Check>>,
     method: usize,
+    fields: Vec<String>,
+    callees: BTreeMap<String, BTreeSet<String>>,
+    loops: usize,
 }
 
 impl Walk {
@@ -64,18 +79,25 @@ impl Walk {
     fn bounded(&mut self, mut paths: Vec<Path>) -> Vec<Path> {
         paths.sort_unstable();
         paths.dedup_by(|next, kept| {
-            let same = next.flow == kept.flow
-                && next.segment == kept.segment
-                && next.done == kept.done
-                && next.written == kept.written;
+            let same = next.flow == kept.flow && next.segment == kept.segment && next.written == kept.written;
             if same {
+                kept.done.append(&mut next.done);
                 kept.checks.retain(|check| next.checks.contains(check));
             }
             same
         });
-        if paths.len() > MOST_PATHS {
-            self.overflow = true;
-            paths.truncate(MOST_PATHS);
+        self.overflow |= paths.len() > MOST_PATHS;
+        if self.overflow {
+            paths.dedup_by(|next, kept| {
+                let same = next.flow == kept.flow;
+                if same {
+                    kept.done.append(&mut next.done);
+                    kept.checks.retain(|check| next.checks.contains(check));
+                    kept.written.retain(|field| next.written.contains(field));
+                    kept.segment.clear();
+                }
+                same
+            });
         }
         paths
     }
@@ -99,7 +121,7 @@ impl Walk {
                 for path in &mut paths {
                     let held = self.before.entry(index).or_insert_with(|| path.checks.clone());
                     held.retain(|check| path.checks.contains(check));
-                    path.checks.retain(|check| !about(check, field));
+                    path.checks.retain(|check| !check.mentions(field));
                     path.segment.insert(field.clone(), index);
                     path.done.insert(index);
                     path.written.insert(field.clone());
@@ -111,6 +133,14 @@ impl Walk {
             }
             Step::Call { own, may_throw } => {
                 self.calls.extend(own.clone());
+                if let Some(own) = own {
+                    let changed = self.callees.get(own).map_or(&self.fields[..], |_| &[]);
+                    let mut stale: Vec<&String> = changed.iter().collect();
+                    stale.extend(self.callees.get(own).into_iter().flatten());
+                    for path in &mut paths {
+                        path.checks.retain(|check| !stale.iter().any(|field| check.mentions(field)));
+                    }
+                }
                 if *may_throw {
                     for path in &paths {
                         self.leave(path, Leave::Call);
@@ -123,10 +153,12 @@ impl Walk {
                 for path in &mut paths {
                     self.leave(path, Leave::Suspend);
                     path.segment.clear();
+                    path.checks.retain(|check| !self.fields.iter().any(|field| check.mentions(field)));
                 }
                 let rejected: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
                 paths.extend(rejected);
             }
+            Step::Forget(name) => paths.iter_mut().for_each(|path| path.checks.retain(|check| !check.mentions(name))),
             Step::Assume(checks) => paths.iter_mut().for_each(|path| path.checks.extend(checks.iter().cloned())),
             Step::Branch(then, otherwise) => {
                 let mut out = self.all(then, paths.clone());
@@ -140,16 +172,7 @@ impl Walk {
                 }
                 return resume(out, Flow::Break);
             }
-            Step::Loop(body) => {
-                let mut out = paths.clone();
-                let mut entering = paths;
-                for _ in 0..2 {
-                    entering = resume(self.all(body, entering), Flow::Continue);
-                    out.extend(entering.clone());
-                    entering.retain(|path| path.flow == Flow::On);
-                }
-                return resume(self.bounded(out), Flow::Break);
-            }
+            Step::Loop(body) => return self.repeat(body, paths),
             Step::Try { body, handlers, last } => return self.attempt(body, handlers, last, paths),
             Step::Return => paths.iter_mut().for_each(|path| path.flow = Flow::Return),
             Step::Throw => paths.iter_mut().for_each(|path| path.flow = Flow::Throw),
@@ -159,14 +182,37 @@ impl Walk {
         paths
     }
 
+    fn repeat(&mut self, body: &[Step], paths: Vec<Path>) -> Vec<Path> {
+        self.loops += 1;
+        let rounds = if self.loops > DEEPEST_LOOP { 1 } else { MOST_ROUNDS };
+        let mut out = paths.clone();
+        let mut entering = paths;
+        for round in 1.. {
+            let left = resume(self.all(body, entering), Flow::Continue);
+            let fresh = |path: &&Path| path.flow == Flow::On && !out.iter().any(|known| known.covers(path));
+            entering = left.iter().filter(fresh).cloned().collect();
+            out.extend(left);
+            out = self.bounded(out);
+            if entering.is_empty() || self.overflow {
+                break;
+            }
+            if round == rounds {
+                self.overflow = true;
+                break;
+            }
+        }
+        self.loops -= 1;
+        resume(out, Flow::Break)
+    }
+
     fn attempt(&mut self, body: &[Step], handlers: &[Vec<Step>], last: &[Step], paths: Vec<Path>) -> Vec<Path> {
         let entry = paths.clone();
         let mut out = self.all(body, paths);
         if !handlers.is_empty() {
-            let (mut thrown, rest): (Vec<Path>, Vec<Path>) =
-                out.into_iter().partition(|path| path.flow == Flow::Throw);
-            thrown.extend(entry.iter().map(Path::throwing));
+            let (mut thrown, rest): (Vec<Path>, Vec<Path>) = out.into_iter().partition(|path| path.flow == Flow::Throw);
             out = rest;
+            out.extend(thrown.iter().cloned());
+            thrown.extend(entry.iter().map(Path::throwing));
             for handler in handlers {
                 let caught = resume(thrown.clone(), Flow::Throw);
                 out.extend(self.all(handler, caught));
@@ -190,73 +236,9 @@ impl Walk {
     }
 }
 
-fn about(check: &Check, field: &str) -> bool {
-    let names = |value: &Value| matches!(value, Value::Derived { from: Origin::Field(name), .. } if name == field);
-    names(&check.subject) || check.other.as_ref().is_some_and(names)
-}
-
 fn resume(mut paths: Vec<Path>, from: Flow) -> Vec<Path> {
     for path in paths.iter_mut().filter(|path| path.flow == from) {
         path.flow = Flow::On;
     }
     paths
-}
-
-fn method(body: &Body, walk: &mut Walk) -> Method {
-    let start = Path {
-        flow: Flow::On,
-        segment: BTreeMap::new(),
-        done: BTreeSet::new(),
-        checks: BTreeSet::new(),
-        written: BTreeSet::new(),
-    };
-    let first = walk.writes.len();
-    let ends = walk.all(&body.steps, vec![start]);
-    for path in &ends {
-        walk.leave(path, if path.flow == Flow::Throw { Leave::Throw } else { Leave::Return });
-    }
-    for index in first..walk.writes.len() {
-        let mut holding = ends.iter().filter(|path| path.flow != Flow::Throw && path.done.contains(&index));
-        let after = holding.next().map(|path| path.checks.clone()).unwrap_or_default();
-        let after = holding.fold(after, |all, path| all.intersection(&path.checks).cloned().collect());
-        let before = walk.before.remove(&index).unwrap_or_default();
-        walk.writes[index].later_checks = after.difference(&before).cloned().collect();
-        walk.writes[index].checks = before.into_iter().collect();
-    }
-    Method {
-        name: body.name.clone(),
-        line: body.line,
-        construction: body.construction,
-        deferred: body.deferred,
-        parameters: body.parameters,
-        always_throws: !ends.is_empty() && ends.iter().all(|path| path.flow == Flow::Throw),
-        reads: std::mem::take(&mut walk.reads)
-            .into_iter()
-            .map(|(field, before_write)| Read { field, before_write })
-            .collect(),
-        calls: std::mem::take(&mut walk.calls).into_iter().collect(),
-        groups: std::mem::take(&mut walk.groups).into_iter().collect(),
-    }
-}
-
-pub fn owner(declared: Declared) -> Owner {
-    let Declared { name, kind, line, extends, mut fields, bodies } = declared;
-    let mut walk = Walk::default();
-    let mut methods = Vec::new();
-    for (index, body) in bodies.iter().enumerate() {
-        walk.method = index;
-        walk.seen.clear();
-        walk.overflow = false;
-        walk.before.clear();
-        let first = walk.writes.len();
-        methods.push(method(body, &mut walk));
-        if walk.overflow {
-            for write in &walk.writes[first..] {
-                for field in fields.iter_mut().filter(|field| field.name == write.field) {
-                    field.open.get_or_insert(Open::TooManyPaths);
-                }
-            }
-        }
-    }
-    Owner { name, kind, line, extends, fields, methods, writes: walk.writes }
 }

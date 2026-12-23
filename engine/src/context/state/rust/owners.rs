@@ -1,6 +1,6 @@
 use super::{Lower, Types, base, children};
-use crate::context::state::facts::{Field, Open, OwnerKind};
 use crate::context::state::facts::{Body, Declared};
+use crate::context::state::facts::{Field, Open, OwnerKind};
 use crate::engine::source::{SourceFile, parent, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -59,7 +59,7 @@ fn children_elsewhere(file: &SourceFile) -> bool {
     found
 }
 
-fn open(file: &SourceFile, item: Node, field: Node) -> Option<Open> {
+fn open(file: &SourceFile, item: Node, field: Node, children_outside: bool) -> Option<Open> {
     let attributes = attributes(file, item);
     let known = |it: &&str| INERT.iter().any(|inert| it.trim_start_matches("#[").starts_with(inert));
     if children(field).iter().any(|it| it.kind() == "visibility_modifier") {
@@ -69,7 +69,7 @@ fn open(file: &SourceFile, item: Node, field: Node) -> Option<Open> {
     } else if !attributes.iter().all(known) {
         Some(Open::Annotated)
     } else {
-        children_elsewhere(file).then_some(Open::ChildModule)
+        children_outside.then_some(Open::ChildModule)
     }
 }
 
@@ -92,7 +92,22 @@ fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<Str
     found
 }
 
-pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared> {
+fn names_any(text: &str, owner: &str, listed: &[Node], file: &SourceFile) -> bool {
+    text.contains(owner) || listed.iter().any(|field| text.contains(&name(file, *field)))
+}
+
+pub struct Around<'t> {
+    functions: Vec<(Node<'t>, Option<String>)>,
+    children_outside: bool,
+}
+
+impl<'t> Around<'t> {
+    pub fn of(file: &'t SourceFile) -> Around<'t> {
+        Around { functions: functions(file, file.tree.root_node()), children_outside: children_elsewhere(file) }
+    }
+}
+
+pub fn declared(file: &SourceFile, item: Node, types: &Types, around: &Around) -> Option<Declared> {
     let listed = fields(item);
     if listed.is_empty() {
         return None;
@@ -111,10 +126,14 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
         opened: HashMap::new(),
         shared: HashSet::new(),
         written: HashSet::new(),
+        accounted: HashSet::new(),
     };
     let mut bodies = Vec::new();
-    for (function, implemented) in functions(file, file.tree.root_node()) {
+    for (function, implemented) in around.functions.iter().cloned() {
         lower.holder = implemented.clone();
+        if !lower.implementing() && !names_any(lower.text(function), &owner, &listed, file) {
+            continue;
+        }
         let body = lower.callable(function);
         let outside = !lower.implementing();
         let prefix = implemented.filter(|_| outside);
@@ -125,6 +144,9 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
         }));
     }
     bodies.append(&mut lower.deferred);
+    for name in super::values::unaccounted(&lower) {
+        lower.opened.entry(name).or_insert(Open::Unrecognised);
+    }
     let fields = listed
         .iter()
         .map(|field| {
@@ -135,7 +157,7 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
                 line: file.line(*field),
                 declared: field.child_by_field_name("type").map_or("", |it| lower.text(it)).to_string(),
                 initial: None,
-                open: open(file, item, *field).or(found),
+                open: open(file, item, *field, around.children_outside).or(found),
                 shared: lower.shared.contains(&name),
                 name,
             }

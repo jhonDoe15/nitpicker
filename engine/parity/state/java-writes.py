@@ -1,3 +1,8 @@
+"""Compares the listed Java writes with the putfield instructions of the compiled classes.
+
+usage: java-writes.py <engine> <project> <source folder> <classes folder>   (compile the project first)
+"""
+
 import json
 import pathlib
 import re
@@ -39,7 +44,8 @@ for compiled in sorted(classes.rglob("*.class")):
             puts.append((owner.strip('"') or name, field.strip('"'), before[-1] if before else None, header))
 
 counted = {"listed": 0, "open": 0, "no-owner": 0, "constant": 0, "missed": 0}
-for owner, field, line, header in puts:
+taken = {}
+for owner, field, line, header in sorted(puts, key=lambda put: (put[0], put[1], put[2] or 0, put[3])):
     file = private.get((owner, field))
     if file is None or "$" in field:
         continue
@@ -49,19 +55,31 @@ for owner, field, line, header in puts:
     if not fields:
         counted["no-owner" if not found else "constant"] += 1
         print("unmatched", owner, field, line, file=sys.stderr)
-    elif all(known["open"] for known in fields):
+    elif all(known["open"] not in (None, "never-written") for known in fields):
         counted["open"] += 1
-    elif any(write["field"] == field and (header.startswith("static ") and "access$" in header
-             and "." in one["methods"][write["method"]]["name"] or abs(write["line"] - line) <= 6)
-             for one in found for write in one["writes"]):
-        counted["listed"] += 1
     else:
-        counted["missed"] += 1
-        print("MISSED", owner, field, line, header, file=sys.stderr)
+        used = taken.setdefault((file, simple, field), {})
+        accessor = "access$" in header
+        near = [
+            write["line"] for one in found for write in one["writes"]
+            if write["field"] == field and line is not None
+            and (accessor and "." in one["methods"][write["method"]]["name"] or abs(write["line"] - line) <= 6)
+        ]
+        free = sorted((at for at in near if used.get(at, line) == line), key=lambda at: abs(at - (line or 0)))
+        if free:
+            if not accessor:
+                used[free[0]] = line
+            counted["listed"] += 1
+        else:
+            counted["missed"] += 1
+            print("MISSED", owner, field, line, header, file=sys.stderr)
 
 declared = [field for file in state["files"] for owner in file["owners"] for field in owner["fields"]]
 reasons = {}
 for field in declared:
     reasons[field["open"] or "closed"] = reasons.get(field["open"] or "closed", 0) + 1
 print(json.dumps({"files": len(names), "putfields": counted, "fields": reasons}, sort_keys=True))
-sys.exit(1 if counted["missed"] else 0)
+unread = state.get("handBacks", [])
+if unread or not counted["listed"]:
+    print("nothing was proved: unread files or no write compared", unread[:3], file=sys.stderr)
+sys.exit(1 if counted["missed"] or unread or not counted["listed"] else 0)

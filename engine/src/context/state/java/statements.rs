@@ -133,6 +133,13 @@ impl Lower<'_> {
                 self.repeated(node, out);
             }
             "switch_expression" => self.switch(node, out),
+            "synchronized_statement" => {
+                named_children(node).into_iter().for_each(|child| self.statement(child, out));
+            }
+            "labeled_statement" => {
+                let inner = self.block(named_children(node).into_iter().last());
+                out.push(Step::Choice(vec![inner]));
+            }
             "try_statement" | "try_with_resources_statement" => self.attempt(node, out),
             "return_statement" | "throw_statement" | "yield_statement" => {
                 named_children(node).into_iter().for_each(|child| self.expression(child, out));

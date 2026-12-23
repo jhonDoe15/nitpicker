@@ -1,15 +1,47 @@
 use super::{Lower, ordered};
-use crate::context::state::facts::Value;
 use crate::context::state::facts::Step;
+use crate::context::state::facts::Value;
 use crate::typescript::rules::support::view::Node;
 
-const MUTATING: &[&str] = &[
-    "push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "add", "delete", "clear", "set",
+pub(super) const MUTATING: &[&str] = &[
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "add",
+    "delete",
+    "clear",
+    "set",
     "copyWithin",
 ];
 const READING: &[&str] = &[
-    "get", "has", "includes", "indexOf", "find", "findIndex", "filter", "map", "some", "every", "reduce", "slice",
-    "join", "forEach", "entries", "keys", "values", "toString", "startsWith", "endsWith", "trim", "at", "concat",
+    "get",
+    "has",
+    "includes",
+    "indexOf",
+    "find",
+    "findIndex",
+    "filter",
+    "map",
+    "some",
+    "every",
+    "reduce",
+    "slice",
+    "join",
+    "forEach",
+    "entries",
+    "keys",
+    "values",
+    "toString",
+    "startsWith",
+    "endsWith",
+    "trim",
+    "at",
+    "concat",
 ];
 const HARMLESS: &[&str] = &["includes", "indexOf", "has", "trim", "startsWith", "endsWith", "slice", "join"];
 
@@ -46,21 +78,52 @@ impl Lower<'_> {
     }
 
     fn assign(&mut self, node: Node, target: Node, value: Option<Node>, out: &mut Vec<Step>) {
+        if let Some(name) = target.text("name").filter(|name| target.is("Identifier") && self.local(name)) {
+            out.push(Step::Forget(name.into_owned()));
+        }
         let field = self.field_of(target);
         if field.is_none() {
             if target.flag("computed") && target.node("object").is_some_and(|it| it.is("ThisExpression")) {
                 self.reflective = true;
             }
+            self.within(node, target, out);
             self.expression(target, out);
         }
         let plain = node.text("operator").is_some_and(|it| it == "=");
         if let Some((field, _)) = field.as_ref().filter(|_| !plain) {
             out.push(Step::Read(field.clone()));
         }
-        value.into_iter().for_each(|value| self.expression(value, out));
+        let operator = node.text("operator").unwrap_or_default();
+        let conditional = ["&&=", "||=", "??="].contains(&operator.as_ref());
+        let mut taken = Vec::new();
+        let steps = if conditional { &mut taken } else { &mut *out };
+        value.into_iter().for_each(|value| self.expression(value, steps));
         if let Some((field, other)) = field.filter(|_| !self.component) {
             let value = value.filter(|_| plain).map_or(Value::Opaque, |value| self.value(value));
-            self.write(node, field, value, other, out);
+            self.accounted.insert(target.index);
+            self.write(node, field, value, other, steps);
+        }
+        if conditional {
+            out.push(Step::Branch(taken, Vec::new()));
+        }
+    }
+
+    fn within(&mut self, node: Node, target: Node, out: &mut Vec<Step>) {
+        let mut current = target;
+        loop {
+            let holder = match current.kind() {
+                "MemberExpression" => current.node("object"),
+                kind if kind.starts_with("TS") || kind == "ParenthesizedExpression" => current.node("expression"),
+                _ => None,
+            };
+            let Some(holder) = holder else { return };
+            current = holder;
+            if let Some((field, other)) = self.field_of(current) {
+                self.accounted.insert(current.index);
+                let by = "=".to_string();
+                self.write(node, field, Value::Changed { by }, other, out);
+                return;
+            }
         }
     }
 
@@ -95,6 +158,9 @@ impl Lower<'_> {
         let harmless = property.as_deref().is_some_and(|it| HARMLESS.contains(&it));
         out.push(Step::Call { may_throw: own.is_some() || !harmless, own });
         let mutated = object.and_then(|object| self.field_of(object));
+        if let Some(object) = object.filter(|_| mutated.is_some()) {
+            self.accounted.insert(object.index);
+        }
         let by = property.filter(|it| MUTATING.contains(&it.as_str()));
         if let (Some((field, other)), Some(by)) = (mutated, by) {
             self.write(node, field, Value::Changed { by }, other, out);
@@ -139,6 +205,12 @@ impl Lower<'_> {
                 }
             }
             "CallExpression" => self.call(node, out),
+            "LogicalExpression" => {
+                node.node("left").into_iter().for_each(|it| self.expression(it, out));
+                let mut skipped = Vec::new();
+                node.node("right").into_iter().for_each(|it| self.expression(it, &mut skipped));
+                out.push(Step::Branch(skipped, Vec::new()));
+            }
             "NewExpression" => {
                 node.nodes("arguments").into_iter().for_each(|it| self.expression(it, out));
                 let may_throw = !node.nodes("arguments").is_empty();

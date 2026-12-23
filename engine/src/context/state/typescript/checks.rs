@@ -1,12 +1,6 @@
 use super::Lower;
-use crate::context::state::facts::{Check, Value};
+use crate::context::state::facts::{Check, Value, opposite};
 use crate::typescript::rules::support::view::Node;
-
-const OPPOSITES: &[(&str, &str)] = &[("==", "!="), ("<", ">="), (">", "<="), ("<=", ">"), (">=", "<"), ("!=", "==")];
-
-fn check(subject: Value, operator: impl Into<String>, other: Option<Value>) -> Vec<Check> {
-    vec![Check { subject, operator: operator.into(), other }]
-}
 
 impl Lower<'_> {
     fn operand(&self, node: Node) -> Value {
@@ -20,7 +14,7 @@ impl Lower<'_> {
     }
 
     fn whole(&self, node: Node, holds: bool) -> Vec<Check> {
-        check(self.operand(node), if holds { "holds" } else { "fails" }, None)
+        Check::of(self.operand(node), if holds { "holds" } else { "fails" }, None)
     }
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -29,14 +23,14 @@ impl Lower<'_> {
         if operator == "instanceof" {
             let operator = if holds { "instanceof" } else { "not-instanceof" };
             let kind = Value::Source { text: self.source(right).to_string() };
-            return check(self.operand(left), operator, Some(kind));
+            return Check::of(self.operand(left), operator, Some(kind));
         }
         let loose = if operator.len() == 3 { &operator[..2] } else { &operator };
-        let Some((known, opposite)) = OPPOSITES.iter().find(|(known, _)| *known == loose) else {
+        let Some((known, reversed)) = opposite(loose) else {
             return self.whole(node, holds);
         };
-        let operator = if holds { *known } else { *opposite };
-        check(self.operand(left), operator, Some(self.operand(right)))
+        let operator = if holds { known } else { reversed };
+        Check::of(self.operand(left), operator, Some(self.operand(right)))
     }
 
     pub(super) fn checks(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -50,9 +44,7 @@ impl Lower<'_> {
             "LogicalExpression" => {
                 let both = node.text("operator").is_some_and(|it| (it == "&&" && holds) || (it == "||" && !holds));
                 match (node.node("left"), node.node("right")) {
-                    (Some(left), Some(right)) if both => {
-                        [self.checks(left, holds), self.checks(right, holds)].concat()
-                    }
+                    (Some(left), Some(right)) if both => [self.checks(left, holds), self.checks(right, holds)].concat(),
                     _ => self.whole(node, holds),
                 }
             }
@@ -62,6 +54,6 @@ impl Lower<'_> {
     }
 
     pub(super) fn case(&self, subject: Node, test: Node) -> Vec<Check> {
-        check(self.operand(subject), "==", Some(self.operand(test)))
+        Check::of(self.operand(subject), "==", Some(self.operand(test)))
     }
 }

@@ -4,8 +4,8 @@ mod paths;
 mod rust;
 mod typescript;
 
-use crate::engine::report::{self, Reason};
 use crate::engine::finding::Finding;
+use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
 use crate::engine::{self, FileRule, Language};
 use facts::Owner;

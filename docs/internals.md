@@ -812,7 +812,7 @@ the other design rules run as before (#4778 adds a notice). The TypeScript desig
 
 ## State facts (`engine/src/context/state/`)
 
-Each language lowers a method body to the same steps (`steps.rs`), and `paths.rs` follows them. An owner is a class,
+Each language lowers a method body to the same steps (`Step` in `facts.rs`), and `paths/` follows them. An owner is a class,
 enum, record, struct with named fields, or a function that calls `useState`.
 
 - `fields`: `initial` value, `open` with its reason, `shared` when the value itself may be changed by other code. A
@@ -826,7 +826,10 @@ enum, record, struct with named fields, or a function that calls `useState`.
 - `methods`: `reads` (with `before_write`), own `calls` as `name/arguments`, `always_throws`, and `groups`: the writes
   visible when control leaves by `return`, `throw`, `suspend` or a `call` that may fail. `deferred` methods (lambdas,
   callbacks, nested types) run at a time of their own.
-- More than 256 distinct paths in a method opens the fields it writes.
+- More than 256 distinct paths in a method, or a loop whose paths do not settle, opens the fields it writes.
+- A write through a field's value (`this.table[i] = x`, `this.config.name = x`) is a write of that field with value
+  class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
+  one of the known mutating names, which list it as `changed`.
 
 Limits: only the file that declares the type is read, so a field other files can write is `visible` and open. A Java
 superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a cast are not seen.

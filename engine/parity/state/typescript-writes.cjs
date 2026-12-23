@@ -1,3 +1,7 @@
+/*
+Compares the listed TypeScript writes with a second walk over the TypeScript compiler's tree.
+usage: typescript-writes.cjs <engine> <project> <source folder>, with NODE_PATH holding typescript
+*/
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -21,10 +25,20 @@ fs.rmSync(work, { recursive: true });
 const assigns = (kind) => kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
 const steps = [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken];
 
-function written(node) {
-  if (ts.isBinaryExpression(node) && assigns(node.operatorToken.kind)) return node.left;
+function targets(node) {
+  if (ts.isBinaryExpression(node) && assigns(node.operatorToken.kind)) return [node.left];
   const unary = ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node);
-  return unary && steps.includes(node.operator) ? node.operand : undefined;
+  if (unary && steps.includes(node.operator)) return [node.operand];
+  if (ts.isDeleteExpression(node)) return [node.expression];
+  const loop = ts.isForOfStatement(node) || ts.isForInStatement(node);
+  return loop && !ts.isVariableDeclarationList(node.initializer) ? [node.initializer] : [];
+}
+
+function held(node, out) {
+  if (ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) out.push(node);
+  else if (ts.isElementAccessExpression(node)) held(node.expression, out);
+  else ts.forEachChild(node, (child) => held(child, out));
+  return out;
 }
 
 function privateNames(node) {
@@ -58,10 +72,9 @@ function expected(file) {
   const visit = (node, fields, setters) => {
     if (ts.isClassLike(node)) fields = privateNames(node);
     if (setterNames(node).size > 0) setters = new Map([...setters, ...setterNames(node)]);
-    const target = written(node);
-    if (target && ts.isPropertyAccessExpression(target) && target.expression.kind === ts.SyntaxKind.ThisKeyword) {
+    for (const target of targets(node).flatMap((it) => held(it, []))) {
       const field = target.name.getText();
-      if (fields.has(field)) found.push({ field, line: line(node) });
+      if (fields.has(field)) found.push({ field, line: line(target) });
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && setters.has(node.expression.text)) {
       found.push({ field: setters.get(node.expression.text), line: line(node) });
@@ -72,6 +85,8 @@ function expected(file) {
   return found;
 }
 
+const isOpen = (owner, name) =>
+  owner.fields.some((it) => it.name === name && it.open && it.open !== 'never-written');
 const counted = { listed: 0, open: 0, missed: 0 };
 const reasons = {};
 const read = new Map(state.files.map((file) => [file.file, file.owners]));
@@ -87,7 +102,7 @@ for (const file of names.filter((name) => read.has(name))) {
     const holding = owners.filter((owner) => owner.fields.some((field) => field.name === write.field));
     if (holding.some((owner) => owner.writes.some((it) => it.field === write.field && it.line === write.line))) {
       counted.listed += 1;
-    } else if (holding.some((owner) => owner.fields.some((it) => it.name === write.field && it.open))) {
+    } else if (holding.some((owner) => isOpen(owner, write.field))) {
       counted.open += 1;
     } else {
       counted.missed += 1;
@@ -97,4 +112,6 @@ for (const file of names.filter((name) => read.has(name))) {
 }
 const unread = names.length - read.size;
 console.log(JSON.stringify({ files: names.length, unread, writes: counted, fields: reasons }));
-process.exit(counted.missed ? 1 : 0);
+const failed = counted.missed > 0 || unread > 0 || counted.listed === 0;
+if (failed) console.error('failed: a missed write, an unread file or nothing compared', counted, unread);
+process.exit(failed ? 1 : 0);

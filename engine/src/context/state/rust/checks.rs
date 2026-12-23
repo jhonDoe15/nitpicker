@@ -1,12 +1,6 @@
 use super::Lower;
-use crate::context::state::facts::{Check, Value};
+use crate::context::state::facts::{Check, Value, opposite};
 use tree_sitter::Node;
-
-const OPPOSITES: &[(&str, &str)] = &[("==", "!="), ("<", ">="), (">", "<="), ("<=", ">"), (">=", "<"), ("!=", "==")];
-
-fn check(subject: Value, operator: impl Into<String>, other: Option<Value>) -> Vec<Check> {
-    vec![Check { subject, operator: operator.into(), other }]
-}
 
 impl Lower<'_> {
     fn operand(&self, node: Node) -> Value {
@@ -20,7 +14,7 @@ impl Lower<'_> {
     }
 
     fn whole(&self, node: Node, holds: bool) -> Vec<Check> {
-        check(self.operand(node), if holds { "holds" } else { "fails" }, None)
+        Check::of(self.operand(node), if holds { "holds" } else { "fails" }, None)
     }
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -30,18 +24,16 @@ impl Lower<'_> {
         if (operator == "&&" && holds) || (operator == "||" && !holds) {
             return [self.checks(left, holds), self.checks(right, holds)].concat();
         }
-        let Some((_, opposite)) = OPPOSITES.iter().find(|(known, _)| *known == operator) else {
+        let Some((_, reversed)) = opposite(operator) else {
             return self.whole(node, holds);
         };
-        let operator = if holds { operator } else { *opposite };
-        check(self.operand(left), operator, Some(self.operand(right)))
+        let operator = if holds { operator } else { reversed };
+        Check::of(self.operand(left), operator, Some(self.operand(right)))
     }
 
     pub(super) fn checks(&self, node: Node, holds: bool) -> Vec<Check> {
         match node.kind() {
-            "parenthesized_expression" => {
-                node.named_child(0).map_or_else(Vec::new, |inner| self.checks(inner, holds))
-            }
+            "parenthesized_expression" => node.named_child(0).map_or_else(Vec::new, |inner| self.checks(inner, holds)),
             "unary_expression" if self.text(node).starts_with('!') => {
                 node.named_child(0).map_or_else(Vec::new, |inner| self.checks(inner, !holds))
             }

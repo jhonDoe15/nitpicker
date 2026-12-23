@@ -1,13 +1,7 @@
 use super::Lower;
-use crate::context::state::facts::{Check, Value};
+use crate::context::state::facts::{Check, Value, opposite};
 use crate::engine::source::named_children;
 use tree_sitter::Node;
-
-const OPPOSITES: &[(&str, &str)] = &[("==", "!="), ("<", ">="), (">", "<="), ("<=", ">"), (">=", "<"), ("!=", "==")];
-
-fn check(subject: Value, operator: impl Into<String>, other: Option<Value>) -> Vec<Check> {
-    vec![Check { subject, operator: operator.into(), other }]
-}
 
 impl Lower<'_> {
     fn operand(&self, node: Node) -> Value {
@@ -21,7 +15,7 @@ impl Lower<'_> {
     }
 
     fn whole(&self, node: Node, holds: bool) -> Vec<Check> {
-        check(self.operand(node), if holds { "holds" } else { "fails" }, None)
+        Check::of(self.operand(node), if holds { "holds" } else { "fails" }, None)
     }
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -31,11 +25,11 @@ impl Lower<'_> {
         if (operator == "&&" && holds) || (operator == "||" && !holds) {
             return [self.checks(left, holds), self.checks(right, holds)].concat();
         }
-        let Some((_, opposite)) = OPPOSITES.iter().find(|(known, _)| *known == operator) else {
+        let Some((_, reversed)) = opposite(operator) else {
             return self.whole(node, holds);
         };
-        let operator = if holds { operator } else { *opposite };
-        check(self.operand(left), operator, Some(self.operand(right)))
+        let operator = if holds { operator } else { reversed };
+        Check::of(self.operand(left), operator, Some(self.operand(right)))
     }
 
     pub(super) fn checks(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -51,7 +45,7 @@ impl Lower<'_> {
                 let operator = if holds { "instanceof" } else { "not-instanceof" };
                 let kind = node.child_by_field_name("right").map(|it| Value::Source { text: self.text(it).into() });
                 let left = node.child_by_field_name("left").map_or(Value::Opaque, |it| self.operand(it));
-                check(left, operator, kind)
+                Check::of(left, operator, kind)
             }
             "method_invocation" => {
                 let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
@@ -60,7 +54,7 @@ impl Lower<'_> {
                     (Some(object), [] | [_]) => {
                         let operator = format!("{}call:{name}", if holds { "" } else { "not-" });
                         let other = arguments.first().map(|argument| self.operand(*argument));
-                        check(self.operand(object), operator, other)
+                        Check::of(self.operand(object), operator, other)
                     }
                     _ => self.whole(node, holds),
                 }
@@ -83,7 +77,7 @@ impl Lower<'_> {
                     known => known,
                 };
                 let subject = subject.named_child(0).unwrap_or(subject);
-                check(self.operand(subject), "==", Some(other))
+                Check::of(self.operand(subject), "==", Some(other))
             }
             _ => Vec::new(),
         }

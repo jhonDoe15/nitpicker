@@ -180,6 +180,10 @@ impl Lower<'_> {
                 self.repeated(node, out);
             }
             "SwitchStatement" => self.switch(node, out),
+            "LabeledStatement" => {
+                let inner = self.block(node.node("body"));
+                out.push(Step::Choice(vec![inner]));
+            }
             "TryStatement" => self.attempt(node, out),
             "ReturnStatement" | "ThrowStatement" => {
                 node.node("argument").into_iter().for_each(|it| self.expression(it, out));

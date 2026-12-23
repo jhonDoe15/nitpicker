@@ -1,6 +1,7 @@
+use super::expressions::MUTATING;
 use super::{Lower, base, children};
 use crate::context::state::facts::{How, Origin, Value};
-use crate::engine::source::{SourceFile, walk};
+use crate::engine::source::{SourceFile, parent, walk};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -126,4 +127,55 @@ impl Lower<'_> {
             _ => Value::Opaque,
         }
     }
+}
+
+fn written(file: &SourceFile, node: Node) -> bool {
+    let Some(holder) = parent(node) else { return false };
+    let is = |field: &str| holder.child_by_field_name(field) == Some(node);
+    let text = |node: Node| &file.text[node.byte_range()];
+    match holder.kind() {
+        "assignment_expression" | "compound_assignment_expr" => is("left"),
+        "reference_expression" => children(holder).iter().any(|it| it.kind() == "mutable_specifier"),
+        "field_expression" if is("value") => {
+            let called = parent(holder).is_some_and(|call| call.kind() == "call_expression");
+            let name = holder.child_by_field_name("field").map_or("", text);
+            (called && MUTATING.contains(&name)) || written(file, holder)
+        }
+        "index_expression" | "parenthesized_expression" | "unary_expression" | "tuple_expression" => {
+            written(file, holder)
+        }
+        "match_expression" | "let_declaration" | "let_condition" => text(holder).contains("ref mut "),
+        _ => false,
+    }
+}
+
+fn destructured(file: &SourceFile, pattern: Node, owner: &str) -> Vec<String> {
+    let text = |node: Node| &file.text[node.byte_range()];
+    let named = pattern.child_by_field_name("type").map(|it| base(text(it)));
+    let mutable = crate::engine::source::ancestor(pattern, &["function_item"])
+        .is_some_and(|function| text(function).contains("&mut "));
+    if !mutable || !named.is_some_and(|name| name == owner || name == "Self") {
+        return Vec::new();
+    }
+    children(pattern)
+        .into_iter()
+        .filter(|item| item.kind() == "field_pattern")
+        .filter_map(|item| item.child_by_field_name("name").or_else(|| item.named_child(0)))
+        .map(|name| text(name).to_string())
+        .collect()
+}
+
+pub(super) fn unaccounted(lower: &Lower) -> Vec<String> {
+    let mut found = Vec::new();
+    walk(lower.file.tree.root_node(), |node| {
+        if node.kind() == "struct_pattern" {
+            found.extend(destructured(lower.file, node, &lower.owner));
+        }
+        let Some((field, _)) = lower.field_of(node) else { return };
+        let listed = lower.accounted.contains(&node.id()) || super::owners::tested(lower.file, node);
+        if !listed && written(lower.file, node) {
+            found.push(field);
+        }
+    });
+    found
 }

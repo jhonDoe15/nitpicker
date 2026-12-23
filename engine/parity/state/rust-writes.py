@@ -1,3 +1,9 @@
+"""Compares the listed Rust writes with the field assignments and struct literals of the compiler's MIR.
+
+usage: rust-writes.py <engine> <project> <source folder> <mir file>, the MIR built with
+RUSTC_BOOTSTRAP=1 RUSTFLAGS="--emit=mir -Zmir-include-spans=yes" cargo build
+"""
+
 import json
 import pathlib
 import re
@@ -63,11 +69,11 @@ for file, name, field, first, last in sorted(expected):
     owner = files[file][name]
     opened = next(known["open"] for known in owner["fields"] if known["name"] == field)
     source = lines[file][first - 1]
-    if opened:
+    if opened not in (None, "never-written"):
         counted["open"] += 1
     elif any(write["field"] == field and first <= write["line"] <= last for write in owner["writes"]):
         counted["listed"] += 1
-    elif "derive" in source or re.search(r"\w+!\s*[({\[]", source):
+    elif source.strip().startswith("#[derive"):
         counted["derived"] += 1
     else:
         counted["missed"] += 1
@@ -79,4 +85,7 @@ for owners in files.values():
         for field in owner["fields"]:
             reasons[field["open"] or "closed"] = reasons.get(field["open"] or "closed", 0) + 1
 print(json.dumps({"files": len(names), "writes": counted, "fields": reasons}, sort_keys=True))
-sys.exit(1 if counted["missed"] else 0)
+unread = state.get("handBacks", [])
+if unread or not counted["listed"]:
+    print("nothing was proved: unread files or no write compared", unread[:3], file=sys.stderr)
+sys.exit(1 if counted["missed"] or unread or not counted["listed"] else 0)

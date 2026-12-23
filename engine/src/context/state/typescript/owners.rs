@@ -1,6 +1,6 @@
 use super::{Lower, ordered};
-use crate::context::state::facts::{Field, Open, OwnerKind, Value};
 use crate::context::state::facts::{Body, Declared, Step};
+use crate::context::state::facts::{Field, Open, OwnerKind, Value};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -102,12 +102,14 @@ pub fn class(mut lower: Lower, class: Node) -> Declared {
         }
     }
     bodies.append(&mut lower.deferred);
+    let unlisted = lower.unaccounted(class);
     let fields = properties
         .iter()
         .zip(starts)
         .map(|(property, start)| {
             let silent = !lower.written.contains(&property.name);
-            let found = open(class, property, lower.reflective).or(silent.then_some(Open::NeverWritten));
+            let unknown = unlisted.contains(&property.name).then_some(Open::Unrecognised);
+            let found = open(class, property, lower.reflective).or(unknown).or(silent.then_some(Open::NeverWritten));
             Field {
                 name: property.name.clone(),
                 line: lower.line(property.node),
@@ -184,16 +186,11 @@ pub fn component(mut lower: Lower, function: Node) -> Option<Declared> {
     lower.owner = name.clone();
     lower.component = true;
     lower.fields = states.iter().map(|state| state.value.clone()).collect();
-    lower.setters = states
-        .iter()
-        .filter_map(|state| Some((state.setter.clone()?, state.value.clone())))
-        .collect();
+    lower.setters = states.iter().filter_map(|state| Some((state.setter.clone()?, state.value.clone()))).collect();
     inner_functions(function, &mut lower.functions);
     let line = lower.line(function);
-    let starts: Vec<Value> = states
-        .iter()
-        .map(|state| state.initial.map_or(Value::Null, |initial| lower.value(initial)))
-        .collect();
+    let starts: Vec<Value> =
+        states.iter().map(|state| state.initial.map_or(Value::Null, |initial| lower.value(initial))).collect();
     let mut initial = Body { name: "<fields>".to_string(), line, construction: true, ..Body::default() };
     for (state, start) in states.iter().zip(&starts) {
         let (field, line, value) = (state.value.clone(), lower.line(state.node), start.clone());
@@ -202,6 +199,7 @@ pub fn component(mut lower: Lower, function: Node) -> Option<Declared> {
     let render = lower.body("<render>".to_string(), false, function);
     let mut bodies = vec![initial, render];
     bodies.append(&mut lower.deferred);
+    let unlisted = lower.unaccounted(function);
     let fields = states
         .iter()
         .zip(starts)
@@ -210,7 +208,8 @@ pub fn component(mut lower: Lower, function: Node) -> Option<Declared> {
             line: lower.line(state.node),
             declared: String::new(),
             initial: Some(start),
-            open: lower.passed.contains(&state.value).then_some(Open::PassedOn),
+            open: (lower.passed.contains(&state.value).then_some(Open::PassedOn))
+                .or(unlisted.contains(&state.value).then_some(Open::Unrecognised)),
             shared: lower.shared.contains(&state.value),
         })
         .collect();

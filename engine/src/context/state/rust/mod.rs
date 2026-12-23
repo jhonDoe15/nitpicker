@@ -6,7 +6,7 @@ mod values;
 
 use super::facts::Open;
 use super::facts::{Body, Declared};
-use crate::engine::source::{SourceFile, named_children, walk};
+use crate::engine::source::{ParentTable, SourceFile, named_children, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -25,6 +25,7 @@ struct Lower<'f> {
     opened: HashMap<String, Open>,
     shared: HashSet<String>,
     written: HashSet<String>,
+    accounted: HashSet<usize>,
 }
 
 impl<'f> Lower<'f> {
@@ -59,17 +60,17 @@ fn base(written: &str) -> &str {
 }
 
 pub fn of(file: &SourceFile) -> Vec<Declared> {
+    let _parents = ParentTable::of(file.tree.root_node());
     let mut structs = Vec::new();
     walk(file.tree.root_node(), |node| {
         if node.kind() == "struct_item" && !owners::tested(file, node) {
             structs.push(node);
         }
     });
-    let types: Types = structs
-        .iter()
-        .map(|item| (owners::name(file, *item), owners::declared_types(file, *item)))
-        .collect();
-    structs.into_iter().filter_map(|item| owners::declared(file, item, &types)).collect()
+    let types: Types =
+        structs.iter().map(|item| (owners::name(file, *item), owners::declared_types(file, *item))).collect();
+    let around = owners::Around::of(file);
+    structs.into_iter().filter_map(|item| owners::declared(file, item, &types, &around)).collect()
 }
 
 fn children(node: Node) -> Vec<Node> {

@@ -1,22 +1,68 @@
+mod writes;
+
 use super::Lower;
-use super::values::capital;
-use crate::context::state::facts::{Open, Value};
 use crate::context::state::facts::{Body, Step};
 use crate::engine::source::{named_children, parent};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-const MUTATING: &[&str] = &[
-    "add", "addAll", "addFirst", "addLast", "put", "putAll", "putIfAbsent", "remove", "removeAll", "removeIf",
-    "retainAll", "clear", "offer", "push", "poll", "pop", "set", "merge", "compute", "computeIfAbsent",
-    "computeIfPresent", "replace", "replaceAll", "sort", "increment", "decrement", "incrementAndGet",
-    "getAndIncrement", "decrementAndGet", "addAndGet", "getAndSet", "compareAndSet",
+pub(super) const MUTATING: &[&str] = &[
+    "add",
+    "addAll",
+    "addFirst",
+    "addLast",
+    "put",
+    "putAll",
+    "putIfAbsent",
+    "remove",
+    "removeAll",
+    "removeIf",
+    "retainAll",
+    "clear",
+    "offer",
+    "push",
+    "poll",
+    "pop",
+    "set",
+    "merge",
+    "compute",
+    "computeIfAbsent",
+    "computeIfPresent",
+    "replace",
+    "replaceAll",
+    "sort",
+    "increment",
+    "decrement",
+    "incrementAndGet",
+    "getAndIncrement",
+    "decrementAndGet",
+    "addAndGet",
+    "getAndSet",
+    "compareAndSet",
 ];
 const HARMLESS: &[&str] = &["size", "isEmpty", "equals", "length", "of", "emptyList", "emptyMap", "emptySet"];
 const READING: &[&str] = &[
-    "size", "isEmpty", "length", "get", "contains", "containsKey", "containsValue", "equals", "hashCode", "toString",
-    "stream", "getOrDefault", "indexOf", "charAt", "startsWith", "endsWith",
+    "size",
+    "isEmpty",
+    "length",
+    "get",
+    "contains",
+    "containsKey",
+    "containsValue",
+    "equals",
+    "hashCode",
+    "toString",
+    "stream",
+    "getOrDefault",
+    "indexOf",
+    "charAt",
+    "startsWith",
+    "endsWith",
 ];
+
+fn short_circuit(operator: Option<&str>) -> bool {
+    matches!(operator, Some("&&" | "||"))
+}
 
 fn simple(kind: &str) -> &str {
     let plain = kind.split('<').next().unwrap_or(kind);
@@ -24,23 +70,6 @@ fn simple(kind: &str) -> &str {
 }
 
 impl Lower<'_> {
-    fn type_of(&self, object: Node) -> Option<String> {
-        match object.kind() {
-            "identifier" => self.local(self.text(object)).cloned().flatten(),
-            "cast_expression" => object.child_by_field_name("type").map(|it| self.text(it).to_string()),
-            "parenthesized_expression" => object.named_child(0).and_then(|inner| self.type_of(inner)),
-            _ => None,
-        }
-    }
-
-    fn mutate(&mut self, node: Node, object: Option<Node>, name: &str, out: &mut Vec<Step>) {
-        let Some((field, object)) = object.and_then(|object| self.field_of(object)) else { return };
-        let Some(other_instance) = self.receiver(&field, object) else { return };
-        let value = Value::Changed { by: name.to_string() };
-        self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
-    }
-
     fn escapes(&self, node: Node) -> bool {
         let Some(holder) = parent(node) else { return false };
         match holder.kind() {
@@ -64,43 +93,6 @@ impl Lower<'_> {
             self.shared.insert(field.clone());
         }
         out.push(Step::Read(field));
-    }
-
-    fn receiver(&mut self, field: &str, object: Option<Node>) -> Option<bool> {
-        if self.own_object(object) {
-            return Some(false);
-        }
-        let object = object?;
-        let text = self.text(object);
-        let type_name = object.kind() == "identifier" && capital(text) && self.local(text).is_none();
-        if object.kind() == "this" || type_name {
-            return None;
-        }
-        match self.type_of(object).as_deref().map(simple) {
-            Some(kind) if kind == self.owner => Some(true),
-            Some("var") | None => {
-                self.opened.insert(field.to_string(), Open::UnknownReceiver);
-                None
-            }
-            Some(_) => None,
-        }
-    }
-
-    fn assign(&mut self, node: Node, target: Node, value: Option<Node>, out: &mut Vec<Step>) {
-        let Some((field, object)) = self.field_of(target) else {
-            self.expression(target, out);
-            value.into_iter().for_each(|value| self.expression(value, out));
-            return;
-        };
-        let plain = value.is_some() && node.child_by_field_name("operator").is_none_or(|it| self.text(it) == "=");
-        if !plain {
-            out.push(Step::Read(field.clone()));
-        }
-        value.into_iter().for_each(|value| self.expression(value, out));
-        let Some(other_instance) = self.receiver(&field, object) else { return };
-        let value = value.filter(|_| plain).map_or(Value::Opaque, |value| self.value(value));
-        self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
     }
 
     pub(super) fn later(&mut self, node: Node, parameters: Vec<String>, body: impl FnOnce(&mut Self, &mut Vec<Step>)) {
@@ -210,6 +202,16 @@ impl Lower<'_> {
                 }
             }
             "switch_expression" => self.switch(node, out),
+            "block" => self.statement(node, out),
+            "binary_expression" if short_circuit(node.child_by_field_name("operator").map(|it| self.text(it))) => {
+                let parts = ["left", "right"].map(|it| node.child_by_field_name(it));
+                if let [Some(left), Some(right)] = parts {
+                    self.expression(left, out);
+                    let mut skipped = Vec::new();
+                    self.expression(right, &mut skipped);
+                    out.push(Step::Branch(skipped, Vec::new()));
+                }
+            }
             _ => named_children(node).into_iter().for_each(|child| self.expression(child, out)),
         }
     }
