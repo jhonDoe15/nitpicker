@@ -57,7 +57,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   on both builds), since pattern matching and `Stream.toList()` need 16. Maven modules also get
   `pmd-tests.xml` (`TestClassWithoutTestCases` on test sources) and the Checkstyle name formats
   below, as Gradle projects do.
-- **Narrowed rules.** `OptionalAsFieldOrParameter` skips parameters bound by Spring web
+- **Narrowed rules.** `ConstantsInInterface` skips an interface's annotated `@Container` and
+  `@ServiceConnection` fields, which are shared test containers and not a constant interface.
+  `JUnit5TestShouldBePackagePrivate` skips `@Override` methods, which cannot narrow their access.
+  `OptimizableToArrayCall` skips test methods with `toArray` in their name, which test the
+  contract of that call itself. `OptionalAsFieldOrParameter` skips parameters bound by Spring web
   annotations (`@RequestParam`, `@RequestHeader`, `@PathVariable`, `@CookieValue`,
   `@RequestAttribute`, `@SessionAttribute`, `@MatrixVariable`, `@RequestPart`), where an optional
   request value is the framework's form, overriding methods, whose signature is fixed, and
@@ -319,6 +323,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   focus rule), `AssertionInControlFlow` (an
   assertion or `verify` inside an `if`, `switch`, loop, `?:` or iterating callback (`forEach`, `map`,
   `filter`, `peek`, `anyMatch` and the like) of a test method: an empty collection runs no assertion.
+  A loop over an enum's `values()` (also through `Arrays.stream` or `Stream.of`) always runs.
   Allowed: assert the whole collection at once, `assertAll(() -> ..., () -> ...)`, a
   `@ParameterizedTest` for a table of cases, and a loop that only builds data before an unconditional
   assertion; an `if` that only calls `fail` is fine). A branch, loop or callback in a helper method of the
@@ -339,7 +344,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   and WebTestClient `verifyComplete`, `verifyError`, `verifyTimeout`, `expectStatus`, `expectBody`,
   `expectHeader`, `expectNext*`, `expectComplete`, `expectError*`; a call of a project helper such as
   `shouldRetry(x)` or `verifySignature(x)` is not read as an assertion,
-  `TryCatchInTest` (use `assertThrows`; a `try` inside a lambda or an anonymous class is fine),
+  `TryCatchInTest` (use `assertThrows`; a `try` inside a lambda or an anonymous class is fine, and
+  so is one whose every `catch` only rethrows, unless it throws a test-skipping exception such as `TestAbortedException`),
   `TautologicalAssertion` (`assertThat(true)`, `assertTrue(true)`,
   `assertEquals(1, 1)`; `assertEquals(a, a)` is a reflexivity test and is fine),
   `AlwaysFailingAssertion` (`assertTrue(false)`, `assertFalse(true)`: use `fail`), `MockedValueType` (a `String`, number,

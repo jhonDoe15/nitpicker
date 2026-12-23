@@ -3,6 +3,7 @@ use super::bindings::{import_of, is_from_package};
 use super::fields::libraries::library_call;
 use super::fields::schema_problems;
 use super::fields::shapes::{initializer, is_property_assignment, object_entries};
+use super::text_sources;
 use super::tree::{is_pa, key_name, lookup, member_text, string_like, Tree, T};
 use super::Located;
 use crate::typescript::rules::support::view::Node;
@@ -69,17 +70,22 @@ struct Binding<'v> {
     source: Option<String>,
 }
 
-fn parsed<'v>(tree: &Tree<'v>, call: Node<'v>) -> Option<Binding<'v>> {
+pub fn parse_operands<'v>(tree: &Tree<'v>, call: Node<'v>) -> Option<(Option<T<'v>>, Option<T<'v>>)> {
     if !callee_name(tree, call).is_some_and(|name| PARSE_METHODS.contains(&name.as_str())) {
         return None;
     }
     let arguments = tree.fields(call, "arguments");
     let argument = |index: usize| arguments.get(index).copied().flatten();
     if library_call(tree, T { node: call, level: 0 }).is_some() {
-        return Some(Binding { schema: argument(0), source: transport_source(tree, argument(1)) });
+        return Some((argument(0), argument(1)));
     }
     let callee = tree.field(call, "callee")?.bare().filter(|callee| is_pa(*callee))?;
-    Some(Binding { schema: tree.field(callee, "object"), source: transport_source(tree, argument(0)) })
+    Some((tree.field(callee, "object"), argument(0)))
+}
+
+fn parsed<'v>(tree: &Tree<'v>, call: Node<'v>) -> Option<Binding<'v>> {
+    let (schema, input) = parse_operands(tree, call)?;
+    Some(Binding { schema, source: transport_source(tree, input) })
 }
 
 fn hono_validator<'v>(tree: &Tree<'v>, call: Node<'v>) -> Option<Binding<'v>> {
@@ -98,7 +104,9 @@ fn located<'v>(tree: &Tree<'v>, binding: Option<Binding<'v>>) -> Vec<Located<'v>
 
 pub fn call_problems<'v>(tree: &Tree<'v>, call: Node<'v>) -> Vec<Located<'v>> {
     let binding = parsed(tree, call).or_else(|| hono_validator(tree, call));
-    located(tree, binding)
+    let mut found = located(tree, binding);
+    found.extend(text_sources::cast_problems(tree, call));
+    found
 }
 
 pub fn route_schema_problems<'v>(tree: &Tree<'v>, property: Node<'v>) -> Vec<Located<'v>> {

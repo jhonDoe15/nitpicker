@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import {
   fieldOf,
+  listOf,
   optionalText,
   parseJson,
   textOf,
@@ -14,6 +15,7 @@ import {
 } from '../typed/java-values.mts';
 import { baselinePathsOf as untypedBaselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { jvmStatedValueFindings } from './source/jvm-stated-values.mts';
 import {
   pathInside as untypedPathInside,
   projectSourceFiles as untypedProjectSourceFiles,
@@ -252,18 +254,21 @@ export function readReusePart(
   });
   const exceptions = policy.exceptions ?? [];
   return {
-    findings: findingsOf(
-      callUntyped(sharedFactFindings, facts, {
-        language: kotlin ? 'kotlin' : 'java',
-        analyzerName: REUSE_TOOL,
-        rules: REUSE_RULES,
-        policy: { exceptions },
-        baseline: baselineOf(projectRoot, policy),
-        collisionFixFor: (importer: string) =>
-          importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
-        decisionWorkers,
-      }),
-    ),
+    findings: [
+      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, listOf(exceptions)),
+      ...findingsOf(
+        callUntyped(sharedFactFindings, facts, {
+          language: kotlin ? 'kotlin' : 'java',
+          analyzerName: REUSE_TOOL,
+          rules: REUSE_RULES,
+          policy: { exceptions },
+          baseline: baselineOf(projectRoot, policy),
+          collisionFixFor: (importer: string) =>
+            importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
+          decisionWorkers,
+        }),
+      ),
+    ],
     entryFindings: kotlin ? kotlinEntryPointFindings(facts, exceptions) : [],
     usage: { modules: facts.modules, packages: facts.packages, imports: facts.imports },
   };

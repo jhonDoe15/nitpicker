@@ -221,7 +221,7 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       CONSOLE,
-      ...DESIGN_RULES,
+      ...DESIGN_RULES.filter((rule) => rule !== 'refused-member'),
     ];
     expect(registeredFactRules('python')).toEqual(python);
     expect(registeredFactRules('go')).toEqual([
@@ -239,12 +239,13 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       'test-console-output',
-      ...DESIGN_RULES,
+      ...DESIGN_RULES.filter((rule) => rule !== 'refused-member'),
     ]);
     withLanguageRegistered('public-alternative-bypass', 'go', () => {
       expect(sharedFactExceptionRules()).toEqual([
         ...python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
-        ...MODEL_DESIGN_RULES,
+        ...MODEL_DESIGN_RULES.filter((rule) => rule !== 'unused-result'),
+        'refused-member',
       ]);
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);
       expect(registeredFactRules('python')).toEqual(python);

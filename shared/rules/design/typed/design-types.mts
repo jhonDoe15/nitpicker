@@ -76,6 +76,7 @@ export type DesignCallable = {
   readonly owner?: string | undefined;
   readonly entry?: true | false;
   readonly published?: true | false;
+  readonly refuses?: true | false;
   readonly params?: readonly DesignParam[];
   readonly returns?: string | undefined;
   readonly forward?: DesignForward | undefined;

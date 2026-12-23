@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { checked, ok } from '../../../core/doctor/doctor-checks.mts';
+import { checked, ok, reportedVersion, versionFound } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
 import { fieldOf, optionalText } from '../../../shared/values/readers.mts';
 import { detectEnvironment, openEnvironment } from '../adapters/execution/python-environment.mts';
@@ -19,17 +19,32 @@ function starts(launcher: Launcher, tool: string, { projectRoot, environment }: 
   return error === undefined && status === 0;
 }
 
+function launcherOf({ projectRoot, config }: DoctorProject) {
+  const setting = optionalText(fieldOf(config.python, 'environment'));
+  const environment = detectEnvironment(projectRoot, setting);
+  return { kind: environment.kind, launcher: openEnvironment(environment, projectRoot) };
+}
+
+function interpreterCheck(project: DoctorProject): DoctorCheck {
+  return checked('Python', '"python.environment" in the config', () => {
+    const { command, args, env } = launcherOf(project).launcher.launch('python', ['--version']);
+    const version = reportedVersion(command, {
+      args,
+      pattern: /Python (\d+(?:\.\d+)+)/u,
+      cwd: project.projectRoot,
+      environment: { ...project.environment, ...env },
+    });
+    return versionFound('python', { version, at: command });
+  });
+}
+
 export function pythonDoctor(project: DoctorProject): readonly DoctorCheck[] {
-  const { projectRoot, config } = project;
-  return [
-    checked('Python environment', '"python.environment" in the config', () => {
-      const setting = optionalText(fieldOf(config.python, 'environment'));
-      const environment = detectEnvironment(projectRoot, setting);
-      const launcher = openEnvironment(environment, projectRoot);
-      const missing = NEEDED_TOOLS.filter((tool) => !starts(launcher, tool, project));
-      return missing.length === 0
-        ? ok(environment.kind)
-        : { status: 'problem', found: `${environment.kind}: ${missing.join(', ')} cannot start` };
-    }),
-  ];
+  const environment = checked('Python environment', '"python.environment" in the config', () => {
+    const { kind, launcher } = launcherOf(project);
+    const missing = NEEDED_TOOLS.filter((tool) => !starts(launcher, tool, project));
+    return missing.length === 0
+      ? ok(kind)
+      : { status: 'problem', found: `${kind}: ${missing.join(', ')} cannot start` };
+  });
+  return environment.status === 'ok' ? [environment, interpreterCheck(project)] : [environment];
 }

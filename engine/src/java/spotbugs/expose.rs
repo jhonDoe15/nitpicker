@@ -1,8 +1,10 @@
 //! EI_EXPOSE_REP, EI_EXPOSE_REP2, EI_EXPOSE_STATIC_REP2 and MS_EXPOSE_REP: a public method of a public class hands
 //! out a mutable object it keeps in a field, or keeps a mutable object a caller handed in.
 use super::flow::{FieldRef, Item, Trace, trace};
+use super::exposure::{coordination, defer};
 use super::mutable::mutable;
 use super::{Context, names};
+use crate::engine::finding::Finding;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
@@ -67,6 +69,9 @@ impl Site<'_, '_, '_> {
     fn stored(&self, at: Node, line: usize, field: &FieldRef, variable: &str) {
         let index = self.context.resolver.index;
         if field.is_public() || !mutable(index, &field.kind) || field.is_static() != self.is_static {
+            return;
+        }
+        if super::hardened() && coordination(index, &field.kind) {
             return;
         }
         if self.is_static {
@@ -212,7 +217,10 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
         Some(FieldRef { declaring: declaring.name.clone(), name: name.to_string(), via: own.to_string(), kind: field.kind.clone(), flags: field.flags })
     };
     let name_line = class.child_by_field_name("name").map_or(context.line(class), |name| context.line(name));
-    for component in &components {
+    let compact = listed.iter().find(|member| member.kind() == "compact_constructor_declaration").copied();
+    let kept = compact.and_then(|member| trace(context, &components, member.child_by_field_name("body")?).end);
+    let open = has_modifier(class, "public") || parent(class).is_some_and(|holder| holder.kind() == "interface_body");
+    for (place, component) in components.iter().enumerate() {
         let Some(field) = field_of(*component) else { continue };
         let explicit = listed.iter().any(|member| {
             member.kind() == "method_declaration"
@@ -220,11 +228,26 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
                 && parameters(*member).is_empty()
         });
         let site = Site { context, class: own, nest: nest.to_vec(), method: class, label: format!("{}.{}()", names::binary(context, own), field.name), is_static: false, held: HashSet::new() };
+        let implicit = !canonical && !lombok_canonical && open && component.kind() != "spread_parameter";
+        let compact_keeps = kept.as_ref().is_some_and(|end| matches!(end.get(&field.name), Some(Item::Param(..))));
+        let shared = coordination(index, &field.kind);
+        if super::hardened() && (implicit || compact_keeps) && mutable(index, &field.kind) {
+            if shared {
+                continue;
+            }
+            let (at, line) = compact.map_or((class, name_line), |member| (member, context.line(member)));
+            let label = names::method(context, own, class, None);
+            let message = format!("{label} {STORING} {}", names::field(context, own, own, &field.name));
+            // With the constructor's pattern off or suppressed, the accessor is reported as usual.
+            if let Some(found) = context.finding("EI_EXPOSE_REP2", at, line, message) {
+                defer(context, (own.to_string(), place), Finding { symbol: Some(format!("{label}#{}", field.name)), ..found });
+                continue;
+            }
+        }
         if !explicit {
             site.returned(class, context.line(class), &field);
         }
-        let open = has_modifier(class, "public") || parent(class).is_some_and(|holder| holder.kind() == "interface_body");
-        if !canonical && !lombok_canonical && open && component.kind() != "spread_parameter" {
+        if implicit {
             let site = Site { label: names::method(context, own, class, None), ..site };
             site.stored(class, name_line, &field, &field.name);
         }
@@ -251,7 +274,7 @@ pub fn exposed_representation(context: &Context, class: Node) {
         let label = if outer.is_some() { names::method(context, &own, member, outer) } else { label };
         let site = Site { context, class: &own, nest: nest.clone(), method: member, label, is_static: has_modifier(member, "static"), held: held.clone() };
         site.check(&found);
-        if let (true, Some(end)) = (kind == "compact_constructor_declaration", &found.end) {
+        if let (true, Some(end)) = (kind == "compact_constructor_declaration" && !super::hardened(), &found.end) {
             for component in parameters(class) {
                 let Some(name) = component.child_by_field_name("name").map(|name| context.text(name)) else { continue };
                 let Some((declaring, field)) = context.resolver.index.field(&own, name) else { continue };

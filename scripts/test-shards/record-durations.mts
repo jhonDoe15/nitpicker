@@ -45,7 +45,7 @@ export function mergeDurations(
 }
 
 async function recordDurations(argv: readonly string[]): Promise<void> {
-  const file = durationFile();
+  const file = durationFile(process.env);
   const { parseCLI, startVitest } = await import('vitest/node');
   const { filter, options } = parseCLI(['vitest', 'run', ...argv]);
   const modules: MeasuredModule[] = [];
@@ -67,7 +67,9 @@ async function recordDurations(argv: readonly string[]): Promise<void> {
     reporters: ['default', reporter],
   });
   await vitest.close();
-  if (process.exitCode) return;
+  if (process.exitCode !== undefined && process.exitCode !== 0) {
+    return;
+  }
   const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
   writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
 }

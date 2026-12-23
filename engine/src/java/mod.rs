@@ -12,6 +12,7 @@ pub mod reuse;
 pub mod design_facts;
 pub mod module;
 pub mod structure;
+pub mod calls;
 pub(crate) mod spotbugs;
 pub(crate) mod selection;
 mod facts;

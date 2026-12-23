@@ -64,6 +64,20 @@ pub fn entries() -> &'static [Entry] {
     })
 }
 
+/// What the table says about a call of `method`: `below` tells whether the receiver is of a row's type or a subtype.
+/// A kind when the call is I/O, `"none"` when rows cover the type but none takes the method, and `""` when no row
+/// covers the type, so nothing is known.
+pub fn call_kind(method: &str, below: impl Fn(&str) -> bool) -> &'static str {
+    let mut answer = "";
+    for entry in entries().iter().filter(|entry| below(&entry.owner)) {
+        if entry.matches(method) {
+            return entry.kind;
+        }
+        answer = "none";
+    }
+    answer
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

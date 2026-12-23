@@ -80,7 +80,7 @@ describe('design findings for Java', () => {
       language: 'java',
       analyzerName: 'java',
       policy: designPolicy({ exceptions }, {}),
-      rules: MODELLED_DESIGN_RULES,
+      rules: MODELLED_DESIGN_RULES.filter((rule) => rule !== 'unused-result'),
     });
   });
 

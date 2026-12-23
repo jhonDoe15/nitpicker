@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildWideOf } from '../../../../shared/engine/module/module-settings.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import {
@@ -110,7 +111,7 @@ describe('spotbugsOnEngine', () => {
       path.join(plan.reportDir, 'spotbugs-engine-classpath.txt'),
     ]);
     expect(runSetting(start?.argumentList, 'spotbugs-only')).toBe(ON_ENGINE.join(','));
-    expect(flagValue(start?.argumentList, '--jdk')).toBe(plan.javaHome);
+    expect(buildWideOf(start?.argumentList ?? [])).toStrictEqual([['--jdk', plan.javaHome]]);
     expect(readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
       `${plan.sources[0] ?? ''}\n`,
     );
