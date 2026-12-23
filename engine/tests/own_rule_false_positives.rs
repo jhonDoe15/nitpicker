@@ -431,5 +431,5 @@ fn a_test_catch_that_only_rethrows_is_not_reported() {
 
 #[test]
 fn lists_whose_sizes_were_compared_first_may_be_paired() {
-    assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55]);
+    assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
 }

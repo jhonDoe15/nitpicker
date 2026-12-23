@@ -7421,11 +7421,16 @@ let $filtered := function($name, $scope) {
         and (some $test in $operands($check/*[1], $operands)[self::InfixExpression[@Operator = '!=']] satisfies
           ($sizeOf($test/*[1]) = $a and $sizeOf($test/*[2]) = $b
            or $sizeOf($test/*[1]) = $b and $sizeOf($test/*[2]) = $a))
-        and empty($at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
-          //(AssignmentExpression/*[1][self::VariableAccess][@Name = ($a, $b)]
-             | MethodCall[@MethodName = ('add', 'addAll', 'remove', 'removeAll', 'removeIf', 'retainAll', 'clear')]
-                 [*[1][self::VariableAccess][@Name = ($a, $b)]])
-          [. >> $check]))
+        and (let $body := $at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][last()] return
+          (every $name in ($a, $b) satisfies
+             exists($body//(FormalParameter | LocalVariableDeclaration/VariableDeclarator)/VariableId[@Name = $name]))
+          and (every $use in $body//(VariableAccess | FieldAccess)[@Name = ($a, $b)]
+                 [(. >> $check and empty(ancestor::* intersect $check))
+                  or exists(ancestor::LambdaExpression) or exists(ancestor::AnonymousClassDeclaration)]
+               satisfies (exists($use/parent::ForeachStatement) or exists($use/parent::ReturnStatement)
+                 or exists($use/parent::MethodCall
+                      [@MethodName = ('size', 'get', 'isEmpty', 'contains', 'indexOf', 'stream', 'forEach', 'toArray')]
+                      [*[1] is $use])))))
     }
 return
 //ForStatement[ForInit//VariableId]

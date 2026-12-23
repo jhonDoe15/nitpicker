@@ -5,10 +5,19 @@ import {
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
-import { unwrapped } from '../../typed/syntax-views.mts';
+import { calleeNameOf, isFunction, unwrapped } from '../../typed/syntax-views.mts';
 
 const KEEPING_STEPS = new Set(['map', 'slice', 'toReversed', 'toSorted']);
-const RESIZING_STEPS = new Set(['pop', 'push', 'shift', 'splice', 'unshift']);
+const READING_STEPS = new Set(
+  'at concat entries every filter find findIndex flatMap forEach includes indexOf join keys map reduce slice some toReversed toSorted values'.split(
+    ' ',
+  ),
+);
+const WRAPPERS = new Set<string>([
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+]);
 const LEAVING = new Set<string>([
   AST_NODE_TYPES.BreakStatement,
   AST_NODE_TYPES.ContinueStatement,
@@ -122,7 +131,10 @@ function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
     return [];
   }
   const siblings: readonly TSESTree.Node[] =
-    parent.type === AST_NODE_TYPES.BlockStatement || parent.type === AST_NODE_TYPES.Program
+    parent.type === AST_NODE_TYPES.BlockStatement ||
+    parent.type === AST_NODE_TYPES.Program ||
+    parent.type === AST_NODE_TYPES.StaticBlock ||
+    parent.type === AST_NODE_TYPES.TSModuleBlock
       ? parent.body
       : parent.type === AST_NODE_TYPES.SwitchCase
         ? parent.consequent
@@ -130,28 +142,67 @@ function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
   return [...siblings.slice(0, Math.max(siblings.indexOf(node), 0)), ...statementsBefore(parent)];
 }
 
-function resizes(identifier: TSESTree.Node): boolean {
-  const member = identifier.parent;
-  if (member?.type !== AST_NODE_TYPES.MemberExpression || member.object !== identifier) {
-    return false;
-  }
-  const name = memberName(member) ?? '';
+function written(member: TSESTree.MemberExpression): boolean {
   const user = member.parent;
   return (
-    (RESIZING_STEPS.has(name) && user.type === AST_NODE_TYPES.CallExpression) ||
-    (name === 'length' && user.type === AST_NODE_TYPES.AssignmentExpression && user.left === member)
+    (user.type === AST_NODE_TYPES.AssignmentExpression && user.left === member) ||
+    user.type === AST_NODE_TYPES.UpdateExpression ||
+    (user.type === AST_NODE_TYPES.UnaryExpression && user.operator === 'delete')
   );
 }
 
-function changedWithin(lists: Lists, from: number, to: number): boolean {
+function readsMember(member: TSESTree.MemberExpression): boolean {
+  if (written(member)) {
+    return false;
+  }
+  const byKey =
+    member.property.type === AST_NODE_TYPES.Literal && typeof member.property.value === 'string';
+  if (member.computed && !byKey) {
+    return true;
+  }
+  const name = memberName(member) ?? '';
+  const called =
+    member.parent.type === AST_NODE_TYPES.CallExpression && member.parent.callee === member;
+  return called ? READING_STEPS.has(name) : name === 'length';
+}
+
+function onlyReads(node: TSESTree.Node): boolean {
+  const user = node.parent;
+  switch (user?.type) {
+    case AST_NODE_TYPES.MemberExpression:
+      return user.object === node && readsMember(user);
+    case AST_NODE_TYPES.CallExpression:
+      return calleeNameOf(user.callee) === 'zip';
+    case AST_NODE_TYPES.ForOfStatement:
+      return user.right === node;
+    case AST_NODE_TYPES.ReturnStatement:
+    case AST_NODE_TYPES.SpreadElement:
+      return true;
+    default:
+      return user !== undefined && WRAPPERS.has(user.type) && onlyReads(user);
+  }
+}
+
+function functionAround(node: TSESTree.Node): TSESTree.Node | undefined {
+  const { parent } = node;
+  if (!parent) {
+    return undefined;
+  }
+  return isFunction(parent) ? parent : functionAround(parent);
+}
+
+function mayChange(lists: Lists, check: TSESTree.Node): boolean {
+  const home = functionAround(check);
   return lists
     .flatMap((list) => list.references)
-    .some(
-      (reference) =>
-        reference.identifier.range[0] >= from &&
-        reference.identifier.range[0] < to &&
-        (reference.isWrite() || resizes(reference.identifier)),
-    );
+    .some((reference) => {
+      const { identifier } = reference;
+      const later = identifier.range[0] >= check.range[1];
+      const elsewhere = functionAround(identifier as TSESTree.Node) !== home;
+      return (
+        (later || elsewhere) && (reference.isWrite() || !onlyReads(identifier as TSESTree.Node))
+      );
+    });
 }
 
 function lengthsChecked(
@@ -172,7 +223,7 @@ function lengthsChecked(
       statement.type === AST_NODE_TYPES.IfStatement &&
       leaves(statement.consequent) &&
       lengthsDiffer(sourceCode, statement.test, [left, right]) &&
-      !changedWithin([left, right], statement.range[1], at.range[1]),
+      !mayChange([left, right], statement),
   );
 }
 
@@ -182,11 +233,15 @@ export function filteredOneSide(
   second: TSESTree.Node,
   at: TSESTree.Node,
 ): TSESTree.Node | undefined {
-  if (derivedFrom(sourceCode, first, second) || lengthsChecked(sourceCode, first, second, at)) {
+  if (derivedFrom(sourceCode, first, second)) {
     return undefined;
   }
   const firstFilter = filterOf(sourceCode, first);
   const secondFilter = filterOf(sourceCode, second);
+  const oneUnfiltered = firstFilter === undefined || secondFilter === undefined;
+  if (oneUnfiltered && lengthsChecked(sourceCode, first, second, at)) {
+    return undefined;
+  }
   if (firstFilter === undefined) {
     return secondFilter === undefined ? undefined : second;
   }

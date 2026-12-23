@@ -23,7 +23,7 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
         .find_map(|other| filtered_one_side(scopes, text, receiver, other, call).filter(|_| text_of(text, other) != text_of(text, receiver)))
 }
 
-fn callee_name_of(callee: Node) -> Option<String> {
+pub fn callee_name_of(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
