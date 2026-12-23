@@ -622,7 +622,8 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     has a `default`, `else` or wildcard arm.
   - `reads` (default `[]`): per value of a project `class` or `data` type other than the owner
     itself (a parameter, a local or a field of the owner): `{ type, fields, decided, line }`, with
-    `fields` the members read on it, `decided` (default `[]`) those of `fields` that are part of a
+    `fields` the members read on it, `decided` (default `[]`) those of `fields` that hold state
+    (a field or its getter, not a method that computes an answer) and are part of a
     branch condition (`if`, `while`, a ternary, a `switch`/`when`/`match` subject, a `&&`/`||`
     operand of a condition), and `line` the first read.
 

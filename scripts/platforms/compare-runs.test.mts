@@ -12,6 +12,7 @@ import {
 import {
   type NormalizedRun,
   type PlatformRun,
+  commandLine,
   findingKey,
   normalizedRun,
   toolErrorKey,
@@ -279,5 +280,21 @@ describe('coverage evidence', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('commandLine', () => {
+  it('runs the CLI with the Node.js and the install it was given', () => {
+    expect(commandLine('node', { node: '/n22/node', cli: '/installed/cli.mjs' })).toEqual([
+      '/n22/node',
+      '/installed/cli.mjs',
+    ]);
+    expect(commandLine('deno', { cli: '/installed/cli.mjs' })).toEqual([
+      'deno',
+      'run',
+      '-A',
+      '/installed/cli.mjs',
+    ]);
+    expect(() => commandLine('bun')).toThrow('Unknown runtime bun');
   });
 });

@@ -141,3 +141,13 @@ fn production_type_nested_in_a_fixture_keeps_its_names_reported() {
     assert!(found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck") && f.line == 5), "{found:?}");
     assert!(found.iter().all(|f| f.line != 3), "{found:?}");
 }
+
+#[test]
+fn every_test_source_set_counts() {
+    for folder in ["src/integrationTest/java", "app/src/testFixtures/java", "src/e2eTest/kotlin", "src/it/java"] {
+        assert!(naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
+    }
+    for folder in ["src/commit/java", "src/latest/java", "integrationTest/java"] {
+        assert!(!naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
+    }
+}

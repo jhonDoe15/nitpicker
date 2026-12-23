@@ -358,3 +358,11 @@ fn test_class_without_test_cases_skips_support_classes() {
 fn redundant_field_initializer_skips_builder_defaults() {
     assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
 }
+
+/// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate
+/// identity comparisons (#4279). The same shortcut behind any other condition is still reported.
+#[test]
+fn compare_objects_with_equals_skips_deliberate_identity() {
+    let reported: Vec<String> = (16..=24).map(|line| format!("Item.java:{line}")).collect();
+    assert_eq!(lines("identity", "CompareObjectsWithEquals"), reported);
+}
