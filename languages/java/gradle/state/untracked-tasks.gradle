@@ -1,0 +1,18 @@
+def temporaryCheckout = { File rootDir ->
+    rootDir.toPath().toRealPath().any { it.toString().startsWith('nitpicker-diff-') }
+}
+
+def keepsState = { Task task ->
+    task instanceof org.gradle.api.tasks.compile.AbstractCompile ||
+        task instanceof org.gradle.testing.jacoco.tasks.JacocoReportBase
+}
+
+gradle.allprojects { project ->
+    if (temporaryCheckout(project.rootDir)) {
+        project.tasks.configureEach { task ->
+            if (task instanceof Checkstyle || task.name.startsWith('nitpicker') && !keepsState(task)) {
+                task.doNotTrackState('nitpicker runs in a new temporary checkout, so this state is never read again')
+            }
+        }
+    }
+}
