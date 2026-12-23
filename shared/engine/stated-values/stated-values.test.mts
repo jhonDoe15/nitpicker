@@ -1,0 +1,84 @@
+import { writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SHARED_EXCEPTION_RULES } from '../../policy.mts';
+import { STATED_RULE_IDS, statedRules } from '../../project-rules/families/stated-rules.mts';
+import type { EngineHooks } from '../engine-run.mts';
+import { statedValueFindings } from './stated-values.mts';
+
+const ENVIRONMENT = { NITPICKER_ENGINE_BINARY: process.execPath };
+
+function answering(findings: readonly unknown[]): EngineHooks {
+  return {
+    run: (argumentList) => {
+      const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
+      writeFileSync(out, JSON.stringify({ findings }));
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  };
+}
+
+const ROW = {
+  file: 'src/a.ts',
+  rule: 'repeated-format',
+  line: 3,
+  message: 'The regex `x` is also written in src/b.ts.',
+  data: { subject: '/x/u' },
+};
+
+describe('stated value findings', () => {
+  const request = {
+    projectRoot: '.',
+    files: ['src/a.ts', 'src/b.ts'],
+    environment: ENVIRONMENT,
+    analyzerName: 'structure',
+    exceptions: [],
+  };
+
+  it('reports an engine row as a report-only finding', () => {
+    expect(statedValueFindings(request, answering([ROW]))).toMatchObject([
+      {
+        tool: 'structure',
+        rule: 'repeated-format',
+        path: 'src/a.ts',
+        classification: 'descriptive',
+        location: { line: 3 },
+      },
+    ]);
+  });
+
+  it('leaves out an excepted file', () => {
+    const exceptions = [{ rule: 'repeated-format', paths: ['src/a.ts'], reason: 'kept apart' }];
+    expect(statedValueFindings({ ...request, exceptions }, answering([ROW]))).toEqual([]);
+  });
+
+  it('accepts an exception entry and names the presets that run each rule', () => {
+    expect(SHARED_EXCEPTION_RULES).toEqual(
+      expect.arrayContaining(['repeated-format', 'restated-list']),
+    );
+    const columns = statedRules(STATED_RULE_IDS).map((rule) => rule.enforcedBy);
+    expect(columns).toMatchObject([
+      { typescript: true, kotlin: false, rust: true },
+      { javascript: false, java: true, python: false },
+    ]);
+  });
+
+  it('notes a file the engine could not read and a run that failed', () => {
+    const unread: EngineHooks = {
+      run: (argumentList) => {
+        const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
+        writeFileSync(out, JSON.stringify({ findings: [], handBacks: [{ file: 'src/a.ts' }] }));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    };
+    const failed: EngineHooks = { run: () => ({ status: 1, stdout: '', stderr: '' }) };
+    expect(statedValueFindings(request, unread)).toEqual([]);
+    expect(statedValueFindings(request, failed)).toEqual([]);
+    expect(statedValueFindings({ ...request, environment: { NITPICKER_ENGINE: 'off' } })).toEqual(
+      [],
+    );
+  });
+
+  it('asks nothing without files', () => {
+    expect(statedValueFindings({ ...request, files: [] })).toEqual([]);
+  });
+});

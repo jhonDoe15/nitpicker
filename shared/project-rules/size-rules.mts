@@ -146,7 +146,7 @@ export function sizeRules({ all, withKotlin, withGo }: SizeColumns): RuleEntry[]
     },
     classRule(
       SIZE_RULE_IDS.classMethods,
-      `more than ${String(CLASS_LIMIT_DEFAULTS.classMethods)} methods in a class of the main Java sources, the Python source roots or the TypeScript and JavaScript sources, or on a Go type outside test files; override with \`thresholds.classMethods\``,
+      `more than ${String(CLASS_LIMIT_DEFAULTS.classMethods)} methods in a class (Java: a pure \`@Override\` forwarder is not counted) of the main Java sources, the Python source roots or the TypeScript and JavaScript sources, or on a Go type outside test files; override with \`thresholds.classMethods\``,
       withGo(classes),
     ),
     classRule(

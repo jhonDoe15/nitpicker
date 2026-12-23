@@ -28,7 +28,8 @@ object`. Instance methods are left to the duplicates check, as class methods are
   TypeScript preset. A member is named `Owner.name` (`Money.of`), with its parameter types when it
   is overloaded (`Money.of(long)`), so two classes' copies of a helper stay apart in findings;
   copies are grouped by the plain name. Everything but `private` counts as exported, since
-  package-private Java code is usable from the package. A `main` function, a type that holds
+  package-private Java code is usable from the package. A package-private `static` number of at most 10,000 (either
+  sign) is a tuning value of its own class and is not compared by `duplicate-definition`. A `main` function, a type that holds
   one, and a type that a framework finds by annotation (`@Extension`, `@Mojo`, `@Plugin`,
   `@AutoService`, on the type or on a member or nested type in it) is an entry, which
   `sibling-copy-edit` skips and `test-only-export` counts as used in production.
@@ -52,6 +53,9 @@ object`. Instance methods are left to the duplicates check, as class methods are
   message tells to rename one or to use both by their fully qualified names. Functions are left out
   in both languages: two same-named functions imported into one file are overloads, and extension
   functions of one name on different receivers are idiomatic Kotlin.
+- **`near-duplicate` on `Object` methods.** Two `equals`, `hashCode` or `toString` methods of different classes that
+  differ only in their class names, their own fields and those names inside string literals are not reported: a shared
+  function could not express them.
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
@@ -109,8 +113,13 @@ object`. Instance methods are left to the duplicates check, as class methods are
 - **`duplicate-branch`.** The same trees again: two arms of an `else if` chain, two `switch`
   cases (not one that falls through or that a case falls into; arrow cases never do) or two `when`
   arms whose bodies have the same canonical tree, with the locals declared in the arm renamed,
-  fail. Arms picked by a type test (`instanceof`, `is`, a type pattern) are not compared: the same
-  call can pick a different overload for each type. Error Prone
+  fail. When a Java case matches `default` or `case null`, the finding asks whether the cases should differ.
+  Only ordinary case labels get merge advice. In Java, a matching arm can guard the conditions
+  that follow it. The rule compares across an intervening condition only when that condition and
+  the matching tests read independent inputs and have no apparent side effects. The finding
+  then suggests sharing the code while keeping the conditions in order.
+  Arms picked by a type test (`instanceof`, `is`, a type pattern) are not compared because the
+  same call can pick a different overload for each type. Error Prone
   `DuplicateBranches` keeps the two-arm `if`/`else` and the ternary. Report-only: the statements
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail

@@ -12,9 +12,13 @@ export const DESIGN_RULE_IDS = {
   foreignStateDecision: 'foreign-state-decision',
   shallowModule: 'shallow-module',
   refusedMember: 'refused-member',
+  unusedResult: 'unused-result',
 };
 
-export const MODEL_DESIGN_RULES: string[] = [DESIGN_RULE_IDS.shallowModule];
+export const MODEL_DESIGN_RULES: string[] = [
+  DESIGN_RULE_IDS.shallowModule,
+  DESIGN_RULE_IDS.unusedResult,
+];
 
 export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
   (rule) => !MODEL_DESIGN_RULES.includes(rule),
@@ -27,6 +31,7 @@ const ALL_DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
 const DESIGN_LISTS = ['modules', 'types', 'callables'];
 const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
+  [DESIGN_RULE_IDS.unusedResult]: ['modules', 'unused'],
 };
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
@@ -65,9 +70,12 @@ const TYPESCRIPT_AND_JAVA: LanguageColumns = {
   rust: false,
 };
 
+const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust: false };
+
 const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
+  [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
 };
 
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
@@ -121,6 +129,8 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: a package (in Rust, a module) whose exported interface (4 or more members, a cost of 12 or more counting each parameter) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 hand their parameters on unchanged',
   refusedMember:
     'report-only: a member of a project interface that 2 or more production implementations answer only by throwing that it is not supported',
+  unusedResult:
+    'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

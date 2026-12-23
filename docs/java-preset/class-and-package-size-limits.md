@@ -9,7 +9,7 @@ the allowed form and the `exceptions` entry that lifts it.
 
 | Rule                      | Default limit                                                                            | Threshold          |
 | ------------------------- | ---------------------------------------------------------------------------------------- | ------------------ |
-| `class-methods-limit`     | 20 methods per class; getters and setters count, constructors do not                     | `classMethods`     |
+| `class-methods-limit`     | 20 methods per class; getters and setters count, constructors and forwarders do not      | `classMethods`     |
 | `class-fields-limit`      | 10 instance fields per class; record components count, statics and enum constants do not | `classFields`      |
 | `inheritance-depth-limit` | 3 superclasses; a superclass outside the project counts as one level                     | `inheritanceDepth` |
 | `folder-depth-limit`      | 4 package levels below the root package (test sources too)                               | `folderDepth`      |
@@ -25,12 +25,17 @@ the allowed form and the `exceptions` entry that lifts it.
   as one level and ends the chain, so a hierarchy that continues in another module or a library is
   undercounted. A record over `classFields` gets its own message (components, not fields). A kotlin-preset project gets the class limits for its `.java`
   files; Kotlin classes are not measured.
+- **Forwarders.** An `@Override` method whose whole body calls the method of the same name on another object with the
+  same arguments in the same order does not count toward `class-methods-limit`, so a decorator of a large interface is
+  not split for them. A method that calls another method, reorders arguments or does anything more still counts.
 - **Package depth.** The root package is the longest package prefix all main and test code of the
   base shares, so adding a package outside it (`db/migration`, the default package) moves nothing:
   the head run reads the root from the base snapshot, and a project with no base code uses its
   own. A package with code in it that lies more than four levels below the root fails once per
   kind of file (source, test); a package outside the root counts its own levels. Packages are the
-  folders under the source roots.
+  folders under the source roots. Each build module (the folder that holds `src/<set>/java`) has its
+  own root, taken from that module's files alone, so a repository of several modules is not measured
+  from the prefix they share.
 - **A missing report is an error.** If `classes.json` is absent the run fails with a tool error
   naming the structure step (`StructureMetrics.java`), so a build that skipped it cannot silently
   drop the limits.

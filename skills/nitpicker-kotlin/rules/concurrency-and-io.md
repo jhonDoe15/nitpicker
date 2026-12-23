@@ -72,6 +72,8 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
   (`effects/DeletedItemInMemory`).
 - Auth: a route handler function carries the authorization annotation the project's other handlers carry, on the
   function or the controller (`effects/HandlerWithoutAuth`).
+- An `override` that hands the work to another object keeps the base class's state right: it also calls `super`, or
+  overrides the functions that read that state (`effects/OverrideDropsBaseState`).
 - Build shareable objects once: an `ObjectMapper`, `jacksonObjectMapper()`, `Json { }`, `Gson`, a
   `Regex("...")` or `DateTimeFormatter.ofPattern("...")` goes in a property, a companion or `by lazy`, not inside
   a function that runs per call (`pmd/ReusableObjectPerCall`).

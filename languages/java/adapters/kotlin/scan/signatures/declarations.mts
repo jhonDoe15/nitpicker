@@ -64,6 +64,25 @@ export function isMappedClass(code: string, index: number): boolean {
   return annotationNames(leadingText(code, index)).some((name) => DATA_MAPPED_CLASS.has(name));
 }
 
+const DEFAULTED = /\bBoolean\?\s*=\s*(?:true|false|Boolean\.(?:TRUE|FALSE))\s*(?=$|[,)\n;])/u;
+const DEFAULT_VALUE = /@(?:\w+:)?(?:[\w.]+\.)?DefaultValue\s*\(\s*[^\s)]/u;
+const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]*\bgroups\b)/u;
+const VALIDATION = /^\s*import\s+(?:jakarta|javax)\.validation\./mu;
+
+export function isAlwaysBound(code: string, header: number, member: string): boolean {
+  const owner = annotationNames(leadingText(code, header));
+  if (!owner.includes('ConfigurationProperties')) {
+    return false;
+  }
+  const checked = owner.includes('Validated') && CONSTRAINED.test(member) && VALIDATION.test(code);
+  return checked || DEFAULTED.test(member) || DEFAULT_VALUE.test(member);
+}
+
+export function memberText(code: string, index: number): string {
+  const end = code.indexOf('\n', index);
+  return `${leadingText(code, index)} ${code.slice(index, end < 0 ? code.length : end)}`;
+}
+
 export function enclosingOpens(code: string): Int32Array<ArrayBuffer> {
   const enclosing = new Int32Array(code.length + 1).fill(-1);
   const open: number[] = [];
