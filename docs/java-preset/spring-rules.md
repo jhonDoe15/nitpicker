@@ -579,6 +579,15 @@ a library counts as having none. An entity mapped to a database system schema (`
 application only reads it. The inverse side of a `@OneToOne` (`mappedBy`) stays
 reported by `JpaLazyFetching` even when it already says `fetch = FetchType.LAZY`, since `LAZY` there needs
 bytecode enhancement; the finding names the fixes that work without it.
+A `JpaLazyFetching` finding on a back-reference is dropped when every visible read of the entity
+filters on it: the to-one `E.f` points at `T`, `T` holds the only other association to `E`
+(`@OneToMany(mappedBy = "f")`, not eager), and every derived finder and JPQL query of `E` filters on
+`f` for one value (`=`, not `in`). A `findAll` or `findBy(...)` in a file that names the repository
+or on a field or accessor declared with its type, a repository of `E` used only as a type, a custom
+or specification supertype, a query without a readable filter, a native query naming the table,
+`E.class` outside `find` and `getReference`, a QueryDSL type, a relation mapped on a getter, a renamed
+`@Entity`, inheritance or a Kotlin file naming `E` keeps it. Kotlin findings are not dropped this way.
+This is nitpicker's own rule, so no other tool differs.
 `AbstractClassWithoutAbstractMethod` skips `@MappedSuperclass`
 classes, which are abstract to stop instantiation. The JPA and Spring rules match each `jakarta.*` type and its `javax.*` twin, so Spring Boot 2
 code gets them too. `SpringDataDerivedQuery` leaves redeclared CRUD methods alone (`findById`, `findAll`, `save`,
