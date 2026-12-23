@@ -10,30 +10,47 @@ use filters::filtered_names;
 
 const RULE: &str = "no-undefined-orm-filter";
 const BULK_WRITES: [&str; 2] = ["deleteMany", "updateMany"];
-const TEARDOWNS: [&str; 2] = ["afterAll", "afterEach"];
+const TEARDOWNS: [&str; 3] = ["after", "afterAll", "afterEach"];
+const SETUPS: [&str; 5] = ["before", "beforeAll", "beforeEach", "it", "test"];
 pub(super) const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 fn message(name: &str, method: &str) -> String {
     format!(
         "`{name}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the \
-         client drops the `undefined` filter and `{method}` matches every row. Give it its value where it is declared, \
-         or return early when it is missing."
+         client drops the `undefined` condition and `{method}` matches rows it should leave. Give it its value where it \
+         is declared, or return early when it is missing."
     )
 }
 
-fn is_hook(call: Node) -> bool {
-    let Some(callee) = call.node("callee") else { return false };
-    let named = if callee.is("MemberExpression") { callee.node("property") } else { Some(callee) };
-    named.and_then(|named| named.name()).is_some_and(|name| TEARDOWNS.contains(&name.as_ref()))
+fn called_name(call: Node) -> Option<String> {
+    let mut callee = call.node("callee")?;
+    while callee.is("CallExpression") {
+        callee = callee.node("callee")?;
+    }
+    if callee.is("MemberExpression") {
+        let property = callee.node("property")?.name()?;
+        if TEARDOWNS.contains(&property.as_ref()) || SETUPS.contains(&property.as_ref()) {
+            return Some(property.into_owned());
+        }
+        callee = callee.node("object")?;
+    }
+    callee.name().map(|name| name.into_owned())
+}
+
+fn passed_to(function: Node, names: &[&str]) -> bool {
+    FUNCTIONS.contains(&function.kind())
+        && function.parent().is_some_and(|parent| parent.is("CallExpression") && called_name(parent).is_some_and(|name| names.contains(&name.as_str())))
+}
+
+pub(super) fn in_setup(node: Node) -> bool {
+    node.ancestors().any(|ancestor| passed_to(ancestor, &SETUPS))
 }
 
 fn teardown_of(call: Node<'_>) -> Option<Node<'_>> {
-    call.ancestors().find(|ancestor| {
-        FUNCTIONS.contains(&ancestor.kind()) && ancestor.parent().is_some_and(|parent| parent.is("CallExpression") && is_hook(parent))
-    })
+    call.ancestors().find(|ancestor| passed_to(*ancestor, &TEARDOWNS))
 }
 
-fn bulk_write(node: Node<'_>) -> Option<(String, Node<'_>)> {
+pub(super) fn bulk_write(node: Node<'_>) -> Option<(String, Node<'_>)> {
     let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let method = callee.node("property")?.name()?.into_owned();
     let delegate = callee.node("object")?;

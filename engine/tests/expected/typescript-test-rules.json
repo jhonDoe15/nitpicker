@@ -6952,7 +6952,7 @@
   "nitpicker/no-undefined-orm-filter",
   13,
   44,
-  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   13,
   55
  ],
@@ -6961,7 +6961,7 @@
   "nitpicker/no-undefined-orm-filter",
   14,
   52,
-  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   14,
   63
  ],
@@ -6970,7 +6970,7 @@
   "nitpicker/no-undefined-orm-filter",
   15,
   67,
-  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `updateMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `updateMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   15,
   78
  ],
@@ -6979,7 +6979,7 @@
   "nitpicker/no-undefined-orm-filter",
   16,
   54,
-  "`user` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`user` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   16,
   58
  ],
@@ -6988,7 +6988,7 @@
   "nitpicker/no-undefined-orm-filter",
   17,
   21,
-  "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   17,
   28
  ],
@@ -6997,7 +6997,7 @@
   "nitpicker/no-undefined-orm-filter",
   19,
   67,
-  "`created` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`created` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   19,
   74
  ],
@@ -7006,7 +7006,7 @@
   "nitpicker/no-undefined-orm-filter",
   12,
   66,
-  "`slug` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `deleteMany` matches every row. Give it its value where it is declared, or return early when it is missing.",
+  "`slug` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   12,
   70
  ],
@@ -7018,5 +7018,59 @@
   "Shared mutable state makes tests depend on their order. Keep `seeded` inside the test, or declare it without a value and set it in `beforeEach`.",
   6,
   16
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  10,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `f` inside the test, or declare it without a value and set it in `beforeEach`.",
+  10,
+  13
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  9,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
+  9,
+  38
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  42,
+  63,
+  "`d` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  42,
+  64
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  43,
+  40,
+  "`e` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  43,
+  41
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  46,
+  40,
+  "`row` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  46,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-unpinned-assertion",
+  35,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  35,
+  15
  ]
 ]

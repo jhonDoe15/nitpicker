@@ -1,5 +1,5 @@
 //! The names a `where` filter reads, and whether a name is still unset when the code that assigns it never ran.
-use super::FUNCTIONS;
+use super::in_setup;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_values::is_write;
@@ -25,8 +25,11 @@ fn root(value: Node<'_>) -> Option<Node<'_>> {
         return value.node("expression").and_then(root);
     }
     if value.is("MemberExpression") {
-        let object = value.node("object")?;
-        return value.flag("optional").then(|| root(object)).flatten();
+        let mut link = value;
+        while let Some(object) = link.node("object").filter(|object| object.is("MemberExpression")) {
+            link = object;
+        }
+        return link.flag("optional").then(|| link.node("object").and_then(root)).flatten();
     }
     value.is("Identifier").then_some(value)
 }
@@ -62,21 +65,16 @@ pub fn filtered_names<'v>(scopes: &Scopes<'_, 'v>, argument: Node<'v>) -> Vec<(S
     found
 }
 
-/// A `let` or `var` declared without a value, outside the teardown, that only functions other than the teardown
-/// assign.
+/// A `let` or `var` declared outside the teardown without a value, or as `undefined`, that only setup hooks and
+/// tests assign.
 pub fn unset_until_later(scopes: &Scopes, symbol: SymbolId, teardown: Node) -> bool {
     let definitions = scopes.defs(symbol);
     let [definition] = definitions.as_slice() else { return false };
     let declared = definition.node.parent().and_then(|declaration| declaration.text("kind")).is_some_and(|kind| kind != "const");
-    let bare = definition.kind == DefKind::Variable && declared && definition.node.get("init") == Value::Null && definition.node.node("id") == Some(definition.name);
+    let bare = definition.kind == DefKind::Variable && declared && (definition.node.get("init") == Value::Null || definition.node.node("init").is_some_and(|init| init.name().is_some_and(|name| name == "undefined"))) && definition.node.node("id") == Some(definition.name);
     if !bare || teardown.contains(definition.node) {
         return false;
     }
-    let home = definition.node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()));
-    let writes: Vec<_> = scopes.references(symbol).into_iter().filter(is_write).collect();
-    !writes.is_empty()
-        && writes.iter().all(|write| {
-            let inside = write.identifier.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()));
-            inside != home && !teardown.contains(write.identifier)
-        })
+    let writes: Vec<_> = scopes.references(symbol).into_iter().filter(|reference| is_write(reference) && reference.identifier != definition.name).collect();
+    !writes.is_empty() && writes.iter().all(|write| !teardown.contains(write.identifier) && in_setup(write.identifier))
 }

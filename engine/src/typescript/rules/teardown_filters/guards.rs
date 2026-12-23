@@ -1,11 +1,9 @@
-//! Whether the teardown checks a variable before the write: a condition around it, an earlier `if` that leaves, or
-//! an earlier assertion.
+//! Whether the teardown looks at a variable before the write: a condition around it, or any earlier use that is
+//! not itself a bulk filter, which covers checks, assertions and writes the client rejects without the value.
+use super::bulk_write;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
-
-const EXITS: [&str; 2] = ["ReturnStatement", "ThrowStatement"];
-const ASSERTIONS: [&str; 3] = ["assert", "expect", "invariant"];
 
 fn mentions(scopes: &Scopes, symbol: SymbolId, node: Node) -> bool {
     std::iter::once(node).chain(node.subtree()).any(|each| each.is("Identifier") && scopes.referenced(each) == Some(symbol))
@@ -20,28 +18,21 @@ fn condition_around(scopes: &Scopes, symbol: SymbolId, ancestor: Node, inner: No
     test.is_some_and(|test| !test.contains(inner) && mentions(scopes, symbol, test))
 }
 
-fn leaves(statement: Node) -> bool {
-    std::iter::once(statement).chain(statement.subtree()).any(|each| EXITS.contains(&each.kind()))
+fn only_filters(reference: Node, teardown: Node) -> bool {
+    reference.ancestors().take_while(|ancestor| *ancestor != teardown).any(|ancestor| {
+        let stored = ancestor.is("ObjectExpression") && ancestor.parent().is_some_and(|parent| parent.is("VariableDeclarator"));
+        stored || (ancestor.is("CallExpression") && bulk_write(ancestor).is_some())
+    })
 }
 
-fn asserted(statement: Node) -> bool {
-    statement.is("ExpressionStatement")
-        && statement.subtree().any(|each| {
-            each.is("CallExpression") && each.node("callee").and_then(|callee| callee.name()).is_some_and(|name| ASSERTIONS.contains(&name.as_ref()))
-        })
-}
-
-fn earlier_check(scopes: &Scopes, symbol: SymbolId, block: Node, inner: Node) -> bool {
-    block.nodes("body").into_iter().take_while(|statement| !statement.contains(inner)).any(|statement| {
-        let exit = statement.is("IfStatement")
-            && statement.node("test").is_some_and(|test| mentions(scopes, symbol, test))
-            && statement.node("consequent").is_some_and(leaves);
-        exit || (asserted(statement) && mentions(scopes, symbol, statement))
+fn used_before(scopes: &Scopes, symbol: SymbolId, call: Node, teardown: Node) -> bool {
+    scopes.references(symbol).iter().any(|reference| {
+        let identifier = reference.identifier;
+        teardown.contains(identifier) && identifier.end() <= call.start() && !only_filters(identifier, teardown)
     })
 }
 
 pub fn guarded(scopes: &Scopes, symbol: SymbolId, call: Node, teardown: Node) -> bool {
-    call.ancestors().take_while(|ancestor| *ancestor != teardown).any(|ancestor| {
-        condition_around(scopes, symbol, ancestor, call) || (ancestor.is("BlockStatement") && earlier_check(scopes, symbol, ancestor, call))
-    })
+    used_before(scopes, symbol, call, teardown)
+        || call.ancestors().take_while(|ancestor| *ancestor != teardown).any(|ancestor| condition_around(scopes, symbol, ancestor, call))
 }

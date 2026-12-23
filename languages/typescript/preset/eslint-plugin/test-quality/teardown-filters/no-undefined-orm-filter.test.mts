@@ -36,8 +36,62 @@ tester.run('no-undefined-orm-filter', rule, {
       teardown('await db.a.deleteMany({ where: { id } });'),
     ),
     teardown('let id: string;', 'id = await seed();', 'await db.a.deleteMany({ where: { id } });'),
+    lines(SETUP, teardown('assert.ok(id);', 'await db.a.deleteMany({ where: { id } });')),
+    lines(SETUP, teardown('assertDefined(id);', 'await db.a.deleteMany({ where: { id } });')),
+    lines(
+      SETUP,
+      teardown(
+        'const ready = Boolean(id);',
+        'if (!ready) return;',
+        'await db.a.deleteMany({ where: { id } });',
+      ),
+    ),
+    lines(
+      SETUP,
+      teardown(
+        'await db.a.delete({ where: { id } });',
+        'await db.b.deleteMany({ where: { id } });',
+      ),
+    ),
+    lines(
+      'let id: string;',
+      '(() => { id = "x"; })();',
+      teardown('await db.a.deleteMany({ where: { id } });'),
+    ),
+    lines(
+      'let id: string;',
+      'function init() { id = "x"; }',
+      'init();',
+      teardown('await db.a.deleteMany({ where: { id } });'),
+    ),
+    lines(
+      'let id = null;',
+      'beforeAll(async () => { id = await seed(); });',
+      teardown('await db.a.deleteMany({ where: { id } });'),
+    ),
+    lines(
+      'let row: Holder;',
+      'beforeAll(async () => { row = await seed(); });',
+      teardown('await db.a.deleteMany({ where: { id: row.owner?.id } });'),
+    ),
   ],
   invalid: [
+    {
+      code: lines(
+        'let id: string | undefined = undefined;',
+        'before(async () => { id = await seed(); });',
+        'after(async () => { await db.a.deleteMany({ where: { id } }); });',
+      ),
+      errors: [unset('id')],
+    },
+    {
+      code: lines(
+        'let row: Holder | undefined;',
+        "it.each([1])('a', async () => { row = await seed(); });",
+        teardown('await db.a.deleteMany({ where: { id: row?.owner.id } });'),
+      ),
+      errors: [unset('row')],
+    },
     {
       code: lines(SETUP, teardown('await db.a.deleteMany({ where: { id } });')),
       errors: [unset('id')],

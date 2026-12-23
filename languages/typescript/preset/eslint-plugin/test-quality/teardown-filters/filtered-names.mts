@@ -57,6 +57,9 @@ function rootOf(value: TSESTree.Node): TSESTree.Identifier | undefined {
         node = node.expression;
         break;
       case AST_NODE_TYPES.MemberExpression:
+        while (node.object.type === AST_NODE_TYPES.MemberExpression) {
+          node = node.object;
+        }
         if (!node.optional) {
           return undefined;
         }

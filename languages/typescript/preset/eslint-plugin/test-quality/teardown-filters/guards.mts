@@ -1,7 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains } from '../../rules/typed/node-views.mts';
-
-const ASSERTIONS = new Set(['assert', 'expect', 'invariant']);
+import { bulkWrite } from './bulk-writes.mts';
 
 function mentions(variable: TSESLint.Scope.Variable, node: TSESTree.Node): boolean {
   return variable.references.some((reference) => contains(node, reference.identifier));
@@ -20,49 +19,28 @@ function testOf(ancestor: TSESTree.Node): TSESTree.Node | undefined {
   }
 }
 
-function leaves(consequent: TSESTree.Statement): boolean {
-  const pending = [consequent];
-  for (const statement of pending) {
-    if (statement.type === AST_NODE_TYPES.BlockStatement) {
-      pending.push(...statement.body);
-    }
-  }
-  return pending.some(
-    (statement) =>
-      statement.type === AST_NODE_TYPES.ReturnStatement ||
-      statement.type === AST_NODE_TYPES.ThrowStatement,
-  );
+function onlyFilters(reference: TSESTree.Node, teardown: TSESTree.Node): boolean {
+  const ancestors = ancestorsOf(reference);
+  return ancestors
+    .slice(0, ancestors.indexOf(teardown))
+    .some(
+      (ancestor) =>
+        (ancestor.type === AST_NODE_TYPES.ObjectExpression &&
+          ancestor.parent.type === AST_NODE_TYPES.VariableDeclarator) ||
+        (ancestor.type === AST_NODE_TYPES.CallExpression && bulkWrite(ancestor) !== undefined),
+    );
 }
 
-function asserts(expression: TSESTree.Node): boolean {
-  let node = expression;
-  for (;;) {
-    switch (node.type) {
-      case AST_NODE_TYPES.AwaitExpression:
-        node = node.argument;
-        break;
-      case AST_NODE_TYPES.MemberExpression:
-        node = node.object;
-        break;
-      case AST_NODE_TYPES.CallExpression:
-        node = node.callee;
-        break;
-      case AST_NODE_TYPES.Identifier:
-        return ASSERTIONS.has(node.name);
-      default:
-        return false;
-    }
-  }
-}
-
-function checks(variable: TSESLint.Scope.Variable, statement: TSESTree.Statement): boolean {
-  if (statement.type === AST_NODE_TYPES.IfStatement) {
-    return mentions(variable, statement.test) && leaves(statement.consequent);
-  }
-  return (
-    statement.type === AST_NODE_TYPES.ExpressionStatement &&
-    asserts(statement.expression) &&
-    mentions(variable, statement)
+function usedBefore(
+  variable: TSESLint.Scope.Variable,
+  call: TSESTree.CallExpression,
+  teardown: TSESTree.Node,
+): boolean {
+  return variable.references.some(
+    ({ identifier }) =>
+      contains(teardown, identifier) &&
+      identifier.range[1] <= call.range[0] &&
+      !onlyFilters(identifier, teardown),
   );
 }
 
@@ -71,20 +49,12 @@ export function guarded(
   call: TSESTree.CallExpression,
   teardown: TSESTree.Node,
 ): boolean {
-  for (const ancestor of ancestorsOf(call)) {
-    if (ancestor === teardown) {
-      return false;
-    }
-    const test = testOf(ancestor);
-    if (test !== undefined && !contains(test, call) && mentions(variable, test)) {
-      return true;
-    }
-    if (ancestor.type === AST_NODE_TYPES.BlockStatement) {
-      const earlier = ancestor.body.filter((statement) => statement.range[1] <= call.range[0]);
-      if (earlier.some((statement) => checks(variable, statement))) {
-        return true;
-      }
-    }
-  }
-  return false;
+  const ancestors = ancestorsOf(call);
+  return (
+    usedBefore(variable, call, teardown) ||
+    ancestors.slice(0, ancestors.indexOf(teardown)).some((ancestor) => {
+      const test = testOf(ancestor);
+      return test !== undefined && !contains(test, call) && mentions(variable, test);
+    })
+  );
 }
