@@ -99,6 +99,62 @@ export function acceptsArguments(fn: FunctionFact, count: number): boolean {
   );
 }
 
+const NUMBERS = new Set(['Byte', 'Short', 'Int', 'Long', 'Float', 'Double']);
+const CLOSED_TYPES = new Set([...NUMBERS, 'Boolean', 'Char', 'String', 'CharSequence']);
+
+function simpleType(type: string | undefined): string | undefined {
+  return type?.replace(/^(?:kotlin|java\.lang)\./u, '').replace(/\?$/u, '');
+}
+
+function argumentType(
+  view: SpringView,
+  invocation: InvocationFact,
+  text: string,
+): string | undefined {
+  if (/^(?:true|false)$/u.test(text)) {
+    return 'Boolean';
+  }
+  if (/^"[^"]*"$/u.test(text)) {
+    return 'String';
+  }
+  if (/^-?\d[\d_]*L?$/u.test(text)) {
+    return text.endsWith('L') ? 'Long' : 'Int';
+  }
+  return simpleType(view.typeOf(invocation.scope, text));
+}
+
+function accepts(argument: string | undefined, parameter: string | undefined): boolean {
+  if (argument === undefined || parameter === undefined || !CLOSED_TYPES.has(parameter)) {
+    return true;
+  }
+  return (
+    argument === parameter ||
+    (NUMBERS.has(argument) && NUMBERS.has(parameter)) ||
+    (argument === 'String' && parameter === 'CharSequence')
+  );
+}
+
+export function overloads(
+  view: SpringView,
+  invocation: InvocationFact,
+  named: FunctionFact[],
+): FunctionFact[] {
+  const types = invocation.arguments.map(({ text }) => argumentType(view, invocation, text));
+  const fitting = named.filter((fn) => acceptsArguments(fn, types.length));
+  const exact = fitting.filter(
+    (fn) =>
+      fn.parameters.length === types.length &&
+      fn.parameters.every(({ type }, position) => simpleType(type) === types[position]),
+  );
+  return exact.length > 0
+    ? exact
+    : fitting.filter(
+        (fn) =>
+          fn.parameters.some(({ vararg }) => vararg) ||
+          types.every((type, position) => accepts(type, simpleType(fn.parameters[position]?.type))),
+      );
+}
+
 export function beanMethodNames(view: SpringView, option: string): Set<string> {
   return new Set(
     view.file.functions

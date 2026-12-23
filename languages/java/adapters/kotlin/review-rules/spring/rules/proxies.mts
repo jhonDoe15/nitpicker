@@ -1,9 +1,9 @@
 import { annotationIn, argumentOf, typeName } from '../spring-names.mts';
 import { joinsTransaction, runningTransactions } from './joining-transactions.mts';
 import {
-  acceptsArguments,
   entriesOf,
   isSelfCall,
+  overloads,
   ownerOf,
   report,
   returnTypeOf,
@@ -161,20 +161,16 @@ function selfCalls(view: SpringView): Reported[] {
     }
     const caller = view.functionAt(invocation.scope);
     const running = runningTransactions(view, caller);
-    const target = view
+    const named = view
       .functionsOf(ownerOf(view, invocation))
-      .filter(
-        (fn) =>
-          fn.name === invocation.name &&
-          (reference || acceptsArguments(fn, invocation.arguments.length)),
-      )
-      .find(
-        (fn) =>
-          entriesOf(fn).some(
-            (annotation) =>
-              isProxied(view, annotation) && !joinsTransaction(view, annotation, running),
-          ) || validates(view, fn),
-      );
+      .filter((fn) => fn.name === invocation.name);
+    const target = (reference ? named : overloads(view, invocation, named)).find(
+      (fn) =>
+        entriesOf(fn).some(
+          (annotation) =>
+            isProxied(view, annotation) && !joinsTransaction(view, annotation, running),
+        ) || validates(view, fn),
+    );
     return target === undefined || target === caller
       ? []
       : [

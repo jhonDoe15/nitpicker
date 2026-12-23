@@ -97,3 +97,44 @@ describe('SpringLiteConfiguration in Kotlin', () => {
     expect(reported('Bean')).toEqual([3]);
   });
 });
+
+describe('SpringProxySelfCall in Kotlin with overloads of one arity', () => {
+  function reported(argument: string, plain: string, annotated: string): number[] {
+    return linesOf('SpringProxySelfCall', {
+      classes: [klass('Ledger', { annotations: [annotation('Service')] })],
+      functions: [
+        fn('caller', { owner: 'Ledger', line: 10 }),
+        fn('index', {
+          owner: 'Ledger',
+          line: 20,
+          parameters: [parameter('id', annotated)],
+          annotationEntries: [annotation('Transactional')],
+        }),
+        fn('index', { owner: 'Ledger', line: 30, parameters: [parameter('all', plain)] }),
+      ],
+      scopes: [
+        { id: 0, k: 'class', name: 'Ledger', qualified: 'Ledger' },
+        { id: 1, parent: 0, k: 'fun', name: 'caller', line: 10 },
+      ],
+      invocations: [
+        { line: 11, scope: 1, name: 'index', arguments: [{ text: argument }], statement: true },
+      ],
+    });
+  }
+
+  it.each([
+    ['true', 'Boolean', 'String'],
+    ['"a"', 'String', 'Long'],
+    ['1', 'Int', 'Any'],
+  ])('skips %s, which runs the unannotated %s overload', (argument, plain, annotated) => {
+    expect(reported(argument, plain, annotated)).toEqual([]);
+  });
+
+  it.each([
+    ['"a"', 'Boolean', 'String'],
+    ['1', 'String', 'Long'],
+    ['id', 'Boolean', 'String'],
+  ])('reports %s when the annotated overload can take it', (argument, plain, annotated) => {
+    expect(reported(argument, plain, annotated)).toEqual([11]);
+  });
+});
