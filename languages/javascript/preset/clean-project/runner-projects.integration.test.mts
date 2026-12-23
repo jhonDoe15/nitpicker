@@ -45,7 +45,7 @@ describe('JavaScript projects tested without Vitest', () => {
   }
 
   it.each(['node-test-clean', 'mocha-dom-clean'])(
-    'runs every test file of $fixture and reports no enforceable finding',
+    'runs every test file of %s and reports no enforceable finding',
     async (fixture) => {
       const { exitCode, stderrText, summary, findings, ...run } = await runSnapshot(
         createProject(fixture),
