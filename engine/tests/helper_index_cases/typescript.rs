@@ -83,7 +83,7 @@ fn cycles() -> Vec<(Case, &'static str, &'static str, &'static str)> {
     let (hash, own) = (back("import { f } from '#a';"), back("import { f } from 'a';"));
     let default = "export default function g(a: number) { return a * 7 + 2; }\n";
     let hidden = "export class K { private static g(a: number) { return a * 7 + 2; } }\n";
-    let erased = format!("function g(a: number) {{ return a * 7 + 2; }}\nexport type {{ g }};\n");
+    let erased = "function g(a: number) { return a * 7 + 2; }\nexport type { g };\n".to_string();
     let mut private = called("private static", &[("src/b.ts", hidden)], "no not-exported");
     private.2 = "src/b.ts#K.g";
     vec![

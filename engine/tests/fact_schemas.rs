@@ -93,6 +93,18 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let out = ["--out", path(&java_calls), "--project", path(&folder), "--files", path(&java_calls_files)];
     engine(&[&["call-sites", "--language", "java"][..], &out].concat());
     found.push(("call-sites", false, read(&java_calls)));
+    for language in ["typescript", "java", "rust"] {
+        let project = format!("tests/fixtures/helper-index/{language}");
+        let (listed, out) = (folder.join(format!("helpers-{language}.txt")), folder.join(format!("helpers-{language}.json")));
+        let files = match language {
+            "typescript" => "app/src/a.ts\napp/src/back.ts\n",
+            "java" => "src/main/java/money/Money.java\nsrc/main/java/billing/Invoice.java\n",
+            _ => "src/lib.rs\nsrc/text/mod.rs\nsrc/user.rs\n",
+        };
+        std::fs::write(&listed, files).expect("list");
+        engine(&["helpers", "--language", language, "--out", path(&out), "--project", &project, "--files", path(&listed)]);
+        found.push(("helpers", false, read(&out)));
+    }
     let rust_context = folder.join("rust-context.json");
     let rust_context_files = folder.join("rust-context-files.txt");
     std::fs::write(&rust_context_files, "sample.rs\n").expect("list");

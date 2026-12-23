@@ -1,4 +1,4 @@
-use super::{Case, Cases, case};
+use super::{Case, Cases};
 
 type Call = (Case, &'static str, &'static str, &'static str);
 
