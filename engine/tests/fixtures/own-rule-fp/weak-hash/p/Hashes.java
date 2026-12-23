@@ -28,6 +28,15 @@ class Hashes {
     return MessageDigest.getInstance("MD5").digest(value.getBytes());
   }
 
+  byte[] cacheKeyOfPassphrase(String passphrase) throws Exception {
+    return MessageDigest.getInstance("MD5").digest(passphrase.getBytes());
+  }
+
+  byte[] besideAnId(String name, String value) throws Exception {
+    UUID id = UUID.nameUUIDFromBytes(MessageDigest.getInstance("MD5").digest(name.getBytes()));
+    return MessageDigest.getInstance("MD5").digest((id + value).getBytes());
+  }
+
   interface User {
     String getPassword();
   }

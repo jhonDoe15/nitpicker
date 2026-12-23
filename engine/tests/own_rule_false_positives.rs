@@ -398,5 +398,5 @@ fn restoring_a_saved_value_is_not_reported_as_the_leak() {
 /// hash in a method that names a secret, and a method that does not say what the hash is for.
 #[test]
 fn a_hash_that_only_derives_a_stable_key_is_not_weak_crypto() {
-    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28]);
+    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28, 32, 37]);
 }
