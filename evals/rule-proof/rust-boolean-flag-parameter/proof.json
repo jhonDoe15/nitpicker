@@ -1,0 +1,29 @@
+{
+  "issue": 5061,
+  "language": "rust",
+  "rules": ["no-boolean-flag-parameter"],
+  "expect": "Reports a public function whose bool parameter picks what the body does. No lint of the preset reports it. No wrong reports.",
+  "cases": [
+    {
+      "name": "ripgrep-globset-ignore",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/globset/src", "crates/ignore/src"]
+    },
+    {
+      "name": "ripgrep-printer-searcher",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/printer/src", "crates/searcher/src"]
+    },
+    {
+      "name": "fd",
+      "kind": "sample",
+      "repo": "https://github.com/sharkdp/fd",
+      "commit": "d5e53849ce96ee1dd8a9a8daa50942bc820d7811",
+      "files": ["src"]
+    }
+  ]
+}

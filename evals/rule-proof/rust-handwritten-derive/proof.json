@@ -1,0 +1,29 @@
+{
+  "issue": 5065,
+  "language": "rust",
+  "rules": ["no-handwritten-derive"],
+  "expect": "Reports a hand-written Clone, Copy, PartialEq or Hash impl of a non-generic struct that does exactly what derive does. No wrong reports.",
+  "cases": [
+    {
+      "name": "ripgrep-globset-ignore",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/globset/src", "crates/ignore/src"]
+    },
+    {
+      "name": "ripgrep-printer-searcher",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/printer/src", "crates/searcher/src"]
+    },
+    {
+      "name": "fd",
+      "kind": "sample",
+      "repo": "https://github.com/sharkdp/fd",
+      "commit": "d5e53849ce96ee1dd8a9a8daa50942bc820d7811",
+      "files": ["src"]
+    }
+  ]
+}
