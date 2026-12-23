@@ -10,6 +10,12 @@ const FILTERS: &[&str] = &["filter", "filter_map", "skip_while", "take_while", "
 const ITERATES: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "chars", "lines", "keys", "values"];
 const DROPS: &[&str] = &["retain", "retain_mut", "dedup", "dedup_by_key", "dedup_by", "remove", "swap_remove", "truncate"];
 
+const RESIZES: &[&str] =
+    &["pop", "pop_front", "pop_back", "drain", "split_off", "clear", "push", "extend", "append", "insert"];
+const PICKS: &[&str] =
+    &["next", "find", "find_map", "nth", "last", "first", "get", "max", "min", "max_by_key", "min_by_key", "reduce"];
+const JOINS: &[&str] = &["flatten", "concat", "join"];
+
 pub struct FilteredPositionalPairing;
 
 /// The names a function binds, which of them hold a filtered list, and the value each `let` was set from.
@@ -53,7 +59,7 @@ fn list_calls(view: &View, value: u32) -> Vec<u32> {
             let Some(outer) = view.parent(at) else { return false };
             if view.kind(at) == "closure_expression" {
                 let owner = view.parent(outer).filter(|owner| view.kind(*owner) == "call_expression");
-                if owner.is_some_and(|owner| callee(view, owner) == Some("map") && iterates(view, owner)) {
+                if owner.is_some_and(|owner| maps_each_entry(view, owner, value)) {
                     return true;
                 }
             }
@@ -62,6 +68,16 @@ fn list_calls(view: &View, value: u32) -> Vec<u32> {
         false
     };
     calls(view, value).into_iter().filter(|call| !per_entry(*call)).collect()
+}
+
+/// Whether `map` is over the entries of an iterator and the chain up to `value` keeps one entry for each: an
+/// option picked from an iterator has one value, and a later `flatten` spreads what the closure kept.
+fn maps_each_entry(view: &View, map: u32, value: u32) -> bool {
+    let entries = chain_names(view, map).skip(1).take_while(|name| !PICKS.contains(name)).any(|name| ITERATES.contains(&name));
+    let regrouped = chain_names(view, value)
+        .take_while(|name| *name != "map")
+        .any(|name| PICKS.contains(&name) || JOINS.contains(&name));
+    callee(view, map) == Some("map") && entries && !regrouped
 }
 
 /// Whether the chain a call ends starts an iterator.
@@ -143,12 +159,23 @@ fn lengths_checked(view: &View, function: u32, at: u32, a: &str, b: &str) -> boo
         let covers = end <= start && start < block.end;
         let leaves = view.field(check, "consequence").and_then(|then| view.children(then).last().copied()).is_some_and(|last| leaves(view, last));
         let differ = view.field(check, "condition").is_some_and(|condition| lengths_differ(view, condition, a, b));
-        let shrunk = calls(view, function).into_iter().any(|call| {
-            let from = view.nodes[call as usize].start;
-            from >= end && from < start && callee(view, call).is_some_and(|name| DROPS.contains(&name))
-                && receiver(view, call).is_some_and(|on| [a, b].contains(&view.text(on)))
-        });
-        covers && leaves && differ && !shrunk
+        covers && leaves && differ && !changed_between(view, function, end..start, [a, b])
+    })
+}
+
+/// Whether one of the lists is bound again, assigned or resized in the bytes `span`.
+fn changed_between(view: &View, function: u32, span: std::ops::Range<usize>, lists: [&str; 2]) -> bool {
+    let is_list = |node: u32| lists.contains(&view.text(node));
+    view.below(function).filter(|node| span.contains(&view.nodes[*node as usize].start)).any(|node| match view.kind(node) {
+        "let_declaration" => view
+            .field(node, "pattern")
+            .is_some_and(|pattern| bound(view, pattern).iter().any(|name| lists.contains(&name.as_str()))),
+        "assignment_expression" => view.field(node, "left").is_some_and(is_list),
+        "call_expression" => {
+            let resizes = callee(view, node).is_some_and(|name| DROPS.contains(&name) || RESIZES.contains(&name));
+            resizes && receiver(view, node).is_some_and(is_list)
+        }
+        _ => false,
     })
 }
 
@@ -163,6 +190,9 @@ fn leaves(view: &View, statement: u32) -> bool {
 
 /// Whether `condition` holds whenever `a.len() != b.len()`: that comparison, alone or as a side of `||`.
 fn lengths_differ(view: &View, condition: u32, a: &str, b: &str) -> bool {
+    if view.kind(condition) == "parenthesized_expression" {
+        return view.children(condition).first().is_some_and(|inner| lengths_differ(view, *inner, a, b));
+    }
     let sides = view.children(condition);
     let (true, Some(left), Some(right)) = (view.kind(condition) == "binary_expression", sides.first(), sides.last()) else { return false };
     let operator = view.marks(condition);

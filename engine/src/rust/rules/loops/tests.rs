@@ -118,7 +118,7 @@ fn filtered_inside_an_entry(groups: &[Vec<Option<u32>>], totals: Vec<u32>) {
 }
 fn lengths_checked_first(parameters: &[Node], children: Vec<Node>) {
     let arguments: Vec<Node> = children.into_iter().filter(|child| !child.is_comment()).collect();
-    if arguments.len() != parameters.len() {
+    if (arguments.len() != parameters.len()) || parameters.is_empty() {
         return;
     }
     for (parameter, argument) in parameters.iter().zip(&arguments) {}
@@ -160,12 +160,35 @@ fn shrunk_after_the_check(parameters: &[Node], mut arguments: Vec<Node>) {
     arguments.retain(|child| !child.is_comment());
     for pair in parameters.iter().zip(&arguments) {}
 }
+fn bound_again_after_the_check(parameters: &[Node], arguments: Vec<Node>) {
+    if arguments.len() != parameters.len() {
+        return;
+    }
+    let arguments: Vec<Node> = arguments.into_iter().filter(|child| !child.is_comment()).collect();
+    for pair in parameters.iter().zip(&arguments) {}
+}
+fn popped_after_the_check(parameters: &[Node], mut arguments: Vec<Node>) {
+    arguments.retain(|child| !child.is_comment());
+    if arguments.len() != parameters.len() {
+        return;
+    }
+    arguments.pop();
+    for pair in parameters.iter().zip(&arguments) {}
+}
+fn flattened_after_the_map(groups: &[Vec<u32>], totals: Vec<u32>) {
+    let kept: Vec<u32> = groups.iter().map(|group| group.iter().filter(|item| **item > 0)).flatten().collect();
+    for pair in kept.iter().zip(&totals) {}
+}
+fn an_option_picked_from_an_iterator(groups: &[Vec<u32>], totals: Vec<u32>) {
+    let kept: Vec<u32> = groups.iter().next().map(|g| g.iter().filter(|i| **i > 0).collect()).unwrap_or_default();
+    for pair in kept.iter().zip(&totals) {}
+}
 "#;
 
 #[test]
 fn lists_that_keep_one_entry_each_or_were_measured_are_not_reported() {
     assert!(lines(&FilteredPositionalPairing, "src/a.rs", ALIGNED).is_empty());
-    assert_eq!(lines(&FilteredPositionalPairing, "src/a.rs", STILL_MISALIGNED), [4, 8, 15, 24, 31]);
+    assert_eq!(lines(&FilteredPositionalPairing, "src/a.rs", STILL_MISALIGNED), [4, 8, 15, 24, 31, 38, 46, 50, 54]);
 }
 
 const MORE_EXITS: &str = r#"

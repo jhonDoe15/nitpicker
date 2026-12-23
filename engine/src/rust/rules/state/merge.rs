@@ -93,14 +93,49 @@ fn first_fill(view: &View, target: u32, call: u32) -> bool {
     empty && !written && !refilled(view, target, call, name)
 }
 
+/// Whether the loop makes the map anew or moves its entries out on a pass: `m = ..`, `take(&mut m)`, `m.clear()`.
+fn emptied(view: &View, repeat: u32, name: &str) -> bool {
+    view.below(repeat).any(|node| match view.kind(node) {
+        "assignment_expression" => view.field(node, "left").is_some_and(|left| view.text(left) == name),
+        "call_expression" => {
+            let clears = matches!(callee(view, node), Some("clear" | "drain"))
+                && receiver(view, node).is_some_and(|on| view.text(on) == name);
+            let takes = callee(view, node) == Some("take")
+                && arguments(view, node).iter().any(|argument| view.text(*argument) == format!("&mut {name}"));
+            clears || takes
+        }
+        _ => false,
+    })
+}
+
+/// Whether the call runs once at most: a `break` or `return` follows it in a block inside the loop.
+fn leaves_after(view: &View, call: u32, repeat: u32) -> bool {
+    let (mut at, mut inner_loop) = (call, false);
+    while let Some(outer) = view.parent(at).filter(|_| at != repeat) {
+        if view.kind(outer) == "block" {
+            let later = view.children(outer).iter().filter(|child| view.nodes[**child as usize].start > view.nodes[at as usize].start);
+            let leaves = later.map(|child| view.children(*child).first().copied().unwrap_or(*child)).any(|statement| {
+                matches!(view.kind(statement), "return_expression") || view.kind(statement) == "break_expression" && !inner_loop
+            });
+            if leaves {
+                return true;
+            }
+        }
+        inner_loop |= outer != repeat && matches!(view.kind(outer), "for_expression" | "while_expression" | "loop_expression");
+        at = outer;
+    }
+    false
+}
+
 /// Whether a loop around the call fills a map made before it, so every pass after the first can replace keys.
 fn refilled(view: &View, target: u32, call: u32, name: &str) -> bool {
     let mut at = view.parent(call);
     while let Some(node) = at.filter(|node| view.kind(*node) != "function_item") {
+        let owner = view.parent(node).and_then(|list| view.parent(list));
         let each = view.kind(node) == "closure_expression"
-            && view.parent(node).and_then(|list| view.parent(list)).is_some_and(|owner| callee(view, owner) == Some("for_each"));
+            && owner.is_some_and(|owner| matches!(callee(view, owner), Some("for_each" | "try_for_each")));
         let repeats = each || matches!(view.kind(node), "for_expression" | "while_expression" | "loop_expression");
-        if repeats && !bound_within(view, node, target, name) {
+        if repeats && !bound_within(view, node, target, name) && !emptied(view, node, name) && !leaves_after(view, call, node) {
             return true;
         }
         at = view.parent(node);

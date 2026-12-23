@@ -50,6 +50,25 @@ fn a_new_map_each_pass(units: &[Unit]) {
         own.extend(unit.by_id());
     }
 }
+fn at_most_once_or_emptied_each_pass(units: &[Unit], out: &mut Vec<HashMap<usize, Vec<String>>>) {
+    let mut first: HashMap<usize, Vec<String>> = HashMap::new();
+    for unit in units {
+        if unit.wanted() {
+            first.extend(unit.by_id());
+            break;
+        }
+    }
+    let mut moved: HashMap<usize, Vec<String>> = HashMap::new();
+    for unit in units {
+        moved.extend(unit.by_id());
+        out.push(std::mem::take(&mut moved));
+    }
+    let mut renewed: HashMap<usize, Vec<String>> = HashMap::new();
+    for unit in units {
+        renewed = HashMap::new();
+        renewed.extend(unit.by_id());
+    }
+}
 "#;
 
 #[test]
