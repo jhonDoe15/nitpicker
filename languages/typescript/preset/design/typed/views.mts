@@ -16,7 +16,11 @@ import type { ReexportLayout } from '../../unused-api/test-only/reexported-expor
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 
 export type DesignLayout = AnalysisLayout &
-  ReexportLayout & { readonly isGeneratedPath: (file: string) => boolean };
+  ReexportLayout & {
+    readonly isGeneratedPath: (file: string) => boolean;
+    readonly isTestPath: (file: string) => boolean;
+    readonly isTestFile: (file: string) => boolean;
+  };
 
 export type FileInfo = {
   readonly insideProject: boolean;

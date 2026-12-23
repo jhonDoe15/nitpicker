@@ -47,8 +47,8 @@ class Billing(private val orders: OrderRepository, private val entityManager: En
     @Async
     fun notifyLater() = Unit
 
-    @Scheduled(fixedRate = 1000)
-    fun tick() = Unit
+    @Async("jobs") @Scheduled(fixedRate = 1000)
+    fun tick(): java.util.concurrent.CompletableFuture<Unit> = java.util.concurrent.CompletableFuture.completedFuture(Unit)
 
     companion object {
         @Transactional

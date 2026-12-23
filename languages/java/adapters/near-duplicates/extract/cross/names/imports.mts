@@ -116,8 +116,9 @@ export function unusedImports(
     .filter(({ type }) => type === 'block_comment' || type === 'line_comment')
     .flatMap((node) => node.text.match(TAGS) ?? []);
   const added = edits.flatMap((edit) => codeAndTags(edit.text));
+  const usesByName = Map.groupBy(code, (node) => node.text);
   return imports.filter(({ found: { last } }) => {
-    const uses = code.filter((node) => node.text === last);
+    const uses = usesByName.get(last) ?? [];
     const kept = uses.some((node) => !isInside(node, edits));
     return uses.length > 0 && !kept && !mentions(last, [...added, ...tags]);
   });

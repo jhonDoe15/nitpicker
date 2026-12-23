@@ -4,6 +4,7 @@ import { closingIndex } from '../kotlin-source.mts';
 import { skipSpace } from './future-completions.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Block } from '../typed/rule-shapes.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 type CallParts = { args: string; lambda: Block | undefined; end: number };
 type Site = { start: number; after: number; scope: string | undefined };
@@ -99,7 +100,7 @@ function rootScopes(code: string, handlers: Set<string>): Map<string, boolean> {
     const open = code.indexOf('(', index + text.length);
     const initializer = code.slice(index + text.length, expressionEnd(code, open));
     const own = !(mentionsHandler(initializer, handlers) || carriesParent(initializer));
-    found.set(name, [...(found.get(name) ?? []), own]);
+    addToGroup(found, name, own);
   }
   return new Map(
     [...found].flatMap(([name, owns]): [string, boolean][] => {

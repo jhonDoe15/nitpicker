@@ -7,6 +7,7 @@ mod java;
 mod near;
 mod rust;
 mod solver;
+mod stated;
 mod typescript;
 
 /// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at
@@ -56,6 +57,7 @@ fn run(command: &str, rest: &[String]) {
         "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
+        "stated-values" => stated::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),

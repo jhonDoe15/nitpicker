@@ -1,7 +1,8 @@
 //! A default-zone `ZonedDateTime` or `OffsetDateTime` that a test only stores: the whole argument of a Lombok builder
 //! setter or of a record component, on a class that holds no logic of its own, in a test that never reads the property
 //! back and names no zone, offset or instant. Error Prone reports it; nitpicker does not. Only these two types keep the
-//! instant, so comparing them gives the same answer in every zone.
+//! instant, so comparing them gives the same answer in every zone. A `LocalDate` or `LocalDateTime` loses the zone, so
+//! it is skipped only when the object holding it also never leaves the method.
 use super::Context;
 use super::positions::arguments;
 use super::testcode::{is_junit_test_code, is_testng_test_code};
@@ -10,6 +11,7 @@ use crate::java::serial_fixtures::is_test_source;
 use crate::java::types::model::ClassInfo;
 use tree_sitter::Node;
 
+const LOSES_ZONE: &[&str] = &["java.time.LocalDate", "java.time.LocalDateTime"];
 const KEEPS_INSTANT: &[&str] = &["java.time.ZonedDateTime", "java.time.OffsetDateTime"];
 const LOMBOK_BUILDERS: &[&str] = &["lombok.Builder", "lombok.experimental.SuperBuilder"];
 const PLAIN: &[&str] = &["<init>", "<clinit>", "equals", "hashCode", "toString", "canEqual", "builder", "toBuilder"];
@@ -131,9 +133,42 @@ fn in_test(context: &Context, node: Node) -> bool {
     context.test_only() || is_test_source(&context.file.path) || is_junit_test_code(context, node) || is_testng_test_code(context, node)
 }
 
-pub fn opaque(context: &Context, call: Node, owner: &str) -> bool {
-    if !KEEPS_INSTANT.contains(&owner) || !in_test(context, call) {
+/// Whether the object the value is stored in never leaves the method: it is the start of a local whose every other
+/// mention reads another property of it, so no code under test can see the value.
+fn confined(context: &Context, value: Node, info: &ClassInfo, property: &str) -> bool {
+    let Some(mut built) = parent(value).and_then(parent) else { return false };
+    while let Some(outer) = parent(built).filter(|outer| outer.kind() == "method_invocation" && outer.child_by_field_name("object") == Some(built)) {
+        built = outer;
+    }
+    if built.kind() == "method_invocation" && built.child_by_field_name("name").is_none_or(|name| context.text(name) != "build") {
         return false;
     }
-    stored(context, call).is_some_and(|(info, property)| holds_data(context, info) && !read_back(context, &property) && !zoned(context, call))
+    let Some(declarator) = parent(built).filter(|holder| holder.kind() == "variable_declarator") else { return false };
+    let Some(holder) = parent(declarator).filter(|declaration| declaration.kind() == "local_variable_declaration").and_then(parent) else { return false };
+    let scope = parent(holder).filter(|_| holder.kind() == "switch_block_statement_group").unwrap_or(holder);
+    let Some(declared) = declarator.child_by_field_name("name") else { return false };
+    let others: Vec<String> = properties(context, info).into_iter().filter(|other| other != property).flat_map(|other| accessors(&other)).collect();
+    let mut kept = true;
+    walk(scope, |node| {
+        if node.kind() != "identifier" || node.id() == declared.id() || context.text(node) != context.text(declared) {
+            return;
+        }
+        kept &= parent(node).is_some_and(|call| {
+            call.kind() == "method_invocation"
+                && call.child_by_field_name("object") == Some(node)
+                && arguments(call).is_empty()
+                && call.child_by_field_name("name").is_some_and(|name| others.iter().any(|other| other == context.text(name)))
+        });
+    });
+    kept
+}
+
+pub fn opaque(context: &Context, call: Node, owner: &str) -> bool {
+    let keeps_instant = KEEPS_INSTANT.contains(&owner);
+    if !(keeps_instant || LOSES_ZONE.contains(&owner)) || !in_test(context, call) {
+        return false;
+    }
+    stored(context, call).is_some_and(|(info, property)| {
+        holds_data(context, info) && !read_back(context, &property) && !zoned(context, call) && (keeps_instant || confined(context, call, info, &property))
+    })
 }

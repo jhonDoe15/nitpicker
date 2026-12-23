@@ -1051,7 +1051,7 @@ allprojects {
                     overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
                     pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
                     sources: lintedSources().collect { it.toString() },
-                    // ThreadLocalNeverRemoved reads the main sources only, all of them in one run.
+                    // The engine-only rules read the main sources only, all of them in one run.
                     mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
                     auxClasspath: auxClasspath.absolutePath,
                     pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,

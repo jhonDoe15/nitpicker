@@ -54,6 +54,7 @@ export const SPRING_LAYER_PACKAGES = [
   'database',
 ];
 const SHARED_PACKAGE = 'shared';
+export const SPRING_WIRING_PACKAGES = ['config', 'configuration', 'properties'];
 const ARCHUNIT_EDGE_RULES = new Set(['spring-feature-boundary', 'spring-shared-pure']);
 const GLOB_CHARACTERS = /[\\*?{}[\]]/gu;
 
@@ -107,7 +108,7 @@ function springLayout(folders: readonly string[], layout: FeatureLayout): Featur
   return {
     featureRoots: globs,
     sharedRoots: layout.sharedRoots ?? globs.map((glob) => `${glob}/${SHARED_PACKAGE}`),
-    notFeatures: [SHARED_PACKAGE, ...SPRING_LAYER_PACKAGES],
+    notFeatures: [SHARED_PACKAGE, ...SPRING_LAYER_PACKAGES, ...SPRING_WIRING_PACKAGES],
   };
 }
 

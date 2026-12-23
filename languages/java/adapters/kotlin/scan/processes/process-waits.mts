@@ -124,7 +124,7 @@ function wholeOutputReads(code: string): number[] {
     const scope = functionScope(code, index);
     const reads =
       WHOLE_READ.test(statementRest(code, index + text.length)) || heldRead(code, scope, index);
-    if (!reads || !isProcessOutput(code, scope.text, index)) {
+    if (!(reads && isProcessOutput(code, scope.text, index))) {
       return [];
     }
     return boundedRead(scope, index) ? [] : [statementStart(code, index)];

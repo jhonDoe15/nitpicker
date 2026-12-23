@@ -136,7 +136,8 @@ function postfixStep(parser: Parser): Step | undefined {
   if (at(parser, '[')) {
     return 'index';
   }
-  return peek(parser)?.kind === 'id' && peek(parser)?.text === 'as' ? 'cast' : undefined;
+  const next = peek(parser);
+  return next?.kind === 'id' && next.text === 'as' ? 'cast' : undefined;
 }
 
 function selector(parser: Parser, receiver: UnitValue, from: number): UnitValue {

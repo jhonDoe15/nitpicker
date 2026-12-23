@@ -37,8 +37,8 @@ fn row(flow: &MethodFlow, at: usize, site: &'static str, size: Size) -> Row {
     (class, flow.def().name.to_string(), flow.line(at), site, verdict, from)
 }
 
-pub fn probe(program: &Program, report: &mut Report) -> String {
-    let sizes = Sizes::new(program);
+pub fn probe(program: &Program, roots: Vec<String>, report: &mut Report) -> String {
+    let sizes = Sizes::new(program, roots);
     let walker = Walker::new(program, false);
     let mut probe = Probe { rows: BTreeSet::new(), report };
     for flow in program.all() {
