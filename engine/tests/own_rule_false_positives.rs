@@ -317,11 +317,18 @@ fn borrowed_factories_come_from_the_project() {
 /// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
 /// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
 /// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
+/// A field spelled with and without `this.` is one subject unless a local takes its name, and an `&&` or a self
+/// comparison confirms a guard only through an operand that reads the subject exactly (#4342).
 #[test]
 fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
     assert_eq!(
         locations_of("WeakAssertionInTest", "weak-assertions"),
         [
+            "RescueGaps.java:42",
+            "RescueGaps.java:48",
+            "RescueGaps.java:52",
+            "RescueGaps.java:58",
+            "RescueGaps.java:61",
             "WeakChains.java:56",
             "WeakChains.java:57",
             "WeakChains.java:58",
