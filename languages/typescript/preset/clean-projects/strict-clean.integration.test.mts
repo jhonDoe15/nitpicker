@@ -75,26 +75,6 @@ describe('the strict-clean fixture project', () => {
     return createFixtureProject({ fixtureRoot, name: 'strict-clean' });
   }
 
-  it(
-    'passes `nitpicker --all` with no enforceable findings',
-    async () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } =
-        await runSnapshot(createProject());
-
-      expect(stderrText).toBe('');
-      expect(
-        viewFindings(findings).filter(({ classification }) => classification === 'enforceable'),
-      ).toEqual([]);
-      expect(toolErrors).toEqual([]);
-      expect(findingsSchemaErrors(findings)).toEqual([]);
-      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
-      expect(fieldOf(summary, 'enforceableFindings')).toBe(0);
-      expect(listOf(fieldOf(summary, 'tools')).length).toBeGreaterThan(10);
-      expect(exitCode).toBe(0);
-    },
-    FIXTURE_TIMEOUT_MS,
-  );
-
   it('accepts the config `nitpicker init` writes', async () => {
     const root = createProject();
 

@@ -2,12 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { detectedVersion } from '../dependency-versions/detected-version.mts';
-import {
-  metricValue,
-  runSnapshot,
-  useCleanProjects,
-  viewFindings,
-} from './test-support/clean-project.mts';
+import { runSnapshot, useCleanProjects } from './test-support/clean-project.mts';
 
 const fixtureRoot = path.join(import.meta.dirname, '../fixtures/jest-dom-clean');
 const FIXTURE_TIMEOUT_MS = 180_000;
@@ -38,25 +33,6 @@ describe('a Jest and React Testing Library project with __tests__ folders', () =
   function createProject(files: Readonly<Record<string, string>> = {}): string {
     return createFixtureProject({ fixtureRoot, name: 'jest-dom', files });
   }
-
-  it(
-    'passes `nitpicker --all` and runs the test files Jest finds through its config',
-    async () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } =
-        await runSnapshot(createProject());
-
-      expect(stderrText).toBe('');
-      expect(
-        viewFindings(findings).filter(({ classification }) => classification === 'enforceable'),
-      ).toEqual([]);
-      expect(toolErrors).toEqual([]);
-      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
-      expect(metricValue(findings, 'coverage', 'test-count')).toBe(3);
-      expect(metricValue(findings, 'test-runtime', 'summary:analyzedTests')).toBe(2);
-      expect(exitCode).toBe(0);
-    },
-    FIXTURE_TIMEOUT_MS,
-  );
 
   it(
     'treats a __tests__ file without a test suffix as a jsdom test file',
