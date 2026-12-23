@@ -491,6 +491,7 @@ return
     <properties><property name="xpath"><value><![CDATA[
 //ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]
   [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]
+  [../../ClassBody/MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringNoComponentScan" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"

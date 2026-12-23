@@ -2010,6 +2010,27 @@
       ],
       "functions": [
         {
+          "name": "registry",
+          "line": 46,
+          "owner": "AppConfig",
+          "local": false,
+          "visibility": "public",
+          "modifiers": [],
+          "annotations": ["org.springframework.context.annotation.Bean"],
+          "annotationEntries": [
+            {
+              "name": "org.springframework.context.annotation.Bean",
+              "arguments": [],
+              "type": "org.springframework.context.annotation.Bean"
+            }
+          ],
+          "typeParameters": false,
+          "returnType": "Registry",
+          "parameters": [],
+          "hasBody": true,
+          "emptyBody": false
+        },
+        {
           "name": "remember",
           "line": 30,
           "owner": "FieldInjected",
