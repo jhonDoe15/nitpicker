@@ -23,7 +23,9 @@ const STEPS: &[&str] = &[
     "setParameter", "setMaxResults", "setFirstResult", "setFlushMode", "setLockMode", "setTimeout", "setCacheable",
     "setReadOnly", "setHint",
 ];
-static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(find|read|get|query|search|stream)(Distinct)?(First|Top)\d*(\p{Lu}.*)?$").expect("pattern"));
+static FIRST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(find|read|get|query|search|stream)(Distinct)?(First|Top)\d*(\p{Lu}.*)?$").expect("pattern")
+});
 static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|(count|sum|min|max|avg)\s*\()")
         .expect("pattern")
@@ -42,7 +44,8 @@ impl Sizes<'_> {
             }
             let declared = self.program.declaration(owner, name, &call.desc);
             let written = declared.as_ref().is_some_and(|(node, method)| node.method(*method).code.is_some());
-            let custom = declared.as_ref().is_some_and(|(node, _)| self.implemented(&node.class.name, name, &call.desc));
+            let custom =
+                declared.as_ref().is_some_and(|(node, _)| self.implemented(&node.class.name, name, &call.desc));
             if custom && !written {
                 return Some(Size::Unknown);
             }

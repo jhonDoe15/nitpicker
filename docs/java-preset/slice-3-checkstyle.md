@@ -102,7 +102,8 @@ differs from the original tool's:
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a
   base class of the project's own included) and mixed-case names are still reported.
-- **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`) that a
+- **Serialized test fixtures are not named.** A type declared in a test source set (under `src/`, a set other than `main` whose
+  name has the word `it` or a word starting with `test`, such as `test`, `integrationTest` or `testFixtures`) that a
   serializer call takes or returns (`writeValueAsString`, `readValue`, `convertValue`, `toJson` and similar, by the
   type, a `new` of it, a `.class` literal or a variable of it) is a fixture: its member names are the input the test
   checks. The naming checks skip the innermost such type around a finding, so a production type nested in a fixture
@@ -139,3 +140,19 @@ differs from the original tool's:
   `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
   (`javaStyle` `spring`), both checks are suppressed (`checkstyle-suppressions-spring.xml`), in Gradle, in Maven and
   on the engine. Projects with any other formatter, or none, keep them.
+- **Lambdas as switch branches, on the engine.** In `case RED -> s -> ...` the case constant is not a lambda
+  parameter, so `LambdaParameterName` does not report it (#4151). The engine still checks the lambda the branch holds
+  (`case RED -> Bad -> ...` reports `Bad`), which Checkstyle does only for a parenthesised `(Bad)`.
+- **Stray semicolons.** `OneStatementPerLine` does not report a line that holds only an empty declaration's `;`
+  (`;` below `A, B;` or below a field), in Checkstyle and on the engine (#4183). A `;` that closes a statement
+  from an earlier line, or follows a `}`, is still reported.
+- **Bit layout numbers.** `MagicNumber` skips a shift count of whole bytes (8 to 56) and a hex mask of whole bytes
+  (`0xFF`, `0x00FF0000`, and the varint bits `0x7F` and `0x80`) that is an operand of `&` or `|`, in Checkstyle
+  and on the engine (#4158). Other shift counts and masks, compared or passed values and decimal numbers are still
+  reported. Kotlin's detekt `MagicNumber` is unchanged.
+- **Values read before the statements that change them.** `VariableDeclarationUsageDistance` skips a variable whose
+  initializer reads a clock (`System.nanoTime`, `System.currentTimeMillis`, `Instant.now`), or calls a method on, or
+  with, a variable or `this` field that a statement before the first use also calls or passes to a call or a
+  constructor, in Checkstyle and on the engine (#4256). A call inside a lambda or a class body of the initializer
+  does not run there and does not count. Moving such a declaration next to its use would change the
+  value.

@@ -226,10 +226,15 @@ The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine
 run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
 `java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the
 session's fingerprint) starts `session --inbox <folder>/<group>` and waits up to 5 s for `session.json`; every request
-of that group then goes out as `java-module --session`. The run's end writes `finish` in every group folder, waits for
-`session.json` to go, and removes the folder. A group that is one call (not a `java-module` request) and a session that
-does not come up run as before; `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ
-(`--synthetic-parameter-names`, #4478) get their own session until that setting is per request.
+of that group then goes out as `java-module --session`. The calls that read a class
+path go there also when nothing is grouped with them (SpotBugs, the javac lint stand-in, the only Error Prone set of a
+project, the Spring architecture rules), as a request of one family, so what the session already holds is not read
+again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
+folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
+architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
+`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
+#4478) get their own session until that setting is per request.
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
@@ -1741,6 +1746,15 @@ fixture and a still-reported twin for each.
   of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
   code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
   count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
+- `PREDICTABLE_RANDOM` (#4194): nor where every number drawn from the generator only picks a server, an index into
+  a collection whose name ends in servers, nodes, hosts, instances, replicas and the like, or draws a sample compared with a
+  rate or probability. A field other files can read is not judged this way.
+  `tests/spotbugs_security_false_positives.rs` holds the cases of this and the next two.
+- `UNSAFE_HASH_EQUALS` (#4225): a comparison with a member of a manifest or of metadata, directly or through a
+  local, is not reported unless a side or the method names a secret (password, token, key, signature, HMAC, code
+  and the like) or the holder is a repository, service or store.
+- `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` (#4203): a `throw` of the parameter of an enclosing `catch` that nothing
+  assigns is not reported: the method only passes on what was thrown.
 - `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
   abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never
   taken as free of side effects because the only implementation the run has is pure.
@@ -1753,6 +1767,18 @@ fixture and a still-reported twin for each.
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `EI_EXPOSE_REP` (#4227): `Collections.unmodifiableCollection` and the sequenced unmodifiable views count as values
+  nobody can change, as `List.copyOf` and `unmodifiableList` already do.
+- `EI_EXPOSE_REP2`, `EI_EXPOSE_STATIC_REP2` (#4235): a stored `java.util.concurrent` handle is not reported (atomics, locks, latches,
+  barriers, semaphores, phasers, exchangers, executors, blocking and concurrent queues): it is passed in to be
+  shared, and a copy would coordinate nothing.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` on records (#4126): a component whose implicit or compact canonical constructor
+  keeps the caller's object is reported once, as `EI_EXPOSE_REP2`. Not reported when every construction of the
+  record in the run (`new`, and `this(...)` inside it) passes an object the caller no longer holds: one made in
+  place, copied, deserialised, or a local that is only filled and looped over before the construction and never
+  used after it. A `::new` reference, or a record the run never constructs, is reported. Constructions the run does
+  not read as Java are not seen: a library consumer's, another module's and Kotlin code. A record with an explicit
+  canonical constructor or accessor keeps the two findings.
 - `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
   `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
   share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
@@ -1776,6 +1802,12 @@ fixture and a still-reported twin for each.
   count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
   only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
   JDK comparison, or any other call.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4239, #4044): nor when every added instance field is `final` and set to a
+  compile-time constant where it is declared, or, in an `@Entity` or `@MappedSuperclass` inheriting from one, is a
+  `@ManyToOne`, a `@OneToOne(mappedBy = ...)` or a JPA `@Transient` field.
+- `EC_UNRELATED_TYPES_USING_POINTER_EQUALITY` (#4223): not reported when the declared types are an interface and an
+  enum or final class that does not implement it. javac refuses that comparison, so the run's class path holds
+  another version of one of them than the sources were compiled against.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
   `Runnable` (a `Thread` is one), `call()` of a `Callable` or `doJob()`/`doJobWithResult()` of a Play `Job`, found by

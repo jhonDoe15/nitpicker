@@ -114,6 +114,7 @@ export type CallableFact = {
   owner?: string;
   exported: boolean;
   entry?: true;
+  refuses?: true;
   published?: true;
   params?: readonly unknown[];
   returns?: string;

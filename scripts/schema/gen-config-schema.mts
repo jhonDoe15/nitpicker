@@ -1,4 +1,5 @@
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -13,7 +14,7 @@ export async function renderConfigSchema(): Promise<string> {
 }
 
 export async function isStale(): Promise<boolean> {
-  return (await renderConfigSchema()) !== readFileSync(SCHEMA_FILE, 'utf8');
+  return (await renderConfigSchema()) !== (await readFile(SCHEMA_FILE, 'utf8'));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

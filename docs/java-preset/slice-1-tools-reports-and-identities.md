@@ -55,6 +55,14 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
 - **Several projects.** Each Gradle project's reports are read on their own and their findings
   joined. A finding about a whole project (path `.`, such as the mutation summary) gets
   `@<project path>` appended to its identity when the build has more than one project.
+- **SpotBugs fields reached from outside.** `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` and
+  `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` are dropped for a public class of a published library, whose consumers
+  read and write its fields. An unread field is also dropped for a class a JSON library reads or writes (bound with
+  `fromJson` or `readValue`, annotated for Jackson or Gson, or passed to `toJson` or `writeValueAsString`).
+  `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS` is dropped when the private map field is only ever assigned a new
+  `HashMap`, `LinkedHashMap`, `TreeMap` or `ConcurrentHashMap`, in a file with no Lombok annotation that writes
+  setters or constructors. Only the module's Java sources are read: a Kotlin class, or a model another module
+  serialises, stays reported.
 - **SpotBugs entity associations.** `EI_EXPOSE_REP` and `EI_EXPOSE_REP2` are dropped for a field
   annotated `@ManyToOne` or `@OneToOne`: an entity hands out its associated entity on purpose.
   Collections and other mutable values still fail, and the message names the copy (`List.copyOf`,

@@ -26,7 +26,7 @@ const SETTINGS_FILES = ['settings.gradle', 'settings.gradle.kts'];
 const BUILD_ROOT_MARKERS = ['.git', '.mvn', ...SETTINGS_FILES];
 const WRAPPER_PROPERTIES = path.join('gradle', 'wrapper', 'gradle-wrapper.properties');
 const ISOLATED_PROJECTS = /^\s*(org\.gradle\.(?:unsafe\.)?isolated-projects)\s*[=:]\s*true\s*$/gmu;
-const PINNED_GRADLE = /^distributionUrl=.*gradle-([\d.]+(?:-[\w.]+)?)-(?:bin|all)\.zip\s*$/mu;
+const PINNED_GRADLE = /^distributionUrl=.*\/gradle-([\d.]+(?:-[\w.-]+)?)-(?:bin|all)\.zip\s*$/mu;
 
 export function gradleTarget(options: GradleRequest): SpawnTarget {
   return wrapperTarget({
