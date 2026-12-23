@@ -55,4 +55,12 @@ impl Types {
         let symbol = self.answered(resolved.map(Some)).flatten();
         symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default()
     }
+
+    pub fn property_declarations_at(&mut self, object: &str, name: &str) -> Vec<String> {
+        let Some(kind) = self.type_at_handle(object) else { return Vec::new() };
+        let found = self.property(&kind, name);
+        let resolved = self.session.resolved(found);
+        let symbol = self.answered(resolved.map(Some)).flatten();
+        symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default()
+    }
 }

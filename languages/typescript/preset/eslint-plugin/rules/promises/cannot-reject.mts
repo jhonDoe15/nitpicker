@@ -189,21 +189,30 @@ function isCatchingFunction(
   );
 }
 
-function calleeSymbolNode(callee: TypeScript.Node): TypeScript.Node {
+function symbolOf(
+  checker: TypeScript.TypeChecker,
+  callee: TypeScript.Node,
+): TypeScript.Symbol | undefined {
   if (ts.isPropertyAccessExpression(callee)) {
-    return callee.name;
+    return checker.getSymbolAtLocation(callee.name);
   }
-  if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
-    return callee.argumentExpression;
+  if (!ts.isElementAccessExpression(callee)) {
+    return checker.getSymbolAtLocation(callee);
   }
-  return callee;
+  const key = skipOuterExpressions(callee.argumentExpression);
+  if (!ts.isStringLiteralLike(key)) {
+    return checker.getSymbolAtLocation(callee);
+  }
+  return key === callee.argumentExpression
+    ? checker.getSymbolAtLocation(key)
+    : checker.getPropertyOfType(checker.getTypeAtLocation(callee.expression), key.text);
 }
 
 function calleeDeclarations(
   checker: TypeScript.TypeChecker,
   callee: TypeScript.Node,
 ): readonly TypeScript.Declaration[] {
-  const symbol = checker.getSymbolAtLocation(calleeSymbolNode(callee));
+  const symbol = symbolOf(checker, callee);
   const target =
     symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
       ? checker.getAliasedSymbol(symbol)
