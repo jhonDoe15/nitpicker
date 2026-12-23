@@ -248,7 +248,7 @@ describe('the shared fact rules', () => {
     withLanguageRegistered('public-alternative-bypass', 'go', () => {
       expect(sharedFactExceptionRules()).toEqual([
         ...python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
-        ...MODEL_DESIGN_RULES.filter((rule) => rule !== 'unused-result'),
+        ...MODEL_DESIGN_RULES.filter((rule) => rule === 'shallow-module'),
         'refused-member',
       ]);
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);

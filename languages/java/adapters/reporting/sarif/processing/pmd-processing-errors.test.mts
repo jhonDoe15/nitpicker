@@ -118,6 +118,15 @@ describe('pmdProcessingErrors', () => {
     expect(identities(26)).toEqual(identities(31));
   });
 
+  it('keeps both notices when a colon in one path makes the identity texts equal', () => {
+    const findings = processingErrors(
+      log(notification('A.java:B', 'C'), notification('A.java', 'B:C')),
+      context,
+    );
+
+    expect(findings.map(({ path }) => path)).toEqual(['A.java:B', 'A.java']);
+  });
+
   it.each([{}, 'abc', [null], [{}], [42]])('survives malformed locations %j', (locations) => {
     const findings = processingErrors(
       log({ message: { text: 'bad' }, locations }, { message: 'not a record', locations: 5 }),

@@ -13,13 +13,16 @@ type CountedRule = { readonly pattern: RegExp; readonly unit: string; readonly r
 type Locate = (file: unknown, line: unknown) => unknown;
 
 const LITERAL = 'Use one constant for the literal.';
+const LINES = 'lines';
+const COMPLEXITY_IS = 'Complexity is {count}';
+const DEPTH_IS = 'depth is {count}';
 
 const CHECKSTYLE_COUNTS = new Map<string, CountedRule>([
   ['ExecutableStatementCount', countPattern('statement count is {count}', 'executable statements')],
-  ['AnonInnerLength', countPattern('class length is {count} lines', 'lines', REMEDIES.class)],
-  ['FileLength', countPattern('File length is {count} lines', 'lines', REMEDIES.file)],
-  ['LambdaBodyLength', countPattern('body length is {count} lines', 'lines')],
-  ['MethodLength', countPattern('length is {count} lines', 'lines')],
+  ['AnonInnerLength', countPattern('class length is {count} lines', LINES, REMEDIES.class)],
+  ['FileLength', countPattern('File length is {count} lines', LINES, REMEDIES.file)],
+  ['LambdaBodyLength', countPattern('body length is {count} lines', LINES)],
+  ['MethodLength', countPattern('length is {count} lines', LINES)],
   ['OuterTypeNumber', countPattern('Outer types defined is {count}', 'outer types', REMEDIES.file)],
   [
     'ParameterNumber',
@@ -38,16 +41,13 @@ const CHECKSTYLE_COUNTS = new Map<string, CountedRule>([
     'ClassDataAbstractionCoupling',
     countPattern('Coupling is {count}', 'instantiated classes', REMEDIES.coupling),
   ],
-  [
-    'ClassFanOutComplexity',
-    countPattern('Complexity is {count}', 'used classes', REMEDIES.coupling),
-  ],
-  ['CyclomaticComplexity', countPattern('Complexity is {count}', 'cyclomatic complexity')],
+  ['ClassFanOutComplexity', countPattern(COMPLEXITY_IS, 'used classes', REMEDIES.coupling)],
+  ['CyclomaticComplexity', countPattern(COMPLEXITY_IS, 'cyclomatic complexity')],
   ['JavaNCSS', countPattern('is {count}', 'non-commenting source statements')],
-  ['NPathComplexity', countPattern('Complexity is {count}', 'NPath complexity')],
-  ['NestedForDepth', countPattern('depth is {count}', 'for nesting levels', REMEDIES.nesting)],
-  ['NestedIfDepth', countPattern('depth is {count}', 'if-else nesting levels', REMEDIES.nesting)],
-  ['NestedTryDepth', countPattern('depth is {count}', 'try nesting levels', REMEDIES.nesting)],
+  ['NPathComplexity', countPattern(COMPLEXITY_IS, 'NPath complexity')],
+  ['NestedForDepth', countPattern(DEPTH_IS, 'for nesting levels', REMEDIES.nesting)],
+  ['NestedIfDepth', countPattern(DEPTH_IS, 'if-else nesting levels', REMEDIES.nesting)],
+  ['NestedTryDepth', countPattern(DEPTH_IS, 'try nesting levels', REMEDIES.nesting)],
   ['ReturnCount', countPattern('Return count is {count}', 'return statements')],
   ['ThrowsCount', countPattern('Throws count is {count}', 'declared exceptions')],
   ['MultipleStringLiterals', countPattern('appears {count} times', 'uses of the literal', LITERAL)],
@@ -89,7 +89,7 @@ function countedRule(finding: unknown): CountedRule | undefined {
 
 function countOf(finding: unknown): unknown {
   const counted = countedRule(finding);
-  const count: unknown =
+  const count =
     counted === undefined
       ? undefined
       : countInMessage(fieldOf(finding, 'message'), counted.pattern);

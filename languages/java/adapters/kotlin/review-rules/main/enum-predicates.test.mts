@@ -56,6 +56,12 @@ const SETTLED = chain([
   comparison('status', 'Status.SHIPPED'),
 ]);
 
+describe('enumMessage', () => {
+  it('keeps a dollar sign in the type name as written', () => {
+    expect(enumMessage('Cash$&')).toBe(enumMessage('Cash').replaceAll('Cash', () => 'Cash$&'));
+  });
+});
+
 describe('exhaustive enum predicate in Kotlin', () => {
   it('reports a subset chain over a project enum with the Java rule id and exception route', () => {
     const findings = findingsFor([SETTLED]);
