@@ -9,15 +9,6 @@ import {
 } from '../../../typescript/preset/clean-projects/test-support/clean-project.mts';
 
 const FIXTURE_TIMEOUT_MS = 180_000;
-const MOCHA_MUTATION_SKIPPED = {
-  tool: 'mutation',
-  snapshot: 'head',
-  rule: 'mutation-unsupported-runner',
-  path: '.',
-  message:
-    "mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha up to 11, " +
-    'and this project uses Mocha 12. Coverage and CRAP still run; use Mocha 11 to get mutation testing.',
-};
 function plantedOutput(root: string): string {
   return [
     '',
@@ -53,17 +44,9 @@ describe('JavaScript projects tested without Vitest', () => {
     return cleanProjects.createProject({ fixtureRoot, name: fixture, files });
   }
 
-  it.each([
-    { fixture: 'node-test-clean', status: 'clean', exit: 0, toolErrors: [] },
-    {
-      fixture: 'mocha-dom-clean',
-      status: 'tool-error',
-      exit: 2,
-      toolErrors: [MOCHA_MUTATION_SKIPPED],
-    },
-  ])(
+  it.each(['node-test-clean', 'mocha-dom-clean'])(
     'runs every test file of $fixture and reports no enforceable finding',
-    async ({ fixture, status, exit, toolErrors }) => {
+    async (fixture) => {
       const { exitCode, stderrText, summary, findings, ...run } = await runSnapshot(
         createProject(fixture),
       );
@@ -72,11 +55,11 @@ describe('JavaScript projects tested without Vitest', () => {
       expect(
         viewFindings(findings).filter(({ classification }) => classification === 'enforceable'),
       ).toEqual([]);
-      expect(run.toolErrors).toEqual(toolErrors);
-      expect(fieldOf(summary, 'overallStatus')).toBe(status);
+      expect(run.toolErrors).toEqual([]);
+      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
       expect(metricValue(findings, 'coverage', 'test-count')).toBe(2);
       expect(metricValue(findings, 'test-runtime', 'summary:analyzedTests')).toBe(2);
-      expect(exitCode).toBe(exit);
+      expect(exitCode).toBe(0);
     },
     FIXTURE_TIMEOUT_MS,
   );

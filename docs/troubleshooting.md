@@ -690,7 +690,7 @@ your own `tsc` accepts the config but oxlint rejects it, report it, and lint wit
 ### Mutation testing is skipped for this runner
 
 **Symptom.** `mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha
-up to 11, and this project uses Mocha 12. Coverage and CRAP still run; use Mocha 11 to get mutation
+up to 12, and this project uses Mocha 13. Coverage and CRAP still run; use Mocha 12 to get mutation
 testing.` Mutation testing is skipped and the run cannot exit 0.
 
 **Cause.** Mutation testing runs through a Stryker runner for each test runner, and the Mocha runner
