@@ -16,11 +16,13 @@ const ASSERTING = new RegExp(
   ].join('|'),
   'u',
 );
-const ASSIGNMENT = /^\s*[\w.?!\]\[]+\s*[-+*/]?=(?!=)/u;
-const BINDING = /^\s*(?:val|var)\s+(\w+)/u;
+const ASSIGNMENT = /^\s*[\w.?!\][]+\s*[-+*/]?=(?!=)/u;
+const BINDING = /^\s*va[lr]\s+(\w+)/u;
+const DESTRUCTURING = /^\s*va[lr]\s*\(([^)]*)\)/u;
+const RETURN = /^\s*return(?![\w@])/u;
 const WRAPPER = /^\s*(?:return\s+)?\w+(?:\s*\([^{}]*\))?\s*\{/u;
 const CONTINUED_BEFORE = /(?:[-=(,.&|+*/%?:<[]|->)\s*$/u;
-const CONTINUED_AFTER = /^\s*(?:[.?:)\]}+&|=-]|\?\.|\{|as\s|shouldBe|shouldNotBe|should[A-Z])/u;
+const CONTINUED_AFTER = /^\s*(?:[.?:)\]}+&|={-]|as\s|should[A-Z])/u;
 const OPENERS = new Set(['(', '[', '{']);
 const CLOSERS = new Set([')', ']', '}']);
 
@@ -28,8 +30,8 @@ function statementsIn(code: string, { start, end }: Span): Span[] {
   const found: Span[] = [];
   let depth = 0;
   let from = start;
-  for (let at = start; at < end; at += 1) {
-    const char = code[at] ?? '';
+  for (const [index, char] of [...code.slice(start, end)].entries()) {
+    const at = start + index;
     depth += OPENERS.has(char) ? 1 : 0;
     depth -= CLOSERS.has(char) ? 1 : 0;
     const breaks =
@@ -46,22 +48,31 @@ function statementsIn(code: string, { start, end }: Span): Span[] {
   return found.filter((span) => code.slice(span.start, span.end).trim() !== '');
 }
 
-function unwrapped(scanned: TestScanned, body: Span): Span {
+function lambdaBody(scanned: TestScanned, body: Span): Span | undefined {
   const { code } = scanned;
-  const statements = statementsIn(code, body);
-  const only = statements.length === 1 ? statements[0] : undefined;
-  if (only === undefined) {
-    return body;
+  const [only, ...rest] = statementsIn(code, body);
+  if (only === undefined || rest.length > 0) {
+    return undefined;
   }
   const head = WRAPPER.exec(code.slice(only.start, only.end));
   if (head === null) {
-    return body;
+    return undefined;
   }
   const open = only.start + head[0].length - 1;
   const close = closeOf(scanned, open);
   return code.slice(close + 1, only.end).trim() === ''
-    ? unwrapped(scanned, { start: open + 1, end: close })
-    : body;
+    ? { start: open + 1, end: close }
+    : undefined;
+}
+
+function unwrapped(scanned: TestScanned, body: Span): Span {
+  let inner = body;
+  let next = lambdaBody(scanned, inner);
+  while (next !== undefined) {
+    inner = next;
+    next = lambdaBody(scanned, inner);
+  }
+  return inner;
 }
 
 function sourceOf(scanned: TestScanned, { start, end }: Span): string {
@@ -78,11 +89,10 @@ function mentions(text: string, name: string): boolean {
 
 function readBack(
   scanned: TestScanned,
-  statements: Span[],
-  statement: Span,
+  { statements, asserted }: { statements: Span[]; asserted: Span },
   name: string,
 ): boolean {
-  const asserted = scanned.code.slice(statement.start, statement.end);
+  const checked = scanned.code.slice(asserted.start, asserted.end);
   const word = escapeRegExp(name);
   return statements.some((other) => {
     const written = scanned.code.slice(other.start, other.end);
@@ -94,16 +104,35 @@ function readBack(
     }
     const field = escapeRegExp(groupOf(property, 1));
     return new RegExp(String.raw`\.(?:(?:get|is))?${field}(?![\w=])(?!\s*=[^=])`, 'iu').test(
-      asserted,
+      checked,
     );
   });
+}
+
+function boundNames(statement: string): string[] {
+  const destructured = DESTRUCTURING.exec(statement);
+  if (destructured !== null) {
+    return groupOf(destructured, 1)
+      .split(',')
+      .map((part) => part.replace(/:.*/u, '').trim());
+  }
+  const single = BINDING.exec(statement)?.[1];
+  return single === undefined ? [] : [single];
+}
+
+function returnedByHelper(
+  scanned: TestScanned,
+  { body, read, tests }: { body: Span; read: ClockHit; tests: Span[] },
+): boolean {
+  const inTest = tests.some(({ start, end }) => start <= read.offset && read.offset < end);
+  return !inTest && scanned.code.slice(0, body.start).trimEnd().endsWith('=');
 }
 
 export function fillsFixture(scanned: TestScanned, read: ClockHit, tests: Span[]): boolean {
   const body =
     functionAround(scanned, read.offset)?.body ??
     tests.find(({ start, end }) => start <= read.offset && read.offset < end);
-  if (body === undefined) {
+  if (body === undefined || returnedByHelper(scanned, { body, read, tests })) {
     return false;
   }
   const statements = statementsIn(scanned.code, unwrapped(scanned, body));
@@ -113,19 +142,18 @@ export function fillsFixture(scanned: TestScanned, read: ClockHit, tests: Span[]
     return false;
   }
   const text = scanned.code.slice(statement.start, statement.end);
-  if (ASSIGNMENT.test(text)) {
+  if (ASSIGNMENT.test(text) || RETURN.test(text)) {
     return false;
   }
-  const name = BINDING.exec(text)?.[1];
-  return (
-    name === undefined ||
-    statements
-      .slice(at + 1)
-      .every(
-        (later) =>
+  const names = boundNames(text);
+  return statements
+    .slice(at + 1)
+    .every((later) =>
+      names.every(
+        (name) =>
           !asserts(scanned, later) ||
           !mentions(sourceOf(scanned, later), name) ||
-          readBack(scanned, statements, later, name),
-      )
-  );
+          readBack(scanned, { statements, asserted: later }, name),
+      ),
+    );
 }

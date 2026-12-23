@@ -34,7 +34,7 @@ export function isolationReports(
   const clock = isFaked(scanned)
     ? []
     : clockReads(scanned).filter(
-        (read) => !isMeasuring(scanned, read) && !fillsFixture(scanned, read, tests),
+        (read) => !(isMeasuring(scanned, read) || fillsFixture(scanned, read, tests)),
       );
   return [
     ...clock.map((hit) => reportOf(scanned, CLOCK, hit)),

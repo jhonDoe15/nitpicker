@@ -292,4 +292,23 @@ class FakedTest {
       'AgeTest.users@22',
     ]);
   });
+
+  it('reports a helper that returns the clock and a destructured read that is compared', () => {
+    const text = `${HEAD}class HelperTest {
+    private fun current() = Instant.now()
+
+    private fun today(): LocalDate {
+        return LocalDate.now()
+    }
+
+    @Test
+    fun compares() {
+        val (stamp, count) = Pair(Instant.now(), 1)
+        assertEquals(stamp, order.created)
+    }
+}
+`;
+
+    expect(reads(text)).toHaveLength(3);
+  });
 });
