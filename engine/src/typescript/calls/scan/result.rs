@@ -2,8 +2,8 @@
 //! parameter or a call it forwards stands for.
 use crate::context::calls::{Built, Parameter};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, ObjectPropertyKind, TSSignature, TSType, TSTypeAnnotation, TSTypeName};
 use oxc_ast::ast::TSTypeParameterDeclaration;
+use oxc_ast::ast::{Expression, ObjectPropertyKind, TSSignature, TSType, TSTypeAnnotation, TSTypeName};
 use oxc_semantic::Semantic;
 use oxc_span::GetSpan;
 use std::collections::HashMap;
@@ -25,7 +25,11 @@ struct Returned {
 pub(super) struct Returns(HashMap<u32, Returned>);
 
 pub(super) fn generics(declared: Option<&TSTypeParameterDeclaration>) -> Vec<String> {
-    declared.into_iter().flat_map(|list| &list.params).map(|one| one.name.name.to_string()).collect()
+    declared
+        .into_iter()
+        .flat_map(|list| &list.params)
+        .map(|one| one.name.name.to_string())
+        .collect()
 }
 
 /// A value that is plainly one: written out, computed or a name, never a call or `this`.
@@ -44,9 +48,13 @@ fn plain(value: &Expression) -> bool {
 }
 
 fn members(value: &Expression) -> Vec<String> {
-    let Expression::ObjectExpression(object) = value.get_inner_expression() else { return Vec::new() };
+    let Expression::ObjectExpression(object) = value.get_inner_expression() else {
+        return Vec::new();
+    };
     let named = |property: &ObjectPropertyKind| match property {
-        ObjectPropertyKind::ObjectProperty(it) => it.key.static_name().and_then(|name| name.as_str().map(str::to_string)),
+        ObjectPropertyKind::ObjectProperty(it) => {
+            it.key.static_name().and_then(|name| name.as_str().map(str::to_string))
+        }
         ObjectPropertyKind::SpreadProperty(_) => None,
     };
     object.properties.iter().filter_map(named).collect()
@@ -77,14 +85,18 @@ fn written(written: &TSType, generics: &[String], listed: &mut Vec<String>) -> b
         TSType::TSUnionType(union) => union.types.iter().any(|one| self::written(one, generics, listed)),
         TSType::TSTypeLiteral(literal) => {
             let named = |member: &TSSignature| match member {
-                TSSignature::TSPropertySignature(it) => it.key.static_name().and_then(|name| name.as_str().map(str::to_string)),
+                TSSignature::TSPropertySignature(it) => {
+                    it.key.static_name().and_then(|name| name.as_str().map(str::to_string))
+                }
                 _ => None,
             };
             listed.extend(literal.members.iter().filter_map(named));
             true
         }
         TSType::TSTypeReference(reference) => {
-            let TSTypeName::IdentifierReference(name) = &reference.type_name else { return true };
+            let TSTypeName::IdentifierReference(name) = &reference.type_name else {
+                return true;
+            };
             if generics.iter().any(|generic| generic == name.name.as_str()) {
                 return false;
             }
@@ -107,9 +119,10 @@ impl Returns {
             match node.kind() {
                 AstKind::ReturnStatement(statement) => {
                     let Some(value) = &statement.argument else { continue };
-                    let owner = semantic.nodes().ancestor_kinds(node.id()).find(|kind| {
-                        matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_))
-                    });
+                    let owner = semantic
+                        .nodes()
+                        .ancestor_kinds(node.id())
+                        .find(|kind| matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)));
                     if let Some(owner) = owner {
                         found.entry(owner.span().start).or_default().take(value);
                     }
@@ -143,7 +156,11 @@ impl Returns {
             Some(annotation) => returned.any && written(&annotation.type_annotation, generics, &mut listed),
             None => returned.plain,
         };
-        let failure = FAILURES.iter().find(|failure| listed.iter().any(|name| name == *failure));
-        valued.then(|| Built { failure: failure.map(ToString::to_string) })
+        let failure = FAILURES
+            .iter()
+            .find(|failure| listed.iter().any(|name| name == *failure));
+        valued.then(|| Built {
+            failure: failure.map(ToString::to_string),
+        })
     }
 }

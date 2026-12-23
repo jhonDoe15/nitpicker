@@ -60,7 +60,15 @@ fn lists_the_results_that_every_caller_drops() {
     let listed = facts["unusedResults"].as_array().expect("unused results");
     let found: Vec<(&str, &str)> = listed
         .iter()
-        .map(|one| (one["name"].as_str().unwrap_or(""), one["failure"].as_str().unwrap_or("")))
+        .map(|one| {
+            (
+                one["name"].as_str().unwrap_or(""),
+                one["failure"].as_str().unwrap_or(""),
+            )
+        })
         .collect();
-    assert_eq!(found, vec![("written", "error"), ("counted", ""), ("listed", ""), ("awaited", "")]);
+    assert_eq!(
+        found,
+        vec![("written", "error"), ("counted", ""), ("listed", ""), ("awaited", "")]
+    );
 }

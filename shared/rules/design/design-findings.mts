@@ -16,7 +16,7 @@ import { refusedMemberFindings } from './surface/refused-member.mts';
 import { dataClumpFindings } from './surface/data-clump.mts';
 import { disjointConsumerGroupFindings } from './surface/disjoint-consumer-groups.mts';
 import { shallowModuleFindings } from './surface/shallow-module.mts';
-import { unusedResultFindings } from './surface/unused-result.mts';
+import { unusedResultFindings } from './results/unused-result.mts';
 
 type DesignRule = (index: DesignIndex, finding: DesignFinding, policy: FactPolicy) => Finding[];
 
