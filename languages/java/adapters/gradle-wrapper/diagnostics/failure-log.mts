@@ -18,7 +18,7 @@ function keepingExplained(error: unknown, wrapped: Error): Error {
 }
 
 function withLineBeforeLink(message: string, line: string): string {
-  const link: unknown = troubleshootingLinkOf(message);
+  const link = troubleshootingLinkOf(message);
   return link === undefined
     ? `${message}\n${line}`
     : `${textOf(withoutTroubleshooting(message))}\n${line}\n${textOf(link)}`;
