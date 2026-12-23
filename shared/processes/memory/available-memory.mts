@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { freemem, totalmem } from 'node:os';
 import path from 'node:path';
-import { valueOr } from '../../values/attempt/attempt.mts';
 import { memoized } from '../../values/caching/memoized.mts';
 import { machineMemory } from '../machine-capacity.mts';
+import { readText } from './memory-kills.mts';
 import { admissionMemoryMegabytes } from './node-heap.mts';
 
 type ReadText = (file: string) => string | undefined;
@@ -34,10 +33,6 @@ const CGROUPS = [
   },
 ];
 
-function readText(file: string): string | undefined {
-  return valueOr(() => readFileSync(file, 'utf8').trim(), undefined);
-}
-
 function ownPath(controller: string, read: ReadText): string {
   for (const line of (read('/proc/self/cgroup') ?? '').split(/\r?\n/u)) {
     const [, controllers, ...rest] = line.split(':');
@@ -63,16 +58,24 @@ function reclaimableBytes(statistics: string | undefined, name: string): number 
 
 type Cgroup = (typeof CGROUPS)[number];
 
+function smallest(first: number, rest: readonly number[]): number {
+  return rest.reduce((least, each) => Math.min(least, each), first);
+}
+
+function numberIn(read: ReadText, file: string): number {
+  return Number.parseInt(read(file) ?? '', 10);
+}
+
 function roomIn(folder: string, cgroup: Cgroup, { physical, read }: Host): number | undefined {
-  const bounds = cgroup.limits
-    .map((limit) => Number(read(`${folder}/${limit}`)))
-    .filter((bound) => bound > 0 && bound < physical);
-  const use = Number(read(`${folder}/${cgroup.used}`));
-  if (bounds.length === 0 || Number.isNaN(use)) {
+  const [bound, ...others] = cgroup.limits
+    .map((limit) => numberIn(read, `${folder}/${limit}`))
+    .filter((each) => each > 0 && each < physical);
+  const use = numberIn(read, `${folder}/${cgroup.used}`);
+  if (bound === undefined || Number.isNaN(use)) {
     return undefined;
   }
   const reused = reclaimableBytes(read(`${folder}/memory.stat`), cgroup.reclaimable);
-  return Math.max(0, Math.min(...bounds) - use + reused);
+  return Math.max(0, smallest(bound, others) - use + reused);
 }
 
 function containerRoom(host: Host): number {
@@ -81,7 +84,7 @@ function containerRoom(host: Host): number {
       (folder) => roomIn(folder, cgroup, host) ?? [],
     ),
   );
-  return Math.min(host.free, ...rooms);
+  return smallest(host.free, rooms);
 }
 
 /**
