@@ -109,6 +109,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
+      "reason": "The filter drops only the format specifiers that take no argument, so the positions still line up with the arguments."
+    },
+    {
       "rule": "nitpicker/no-internal-module-mocks",
       "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
       "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
