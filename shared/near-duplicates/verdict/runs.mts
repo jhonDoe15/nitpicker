@@ -55,12 +55,13 @@ function commonStretches(leftBlock: KeyedBlock, rightBlock: KeyedBlock): Stretch
   }
   const { table, width } = runLengths(left, right);
   const stretches: Stretch[] = [];
-  const columns = [...right.keys()];
-  for (const [i, j] of cells(left.keys(), columns)) {
-    const length = cellAt(table, i * width + j);
-    const maximal = i === 0 || j === 0 || left[i - 1] !== right[j - 1];
-    if (maximal && length >= THRESHOLDS.minRunStatements) {
-      stretches.push({ i, j, length: Math.min(length, THRESHOLDS.maxRunWindow) });
+  for (const i of left.keys()) {
+    for (const j of right.keys()) {
+      const length = cellAt(table, i * width + j);
+      const maximal = i === 0 || j === 0 || left[i - 1] !== right[j - 1];
+      if (maximal && length >= THRESHOLDS.minRunStatements) {
+        stretches.push({ i, j, length: Math.min(length, THRESHOLDS.maxRunWindow) });
+      }
     }
   }
   return stretches;

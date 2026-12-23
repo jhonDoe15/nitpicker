@@ -27,6 +27,9 @@ describe('mutantMessage', () => {
     );
   });
 
+  const advice =
+    'Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.';
+
   it('shortens a long replacement to one line', () => {
     const message = mutantMessage({
       status: 'Survived',
@@ -34,9 +37,9 @@ describe('mutantMessage', () => {
       replacement: `{\n${'  x;\n'.repeat(40)}}`,
     });
 
-    expect(message).toContain('`{ x; x;');
-    expect(message).toContain('…`');
-    expect(message).not.toContain('\n');
+    expect(message).toBe(
+      `Survived BlockStatement: replacing this code with \`{${' x;'.repeat(26)} …\` fails no test. ${advice}`,
+    );
   });
 
   it('keeps the plain status for other mutants', () => {
@@ -45,31 +48,14 @@ describe('mutantMessage', () => {
     );
   });
 
-  it('shows an empty replacement as two quotes, not as empty backticks', () => {
-    const message = mutantMessage({
-      status: 'Survived',
-      label: 'BlockStatement',
-      replacement: ' ',
-    });
-
-    expect(message).toContain("with `''` (an empty string) fails no test");
-    expect(message).not.toContain('``');
-  });
-
-  it('shows an emptied template literal as an empty string and keeps backticks readable', () => {
-    const emptied = mutantMessage({
-      status: 'Survived',
-      label: 'StringLiteral',
-      replacement: '``',
-    });
-    const template = mutantMessage({
-      status: 'Survived',
-      label: 'StringLiteral',
-      replacement: '`${left}`',
-    });
-
-    expect(emptied).toContain("with `''` (an empty string) fails no test");
-    expect(template).toContain('with `` `${left}` `` fails no test');
+  it.each([
+    ['BlockStatement', ' ', "`''` (an empty string)"],
+    ['StringLiteral', '``', "`''` (an empty string)"],
+    ['StringLiteral', '`${left}`', '`` `${left}` ``'],
+  ])('shows a %s replacement %j readably', (label, replacement, shown) => {
+    expect(mutantMessage({ status: 'Survived', label, replacement })).toBe(
+      `Survived ${label}: replacing this code with ${shown} fails no test. ${advice}`,
+    );
   });
 
   it('tells apart mutants of one kind by column and original code', () => {
@@ -88,8 +74,8 @@ describe('mutantMessage', () => {
       replacement: 'false',
     });
 
-    expect(first).toContain(
-      'Survived ConditionalExpression at column 15: replacing `a > b` with `true` fails no test.',
+    expect(first).toBe(
+      `Survived ConditionalExpression at column 15: replacing \`a > b\` with \`true\` fails no test. ${advice}`,
     );
     expect(second).not.toBe(first);
   });

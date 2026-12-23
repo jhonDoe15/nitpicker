@@ -30,8 +30,7 @@ function isOmittedMember(value: unknown): boolean {
     typeof value === 'object' &&
     value !== null &&
     typeof Reflect.get(value, 'toJSON') === 'function';
-  const text: unknown = converts ? JSON.stringify(value) : '';
-  return text === undefined;
+  return converts && (JSON.stringify(value) as string | undefined) === undefined;
 }
 
 function childrenOf(value: unknown): readonly unknown[] {
@@ -63,8 +62,8 @@ function membersOf(value: Readonly<Record<string, unknown>>): Members {
 }
 
 function leafText(value: unknown, space: string): string {
-  const text: unknown = JSON.stringify(isOmitted(value) ? null : value, null, space);
-  return typeof text === 'string' ? text : 'null';
+  const leaf = isOmitted(value) ? null : value;
+  return (JSON.stringify(leaf, null, space) as string | undefined) ?? 'null';
 }
 
 function* compactArray(items: readonly unknown[]): Generator<Piece> {

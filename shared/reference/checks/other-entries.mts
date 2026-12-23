@@ -43,6 +43,7 @@ const MANIFEST_ROWS: readonly ManifestRow[] = [
     'Add it to the project dependencies, in a dev group for tests and tooling (in Go, run `go mod tidy`).',
   ],
 ];
+const CHECKS_PAGE = 'checks';
 const CHECKS_DOCS: readonly DocsLink[] = [{ label: 'Checks catalog', path: 'spec/checks.md' }];
 
 const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
@@ -97,7 +98,7 @@ function deadCodeEntry([rule, summary, why, allowed, narrowing = {}]: DeadCodeRo
   return ruleEntry({
     tool: DEAD_CODE_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: TYPESCRIPT_AND_JAVASCRIPT,
     summary,
     why,
@@ -118,7 +119,7 @@ function codingStandardsEntry([
   return ruleEntry({
     tool: CODING_STANDARDS_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: CODING_STANDARDS,
     summary,
     why,
@@ -135,7 +136,7 @@ function manifestEntry([rule, summary, why, allowed]: ManifestRow): RuleEntry {
   return ruleEntry({
     tool: 'dependencies',
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: { python: ['python'], go: ['go'] },
     summary,
     why,

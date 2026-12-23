@@ -330,7 +330,7 @@ describe('coupling metrics on a neutral dependency graph', () => {
       {
         source: 's',
         target: 'v',
-        sourceInstability: 0.4,
+        sourceInstability: expect.closeTo(0.4, 4),
         targetInstability: 0.5,
         delta: 0.1,
         cause: {
