@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import path from 'node:path';
 import { directoryOf } from '../../../git/patches/renames.mts';
 import { sharedTail } from '../module-folders.mts';
@@ -37,7 +38,7 @@ function groupedByDirectory(baseFiles: readonly string[]): Map<string, string[]>
   const directories = new Map<string, string[]>();
   for (const file of baseFiles) {
     const directory = directoryOf(file);
-    directories.set(directory, [...(directories.get(directory) ?? []), file]);
+    addToGroup(directories, directory, file);
   }
   return directories;
 }

@@ -43,9 +43,9 @@ second line</failure></testcase>
   it('rejects malformed XML in the checker itself', () => {
     expect(() => {
       expectWellFormedXml('<?xml version="1.0" encoding="UTF-8"?>\n<a><b></a>');
-    }).toThrow();
+    }).toThrow("expected 'b' to be 'a'");
     expect(() => {
       expectWellFormedXml('<?xml version="1.0" encoding="UTF-8"?>\n<a x=1></a>');
-    }).toThrow();
+    }).toThrow('malformed tag at offset');
   });
 });
