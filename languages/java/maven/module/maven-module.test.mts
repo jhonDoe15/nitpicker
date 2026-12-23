@@ -76,6 +76,7 @@ describe('moduleManifest', () => {
       testAwaitility: false,
       published: false,
       runsFailsafe: false,
+      compiler: expect.objectContaining({ source: '8', target: '8' }),
     });
   });
 

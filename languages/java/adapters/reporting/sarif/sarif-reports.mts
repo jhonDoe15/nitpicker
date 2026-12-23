@@ -255,6 +255,8 @@ export function sarifFindings(context: SarifContext): unknown[] {
   );
   const decided = withoutIdleSecurity(secured, {
     projectRoot,
+    sourceRoots: textsOf(context['allSourceRoots']),
+    compiler: fieldOf(context['manifest'], 'compiler'),
   });
   return [
     ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),

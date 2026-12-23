@@ -1,19 +1,30 @@
 import { numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { javaRelease } from '../../../builds/rulesets/pmd-rulesets.mts';
+import { compilerOf } from '../../../builds/typed/lint-plan.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { sourceTextReader } from '../../reporting/function-locator.mts';
 import { sourceView, type SourceView } from '../log-forging/evidence/method-headers.mts';
 import { foldsNoDecision } from './case-folding.mts';
 
+const PRIVILEGED = new Set([
+  'DP_DO_INSIDE_DO_PRIVILEGED',
+  'DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED',
+]);
+const WITHOUT_SECURITY_MANAGER = 17;
+
 export type DecisionOptions = {
   readonly projectRoot: string;
+  readonly sourceRoots: readonly string[];
+  readonly compiler: unknown;
 };
 
 type Sources = {
   readonly view: (file: string) => SourceView | undefined;
+  readonly noSecurityManager: boolean;
 };
 
-function sourcesOf({ projectRoot }: DecisionOptions): Sources {
+function sourcesOf({ projectRoot, compiler }: DecisionOptions): Sources {
   const read = sourceTextReader(projectRoot);
   const views = new Map<string, SourceView | undefined>();
   return {
@@ -24,11 +35,16 @@ function sourcesOf({ projectRoot }: DecisionOptions): Sources {
       }
       return views.get(file);
     },
+    noSecurityManager:
+      compiler !== undefined && javaRelease(compilerOf(compiler)) >= WITHOUT_SECURITY_MANAGER,
   };
 }
 
 function kept(result: SarifResult, sources: Sources): boolean {
   const rule = textOf(result.ruleId);
+  if (PRIVILEGED.has(rule)) {
+    return !sources.noSecurityManager;
+  }
   if (rule !== 'IMPROPER_UNICODE') {
     return true;
   }

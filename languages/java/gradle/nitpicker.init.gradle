@@ -1840,6 +1840,7 @@ allprojects {
                     unrunTestSourceSets: unrunTestSourceSets,
                     outsideSourceRoots: outsideSourceRoots(),
                     sourceJava     : project.ext.nitpickerSourceJava(),
+                    compiler       : compilerOf(tasks.named('compileJava').get()),
                 ])
             }
         }
