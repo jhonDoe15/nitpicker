@@ -6,7 +6,8 @@ const GROWS: &[&str] = &[
     "Grows.everything", "Grows.byOwner", "Grows.byIds", "Grows.looped", "Grows.indexed", "Grows.eachAdded",
     "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
     "Grows.bodyGetter", "Grows.queried", "Grows.plainSql", "Grows.namedSql", "Grows.read", "LookAlikes.viaArray",
-    "Traps.byFirstName", "Traps.seeded", "Traps.readAndKept", "Traps.topLevel", "Traps.cappedLater",
+    "Traps.byFirstName", "Mapped.annotated", "Mapped.xml", "Mapped.example", "Mapped.everyId",
+    "Traps.seeded", "Traps.readAndKept", "Traps.topLevel", "Traps.cappedLater",
 ];
 const STAYS: &[&str] = &[
     "Stays.literal", "Stays.array", "Stays.statuses", "Stays.constant", "Stays.top", "Stays.limited", "Stays.cut",
@@ -18,6 +19,11 @@ const UNSURE: &[&str] = &[
     "Stays.limitedSql",
     "Traps.guarded", "Traps.guardedEach", "Traps.twoBounds", "Traps.lastThree", "Traps.subCleared", "Traps.popped",
     "Traps.iteratorRemoved", "Traps.early", "Traps.capSometimes", "Traps.byIdsFixed", "Traps.setCopy",
+    "Mapped.limitInText", "Mapped.substituted", "Mapped.limitInFragment", "Mapped.askedIds", "Mapped.rowBounds",
+    "Mapped.distinctAsked", "Mapped.narrowedByHelper", "Mapped.criteriaHanded",
+    "Mapped.exampleFromCaller", "Mapped.paged", "Mapped.pagedAbove",
+    "Mapped.byId", "Mapped.someId", "Mapped.windowed", "Mapped.pageBounds", "Mapped.wrapped",
+    "Mapped.calledFromElsewhere",
     "Traps.continued", "Traps.returnedEach", "Traps.trimmedResult", "Traps.retained", "Traps.trimmedByHelper",
 ];
 
@@ -65,14 +71,21 @@ struct Answered {
 
 fn answers(root: &Path, stubs: &Path, cases: &Path) -> Answered {
     let (input, output) = (root.join("input.txt"), root.join("effects.json"));
-    let lines = format!("main {}\nclasspath {}\n", cases.display(), stubs.display());
+    let resources = fixtures().join("resources");
+    let lines = format!(
+        "main {}\nclasspath {}\nresources {}\n",
+        cases.display(),
+        stubs.display(),
+        resources.display()
+    );
     std::fs::write(&input, lines).expect("input");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     engine.args(["effects", "--debug", "effects-sizes", "--input"]).arg(&input).arg("--output").arg(&output);
     run(&mut engine);
     let found = std::fs::read_to_string(root.join("effects.json.sizes.tsv")).expect("sizes");
     let rows: Vec<Vec<&str>> = found.lines().map(|line| line.split('\t').collect()).collect();
-    let named = |row: &[&str]| format!("{}.{}", row[0].trim_start_matches("cases."), row[1]);
+    let named = |row: &[&str]| format!("{}.{}",
+    row[0].trim_start_matches("cases.").trim_start_matches("mybatis."), row[1]);
     let returned = rows.iter().filter(|row| row[3] == "return");
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report"))
         .expect("json");

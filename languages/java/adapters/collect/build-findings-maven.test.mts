@@ -25,6 +25,7 @@ describe('buildFindings project listing of a Maven build', () => {
           formatAdvice: undefined,
           testsFailures: [],
           notAffected: [],
+          unseenModules: false,
         }),
         runDuplicates: () => undefined,
         readModuleReport: (checkout) => {

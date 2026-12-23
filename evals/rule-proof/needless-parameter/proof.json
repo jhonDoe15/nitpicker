@@ -1,0 +1,29 @@
+{
+  "issue": 5045,
+  "language": "typescript",
+  "rules": ["needless-parameter"],
+  "expect": "Reports a parameter that no caller chooses, only when every caller is known. No wrong reports.",
+  "cases": [
+    {
+      "name": "excalidraw",
+      "kind": "sample",
+      "repo": "https://github.com/excalidraw/excalidraw",
+      "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+      "files": ["packages"]
+    },
+    {
+      "name": "outline",
+      "kind": "sample",
+      "repo": "https://github.com/outline/outline",
+      "commit": "e70ac4813500d9fca2f2dabc024d57f745d7f547",
+      "files": ["app", "server", "shared"]
+    },
+    {
+      "name": "documenso-lib",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": ["packages"]
+    }
+  ]
+}

@@ -22,7 +22,7 @@ ${annotations}class ${name} {
     @Test
     fun reads() {
         URL("https://api.example.com/orders").readText()
-        println(Instant.now())
+        assertEquals(today, Instant.now())
     }
 }
 `;

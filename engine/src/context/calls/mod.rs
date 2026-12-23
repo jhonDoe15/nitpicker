@@ -1,4 +1,5 @@
 pub mod command;
+pub mod needless;
 pub mod unused;
 
 use serde::Serialize;
@@ -50,6 +51,12 @@ pub struct Parameter {
     pub name: String,
     pub optional: bool,
     pub rest: bool,
+    /// Whether the body branches on the value.
+    #[serde(skip)]
+    pub tested: bool,
+    /// Whether it takes an object of options.
+    #[serde(skip)]
+    pub bag: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -74,6 +81,9 @@ pub struct Function {
     /// The value of its own the function builds for its callers, if it does.
     #[serde(skip)]
     pub result: Option<Built>,
+    /// Whether a type stated for the value that holds the function fixes its parameters.
+    #[serde(skip)]
+    pub shaped: bool,
 }
 
 #[derive(Clone, Debug, Default)]
