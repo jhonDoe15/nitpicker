@@ -25,6 +25,31 @@ class Items {
     log.info("row {}", id);
   }
 
+  void tricky(boolean flag, Object o) {
+    log.info("ternary {}", flag ? label : rows.size());
+    log.info("inherited {}", userInput);
+    log.info("nested {}", code);
+    for (Long value : ids) {}
+    log.info("shadow {}", value);
+    if (o instanceof String total && !total.isEmpty()) {
+      log.info("pattern {}", total);
+    }
+    String array[] = names();
+    log.info("array {}", array);
+  }
+
+  void other(Long userInput, Long total, Long array) {}
+
+  private String value;
+
+  static class Dto {
+    Long code;
+  }
+
+  void status(ResponseEntity<String> response) {
+    log.info("status {} {}", HttpStatus.OK, response.getStatusCode().value());
+  }
+
   void read(String payload) {
     try {
       store.save(payload);
@@ -41,6 +66,19 @@ class Items {
       Integer.parseInt(payload);
     } catch (Exception e) {
       log.warn("cannot read: {}", e.getMessage());
+    }
+    try {
+      Integer.parseInt(payload);
+      entry.save();
+    } catch (Exception e) {
+      log.warn("cannot read: {}", e.getMessage());
+    }
+    try {
+      new URL(payload);
+    } catch (IOException e) {
+      log.warn("cannot read: {}", e.getMessage());
+    } finally {
+      retry(1);
     }
   }
 }
@@ -64,6 +102,17 @@ describe('loggedValues', () => {
     },
   );
 
+  it('reads status codes as numbers', () => {
+    expect(valuesAt('status {}')).toEqual(['safe']);
+  });
+
+  it.each(['ternary {}', 'inherited {}', 'nested {}', 'shadow {}', 'pattern {}', 'array {}'])(
+    'does not take the type of another declaration for %s',
+    (needle) => {
+      expect(valuesAt(needle)).toEqual(['unknown']);
+    },
+  );
+
   it.each(['name {}', 'label {}', 'mixed {}', 'unknown {}', 'chain {}', 'row {}'])(
     'keeps text of unknown content in %s',
     (needle) => {
@@ -73,7 +122,7 @@ describe('loggedValues', () => {
 
   it('tells a message of an exception apart from one that echoes its input', () => {
     expect(valuesAt('cannot store')).toEqual(['messages', 'messages']);
-    expect(valuesAt('cannot read')).toEqual(['unknown', 'unknown']);
+    expect(valuesAt('cannot read')).toEqual(['unknown', 'unknown', 'unknown', 'unknown']);
   });
 
   it('answers unknown for a line without one log call', () => {

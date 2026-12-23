@@ -1,84 +1,110 @@
-import type {
-  Declaration,
-  Parameter,
-  SourceView,
-} from '../log-forging/evidence/method-headers.mts';
-import { declarationHolding } from '../log-forging/evidence/method-headers.mts';
+import type { SourceView } from '../log-forging/evidence/method-headers.mts';
 
 export type Declared = { readonly type: string; readonly initializer: string | undefined };
+type Binding = Declared & { readonly at: number };
 
 const TYPE = String.raw`(?<![\w$.])((?:[\w$]+\.)*(?:[A-Z][\w$]*|int|long|short|byte|boolean|float|double|char|var))`;
 const GENERICS = String.raw`(?:\s*<[^;=(){}]*>)?`;
 const ARRAY = String.raw`((?:\s*\[\s*\]|\s*\.\.\.)*)`;
-const NOT_TYPES = new Set(['return', 'new', 'throw', 'case', 'else']);
+const C_ARRAY = /^\s*\[/u;
+const NOT_TYPES = new Set(['return', 'new', 'throw', 'case', 'else', 'yield']);
 
 function escaped(name: string): string {
   return name.replaceAll('$', String.raw`\$`);
 }
 
-function declarationsOf(text: string, name: string): Declared[] {
+function bindingsOf(text: string, name: string): Binding[] {
   const pattern = new RegExp(
-    String.raw`${TYPE}${GENERICS}${ARRAY}\s+${escaped(name)}(?![\w$])(?=\s*([=;:),]))`,
+    String.raw`${TYPE}${GENERICS}${ARRAY}\s+${escaped(name)}(?![\w$])(?!\s*\()`,
     'gu',
   );
   return [...text.matchAll(pattern)]
     .filter((match) => !NOT_TYPES.has(String(match[1])))
     .map((match) => {
       const after = text.slice(match.index + match[0].length).trimStart();
+      const array = (match[2] ?? '') !== '' || C_ARRAY.test(after);
       return {
-        type: `${String(match[1]).split('.').at(-1) ?? ''}${(match[2] ?? '') === '' ? '' : '[]'}`,
+        at: match.index,
+        type: `${String(match[1]).split('.').at(-1) ?? ''}${array ? '[]' : ''}`,
         initializer: after.startsWith('=') ? after.slice(1, after.indexOf(';')).trim() : undefined,
       };
     });
 }
 
-function parameterType(parameter: Parameter): Declared {
-  const array = /\[|\.\.\./u.test(parameter.text) ? '[]' : '';
-  return { type: `${parameter.type}${array}`, initializer: undefined };
-}
-
-function boundUntyped(body: string, name: string): boolean {
+function boundUntyped(text: string, name: string): boolean {
   const word = escaped(name);
   const lambda = String.raw`(?<![\w$.])${word}\s*->|\([^()]*(?<![\w$.])${word}\s*(?:,[^()]*)?\)\s*->`;
   const further = String.raw`\b[A-Z]\w*\s+[\w$]+\s*(?:=[^;()]*)?,\s*${word}\s*[=;,]`;
-  return new RegExp(`${lambda}|${further}`, 'u').test(body);
+  return new RegExp(`${lambda}|${further}`, 'u').test(text);
 }
 
-function localTypes(
-  view: SourceView,
-  declaration: Declaration,
-  name: string,
-  offset: number,
-): Declared[] {
-  const parameters = declaration.parameters.filter((parameter) => parameter.name === name);
-  const body = view.clean.slice(declaration.bodyStart, offset);
-  return [...parameters.map(parameterType), ...declarationsOf(body, name)];
+/** The braces and the parentheses that are open at an offset. */
+function openAt(text: string, offset: number): { braces: number[]; parentheses: number } {
+  const braces: number[] = [];
+  let parentheses = 0;
+  for (const match of text.slice(0, offset).matchAll(/[(){}]/gu)) {
+    if (match[0] === '{') {
+      braces.push(match.index);
+    } else if (match[0] === '}') {
+      braces.pop();
+    } else {
+      parentheses += match[0] === '(' ? 1 : -1;
+    }
+  }
+  return { braces, parentheses };
 }
 
-function fieldTypes(view: SourceView, name: string): Declared[] {
-  const outside = view.declarations.reduce(
-    (text, { bodyStart, bodyEnd }) =>
-      `${text.slice(0, bodyStart)}${' '.repeat(Math.max(0, bodyEnd - bodyStart))}${text.slice(bodyStart + Math.max(0, bodyEnd - bodyStart))}`,
-    view.clean,
+const PATTERN_HEAD = /\b(?:instanceof|case)\s+(?:final\s+)?$/u;
+
+function inMethod(view: SourceView, at: number): boolean {
+  return view.declarations.some(({ bodyStart, bodyEnd }) => bodyStart <= at && at <= bodyEnd);
+}
+
+/** Whether the braces around a declaration are still open where the name is read. */
+function inScope(view: SourceView, at: number, offset: number): boolean {
+  const declared = openAt(view.clean, at);
+  const read = openAt(view.clean, offset).braces;
+  return (
+    declared.parentheses === 0 &&
+    declared.braces.every((brace, depth) => read[depth] === brace) &&
+    (at < offset || !inMethod(view, at))
   );
-  return declarationsOf(outside, name).filter(({ type }) => type !== '');
+}
+
+/** A pattern, loop, resource or catch variable of the method, whose scope the braces do not show. */
+function boundInMethod(view: SourceView, at: number, offset: number): boolean {
+  const inside = view.declarations.some(
+    ({ bodyStart, bodyEnd }) => bodyStart <= at && at < offset && offset <= bodyEnd,
+  );
+  const pattern = PATTERN_HEAD.test(view.clean.slice(0, at));
+  return inside && (pattern || openAt(view.clean, at).parentheses > 0);
+}
+
+function parametersOf(view: SourceView, name: string, offset: number): Declared[] {
+  return view.declarations
+    .filter(({ bodyStart, bodyEnd }) => bodyStart <= offset && offset <= bodyEnd)
+    .flatMap(({ parameters }) => parameters.filter((parameter) => parameter.name === name))
+    .map((parameter) => {
+      const array = /\[|\.\.\./u.test(parameter.text) ? '[]' : '';
+      return { type: `${parameter.type}${array}`, initializer: undefined };
+    });
 }
 
 /**
- * The types a name is declared with where it is read: the method's parameters and earlier locals, or
- * the file's fields. No type is given for a name a lambda or a second declarator binds.
+ * The types of the declarations a name may stand for where it is read: the parameters of the method, the locals
+ * of the enclosing blocks, its pattern and loop variables and the fields of the enclosing classes. No type is
+ * given for an inherited name, or one a lambda or a second declarator binds.
  */
 export function declaredTypes(view: SourceView, name: string, offset: number): Declared[] {
   const own = name.startsWith('this.');
   const plain = own ? name.slice('this.'.length) : name;
-  const declaration = declarationHolding(view, offset);
-  if (own || declaration === undefined) {
-    return fieldTypes(view, plain);
+  if (!own && boundUntyped(view.clean, plain)) {
+    return [];
   }
-  const local = localTypes(view, declaration, plain, offset);
-  if (local.length > 0) {
-    return local;
-  }
-  const body = view.clean.slice(declaration.bodyStart, declaration.bodyEnd);
-  return boundUntyped(body, plain) ? [] : fieldTypes(view, plain);
+  const found = bindingsOf(view.clean, plain).filter(({ at }) =>
+    own
+      ? !inMethod(view, at) && inScope(view, at, offset)
+      : inScope(view, at, offset) || boundInMethod(view, at, offset),
+  );
+  return own ? found : [...parametersOf(view, plain, offset), ...found];
 }

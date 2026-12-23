@@ -29,18 +29,20 @@ const RESPONSES = new Set(
 const LITERAL = /^(?:_+|-?\d[\w.]*|true|false|null)$/u;
 const NAME = /^(?:this\.)?[a-zA-Z_$][\w$]*$/u;
 const CONSTANT = /^([A-Z][\w$]*)\.[A-Z][A-Z0-9_]*$/u;
+const STATUS_TYPES = new Set(['HttpStatus', 'HttpStatusCode']);
 const FACTORY =
   /^(?:System\.(?:currentTimeMillis|nanoTime)|UUID\.randomUUID|(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime)\.now)\(\)$/u;
-const NUMBER_CALL = /\.(?:size|length|ordinal|hashCode|intValue|longValue)\(\)$/u;
+const NUMBER_CALL =
+  /^[\w$]+(?:\.[\w$]+(?:\(\))?)*\.(?:size|length|ordinal|hashCode|intValue|longValue)\(\)$/u;
 const STATUS_CALL =
-  /^([\w$]+)\.(?:getStatusCode|statusCode|getRawStatusCode|getStatusCodeValue)\(\)$/u;
+  /^([\w$]+)\.(?:getStatusCode|statusCode|getRawStatusCode|getStatusCodeValue)\(\)(?:\.value\(\))?$/u;
 const TEXT_CALL = /^(?:String\.valueOf\((.+)\)|([\w$.]+)\.(?:toString|name)\(\))$/u;
 const MESSAGE_CALL = /^([\w$]+)\.(?:getMessage|getLocalizedMessage)\(\)$/u;
 const ECHOING =
-  /Parse|Json|Jackson|Xml|Yaml|Valid|Format|Argument|Binding|Readable|Convers|Deserial|Mapping|Unmarshal|Syntax|Databind/u;
+  /Parse|Json|Jackson|Xml|Yaml|Valid|Malformed|DateTime|Format|Argument|Binding|Readable|Convers|Deserial|Mapping|Unmarshal|Syntax|Databind/u;
 const BROAD = new Set(['Throwable', 'Exception', 'RuntimeException', 'IOException']);
 const PARSING =
-  /(?<![\w$])(?:parse\w*|readValue|readTree|valueOf|fromString|decode|validate\w*|deserialize|convert\w*)\s*\(/u;
+  /(?<![\w$])(?:parse\w*|readValue|readTree|valueOf|fromString|decode|validate\w*|deserialize|convert\w*)\s*\(|\bnew\s+(?:BigDecimal|BigInteger|URL|URI)\s*\(/u;
 const QUOTED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
 
 function topLevel(text: string, separator: string): [number, number][] {
@@ -67,16 +69,43 @@ function masked(piece: string): string {
   return piece.replaceAll(QUOTED, (text) => (text.startsWith('/') ? '' : '_'));
 }
 
+function blockEnd(clean: string, from: number): number {
+  const open = clean.indexOf('{', from);
+  return open === -1 ? clean.length : matchingClose(clean, open, '{}');
+}
+
+/** Whether the catch at an offset belongs to the chain that follows the block ending at `end`. */
+function chained(clean: string, end: number, clause: number): boolean {
+  const next = /^\s*catch\s*\(/u.exec(clean.slice(end + 1));
+  if (end === -1 || next === null) {
+    return false;
+  }
+  const at = end + 1 + next[0].indexOf('catch');
+  return at === clause || chained(clean, blockEnd(clean, at), clause);
+}
+
+/** The text of the `try` statement that owns a catch, up to the end of its block. */
+function triedBy(clean: string, clause: number): string {
+  for (const match of clean.slice(0, clause).matchAll(/\btry\b/gu)) {
+    const resources = /^try\s*\(/u.exec(clean.slice(match.index));
+    const from =
+      resources === null
+        ? match.index
+        : matchingClose(clean, match.index + resources[0].length - 1);
+    const end = blockEnd(clean, from);
+    if (chained(clean, end, clause)) {
+      return clean.slice(match.index, end);
+    }
+  }
+  return clean.slice(0, clause);
+}
+
 /** How a catch parameter's message reads: undefined when the name is no catch parameter here. */
 function caughtMessage({ view, offset }: Site, name: string): Logged | undefined {
   const before = view.clean.slice(0, offset);
-  const clause = [
-    ...before.matchAll(
-      new RegExp(String.raw`\bcatch\s*\(\s*(?:final\s+)?([\w$.\s|]+?)\s+${name}\s*\)\s*\{`, 'gu'),
-    ),
-  ].findLast((match) => {
-    const open = match.index + match[0].length - 1;
-    const close = matchingClose(view.clean, open, '{}');
+  const header = String.raw`\bcatch\s*\(\s*(?:final\s+)?([\w$.\s|]+?)\s+${name.replaceAll('$', String.raw`\$`)}\s*\)\s*\{`;
+  const clause = [...before.matchAll(new RegExp(header, 'gu'))].findLast((match) => {
+    const close = matchingClose(view.clean, match.index + match[0].length - 1, '{}');
     return close === -1 || close > offset;
   });
   if (clause === undefined) {
@@ -85,7 +114,7 @@ function caughtMessage({ view, offset }: Site, name: string): Logged | undefined
   const types = String(clause[1])
     .split('|')
     .map((type) => type.trim().split('.').at(-1) ?? '');
-  const tried = before.slice(before.lastIndexOf('try', clause.index), clause.index);
+  const tried = triedBy(view.clean, clause.index);
   const echoes = types.some(
     (type) => ECHOING.test(type) || (BROAD.has(type) && PARSING.test(tried)),
   );
@@ -115,10 +144,13 @@ function statusOfResponse(site: Site, part: string): boolean {
 
 function constantName(site: Site, part: string): boolean {
   const owner = CONSTANT.exec(part)?.[1];
-  return owner !== undefined && site.isEnum(owner);
+  return owner !== undefined && (STATUS_TYPES.has(owner) || site.isEnum(owner));
 }
 
 function operand(site: Site, part: string): Logged {
+  if (part.includes('?')) {
+    return 'unknown';
+  }
   if (LITERAL.test(part) || FACTORY.test(part) || NUMBER_CALL.test(part)) {
     return 'safe';
   }

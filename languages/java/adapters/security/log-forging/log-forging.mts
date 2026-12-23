@@ -20,8 +20,8 @@ const JSON_NOTE =
   ' shows in an appender that writes plain text.';
 
 const MESSAGE_NOTE =
-  ' Only an exception message is logged, which the code that throws it writes; pass the exception itself as the' +
-  ' last argument instead.';
+  " Only a caught exception's text is logged here, which the code that throws it writes. Log the exception as" +
+  ' the last argument, not through getMessage().';
 
 type Options = {
   readonly projectRoot: string;
