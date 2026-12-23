@@ -173,6 +173,13 @@ count-then-page loop, a cursor held in an object or an array, an exit through a 
 understood: put it in `exceptions` for `effects/IoCallInLoop` with the reason. The advice for a per-row write
 (`save`, `delete`, `executeUpdate`) asks for one statement only when the rows get the same value: `saveAll` still
 sends one statement per row under JPA.
+A call that leaves its loop whenever it succeeds runs at most once per run of the loop: a fallback loop that returns
+or breaks inside a `try` whose handler goes on to the next item is not reported. A `private`, `static` or `final`
+method of a project class whose body calls only project methods and the JDK's in-memory packages is I/O only when
+what it calls is, also in a class that implements a client interface. A jOOQ
+builder step (`insertInto`, `values`, `selectFrom`, `batch(queries)`) runs nothing; `execute*`, `fetch*` and the
+calls that iterate a result query do.
+
 Spring Data getters are not reads, but derived queries are (`getFirstByStatus`,
 `getOrderByStatus`, `getAllBy...`). A Redis read or write per item (`opsForValue().get(key)`,
 Jedis and Lettuce commands) is reported with `MGET` or a pipeline as the allowed form. `message`
