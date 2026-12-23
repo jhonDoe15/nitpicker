@@ -119,11 +119,16 @@ function engineCall(
   return { args, out };
 }
 
+function javac(): string {
+  const home = process.env['JAVA_HOME'];
+  return home === undefined ? 'javac' : path.join(home, 'bin', 'javac');
+}
+
 function compile(found: Checkout, classes: string): void {
   mkdirSync(classes, { recursive: true });
   const classpath = found.jars.length > 0 ? ['-classpath', found.jars.join(path.delimiter)] : [];
   execFileSync(
-    'javac',
+    javac(),
     ['-d', classes, '-proc:none', '-nowarn', '-g', ...classpath, ...found.files],
     {
       cwd: found.dir,
@@ -269,12 +274,16 @@ export function instructions(engine: Engine, proof: Proof, found: Checkout): num
       '--tool=callgrind',
       `--callgrind-out-file=${path.join(tmpdir(), 'rule-proof-callgrind.%p')}`,
     ];
-    const run = spawnSync('valgrind', [...tool, engine.binary, ...args], {
-      cwd: found.dir,
-      encoding: 'utf8',
-      maxBuffer: MAX_OUTPUT,
-      env: { ...process.env, RAYON_NUM_THREADS: '1' },
-    });
+    const run = spawnSync(
+      process.env['VALGRIND'] ?? 'valgrind',
+      [...tool, engine.binary, ...args],
+      {
+        cwd: found.dir,
+        encoding: 'utf8',
+        maxBuffer: MAX_OUTPUT,
+        env: { ...process.env, RAYON_NUM_THREADS: '1' },
+      },
+    );
     const collected = /Collected : (\d+)/u.exec(run.stderr ?? '')?.[1];
     if (collected === undefined) {
       throw new Error(`valgrind gave no instruction count: ${run.stderr ?? String(run.error)}`);
