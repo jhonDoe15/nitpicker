@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
@@ -15,7 +15,7 @@ import { type NodeReplay, replayHook, withNodeReplay } from './run/replay/replay
 import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
-import { mergeResults } from './run/merged-results.mts';
+import { mergeResults, namingOf } from './run/merged-results.mts';
 import { residualResults, residualRun } from './run/residual-run.mts';
 import { withTreeFile } from './stage/tree-file.mts';
 import { type LintTiming, type StageRun, lintConfigs, settledBeside } from './run/stage-lint.mts';
@@ -24,7 +24,6 @@ import { seedRepositoryTree } from '../../../../shared/project-files/project-fil
 import { hostedJson, oxlintBinary, spawnJson } from './oxlint-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
-  messageIdResolver,
   nativeRuleIndex,
   OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
@@ -94,7 +93,7 @@ export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]>
       lintStage({ ...request, plan, files, stage, treeFile }),
     );
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
     untrackTemporaryPath(root);
   }
 }
@@ -174,25 +173,14 @@ async function lintUntilAccepted({
   const attempts = Array.from({ length: MAX_CONFIGURATION_ATTEMPTS }, () => context);
   for (const attempt of attempts) {
     const outcome = await lintAttempt(attempt);
-    if (outcome.results !== undefined) return outcome;
+    if (outcome.results !== undefined) {
+      return outcome;
+    }
     for (const ruleId of outcome.bridge) {
       bridgedRules.add(ruleId);
     }
   }
   throw new Error('oxlint rejected the lint configuration too many times');
-}
-
-function namingOf(
-  plan: OxlintPlan,
-  ruleNames: Translation['ruleNames'],
-  neutralized: AttemptContext['neutralized'],
-) {
-  return {
-    ruleNames,
-    messageIdOf: messageIdResolver(plan.ruleMessages),
-    ruleMessages: plan.ruleMessages,
-    neutralized,
-  };
 }
 
 async function lintAttempt({
@@ -279,7 +267,9 @@ function checkNativeConfigs({
   readonly configs: readonly StageConfig[];
   readonly sampleFile: string | undefined;
 }): void {
-  if (sampleFile === undefined) return;
+  if (sampleFile === undefined) {
+    return;
+  }
   for (const { nativeConfigPath } of configs) {
     spawnJson(
       [

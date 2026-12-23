@@ -82,6 +82,7 @@ fn run(command: &str, rest: &[String]) {
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
+        "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
         "forbidden-apis" => java::forbidden_apis::run(rest),

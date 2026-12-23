@@ -1,0 +1,57 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { judgementsOf, proofOf, readProof } from '../manifest.mts';
+
+const PROOFS = path.resolve(import.meta.dirname, '../../../evals/rule-proof');
+const FOLDERS = readdirSync(PROOFS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const CASE = {
+  name: 'one',
+  kind: 'sample',
+  repo: 'https://example.invalid/r',
+  commit: 'a'.repeat(40),
+  files: ['src'],
+};
+
+function proof(change: Readonly<Record<string, unknown>>): () => unknown {
+  const value = { language: 'java', rules: ['R'], cases: [{ ...CASE, ...change }] };
+  return () => proofOf(JSON.stringify(value), '/proofs/r');
+}
+
+describe('proof manifest', () => {
+  it('reads a sample case', () => {
+    expect(proof({})).not.toThrow();
+  });
+
+  it.each([
+    [{ files: ['../x'] }, 'not a path inside'],
+    [{ files: ['-x'] }, 'not a path inside'],
+    [{ files: [':(top)'] }, 'not a path inside'],
+    [{ commit: 'main' }, '40 hex'],
+    [{ repo: 'ssh://host/r' }, 'https'],
+    [{ kind: 'fix', at: [{ file: 'a', lines: [1, 2] }] }, 'fixed commit'],
+    [{ kind: 'seeded', at: [{ file: 'a', lines: [1, 2] }] }, 'patch'],
+    [{ kind: 'seeded' }, 'needs at'],
+    [{ classpath: [{ url: 'https://x/a.jar', sha256: 'short' }] }, 'sha256'],
+  ])('refuses %o', (change, message) => {
+    expect(proof(change)).toThrow(message);
+  });
+
+  it('wants a reason for every judgement', () => {
+    expect(() => judgementsOf('{"k": {"verdict": "true"}}')).toThrow('no reason');
+  });
+});
+
+describe('committed rule proofs', () => {
+  it.each(FOLDERS)('%s reads', (name) => {
+    const folder = `${PROOFS}${path.sep}${name}`;
+    const judgements = `${folder}${path.sep}judgements.json`;
+    expect(readProof(folder).id).toBe(name);
+    expect(() =>
+      existsSync(judgements) ? judgementsOf(readFileSync(judgements, 'utf8')) : {},
+    ).not.toThrow();
+  });
+});

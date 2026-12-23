@@ -142,6 +142,8 @@ nitpicker-engine context --language java|rust|typescript --out <file> --project 
     internal("migrations", "database migrations a change adds, edits or removes, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
+    internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
+nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats and value lists written more than once across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

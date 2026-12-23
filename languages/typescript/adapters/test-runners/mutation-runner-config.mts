@@ -9,6 +9,9 @@ import { RESTORE_SINON_PLUGIN } from './mocha/mocha.mts';
 import { nodeTestSelection } from './node-test/node-test.mts';
 import { TEST_TIMEOUT_MS } from './test-run.mts';
 
+const CUSTOM = 'custom';
+const MOCHA = 'mocha';
+
 const RUNNER_PLUGINS = {
   vitest: '@stryker-mutator/vitest-runner',
   jest: '@stryker-mutator/jest-runner',
@@ -16,7 +19,7 @@ const RUNNER_PLUGINS = {
   node: '@stryker-mutator/tap-runner',
 };
 
-const STRYKER_RUNNER_NAMES = { vitest: 'vitest', jest: 'jest', mocha: 'mocha', node: 'tap' };
+const STRYKER_RUNNER_NAMES = { vitest: 'vitest', jest: 'jest', mocha: MOCHA, node: 'tap' };
 
 const JEST_CONFIG_OPTIONS = new Set(['--config', '-c']);
 
@@ -60,7 +63,7 @@ export function unsupportedMutationRunner(
   options: TestOptions,
   runner: RunnerName,
 ): string | undefined {
-  const major = runner === 'mocha' ? projectMocha(options.projectRoot)?.major : undefined;
+  const major = runner === MOCHA ? projectMocha(options.projectRoot)?.major : undefined;
   if (major === undefined || major <= MOCHA_MUTATION_MAX_MAJOR) {
     return undefined;
   }
@@ -87,7 +90,7 @@ function jestConfigSource(command: RunnerCommand): {
     return { projectType: 'create-react-app' };
   }
   if (command.launcher === 'craco') {
-    return { projectType: 'custom', configFile: CRACO_JEST_CONFIG };
+    return { projectType: CUSTOM, configFile: CRACO_JEST_CONFIG };
   }
   const tokens = command.arguments_;
   const configIndex = tokens.findIndex((token) =>
@@ -95,11 +98,11 @@ function jestConfigSource(command: RunnerCommand): {
   );
   const value = configIndex === -1 ? undefined : optionValue(tokens, configIndex);
   if (value === undefined) {
-    return { projectType: 'custom' };
+    return { projectType: CUSTOM };
   }
   return value.trimStart().startsWith('{')
-    ? { projectType: 'custom', config: parseJson(value) }
-    : { projectType: 'custom', configFile: value };
+    ? { projectType: CUSTOM, config: parseJson(value) }
+    : { projectType: CUSTOM, configFile: value };
 }
 
 function jestOptions(command: RunnerCommand): StrykerConfig {
@@ -148,7 +151,7 @@ function runnerOptions({ options, runner, command, testFiles }: RunnerRequest): 
       timeoutFactor: JEST_TIMEOUT_FACTOR,
     };
   }
-  if (runner === 'mocha') {
+  if (runner === MOCHA) {
     return mochaConfig(options, command, testFiles);
   }
   const selection = nodeTestSelection(options, command);
