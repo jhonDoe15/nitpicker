@@ -1,6 +1,7 @@
 import { withoutSnapshotRoot } from '../../../../../core/diff/snapshot-root/snapshot-root.mts';
 import { compileErrorsIn } from '../../../builds/compile-errors/compiler-output.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import { headOf } from '../../../../../shared/messages/cut/head-of.mts';
 
 type Section = { readonly name: string; readonly lines: string[] };
 type ChainEntry = { readonly depth: number; readonly text: string };
@@ -103,7 +104,7 @@ function withoutProjectRoot(line: string, projectRoot: string): string {
 function fitted(lines: readonly string[], projectRoot: string): string[] {
   return [...new Set(lines.map((line) => withoutProjectRoot(line, projectRoot)))]
     .slice(0, MAX_LINES)
-    .map((line) => (line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line));
+    .map((line) => (line.length > MAX_LINE_LENGTH ? `${headOf(line, MAX_LINE_LENGTH)}…` : line));
 }
 
 function isWarningTrace(lines: readonly string[], index: number): boolean {

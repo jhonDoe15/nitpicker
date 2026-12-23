@@ -15,10 +15,27 @@ const FIX: Readonly<Record<'exported' | 'private', string>> = {
   exported: 'Keep one definition and import it.',
   private: 'Move it to one module and import it.',
 };
+const LARGEST_SMALL_NUMBER = 10_000;
 const DUPLICATES_ANALYZER_MINIMUM = { lines: 5, tokens: 50 };
 
 function isLargeEnoughForDuplicatesAnalyzer({ lines, size }: ReuseDefinition): boolean {
   return lines >= DUPLICATES_ANALYZER_MINIMUM.lines && size >= DUPLICATES_ANALYZER_MINIMUM.tokens;
+}
+
+function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
+  const assigned = tokens.indexOf('=');
+  const modifiers = tokens.slice(0, Math.max(0, assigned));
+  if (kind !== 'const' || !modifiers.includes('static')) {
+    return false;
+  }
+  const value = tokens
+    .slice(assigned + 1)
+    .join('')
+    .replace(/;$/u, '')
+    .replaceAll('_', '')
+    .replace(/(?<=^-?(?:0x[\da-f]+|[\d.e+-]+))[lfd]$/iu, '');
+  const isSmallNumber = Math.abs(Number(value.replace(/^-/u, ''))) <= LARGEST_SMALL_NUMBER;
+  return isSmallNumber && !modifiers.includes('public') && !modifiers.includes('protected');
 }
 
 function isShared({ kind, literal, exported }: ReuseDefinition): boolean {
@@ -31,6 +48,7 @@ function isComparable(definition: ReuseDefinition): boolean {
     definition.used &&
     definition.tokens.length > 0 &&
     comparesByText &&
+    !isPackageTuningKnob(definition) &&
     !isLargeEnoughForDuplicatesAnalyzer(definition)
   );
 }

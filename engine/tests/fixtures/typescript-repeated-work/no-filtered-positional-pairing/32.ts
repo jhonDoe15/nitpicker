@@ -1,0 +1,1 @@
+export function f(args: number[], wanted: number[], strict: boolean) { const kept = args.filter((x) => x > 0); switch (strict) { default: if (strict || wanted.length != kept.length) throw new Error(); } return kept.map((x, i) => x + wanted[i]!); }

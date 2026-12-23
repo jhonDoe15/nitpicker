@@ -88,12 +88,15 @@ To learn why a rule is on and what form it allows before you write or change cod
   `None`/`Err` case. Inside `#[cfg(test)]` modules, `#[test]` functions and `tests/` they are fine.
 - No `println!`, `eprintln!` or `print!` outside the root file of a binary, an example or
   `build.rs`: return the text, or write to a `Write` the caller passes in.
+- In a library crate, write `pub` only on what code outside the crate can reach; everything else is
+  `pub(crate)` or `pub(super)` (rustc's `unreachable_pub`).
 - No `dbg!`, `todo!`, `std::mem::forget`, and no `let _ = f();` on a `#[must_use]` value.
 - An `#[allow(...)]` needs `reason = "..."`, and only a human may add one.
 - Files: at most 300 production lines (tests in the same file count separately, 500 in total), 120
   characters a line, 6 `.rs` files directly in a folder. Split a long file into a module folder.
 - `structure/shallow-module` (report-only) names a module whose `pub` items mostly hand their
   arguments on to another layer. Do not add such a forwarding module.
+- `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
   build.
 - Test what you change: a function no test runs, or a line of it no test reaches, is a

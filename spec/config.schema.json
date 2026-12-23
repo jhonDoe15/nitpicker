@@ -459,6 +459,7 @@
                         "repeated-policy-decision",
                         "foreign-state-decision",
                         "shallow-module",
+                        "refused-member",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -1676,8 +1677,13 @@
                     "repeated-policy-decision",
                     "foreign-state-decision",
                     "shallow-module",
+                    "refused-member",
+                    "unused-result",
+                    "needless-parameter",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -1935,8 +1941,13 @@
                     "repeated-policy-decision",
                     "foreign-state-decision",
                     "shallow-module",
+                    "refused-member",
+                    "unused-result",
+                    "needless-parameter",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -2173,6 +2184,11 @@
                             "repeated-policy-decision",
                             "foreign-state-decision",
                             "shallow-module",
+                            "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2476,6 +2492,11 @@
                             "repeated-policy-decision",
                             "foreign-state-decision",
                             "shallow-module",
+                            "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2604,6 +2625,7 @@
                             "effects/SoftDeleteFilterMissing",
                             "effects/DeletedItemInMemory",
                             "effects/HandlerWithoutAuth",
+                            "effects/OverrideDropsBaseState",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -2943,6 +2965,7 @@
                         "repeated-policy-decision",
                         "foreign-state-decision",
                         "shallow-module",
+                        "refused-member",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -3154,6 +3177,11 @@
                             "repeated-policy-decision",
                             "foreign-state-decision",
                             "shallow-module",
+                            "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3400,6 +3428,11 @@
                             "repeated-policy-decision",
                             "foreign-state-decision",
                             "shallow-module",
+                            "refused-member",
+                            "repeated-format",
+                            "structure/repeated-format",
+                            "restated-list",
+                            "structure/restated-list",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3773,12 +3806,19 @@
         "repeated-policy-decision",
         "foreign-state-decision",
         "shallow-module",
+        "refused-member",
+        "unused-result",
+        "needless-parameter",
         "parallel-modules",
         "structure/parallel-modules",
         "facts/parallel-modules",
         "repeated-key-table",
         "structure/repeated-key-table",
-        "facts/repeated-key-table"
+        "facts/repeated-key-table",
+        "repeated-format",
+        "structure/repeated-format",
+        "restated-list",
+        "structure/restated-list"
       ]
     }
   }

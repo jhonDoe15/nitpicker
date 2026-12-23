@@ -13,8 +13,10 @@
 //! - Sink: `String.equals(Object)` on a receiver whose static type is `String`, or `Arrays.equals(byte[], byte[])`,
 //!   with either side tainted. `equalsIgnoreCase`, `contentEquals`, `compareTo`, `Objects.equals` and
 //!   `MessageDigest.isEqual` never report.
+//! - Unless `--spotbugs-exact`, a comparison with a published value is not reported (`public`).
 //! - Report: priority 2 on the method, at the line of the call's `(`; findings of one line and operand collapse.
 use super::calls::declaration;
+mod public;
 use super::lines;
 use super::sinks::{bodies, lambdas, places};
 use crate::engine::source::{children, named_children};
@@ -262,6 +264,9 @@ fn report<'a>(context: &Context<'a>, scan: &Scan<'_, 'a>, body: Node<'a>) {
     let mut seen = HashSet::new();
     for node in walk(body).into_iter().filter(|node| node.kind() == "method_invocation") {
         let Some(operand) = scan.sink(node) else { continue };
+        if crate::java::spotbugs::hardened() && public::compares_published(context, node) {
+            continue;
+        }
         let at = lines::line(context, node);
         if !seen.insert((at, operand)) {
             continue;

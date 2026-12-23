@@ -19,6 +19,7 @@ mod declared;
 mod dumb;
 mod equality;
 mod expose;
+mod exposure;
 mod fields;
 pub mod halts;
 mod handlers;
@@ -101,6 +102,8 @@ pub struct Context<'a> {
     pub scopes: std::cell::OnceCell<crate::java::javac::locals::Scopes<'a>>,
     /// SE_BAD_FIELD findings that wait for the classes the whole run knows.
     pub serial: RefCell<Vec<serial::Pending>>,
+    /// Exposure findings of record components, kept until every construction of the records is read.
+    recorded: RefCell<Vec<(exposure::Component, Finding)>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
     /// UC_USELESS_OBJECT findings on objects of classes of the run, waiting for what their methods do (`locals`).
@@ -146,6 +149,7 @@ impl<'a> Context<'a> {
             field_stores: std::cell::OnceCell::new(),
             scopes: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
+            recorded: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
             random: RefCell::new(Vec::new()),
@@ -259,6 +263,7 @@ pub struct SpotBugs {
     crypto: crypto::summary::Fields,
     sync: inconsistent::Sync,
     secrets: statements::random::Secrets,
+    records: exposure::Records,
 }
 
 impl FileRule for SpotBugs {
@@ -284,6 +289,7 @@ impl FileRule for SpotBugs {
             if context.wants(&[locals::USELESS]) {
                 self.effects.note_selfish(returns::selfish_summaries(&context));
             }
+            self.records.note(exposure::gather(&context), Vec::new());
             return;
         }
         let audited = project.request.paths("--spotbugs-audit-classes");
@@ -322,6 +328,7 @@ impl FileRule for SpotBugs {
             self.effects.note_selfish(returns::selfish_summaries(&context));
             self.effects.wait(context.useless.take());
         }
+        self.records.note(exposure::gather(&context), context.recorded.take());
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
@@ -344,6 +351,7 @@ impl FileRule for SpotBugs {
             self.crypto.settle(out);
             self.sync.settle(&self.known.visits(&project.index), out);
             self.secrets.settle(out);
+            self.records.settle(out);
         }
     }
 }

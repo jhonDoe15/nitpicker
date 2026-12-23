@@ -399,7 +399,7 @@ one of three plans:
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
   `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
   start Error Prone, `the engine cannot check these files exactly for the checks named, and Error Prone does not start
-  for them`, with the files and checks it handed back (see below).
+for them`, with the files and checks it handed back (see below).
 - **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
   or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
   files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its
@@ -883,11 +883,13 @@ Known difference: Error Prone and PMD report both in any source they read; the m
 
 ## Known differences from Error Prone
 
-The maintainers decided in #3900 to harden checks against false positives even where the result then differs
-from Error Prone. Each difference below has a fixture and a still-reported twin in
-`engine/tests/errorprone_false_positives.rs`, except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`,
-whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
-`engine/tests/errorprone_concurrency_false_positives.rs`.
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs from Error
+Prone. Each difference below has a fixture and a still-reported twin in `engine/tests/errorprone_false_positives.rs`,
+except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`, whose fixtures are in
+`engine/tests/fixtures/errorprone-concurrency` and are tested in
+`engine/tests/errorprone_concurrency_false_positives.rs`. Those of #4929, #4639, #4208, #4199, #4179 and #4110 are
+tested in `engine/tests/errorprone_time_string_false_positives.rs`. The last bullet, on sources that do not compile, has
+no fixture.
 
 - `JavaTimeDefaultTimeZone` (#4065): in test code, `ZonedDateTime.now()` and `OffsetDateTime.now()` are not
   reported when the value is only stored: it is the whole argument of a Lombok builder setter or of a record
@@ -895,19 +897,27 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor body is not read), the test file never reads the property by a call without arguments, a field access
   or a method reference, and the method names no `ZoneId`, `ZoneOffset`, `UTC`, `Instant`, `Clock`, `atZone` or
   `atOffset`. These two types keep the instant, but code under test that takes a date or a clock time out of the
-  stored value is not seen. Still reported: `LocalDate`, `LocalDateTime` and every other type, derived values
-  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code.
-- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
-  is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
+  stored value is not seen. Still reported: every other type, derived values
+  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code (`LocalDate` and
+  `LocalDateTime`: see #4929).
+- `JavaTimeDefaultTimeZone` (#4929): `LocalDate.now()` and `LocalDateTime.now()` are not reported in the stored shape
+  above when, on top of its conditions, the object is kept in a local whose every other mention calls an accessor of
+  another property, so that the object is not handed to other code. Constructor and accessor bodies are not read, so
+  one that compares the date with a zoned value is not seen. An object that is passed on, compared or returned stays
+  reported.
+- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII is
+  not reported (#4639: nor on a `final` local, a cast to `String` or a concatenation with a `float` or `double`
+  constant), wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
   `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
   concatenation of constants, or a conditional on a constant `boolean`, counts too), read by its simple or qualified
-  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a
-  `getBytes()`, as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final
-  field, on a non-constant expression, on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`), and on a
-  `final` local initialized with a literal, which the engine does not fold. Also still reported: `new String(bytes)`
-  on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers, which are
-  unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047 on z/OS,
-  the same literal encodes to other bytes, and the skip hides that difference.
+  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a `getBytes()`,
+  as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final field, on a
+  non-constant expression and on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`). Also still reported:
+  `new String(bytes)` on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers,
+  which are unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047
+  on z/OS, the same literal encodes to other bytes, and the skip hides that difference. On the engine,
+  `spotbugs/DM_DEFAULT_ENCODING` leaves out the same calls (#5139), so the finding does not come back under SpotBugs'
+  name; `--spotbugs-exact` keeps SpotBugs' answer.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
@@ -932,11 +942,14 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
   asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
   carry no severity of their own, so this ranking lives in the message.
-- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+- `ReturnValueIgnored` (#3890, #4216): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
-  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
-  getter of another object returns a collection or a map, which loads a lazy collection.
+  for what it throws; not a call on a `String`, a stream or an `Optional`), `owner.getItems().size();` where the
+  getter of another object returns a collection or a map (which loads a lazy collection), or lexically inside a lambda
+  or anonymous class passed to an exception-expecting assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`
+  when not chained to `doesNotThrowAnyException()`, and similar, including nested lambdas). Dropped results outside
+  such assertions (including non-final statements in `assertDoesNotThrow`) stay reported.
 - `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
   call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
   `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
@@ -955,9 +968,12 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
   A method of the project's own that takes a `Date` stays reported, since its signature can change.
-- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+- `DirectInvocationOnMock` (#3857, #4215): a field that some place of the file assigns a real object (anything but
   `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
-  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock. Calls inside a
+  lambda or anonymous-class body passed to Mockito's `thenAnswer`, `then`, `doAnswer`, `willAnswer`, `will`, or
+  `AdditionalAnswers.answer`/`answerVoid` are also skipped as answer-time delegation, while direct calls outside the
+  callback (including arguments evaluated while building the answer) stay reported.
 - `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
@@ -987,7 +1003,11 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
   holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
   `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
-  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
+  `CompareObjectsWithEquals` has no such skip for boxes and still reports the cached boxes and the null branch.
+- PMD `CompareObjectsWithEquals` (#4279): not reported when one side of `==` or `!=` is `this`, or when the comparison
+  is the shortcut before a value test of the same two variables (`a == b || a.equals(b)`, `compareTo` or
+  `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. A class that does not
+  override `equals` is still reported, as the XPath rule cannot see that.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
@@ -1032,7 +1052,7 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
   `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
   `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
-  true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
   hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
 - `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
   form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
@@ -1054,11 +1074,32 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
   `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
   the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
-  ...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
-  (!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+(!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
   entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
   among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
   constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).
+- `CheckReturnValue` (#4185): a call that is the sole body of a lambda (expression or single-statement block), or a
+  method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
+  `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
+  or in multi-statement lambdas stay reported.
+- `DefaultLocale` (#4208): `DateTimeFormatter.ofPattern` is not reported for a constant pattern whose fields all print
+  digits or an offset, and a format string is not reported when its only conversions besides the ones Error Prone
+  allows are `%x` and `%X`. Still reported: text fields (`MMM`, `EEE`, `a`, `G`, `z`), week fields (`Y`, `w`, `e`),
+  a pattern that is no constant, a formatter handed straight to `localizedBy` or `withLocale`, `%d`, `%f`, `%e` and
+  `%S`.
+- `PreferJavaTimeOverload` and `JavaDurationGetSecondsToToSeconds` (#4199): not reported when the project compiles for
+  a release that lacks the suggested method: `Thread.sleep(Duration)` before 19, `TimeUnit.convert(Duration)` before
+  11 and `Duration.toSeconds()` before 9. The level is `--release`, else `--source`.
+- `NullAway` (#4179): `get(true)` and `get(false)` on a map from `Collectors.partitioningBy` with a predicate alone, in
+  place or through a local that is not reassigned, are not `@Nullable`. What an `Optional.filter` lambda proves about
+  its value also holds in the `map`, `flatMap` or `ifPresent` lambda right after it, as NullAway already does for
+  streams.
+- `IdentifierName` (#4110): no new name is suggested or applied when it would start with a digit (`_3Widgets`). The
+  finding stays.
+- Sources that do not compile (#4421): Error Prone runs no check on such a compile and the run says it was skipped.
+  When the engine runs every check that can report there, it still reports on the sources and writes no such note.
+  This needs a source that changed between the build's own compile and nitpicker's.
 
 ## Checks spared in annotated classes
 

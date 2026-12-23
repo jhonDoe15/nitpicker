@@ -156,7 +156,7 @@ pub fn structure(rest: &[String]) {
     let started = Instant::now();
     let given = given("rust-structure", rest, &[]);
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
-    let tests = super::structure::TestModules::of(&paths);
+    let tests = super::test_modules::TestModules::of(&paths);
     let counted = each(&given.files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path))).into_iter().map(|function| super::structure::Function { source: shown.to_string(), ..function }).collect();
         (file.text.lines().count(), functions)

@@ -196,7 +196,7 @@
     "mayBeIntended": false
   },
   "CT_CONSTRUCTOR_THROW": {
-    "fix": "Make the class final (records already are), or validate in a static factory method before calling a private constructor.",
+    "fix": "Make the class final (records are), or validate in a static factory before a private constructor. Abstract class: move what throws into the subclass factory.",
     "mayBeIntended": true
   },
   "CWO_CLOSED_WITHOUT_OPENED": {
@@ -520,7 +520,7 @@
     "mayBeIntended": true
   },
   "EI_EXPOSE_REP2": {
-    "fix": "Store a copy of caller data (List.copyOf(items), array.clone(), Instant instead of Date); a shared injected collaborator is the exception case.",
+    "fix": "Store a copy of caller data (List.copyOf, array.clone(), Instant for Date), in a record's compact constructor; shared injected collaborators are the exception.",
     "mayBeIntended": true
   },
   "EI_EXPOSE_STATIC_BUF2": {

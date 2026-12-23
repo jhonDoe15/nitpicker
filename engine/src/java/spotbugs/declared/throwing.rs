@@ -5,7 +5,8 @@
 //!   supertype of its types, a local variable as the closest common superclass of the values stored in it, a
 //!   conditional only when both branches are `RuntimeException`; code in the `catch` of a `try` whose block makes
 //!   no code is left out by javac). Once per method of the class file and line: a lambda body is a method of its own,
-//!   the code of instance initializers is in every constructor that does not call `this(...)`.
+//!   the code of instance initializers is in every constructor that does not call `this(...)`. Unless
+//!   `--spotbugs-exact`, a `throw` of the parameter of an enclosing `catch` that nothing assigns is not reported.
 //! - THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION / THROWS_METHOD_THROWS_CLAUSE_THROWABLE: a method or constructor
 //!   whose `throws` clause names `Exception` or `Throwable` (a type variable there does not count), the first of the
 //!   two it names; once per method, on its first line (0 without a body). Not reported when a supertype SpotBugs can
@@ -103,6 +104,33 @@ fn merged(context: &Context, classes: &[String]) -> bool {
     common.as_deref() == Some(RUNTIME_CLASS)
 }
 
+/// Whether the value is the parameter of an enclosing `catch` that nothing assigns: the method only passes on what
+/// it was thrown.
+fn rethrown(context: &Context, value: Node) -> bool {
+    let value = unwrap(value);
+    if value.kind() != "identifier" {
+        return false;
+    }
+    let name = context.text(value);
+    let mut current = parent(value);
+    while let Some(node) = current {
+        if node.kind() == "class_body" {
+            return false;
+        }
+        let parameter = (node.kind() == "catch_clause").then(|| children(node).into_iter().find(|part| part.kind() == "catch_formal_parameter")).flatten();
+        if parameter.and_then(|parameter| parameter.child_by_field_name("name")).is_some_and(|parameter| context.text(parameter) == name) {
+            let mut assigned = false;
+            crate::engine::source::walk(node, |part| {
+                let target = (part.kind() == "assignment_expression").then(|| part.child_by_field_name("left")).flatten();
+                assigned |= target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name);
+            });
+            return !assigned;
+        }
+        current = parent(node);
+    }
+    false
+}
+
 /// Whether the statement is in a `catch` of a `try` whose block makes no code, which javac leaves out.
 fn dead(context: &Context, statement: Node) -> bool {
     let mut current = parent(statement);
@@ -125,7 +153,7 @@ fn thrown(context: &Context, method: &Compiled) {
     let mut lines = HashSet::new();
     for statement in method.nodes.iter().copied().filter(|node| node.kind() == "throw_statement") {
         let Some(value) = statement.named_child(0) else { continue };
-        let runtime = runtime(context, method, value) && !dead(context, statement);
+        let runtime = runtime(context, method, value) && !dead(context, statement) && !(super::super::hardened() && rethrown(context, value));
         let line = context.line(statement);
         if runtime && lines.insert(line) {
             let message = "Method intentionally throws RuntimeException.".to_string();

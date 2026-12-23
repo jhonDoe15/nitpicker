@@ -5,7 +5,7 @@ name: platforms
 # adds one violation. The samples run on Linux, macOS and Windows, with the engine built on each, and the
 # TypeScript sample also under Deno; every run must give the same findings as the Linux run under Node, except the
 # differences listed in scripts/platforms/compare-runs.mts, which docs/compatibility.md shows. The logic solver's
-# tests run on Linux x64 and arm64. Not a required check. It runs on a push to main that touches the paths below,
+# tests run on Linux x64 and arm64. The oldest supported Node.js and Gradle run one sample each on Linux. Not a required check. It runs on a push to main that touches the paths below,
 # by hand from the Actions tab, and on a pull request when a label is added while it carries `run-ci` and it
 # changes a file in the paths below, like the language end-to-end workflows.
 
@@ -230,6 +230,173 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
+  # The oldest versions of shared/support/support-table.mts, and Vitest 5: each sample on one of them, compared
+  # with the same sample on the versions the other jobs use.
+  floors:
+    name: oldest supported versions
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22.14.0
+      - run: echo "FLOOR_NODE=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      # Without the engine, its rules are skipped with a notice and the run still passes, so each system builds it.
+      - id: engine-cache
+        uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            platforms-engine-v1-${{ runner.os }}-
+      - run: cargo build --release --locked
+        working-directory: engine
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      # Saved right after the build, so a failing sample does not cost the next run a full build; pull requests
+      # never add entries.
+      - uses: actions/cache/save@v5.1.0
+        if: ${{ github.event_name != 'pull_request' && steps.engine-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - run: echo "NITPICKER_ENGINE=$PWD/engine/target/release/nitpicker-engine" >> "$GITHUB_ENV"
+      - name: Install the packed package
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/installed" --no-audit --no-fund "$RUNNER_TEMP"/nitpicker-*.tgz
+      - name: Lowest Node.js gives the findings of Node.js 24
+        run: |
+          node scripts/platforms/smoke.mts typescript --output reports/floors/node
+          host="$(command -v node)"
+          PATH="$(dirname "$FLOOR_NODE"):$PATH" "$host" scripts/platforms/smoke.mts typescript --node "$FLOOR_NODE" \
+            --cli "$RUNNER_TEMP/installed/node_modules/nitpicker/core/cli.mjs" --output reports/floors/node-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/node.txt \
+            reports/floors/node reports/floors/node-floor
+      # Each pair installs the packed package and the named versions into the sample itself, so nothing resolves
+      # to the versions this repository has. Mocha is compared with Mocha 11, the newest its mutation runner takes.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22.19.0
+      - run: echo "FLOOR_TS7_NODE=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Oldest TypeScript and test runners, and Vitest 5, give the findings of current ones
+        run: |
+          package="$(echo "$RUNNER_TEMP"/nitpicker-*.tgz)"
+          sample() {
+            name="$1"; kind="$2"; node="$3"; shift 3
+            installs=(--install "$package" --install @types/node)
+            for spec in "$@"; do installs+=(--install "$spec"); done
+            host="$(command -v node)"
+            PATH="$(dirname "$node"):$PATH" "$host" scripts/platforms/smoke.mts "$kind" --node "$node" \
+              "${installs[@]}" --output "reports/floors/$name"
+          }
+          compare() {
+            node scripts/platforms/compare-runs.mts --report "reports/floors/$1.txt" \
+              "reports/floors/$1-now" "reports/floors/$1-floor"
+          }
+          current="typescript@6.0.3"
+          runner="vitest@4.1.11 @vitest/coverage-v8@4.1.11"
+          sample typescript-now typescript "$(command -v node)" "$current" $runner
+          sample typescript-floor typescript "$(command -v node)" typescript@5.7.2 $runner
+          compare typescript
+          sample vitest-now typescript "$(command -v node)" "$current" $runner
+          sample vitest-floor typescript "$(command -v node)" "$current" vitest@3.2.0 @vitest/coverage-v8@3.2.0
+          compare vitest
+          # The newest supported Vitest major, held at one release so every push is checked against it;
+          # weekly-versions.yml follows the latest one. Vitest 5 asks for vite only as a peer.
+          sample vitest-5 typescript "$(command -v node)" "$current" \
+            vitest@5.1.2 @vitest/coverage-v8@5.1.2 vite@8.4.5
+          node scripts/platforms/compare-runs.mts --report reports/floors/vitest-5.txt \
+            reports/floors/vitest-now reports/floors/vitest-5
+          sample jest-now jest "$(command -v node)" "$current" jest@30.5.2 @jest/globals@30.5.2
+          sample jest-floor jest "$(command -v node)" "$current" jest@29.0.0 @jest/globals@29.0.0
+          compare jest
+          dom="global-jsdom@30.0.0 jsdom@30.1.0 @types/mocha@10.0.10"
+          sample mocha-now mocha "$(command -v node)" "$current" mocha@11.0.0 $dom
+          sample mocha-floor mocha "$(command -v node)" "$current" mocha@10.0.0 $dom
+          compare mocha
+          sample typescript7-now typescript "$(command -v node)" typescript@7.0.2 $runner
+          sample typescript7-floor typescript "$FLOOR_TS7_NODE" typescript@7.0.2 $runner
+          compare typescript7
+      # The Gradle reference here runs on JDK 17 too, so only the Gradle version differs.
+      # Gradle 7 runs on JDK 17 (the default here, listed last) and finds the JDK 21 that Error Prone needs.
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+      - uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: platforms-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            platforms-gradle-${{ runner.os }}-
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: 8.14.3
+          cache-provider: basic
+          cache-disabled: true
+      - run: echo "REFERENCE_GRADLE=$(command -v gradle)" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: 7.5.1
+          cache-provider: basic
+          cache-disabled: true
+      - run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
+      - name: Lowest Gradle gives the findings of Gradle 8
+        run: |
+          NITPICKER_GRADLE="$REFERENCE_GRADLE" node scripts/platforms/smoke.mts gradle --output reports/floors/gradle
+          node scripts/platforms/smoke.mts gradle --output reports/floors/gradle-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/gradle.txt \
+            reports/floors/gradle reports/floors/gradle-floor
+      - name: Maven retry options
+        run: echo "MAVEN_OPTS=$(cat .github/maven-retries.txt)" >> "$GITHUB_ENV"
+      - name: Oldest Maven gives the findings of the runner's Maven
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/maven.tar.gz" \
+            https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.3/apache-maven-3.6.3-bin.tar.gz
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/maven.tar.gz"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          node scripts/platforms/smoke.mts maven --output reports/floors/maven
+          NITPICKER_MAVEN="$RUNNER_TEMP/apache-maven-3.6.3/bin/mvn" \
+            node scripts/platforms/smoke.mts maven --output reports/floors/maven-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/maven.txt \
+            reports/floors/maven reports/floors/maven-floor
+      - name: Every engine step ran
+        run: |
+          if grep -rIlE "did not run: |the engine failed" reports/floors; then exit 1; fi
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: floors
+          path: reports/floors/
+          overwrite: true
+          if-no-files-found: warn
+
   # The native tools the TypeScript run installs, on systems older or different from the runner: Ubuntu 20.04 (glibc
   # 2.31), Rocky Linux 8 (glibc 2.28, without ps) and Alpine (musl, x64 and arm64). npm installs a tool's build by
   # libc family, so a registry install on these systems has no musl tsrs on glibc and no gnu tsrs on musl;
@@ -321,7 +488,7 @@ jobs:
 
   platforms:
     if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    needs: [changes, samples, runtimes, old-libc, logic-solver]
+    needs: [changes, samples, runtimes, floors, old-libc, logic-solver]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -355,14 +522,15 @@ jobs:
             cat "$report"
             echo "::endgroup::"
           done
-      - name: Every sample, runtime and solver job passed, or the selection skipped them
+      - name: Every sample, runtime, floor and solver job passed, or the selection skipped them
         env:
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.run }}
           SAMPLES: ${{ needs.samples.result }}
           RUNTIMES: ${{ needs.runtimes.result }}
+          FLOORS: ${{ needs.floors.result }}
           SOLVER: ${{ needs.logic-solver.result }}
         run: |
           test "$CHANGES" = success
           if [ "$RUN" = false ]; then exit 0; fi
-          test "$SAMPLES" = success && test "$RUNTIMES" = success && test "$SOLVER" = success
+          test "$SAMPLES" = success && test "$RUNTIMES" = success && test "$FLOORS" = success && test "$SOLVER" = success

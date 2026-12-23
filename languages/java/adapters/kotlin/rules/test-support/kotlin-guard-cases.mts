@@ -1,3 +1,5 @@
+export const FORBIDDEN_CALL = 'detekt.style.ForbiddenMethodCall';
+
 const CLOCK =
   'Inject a `java.time.Clock` and call `now(clock)` (`Instant.now(clock)`), so the code can be tested with a fixed time.';
 const RANDOM =
@@ -24,7 +26,7 @@ export type KotlinRuleCase = {
 export const kotlinGuardCases: KotlinRuleCase[] = [
   {
     id: 'consolePrint',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'kotlin.io.println',
       'Log through the application logger (`logger.info(...)`) instead of printing to the console. For program output, write to an `Appendable`, `PrintStream` or `Writer` parameter that the file with `fun main` passes as `System.out`.',
@@ -35,7 +37,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'environment',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'java.lang.System.getenv',
       'Read environment variables only in the composition root (the file with `fun main`, the `@SpringBootApplication` class, a Ktor `Application` module, or a framework configuration type such as Spring `@Configuration`, Micronaut `@Factory` or a Dagger or Guice module): read them once into a config class there and pass it in.',
@@ -47,7 +49,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'clockNow',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden('java.time.Instant.now()', CLOCK),
     allowedForm: 'now(clock)',
     banned: 'fun stamp(): java.time.Instant = java.time.Instant.now()\n',
@@ -56,7 +58,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'currentMillis',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'java.lang.System.currentTimeMillis',
       'Inject a `java.time.Clock` and call `clock.millis()`, so the code can be tested with a fixed time.',
@@ -67,7 +69,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'defaultRandom',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden('kotlin.random.Random.Default.nextInt', RANDOM),
     allowedForm: 'random.nextInt(6)',
     banned: 'fun roll(): Int = kotlin.random.Random.nextInt(2)\n',
@@ -75,7 +77,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'collectionRandom',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'kotlin.collections.random(kotlin.collections.Collection)',
       'Pass an injected `kotlin.random.Random`: `items.random(random)`, so the code can be tested with `Random(seed)`.',
@@ -87,7 +89,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'threadSleep',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'java.lang.Thread.sleep',
       'Do not sleep in production code. Schedule the work (`ScheduledExecutorService`) or wait on the condition.',
@@ -99,7 +101,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'runtimeExec',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'java.lang.Runtime.exec',
       'Run commands with `ProcessBuilder` and an argument list (`ProcessBuilder("git", "log", ref)`), never a command string.',
@@ -110,7 +112,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'deserialization',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden(
       'java.io.ObjectInputStream.<init>',
       'Do not read Java-serialized objects. Use JSON or another data format (kotlinx.serialization).',
@@ -122,7 +124,7 @@ export const kotlinGuardCases: KotlinRuleCase[] = [
   },
   {
     id: 'threadStart',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message: forbidden('kotlin.concurrent.thread', THREAD),
     allowedForm: 'launch a coroutine',
     banned: 'fun work(task: () -> Unit) {\n    kotlin.concurrent.thread { task() }\n}\n',

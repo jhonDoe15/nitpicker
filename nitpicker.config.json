@@ -43,6 +43,9 @@
       "languages/typescript/preset/eslint-config/policies/coding-standards.config.mts",
       "languages/typescript/preset/eslint-config/policies/errors.config.mts",
       "languages/typescript/preset/eslint-config/policies/module-effects.config.mts",
+      "scripts/gen-checks.mts",
+      "scripts/test-shards/record-durations.mts",
+      "scripts/test-shards/verify-e2e-shards.mts",
       "core/bin.mts",
       "core/project-worker.mts",
       "core/cli.mts",
@@ -76,6 +79,14 @@
     ]
   },
   "exclude": [
+    "evals/cases/*/acceptance/**",
+    "evals/cases/*/cheats/**",
+    "evals/cases/*/fixture/**",
+    "evals/cases/*/reference/**",
+    "evals/scenarios/*/acceptance/**",
+    "evals/scenarios/*/cheats/**",
+    "evals/scenarios/*/fixture/**",
+    "evals/scenarios/*/reference/**",
     "languages/java/ingest/fixtures/**",
     "languages/java/adapters/fixtures/**",
     "languages/java/maven/fixtures/**",
@@ -191,6 +202,13 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/java/builds/jar-annotations/test-support/annotated-class.mts"],
       "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+      ],
+      "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -449,10 +467,22 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/strict-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/strict-clean.integration.test.mts"
       ],
       "reason": "The tests that keep a raised timeout run real nitpicker analyzers (ESLint, TypeScript, Prettier, coverage and Stryker mutation for the full runs) over a copy of a fixture project. Measured on a four-CPU machine while other test suites were running, they take 14 to 52 seconds each, and the full `--all` runs 36 to 79 seconds, so the 30-second default cannot hold them; the tests in these files that take under about ten seconds (a single analyzer or a single edited line) use the default."
+    },
+    {
+      "rule": "slow-test",
+      "paths": [
+        "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/strict-clean-full-run.integration.test.mts"
+      ],
+      "reason": "Each file holds one full `--all` run of a clean fixture project, mutation testing included, which is the thing under test. These runs took 29.7 to 35.6 seconds in CI, around the 30-second limit (#4680), so the gate failed on and off."
     },
     {
       "rule": "javascript-in-typescript-project",
@@ -659,6 +689,93 @@
       "rule": "nitpicker/no-null",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
+    },
+    {
+      "rule": "nitpicker/no-real-time-random-or-network",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-process.test.mts"],
+      "reason": "Times the deadline of a real child process, which fake timers cannot drive."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": [
+        "languages/java/adapters/gradle-rulesets/ruleset-messages.test.mts",
+        "languages/java/adapters/errorprone/error-prone-report.e2e.test.mts",
+        "languages/java/adapters/kotlin/rules/kotlin-rules.test.mts"
+      ],
+      "reason": "Guards checks over tool catalogs and rule tables against passing with nothing to check; their counts change with tool versions."
+    },
+    {
+      "rule": "nitpicker/no-partial-output-assertion",
+      "paths": ["languages/java/adapters/java-e2e/pit-targets.e2e.test.mts"],
+      "reason": "A PIT XML report is too large to pin; the assertions name the parts that matter."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/java/adapters/kotlin/scan/time/units/kotlin-tokens.mts",
+        "languages/java/adapters/kotlin/scan/time/units/unit-expressions.mts",
+        "languages/java/adapters/kotlin/scan/time/units/unit-reports.mts"
+      ],
+      "reason": "A recursive-descent parser advances one shared cursor and collects into one report list; copies would lose both."
+    },
+    {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": [
+        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
+        "languages/java/adapters/reporting/sarif/processing/pmd-processing-errors.mts"
+      ],
+      "reason": "Each pairs a filtered list with the one-to-one map of that same list, so the positions match."
+    },
+    {
+      "rule": "nitpicker/require-tree-sitter-error-check",
+      "paths": [
+        "languages/java/adapters/near-duplicates/extract/creation/exceptions/catches.mts",
+        "languages/java/adapters/near-duplicates/extract/cross/names/inherited.mts",
+        "languages/java/adapters/near-duplicates/kotlin/expressions.mts",
+        "languages/java/adapters/near-duplicates/tree/expressions.mts"
+      ],
+      "reason": "A recovered tree here can only change indentation, decline a fix or change one unit shape; Kotlin units with errors are skipped, and Java annotated varargs parse as errors and are read on purpose."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": [
+        "languages/java/adapters/kotlin/review-rules/blocking/type-names.mts",
+        "languages/java/adapters/reuse/kotlin-type-aliases.mts"
+      ],
+      "reason": "Every prefix passed in ends with its separator, so the check compares whole segments."
+    },
+    {
+      "rule": "nitpicker/no-negative-count",
+      "paths": ["languages/java/adapters/kotlin/scan/log-calls.mts"],
+      "reason": "The closing index of a call is never before its start: an unterminated call ends at the length of the file."
+    },
+    {
+      "rule": "nitpicker/no-blank-number-coercion",
+      "paths": [
+        "languages/java/adapters/kotlin/scan/operands/constant-comparisons.mts",
+        "languages/java/adapters/kotlin/scan/time/units/kotlin-tokens.mts"
+      ],
+      "reason": "The text has already matched a number pattern, so it is never blank."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/adapters/kotlin/kotlin-tools.mts"],
+      "reason": "The joined parts are a constant list and a setting already validated as a project-relative path at config load."
+    },
+    {
+      "rule": "nitpicker/require-promise-reject",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-execution.mts"],
+      "reason": "Never rejects by design: a child error is recorded, close follows, and the outcome carries the error."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/adapters/gradle-wrapper/gradle-supervisor.mts"],
+      "reason": "The supervisor is run directly as its own process and answers on standard output."
+    },
+    {
+      "rule": "nitpicker/no-float-equality-in-tests",
+      "paths": ["languages/java/adapters/metrics/java-coupling.test.mts"],
+      "reason": "The metrics are rounded to four decimals by the code under test, so the exact values are its contract."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -723,7 +840,8 @@
           "runner-dom-acceptance": {
             "language": "typescript",
             "include": [
-              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"
+              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts",
+              "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts"
             ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,

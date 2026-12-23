@@ -103,6 +103,8 @@ export type DesignFacts = {
   types: TypeFact[];
   callables: CallableFact[];
   depth?: readonly unknown[];
+  unused?: readonly unknown[];
+  needless?: readonly unknown[];
 };
 
 export type CallableFact = {
@@ -114,6 +116,7 @@ export type CallableFact = {
   owner?: string;
   exported: boolean;
   entry?: true;
+  refuses?: true;
   published?: true;
   params?: readonly unknown[];
   returns?: string;

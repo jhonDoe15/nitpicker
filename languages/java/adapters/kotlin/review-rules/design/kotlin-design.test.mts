@@ -6,7 +6,7 @@ import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture
 import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import {
   DESIGN_RULE_IDS,
-  DESIGN_RULES,
+  designRulesOf,
 } from '../../../../../../shared/project-rules/design/design-rules.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import { validateFacts } from '../../../../../../shared/rules/facts/schema.mts';
@@ -208,7 +208,7 @@ describe('kotlinDesignFindings', () => {
     expect(evaluator.mock.calls).toEqual([
       [
         bundleOf(RECORDED),
-        { language: 'kotlin', analyzerName: DESIGN_TOOL, rules: DESIGN_RULES, policy },
+        { language: 'kotlin', analyzerName: DESIGN_TOOL, rules: designRulesOf('kotlin'), policy },
       ],
     ]);
   });
@@ -269,10 +269,12 @@ describe('kotlinDesignFindings', () => {
 
 describe('Kotlin exceptions for the design rules', () => {
   it('lists every design rule as an exception rule', () => {
-    expect(DESIGN_RULES.filter((rule) => !KOTLIN_EXCEPTION_RULES.includes(rule))).toEqual([]);
+    expect(
+      designRulesOf('kotlin').filter((rule) => !KOTLIN_EXCEPTION_RULES.includes(rule)),
+    ).toEqual([]);
   });
 
-  it.each(DESIGN_RULES)('accepts an exception for %s', (rule) => {
+  it.each(designRulesOf('kotlin'))('accepts an exception for %s', (rule) => {
     expect(() => {
       validateKotlinOptions({
         preset: 'kotlin',

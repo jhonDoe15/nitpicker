@@ -129,7 +129,8 @@ describe('guards that repeat a body, in Java', () => {
     );
 
     expect(guards(text)).toEqual([
-      '12 enforceable: The arms for `a` (line 8) and `else` (line 12) have the same body. Merge them into one arm, or change the arm that was meant to differ.',
+      '12 enforceable: The arms for `a` (line 8) and `else` (line 12) have the same body. ' +
+        'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.',
     ]);
   });
 });

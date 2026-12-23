@@ -4,6 +4,7 @@ import { chainOf, isCollection, loopFrames } from './loop-scopes.mts';
 import { escapeRegExp } from '../../../../../../../../shared/paths/glob.mts';
 import type { Argument, InvocationFact, SpringView } from '../../typed/spring-shapes.mts';
 
+const SET_PARAMETER = 'setParameter';
 const QUALIFIER = /^[\w.]+$/u;
 const NAME = /^"(\w+)"$/u;
 const HEAD = /^[\p{L}_][\p{L}\p{N}_]*/u;
@@ -47,7 +48,7 @@ const SOURCE_DEPTH = 8;
 const QUERY_CREATORS = new Set(['createQuery', 'createNamedQuery', 'createNativeQuery']);
 const QUERY_BUILDERS = new Set<string | undefined>([
   ...QUERY_CREATORS,
-  'setParameter',
+  SET_PARAMETER,
   'setHint',
   'setLockMode',
   'setFlushMode',
@@ -130,7 +131,7 @@ function heldQuery(view: SpringView, invocation: InvocationFact): InvocationFact
   );
   const bindings = view.file.invocations.filter(
     (entry) =>
-      entry.name === 'setParameter' &&
+      entry.name === SET_PARAMETER &&
       entry.receiver === local.name &&
       view.chain(entry.scope).some(({ id }) => id === local.scope),
   );
@@ -178,7 +179,7 @@ function chunkUpdate(view: SpringView, invocation: InvocationFact): boolean {
     view,
     calls.find((call) => QUERY_CREATORS.has(call.name))?.arguments[0]?.text,
   );
-  const bindings = calls.filter((call) => call.name === 'setParameter');
+  const bindings = calls.filter((call) => call.name === SET_PARAMETER);
   return (
     bindings.some((binding) => listParameter(view, text, binding)) &&
     !bindings.some(

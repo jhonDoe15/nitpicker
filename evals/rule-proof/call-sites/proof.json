@@ -1,0 +1,34 @@
+{
+  "issue": 4998,
+  "language": "typescript",
+  "rules": ["call-sites/constant-argument", "call-sites/unused-result"],
+  "expect": "Answers only when every caller is known: an argument that is the same constant at every call, and a result that every caller discards. No wrong answers.",
+  "cases": [
+    {
+      "name": "constant-local-argument",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
+      "files": ["core/diff/git/patches"],
+      "at": [{ "file": "core/diff/git/patches/changed-lines.mts", "lines": [239, 239] }]
+    },
+    {
+      "name": "discarded-write-result",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
+      "files": ["core/diff/execution/graph"],
+      "at": [{ "file": "core/diff/execution/graph/checkpoints.mts", "lines": [21, 21] }]
+    },
+    {
+      "name": "constant-argument-across-files",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
+      "files": ["core", "shared", "languages"],
+      "at": [
+        { "file": "languages/java/builds/errorprone/options/runner-levels.mts", "lines": [43, 43] }
+      ]
+    }
+  ]
+}

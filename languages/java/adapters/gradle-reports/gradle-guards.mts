@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { runPermits } from '../../builds/classes/class-permits.mts';
 import type { EngineLintHooks } from '../../builds/lint/engine/engine-lint.mts';
 import { runJavacLint } from '../../builds/lint/javac-lint-runner.mts';
+import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 
 const GUARDS_PLAN = 'guards-plan.json';
 
@@ -26,9 +27,7 @@ export function runGuardPlan(
   if (!existsSync(planFile)) {
     return;
   }
-  const plan = guardsPlan(
-    JSON.parse(readFileSync(planFile, 'utf8'), (_, value: unknown) => value ?? undefined),
-  );
+  const plan = guardsPlan(jsonFile(planFile, (_, value: unknown) => value ?? undefined));
   runPermits({ classDirectories: plan.classDirectories, reportDir });
   runJavacLint(plan.lint, { reportDir, baselineRoot, engine });
 }
