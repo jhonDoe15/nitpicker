@@ -112,6 +112,15 @@ export const SUPPORT = {
     detect: 'the wrapper properties, or `mvn --version`',
     ci: floorJob('3.6.3'),
   },
+  rust: {
+    name: 'Rust',
+    preset: 'Rust',
+    floor: '1.74',
+    below: 'refused',
+    effect: 'clippy and the tests end with a tool error, because Cargo has no `--keep-going` there',
+    detect: '`cargo --version` in the project folder, so `rust-toolchain.toml` picks it',
+    ci: floorJob('1.74.0'),
+  },
   python: {
     name: 'Python',
     preset: 'Python',

@@ -27,7 +27,8 @@ package only.
 
 The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
 project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
-preset installs nothing. A missing `cargo` or a missing component is a tool error that names the
+preset installs nothing. It needs Rust 1.74 or newer
+([oldest versions](compatibility.md#oldest-versions)). A missing `cargo` or a missing component is a tool error that names the
 command to run, such as `rustup component add clippy`. The file limits and nitpicker's own rules
 read only the files, so they still report when cargo is missing or cannot load the project; the
 tool error still fails the run. To check the files on purpose without a build, see

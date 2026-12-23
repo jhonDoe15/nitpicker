@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -11,6 +12,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import {
+  CRATE_FILES,
+  PANICKING_LOOKUP,
+} from '../../languages/rust/adapters/e2e/test-support/rust-fixtures.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -38,6 +43,11 @@ const PINNED_MAVEN_PLUGINS = `<build><plugins>${MAVEN_PLUGINS.map(
     `<plugin><artifactId>${artifact}</artifactId><version>${version}</version></plugin>`,
 ).join('')}</plugins></build>
 </project>`;
+const RUST_CRATE = {
+  ...CRATE_FILES,
+  'nitpicker.config.json': '{"preset":"rust","disable":["mutation","rust-dependencies"]}\n',
+  'Cargo.lock': 'version = 3\n\n[[package]]\nname = "shop"\nversion = "0.1.0"\n',
+};
 const SWALLOWED_SCRIPT = `export function parse(text) {
   try {
     return JSON.parse(text);
@@ -108,6 +118,16 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     files: { '.gitignore': 'build/\n.gradle/\nreports/\n', 'nitpicker.config.json': JAVA_CONFIG },
     change: { files: { 'src/main/java/demo/Parser.java': SWALLOWED_JAVA } },
   },
+  rust: {
+    allExitCode: 0,
+    sources: [],
+    files: RUST_CRATE,
+    linkNodeModules: false,
+    change: {
+      files: { 'src/lookup.rs': PANICKING_LOOKUP },
+      append: { 'src/lib.rs': 'pub mod lookup;\n' },
+    },
+  },
   maven: {
     allExitCode: 1,
     linkNodeModules: false,
@@ -155,7 +175,9 @@ function runGit(args: readonly string[], cwd: string): string {
 
 function writeFiles(root: string, files: Files = {}): void {
   for (const [name, text] of Object.entries(files)) {
-    writeFileSync(containedPath(root, name), text);
+    const file = containedPath(root, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
   }
 }
 
