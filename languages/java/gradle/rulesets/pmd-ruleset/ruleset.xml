@@ -549,10 +549,18 @@ return .[$name != '']
            satisfies $callback($type))]
 | .[.//MethodCall[@MethodName = 'until']
       [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
-      [ArgumentList/MethodReference
-       or ArgumentList/LambdaExpression/*[last()]
-          [if (self::Block) then ReturnStatement/*[@CompileTimeConstant = false()]
-           else @CompileTimeConstant = false()]]]
+      [ArgumentList/*[1]
+         [self::MethodReference
+          or self::LambdaExpression/*[last()]
+               [if (self::Block) then
+                  (let $block := .
+                   return some $return in descendant::ReturnStatement
+                              [ancestor::LambdaExpression[1]/*[last()] is $block]
+                          satisfies (exists($return/*[@CompileTimeConstant = false()])
+                                     or exists($return/ancestor::IfStatement/*[1][@CompileTimeConstant = false()])))
+                else @CompileTimeConstant = false()]
+          or ((self::VariableAccess or self::FieldAccess or self::MethodCall)
+              and pmd-java:typeIs('java.util.concurrent.Callable'))]]]
 | .[.//MethodCall[@MethodName = 'untilAsserted']
       [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
       [ArgumentList/MethodReference
@@ -562,8 +570,10 @@ return .[$name != '']
 | .[.//MethodCall[@MethodName = 'expect']
       [*[1][pmd-java:typeIs('org.springframework.test.web.client.MockRestServiceServer')]]
       [ArgumentList/MethodCall[last()]/(self::MethodCall | MethodCall)
-        [pmd-java:matchesSig('org.springframework.test.web.client.match.MockRestRequestMatchers#_(_*)')]
-        [not(@MethodName = 'anything')]]]
+          [pmd-java:matchesSig('org.springframework.test.web.client.match.MockRestRequestMatchers#_(_*)')]
+          [not(@MethodName = 'anything')]
+       or ArgumentList/*[1][self::VariableAccess or self::FieldAccess]
+            [pmd-java:typeIs('org.springframework.test.web.client.RequestMatcher')]]]
 | .[.//AssertStatement]
 | .[let $test := .,
         $methods := ancestor::ClassBody[1]/MethodDeclaration except $test,
@@ -594,7 +604,12 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
 | self::MethodCall[parent::ArgumentList/parent::MethodCall
     [@MethodName = ('assertTrue', 'assertFalse', 'assertEquals', 'assertNotEquals')
      or (@MethodName = 'assertThat' and
-         (ArgumentList/@Size > 1 or parent::MethodCall[@MethodName = ('isTrue', 'isFalse', 'isEqualTo', 'isNotEqualTo')]))]]
+         (ArgumentList/@Size > 1
+          or (let $described := ('as', 'describedAs', 'withFailMessage', 'overridingErrorMessage'),
+                  $once := parent::MethodCall[@MethodName = $described],
+                  $twice := $once/parent::MethodCall[@MethodName = $described]
+              return exists((. | $once | $twice)/parent::MethodCall
+                       [@MethodName = ('isTrue', 'isFalse', 'isEqualTo', 'isNotEqualTo')]))))]]
 ]]></value>
       </property>
     </properties>
