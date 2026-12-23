@@ -103,6 +103,12 @@ function isInside(scope: Scope, declaration: Node): boolean {
   return declaration.pos >= node.pos && declaration.end <= node.end;
 }
 
+function isMethod(scope: Scope, node: TypeScript.Node): boolean {
+  const named = ts.isPropertyAccessExpression(node) ? node.name : node;
+  const flags = scope.checker.getSymbolAtLocation(named)?.flags ?? 0;
+  return (flags & ts.SymbolFlags.Method) !== 0;
+}
+
 function readOf(
   scope: Scope,
   node: TypeScript.PropertyAccessExpression | TypeScript.ElementAccessExpression,
@@ -130,7 +136,13 @@ function readOf(
           type: scope.checker.getTypeAtLocation(base),
         });
   return value !== undefined && entry !== undefined && VALUE_KINDS.has(entry.kind)
-    ? { key: value.key, type: entry.id, field: name, decided: isDecided(node), line: lineOf(node) }
+    ? {
+        key: value.key,
+        type: entry.id,
+        field: name,
+        decided: isDecided(node) && !isMethod(scope, node),
+        line: lineOf(node),
+      }
     : undefined;
 }
 

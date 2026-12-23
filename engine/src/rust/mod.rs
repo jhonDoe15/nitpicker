@@ -6,6 +6,7 @@ pub mod context;
 pub mod crates;
 pub mod rules;
 pub mod structure;
+pub mod test_modules;
 pub mod tree;
 pub mod units;
 #[cfg(test)]

@@ -404,6 +404,31 @@ describe('Java file limits', () => {
     ).toEqual([]);
   });
 
+  it('skips registered generated folders and Maven output outside build/generated', () => {
+    const roots = ['target/generated-sources/api', 'src/generated/java', 'mybatis'];
+    for (const root of [...roots, 'src/main/java/demo']) {
+      writeClasses(root, 7);
+    }
+    mkdirSync(path.join(projectRoot, 'mybatis/com/demo/dal'), { recursive: true });
+    writeFileSync(
+      path.join(projectRoot, 'generatorConfig.xml'),
+      '<javaModelGenerator targetPackage="com.demo.dal" targetProject="mybatis"/>',
+    );
+    for (let index = 0; index < 7; index += 1) {
+      writeFileSync(path.join(projectRoot, `mybatis/com/demo/dal/R${index}.java`), 'class R {}\n');
+    }
+
+    const found = readJavaFileLimitFindings(projectRoot, {
+      manifest: {
+        sourceRoots: [...roots.slice(0, 2), 'mybatis/com', 'src/main/java'],
+        testSourceRoots: [],
+      },
+      kotlin: false,
+    });
+
+    expect(found.map(({ path: findingPath }) => findingPath)).toEqual(['src/main/java/demo']);
+  });
+
   it('skips source roots that do not exist', () => {
     expect(readJavaFileLimitFindings(projectRoot, { manifest, kotlin: false })).toEqual([]);
   });

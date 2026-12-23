@@ -236,13 +236,14 @@ function docCommentFacts(file: string, context: FactsContext): Record<string, un
     return [];
   }
   return (context.scanned[file]?.docComments ?? []).map(
-    ({ line, name, qualifier, lines, detailed }) => ({
+    ({ line, name, qualifier, lines, detailed, kind }) => ({
       file,
       line,
       name,
       qualifier,
       lines,
       detailed,
+      ...(kind === undefined ? {} : { kind }),
     }),
   );
 }

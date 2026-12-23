@@ -30,10 +30,9 @@ tasks.register('nitpickerForbiddenApis') { task ->
         def reportFile = report.get().asFile
         def commandDirectory = temporaryDir
         def toolHost = gradle.ext.nitpickerToolHost
-        def launcher = project.extensions.getByType(JavaToolchainService)
-            .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
+        def projectJavaHome = gradle.ext.nitpickerProjectJavaHome.call(project)
         def job = [
-            java     : launcher.executablePath.asFile.absolutePath,
+            java     : new File(projectJavaHome, 'bin/java').absolutePath,
             classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,
             mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
             cwd      : projectDir.absolutePath,
@@ -44,7 +43,7 @@ tasks.register('nitpickerForbiddenApis') { task ->
             classDirectories: classDirs*.absolutePath,
             libraries       : libraries*.absolutePath,
             signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
-            javaHome        : launcher.metadata.installationPath.asFile.absolutePath,
+            javaHome        : projectJavaHome.absolutePath,
         ])
         toolHost.inWorker(task) { ExecOperations exec ->
             writeRules('forbidden-apis-engine', enginePlan)

@@ -54,6 +54,12 @@ own root keeps its sources. Annotation processor output
   directory with spaces or non-ASCII letters is matched literally. Hand-written code annotated
   `@Generated` is still checked, so the fix-only checks can remove such annotations.
 
+## File and folder limits
+
+`file-lines-limit`, `line-length-limit`, `folder-files-limit` and `folder-depth-limit` skip files under the
+build-output folders above, under `src/generated/(java|kotlin|groovy)/` and in a directory a code generator's
+configuration registers, on Gradle and Maven alike.
+
 ## Spring feature boundaries
 
 `spring-feature-boundary` ignores a target class that resolves to a generated source path, including a file under

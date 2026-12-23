@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
+import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 
 const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
@@ -134,9 +135,20 @@ export function wrapperTarget({
   if (script === undefined) {
     return { command: tool, args: [...args], shell: false };
   }
+  assertUnixLineEndings(script, wrapper);
   return (statSync(script).mode & EXECUTABLE_BITS) === 0
     ? { command: 'sh', args: [script, ...args], shell: false }
     : { command: script, args: [...args], shell: false };
+}
+
+function assertUnixLineEndings(script: string, wrapper: string): void {
+  const [firstLine = ''] = readFileSync(script, 'utf8').split('\n', 1);
+  if (firstLine.endsWith('\r')) {
+    throw explainedError(
+      `${script} has Windows line endings (CRLF), so it cannot start. Convert it to LF and add ` +
+        `"${wrapper} text eol=lf" to .gitattributes, so a checkout keeps it that way.`,
+    );
+  }
 }
 
 function spawnTarget(command: string, args: readonly string[]): SpawnTarget {
