@@ -884,11 +884,21 @@ call `path`. A function that returns or passes on a promise leaves it to whoever
 implementations only the kinds of start every one of them makes count.
 
 `typescript-lint --rules _LeftoverWork` lists every start; no run includes it unless named. The optional setting
-`_LeftoverWork.tests=<listing>` names the test sources, whose classes are not taken as implementations.
+`_LeftoverWork.tests=<listing>` names the test sources, whose classes are not taken as implementations; without
+it a file is a test source when its path says so. `evals/rule-proof/leftover-async-work-typescript/oracle.mts`
+(`node oracle.mts <project> <engine> <tsc>`) compares the direct starts with `no-floating-promises`.
 
-Known limits: a library's thenable that is not a `Promise` (a subclass such as a cancellable promise) is not a
-start unless `then` or `catch` is called on it; what an async callback or listener itself leaves running is not
-listed; a method overridden in a subclass is read from the class the call names; getters are not followed.
+Known limits:
+
+- A promise is a value of the built-in `Promise`, also inside a union, an intersection or a type parameter. Other
+  thenables, a subclass or a `then` chain that returns one are not starts.
+- A local assigned after its declaration and never read is taken as handed on.
+- `new` follows only a constructor the named class writes: not an inherited one, `super()` or field initializers.
+- Generator bodies, getters, tagged templates and overrides of a method the named class has are not followed.
+- Callbacks of array iteration are read as part of the caller; what a timer's or listener's task leaves running is
+  not added to the caller. A method named like a runner (`map`, `request`, `using`) is taken to run its callback.
+- Unreachable code is read like any other, and `off` does not remove a listener.
+- A path longer than 8 calls keeps its first 7 and its last.
 
 ## TypeScript preset (`languages/typescript/`)
 

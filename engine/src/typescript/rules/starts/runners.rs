@@ -1,5 +1,5 @@
 //! Callbacks handed to something that does not wait for them: array iteration and timers.
-use super::held::{Fate, fate};
+use super::held::is_dropped;
 use crate::typescript::rules::effects::callees::declarations::{callee_declaration, function_like, unwrapped};
 use crate::typescript::rules::effects::flow::is_function_like;
 use crate::typescript::rules::effects::views::At;
@@ -26,15 +26,35 @@ pub fn function_of(types: &mut Types, value: &At) -> Option<At> {
     function_like(&declaration).filter(|_| !is_declaration_file(&declaration.path))
 }
 
+/// The values the function's own `return` statements give, or its expression body.
+fn returned(function: &At) -> Vec<At> {
+    let Some(body) = function.child("body") else {
+        return Vec::new();
+    };
+    if !body.is(k::BLOCK) {
+        return vec![body];
+    }
+    let mut found = Vec::new();
+    let mut pending = vec![body];
+    while let Some(node) = pending.pop() {
+        if node.is(k::RETURN_STATEMENT) {
+            found.extend(node.child("expression"));
+        } else if !is_function_like(node.kind()) {
+            pending.extend(node.children());
+        }
+    }
+    found
+}
+
 /// Whether a call of the function gives a promise.
 pub fn is_async(types: &mut Types, function: &At) -> bool {
     if function.table.has_modifier(function.index, k::ASYNC_KEYWORD) {
         return true;
     }
-    let body = function
-        .child("body")
-        .filter(|body| function.is(k::ARROW_FUNCTION) && !body.is(k::BLOCK));
-    body.is_some_and(|body| types.is_thenable_at(&body.handle()))
+    function.child("asteriskToken").is_none()
+        && returned(function)
+            .iter()
+            .any(|value| types.is_thenable_at(&value.handle()))
 }
 
 fn declared_by_platform(types: &mut Types, name: &At) -> bool {
@@ -58,7 +78,7 @@ fn iterated(types: &mut Types, call: &At) -> Option<At> {
         return None;
     }
     let declaration = callee_declaration(types, &name)?;
-    if !types.file_origin(&declaration.path).default_library || (mapping && fate(types, call) != Fate::Dropped) {
+    if !types.file_origin(&declaration.path).default_library || (mapping && !is_dropped(types, call)) {
         return None;
     }
     let function = function_of(types, call.listed("arguments").first()?)?;
@@ -87,6 +107,28 @@ fn mentions(node: &At, names: &[String]) -> bool {
     false
 }
 
+/// The executor's parameters and the names declared in it that reach them.
+fn settlers(executor: &At) -> Vec<String> {
+    let parameters = executor.listed("parameters");
+    let mut names: Vec<String> = parameters
+        .iter()
+        .filter_map(|each| each.child("name")?.identifier())
+        .collect();
+    let mut pending: Vec<At> = executor.child("body").into_iter().collect();
+    while let Some(node) = pending.pop() {
+        let declares = matches!(node.kind(), k::VARIABLE_DECLARATION | k::FUNCTION_DECLARATION);
+        let name = node
+            .child("name")
+            .and_then(|name| name.identifier())
+            .filter(|_| declares);
+        if let Some(name) = name.filter(|_| mentions(&node, &names)) {
+            names.push(name);
+        }
+        pending.extend(node.children().into_iter().rev());
+    }
+    names
+}
+
 /// Whether the callback settles a `new Promise` the timer sits in, so the holder of the promise waits for it.
 fn settles_a_promise(call: &At, callback: &At) -> bool {
     call.chain()
@@ -96,12 +138,7 @@ fn settles_a_promise(call: &At, callback: &At) -> bool {
             let promise = made
                 .and_then(|made| made.child("expression"))
                 .and_then(|name| name.identifier());
-            let names: Vec<String> = executor
-                .listed("parameters")
-                .iter()
-                .filter_map(|parameter| parameter.child("name")?.identifier())
-                .collect();
-            promise.as_deref() == Some("Promise") && mentions(callback, &names)
+            promise.as_deref() == Some("Promise") && mentions(callback, &settlers(&executor))
         })
 }
 
@@ -124,7 +161,7 @@ pub fn started(types: &mut Types, call: &At) -> Option<Started> {
     if !declared_by_platform(types, &name) || settles_a_promise(call, &callback) {
         return None;
     }
-    let waited = fate(types, call) != Fate::Dropped;
+    let waited = !is_dropped(types, call);
     Some(Started {
         via: "timer",
         waited,

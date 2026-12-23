@@ -10,7 +10,6 @@ mod runners;
 mod summaries;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::effects::callees::test_sources::TestSources;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::Types;
@@ -37,13 +36,9 @@ pub struct Start {
     pub path: Vec<String>,
 }
 
-fn with_store<R>(
-    types: &mut Types,
-    tests: Option<&Rc<TestSources>>,
-    ask: impl FnOnce(&mut State, &mut Types) -> R,
-) -> R {
+fn with_store<R>(types: &mut Types, listing: Option<&str>, ask: impl FnOnce(&mut State, &mut Types) -> R) -> R {
     let mut state: State = types.take_store();
-    state.tests_from(tests);
+    state.list(listing);
     let found = ask(&mut state, types);
     if types.refused.is_none() {
         types.put_store(state);
@@ -52,15 +47,15 @@ fn with_store<R>(
 }
 
 #[allow(dead_code, reason = "the rules that read this fact come next")]
-/// What may still run when the function returns. `tests` is the run's listing of test sources, whose classes are
-/// not taken as implementations.
-pub fn left_running(types: &mut Types, tests: Option<&Rc<TestSources>>, function: &At) -> Rc<Vec<Start>> {
-    with_store(types, tests, |state, types| state.function(types, function))
+/// What may still run when the function returns. `listing` is the path of the run's listing of test sources,
+/// whose classes are not taken as implementations.
+pub fn left_running(types: &mut Types, listing: Option<&str>, function: &At) -> Rc<Vec<Start>> {
+    with_store(types, listing, |state, types| state.function(types, function))
 }
 
 /// What a call or `new` expression leaves running.
-pub fn at(types: &mut Types, tests: Option<&Rc<TestSources>>, call: &At) -> Vec<Start> {
-    with_store(types, tests, |state, types| state.call(types, call))
+pub fn at(types: &mut Types, listing: Option<&str>, call: &At) -> Vec<Start> {
+    with_store(types, listing, |state, types| state.call(types, call))
 }
 
 fn message(start: &Start) -> String {
@@ -76,7 +71,7 @@ pub fn check(context: &mut Context) {
     let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
         return;
     };
-    let listing = context.setting(SETTING).and_then(TestSources::read).map(Rc::new);
+    let listing = context.setting(SETTING);
     let mut found = Vec::new();
     for node in view
         .nodes()
@@ -92,7 +87,7 @@ pub fn check(context: &mut Context) {
             .handle_at(Some(kind), node.start(), node.end())
             .and_then(|handle| At::of(&mut types, &handle));
         let Some(call) = call else { continue };
-        let starts = at(&mut types, listing.as_ref(), &call);
+        let starts = at(&mut types, listing, &call);
         if types.refused.is_some() {
             return;
         }

@@ -1,12 +1,11 @@
 //! What becomes of the value of an expression: nothing holds it, the code keeps it where it may be waited for,
 //! or it is handed on.
 use crate::typescript::rules::effects::callees::declarations::resolved_symbol;
-use crate::typescript::rules::effects::flow::is_function_like;
+use crate::typescript::rules::effects::flow::{PROMISE_STEPS, is_function_like};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
 
-pub const CHAIN_STEPS: [&str; 3] = ["then", "catch", "finally"];
 const WRAPPERS: [u32; 5] = [
     k::PARENTHESIZED_EXPRESSION,
     k::AS_EXPRESSION,
@@ -15,9 +14,10 @@ const WRAPPERS: [u32; 5] = [
     k::TYPE_ASSERTION_EXPRESSION,
 ];
 
-#[derive(Clone, Copy, PartialEq)]
 pub enum Fate {
     Dropped,
+    /// Stored under this local name, which may never be read.
+    Stored(At),
     /// Stored in a property.
     Kept,
     /// Awaited, returned, passed on or read.
@@ -34,7 +34,7 @@ pub fn stepped_from(call: &At) -> Option<At> {
         .child("expression")
         .filter(|access| access.is(k::PROPERTY_ACCESS_EXPRESSION))?;
     let step = access.child("name")?.text()?;
-    CHAIN_STEPS
+    PROMISE_STEPS
         .contains(&step.as_str())
         .then(|| access.child("expression"))
         .flatten()
@@ -53,7 +53,7 @@ pub fn is_stepped(node: &At) -> bool {
         return false;
     };
     let step = access.child("name").and_then(|name| name.text()).unwrap_or_default();
-    CHAIN_STEPS.contains(&step.as_str())
+    PROMISE_STEPS.contains(&step.as_str())
         && is_side(&access, "expression", &current)
         && access
             .parent()
@@ -85,7 +85,15 @@ fn is_read(types: &mut Types, name: &At) -> bool {
     false
 }
 
-pub fn fate(types: &mut Types, expression: &At) -> Fate {
+pub fn is_dropped(types: &mut Types, expression: &At) -> bool {
+    match fate(expression) {
+        Fate::Dropped => true,
+        Fate::Stored(name) => !is_read(types, &name),
+        Fate::Kept | Fate::Handed => false,
+    }
+}
+
+pub fn fate(expression: &At) -> Fate {
     let mut node = expression.clone();
     while let Some(parent) = node.parent() {
         match parent.kind() {
@@ -104,9 +112,12 @@ pub fn fate(types: &mut Types, expression: &At) -> Fate {
                     k::COMMA_TOKEN | k::AMPERSAND_AMPERSAND_TOKEN | k::BAR_BAR_TOKEN | k::QUESTION_QUESTION_TOKEN
                         if right => {}
                     k::EQUALS_TOKEN if right => {
-                        let property = parent
-                            .child("left")
-                            .is_some_and(|left| left.is(k::PROPERTY_ACCESS_EXPRESSION));
+                        let property = parent.child("left").is_some_and(|left| {
+                            matches!(
+                                left.kind(),
+                                k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION
+                            )
+                        });
                         return if property { Fate::Kept } else { Fate::Handed };
                     }
                     _ => return Fate::Handed,
@@ -117,8 +128,8 @@ pub fn fate(types: &mut Types, expression: &At) -> Fate {
                     .child("name")
                     .filter(|name| name.is(k::IDENTIFIER) && is_side(&parent, "initializer", &node));
                 return match name {
-                    Some(name) if !is_read(types, &name) => Fate::Dropped,
-                    _ => Fate::Handed,
+                    Some(name) => Fate::Stored(name),
+                    None => Fate::Handed,
                 };
             }
             _ => return Fate::Handed,

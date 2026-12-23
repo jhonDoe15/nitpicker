@@ -44,42 +44,26 @@ fn expected(root: &Path, files: &[&str]) -> Vec<String> {
     found
 }
 
-#[test]
-fn the_probe_reports_the_marked_starts_and_no_others() {
-    let Some(compiler) = compiler() else { return };
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-starts");
-    let root = if cfg!(windows) {
-        root
-    } else {
-        root.canonicalize().expect("root")
-    };
-    let files = [
-        "src/events.ts",
-        "src/mailer.ts",
-        "src/nest.ts",
-        "src/shapes.ts",
-        "src/through.ts",
-    ];
-    let scratch = std::env::temp_dir().join(format!("nitpicker-engine-starts-{}", std::process::id()));
+/// The probe's rows as `file:line via [kept]`, with or without a listing of test sources.
+fn probed(compiler: &Path, root: &Path, files: &[&str], listed_tests: bool) -> Vec<String> {
+    let scratch = std::env::temp_dir().join(format!("nitpicker-engine-starts-{listed_tests}-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).expect("scratch");
     let sources: Vec<String> = files
         .iter()
-        .map(|file| format!("0\t{}", posix(&root.join(file))))
+        .map(|file| format!("{}\t{}", u8::from(file.contains(".test.")), posix(&root.join(file))))
         .collect();
     std::fs::write(
         scratch.join("tests.tsv"),
-        format!("{}\n{}\n", posix(&root), sources.join("\n")),
+        format!("{}\n{}\n", posix(root), sources.join("\n")),
     )
     .expect("listing");
+    let setting = match listed_tests {
+        true => format!("\t_LeftoverWork.tests={}", posix(&scratch.join("tests.tsv"))),
+        false => String::new(),
+    };
     let listed: Vec<String> = files
         .iter()
-        .map(|file| {
-            format!(
-                "{}\t{file}\t_LeftoverWork.tests={}",
-                posix(&root.join(file)),
-                posix(&scratch.join("tests.tsv"))
-            )
-        })
+        .map(|file| format!("{}\t{file}{setting}", posix(&root.join(file))))
         .collect();
     std::fs::write(scratch.join("files.tsv"), listed.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
@@ -93,9 +77,10 @@ fn the_probe_reports_the_marked_starts_and_no_others() {
         ])
         .arg(scratch.join("files.tsv"))
         .arg("--compiler")
-        .arg(&compiler)
+        .arg(compiler)
         .arg("--project")
         .arg(root.join("tsconfig.json"))
+        .current_dir(root)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&scratch);
@@ -115,5 +100,31 @@ fn the_probe_reports_the_marked_starts_and_no_others() {
         })
         .collect();
     found.sort();
-    assert_eq!(found, expected(&root, &files), "{rows:#?}");
+    found
+}
+
+#[test]
+fn the_probe_reports_the_marked_starts_and_no_others() {
+    let Some(compiler) = compiler() else { return };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-starts");
+    let root = if cfg!(windows) {
+        root
+    } else {
+        root.canonicalize().expect("root")
+    };
+    let files = [
+        "src/events.test.ts",
+        "src/events.ts",
+        "src/mailer.ts",
+        "src/nest.ts",
+        "src/shapes.ts",
+        "src/through.ts",
+    ];
+    for listed_tests in [true, false] {
+        assert_eq!(
+            probed(&compiler, &root, &files, listed_tests),
+            expected(&root, &files),
+            "listing: {listed_tests}"
+        );
+    }
 }

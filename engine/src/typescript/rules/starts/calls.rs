@@ -1,6 +1,6 @@
 //! What one call starts itself, and which project functions it runs.
 use super::Start;
-use super::held::{Fate, fate, is_stepped, stepped_from};
+use super::held::{Fate, fate, is_dropped, is_stepped, stepped_from};
 use super::listeners::{Listeners, emitted};
 use super::runners::{function_of, is_async, started};
 use crate::typescript::rules::effects::callees::declarations::{
@@ -12,6 +12,8 @@ use crate::typescript::rules::effects::views::{At, call_view};
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::tables::{kind as k, type_flags};
 use std::rc::Rc;
+
+const MOST_PARTS: usize = 64;
 
 /// The project's indexes, built when a call first needs them.
 pub trait Indexes {
@@ -88,15 +90,24 @@ fn is_promise(types: &mut Types, node: &At) -> bool {
     let Some(kind) = types.type_at_handle(&node.handle()) else {
         return false;
     };
-    let parts = if kind.flags & type_flags::UNION != 0 {
-        types.parts(&kind).to_vec()
-    } else {
-        vec![kind]
-    };
-    parts.iter().any(|part| {
-        let symbol = types.symbol(part).filter(|symbol| symbol.name == "Promise");
-        symbol.is_some_and(|symbol| symbol.declarations.iter().any(|each| each.contains(".d.ts")))
-    })
+    let mut pending = vec![kind];
+    let mut left = MOST_PARTS;
+    while let Some(part) = pending.pop() {
+        if left == 0 {
+            break;
+        }
+        left -= 1;
+        if part.flags & (type_flags::UNION | type_flags::INTERSECTION) != 0 {
+            pending.extend(types.parts(&part).iter().cloned());
+        } else if part.flags & type_flags::TYPE_PARAMETER != 0 {
+            pending.extend(types.base_constraint(&part));
+        } else if let Some(symbol) = types.symbol(&part).filter(|symbol| symbol.name == "Promise")
+            && symbol.declarations.iter().any(|each| each.contains(".d.ts"))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_settled_value(call: &At) -> bool {
@@ -116,8 +127,12 @@ fn promised(types: &mut Types, indexes: &mut dyn Indexes, call: &At) -> Option<S
     if is_stepped(call) || is_settled_value(call) {
         return None;
     }
-    let held = fate(types, call);
-    if held == Fate::Handed || !is_promise(types, call) {
+    let held = fate(call);
+    if matches!(held, Fate::Handed) || !is_promise(types, call) {
+        return None;
+    }
+    let waited = matches!(held, Fate::Kept);
+    if !waited && !is_dropped(types, call) {
         return None;
     }
     let mut base = call.clone();
@@ -136,7 +151,7 @@ fn promised(types: &mut Types, indexes: &mut dyn Indexes, call: &At) -> Option<S
     };
     Some(Start {
         via: "promise",
-        waited: held == Fate::Kept,
+        waited,
         task,
         site: call.handle(),
         path: vec![label(types, &base)],

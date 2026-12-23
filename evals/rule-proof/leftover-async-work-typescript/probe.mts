@@ -61,6 +61,9 @@ export function probe(
     return JSON.parse(output) as Row[];
   } finally {
     rmSync(scratch, { recursive: true });
+    if (project !== own) {
+      rmSync(project);
+    }
   }
 }
 
@@ -81,14 +84,17 @@ if (import.meta.main) {
   const files = readFileSync(list, 'utf8')
     .split('\n')
     .filter((file) => file !== '' && !file.endsWith('.json'));
-  const findings = probe(path.resolve(root), files, engine, compiler).map(
-    ([file, rule, line, column, message]) => ({
-      file,
-      rule: rule.replace('nitpicker/', ''),
-      line,
-      column,
-      message,
-    }),
-  );
+  const rows = probe(path.resolve(root), files, engine, compiler);
+  const unanswered = rows.find(([, rule]) => rule.startsWith('!'));
+  if (unanswered !== undefined) {
+    throw new Error(`${unanswered[0]} was not answered: ${unanswered[4]}`);
+  }
+  const findings = rows.map(([file, rule, line, column, message]) => ({
+    file,
+    rule: rule.replace('nitpicker/', ''),
+    line,
+    column,
+    message,
+  }));
   writeFileSync(out, JSON.stringify({ findings }));
 }

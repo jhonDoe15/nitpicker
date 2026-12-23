@@ -8,7 +8,7 @@ export async function throughAwaited(): Promise<void> {
 }
 
 export async function throughInterface(): Promise<void> {
-  await notifier.notify(1); // start: promise
+  await notifier.notify(1); // start: promise promise
 }
 
 export interface Store {
@@ -65,4 +65,24 @@ async function cleanup(): Promise<void> {
 
 export async function callsCatcher(): Promise<void> {
   await onlyOnFailure();
+}
+
+export interface Sink {
+  flush(): Promise<void>;
+}
+
+export class First implements Sink {
+  async flush(): Promise<void> {
+    fetch("/first"); // start: promise
+  }
+}
+
+export class Second implements Sink {
+  async flush(): Promise<void> {
+    fetch("/second"); // start: promise
+  }
+}
+
+export async function bothImplementations(sink: Sink): Promise<void> {
+  await sink.flush(); // start: promise promise
 }

@@ -71,3 +71,44 @@ export async function slept(): Promise<void> {
     setTimeout(() => done(), 10);
   });
 }
+
+declare function work(): Promise<void>;
+
+export function returnedFromBlock(): void {
+  ids.forEach((id) => { // start: callback
+    return mailer.send(id);
+  });
+}
+
+function relay(id: number) {
+  return mailer.send(id);
+}
+
+export function byName(): void {
+  ids.forEach(relay); // start: callback
+}
+
+export function typed<T extends Promise<void>>(make: () => T, both: () => Promise<void> & { id: number }): void {
+  make(); // start: promise
+  both(); // start: promise
+}
+
+export function indexed(jobs: Record<number, Promise<void>>): void {
+  jobs[1] = work(); // start: promise kept
+}
+
+export function* produced() {
+  work(); // start: promise
+  yield 1;
+}
+
+export function consumesNothing(): void {
+  produced();
+}
+
+export function settledByHelper(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const done = () => resolve();
+    setTimeout(done, 1);
+  });
+}
