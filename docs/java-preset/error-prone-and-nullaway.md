@@ -905,17 +905,17 @@ no fixture.
   another property, so that the object is not handed to other code. Constructor and accessor bodies are not read, so
   one that compares the date with a zoned value is not seen. An object that is passed on, compared or returned stays
   reported.
-- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
-  is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
+- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII is
+  not reported (#4639: nor on a `final` local, a cast to `String` or a concatenation with a `float` or `double`
+  constant), wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
   `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
   concatenation of constants, or a conditional on a constant `boolean`, counts too), read by its simple or qualified
-  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a
-  `getBytes()`, as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final
-  field, on a non-constant expression, on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`), and on a
-  `final` local initialized with a literal, which the engine does not fold. Also still reported: `new String(bytes)`
-  on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers, which are
-  unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047 on z/OS,
-  the same literal encodes to other bytes, and the skip hides that difference.
+  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a `getBytes()`,
+  as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final field, on a
+  non-constant expression and on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`). Also still reported:
+  `new String(bytes)` on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers,
+  which are unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047
+  on z/OS, the same literal encodes to other bytes, and the skip hides that difference.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of

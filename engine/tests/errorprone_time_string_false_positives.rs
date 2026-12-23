@@ -75,3 +75,45 @@ class EventTest {
 "#;
     check("JavaTimeDefaultTimeZone", "src/test/java/EventTest.java", source, &[]);
 }
+
+#[test]
+fn default_charset_skips_every_shape_of_ascii_constant() {
+    let source = r#"
+class T {
+  static final float F = 1.5f;
+
+  void constants() {
+    final String local = "x";
+    local.getBytes();
+    ((String) "a").getBytes();
+    ("a" + 1.5f).getBytes();
+    ("a" + F).getBytes();
+  }
+
+  void others(String given, float part) {
+    String local = "x";
+    local.getBytes(); // reported
+    ((String) given).getBytes(); // reported
+    ("a" + part).getBytes(); // reported
+    final String accented = "caf\u00e9";
+    accented.getBytes(); // reported
+  }
+
+  void shadowed(Object given) {
+    final String text = "a";
+    new Object() {
+      void inner() {
+        if (given instanceof String text) {
+          text.getBytes(); // reported
+        }
+      }
+    };
+  }
+
+  void parameter(String local) {
+    local.getBytes(); // reported
+  }
+}
+"#;
+    check("DefaultCharset", "T.java", source, &[]);
+}
