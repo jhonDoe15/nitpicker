@@ -8,6 +8,15 @@ use std::collections::{HashMap, HashSet};
 
 const PLACEMENT: &str = "spring-test-placement";
 const DIRTIES_CONTEXT: &str = "spring-no-dirties-context";
+const NESTED: &str = "org.junit.jupiter.api.Nested";
+const TEST_ANNOTATIONS: [&str; 6] = [
+    "org.junit.Test",
+    "org.junit.jupiter.api.Test",
+    "org.junit.jupiter.api.TestTemplate",
+    "org.junit.jupiter.api.TestFactory",
+    "org.junit.jupiter.api.RepeatedTest",
+    "org.junit.jupiter.params.ParameterizedTest",
+];
 const DIRTIES: &str = "org.springframework.test.annotation.DirtiesContext";
 const EXTEND_WITH: &str = "org.junit.jupiter.api.extension.ExtendWith";
 const ACC_INTERFACE: u16 = 0x0200;
@@ -32,7 +41,7 @@ pub type TestClasses = HashMap<String, CompiledClass>;
 
 pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &mut Vec<Found>) {
     for (name, class) in unit {
-        if is_concrete_class(class) && starts_context(classes, unit, name) {
+        if is_concrete_class(class) && !is_fixture(classes, unit, class) && starts_context(classes, unit, name) {
             add(sink, classes, unit, PLACEMENT, name);
         }
     }
@@ -43,6 +52,22 @@ pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &
             }
         }
     }
+}
+
+fn is_fixture(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
+    class.outer.is_some() && !classes.meta_in(&class.annotations, NESTED) && !has_tests(classes, tests, class)
+}
+
+fn has_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
+    let mut current = Some(class);
+    let mut seen = HashSet::new();
+    while let Some(class) = current {
+        if world::methods(class).any(|method| TEST_ANNOTATIONS.iter().any(|annotation| classes.meta_in(&method.annotations, annotation))) {
+            return true;
+        }
+        current = class.superclass.as_deref().filter(|next| seen.insert(next.to_string())).and_then(|next| lookup(classes, tests, next));
+    }
+    false
 }
 
 /// `Found.add` for a test class: the outermost class around it, looked up in its group first, with that class's

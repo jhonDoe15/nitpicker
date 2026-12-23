@@ -47,6 +47,17 @@ return //MethodCall[ArgumentList[@Size = 0]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
   [not($bounded(*[1]))]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name,
+       $checks := ('isDone', 'isCompletedExceptionally', 'isCancelled')
+   return not(exists($name) and not($reassigned(., $name))
+     and (exists(ancestor::IfStatement[some $node in *[2]/descendant-or-self::* satisfies $node is $call]
+                 /*[1]/descendant-or-self::MethodCall[@MethodName = $checks][*[1][self::VariableAccess][@Name = $name]]
+                 [not(ancestor::UnaryExpression)][not(ancestor::InfixExpression[@Operator = '||'])])
+       or exists(ancestor::*[parent::Block]/preceding-sibling::IfStatement
+                 [*[1][self::UnaryExpression[@Operator = '!']]
+                    /MethodCall[@MethodName = 'isDone'][*[1][self::VariableAccess][@Name = $name]]]
+                 [*[2]/descendant-or-self::*[self::ReturnStatement or self::ThrowStatement]
+                    [parent::IfStatement or parent::Block/parent::IfStatement]])))]
+  [let $call := ., $name := *[1][self::VariableAccess]/@Name,
        $declared := $scope(.)//VariableDeclarator[VariableId/@Name = $name]
    return not(exists($name) and count($declared) = 1 and not($reassigned(., $name))
      and $declared[. << $call][$reaches(parent::LocalVariableDeclaration, $call)][$bounded(*[last()])])]

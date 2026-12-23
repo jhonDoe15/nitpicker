@@ -41,6 +41,11 @@ return (
                      [*[1][self::FieldAccess or self::VariableAccess][@Name = $name]]
                      [*[2][self::VariableAccess[@Name = $params]]]))
     and not(some $kind in $shared satisfies pmd-java:typeIs($kind))
+    and not($method/ModifierList/Annotation[@SimpleName = ('RequestMapping', 'GetMapping', 'PostMapping',
+                                                          'PutMapping', 'DeleteMapping', 'PatchMapping',
+                                                          'ModelAttribute')]
+            and $method/FormalParameters/FormalParameter[not(ModifierList/Annotation)]
+                  [ClassType[@SimpleName = ('Map', 'ModelMap')]]/VariableId[@Name = $name])
     and not($method//AssignmentExpression[@Operator = '=']
               [*[1][self::VariableAccess[@Name = $name]]]
               [*[2][self::ConstructorCall or self::ArrayAllocation or self::MethodCall[@MethodName = $copies]]]

@@ -18,6 +18,8 @@ Python preset with `untested-round-trip`.
 - **Public.** Java: `public` methods, or methods of an interface; Kotlin: not `private` or
   `protected`. Abstract methods and interface methods without a body are contracts, not code, and
   are not reported; their implementations are.
+  The `marshal` and `unmarshal` methods of a type that names `XmlAdapter` or `Converter` in its
+  declaration are not reported: the framework calls them, not the project.
 - **Tested.** One test calls both: a `@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`,
   `@TestTemplate` or `@Property` method (also with a qualified annotation and in `@Nested`
   classes), a JUnit 3 `test...` method, a Kotlin test function or a Kotest leaf, counting the helper

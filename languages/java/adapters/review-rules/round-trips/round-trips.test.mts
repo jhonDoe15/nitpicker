@@ -74,6 +74,33 @@ class CodecTest {
     ]);
   });
 
+  it('skips the marshal and unmarshal callbacks of an adapter type, but not those of other types', () => {
+    const adapter = {
+      file: 'src/main/java/shop/MoneyAdapter.java',
+      kotlin: false,
+      text: `package shop;
+public class MoneyAdapter extends XmlAdapter<String, Money> {
+  public String marshal(Money money) { return ""; }
+  public Money unmarshal(String text) { return null; }
+}
+`,
+    };
+    const codec = {
+      file: 'src/main/java/shop/MoneyCodec.java',
+      kotlin: false,
+      text: `package shop;
+public class MoneyCodec {
+  public String marshal(Money money) { return ""; }
+  public Money unmarshal(String text) { return null; }
+}
+`,
+    };
+
+    expect(summary([adapter, codec], [])).toEqual([
+      `${ROUND_TRIP_RULE} src/main/java/shop/MoneyCodec.java:4 MoneyCodec.unmarshal`,
+    ]);
+  });
+
   it('names both halves, the allowed form and the exception route', () => {
     const [found] = roundTripFindings([JAVA_MAIN], () => []);
 

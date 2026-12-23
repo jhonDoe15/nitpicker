@@ -9,6 +9,8 @@ const roundTripPairs: (members: readonly TripFunction[]) => TripPair[] = untyped
 const INTERFACE = 'interface';
 const KOTLIN = 'kotlin';
 const PRIVATE = 'private';
+const ADAPTER_TYPES = new Set(['XmlAdapter', 'Converter']);
+const ADAPTER_CALLBACKS = new Set(['marshal', 'unmarshal']);
 
 function membersOf(structure: Structure, language: Language, range: Range): MemberEntry[] {
   const rules = LANGUAGE_RULES[language];
@@ -89,7 +91,11 @@ function typeFunctions(
   const entries = membersOf(structure, language, body);
   const ownerKind = info.keyword ?? info.kind;
   const statics = language === KOTLIN && ownerKind === 'object';
-  const own = functionsIn(structure, entries, { language, ownerKind, statics });
+  const header = structure.tokens.slice(member.start, body.from);
+  const adapter = header.some(({ text }) => text !== info.name && ADAPTER_TYPES.has(text));
+  const own = functionsIn(structure, entries, { language, ownerKind, statics }).filter(
+    ({ name }) => !(adapter && ADAPTER_CALLBACKS.has(name)),
+  );
   return [...own, ...(language === KOTLIN ? companionFunctions(structure, entries) : [])];
 }
 

@@ -78,10 +78,14 @@ let $unitOf := function($n) {
           [self::VariableAccess[empty($memberOf($w)//VariableId[@Name = $name])]
             or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
     },
-    $calledLocked := function($m, $t) as xs:boolean {
+    $calledLocked := function($m, $t, $seen, $self) as xs:boolean {
       some $c in $t//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
         [$typeOf(.) is $t]
-      satisfies exists($held($c))
+      satisfies (exists($held($c))
+        or (exists($m[pmd-java:modifiers() = 'private'])
+          and (some $caller in $unitOf($c)[self::MethodDeclaration]
+               satisfies (empty($caller intersect $seen)
+                 and $self($caller, $t, ($seen, $caller), $self)))))
     }
 return (//(ClassDeclaration | EnumDeclaration | RecordDeclaration | AnonymousClassDeclaration) ! (
   let $t := .,
@@ -92,7 +96,7 @@ return (//(ClassDeclaration | EnumDeclaration | RecordDeclaration | AnonymousCla
     return $all[let $name := $fieldOf(.)
       return exists($name) and $name = $locked and empty($held(.))
         and not($name = $volatile and $single(., $name))
-        and not($calledLocked($unitOf(.), $t))]
+        and not($calledLocked($unitOf(.), $t, $unitOf(.), $calledLocked))]
 )) | ()
 ]]></value>
       </property>
