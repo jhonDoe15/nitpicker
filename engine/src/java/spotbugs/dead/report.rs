@@ -1,5 +1,5 @@
 //! The findings of one method, with SpotBugs' priorities, names and lines.
-use super::super::{Context, nulls::redundant::line_before, place};
+use super::super::{Context, lombok::annotated, nulls::redundant::line_before, place};
 use super::{
     flow::{Fate, Live},
     slots::{Kind, Layout, Var},
@@ -194,7 +194,9 @@ fn entry(method: &Method, var: &Var) -> bool {
 /// Stores never reported: to a handler's exception, a resource, a variable of a `switch` pattern, and the
 /// parameters of a compact constructor.
 fn skipped(method: &Method, var: &Var) -> bool {
+    let cleaned = var.kind == Kind::Local && parent(var.decl).is_some_and(|declaration| annotated(method.context, declaration, "Cleanup"));
     match var.kind {
+        _ if cleaned => true,
         Kind::Catch | Kind::Resource => true,
         Kind::Pattern => crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some() && !component_reported(method, var),
         Kind::Parameter => method.compact,

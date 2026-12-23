@@ -87,3 +87,22 @@ fn a_stream_handed_to_the_superclass_constructor_is_not_left_open() {
     assert_eq!(lines("OS_OPEN_STREAM", STREAMS, &[]), [6, 9]);
     assert_eq!(lines("OS_OPEN_STREAM", STREAMS, &["--spotbugs-exact"]), [5, 6, 7, 9]);
 }
+
+const LOMBOK: &str = "package e;
+import java.io.*;
+import lombok.Cleanup;
+import lombok.Synchronized;
+class T {
+  void cleaned(InputStream in) throws IOException { @Cleanup InputStream s = in; }
+  void plain(InputStream in) throws IOException { InputStream s = in; }
+  @Synchronized void locked() { }
+  void bare() { }
+  @Synchronized void busy() { System.gc(); }
+}
+";
+
+#[test]
+fn lombok_cleanup_and_synchronized_are_read_as_they_compile() {
+    assert_eq!(lines("DLS_DEAD_LOCAL_STORE", LOMBOK, &["--lombok"]), [7]);
+    assert_eq!(lines("UC_USELESS_VOID_METHOD", LOMBOK, &["--lombok"]), [8]);
+}
