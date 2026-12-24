@@ -43,6 +43,7 @@ export type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
+    readonly runtimeModules: readonly string[] | undefined;
     readonly classpath: readonly string[];
     readonly testEdges: readonly CouplingEdge[];
   };
@@ -80,11 +81,13 @@ function readProject(project: ReportProject): ReadProject {
   const manifest: unknown = existsSync(manifestFile)
     ? JSON.parse(readFileSync(manifestFile, 'utf8'))
     : {};
+  const runtime = fieldOf(manifest, 'runtimeModules');
   return {
     ...project,
     kotlinSourceRoots: project.kotlinSourceRoots ?? [],
     resourceRoots: project.resourceRoots ?? [],
     publishes: fieldOf(manifest, 'published') === true,
+    runtimeModules: Array.isArray(runtime) ? textsOf(runtime) : undefined,
     classpath: textsOf(fieldOf(manifest, 'springClasspath')),
     classes: report('jdeps-classes.txt').split(/\r?\n/u).filter(Boolean),
     mainEdges: parseJdeps(report('jdeps.txt')),
@@ -118,7 +121,7 @@ export function resolver(owners: ReadonlyMap<string, readonly string[]>): Resolv
   };
 }
 
-function testUsages(projects: readonly ReadProject[], resolve: Resolve): Set<string> {
+export function testUsages(projects: readonly ReadProject[], resolve: Resolve): Set<string> {
   return new Set(
     projects
       .flatMap((project) =>
@@ -154,22 +157,31 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
   };
 }
 
+export function unusedKeys(
+  read: readonly ReadProject[],
+  resolve: Resolve,
+  unused: (usages: Usages) => string[],
+): { readonly keys: string[]; readonly applications: ReadonlySet<string> } {
+  const usages = mainUsages(read, resolve);
+  const keys = unused(usages);
+  const { metas } =
+    keys.length === 0
+      ? { metas: new Map() }
+      : classpathAnnotations(read.flatMap(({ classpath }) => classpath));
+  if (metas.size === 0) {
+    return { keys, applications: usages.applications };
+  }
+  const wider = mainUsages(read, resolve, metas);
+  return { keys: unused(wider), applications: wider.applications };
+}
+
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
   const resolve = resolver(ownersOf(read));
   const tested = testUsages(read, resolve);
   function unused(usages: Usages): string[] {
     return [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
   }
-  let usages = mainUsages(read, resolve);
-  let keys = unused(usages);
-  if (keys.length > 0) {
-    const { metas } = classpathAnnotations(read.flatMap(({ classpath }) => classpath));
-    if (metas.size > 0) {
-      usages = mainUsages(read, resolve, metas);
-      keys = unused(usages);
-    }
-  }
-  const { applications } = usages;
+  const { keys, applications } = unusedKeys(read, resolve, unused);
   const involved = new Set(keys.map((key) => key.split('\0')[0]));
   const byQualifier = new Map(
     read

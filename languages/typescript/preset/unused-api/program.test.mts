@@ -131,4 +131,20 @@ describe('the compiler program of a project', () => {
       /^The TypeScript config could not be read: /u,
     );
   });
+
+  it('is built with an option only TypeScript 7 knows', () => {
+    root = createProject({
+      'src/a.ts': 'export const a = 1;\n',
+      'tsconfig.json': '{ "compilerOptions": { "checkers": 4 } }',
+    });
+    const layout = resolveLayoutFor({ layout: {} });
+    const program = takeProjectProgram({
+      projectRoot: root,
+      configPath: path.join(root, 'tsconfig.json'),
+      packagesInfo: loadPackages(root, layout),
+      layout,
+    });
+
+    expect(program.getRootFileNames()).toHaveLength(1);
+  });
 });
