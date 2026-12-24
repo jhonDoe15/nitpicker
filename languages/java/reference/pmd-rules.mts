@@ -85,7 +85,7 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
     scope: 'Main sources only.',
     spring: true,
     message:
-      'Spring Security applies the first matcher that matches a request, so a rule whose paths an earlier rule of the same chain already matches never applies, and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
+      'Spring Security applies the first matcher that matches a request, so for a path that an earlier rule of the same chain already matches, the later rule never applies and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
   },
   {
     rule: 'BypassedCollaborator',

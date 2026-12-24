@@ -2,8 +2,6 @@
 
 Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the start; the gate is a backstop.
 
-- In a Spring Security chain, write the narrower `requestMatchers` rule before the broader one: the first match wins,
-  so `"/api/**"` before `"/api/admin/**"` leaves the admin rule unused (`pmd/SpringSecurityShadowedMatcher`).
 - Text: `"a".equals(x)` or `a.equals(b)`, never `==` on strings or other objects. Pass a charset and
   a locale: `s.getBytes(StandardCharsets.UTF_8)`, `s.toUpperCase(Locale.ROOT)`.
 - Strings, arrays and files: no field initializer that repeats the default (`= 0`, `= null`,

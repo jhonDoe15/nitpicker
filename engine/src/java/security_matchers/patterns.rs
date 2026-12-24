@@ -6,7 +6,8 @@ fn segments(pattern: &str) -> Vec<&str> {
 }
 
 fn is_single_wildcard(segment: &str) -> bool {
-    segment == "*" || (segment.starts_with('{') && segment.ends_with('}') && !segment.starts_with("{*") && !segment.contains(':'))
+    segment == "*"
+        || (segment.starts_with('{') && segment.ends_with('}') && !segment.starts_with("{*") && !segment.contains(':'))
 }
 
 fn is_literal(segment: &str) -> bool {
@@ -28,6 +29,10 @@ pub fn covers(broad: &str, narrow: &str) -> bool {
         return false;
     }
     fixed.iter().zip(&narrow).all(|(wide, tight)| {
-        if is_single_wildcard(wide) { *tight != "**" } else { is_literal(wide) && wide == tight }
+        if is_single_wildcard(wide) {
+            *tight != "**" && !tight.starts_with("{*")
+        } else {
+            is_literal(wide) && wide == tight
+        }
     })
 }

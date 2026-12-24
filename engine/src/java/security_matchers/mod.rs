@@ -1,12 +1,13 @@
 //! `SpringSecurityShadowedMatcher` (#5014): the first matching authorization rule wins, so a rule whose paths an
 //! earlier rule of the same chain already matches, with another access, never applies.
+mod access;
 mod entries;
 mod patterns;
 mod values;
 
-use crate::engine::{FileRule, Project};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, walk};
+use crate::engine::{FileRule, Project};
 use crate::java::helpers::report;
 use crate::java::types::project::JavaProject;
 use crate::java::wiring::in_main;
@@ -22,10 +23,18 @@ fn shadow<'e, 't>(earlier: &'e [Entry<'t>], later: &Entry<'t>) -> Option<(&'e En
     earlier.iter().find_map(|first| {
         let same_chain = first.registry == later.registry && always_before(first.at, later.at);
         let same_method = first.method.is_none() || first.method == later.method;
-        if !same_chain || !same_method || first.access == later.access {
+        if !same_chain || !same_method || !first.access.differs(&later.access) {
             return None;
         }
-        first.patterns.iter().find_map(|broad| later.patterns.iter().find(|narrow| covers(broad, narrow)).map(|narrow| (first, broad.as_str(), narrow.clone())))
+        first.patterns.iter().find_map(|broad| {
+            // An Ant matcher takes a path as written; the others may also take it with a trailing slash or suffix.
+            let exact_only = first.matcher == "antMatchers" && later.matcher != "antMatchers" && !broad.ends_with("**");
+            let narrow = later
+                .patterns
+                .iter()
+                .find(|narrow| !exact_only && covers(broad, narrow))?;
+            Some((first, broad.as_str(), narrow.clone()))
+        })
     })
 }
 
@@ -38,7 +47,9 @@ impl FileRule for SpringSecurityShadowedMatcher {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         if !file.text.contains("Matchers") || !in_main(project, &file.path) {
             return;
         }
@@ -51,7 +62,9 @@ impl FileRule for SpringSecurityShadowedMatcher {
         });
         found.sort_by_key(|entry| entry.at.start_byte());
         for (at, later) in found.iter().enumerate() {
-            let Some((first, broad, narrow)) = shadow(&found[..at], later) else { continue };
+            let Some((first, broad, narrow)) = shadow(&found[..at], later) else {
+                continue;
+            };
             let message = format!(
                 "The `{}` rule for `{narrow}` never applies: the earlier `{}(\"{broad}\").{}` already matches that path, \
                  and the first match wins. Put the narrower rule first.",

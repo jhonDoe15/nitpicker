@@ -1,6 +1,6 @@
 //! The strings an argument of a matcher or an access call stands for: literals, concatenations, arrays and the
 //! constants of the same file.
-use crate::engine::source::{SourceFile, named_children, walk};
+use crate::engine::source::{SourceFile, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -13,13 +13,27 @@ impl<'t> Constants<'t> {
     pub fn of(file: &'t SourceFile) -> Constants<'t> {
         let mut found: HashMap<&str, Option<Node>> = HashMap::new();
         walk(file.tree.root_node(), |node| {
+            let local = node.kind() == "formal_parameter"
+                || node.kind() == "variable_declarator"
+                    && parent(node).is_some_and(|above| above.kind() == "local_variable_declaration");
+            if let Some(name) = node.child_by_field_name("name").filter(|_| local) {
+                found.insert(&file.text[name.byte_range()], None);
+            }
             if node.kind() != "field_declaration" || !is_constant(node) {
                 return;
             }
             let mut cursor = node.walk();
             for declarator in node.children_by_field_name("declarator", &mut cursor) {
-                let (Some(name), Some(value)) = (declarator.child_by_field_name("name"), declarator.child_by_field_name("value")) else { continue };
-                found.entry(&file.text[name.byte_range()]).and_modify(|known| *known = None).or_insert(Some(value));
+                let (Some(name), Some(value)) = (
+                    declarator.child_by_field_name("name"),
+                    declarator.child_by_field_name("value"),
+                ) else {
+                    continue;
+                };
+                found
+                    .entry(&file.text[name.byte_range()])
+                    .and_modify(|known| *known = None)
+                    .or_insert(Some(value));
             }
         });
         Constants(found)
@@ -48,7 +62,10 @@ impl<'t> Constants<'t> {
             "array_creation_expression" => self.read(file, node.child_by_field_name("value")?, depth + 1),
             "array_initializer" => {
                 let mut all = Vec::new();
-                for element in named_children(node).into_iter().filter(|element| !element.kind().ends_with("comment")) {
+                for element in named_children(node)
+                    .into_iter()
+                    .filter(|element| !element.kind().ends_with("comment"))
+                {
                     all.extend(self.read(file, element, depth + 1)?);
                 }
                 Some(all)
