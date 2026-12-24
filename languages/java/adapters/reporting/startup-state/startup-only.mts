@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { pathInside } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../review-rules/java-sources.mts';
 import {
   javaOutline,
   type Member,
@@ -30,7 +30,8 @@ import { INERT, fieldOffset, firstCode, isPlainPrivateField } from './writes/sta
 
 /**
  * Which code of a project runs only during one-shot startup: a class's static initialisation and
- * the private constructor of a class only that initialisation creates, for its own fields, and a start hook, either a Play 1 plugin's or application-start job's method or a lone
+ * the private constructor of a class only that initialisation creates, for its own fields, and a
+ * start hook, either a Play 1 plugin's or application-start job's method or a lone
  * `@PostConstruct` on a plain Spring stereotype bean that no source calls, constructs, extends,
  * names by a class literal or lets `this` escape from, and that hands no work to another thread.
  * The Java preset docs list every condition.
@@ -160,13 +161,17 @@ function isOnlyInstanceConstructor(facts: FileFacts, type: OutlineType, member: 
   );
 }
 
+function runsAtInitialization(facts: FileFacts, type: OutlineType, member: Member): boolean {
+  return isStaticInitializer(member) || isOnlyInstanceConstructor(facts, type, member);
+}
+
 function ownerOf(project: Project, facts: FileFacts, offset: number): Owner | undefined {
   const type = namedTypeAt(facts.types, offset);
   const member = type?.members.find((candidate) => contains(candidate, offset));
   if (type === undefined || member === undefined || isOutsideBody(facts, member, offset)) {
     return undefined;
   }
-  if (isStaticInitializer(member) || isOnlyInstanceConstructor(facts, type, member)) {
+  if (runsAtInitialization(facts, type, member)) {
     return type;
   }
   return member.kind === 'method' && isStartHook(project, facts, { type, member })
@@ -235,11 +240,6 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
   );
 }
 
-function sourceText({ projectRoot }: IndexRoots, file: string): string {
-  const found = pathInside(projectRoot, file);
-  return found === undefined ? '' : readFileSync(found, 'utf8');
-}
-
 function startupFacts(roots: IndexRoots): StartupFacts {
   const project = projectOf(roots);
   return {
@@ -255,7 +255,11 @@ function startupFacts(roots: IndexRoots): StartupFacts {
         owners.every((owner) => owner === HOOK) ||
         (type !== undefined &&
           ((owners.every((owner) => owner === type) && writesOwnStatic(facts, { type, line })) ||
-            writesConfiguredValue(facts, sourceText(roots, file), { type, line })))
+            writesConfiguredValue(
+              facts,
+              readFileSync(pathInside(roots.projectRoot, file), 'utf8'),
+              { type, line },
+            )))
       );
     },
     mutatedOnlyAtStartup(file, line, column) {

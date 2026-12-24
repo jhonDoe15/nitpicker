@@ -42,6 +42,7 @@ const WHOLE_VALUES = new Set([
   ...['String', 'Boolean', 'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'],
 ]);
 const SETS_PROPERTY = /\bset(?:Property|Properties)\s*\(/u;
+const TYPE_WORD = -2;
 const REFLECTS = /\b(?:getDeclaredConstructors?|newInstance)\s*\(|\bnew\s+@/u;
 
 function writtenField({ clean }: JavaFile, { type, line }: Site): Member | undefined {
@@ -73,7 +74,7 @@ function readsOnlyConfiguration(written: string): boolean {
 
 function isWholeValue(header: string): boolean {
   const words = header.replace(';', '').trim().split(/\s+/u);
-  return WHOLE_VALUES.has(words.at(-2) ?? '');
+  return WHOLE_VALUES.has(String(words.at(TYPE_WORD)));
 }
 
 function isPlainlyDeclared({ clean, names }: JavaFile, type: OutlineType, member: Member): boolean {
@@ -87,28 +88,34 @@ export function writesOwnStatic(file: JavaFile, site: Site): boolean {
   return writtenField(file, site) !== undefined;
 }
 
+function takesOnlyWrites(file: JavaFile, type: OutlineType, field: Member): boolean {
+  const { clean } = file;
+  const header = memberHeader(clean, field);
+  return (
+    /\bprivate\b/u.test(header) &&
+    !header.includes(',') &&
+    isWholeValue(header) &&
+    !SETS_PROPERTY.test(clean) &&
+    isPlainlyDeclared(file, type, field) &&
+    bodyStart(clean, field) === field.end
+  );
+}
+
 export function writesConfiguredValue(file: JavaFile, text: string, site: Site): boolean {
   const { clean } = file;
   const field = writtenField(file, site);
-  const start = offsetOfLine(clean, site.line);
   const line = lineText(clean, site.line);
   const value = ASSIGNED.exec(line)?.[1];
   if (field === undefined || value === undefined) {
     return false;
   }
-  const from = start + line.indexOf(value, line.indexOf('='));
-  const header = memberHeader(clean, field);
+  const from = offsetOfLine(clean, site.line) + line.indexOf(value, line.indexOf('='));
   const spelled = writesTo(clean, field).map(({ index }) =>
     text.slice(index, clean.indexOf(';', index)).replaceAll(/\s+/gu, ''),
   );
   return (
     readsOnlyConfiguration(text.slice(from, from + value.length)) &&
-    /\bprivate\b/u.test(header) &&
-    !header.includes(',') &&
-    isWholeValue(header) &&
-    !SETS_PROPERTY.test(clean) &&
-    isPlainlyDeclared(file, site.type, field) &&
-    bodyStart(clean, field) === field.end &&
+    takesOnlyWrites(file, site.type, field) &&
     new Set(spelled).size === 1
   );
 }

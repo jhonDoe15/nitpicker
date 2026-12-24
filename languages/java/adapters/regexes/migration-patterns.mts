@@ -12,7 +12,6 @@ import { namedTypeAt } from '../reporting/startup-state/deferred-code.mts';
 
 type Migration = {
   readonly clean: string;
-  readonly names: Names;
   readonly type: OutlineType;
   readonly entry: RegExp;
 };
@@ -25,8 +24,8 @@ const ENTRIES = new Map([
   ['liquibase.change.custom.CustomTaskChange', LIQUIBASE],
   ['liquibase.change.custom.CustomSqlChange', LIQUIBASE],
 ]);
+const MONGOCK = /@(?:io\.mongock\.api\.annotations\.)?Execution\b/u;
 const CHANGE_UNIT = 'io.mongock.api.annotations.ChangeUnit';
-const EXECUTION = 'io.mongock.api.annotations.Execution';
 const SUPERTYPES = /\b(?:extends|implements)\b([\s\S]*)$/u;
 const NAME = /[\w$.]+/gu;
 const NOT_COUNTED = /\\.|\[(?:\\.|[^\]\\])*\]/gu;
@@ -34,12 +33,11 @@ const UNBOUNDED = /[*+]|\{\d+,\}/gu;
 const REPEATED_GROUP = /\)[*+{]/u;
 const BACKREFERENCE = /\\[1-9]/u;
 const MOST_UNBOUNDED = 2;
-const NEVER = /(?!)/u;
 
 function entryOf(clean: string, names: Names, type: OutlineType): RegExp | undefined {
   const header = typeHeader(clean, type);
   if (annotationsOf(header, names).some(({ qualified }) => qualified.includes(CHANGE_UNIT))) {
-    return NEVER;
+    return MONGOCK;
   }
   const above = SUPERTYPES.exec(header)?.[1] ?? '';
   return [...above.matchAll(NAME)]
@@ -48,45 +46,42 @@ function entryOf(clean: string, names: Names, type: OutlineType): RegExp | undef
     .find((entry) => entry !== undefined);
 }
 
-function isEntry({ clean, names, entry }: Migration, member: Member): boolean {
-  const header = memberHeader(clean, member);
-  return (
-    member.kind === 'method' &&
-    !member.isStatic &&
-    (entry.test(header) ||
-      annotationsOf(header, names).some(({ qualified }) => qualified.includes(EXECUTION)))
-  );
+function isEntry({ clean, entry }: Migration, member: Member): boolean {
+  return member.kind === 'method' && !member.isStatic && entry.test(memberHeader(clean, member));
 }
 
 function holds(member: Member, offset: number): boolean {
   return member.start <= offset && offset <= Number(member.end);
 }
 
-function runsOnlyInMigration(
-  migration: Migration,
-  member: Member,
-  seen: ReadonlySet<Member> = new Set(),
-): boolean {
-  if (seen.has(member) || isEntry(migration, member)) {
-    return true;
-  }
-  const { clean, type } = migration;
-  if (!/\bprivate\b/u.test(memberHeader(clean, member))) {
-    return false;
-  }
-  const users = [...clean.matchAll(NAME)]
+function usersOf({ clean, type }: Migration, member: Member): (Member | undefined)[] {
+  return [...clean.matchAll(NAME)]
     .filter(([name]) => name.split('.').includes(String(member.name)))
     .map(({ index }) => index)
     .filter((offset) => !holds(member, offset))
     .map((offset) => type.members.find((candidate) => holds(candidate, offset)));
-  return users.every(
-    (user) =>
-      user !== undefined && runsOnlyInMigration(migration, user, new Set([...seen, member])),
-  );
+}
+
+function runsOnlyInMigration(migration: Migration, holder: Member): boolean {
+  const pending = new Set<Member | undefined>([holder]);
+  for (const member of pending) {
+    if (member === undefined) {
+      return false;
+    }
+    if (!isEntry(migration, member)) {
+      if (!/\bprivate\b/u.test(memberHeader(migration.clean, member))) {
+        return false;
+      }
+      for (const user of usersOf(migration, member)) {
+        pending.add(user);
+      }
+    }
+  }
+  return true;
 }
 
 export function staysQuick(pattern: string): boolean {
-  const repeats = pattern.replaceAll(NOT_COUNTED, '').match(UNBOUNDED) ?? [];
+  const repeats = [...pattern.replaceAll(NOT_COUNTED, '').matchAll(UNBOUNDED)];
   return (
     repeats.length <= MOST_UNBOUNDED &&
     !REPEATED_GROUP.test(pattern) &&
@@ -107,6 +102,6 @@ export function runsOnceInMigration(text: string, offset: number): boolean {
     type !== undefined &&
     member !== undefined &&
     entry !== undefined &&
-    runsOnlyInMigration({ clean, names, type, entry }, member)
+    runsOnlyInMigration({ clean, type, entry }, member)
   );
 }
