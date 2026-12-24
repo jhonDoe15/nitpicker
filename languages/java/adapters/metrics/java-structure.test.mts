@@ -458,19 +458,28 @@ describe('Java files measured in a Git checkout', () => {
 });
 
 describe('source roots outside the project', () => {
+  const made: string[] = [];
+
+  afterEach(() => {
+    for (const folder of made.splice(0)) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   it('are no roots, though the project folder itself and a folder in it are', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-roots-'));
+    made.push(root);
 
     expect(['.', '..', 'gone'].map((folder) => existingRoot(root, folder))).toEqual([
       true,
       false,
       false,
     ]);
-    rmSync(root, { recursive: true });
   });
 
   it('have no long lines counted', () => {
     const outer = mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-'));
+    made.push(outer);
     mkdirSync(path.join(outer, 'app'));
     mkdirSync(path.join(outer, 'other'));
     writeFileSync(path.join(outer, 'other/Long.java'), `// ${'x'.repeat(200)}\n`);
@@ -481,6 +490,5 @@ describe('source roots outside the project', () => {
         kotlin: false,
       }),
     ).toEqual([]);
-    rmSync(outer, { recursive: true });
   });
 });

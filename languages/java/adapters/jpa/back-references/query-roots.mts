@@ -1,6 +1,6 @@
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import { lastSegment } from '../../reuse/jvm-references.mts';
+import { lastSegment } from '../../kotlin/scan/typed/last-segment.mts';
 import type { EntityModel, ProjectSource } from './entity-model.mts';
 
 const SPRING_REPOSITORIES = new Set([
