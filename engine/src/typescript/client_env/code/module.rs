@@ -1,16 +1,18 @@
 use super::super::apps::names::Source;
+use super::super::apps::writes::Writes;
 use super::super::apps::{App, Bundler};
 use crate::typescript::ParsedFile;
-use crate::typescript::resolve::is_builtin;
+use crate::typescript::resolve::{Modules, is_builtin};
 use crate::typescript::row_fetches::find::export_name;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, Expression, ImportDeclaration, ImportDeclarationSpecifier, Statement};
-use oxc_semantic::SymbolId;
+use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Deref;
+use std::path::Path;
 
 const SERVER_MODULES: [&str; 2] = ["server-only", "next/headers"];
 
@@ -20,12 +22,17 @@ pub struct Module<'b> {
     bundler: Bundler,
     /// Whether reads of `process.env` count here: in a Vite app only what `index.html` reaches.
     process: bool,
+    /// The same, before what the project provides: what a module that this one asks has to go by.
+    pub asks_process: bool,
+    /// Whether TypeScript removes an import that nothing uses.
+    drops_unused: bool,
+    writes: Writes,
     /// Which local functions only the server calls, as far as that is worked out.
     pub skipped: RefCell<HashMap<SymbolId, bool>>,
 }
 
 /// The environment object: where it comes from, and whether even public names are missing from it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Env {
     pub source: Source,
     pub is_emptied: bool,
@@ -63,9 +70,40 @@ fn is_process_module(source: &str) -> bool {
 }
 
 impl<'b> Module<'b> {
-    pub fn of(parsed: &'b ParsedFile<'b>, app: &App, process: bool) -> Module<'b> {
-        let process = process && !(app.bundler == Bundler::Vite && app.settings.provides_process);
-        Module { parsed, nodes: Nodes::of(parsed.program), bundler: app.bundler, process, skipped: RefCell::default() }
+    pub fn of(parsed: &'b ParsedFile<'b>, app: &App, asks_process: bool) -> Module<'b> {
+        let file = Path::new(parsed.path);
+        let is_typed =
+            file.extension().is_some_and(|ending| ["ts", "tsx", "mts", "cts"].iter().any(|ts| ending == *ts));
+        Module {
+            parsed,
+            nodes: Nodes::of(parsed.program),
+            bundler: app.bundler,
+            process: asks_process && !(app.bundler == Bundler::Vite && app.provides_process()),
+            asks_process,
+            drops_unused: is_typed && !Modules::shared().keeps_unused_imports(file),
+            writes: Writes::of(parsed.text),
+            skipped: RefCell::default(),
+        }
+    }
+
+    /// The code itself gives the variable a value, so a read may find one.
+    pub fn fills(&self, app: &App, name: &str) -> bool {
+        self.writes.fills(name) || app.writes().fills(name)
+    }
+
+    /// The compiler removes the imported name: nothing uses it, or only types do.
+    pub fn is_dropped(&self, symbol: SymbolId) -> bool {
+        let mut references = self.semantic.scoping().get_resolved_references(symbol).peekable();
+        match references.peek() {
+            Some(_) => references.all(|reference| !reference.flags().is_value()),
+            None => self.drops_unused,
+        }
+    }
+
+    /// Where code uses the name, other than in a type such as `typeof name`.
+    pub fn value_uses(&self, symbol: SymbolId) -> impl Iterator<Item = NodeId> + '_ {
+        let references = self.semantic.scoping().get_resolved_references(symbol);
+        references.filter(|reference| reference.flags().is_value()).map(|reference| reference.node_id())
     }
 
     pub fn has_directive(&self, wanted: &str) -> bool {
@@ -86,7 +124,7 @@ impl<'b> Module<'b> {
         self.bundler == Bundler::Next && (imports_server || self.has_directive("use server"))
     }
 
-    /// TypeScript removes the import: it says `type`, or every name it brings is only used as a type.
+    /// TypeScript removes the import: it says `type`, or no code uses a name it brings.
     pub fn is_type_import(&self, import: &ImportDeclaration) -> bool {
         if import.import_kind.is_type() {
             return true;
@@ -100,11 +138,7 @@ impl<'b> Module<'b> {
                 ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => (&default.local, false),
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(all) => (&all.local, false),
             };
-            let Some(symbol) = local.symbol_id.get() else {
-                return is_marked;
-            };
-            let mut references = self.semantic.scoping().get_resolved_references(symbol).peekable();
-            is_marked || references.peek().is_some() && references.all(|reference| reference.is_type())
+            is_marked || local.symbol_id.get().is_some_and(|symbol| self.is_dropped(symbol))
         })
     }
 

@@ -10,6 +10,7 @@ use crate::cli::typescript::{ListedProject, shown};
 use crate::engine::report::{self, Reason};
 use crate::stated::facts::is_test;
 use crate::typescript::resolve::{Modules, with_side_parsed};
+use apps::writes::Writes;
 use apps::{App, Bundler, entries};
 use code::live::Want;
 use rayon::prelude::*;
@@ -17,7 +18,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use walk::{Findings, Step, Walk};
+use walk::{Step, Walk};
 
 const COMMAND: &str = "undefined-client-env";
 const EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -34,9 +35,9 @@ fn whole(file: PathBuf, process: bool) -> Step {
     Step { origin: file.clone(), file, want: Want::default(), process }
 }
 
-/// The step that starts at this file, when the browser gets the file on its own account.
-fn root(file: PathBuf, app: &App) -> Option<Step> {
-    let text = crate::engine::source::read_text(&file)?;
+/// The step that starts at this file, when the browser may get the file on its own account. The directive itself is
+/// read once the file is parsed.
+fn root(file: PathBuf, text: &str, app: &App) -> Option<Step> {
     let has_directive = text.contains("use client");
     let page = app.is_page(&file, has_directive);
     let is_first = match app.bundler {
@@ -67,7 +68,13 @@ fn server_files(app: &App) -> HashSet<PathBuf> {
 }
 
 fn roots(app: &App, files: Vec<PathBuf>) -> Vec<Step> {
-    let mut steps: Vec<Step> = files.into_par_iter().filter_map(|file| root(file, app)).collect();
+    let read = files.into_par_iter().filter_map(|file| {
+        let text = crate::engine::source::read_text(&file)?;
+        Some((Writes::of(&text), root(file, &text, app)))
+    });
+    let (writes, steps): (Vec<Writes>, Vec<Option<Step>>) = read.unzip();
+    app.note(writes.into_iter().fold(Writes::default(), Writes::join));
+    let mut steps: Vec<Step> = steps.into_iter().flatten().collect();
     if app.bundler == Bundler::Vite {
         let servers = server_files(app);
         steps.retain(|step| !servers.contains(&step.file));
@@ -96,11 +103,11 @@ pub fn run(args: &[String]) {
             apps.entry(app.root.clone()).or_insert_with(|| (app, Vec::new())).1.push(file);
         }
     }
-    let (mut findings, mut hand_backs) = (Findings::new(), Vec::new());
+    let (mut findings, mut hand_backs) = (BTreeMap::new(), Vec::new());
     for (app, files) in apps.into_values() {
         let mut walk = Walk::new(&app, &project);
         walk.run(roots(&app, files));
-        for (at, message) in walk.findings {
+        for (at, message) in walk.findings.0 {
             findings.entry(at).or_insert(message);
         }
         hand_backs.extend(

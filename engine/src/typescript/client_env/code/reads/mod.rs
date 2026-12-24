@@ -68,7 +68,7 @@ pub fn member_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
     };
     let name = name?;
     let env = module.env(object)?;
-    let kind = missing(app, env, &name).filter(|_| !is_written(module, id))?;
+    let kind = missing(app, env, &name).filter(|_| !is_written(module, id) && !module.fills(app, &name))?;
     (!has_browser_choice(module, id)).then_some(Read { name, kind, source: env.source, span })
 }
 
@@ -86,8 +86,8 @@ pub fn template_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
     Some(Read { name, kind: Kind::Template, source: env.source, span: computed.span })
 }
 
-pub fn property_read(app: &App, env: Env, property: &BindingProperty) -> Option<Read> {
-    let name = key_text(&property.key)?;
+pub fn property_read(module: &Module, app: &App, env: Env, property: &BindingProperty) -> Option<Read> {
+    let name = key_text(&property.key).filter(|name| !module.fills(app, name))?;
     let kind = match app.bundler == Bundler::Next && app.is_public(&name) {
         true => Kind::Unspelled,
         false => missing(app, env, &name)?,
@@ -106,7 +106,7 @@ pub fn pattern_reads(module: &Module, app: &App, id: NodeId) -> Vec<Read> {
     let Some(env) = declarator.init.as_ref().and_then(|init| module.env(init)) else {
         return Vec::new();
     };
-    pattern.properties.iter().filter_map(|property| property_read(app, env, property)).collect()
+    pattern.properties.iter().filter_map(|property| property_read(module, app, env, property)).collect()
 }
 
 /// The expression is `name.parse`, and the object that validates.

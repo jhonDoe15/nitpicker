@@ -1,12 +1,15 @@
 //! Code that only runs on the server: the branches of a test such as `typeof window === 'undefined'`.
 use super::module::{Module, literal};
+mod answers;
 pub mod fallbacks;
+mod names;
 mod skipped;
 
+use names::{member_side, named_side};
 pub use skipped::is_server_only;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, BinaryExpression, ChainElement, Expression, Statement, StaticMemberExpression};
+use oxc_ast::ast::{Argument, BinaryExpression, ChainElement, Expression, Statement};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
 
@@ -22,16 +25,6 @@ enum Side {
 impl Side {
     fn other(self) -> Side {
         if self == Side::Browser { Side::Server } else { Side::Browser }
-    }
-}
-
-fn named_side(name: &str) -> Option<Side> {
-    let plain = name.to_ascii_lowercase().replace('_', "");
-    match plain.trim_start_matches("is").trim_start_matches("on").trim_start_matches("in").trim_start_matches("running")
-    {
-        "server" | "serverside" | "ssr" | "node" => Some(Side::Server),
-        "browser" | "client" | "clientside" | "canusedom" | "hasdom" | "dom" | "hydrated" => Some(Side::Browser),
-        _ => None,
     }
 }
 
@@ -135,7 +128,7 @@ fn side(module: &Module, test: &Expression, aliases: usize) -> Option<Side> {
             let init = (aliases < MAX_ALIASES).then(|| module.initializer(identifier)).flatten();
             let request = matches!(identifier.name.as_str(), "req" | "request").then_some(Side::Server);
             init.and_then(|init| side(module, init, aliases + 1))
-                .or_else(|| named_side(identifier.name.as_str()))
+                .or_else(|| names::of_value(module, identifier))
                 .or(request)
         }
         Expression::StaticMemberExpression(member) => member_side(member),
@@ -154,13 +147,6 @@ fn is_nothing(expression: &Expression) -> bool {
     is_undefined(expression)
         || matches!(expression.get_inner_expression(), Expression::NullLiteral(_))
         || matches!(expression.get_inner_expression(), Expression::BooleanLiteral(truth) if !truth.value)
-}
-
-fn member_side(member: &StaticMemberExpression) -> Option<Side> {
-    match member.property.name.as_str() {
-        "NEXT_RUNTIME" => Some(Side::Server),
-        name => named_side(name),
-    }
 }
 
 /// `NODE_ENV !== 'test'` and `NEXT_RUNTIME !== 'edge'` say nothing about the browser.

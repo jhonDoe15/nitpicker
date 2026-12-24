@@ -1,4 +1,5 @@
 //! The reads and names in a piece of code.
+use super::super::effects::is_optional;
 use super::super::guards::fallbacks::has_browser_choice;
 use super::super::guards::is_server_only;
 use super::super::module::{Module, literal};
@@ -6,7 +7,7 @@ use super::super::reads::{clients, dynamic, member_read, pattern_reads, template
 use super::{Live, Want};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression};
-use oxc_semantic::NodeId;
+use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
 impl<'m, 'b> Live<'m, 'b> {
@@ -25,6 +26,9 @@ impl<'m, 'b> Live<'m, 'b> {
                     | AstKind::ImportExpression(_)
             );
             if !read || !self.whole && is_default(module, id, region) || is_server_only(module, id) {
+                continue;
+            }
+            if self.is_effect && !matches!(kind, AstKind::CallExpression(_)) && is_optional(module, id) {
                 continue;
             }
             match kind {
@@ -75,7 +79,11 @@ impl<'m, 'b> Live<'m, 'b> {
                     let taken = usage::of(module, id);
                     let reader = (!has_browser_choice(module, id))
                         .then(|| (module.parsed.path.to_string(), module.place(module.span(id))));
-                    for members in taken.paths.into_iter().filter(|members| !listed || !members.is_empty()) {
+                    for members in taken.paths.into_iter().filter(|_| !listed) {
+                        let members = match members.is_empty() && builds_itself(module, id, symbol) {
+                            true => vec!["constructor".to_string()],
+                            false => members,
+                        };
                         let reader = reader.clone().filter(|_| !members.is_empty());
                         let want = Want { members, arguments: taken.arguments, reader, ..Want::default() };
                         self.symbol(symbol, &want);
@@ -104,6 +112,13 @@ impl<'m, 'b> Live<'m, 'b> {
             .take_while(|kind| kind.span().start >= region.start && kind.span().end <= region.end)
             .any(|kind| matches!(kind, AstKind::ObjectExpression(_)))
     }
+}
+
+/// `new Cart()` inside `Cart`: which methods of the new object run is up to the code that gets it.
+fn builds_itself(module: &Module, id: NodeId, symbol: SymbolId) -> bool {
+    let is_built = matches!(module.above(id).1, AstKind::NewExpression(new) if new.callee.span() == module.span(id));
+    is_built
+        && matches!(module.declaration(symbol), AstKind::Class(class) if class.span.contains_inclusive(module.span(id)))
 }
 
 /// The node is handed on as a value: nothing is read from it here.

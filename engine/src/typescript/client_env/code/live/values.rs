@@ -2,7 +2,7 @@
 use super::super::super::apps::names::Source;
 use super::super::module::Env;
 use super::super::reads::{key_text, missing, parser};
-use super::{Handed, Live, Want};
+use super::{Asked, Handed, Live, Want};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
 use oxc_span::{GetSpan, Span};
@@ -76,18 +76,14 @@ impl<'m, 'b> Live<'m, 'b> {
     }
 
     /// The keys of `z.object({...})`, however it is extended.
-    fn schema(&mut self, expression: &'b Expression<'b>, want: &Want) {
+    pub(super) fn schema(&mut self, expression: &'b Expression<'b>, want: &Want) {
         let Some(asked) = &want.asked else { return };
         let Handed::Schema(own) = &asked.handed else {
             return;
         };
         match expression.get_inner_expression() {
-            Expression::ObjectExpression(object) => {
-                let keys = object.properties.iter().filter_map(|property| match property {
-                    ObjectPropertyKind::ObjectProperty(property) => key_text(&property.key),
-                    ObjectPropertyKind::SpreadProperty(_) => None,
-                });
-                self.report_environment(keys.collect(), own, &asked.file, asked.place);
+            Expression::ObjectExpression(_) => {
+                self.report_environment(keys_of(expression), own, &asked.file, asked.place);
             }
             Expression::Identifier(identifier) => {
                 if let Some(symbol) = self.module.symbol(identifier) {
@@ -99,7 +95,19 @@ impl<'m, 'b> Live<'m, 'b> {
                     return self.schema(object, want);
                 }
                 if let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() {
-                    self.schema(&member.object, want);
+                    let first = call.arguments.first().and_then(Argument::as_expression);
+                    match member.property.name.as_str() {
+                        "omit" => {
+                            let own = own.iter().cloned().chain(first.map(keys_of).unwrap_or_default()).collect();
+                            let asked = Some(Asked { handed: Handed::Schema(own), ..asked.clone() });
+                            return self.schema(&member.object, &Want { asked, ..want.clone() });
+                        }
+                        "pick" => {
+                            let names = first.map(keys_of).unwrap_or_default();
+                            return self.report_environment(names, own, &asked.file, asked.place);
+                        }
+                        _ => self.schema(&member.object, want),
+                    }
                 }
                 for argument in call.arguments.iter().filter_map(Argument::as_expression) {
                     self.schema(argument, want);
@@ -131,6 +139,17 @@ impl<'m, 'b> Live<'m, 'b> {
             }
         }
     }
+}
+
+fn keys_of(expression: &Expression) -> Vec<String> {
+    let Expression::ObjectExpression(object) = expression.get_inner_expression() else {
+        return Vec::new();
+    };
+    let keys = object.properties.iter().filter_map(|property| match property {
+        ObjectPropertyKind::ObjectProperty(property) => key_text(&property.key),
+        ObjectPropertyKind::SpreadProperty(_) => None,
+    });
+    keys.collect()
 }
 
 fn is_freeze(call: &CallExpression) -> bool {

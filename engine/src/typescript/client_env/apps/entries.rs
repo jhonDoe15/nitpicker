@@ -1,7 +1,8 @@
 use super::{App, manifest};
 use regex::Regex;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 
 static SCRIPT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?s)<script\b([^>]*)>(.*?)</script>"#).expect("pattern"));
@@ -36,12 +37,28 @@ pub fn bun_servers(app: &App) -> Vec<PathBuf> {
     BUN.captures_iter(&scripts).map(|found| app.root.join(found[1].trim_start_matches("./"))).collect()
 }
 
-/// The package of the file says that an unused module of it can be dropped.
-pub fn is_droppable(file: &Path) -> bool {
-    let nearest = file.ancestors().skip(1).find_map(manifest);
-    nearest.is_some_and(|manifest| match manifest.get("sideEffects") {
-        Some(serde_json::Value::Bool(kept)) => !kept,
-        Some(serde_json::Value::Array(_)) => true,
-        _ => false,
-    })
+/// Which packages say that an unused module of them can be dropped, by folder.
+#[derive(Default)]
+pub struct Packages(Mutex<HashMap<PathBuf, bool>>);
+
+impl Packages {
+    fn drops_unused(&self, folder: &Path) -> bool {
+        if let Some(known) = self.0.lock().expect("lock").get(folder) {
+            return *known;
+        }
+        let found = match manifest(folder) {
+            Some(manifest) => match manifest.get("sideEffects") {
+                Some(serde_json::Value::Bool(kept)) => !kept,
+                Some(serde_json::Value::Array(_)) => true,
+                _ => false,
+            },
+            None => folder.parent().is_some_and(|parent| self.drops_unused(parent)),
+        };
+        self.0.lock().expect("lock").insert(folder.to_path_buf(), found);
+        found
+    }
+
+    pub fn is_droppable(&self, file: &Path) -> bool {
+        file.parent().is_some_and(|folder| self.drops_unused(folder))
+    }
 }

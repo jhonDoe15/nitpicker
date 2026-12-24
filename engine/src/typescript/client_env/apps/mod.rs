@@ -1,41 +1,16 @@
 mod config;
 pub mod entries;
+mod frameworks;
 pub mod names;
+pub mod writes;
 
 use regex::Regex;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
+use writes::Writes;
 
 const CONFIG_ENDINGS: [&str; 6] = ["js", "mjs", "cjs", "ts", "mts", "cts"];
-/// Frameworks on Vite that also run the code on a server, or that choose their own prefix.
-const OTHER_PREFIXES: [&str; 25] = [
-    "astro",
-    "@sveltejs/kit",
-    "nuxt",
-    "@remix-run/dev",
-    "@react-router/dev",
-    "@tanstack/react-start",
-    "@tanstack/solid-start",
-    "@tanstack/start",
-    "vinxi",
-    "@solidjs/start",
-    "@builder.io/qwik",
-    "@qwik.dev/core",
-    "@analogjs/platform",
-    "vike",
-    "vite-plugin-ssr",
-    "wxt",
-    "plasmo",
-    "electron-vite",
-    "rakkasjs",
-    "rari",
-    "waku",
-    "vitepress",
-    "vinext",
-    "rwsdk",
-    "@vitejs/plugin-rsc",
-];
 static PAGE_EXTENSIONS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"pageExtensions\s*:\s*(\[[^\]]*\])?").expect("pattern"));
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"['"`]([^'"`]*)['"`]"#).expect("pattern"));
@@ -54,6 +29,7 @@ pub struct App {
     pub settings: config::Settings,
     /// The folder is an app that Next.js serves, not a library that uses it.
     is_served: bool,
+    writes: OnceLock<Writes>,
 }
 
 fn config_file(folder: &Path, stem: &str) -> Option<(PathBuf, String)> {
@@ -76,9 +52,12 @@ fn uses(manifest: &Value, name: &str) -> bool {
 }
 
 fn app(folder: &Path, bundler: Bundler, config: Option<(PathBuf, String)>, is_served: bool) -> App {
-    let settings = config.as_ref().map(|(file, text)| config::read(file, text, bundler)).unwrap_or_default();
+    let mut settings = config.as_ref().map(|(file, text)| config::read(file, text, bundler)).unwrap_or_default();
     let text = config.map(|(_, text)| text).unwrap_or_default();
-    App { root: folder.to_path_buf(), bundler, text, settings, is_served }
+    let has_node = manifest(folder).is_some_and(|manifest| frameworks::has_node(&manifest));
+    settings.provides_process |= has_node;
+    settings.is_unreadable |= frameworks::is_filled_by_babel(folder, &text) || has_node && bundler != Bundler::Vite;
+    App { root: folder.to_path_buf(), bundler, text, settings, is_served, writes: OnceLock::new() }
 }
 
 fn react_scripts(folder: &Path) -> App {
@@ -91,7 +70,9 @@ fn at(folder: &Path) -> Option<Option<App>> {
         return Some(Some(app(folder, Bundler::Next, Some(config), true)));
     }
     if let Some(config) = config_file(folder, "vite.config") {
-        let other = manifest(folder).is_none_or(|manifest| OTHER_PREFIXES.iter().any(|name| uses(&manifest, name)));
+        let other = manifest(folder).is_none_or(|manifest| {
+            frameworks::has_other_prefix(&manifest, &config.1) || frameworks::is_library(folder, &manifest, &config.1)
+        });
         return Some((!other).then(|| app(folder, Bundler::Vite, Some(config), true)));
     }
     let manifest = manifest(folder)?;
@@ -108,6 +89,20 @@ impl App {
     pub fn of(file: &Path, project: &Path) -> Option<App> {
         let folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(project));
         folders.into_iter().find_map(at).flatten()
+    }
+
+    /// Notes what the modules of the app put into the environment themselves.
+    pub fn note(&self, writes: Writes) {
+        let _ = self.writes.set(writes);
+    }
+
+    pub fn writes(&self) -> &Writes {
+        self.writes.get_or_init(Writes::default)
+    }
+
+    /// Browser code finds a `process`, whose variables the config does not show.
+    pub fn provides_process(&self) -> bool {
+        self.settings.provides_process || self.writes().process
     }
 
     fn inside(&self, file: &Path) -> Option<String> {

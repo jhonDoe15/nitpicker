@@ -1,17 +1,23 @@
 //! What the browser gets in place of a variable that is missing there.
 use super::super::module::Module;
-use super::leaves;
+use super::answers::has_answer;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, Expression, Statement};
+use oxc_ast::ast::{BindingPattern, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{LogicalOperator, UnaryOperator};
+use regex::Regex;
+use std::sync::LazyLock;
 
 const PUBLIC_SIGNS: [&str; 3] = ["_PUBLIC_", "VITE_", "REACT_APP_"];
 const BROWSER_NAMES: [&str; 2] = ["window", "location"];
-const LOCAL_ADDRESSES: [&str; 4] = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
+/// An address of the user's own machine, as a whole host.
+static LOCAL_ADDRESS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[^\w.-])(?:[\w-]+\.)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[^\w.-]|$)")
+        .expect("pattern")
+});
 
-fn within(outer: Span, inner: Span) -> bool {
+pub(super) fn within(outer: Span, inner: Span) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
 }
 
@@ -32,7 +38,7 @@ fn signed(module: &Module, part: Span) -> bool {
 }
 
 /// The code around `inner` in `whole` reads a public variable or a browser value, itself or through a constant.
-fn offers(module: &Module, whole: Span, inner: Span) -> bool {
+pub(super) fn offers(module: &Module, whole: Span, inner: Span) -> bool {
     let around = [Span::new(whole.start, inner.start), Span::new(inner.end, whole.end)];
     around.into_iter().any(|part| {
         signed(module, part)
@@ -112,7 +118,7 @@ pub fn has_stand_in(module: &Module, span: Span) -> bool {
         let mut uses = module.semantic.scoping().get_resolved_references(symbol);
         uses.any(|each| stands_in(module, nodes.kind(each.node_id()).span()))
     });
-    held || stands_in(module, span) || has_answered(module, span)
+    held || stands_in(module, span) || has_answer(module, span)
 }
 
 fn starts_text<'x>(expression: &'x Expression) -> Option<&'x str> {
@@ -134,7 +140,7 @@ fn is_real(module: &Module, expression: &Expression) -> bool {
     };
     let text = module.text(value.span());
     let written = matches!(value.get_inner_expression(), Expression::StringLiteral(_) | Expression::TemplateLiteral(_));
-    !(written && LOCAL_ADDRESSES.iter().any(|address| text.contains(address)))
+    !(written && LOCAL_ADDRESS.is_match(text))
 }
 
 /// A path such as `'/api'` asks the site that the page came from.
@@ -168,22 +174,4 @@ fn stands_in(module: &Module, span: Span) -> bool {
 /// The browser asks its own site instead.
 pub fn has_own_path(module: &Module, span: Span) -> bool {
     replaced_by(module, span, &is_path)
-}
-
-/// An earlier `if (process.env.NEXT_PUBLIC_URL) return ...` of the same block has the value meant for the browser.
-fn has_answered(module: &Module, span: Span) -> bool {
-    let answered = |statements: &[Statement]| {
-        statements.iter().take_while(|statement| statement.span().end <= span.start).any(|statement| match statement {
-            Statement::IfStatement(branch) => {
-                let test = branch.test.span();
-                leaves(&branch.consequent) && offers(module, test, Span::new(test.end, test.end))
-            }
-            _ => false,
-        })
-    };
-    module.semantic.nodes().iter().any(|node| match node.kind() {
-        AstKind::FunctionBody(body) if within(body.span, span) => answered(&body.statements),
-        AstKind::BlockStatement(block) if within(block.span, span) => answered(&block.body),
-        _ => false,
-    })
 }

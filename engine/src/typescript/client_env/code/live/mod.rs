@@ -51,6 +51,8 @@ pub struct Want {
     pub arguments: Option<usize>,
     /// Where a member of the name is read, in case the name turns out to be the environment.
     pub reader: Option<(String, (usize, usize))>,
+    /// The module is imported for what its statements do.
+    pub is_effect: bool,
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -71,25 +73,28 @@ pub struct Live<'m, 'b> {
     /// The module itself has what was wanted, rather than only passing it through.
     pub is_used: bool,
     whole: bool,
+    is_effect: bool,
     seen: HashSet<(u32, Want)>,
     regions: Vec<(Span, bool)>,
 }
 
 impl<'m, 'b> Live<'m, 'b> {
     pub fn of(module: &'m Module<'b>, app: &'m App, want: &Want) -> Live<'m, 'b> {
-        let whole = want.name.is_none();
+        let whole = want.name.is_none() && !want.is_effect;
         let mut live = Live {
             module,
             app,
             found: Vec::new(),
             next: Vec::new(),
-            is_used: whole,
+            is_used: whole || want.is_effect,
             whole,
+            is_effect: want.is_effect,
             seen: HashSet::new(),
             regions: Vec::new(),
         };
         match &want.name {
             Some(name) => live.export(name, want),
+            None if want.is_effect => live.effects(),
             None => live.regions.push((module.parsed.program.span, false)),
         }
         let mut done = HashSet::new();
@@ -99,6 +104,11 @@ impl<'m, 'b> Live<'m, 'b> {
             }
         }
         live
+    }
+
+    /// The browser runs this piece of code.
+    pub fn runs(&mut self, span: Span) {
+        self.regions.push((span, false));
     }
 
     pub(super) fn report(&mut self, read: Read) {
@@ -120,7 +130,7 @@ impl<'m, 'b> Live<'m, 'b> {
     /// Whatever a name of the module stands for.
     pub fn symbol(&mut self, symbol: SymbolId, want: &Want) {
         let declared = self.module.semantic.scoping().symbol_declaration(symbol);
-        let want = Want { name: None, ..want.clone() };
+        let want = Want { name: None, is_effect: false, ..want.clone() };
         if want.members.len() > MAX_MEMBERS {
             return;
         }
@@ -142,7 +152,7 @@ impl<'m, 'b> Live<'m, 'b> {
                             return;
                         };
                         if let Some(env) = self.module.env(init) {
-                            let read = property_read(self.app, env, property);
+                            let read = property_read(self.module, self.app, env, property);
                             if let Some(read) = read.filter(|_| !is_server_only(self.module, declared)) {
                                 self.report(read);
                             }

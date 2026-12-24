@@ -24,6 +24,8 @@ pub struct Options {
     pub package_exports: Option<bool>,
     pub package_imports: Option<bool>,
     pub preserve_symlinks: bool,
+    /// An import that nothing uses stays, instead of being removed.
+    pub keeps_unused_imports: bool,
     pub unsure: Option<String>,
 }
 
@@ -67,7 +69,11 @@ fn converted(name: &str, value: &Json, base: &str) -> Option<Json> {
         "rootDirs" => text_list(false, true),
         "customConditions" => text_list(false, false),
         "moduleSuffixes" => text_list(true, false),
-        "resolvePackageJsonExports" | "resolvePackageJsonImports" | "preserveSymlinks" => match value {
+        "resolvePackageJsonExports"
+        | "resolvePackageJsonImports"
+        | "preserveSymlinks"
+        | "verbatimModuleSyntax"
+        | "preserveValueImports" => match value {
             Json::Bool(flag) => Json::Bool(*flag),
             _ => Json::Undefined,
         },
@@ -226,6 +232,7 @@ pub fn options_of(bag: &Bag) -> Options {
         package_exports: flag("resolvePackageJsonExports"),
         package_imports: flag("resolvePackageJsonImports"),
         preserve_symlinks: flag("preserveSymlinks").unwrap_or(false),
+        keeps_unused_imports: flag("verbatimModuleSyntax").or(flag("preserveValueImports")).unwrap_or(false),
         unsure: None,
     }
 }

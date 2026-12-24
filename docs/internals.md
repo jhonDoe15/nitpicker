@@ -434,23 +434,30 @@ the variable in `data.subject`, which is what identifies it.
 
 Where the browser code starts:
 
-- Next.js: `'use client'` modules, `instrumentation-client.*`, and the default export and `getInitialProps` of pages.
+- Next.js: modules with the `'use client'` directive (a text that only mentions it does not count),
+  `instrumentation-client.*`, and the default export and `getInitialProps` of pages.
 - Vite: `import.meta.env` in every module, except in files that a server run by Bun is made of. `process.env` counts
   only in what the script of `index.html` reaches.
 - Create React App: `src/`, without `setupProxy`, `setupTests` and tests.
 
 From there it follows, through up to 7 imports, only what is used: named exports, members of objects and of what
 functions return, called methods with what their class sets up, and `import()`. Loading a module also runs its top
-level, so a variable without which that certainly throws is reported there: an explicit throw, a required schema key, a
-lookup helper that throws, or a use such as `.split()` or `new URL()`. Of several reads in one statement, the first
-that throws is reported. Modules that never load in the browser are not read: type-only imports, imports that only
-`getServerSideProps` and `getStaticProps` use, unused modules of a package with `"sideEffects": false`, and modules
-that import `server-only`, `next/headers` or a Node built-in.
+level, so a variable without which that certainly throws is reported there: an explicit throw, a required schema key,
+a lookup helper that throws, also over a list of names, or a use such as `.split()` or `new URL()`. One statement that
+throws is one finding: it is for the variable whose test settles the throw, and names the others that the same check
+wants. A module imported only for its side effects (`import './monitor'`) also runs what its statements use, unless
+they do without the value. Modules that never load in the browser are not read: type-only imports, imports that
+nothing uses in a TypeScript file (unless `verbatimModuleSyntax` keeps them), imports that only `getServerSideProps`
+and `getStaticProps` use, unused modules of a package with `"sideEffects": false`, and modules that import
+`server-only`, `next/headers` or a Node built-in. What a name of another module gives is remembered for the run.
 
 A variable is left out when it lacks the public prefix (`NEXT_PUBLIC_`, Vite's `envPrefix` or `VITE_`, `REACT_APP_`),
 and in Next.js also when a public name is not spelled out as `process.env.NEXT_PUBLIC_NAME`: copied, exported, handed
 on, a default parameter or looked up by name. Names that `env`, `define`, `DefinePlugin` or `EnvironmentPlugin` spell
-out are there. An app whose configuration takes names from somewhere it does not show is not judged.
+out are there, and so are names that a replace plugin lists and names that the app's own code assigns. An app whose
+configuration takes names from somewhere it does not show is not judged: that includes a Babel plugin that puts
+variables in, and a Vite plugin of the project that sets `envPrefix` or `define`. A package whose `vite.config.*` is
+for its tests or a library build is judged as part of the app that imports it.
 
 It stays silent for:
 
@@ -462,11 +469,13 @@ It stays silent for:
   package as its address;
 - `process?.env`, `import process from 'process'` and `const { env } = process` with a public name, which differ
   between bundlers;
+- `process.env` in a Vite app whose code sets `window.process`, or that lists `electron` or `nw`, and the whole of
+  other apps that list one of these;
+- a value that a check on load cannot settle, such as a parameter that is set again or an object changed later;
 - tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names).
 
-It does not see a module imported only for its side effects whose top level reads a variable without throwing,
-`globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit, Nuxt and similar)
-have their own rules for names and are not read.
+It does not see `globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit,
+Nuxt, Wasp and similar) have their own rules for names and are not read.
 
 ## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
 

@@ -1,6 +1,5 @@
 //! The environment object handed on as a whole: to a function, a schema, a copy or a default.
 use super::super::super::apps::Bundler;
-use super::super::module::literal;
 use super::super::reads::usage::names_read;
 use super::super::reads::{key_text, parser};
 use super::{Asked, Handed, Live, Want};
@@ -12,11 +11,20 @@ use oxc_semantic::NodeId;
 use oxc_span::GetSpan;
 
 impl<'m, 'b> Live<'m, 'b> {
-    /// The public variables a module names as keys of an object, without reading each of them literally.
-    fn wanted_keys(&self) -> Vec<String> {
+    /// The public variables that the settings around `id`, or a constant they name, have as keys, without reading each
+    /// of them literally.
+    fn wanted_keys(&self, id: NodeId) -> Vec<String> {
         let text = self.module.parsed.text;
-        let names = self.module.semantic.nodes().iter().filter_map(|node| {
-            let AstKind::ObjectProperty(property) = node.kind() else {
+        let nodes = self.module.semantic.nodes();
+        let call = nodes.ancestors(id).find(|above| matches!(above.kind(), AstKind::CallExpression(_)));
+        let around = call.map_or(self.module.span(id), |call| call.kind().span());
+        let named = self.module.within(around).filter_map(|(_, kind)| match kind {
+            AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
+            _ => None,
+        });
+        let parts = std::iter::once(around).chain(named);
+        let names = parts.flat_map(|part| self.module.within(part)).filter_map(|(_, kind)| {
+            let AstKind::ObjectProperty(property) = kind else {
                 return None;
             };
             let name = key_text(&property.key).filter(|name| self.app.is_public(name))?;
@@ -28,7 +36,7 @@ impl<'m, 'b> Live<'m, 'b> {
 
     /// `id` is the environment object, used as a value.
     pub(super) fn handed(&mut self, id: NodeId) {
-        if self.app.bundler != Bundler::Next {
+        if self.app.bundler != Bundler::Next || self.is_effect {
             return;
         }
         let place = self.module.place(self.module.span(id));
@@ -43,7 +51,7 @@ impl<'m, 'b> Live<'m, 'b> {
             AstKind::ObjectProperty(property)
                 if key_text(&property.key).is_some_and(|key| key.starts_with("runtimeEnv")) =>
             {
-                let names = self.wanted_keys();
+                let names = self.wanted_keys(id);
                 self.report_environment(names, &[], self.module.parsed.path, place);
             }
             AstKind::SpreadElement(_) => {
@@ -83,37 +91,16 @@ impl<'m, 'b> Live<'m, 'b> {
         }
     }
 
-    fn handed_to(&mut self, call: &CallExpression, argument: usize, place: (usize, usize), own: Vec<String>) {
-        let names = self.wanted_keys();
-        self.report_environment(names, &own, self.module.parsed.path, place);
-        let (callee, handed) = match parser(&call.callee) {
-            Some(schema) => (schema, Handed::Schema(own)),
-            None => (call.callee.get_inner_expression(), Handed::Environment(own)),
-        };
+    fn handed_to(&mut self, call: &'b CallExpression<'b>, argument: usize, place: (usize, usize), own: Vec<String>) {
         let file = self.module.parsed.path.to_string();
-        let asked = Some(Asked { file, place, argument, handed });
-        match callee.get_inner_expression() {
-            Expression::Identifier(identifier) => {
-                if let Some(symbol) = self.module.symbol(identifier) {
-                    self.symbol(symbol, &Want { asked, ..Want::default() });
-                }
-            }
-            Expression::CallExpression(built) => {
-                for each in built.arguments.iter().filter_map(|each| each.as_expression()) {
-                    if let Expression::ObjectExpression(object) = each {
-                        let keys = object.properties.iter().filter_map(|property| match property {
-                            ObjectPropertyKind::ObjectProperty(property) => key_text(&property.key),
-                            ObjectPropertyKind::SpreadProperty(spread) => literal(&spread.argument),
-                        });
-                        let own = match &asked {
-                            Some(Asked { handed: Handed::Schema(own), .. }) => own.clone(),
-                            _ => Vec::new(),
-                        };
-                        self.report_environment(keys.collect(), &own, self.module.parsed.path, place);
-                    }
-                }
-            }
-            _ => {}
+        let want = |handed| Want { asked: Some(Asked { file, place, argument, handed }), ..Want::default() };
+        if let Some(schema) = parser(&call.callee) {
+            return self.schema(schema, &want(Handed::Schema(own)));
+        }
+        if let Expression::Identifier(callee) = call.callee.get_inner_expression()
+            && let Some(symbol) = self.module.symbol(callee)
+        {
+            self.symbol(symbol, &want(Handed::Environment(own)));
         }
     }
 

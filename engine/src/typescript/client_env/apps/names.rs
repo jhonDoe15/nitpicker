@@ -20,7 +20,7 @@ const REACT_SCRIPTS_NAMES: [&str; 6] =
 const OBJECT_MEMBERS: [&str; 4] = ["constructor", "hasOwnProperty", "toString", "valueOf"];
 
 /// How the code reaches the environment.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum Source {
     Process,
     ImportMeta,

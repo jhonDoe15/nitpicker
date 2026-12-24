@@ -1,9 +1,12 @@
+mod plugins;
+
 use super::Bundler;
 use super::names::Source;
-use crate::typescript::resolve::with_side_parsed;
+use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, AssignmentTarget, Expression, ObjectPropertyKind};
+use oxc_ast::ast::{AssignmentTarget, Expression, ObjectPropertyKind};
+use oxc_semantic::SymbolId;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -97,27 +100,6 @@ impl<'b> Reader<'b> {
         }
     }
 
-    /// The names an `EnvironmentPlugin` is given.
-    fn listed(&mut self, arguments: &'b [Argument<'b>]) {
-        for argument in arguments.iter().filter_map(Argument::as_expression) {
-            match self.resolved(argument).get_inner_expression() {
-                Expression::ArrayExpression(list) => {
-                    for each in &list.elements {
-                        match each.as_expression().and_then(text_of) {
-                            Some(name) => self.name(&name),
-                            None => self.settings.is_unreadable = true,
-                        }
-                    }
-                }
-                Expression::ObjectExpression(_) => self.object(argument, 0),
-                other => match text_of(other) {
-                    Some(name) => self.name(&name),
-                    None => self.settings.is_unreadable = true,
-                },
-            }
-        }
-    }
-
     fn prefixes(&mut self, expression: &'b Expression<'b>) {
         let value = self.resolved(expression);
         let listed = match value.get_inner_expression() {
@@ -132,24 +114,21 @@ impl<'b> Reader<'b> {
         }
     }
 
-    fn plugin(&mut self, callee: &Expression<'b>, arguments: &'b [Argument<'b>]) {
-        let called = match callee.get_inner_expression() {
-            Expression::Identifier(identifier) => identifier.name.as_str(),
-            Expression::StaticMemberExpression(member) => member.property.name.as_str(),
-            _ => return,
-        };
-        match called {
-            "DefinePlugin" => {
-                if let Some(first) = arguments.first().and_then(Argument::as_expression) {
-                    self.object(first, 0);
+    /// The module that a name is taken from.
+    fn source(&self, symbol: SymbolId) -> Option<&'b str> {
+        let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
+        match self.nodes.semantic.nodes().kind(declared) {
+            AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_) | AstKind::ImportNamespaceSpecifier(_) => {
+                match self.nodes.semantic.nodes().parent_kind(declared) {
+                    AstKind::ImportDeclaration(import) => import.source.value.as_str(),
+                    _ => None,
                 }
             }
-            "EnvironmentPlugin" => self.listed(arguments),
-            "nodePolyfills" => self.settings.provides_process = true,
-            "mergeConfig" if arguments.iter().filter_map(Argument::as_expression).any(|each| self.is_taken(each)) => {
-                self.settings.is_unreadable = true;
-            }
-            _ => {}
+            AstKind::VariableDeclarator(declarator) => match declarator.init.as_ref()?.get_inner_expression() {
+                Expression::CallExpression(call) => call.common_js_require()?.value.as_str(),
+                _ => None,
+            },
+            _ => None,
         }
     }
 
@@ -158,21 +137,7 @@ impl<'b> Reader<'b> {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return false;
         };
-        let Some(symbol) = self.nodes.symbol(identifier) else {
-            return false;
-        };
-        let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
-        match self.nodes.semantic.nodes().kind(declared) {
-            AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_) | AstKind::ImportNamespaceSpecifier(_) => {
-                matches!(self.nodes.semantic.nodes().parent_kind(declared), AstKind::ImportDeclaration(import)
-                    if import.source.value.as_str().is_some_and(is_local))
-            }
-            AstKind::VariableDeclarator(declarator) => declarator.init.as_ref().is_some_and(|init| {
-                let Expression::CallExpression(call) = init.get_inner_expression() else { return false };
-                call.common_js_require().and_then(|source| source.value.as_str()).is_some_and(is_local)
-            }),
-            _ => false,
-        }
+        self.nodes.symbol(identifier).and_then(|symbol| self.source(symbol)).is_some_and(is_local)
     }
 
     fn is_required_local(&self, expression: &Expression) -> bool {
@@ -230,6 +195,9 @@ impl<'b> Reader<'b> {
             match kind {
                 AstKind::ObjectProperty(property) => {
                     match property.key.static_name().as_ref().and_then(|key| key.as_str()) {
+                        Some(key) if key.starts_with("process.env") || key.starts_with("import.meta.env") => {
+                            self.name(key);
+                        }
                         Some("env") if self.bundler == Bundler::Next => self.object(&property.value, 0),
                         Some("define") => self.object(&property.value, 0),
                         Some("envPrefix") if self.bundler == Bundler::Vite => self.prefixes(&property.value),
@@ -274,10 +242,21 @@ impl<'b> Reader<'b> {
     }
 }
 
+/// A plugin of the project's own, in a file that the config imports, sets the prefix or puts variables in.
+fn is_set_by_own_plugin(file: &Path) -> bool {
+    let sources = Modules::shared().sources(file);
+    let files =
+        sources.iter().filter(|source| is_local(source)).filter_map(|source| Modules::shared().followed(source, file));
+    let signs = ["envPrefix", "import.meta.env", "define:", "'process.env", "\"process.env"];
+    files.filter_map(|file| std::fs::read_to_string(file).ok()).any(|text| signs.iter().any(|sign| text.contains(sign)))
+}
+
 /// A config that does not parse says nothing about what it puts into the browser.
 pub fn read(file: &Path, text: &str, bundler: Bundler) -> Settings {
     let settings = with_side_parsed(&file.to_string_lossy(), text, |parsed| {
         Reader { nodes: Nodes::of(parsed.program), bundler, settings: Settings::default() }.read()
     });
-    settings.unwrap_or_else(|| Settings { is_unreadable: true, ..Settings::default() })
+    let mut settings = settings.unwrap_or_else(|| Settings { is_unreadable: true, ..Settings::default() });
+    settings.is_unreadable |= bundler == Bundler::Vite && is_set_by_own_plugin(file);
+    settings
 }

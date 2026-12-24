@@ -2,7 +2,7 @@
 use super::super::reads::key_text;
 use super::{Live, Want};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Class, ClassElement, MethodDefinitionKind, PropertyKey};
+use oxc_ast::ast::{Class, ClassElement, Expression, MethodDefinitionKind, PropertyKey};
 use oxc_span::{GetSpan, Span};
 use std::collections::HashSet;
 
@@ -21,7 +21,7 @@ fn is_setup(element: &ClassElement) -> bool {
     match element {
         ClassElement::MethodDefinition(method) => method.kind == MethodDefinitionKind::Constructor,
         ClassElement::PropertyDefinition(property) => {
-            !matches!(property.value.as_ref(), Some(oxc_ast::ast::Expression::ArrowFunctionExpression(_)))
+            !matches!(property.value.as_ref(), Some(Expression::ArrowFunctionExpression(_)))
         }
         ClassElement::StaticBlock(_) => true,
         _ => false,
@@ -57,7 +57,29 @@ impl<'m, 'b> Live<'m, 'b> {
             }
         }
         for span in taken {
-            self.regions.push((span, false));
+            self.runs(span);
+        }
+        self.made(class, wanted, want);
+    }
+
+    /// `Cart.create().total()`: a static method that gives an object of its own class, and what is called on that.
+    fn made(&mut self, class: &'b Class<'b>, wanted: &str, want: &Want) {
+        let is_factory = class.body.body.iter().any(|element| match element {
+            ClassElement::MethodDefinition(method) => {
+                method.r#static
+                    && name_of(element).as_deref() == Some(wanted)
+                    && self.module.within(method.span).any(|(_, kind)| match kind {
+                        AstKind::NewExpression(new) => match new.callee.get_inner_expression() {
+                            Expression::Identifier(name) => class.id.as_ref().is_some_and(|id| id.name == name.name),
+                            other => matches!(other, Expression::ThisExpression(_)),
+                        },
+                        _ => false,
+                    })
+            }
+            _ => false,
+        });
+        if is_factory && want.members.len() > 1 {
+            self.class(class, &Want { members: want.members[1..].to_vec(), ..want.clone() });
         }
     }
 
@@ -65,12 +87,12 @@ impl<'m, 'b> Live<'m, 'b> {
     fn used_by_itself(&self, span: Span) -> Vec<String> {
         let members = self.module.within(span).filter_map(|(_, kind)| match kind {
             AstKind::StaticMemberExpression(member)
-                if matches!(member.object.without_parentheses(), oxc_ast::ast::Expression::ThisExpression(_)) =>
+                if matches!(member.object.without_parentheses(), Expression::ThisExpression(_)) =>
             {
                 Some(member.property.name.to_string())
             }
             AstKind::PrivateFieldExpression(member)
-                if matches!(member.object.without_parentheses(), oxc_ast::ast::Expression::ThisExpression(_)) =>
+                if matches!(member.object.without_parentheses(), Expression::ThisExpression(_)) =>
             {
                 Some(format!("#{}", member.field.name))
             }
