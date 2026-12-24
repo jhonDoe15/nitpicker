@@ -1,11 +1,18 @@
 import { globMatcher } from '../../../../../../shared/paths/glob.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
-import { codeExtensionNames, sourceFilesUnder } from '../../../../preset/duplicates/typed.mts';
+import { readProjectFile } from '../../../../../../shared/renamed-clones/files.mts';
+import { sourceFilesUnder } from '../../../../preset/duplicates/typed.mts';
 import { type JscpdConfig } from '../../typed/repository.mts';
 
-const EXTENSIONS = codeExtensionNames.map((name) => `.${name}`);
+const FORMAT_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
+  typescript: ['.ts', '.mts', '.cts'],
+  tsx: ['.tsx'],
+  javascript: ['.js', '.mjs', '.cjs'],
+  jsx: ['.jsx'],
+};
+const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*$/gmu;
 const SHOWN_FILES = 3;
-const EVERY_FILE_COUNTS = { minTokens: 1, minLines: 1 };
+const EVERY_FILE_COUNTS = { minTokens: 1, minLines: 1, noGitignore: true };
 
 function readNoFile(report: unknown): boolean {
   return fieldOf(fieldOf(fieldOf(report, 'statistics'), 'total'), 'sources') === 0;
@@ -13,8 +20,13 @@ function readNoFile(report: unknown): boolean {
 
 function expectedFiles(projectRoot: string, config: JscpdConfig): string[] {
   const ignored = listOf(config['ignore']).map((glob) => globMatcher(textOf(glob)));
-  return sourceFilesUnder(projectRoot, config.path, EXTENSIONS).filter(
-    (file) => !ignored.some((pattern) => pattern.test(file)),
+  const extensions = listOf(config['format']).flatMap(
+    (format) => FORMAT_EXTENSIONS[textOf(format)] ?? [],
+  );
+  return sourceFilesUnder(projectRoot, config.path, extensions).filter(
+    (file) =>
+      !ignored.some((pattern) => pattern.test(file)) &&
+      readProjectFile(projectRoot, file)?.replaceAll(COMMENTS, '').trim() !== '',
   );
 }
 

@@ -64,7 +64,21 @@ describe('the duplicates of a project', () => {
     expect(findings({ 'package.json': '{}' })).toEqual([]);
   });
 
-  it('are none, with no renamed copy either, where a source folder holds no code', () => {
-    expect(findings({ 'src/notes.md': 'text\n' })).toEqual([]);
+  it.each([
+    ['holds no code', { 'src/notes.md': 'text\n' }],
+    [
+      'holds only empty files and comments',
+      { 'src/a.ts': '', 'src/b.ts': '// later\n/* or\n never */\n' },
+    ],
+    [
+      'holds only files that jscpd is not asked to read',
+      { 'src/a.js': COPIED, 'src/b.js': COPIED },
+    ],
+    [
+      'holds only files that git ignores',
+      { '.git/HEAD': '', '.gitignore': 'src/\n', 'src/a.ts': COPIED },
+    ],
+  ])('are none, with no renamed copy either, where a source folder %s', (_content, files) => {
+    expect(findings(files)).toEqual([]);
   });
 });
