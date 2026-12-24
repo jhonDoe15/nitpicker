@@ -59,6 +59,12 @@ describe('workerBridge', () => {
     },
   );
 
+  it('reports a script that no worker can run as a worker that died', () => {
+    const bridge = bridged(new URL('https://localhost/worker.mjs'));
+
+    expect(bridge.ask({}, LONG_MS)).toEqual({ kind: 'died' });
+  });
+
   it('gives up on a worker that never starts and does not wait for it again', () => {
     const bridge = bridged(MISSING, { startMs: SHORT_MS });
 

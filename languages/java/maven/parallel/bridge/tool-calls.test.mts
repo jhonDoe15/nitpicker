@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
@@ -28,29 +27,13 @@ describe('runToolCalls', () => {
     expect(runToolCalls(calls, 2)).toEqual([{}, { error: { message: 'no' } }]);
   });
 
-  it('gives up with an error when the worker does not answer the call it was sent', () => {
+  it('gives up with an error when the worker dies before it answers', () => {
     const file = path.join(trees.tree(), 'marker');
-    const prototype: { readonly postMessage: (this: Worker, value: unknown) => void } =
-      Worker.prototype;
-    const post = prototype.postMessage;
-    vi.spyOn(Worker.prototype, 'postMessage').mockImplementation(function (
-      this: Worker,
-      value: unknown,
-    ) {
-      post.call(
-        this,
-        typeof value === 'object' && value !== null && 'id' in value
-          ? { ...value, id: 101 }
-          : value,
-      );
-    });
-    const wait = Atomics.wait.bind(Atomics);
-    const waits = vi.spyOn(Atomics, 'wait').mockImplementation((signal, index, value, timeout) => {
-      if (waits.mock.calls.length > 1 && signal instanceof Int32Array) {
+    vi.spyOn(Atomics, 'wait').mockImplementation((signal, index) => {
+      if (signal instanceof Int32Array) {
         Atomics.store(signal, index, WORKER_DIED);
-        return 'ok';
       }
-      return wait(signal, index, value, timeout);
+      return 'ok';
     });
 
     expect(() =>
