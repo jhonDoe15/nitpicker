@@ -471,6 +471,8 @@ jobs:
           NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
         run: node core/cli.mts --all --no-cache --output reports/keep-clean || true
       - name: The clean areas have no finding
+        env:
+          NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
         run: node scripts/keep-clean/keep-clean.mts reports/keep-clean
       # Kept on success too: it is the current list of what is left to clean.
       - uses: actions/upload-artifact@v7.0.2

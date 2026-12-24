@@ -4,6 +4,8 @@ import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 import { type Fields, listOf, requiredFields, requiredText } from '../json/fields.mts';
 
 const RECORDED_RESULT_TOOLS = new Set(['coverage', 'crap']);
+const CRASHED_RULE = 'rule-crashed';
+const UNRUN_NOTE = /^\S+ \(head\): .* did not run: /u;
 
 export type CleanAreas = {
   readonly pendingRules: readonly string[];
@@ -42,15 +44,32 @@ function entries(value: unknown): Fields[] {
   return listOf(value).map((entry) => requiredFields(entry, 'a report entry'));
 }
 
-export function keepCleanProblems(
-  findings: unknown,
-  toolErrors: unknown,
-  areas: CleanAreas,
-): string[] {
-  const failed = entries(toolErrors).map(
+export function unrunNotes(report: string): string[] {
+  const lines = report.split('\n');
+  const heading = lines.lastIndexOf('Notes:');
+  return heading === -1 ? [] : lines.slice(heading + 1).filter((line) => UNRUN_NOTE.test(line));
+}
+
+export type KeptRun = {
+  readonly findings: unknown;
+  readonly toolErrors: unknown;
+  readonly report: string;
+  readonly testResults: boolean;
+};
+
+export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
+  const failed = entries(run.toolErrors).map(
     (error) => `${String(error['tool'])} did not finish: ${String(error['message'])}`,
   );
-  const enforceable = entries(findings)
+  const unmeasured =
+    run.testResults || areas.coverageClean.length === 0
+      ? []
+      : ['coverage and CRAP did not run: there are no test results'];
+  const found = entries(run.findings);
+  const crashed = found
+    .filter((finding) => finding['rule'] === CRASHED_RULE)
+    .map((finding) => String(finding['message']));
+  const enforceable = found
     .filter((finding) => finding['classification'] === 'enforceable')
     .map((finding) => ({
       tool: requiredText(finding['tool'], 'tool'),
@@ -59,6 +78,9 @@ export function keepCleanProblems(
     }));
   return [
     ...failed,
+    ...unmeasured,
+    ...unrunNotes(run.report),
+    ...crashed,
     ...uncleanFindings(enforceable, areas).map(
       ({ tool, rule, path: file }) => `${file}: ${tool}/${rule}`,
     ),
@@ -82,17 +104,22 @@ export function readAreas(value: unknown): CleanAreas {
 
 export function keepCleanCommand(
   args: readonly string[],
-  stderr: { write(text: string): unknown },
+  {
+    stderr,
+    testResults,
+  }: { readonly stderr: { write(text: string): unknown }; readonly testResults: boolean },
 ): number {
   const [reports, areasFile = path.join(import.meta.dirname, 'clean-areas.json')] = args;
   if (reports === undefined) {
     throw new Error('Name the report folder of the --all run.');
   }
-  const problems = keepCleanProblems(
-    readJson(path.join(reports, 'findings.json')),
-    readJson(path.join(reports, 'tool-errors.json')),
-    readAreas(readJson(areasFile)),
-  );
+  const run = {
+    findings: readJson(path.join(reports, 'findings.json')),
+    toolErrors: readJson(path.join(reports, 'tool-errors.json')),
+    report: readFileSync(path.join(reports, 'report.txt'), 'utf8'),
+    testResults,
+  };
+  const problems = keepCleanProblems(run, readAreas(readJson(areasFile)));
   if (problems.length === 0) {
     return 0;
   }
@@ -101,5 +128,8 @@ export function keepCleanCommand(
 }
 
 whenInvoked(import.meta.url, (args) => {
-  process.exitCode = keepCleanCommand(args, process.stderr);
+  process.exitCode = keepCleanCommand(args, {
+    stderr: process.stderr,
+    testResults: Boolean(process.env['NITPICKER_TEST_RESULTS']),
+  });
 });

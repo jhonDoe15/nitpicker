@@ -70,7 +70,8 @@ plain JavaScript.
 - `npm pack` and the container build run on Node.js 22.14, which cannot strip types: they emit the
   `.mjs` files first (`node scripts/typescript/emit.mjs`, cleaned with `--clean`). Their own
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
-  `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
+  `scripts/reference/` modules it imports, `shared/entry/when-invoked.mjs` and
+  `shared/lists/items.mjs`, stay JavaScript.
 - `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
   (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
   [docs/internals.md](docs/internals.md).

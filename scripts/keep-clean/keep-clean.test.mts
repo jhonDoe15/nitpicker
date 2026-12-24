@@ -15,14 +15,27 @@ function finding(tool: string, file: string, classification = 'enforceable') {
   return { tool, rule: 'r', path: file, classification };
 }
 
-function checked(findings: readonly unknown[], toolErrors: readonly unknown[] = []) {
+function checked(
+  findings: readonly unknown[],
+  {
+    toolErrors = [],
+    report = '',
+    testResults = true,
+  }: {
+    readonly toolErrors?: readonly unknown[];
+    readonly report?: string;
+    readonly testResults?: boolean;
+  } = {},
+) {
   const root = project({
+    'report.txt': report,
     'findings.json': JSON.stringify(findings),
     'tool-errors.json': JSON.stringify(toolErrors),
     'areas.json': JSON.stringify(AREAS),
   });
   const write = vi.fn<(text: string) => void>();
-  const code = keepCleanCommand([root, path.join(root, 'areas.json')], { write });
+  const run = { stderr: { write }, testResults };
+  const code = keepCleanCommand([root, path.join(root, 'areas.json')], run);
   return { code, write };
 }
 
@@ -65,7 +78,9 @@ describe('keeping cleaned areas clean', () => {
   });
 
   it('fails when an analyzer did not finish, whatever it found', () => {
-    const { code, write } = checked([], [{ tool: 'structure', message: 'timed out' }]);
+    const { code, write } = checked([], {
+      toolErrors: [{ tool: 'structure', message: 'timed out' }],
+    });
 
     expect(code).toBe(1);
     expect(write).toHaveBeenCalledExactlyOnceWith(
@@ -73,14 +88,31 @@ describe('keeping cleaned areas clean', () => {
     );
   });
 
+  it('fails on what was not checked: a crashed rule, a skipped step or missing results', () => {
+    const skipped = 'structure (head): Metrics did not run: no engine.';
+    const crash = { ...finding('eslint-lint', '.', 'descriptive'), rule: 'rule-crashed' };
+
+    const { code, write } = checked([{ ...crash, message: 'x crashed' }], {
+      report: `scripts/a: did not run: kept\n\nNotes:\n${skipped}\ntests (head): fine\n`,
+      testResults: false,
+    });
+
+    expect(code).toBe(1);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      `Areas that were clean have findings again:\ncoverage and CRAP did not run: there are no test results\n${skipped}\nx crashed\n`,
+    );
+  });
+
   it('asks for the report folder and reads only lists of areas', () => {
-    expect(() => keepCleanCommand([], process.stderr)).toThrow('Name the report folder');
+    expect(() => keepCleanCommand([], { stderr: process.stderr, testResults: true })).toThrow(
+      'Name the report folder',
+    );
     expect(() => readAreas({ pendingRules: [1] })).toThrow('pendingRules');
   });
 
   it('reads the committed list of clean areas', () => {
-    const empty = project({ 'findings.json': '[]', 'tool-errors.json': '[]' });
+    const empty = project({ 'findings.json': '[]', 'tool-errors.json': '[]', 'report.txt': '' });
 
-    expect(keepCleanCommand([empty], process.stderr)).toBe(0);
+    expect(keepCleanCommand([empty], { stderr: process.stderr, testResults: true })).toBe(0);
   });
 });
