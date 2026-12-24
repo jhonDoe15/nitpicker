@@ -215,6 +215,34 @@ function unwrappedObject(node: TSESTree.Node): TSESTree.Node {
   return leaves.length === 1 && leaves[0] !== undefined ? leaves[0] : node;
 }
 
+function singleShapeRead(context: Context, node: TSESTree.MemberExpression) {
+  const member = fieldNameOf(node);
+  const object = unwrappedObject(node.object);
+  const field =
+    object.type === AST_NODE_TYPES.Identifier
+      ? (aliasField(context, object) ?? manifestField(context, object))
+      : manifestField(context, object);
+  return member !== undefined &&
+    field !== undefined &&
+    SINGLE_SHAPE_MEMBERS.get(field)?.has(member) === true
+    ? { member, field, object }
+    : undefined;
+}
+
+function isProbed(
+  context: Context,
+  node: TSESTree.MemberExpression,
+  { field, object }: { readonly field: string; readonly object: TSESTree.Node },
+): boolean {
+  const scope = enclosingFunction(node) ?? context.sourceCode.ast;
+  const subject = object.type === AST_NODE_TYPES.Identifier ? object.name : field;
+  return (
+    narrowed(context, scope, subject) ||
+    narrowed(context, scope, field) ||
+    fallsBackToObject(context, node)
+  );
+}
+
 export const rule: TSESLint.RuleModule<'singleShape'> = {
   meta: {
     type: 'problem',
@@ -231,26 +259,9 @@ export const rule: TSESLint.RuleModule<'singleShape'> = {
   create(context) {
     return {
       MemberExpression(node) {
-        const member = fieldNameOf(node);
-        const object = unwrappedObject(node.object);
-        const field =
-          object.type === AST_NODE_TYPES.Identifier
-            ? (aliasField(context, object) ?? manifestField(context, object))
-            : manifestField(context, object);
-        if (
-          member === undefined ||
-          field === undefined ||
-          !SINGLE_SHAPE_MEMBERS.get(field)?.has(member)
-        ) {
-          return;
-        }
-        const scope = enclosingFunction(node) ?? context.sourceCode.ast;
-        const subject = object.type === AST_NODE_TYPES.Identifier ? object.name : field;
-        if (!(
-          narrowed(context, scope, subject) ||
-          narrowed(context, scope, field) ||
-          fallsBackToObject(context, node)
-        )) {
+        const read = singleShapeRead(context, node);
+        if (read !== undefined && !isProbed(context, node, read)) {
+          const { field, member } = read;
           context.report({ node, messageId: 'singleShape', data: { field, member } });
         }
       },

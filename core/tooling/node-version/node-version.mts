@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 import { versionDifference } from '../../../shared/support/versions.mts';
 
 const MINIMUM_RANGE = /^>=\s*(?<version>\d+(?:\.\d+){0,2})$/u;
@@ -22,7 +23,7 @@ export function unsupportedNodeMessage(nodeVersion: string, range: string): stri
   if (versionDifference(nodeVersion, minimum) >= 0) {
     return undefined;
   }
-  const major = minimum.split('.')[0] ?? minimum;
+  const major = textOf(minimum.split('.')[0]);
   return `nitpicker needs Node.js ${minimum} or newer, and this is Node.js ${nodeVersion.replace(/^v/u, '')}. Install a newer Node.js (for example with nvm install ${major}).`;
 }
 

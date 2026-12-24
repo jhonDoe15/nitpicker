@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { movedPackages } from '../../comparison/moved-names/packages/moved-packages.mts';
 import { commit, fixtureGit } from '../test-support/git-repository.mts';
 import { writeFiles, type FileMap } from '../test-support/fixture-files.mts';
-import { readBaseFiles, readHeadFiles, readProjectMoves } from './project-moves.mts';
+import {
+  readBaseFiles,
+  readHeadFiles,
+  readProjectMoves,
+  resolveBaseProjectPath,
+} from './project-moves.mts';
 
 const roots: string[] = [];
 
@@ -32,6 +37,27 @@ function revisions(root: string): [string, string] {
 function BODY(name: string): string {
   return `package shop;\n\npublic class ${name} {\n  int total() {\n    return 1;\n  }\n}\n`;
 }
+
+describe('the folder a project had on the base', () => {
+  it.each(['Cargo.toml', 'pyproject.toml', 'go.mod', 'pom.xml', 'build.gradle.kts'])(
+    'follows the %s that moved with it',
+    (marker) => {
+      const root = repository({ [`crates/a/${marker}`]: 'name = "a"\nversion = "0.1.0"\n' });
+      fixtureGit(root, ['mv', 'crates', 'libs']);
+      commit(root, 'move');
+      const [mergeBaseSha, headSha] = revisions(root);
+
+      expect(
+        resolveBaseProjectPath({
+          repositoryRoot: root,
+          mergeBaseSha,
+          headSha,
+          projectRelativePath: 'libs/a',
+        }),
+      ).toBe('crates/a');
+    },
+  );
+});
 
 describe('the base files and the packages that moved', () => {
   it('lists the base files of the project and finds the package that moved as a whole', () => {

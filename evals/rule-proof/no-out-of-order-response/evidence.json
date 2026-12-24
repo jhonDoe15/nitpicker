@@ -1,0 +1,815 @@
+{
+  "id": "no-out-of-order-response",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 31,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 23,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "ticket-airport-suggestions",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f38788993472",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/components/SearchForm.jsx",
+          "line": 45,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFromSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFromSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "19bc520767b3",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "src/components/SearchForm.jsx",
+          "line": 17,
+          "message": "Declare named functions with the `function` keyword (`function name() {}`). Arrow functions are only for inline callbacks. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f54ecaf3e4e8",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 18,
+          "message": "Use the application logger instead of console.log(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c62c6f0466a3",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "src/components/SearchForm.jsx",
+          "line": 20,
+          "message": "No magic number: 2. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "30cf0447a047",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 21,
+          "message": "Use the application logger instead of console.log(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9567a80c01e8",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "src/components/SearchForm.jsx",
+          "line": 22,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5bde52e10ea3",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 26,
+          "message": "Use the application logger instead of console.log(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c29896e8cfd7",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/components/SearchForm.jsx",
+          "line": 29,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a1b0fabad0d6",
+          "rule": "nitpicker/naming-convention",
+          "file": "src/components/SearchForm.jsx",
+          "line": 31,
+          "message": "Object Literal Property name `Content-Type` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8ecfd530678c",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "src/components/SearchForm.jsx",
+          "line": 34,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "810d22607773",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 35,
+          "message": "Use the application logger instead of console.log(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f8841539961f",
+          "rule": "eslint-lint/nitpicker/simpler-boolean-logic",
+          "file": "src/components/SearchForm.jsx",
+          "line": 37,
+          "message": "Write this boolean logic in its simpler exact form: `!(response.ok && data.success)`. If this is intended, add {\"rule\":\"nitpicker/simpler-boolean-logic\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c75f011d7133",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 38,
+          "message": "Use the application logger instead of console.error(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "467bf5cb4551",
+          "rule": "eslint-lint/curly",
+          "file": "src/components/SearchForm.jsx",
+          "line": 39,
+          "message": "Expected { after 'if' condition. Wrap the body in braces: `if (done) { return; }`. If this is intended, add {\"rule\":\"curly\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8fe159139001",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "src/components/SearchForm.jsx",
+          "line": 39,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f96f804270bb",
+          "rule": "eslint-lint/curly",
+          "file": "src/components/SearchForm.jsx",
+          "line": 40,
+          "message": "Expected { after 'if' condition. Wrap the body in braces: `if (done) { return; }`. If this is intended, add {\"rule\":\"curly\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3d9d153291a8",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 44,
+          "message": "Use the application logger instead of console.log(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a8ac987c239a",
+          "rule": "nitpicker/no-unstripped-remote-text",
+          "file": "src/components/SearchForm.jsx",
+          "line": 44,
+          "message": "Text from a socket message or network response can hold ANSI or control sequences that rewrite earlier terminal lines or hide output. Strip them first with `util.stripVTControlCharacters(text)` or print `JSON.stringify(text)`.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d3499315361a",
+          "rule": "eslint-lint/curly",
+          "file": "src/components/SearchForm.jsx",
+          "line": 45,
+          "message": "Expected { after 'if' condition. Wrap the body in braces: `if (done) { return; }`. If this is intended, add {\"rule\":\"curly\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a9515979ff13",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "src/components/SearchForm.jsx",
+          "line": 45,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4b11c2a60c19",
+          "rule": "eslint-lint/curly",
+          "file": "src/components/SearchForm.jsx",
+          "line": 46,
+          "message": "Expected { after 'if' condition. Wrap the body in braces: `if (done) { return; }`. If this is intended, add {\"rule\":\"curly\",\"paths\":[\"src/components/SearchForm.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5a3630886c9e",
+          "rule": "nitpicker/no-silent-catch",
+          "file": "src/components/SearchForm.jsx",
+          "line": 47,
+          "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c3c8b25421a4",
+          "rule": "nitpicker/no-production-console",
+          "file": "src/components/SearchForm.jsx",
+          "line": 48,
+          "message": "Use the application logger instead of console.error(). Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bd7e3f289ad3",
+          "rule": "nitpicker/structured-catch-logging",
+          "file": "src/components/SearchForm.jsx",
+          "line": 48,
+          "message": "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sdn-mma-project",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "f3ba1aaa987f",
+          "rule": "react-no-out-of-order-response",
+          "file": "FE/components/map/LocationPicker.tsx",
+          "line": 70,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a414b826b87f",
+          "rule": "react-no-out-of-order-response",
+          "file": "FE/components/map/LocationPicker.web.tsx",
+          "line": 36,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ipost-demo",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "44f993187a65",
+          "rule": "react-no-out-of-order-response",
+          "file": "app/AddLocation.tsx",
+          "line": 48,
+          "message": "Each change starts another `getPlacesSuggestions`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cs320-project",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6685b2b6a1a8",
+          "rule": "react-no-out-of-order-response",
+          "file": "frontend/components/my-profile-banner.tsx",
+          "line": 88,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tourix",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e18533b06d74",
+          "rule": "react-no-out-of-order-response",
+          "file": "app/create-trip/search-place.tsx",
+          "line": 54,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hackyeah2025",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "018cda56c2d9",
+          "rule": "react-no-out-of-order-response",
+          "file": "my-app/app/(map)/destination.tsx",
+          "line": 31,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f87f980da59",
+          "rule": "react-no-out-of-order-response",
+          "file": "my-app/app/(map)/start.tsx",
+          "line": 43,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "safepath",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "aba0291dd390",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/screens/RouteSelectionScreen.tsx",
+          "line": 128,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "studoapp",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7d063028fcdb",
+          "rule": "react-no-out-of-order-response",
+          "file": "components/AddTaskModal.tsx",
+          "line": 139,
+          "message": "Each change starts another `searchLocation`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "livingconnect",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4589291c744b",
+          "rule": "react-no-out-of-order-response",
+          "file": "Frontend/app/pages/Map/GoogleMapView.tsx",
+          "line": 164,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "portfolio",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "20ceb566e981",
+          "rule": "react-no-out-of-order-response",
+          "file": "expolocation-app/app/(screens)/index.tsx",
+          "line": 60,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        },
+        {
+          "key": "525efff6b086",
+          "rule": "react-no-out-of-order-response",
+          "file": "expolocation-app/app/+not-found.tsx",
+          "line": 98,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "eventhub",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e5d53074052f",
+          "rule": "react-no-out-of-order-response",
+          "file": "my-app/app/screens/MapScreen.tsx",
+          "line": 46,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fast-van-v2",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5178d6e94291",
+          "rule": "react-no-out-of-order-response",
+          "file": "mobile/app/(app)/(passenger)/suggest-point.tsx",
+          "line": 68,
+          "message": "Each change starts another `searchPlaces`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "i-bank",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "66f47e7e2fd2",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/screens/App/Search/Branch/index.tsx",
+          "line": 61,
+          "message": "Each change starts another `fetchLocationSuggestions`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "weather-app",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "746c0d5cc2a7",
+          "rule": "react-no-out-of-order-response",
+          "file": "App.tsx",
+          "line": 82,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "turf",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "eafb9749fcf4",
+          "rule": "react-no-out-of-order-response",
+          "file": "frontend/screens/SearchComponent.tsx",
+          "line": 136,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sharespace-epics",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e7d20b79d926",
+          "rule": "react-no-out-of-order-response",
+          "file": "components/Map.tsx",
+          "line": 39,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "meteorology-app",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c5bf3c780aa8",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/app/page.tsx",
+          "line": 206,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "stock-screening",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d8381bf4a890",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/App.tsx",
+          "line": 103,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "financial-report-generator",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7f87063ffe80",
+          "rule": "react-no-out-of-order-response",
+          "file": "frontend/app/page.tsx",
+          "line": 244,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mechanicnow",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "22c80b8639e6",
+          "rule": "react-no-out-of-order-response",
+          "file": "views/Booking.tsx",
+          "line": 59,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "best-tonight",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9bced27e5955",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/app/page.tsx",
+          "line": 134,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "resume-keyword-checker",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "703240eeb925",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/App.tsx",
+          "line": 98,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSkills` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSkills`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pokemonproyect",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "24dd96c424ce",
+          "rule": "react-no-out-of-order-response",
+          "file": "app/admin/page.tsx",
+          "line": 90,
+          "message": "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "weather-app-v2",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "10be6d5f53ee",
+          "rule": "react-no-out-of-order-response",
+          "file": "app/page.tsx",
+          "line": 80,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shalomhub",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "34edfbed2469",
+          "rule": "react-no-out-of-order-response",
+          "file": "shalomhub/src/app/home/components/searchbar.tsx",
+          "line": 31,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setResults` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setResults`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nexus-education",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "52b2fa32755b",
+          "rule": "react-no-out-of-order-response",
+          "file": "src/app/search/page.tsx",
+          "line": 25,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setResults` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setResults`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "team-team-sih-23",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "11ba316cf1aa",
+          "rule": "react-no-out-of-order-response",
+          "file": "dashboard-ts/src/components/Stepper/SearchMap.tsx",
+          "line": 55,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setResults` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setResults`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "library",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "977ab1053402",
+          "rule": "react-no-out-of-order-response",
+          "file": "frontend/app/search/page.tsx",
+          "line": 74,
+          "message": "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setSuggestions` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setSuggestions`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

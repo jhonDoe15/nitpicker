@@ -19,8 +19,8 @@ export function cappedLines(lines: readonly string[], seeFile: string): readonly
       ];
 }
 
-function body({ lines, indent = '  ' }: Section, shown: readonly string[]): string {
-  return lines.length === 0 ? '' : shown.map((line) => `${indent}${line}\n`).join('');
+function body({ indent = '  ' }: Section, shown: readonly string[]): string {
+  return shown.map((line) => `${indent}${line}\n`).join('');
 }
 
 export function sectionText(section: Section, seeFile: string): string {

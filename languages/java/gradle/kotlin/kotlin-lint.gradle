@@ -6,6 +6,19 @@ def relative = { File file -> analysisRoot.toPath().relativize(file.toPath()).to
 def silencing = ~/^-(?:nowarn|Werror|Xsuppress-warning|Xwarning-level|Xreport-all-warnings|Xrender-internal-diagnostic-names)\b.*/
 def quoted = { String argument -> '"' + argument.replace('\\', '\\\\').replace('"', '\\"') + '"' }
 
+def compilerJar = ~/kotlin-compiler-(?:embeddable-)?\d.*\.jar/
+
+def lintCompiler = {
+    try {
+        def own = configurations.findByName('kotlinCompilerClasspath')?.files
+        if (own?.any { it.name ==~ compilerJar }) {
+            return own
+        }
+    } catch (Exception ignored) {
+    }
+    configurations.nitpickerKotlinCompiler
+}
+
 def projectCompilerArguments = { String compileTask ->
     def arguments = []
     def compile = tasks.findByName(compileTask)
@@ -45,7 +58,7 @@ def projectCompilerArguments = { String compileTask ->
 def registerLint = { Map lint ->
     tasks.register(lint.task, JavaExec) {
         group = 'nitpicker'
-        classpath = configurations.nitpickerKotlinCompiler
+        classpath = files(lintCompiler)
         mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
         ignoreExitValue = true
         workingDir = analysisRoot

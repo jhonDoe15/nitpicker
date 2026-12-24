@@ -37,24 +37,28 @@ function propertyKey(property: TSESTree.Property): string | undefined {
     : stringValue(property.key);
 }
 
+function isHeadersName(name: string | undefined): boolean {
+  return HEADER_VALUE_NAME.test(String(name));
+}
+
 function isHeadersTarget(node: TSESTree.ObjectExpression): boolean {
   const { parent } = node;
   if (parent.type === AST_NODE_TYPES.Property) {
     return !parent.computed && nameOf(parent.key) === 'headers' && parent.value === node;
   }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-    return HEADER_VALUE_NAME.test(nameOf(parent.id) ?? '') && parent.init === node;
+    return isHeadersName(nameOf(parent.id)) && parent.init === node;
   }
   return (
     parent.type === AST_NODE_TYPES.AssignmentExpression &&
     parent.right === node &&
-    HEADER_VALUE_NAME.test(lastNameOf(parent.left) ?? '')
+    isHeadersName(lastNameOf(parent.left))
   );
 }
 
 function isCallerHeaders(context: RuleContext, spread: TSESTree.SpreadElement): boolean {
   const value = unwrapOf(spread.argument, NULLISH_WRAPPERS);
-  if (!HEADER_VALUE_NAME.test(lastNameOf(value) ?? '')) {
+  if (!isHeadersName(lastNameOf(value))) {
     return false;
   }
   const resolved = resolveConstant(context, value);
@@ -71,7 +75,7 @@ function isLowercaseSource(spread: TSESTree.SpreadElement): boolean {
     value.type === AST_NODE_TYPES.MemberExpression &&
     !value.computed &&
     nameOf(value.property) === 'headers' &&
-    INCOMING_MESSAGE_NAME.test(nameOf(unwrapOf(value.object, NULLISH_WRAPPERS)) ?? '')
+    INCOMING_MESSAGE_NAME.test(String(nameOf(unwrapOf(value.object, NULLISH_WRAPPERS))))
   );
 }
 
@@ -111,8 +115,8 @@ export const rule: TSESLint.RuleModule<'mixedCase'> = {
         const named = node.properties.find(
           (property): property is TSESTree.Property =>
             property.type === AST_NODE_TYPES.Property &&
-            HEADER_NAMES.has(propertyKey(property)?.toLowerCase() ?? '') &&
-            spreads.some((spread) => isMixable(context, spread, propertyKey(property) ?? '')),
+            HEADER_NAMES.has(String(propertyKey(property)).toLowerCase()) &&
+            spreads.some((spread) => isMixable(context, spread, String(propertyKey(property)))),
         );
         if (named !== undefined) {
           context.report({ node: named, messageId: 'mixedCase' });

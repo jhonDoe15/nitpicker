@@ -31,13 +31,18 @@ function isTerminalSink(call: TSESTree.CallExpression): boolean {
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
   }
-  const method = memberName(callee) ?? '';
-  const owner = plainName(callee.object) ?? '';
+  const method = String(memberName(callee));
+  const owner = String(plainName(callee.object));
   if (method === 'write') {
     return owner === 'stdout' || owner === 'stderr';
   }
-  const bare = callee.object.type === AST_NODE_TYPES.Identifier;
-  return CONSOLE_METHODS.has(method) && (owner === 'console' || (bare && LOGGER_NAME.test(owner)));
+  return CONSOLE_METHODS.has(method) && isLogger(callee.object, owner);
+}
+
+function isLogger(object: TSESTree.Node, owner: string): boolean {
+  return (
+    owner === 'console' || (object.type === AST_NODE_TYPES.Identifier && LOGGER_NAME.test(owner))
+  );
 }
 
 type Carried = { readonly node: TSESTree.Node; readonly stringy: boolean };
@@ -55,7 +60,7 @@ function carriedChildren(plain: TSESTree.Node): readonly TSESTree.Node[] | undef
     return plain.arguments;
   }
   return callee.type === AST_NODE_TYPES.MemberExpression &&
-    TEXT_METHODS.has(memberName(callee) ?? '')
+    TEXT_METHODS.has(String(memberName(callee)))
     ? [callee.object]
     : undefined;
 }
@@ -68,8 +73,9 @@ function carriedValues(node: TSESTree.Node): Carried[] {
     const children = carriedChildren(plain);
     if (children === undefined) {
       leaves.push({ node: plain, stringy: item.stringy });
+      continue;
     }
-    for (const child of children ?? []) {
+    for (const child of children) {
       pending.push({ node: child, stringy: true });
     }
   }

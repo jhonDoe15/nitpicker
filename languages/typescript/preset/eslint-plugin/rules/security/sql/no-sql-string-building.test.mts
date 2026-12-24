@@ -165,3 +165,76 @@ tester.run('no-sql-string-building', noSqlStringBuilding, {
     },
   ],
 });
+
+const statement = 'SELECT * FROM users WHERE';
+const marked = (body: string) => `export const find = (ids) => { ${body} };`;
+const inList = (list: string) => `pool.query(\`${statement} id IN (\${${list}})\`)`;
+const filtered = (list: string) => `pool.query(\`${statement} \${${list}.join(" AND ")}\`)`;
+
+tester.run('no-sql-string-building on lists built in code', noSqlStringBuilding, {
+  valid: [
+    marked(
+      `return ${inList('Array.from({ length: ids.length }, (_, i) => `$${i + 1}`).join(", ")')};`,
+    ),
+    marked(`return ${inList('ids.map(() => { return "?"; }).join()')};`),
+    marked(`return ${inList('["?", ...["?"]].join()')};`),
+    marked(`let marks = ["?"]; marks = ids.map(() => "?"); return ${inList('marks.join()')};`),
+    marked(
+      `const marks = ["?"]; marks[0] = "?"; use(marks.length); return ${inList('marks.join()')};`,
+    ),
+    marked(`return ${inList('new Array(ids.length).fill("?").join()')};`),
+    marked(`return ${inList('Array.from(["?"]).join()')};`),
+    marked(`return ${inList('["?"].filter(Boolean).join()')};`),
+    'export const page = (offset) => pool.query(`SELECT * FROM users OFFSET ${-offset}`);',
+    'export const page = (page, size) => pool.query(`SELECT * FROM users OFFSET ${page * size}`);',
+    'export const save = (sql, table) => { sql += table; return pool.query(sql); };',
+    'export const find = (id) => getOrm().literal("name = " + id);',
+    'export const find = (id) => users.where("id = " + id);',
+    'export const find = (id) => this.db.where("id = " + id);',
+  ],
+  invalid: [
+    marked(`return ${inList('ids.map(toText).join()')};`),
+    marked(`return ${inList('ids.map((id) => { if (!id) return; return id; }).join()')};`),
+    marked(`return ${inList('["?", , ids].join()')};`),
+    marked(`let marks = ["?"]; marks = ids; return ${inList('marks.join()')};`),
+    marked(`let marks = ["?"]; marks++; return ${inList('marks.join()')};`),
+    marked(`var marks = ["?"]; var marks = ids; return ${inList('marks.join()')};`),
+    marked(`const conditions = []; addFilters(conditions); return ${filtered('conditions')};`),
+    marked(`const conditions = []; conditions.join = () => ids; return ${filtered('conditions')};`),
+    marked(`const marks = ["?"]; marks.fill(ids); return ${inList('marks.join()')};`),
+    marked(`return ${inList('new Array(3).fill().join()')};`),
+    marked(`return ${inList('new Array(3).fill(ids).join()')};`),
+    marked(`return ${inList('MARKS.join()')};`),
+    marked(`return ${inList('["?"].concat(ids).join()')};`),
+    marked(`return ${inList('getMarks().join()')};`),
+    marked(
+      `const known = new Set(); if (!known.has(ids)) throw new Error(); return ${inList('ids')};`,
+    ),
+    'export const all = () => pool.query(`SELECT * FROM ${TABLE_NAME}`);',
+    'export const find = () => pool.query(`SELECT * FROM users WHERE id = ${factory()()}`);',
+    'export const find = (id) => pool.query(`SELECT * FROM users WHERE id = ${id.toBase64()}`);',
+    'export const page = async () => pool.query(`SELECT * FROM users LIMIT ${await getLimit()}`);',
+    'export const find = (id) => getRunner()(`SELECT * FROM users WHERE id = ${id}`);',
+  ].map((code) => ({ code, errors: template })),
+});
+
+tester.run('no-sql-string-building on builders and appended text', noSqlStringBuilding, {
+  valid: [],
+  invalid: [
+    'export const find = (clause, id) => { clause += id; return knex.whereRaw(clause); };',
+    'export const find = (id) => { let clause; clause += id; return knex.whereRaw(clause); };',
+    'export const find = (id) => userRepo.createQueryBuilder("u").leftJoin("u.team", "t").where("u.id = " + id);',
+    'export const find = (id) => getDb().raw("SELECT * FROM users WHERE id = " + id);',
+    'export const find = (id) => pool.query(["SELECT * FROM users WHERE id =", , id].join(" "));',
+  ].map((code, index) => ({
+    code,
+    errors: index === 4 ? built('a string method') : concatenation,
+  })),
+});
+
+tester.run('no-sql-string-building on a clause with two values', noSqlStringBuilding, {
+  valid: [],
+  invalid: [
+    { code: 'export const find = (a, b) => qb.where(`a = ${a} AND b = ${b}`);', errors: template },
+  ],
+});

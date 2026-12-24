@@ -19,6 +19,7 @@ import {
   skippedPaths,
   type CpdFinding,
 } from './cpd/cpd-report.mts';
+import { liesUnderRoot } from '../builds/paths/module-path.mts';
 
 type Side = {
   readonly file: string;
@@ -245,7 +246,7 @@ export function readCpdFindings(
   }
   const clones = cloneList(read.xml, projectRoot);
   function inTests(file: string): boolean {
-    return testRoots.some((root) => file.startsWith(`${root}/`));
+    return testRoots.some((root) => liesUnderRoot(root, file));
   }
   const shaped = clones
     .map((clone) => ({ ...clone, fragment: clone.shape }))

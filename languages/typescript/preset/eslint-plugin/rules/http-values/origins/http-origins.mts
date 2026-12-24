@@ -65,14 +65,17 @@ function headerGetter(context: Context, call: TSESTree.CallExpression): string |
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return undefined;
   }
-  const method = nameOf(callee);
-  const owner = unwrap(callee.object);
-  const getsFromBag = method === 'get' && isBag(context, owner);
-  const named = method === 'header' || method === 'getHeader';
-  const getsFromRequest =
-    (named && requestLike(context, owner)) ||
-    (method === 'get' && isGetterOwner(context, owner, nameOf(owner)));
-  return getsFromBag || getsFromRequest ? stringValue(call.arguments[0])?.toLowerCase() : undefined;
+  const reads = readsHeader(context, nameOf(callee), unwrap(callee.object));
+  return reads ? stringValue(call.arguments[0])?.toLowerCase() : undefined;
+}
+
+function readsHeader(context: Context, method: string | undefined, owner: TSESTree.Node): boolean {
+  if (method === 'header' || method === 'getHeader') {
+    return requestLike(context, owner);
+  }
+  return (
+    method === 'get' && (isBag(context, owner) || isGetterOwner(context, owner, nameOf(owner)))
+  );
 }
 
 function headerMember(context: Context, member: TSESTree.MemberExpression): string | undefined {
@@ -104,45 +107,47 @@ function usesLastDot(node: MaybeNode): boolean {
   );
 }
 
-function extensionOf(node: MaybeNode): boolean {
-  const call = unwrap(node);
-  if (call?.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const method = nameOf(call.callee);
-  if (method === 'extname') {
-    return true;
-  }
+function extensionOf(call: TSESTree.CallExpression): boolean {
+  const method = String(nameOf(call.callee));
+  return method === 'extname' || splitsOffExtension(call, method) || slicesAfterDot(call, method);
+}
+
+function splitsOffExtension(call: TSESTree.CallExpression, method: string): boolean {
   const callee = unwrap(call.callee);
-  const afterLastDot = ['slice', 'substring', 'substr'].includes(method ?? '');
   return (
-    (EXTENSION_SPLIT.has(method ?? '') &&
-      callee.type === AST_NODE_TYPES.MemberExpression &&
-      isSplitOnDot(callee.object)) ||
-    (afterLastDot && usesLastDot(call.arguments[0]))
+    EXTENSION_SPLIT.has(method) &&
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    isSplitOnDot(callee.object)
   );
+}
+
+function slicesAfterDot(call: TSESTree.CallExpression, method: string): boolean {
+  return ['slice', 'substring', 'substr'].includes(method) && usesLastDot(call.arguments[0]);
 }
 
 function resolvedInit(context: Context, identifier: TSESTree.Identifier): MaybeNode {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  const writes = variable?.references.filter((reference) => reference.isWrite()) ?? [];
-  const sameFunction =
-    variable !== undefined &&
-    variable.scope.variableScope === context.sourceCode.getScope(identifier).variableScope;
+  const local =
+    variable?.scope.variableScope === context.sourceCode.getScope(identifier).variableScope;
+  return local ? onlyInit(variable) : undefined;
+}
+
+function onlyInit(variable: TSESLint.Scope.Variable): MaybeNode {
+  const definition = variable.defs.length === 1 ? variable.defs[0] : undefined;
+  const writes = variable.references.filter((reference) => reference.isWrite());
   return definition?.type === DefinitionType.Variable &&
     definition.node.id.type === AST_NODE_TYPES.Identifier &&
-    writes.length === 1 &&
-    sameFunction
+    writes.length === 1
     ? (definition.node.init ?? undefined)
     : undefined;
 }
 
-export function initOf(context: Context, node: MaybeNode): MaybeNode {
-  const target = unwrap(node);
-  return target?.type === AST_NODE_TYPES.Identifier
-    ? unwrap(resolvedInit(context, target))
-    : undefined;
+export function initOf(context: Context, identifier: TSESTree.Identifier): MaybeNode {
+  return unwrap(resolvedInit(context, identifier));
+}
+
+function headerStep(header: string | undefined): Step {
+  return header === undefined ? undefined : { found: { kind: 'header', header } };
 }
 
 function callStep(context: Context, call: TSESTree.CallExpression): Step {
@@ -159,24 +164,34 @@ function callStep(context: Context, call: TSESTree.CallExpression): Step {
   if (extensionOf(call)) {
     return { found: { kind: 'extension' } };
   }
-  const header = headerGetter(context, call);
-  return header === undefined ? undefined : { found: { kind: 'header', header } };
+  return headerStep(headerGetter(context, call));
+}
+
+function identifierStep(context: Context, identifier: TSESTree.Identifier): Step {
+  const init = resolvedInit(context, identifier);
+  return init === undefined ? undefined : { next: init };
+}
+
+function fallbackStep(expression: TSESTree.LogicalExpression): Step {
+  return ['??', '||'].includes(expression.operator) ? { next: expression.left } : undefined;
+}
+
+function accessStep(context: Context, target: MaybeNode): Step {
+  if (target?.type === AST_NODE_TYPES.MemberExpression) {
+    return headerStep(headerMember(context, target));
+  }
+  return target?.type === AST_NODE_TYPES.CallExpression ? callStep(context, target) : undefined;
 }
 
 function originStep(context: Context, node: MaybeNode): Step {
   const target = unwrap(node);
   if (target?.type === AST_NODE_TYPES.LogicalExpression) {
-    return ['??', '||'].includes(target.operator) ? { next: target.left } : undefined;
+    return fallbackStep(target);
   }
   if (target?.type === AST_NODE_TYPES.Identifier) {
-    const init = resolvedInit(context, target);
-    return init === undefined ? undefined : { next: init };
+    return identifierStep(context, target);
   }
-  if (target?.type === AST_NODE_TYPES.MemberExpression) {
-    const header = headerMember(context, target);
-    return header === undefined ? undefined : { found: { kind: 'header', header } };
-  }
-  return target?.type === AST_NODE_TYPES.CallExpression ? callStep(context, target) : undefined;
+  return accessStep(context, target);
 }
 
 export function originOf(context: Context, node: MaybeNode): Origin | undefined {

@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
+import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { PRESETS, presetTitle } from '../../../shared/reference/entry.mts';
 import {
   entryFacts,
@@ -115,7 +115,7 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
   const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRootUrl() };
   const index = reference.index;
   const texts = new Map(commandArguments.map((name) => [name, explained(reference, name)]));
-  const unknown = commandArguments.filter((name) => (texts.get(name) ?? []).length === 0);
+  const unknown = commandArguments.filter((name) => texts.get(name)?.length === 0);
   stdout.write([...texts.values()].flat().join('\n'));
   for (const name of unknown) {
     const closest = closestIds(index, name);
@@ -245,15 +245,13 @@ function rulesPreset(
   const configRoot = configRootFrom(realpathSync(currentProjectRoot ?? process.cwd()));
   const config: NitpickerConfig = configRoot === undefined ? {} : readConfigFile(configRoot);
   const preset = options.preset ?? config.preset ?? DEFAULT_PRESET;
-  if (!PRESETS.includes(preset)) {
-    throw configError(`unknown preset "${preset}". Presets: ${PRESETS.join(', ')}`);
-  }
   return { preset, config };
 }
 
 function ruleLine(entry: RuleEntry, preset: string, fixable: boolean): string {
   const line = summaryLine(entry, docsRootUrl());
-  return fixable ? `${line} [${FIXABLE_STATUSES.get(fixStatusIn(entry, preset)) ?? ''}]` : line;
+  const status = fixable ? FIXABLE_STATUSES.get(fixStatusIn(entry, preset)) : undefined;
+  return status === undefined ? line : `${line} [${status}]`;
 }
 
 function rulesText(

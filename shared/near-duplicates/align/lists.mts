@@ -25,7 +25,7 @@ export function coarseKey(node: TreeNode): string {
 }
 
 export function cellAt(table: Int32Array, index: number): number {
-  return table[index] ?? 0;
+  return Number(table[index]);
 }
 
 export function suffixTable<Item>(

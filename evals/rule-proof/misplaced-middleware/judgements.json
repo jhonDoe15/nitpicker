@@ -1,0 +1,86 @@
+{
+  "fb20212c9c8d": {
+    "verdict": "true",
+    "reason": "The orders, admin and products routers are mounted before the JSON parser and their handlers read the body; the fix moved them after it."
+  },
+  "5a9a52114093": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "94f9e4d0423f": {
+    "verdict": "true",
+    "reason": "The mounted story router reads req.body and the JSON parser is registered after it; the fix moved the parser first."
+  },
+  "c3b583bf7d3a": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "11a7ce2338e2": {
+    "verdict": "true",
+    "reason": "The register function adds routes that read req.body before the JSON parser; the fix moved the parser first."
+  },
+  "f1f7c527045f": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "228641d41a89": {
+    "verdict": "true",
+    "reason": "The error handler is registered before all the routes, so their errors never reach it; the fix moved it to the end."
+  },
+  "b063ad30ccf1": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "28edff3c6883": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "ce414d2bdb8c": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "07907c946a08": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "0eb298d1b54a": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "212f292ecba9": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "88d7adc1fe5f": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "a9e55df885bb": {
+    "verdict": "true",
+    "reason": "The error handler is registered before the routes are registered; the fix moved it after them."
+  },
+  "272628e1a5ca": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "41ceb1b80823": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "8afc6fe8e5e5": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "9d0c7c37e674": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "ae36cbabcd7a": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  },
+  "dcd13e212f50": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about when the registration runs compared with the other registrations."
+  }
+}

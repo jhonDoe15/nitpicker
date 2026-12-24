@@ -1526,6 +1526,13 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   as often as it finds a real miss, so a project below it is not followed. A flag below the threshold is never followed, an iteration with a function reference
   instead of an inline callback is not judged, a loop that assigns the flag is skipped, and undo, trash, restore and sync code takes the exception. Without a type
   program (no `tsconfig`) the rule is silent, so JavaScript projects without type information are not covered.
+- `nitpicker/no-misplaced-middleware`: Express middleware that never takes effect. A JSON or form parser registered
+  on an app after a route that reads `req.body` and parses nothing itself, a catch-all error handler (it answers 500
+  and picks out no kind of error) registered before the routes with none after them, and an `(error, req, res)`
+  function passed to `use`. Silent when the order is not known: registrations in a condition, loop or callback, an
+  app used in a way that is not followed, a parser made away from its registration or applied to some paths, a body
+  read by hand, or middleware from a package that is not known. An error handler is also left alone right after
+  middleware that can fail.
 - Route handlers without the project's auth requirement (`nitpicker/no-route-without-auth`, syntactic): the followed
   convention `typescript.routeAuth` records how routes declare auth, measured from non-test source at the merge base.
   A NestJS handler is a method with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Options` or `@Head` (from
@@ -1841,11 +1848,14 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
   accepts `/srv-other`. The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
-  awaited); a function imported from another file is not followed. A parameter as the first segment is the base and is fine
+  awaited); a function imported from another file is not followed. `const real =
+  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
-await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
+await readdir(dir))`, `opendir` and `Dirent.name`), also when a function of the same file returns the listing of
+  its parameter (`listNames(dir).map((name) => path.join(dir, name))`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
   in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
   value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
@@ -2885,7 +2895,10 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `delimited-lookup-key` (Python) and `go-rules/delimited-lookup-key` (Go).
   A lookup is not reported when the collection is built in the file, is not handed to another
   function and no value stored in it is joined here (literal ids or strings read from outside).
-  NUL is a safe delimiter.
+  NUL is a safe delimiter. A path that grows by one step is not reported either: `` `${owner.key}.${field}` `` kept as
+  `key` again, in a collection whose keys the file splits on the same delimiter, in place
+  or in a function that is given the same collection
+  (`[...paths].map(([key]) => key.split('.'))`). A key of two values that is split back into them is still reported.
 - `nitpicker/no-host-port-colon-split`: `host.split(':')` (with or without a limit) or
   `host.slice(0, host.indexOf(':'))` on a value named `host`, `hostname`, `authority`, `origin` or `*Host` (also
   as a property), or on a read of the `host`, `x-forwarded-host` or `:authority` header (`req.get('host')`,

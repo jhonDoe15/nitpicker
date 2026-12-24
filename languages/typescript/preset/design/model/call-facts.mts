@@ -2,6 +2,7 @@ import path from 'node:path';
 import { callRows } from '../../../../../shared/engine/model/call-facts.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { DesignFacts } from '../design-types.mts';
@@ -46,7 +47,9 @@ function reportable(list: readonly unknown[], { judged, published }: RowFilter):
 
 export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts {
   const { projectRoot, layout, frameworks, environment } = request;
-  const files = projectFilePaths(projectRoot).filter((file) => SOURCE.test(file));
+  const files = projectFilePaths(projectRoot, { skipDirectory: isPackageReportFolder }).filter(
+    (file) => SOURCE.test(file),
+  );
   const called = [...(layout.entryPoints ?? []), ...(frameworks?.defaultExports ?? [])].map(
     (glob) => globMatcher(glob),
   );
@@ -65,5 +68,7 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     ...facts,
     unused: reportable(rows.unused, filter),
     needless: reportable(rows.needless, filter),
+    steps: reportable(rows.steps, filter),
+    unread: reportable(rows.unread, filter),
   };
 }

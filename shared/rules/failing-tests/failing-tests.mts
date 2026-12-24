@@ -1,3 +1,4 @@
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { inspect } from 'node:util';
 import { fieldOf, textOf } from '../../values/readers.mts';
 
@@ -72,7 +73,10 @@ export function valuesInMessage(text: unknown): { expected?: string; received?: 
   for (const pattern of VALUE_PAIRS) {
     const match = pattern.exec(textOf(text ?? ''));
     if (match?.groups !== undefined) {
-      return { expected: match.groups['expected'] ?? '', received: match.groups['received'] ?? '' };
+      return {
+        expected: present(match.groups['expected']),
+        received: present(match.groups['received']),
+      };
     }
   }
   return {};

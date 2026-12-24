@@ -41,6 +41,7 @@ import {
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
+import { underRoot } from '../../builds/paths/module-path.mts';
 
 type KotlinContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
@@ -119,14 +120,17 @@ function declaredKotlinFiles(projectRoot: string, sourceRoots: readonly string[]
     return readdirSync(directory, { recursive: true, encoding: 'utf8' })
       .filter((entry) => entry.endsWith('.kt'))
       .map((entry) => {
-        const relative = `${sourceRoot}/${entry.replaceAll('\\', '/')}`;
-        return { path: relative, packageName: declaredPackage(path.join(directory, entry)) };
+        const relative = underRoot(sourceRoot, entry.replaceAll('\\', '/'));
+        return {
+          path: relative,
+          packageName: declaredPackage(readFileSync(path.join(directory, entry), 'utf8')),
+        };
       });
   });
 }
 
-function declaredPackage(file: string): string {
-  return PACKAGE_DECLARATION.exec(readFileSync(file, 'utf8'))?.[1]?.replaceAll('`', '') ?? '';
+export function declaredPackage(text: string): string {
+  return PACKAGE_DECLARATION.exec(text)?.[1]?.replaceAll('`', '') ?? '';
 }
 
 const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;

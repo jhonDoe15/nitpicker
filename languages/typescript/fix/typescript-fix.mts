@@ -50,6 +50,7 @@ type Targets = {
   readonly isPrettierFile: (name: string) => boolean;
 };
 
+const PRETTIER_RULE = 'prettier-format/prettier/prettier';
 const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
   untypedHeadPolicyEnvironment;
 const withHeadPolicyFile: (
@@ -108,6 +109,7 @@ function fixSteps(
 ): FixStep[] {
   const eslintFiles = decodable.filter(({ path: name }) => targets.isEslintFile(name));
   const formatted = decodable.filter(({ path: name }) => targets.isPrettierFile(name));
+  const { selectedRules } = settings;
   return [
     codeFixStep(settings, eslintFiles),
     knipFixStep(
@@ -117,7 +119,7 @@ function fixSteps(
     eslintFixStep(settings, eslintFiles),
     prettierFixStep(
       settings,
-      settings.selectedRules.length === 0
+      selectedRules.length === 0 || selectedRules.includes(PRETTIER_RULE)
         ? formatted
         : changedFiles(settings.projectRoot, formatted, before),
       mergeBaseSha,

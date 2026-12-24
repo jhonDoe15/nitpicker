@@ -39,7 +39,7 @@ function isSelectorCall(call: TSESTree.CallExpression): boolean {
 function leafParts(plain: TSESTree.Node): Part[] | undefined {
   if (plain.type === AST_NODE_TYPES.TemplateLiteral) {
     return plain.quasis.flatMap((quasi, index) => [
-      { text: quasi.value.cooked ?? '' },
+      { text: String(quasi.value.cooked) },
       ...(plain.expressions[index] === undefined ? [] : [{ node: plain.expressions[index] }]),
     ]);
   }

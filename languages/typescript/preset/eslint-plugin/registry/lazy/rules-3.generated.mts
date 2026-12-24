@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
   'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
   'no-sync-node-api-in-async': () => import('../../rules/async/no-sync-node-api-in-async.mts'),
   'no-task-outliving-resource': () =>
@@ -146,6 +147,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/effects/react-no-leaked-effect-resource.mts'),
   'react-no-literal-id-in-list-component': () =>
     import('../../rules/react/ids/react-no-literal-id-in-list-component.mts'),
+  'react-no-out-of-order-response': () =>
+    import('../../rules/react/responses/react-no-out-of-order-response.mts'),
   'react-no-random-key': () => import('../../rules/react/render/react-no-random-key.mts'),
   'react-no-render-side-effect': () =>
     import('../../rules/react/purity/react-no-render-side-effect.mts'),
@@ -155,8 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/purity/react-no-uncached-use-promise.mts'),
   'react-no-unstable-hook-dependency': () =>
     import('../../rules/react/hook-values/react-no-unstable-hook-dependency.mts'),
-  'react-no-unstable-memo-props': () =>
-    import('../../rules/react/memo-props/react-no-unstable-memo-props.mts'),
-  'react-no-unstable-selector-result': () =>
-    import('../../rules/react/stores/react-no-unstable-selector-result.mts'),
 };

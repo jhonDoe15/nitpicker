@@ -50,7 +50,7 @@ function report({ context }: Scope, node: TSESTree.Node, { algorithm, hmac }: Re
 
 function reportFinding(scope: Scope, node: TSESTree.Node, finding: Finding): void {
   const kept = finding.leaves.filter((leaf) => !reportedAtProperty(scope, leaf));
-  const names = [...(finding.names ?? []), ...kept.flatMap((leaf) => stringValue(leaf) ?? [])];
+  const names = [...(finding.names ?? []), ...kept.map((leaf) => String(stringValue(leaf)))];
   for (const algorithm of new Set(names)) {
     report(scope, node, { algorithm, hmac: finding.hmac });
   }
@@ -77,8 +77,9 @@ function checkNamedImports(scope: Scope, node: TSESTree.ImportDeclaration): void
   }
   for (const specifier of node.specifiers) {
     const imported = importedName(specifier);
-    const [variable] = scope.context.sourceCode.getDeclaredVariables(specifier);
-    const uses = variable?.references ?? [];
+    const uses = scope.context.sourceCode
+      .getDeclaredVariables(specifier)
+      .flatMap((variable) => variable.references);
     const hmac =
       uses.length > 0 &&
       uses.every(
@@ -131,7 +132,7 @@ function checkProperty(scope: Scope, node: TSESTree.Property | TSESTree.Property
   if (isHashProperty(node) && node.value !== null && !isCheckedArgument(scope, node)) {
     const hmac = isHmacOptions(node.parent);
     for (const algorithm of new Set(
-      weakLeaves(scope.context, node.value).flatMap((leaf) => stringValue(leaf) ?? []),
+      weakLeaves(scope.context, node.value).map((leaf) => String(stringValue(leaf))),
     )) {
       report(scope, node, { algorithm, hmac });
     }

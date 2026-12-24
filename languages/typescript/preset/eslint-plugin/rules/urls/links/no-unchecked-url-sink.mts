@@ -27,7 +27,7 @@ function startsSafely(node: TSESTree.Node): boolean {
   for (const current of pending) {
     const value = unwrapOf(current, TYPE_WRAPPERS);
     if (value.type === AST_NODE_TYPES.TemplateLiteral) {
-      return SAFE_START.test(value.quasis[0]?.value.cooked ?? '');
+      return SAFE_START.test(String(value.quasis[0]?.value.cooked));
     }
     if (value.type !== AST_NODE_TYPES.BinaryExpression) {
       return value.type === AST_NODE_TYPES.Literal && SAFE_START.test(String(value.value));
@@ -56,20 +56,24 @@ function rootName(node: TSESTree.Node): string | undefined {
   return rootOf(node)?.name;
 }
 
+function listCallOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression &&
+    LIST_METHODS.has(String(nameOf(node.callee.property)))
+    ? node.callee.object
+    : undefined;
+}
+
 function isLiteralListItem(context: Context, node: TSESTree.Node): boolean {
   const root = rootOf(node);
   const [definition] = (root && findVariable(context, root, root.name)?.defs) ?? [];
-  const call =
-    definition?.type === TSESLint.Scope.DefinitionType.Parameter
-      ? definition.node.parent
-      : undefined;
   const list =
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    LIST_METHODS.has(nameOf(call.callee.property) ?? '')
-      ? resolveConstant(context, call.callee.object)
+    definition?.type === TSESLint.Scope.DefinitionType.Parameter
+      ? listCallOf(definition.node.parent)
       : undefined;
-  return list?.type === AST_NODE_TYPES.ArrayExpression;
+  return (
+    list !== undefined && resolveConstant(context, list).type === AST_NODE_TYPES.ArrayExpression
+  );
 }
 
 function memberIsRuntime(context: Context, value: TSESTree.MemberExpression): boolean {
@@ -77,7 +81,7 @@ function memberIsRuntime(context: Context, value: TSESTree.MemberExpression): bo
   return (
     root !== undefined &&
     !WRAPPER_PROPS.has(root) &&
-    URL_NAME.test(lastNameOf(value) ?? '') &&
+    URL_NAME.test(String(lastNameOf(value))) &&
     !isLiteralListItem(context, value)
   );
 }

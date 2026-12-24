@@ -157,7 +157,8 @@ export function programOf(unit: Pick<NearUnit, 'file'>, tree: TreeNode): Program
   const guardCount = rest.findIndex((statement) => guardOf(statement) === undefined);
   const guards = rest
     .slice(0, guardCount === -1 ? rest.length : guardCount)
-    .flatMap((statement) => guardOf(statement) ?? []);
+    .map((statement) => guardOf(statement))
+    .filter((guard) => guard !== undefined);
   const remainder = guardCount === -1 ? [] : rest.slice(guardCount);
   const [single] = remainder;
   const choices =

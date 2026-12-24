@@ -38,7 +38,7 @@ function staticText(node: TSESTree.Node | undefined): string | undefined {
     return node.value;
   }
   if (node?.type === AST_NODE_TYPES.TemplateLiteral) {
-    return node.quasis.map((quasi) => quasi.value.cooked ?? '').join('X');
+    return node.quasis.map((quasi) => quasi.value.cooked).join('X');
   }
   return undefined;
 }
@@ -62,16 +62,20 @@ function containsBinPath(node: TSESTree.Node | undefined): boolean {
   return false;
 }
 
+function isExecPath(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.object.type === AST_NODE_TYPES.Identifier &&
+    node.object.name === 'process' &&
+    node.property.type === AST_NODE_TYPES.Identifier &&
+    node.property.name === 'execPath'
+  );
+}
+
 function commandName(context: SourceContext, node: TSESTree.Node | undefined): string | undefined {
   const resolved = resolveConstant(context, node);
-  if (
-    resolved?.type === AST_NODE_TYPES.MemberExpression &&
-    !resolved.computed &&
-    resolved.object.type === AST_NODE_TYPES.Identifier &&
-    resolved.object.name === 'process' &&
-    resolved.property.type === AST_NODE_TYPES.Identifier &&
-    resolved.property.name === 'execPath'
-  ) {
+  if (resolved !== undefined && isExecPath(resolved)) {
     return 'node';
   }
   if (containsBinPath(resolved)) {

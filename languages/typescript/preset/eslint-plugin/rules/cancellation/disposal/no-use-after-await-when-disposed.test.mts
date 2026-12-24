@@ -11,6 +11,7 @@ tester.run('no-use-after-await-when-disposed', rule, {
   valid: [
     inClass('async start() { await this.resolve(); await setTimeout(10); }'),
     inClass('async start() { await this.resolve(); this._register(new Watcher()); }'),
+    inClass('async start() { await this.resolve(); this.handlers[this.index](); }'),
 
     inClass(
       'async start() { const env = await this.resolve(); if (this._isDisposed) { return; } this.process = spawn(env); this._onDidStart.fire(); }',
@@ -110,5 +111,24 @@ tester.run('no-use-after-await-when-disposed', rule, {
       ),
       errors: AFTER_AWAIT,
     },
+  ],
+});
+
+const FIRE = 'async start() { await this.resolve(); this._onDidStart.fire(); }';
+const PRIVATE_FLAG = 'dispose() { this.#isDisposed = true; }';
+
+tester.run('no-use-after-await-when-disposed class shapes', rule, {
+  valid: [
+    inClass(FIRE, 'dispose() { this.value = true; }'),
+    inClass(FIRE, "'dispose'() { this._isDisposed = true; }"),
+    inClass(FIRE, '[Symbol.dispose]() { this._isDisposed = true; }'),
+    inClass(FIRE, 'dispose: () => void;'),
+    inClass(
+      'start = async () => (await this.resolve(), this._isDisposed || this._onDidStart.fire());',
+    ),
+  ],
+  invalid: [
+    { code: inClass(FIRE, PRIVATE_FLAG), errors: AFTER_AWAIT },
+    { code: inClass(`static { register(); } ${FIRE}`), errors: AFTER_AWAIT },
   ],
 });

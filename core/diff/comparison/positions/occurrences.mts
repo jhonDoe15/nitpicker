@@ -4,6 +4,7 @@ import { lineMapOf } from '../../git/unchanged-lines.mts';
 import type { LineMap } from '../../git/line-types.mts';
 import type { BaseMoves } from '../moved-names/declared/move-types.mts';
 import type { TouchedCode, TouchedEntry, TrackedFinding } from '../model/finding-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const NUMBERED = /#\d+$/u;
 const COUNTED = /([|:]occurrence:)\d+/u;
@@ -36,7 +37,7 @@ function lineOf(finding: TrackedFinding): number | undefined {
 }
 
 function positionOf(finding: TrackedFinding): number {
-  return lineOf(finding) ?? 0;
+  return present(lineOf(finding));
 }
 
 function anchoredPairs(
@@ -67,10 +68,7 @@ function inLineOrder(
   return heads
     .toSorted((left, right) => positionOf(left) - positionOf(right))
     .slice(0, ordered.length)
-    .flatMap((head, index) => {
-      const base = ordered[index]?.base;
-      return base === undefined ? [] : [{ head, base }];
-    });
+    .map((head, index) => ({ head, base: present(ordered[index]).base }));
 }
 
 function nearestCandidates(
@@ -198,7 +196,7 @@ export function pairedKeys({
     (group) => group.head.length > 0 && group.base.length > 0 && isPositioned(group),
   );
   const files = new Map(
-    [...new Set(paired.flatMap((group) => group.head[0]?.path ?? []))].map(
+    [...new Set(paired.map((group) => present(group.head[0]).path))].map(
       (path): [string, FileLines] => {
         const changed = touchedCode?.changedLines.get(path);
         return [path, { changed, lines: lineMapOf(changed) }];
@@ -208,8 +206,8 @@ export function pairedKeys({
   const occupied = occupiedBaseLines(baseFindings, moves);
   return new Map(
     paired.flatMap((group) => {
-      const file = files.get(group.head[0]?.path ?? '');
-      return file === undefined ? [] : pairByPosition(group, { file, moves, occupied });
+      const file = present(files.get(present(group.head[0]).path));
+      return pairByPosition(group, { file, moves, occupied });
     }),
   );
 }

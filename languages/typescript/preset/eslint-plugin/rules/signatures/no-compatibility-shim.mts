@@ -6,26 +6,33 @@ type MessageIds = 'deprecatedTag' | 'aliasExport';
 type Context = Readonly<TSESLint.RuleContext<MessageIds, JsdocOptions>>;
 type Found = { readonly alias: string; readonly target: string | undefined };
 
+type NamedDeclaration =
+  | TSESTree.FunctionDeclaration
+  | TSESTree.ClassDeclaration
+  | TSESTree.TSTypeAliasDeclaration
+  | TSESTree.TSEnumDeclaration;
+
 const DEPRECATED_TAG = /^[\s*]*@deprecated\b/mu;
-function declaredNames(declaration: TSESTree.Node | undefined): string[] {
-  if (
-    declaration?.type === AST_NODE_TYPES.FunctionDeclaration ||
-    declaration?.type === AST_NODE_TYPES.ClassDeclaration
-  ) {
-    return declaration.id === null ? [] : [declaration.id.name];
-  }
-  if (
-    declaration?.type === AST_NODE_TYPES.TSTypeAliasDeclaration ||
-    declaration?.type === AST_NODE_TYPES.TSEnumDeclaration
-  ) {
-    return [declaration.id.name];
-  }
+const NAMED_DECLARATIONS = new Set<string>([
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.ClassDeclaration,
+  AST_NODE_TYPES.TSTypeAliasDeclaration,
+  AST_NODE_TYPES.TSEnumDeclaration,
+]);
+function isNamedDeclaration(node: TSESTree.Node): node is NamedDeclaration {
+  return NAMED_DECLARATIONS.has(node.type);
+}
+
+function declaredNames(declaration: TSESTree.Node | undefined): (string | undefined)[] {
   if (declaration?.type === AST_NODE_TYPES.VariableDeclaration) {
     return declaration.declarations.flatMap(({ id }) =>
       id.type === AST_NODE_TYPES.Identifier ? [id.name] : [],
     );
   }
-  return [];
+  return [declaration]
+    .filter((node) => node !== undefined)
+    .filter(isNamedDeclaration)
+    .map((node) => node.id?.name);
 }
 
 function exportedName(specifier: TSESTree.ExportSpecifier): string {
@@ -64,24 +71,31 @@ function exportedNamesOf(program: TSESTree.Program): Set<string | undefined> {
   );
 }
 
-function aliasOf(declaration: TSESTree.Node | undefined): Found | undefined {
-  if (declaration?.type === AST_NODE_TYPES.TSTypeAliasDeclaration) {
-    const { typeAnnotation } = declaration;
-    return typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&
-      typeAnnotation.typeName.type === AST_NODE_TYPES.Identifier &&
-      typeAnnotation.typeArguments === undefined &&
-      declaration.typeParameters === undefined
-      ? { alias: declaration.id.name, target: typeAnnotation.typeName.name }
-      : undefined;
-  }
-  if (declaration?.type !== AST_NODE_TYPES.VariableDeclaration) {
-    return undefined;
-  }
+function typeAliasOf(declaration: TSESTree.TSTypeAliasDeclaration): Found | undefined {
+  const { typeAnnotation } = declaration;
+  return typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&
+    typeAnnotation.typeName.type === AST_NODE_TYPES.Identifier &&
+    typeAnnotation.typeArguments === undefined &&
+    declaration.typeParameters === undefined
+    ? { alias: declaration.id.name, target: typeAnnotation.typeName.name }
+    : undefined;
+}
+
+function variableAliasOf(declaration: TSESTree.VariableDeclaration): Found | undefined {
   const [only] = declaration.declarations;
   return declaration.declarations.length === 1 &&
     only.id.type === AST_NODE_TYPES.Identifier &&
     only.init?.type === AST_NODE_TYPES.Identifier
     ? { alias: only.id.name, target: only.init.name }
+    : undefined;
+}
+
+function aliasOf(declaration: TSESTree.Node | undefined): Found | undefined {
+  if (declaration?.type === AST_NODE_TYPES.TSTypeAliasDeclaration) {
+    return typeAliasOf(declaration);
+  }
+  return declaration?.type === AST_NODE_TYPES.VariableDeclaration
+    ? variableAliasOf(declaration)
     : undefined;
 }
 

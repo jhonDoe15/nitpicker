@@ -3,7 +3,7 @@ import path from 'node:path';
 import { escapeRegExp } from '../../paths/glob.mts';
 import { readJson, trackedText } from './known-files.mts';
 import { holdsSources } from './output-sources.mts';
-import { fieldOf, stringsIn } from '../../values/readers.mts';
+import { fieldOf, stringsIn, textOf } from '../../values/readers.mts';
 
 type OutputContext = {
   readonly projectRoot: string;
@@ -76,7 +76,7 @@ function isReferenced(
   const reference = new RegExp(`(?:^|[\\s"'=:(./])${escapeRegExp(name)}/([\\w./-]+)`, 'gu');
   return siblings.some((manifest) =>
     [...trackedText(projectRoot, manifest).matchAll(reference)].some((match) =>
-      tracked.has(path.posix.normalize(`${folder}/${match[1] ?? ''}`)),
+      tracked.has(path.posix.normalize(`${folder}/${textOf(match[1])}`)),
     ),
   );
 }
@@ -144,7 +144,7 @@ function actionEntries(
   return ACTION_FILES.map((name) => path.posix.join(parent, name))
     .filter((file) => tracked.has(file))
     .flatMap((file) =>
-      [...trackedText(projectRoot, file).matchAll(ACTION_ENTRY)].map((match) => match[1] ?? ''),
+      [...trackedText(projectRoot, file).matchAll(ACTION_ENTRY)].map((match) => textOf(match[1])),
     );
 }
 

@@ -5,7 +5,7 @@ import type { FlowNode } from '../typed/decided-types.mts';
 const DECLARING = new Set(['parameter', 'declare', 'foreach']);
 
 function valueOf({ value }: FlowNode): string[] {
-  return value === undefined ? [] : [value];
+  return [value].filter((found) => found !== undefined);
 }
 
 function changeableNames(tree: FlowNode): Set<string> {

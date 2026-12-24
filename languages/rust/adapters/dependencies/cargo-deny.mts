@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execute, failure } from '../execution/cargo-process.mts';
+import { workspaceArguments } from '../execution/cargo-scope.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { CargoWorkspace, RustContext } from '../rust-types.mts';
 
@@ -49,8 +50,6 @@ function denyCommand(context: RustContext, workspace: CargoWorkspace): string[] 
   if (own === undefined) {
     writeFileSync(config, DEFAULT_DENY_CONFIG);
   }
-  const wholeWorkspace =
-    path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
   return [
     'cargo',
     'deny',
@@ -58,7 +57,7 @@ function denyCommand(context: RustContext, workspace: CargoWorkspace): string[] 
     'json',
     '--color',
     'never',
-    ...(wholeWorkspace ? ['--workspace'] : []),
+    ...workspaceArguments(context, workspace),
     '--config',
     config,
     'check',

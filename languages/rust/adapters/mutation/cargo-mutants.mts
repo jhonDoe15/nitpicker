@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { execute, failure } from '../execution/cargo-process.mts';
+import { packageArguments } from '../execution/cargo-scope.mts';
 import {
   fieldOf,
   listOf,
@@ -94,8 +95,6 @@ export function parseOutcomes(text: string): MutationRun {
 }
 
 function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: string | undefined) {
-  const wholeWorkspace =
-    path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
   const diffFile = path.join(context.targetDirectory, DIFF_FILE);
   if (diff !== undefined) {
     writeFileSync(diffFile, diff);
@@ -107,7 +106,7 @@ function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: s
     context.targetDirectory,
     '--no-shuffle',
     '--cap-lints=true',
-    ...(wholeWorkspace ? ['--workspace'] : []),
+    ...packageArguments(context, workspace, { option: '--package', all: '--workspace' }),
     ...(diff === undefined ? [] : ['--in-diff', diffFile]),
   ];
 }

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { namedErrorProject } from '../../test-support/projects/typed-ts-project.mts';
 import { rule } from './no-parameter-mutation.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { root, tester, typed } = namedErrorProject(
   'nitpicker-parameter-mutation-',
@@ -257,4 +258,9 @@ tester.run('no-parameter-mutation property writes', rule, {
       'list.push',
     ),
   ],
+});
+
+typescriptRuleTester().run('no-parameter-mutation without type information', rule, {
+  valid: ['export function add(items: string[]) { items.push("x"); }'],
+  invalid: [],
 });

@@ -3,7 +3,7 @@ import { resolveConstant } from '../analysis/constant-resolution.mts';
 import { ASSERTION_FORMS, isFunction, unwrapOf } from '../typed/syntax-views.mts';
 import { ancestorsOf, nameOf } from '../typed/node-views.mts';
 import { descendants, guardsTarget } from './key-guards.mts';
-import { loopOf, type KeyLoop } from './loop-keys.mts';
+import { loopOf, type KeyLoop, type LoopCandidate } from './loop-keys.mts';
 import { inLookup } from './in-lookups.mts';
 
 const MERGE_NAME = /merge|extend|defaults|assign/i;
@@ -57,29 +57,32 @@ function enclosingName(node: TSESTree.Node): string | undefined {
   return holder?.type === AST_NODE_TYPES.VariableDeclarator ? nameOf(holder.id) : undefined;
 }
 
+function writtenOwner(node: TSESTree.Node, key: string): TSESTree.Expression | undefined {
+  return node.type === AST_NODE_TYPES.AssignmentExpression && isKeyed(node.left, key)
+    ? node.left.object
+    : undefined;
+}
+
 function pollutingWrite(
   context: Context,
   { key, body, source }: KeyLoop,
 ): TSESTree.Node | undefined {
-  const sourceText = source === undefined ? undefined : context.sourceCode.getText(source);
+  const sourceText = context.sourceCode.getText(source);
   const nodes = [...descendants(body)];
-  const merges = nodes.filter(
-    (node): node is Member => isKeyed(node, key) && isRead(node) && isMergeCall(node, body),
+  const merged = new Set(
+    nodes
+      .filter(
+        (node): node is Member => isKeyed(node, key) && isRead(node) && isMergeCall(node, body),
+      )
+      .map((read) => context.sourceCode.getText(read.object)),
   );
   for (const node of nodes) {
-    const target =
-      node.type === AST_NODE_TYPES.AssignmentExpression && isKeyed(node.left, key)
-        ? node.left
-        : undefined;
-    const owner = target?.object;
+    const owner = writtenOwner(node, key);
     if (owner === undefined || isNullPrototype(context, owner)) {
       continue;
     }
     const text = context.sourceCode.getText(owner);
-    if (
-      text !== sourceText &&
-      merges.some((read) => context.sourceCode.getText(read.object) === text)
-    ) {
+    if (text !== sourceText && merged.has(text)) {
       return guardsTarget({ node: body, target: text, key, sourceCode: context.sourceCode })
         ? undefined
         : node;
@@ -108,7 +111,7 @@ export const rule: Rule = {
     },
   },
   create(context) {
-    function check(node: TSESTree.Node): void {
+    function check(node: LoopCandidate): void {
       const loop = loopOf(node);
       const write = loop === undefined ? undefined : pollutingWrite(context, loop);
       if (write !== undefined) {

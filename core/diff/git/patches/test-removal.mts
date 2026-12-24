@@ -5,6 +5,7 @@ import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
 import { removedTestTargetsOf } from './test-removal/targets.mts';
 import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const NUL = String.fromCodePoint(0);
 const NUMSTAT_ENTRY = new RegExp(
@@ -41,7 +42,7 @@ export function parseNumstat(output: string): NumstatEntry[] {
   return [...output.matchAll(NUMSTAT_ENTRY)].map(([, added, removed, baseFile, file]) => ({
     added: Number(added),
     removed: Number(removed),
-    file: file ?? '',
+    file: present(file),
     ...(baseFile === undefined ? {} : { baseFile }),
   }));
 }

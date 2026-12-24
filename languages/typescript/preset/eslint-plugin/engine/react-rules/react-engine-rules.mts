@@ -48,6 +48,7 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['react-no-random-key', {}],
   ['react-no-render-side-effect', {}],
+  ['react-no-out-of-order-response', {}],
   ['react-no-stale-state-update', {}],
   [
     'react-no-uncached-use-promise',

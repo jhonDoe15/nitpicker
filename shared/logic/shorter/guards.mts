@@ -3,6 +3,7 @@ import { foldTerm, isBooleanValued, key } from '../terms.mts';
 import { leavesOf } from './skeleton.mts';
 import type { Guard, Leaf, Skeleton } from '../typed/skeleton-types.mts';
 import type { Term } from '../typed/term-types.mts';
+import { required } from '../typed/term-parts.mts';
 
 type Fact = { readonly keys: ReadonlySet<string>; readonly bases: Term[] };
 export type GuardOptions = {
@@ -33,11 +34,11 @@ function isConstant(node: Term): boolean {
 }
 
 function callBases(call: Term): Term[] {
-  const [callee, ...args] = call.children;
+  const args = call.children.slice(1);
   if (isStaticCall(call)) {
     return [];
   }
-  return callee === undefined ? args : [...callee.children.slice(0, 1), ...args];
+  return [...call.children.slice(0, 1).flatMap(({ children }) => children.slice(0, 1)), ...args];
 }
 
 function basesOf(root: Term): Term[] {
@@ -108,6 +109,8 @@ export function guardedLeaves(
   return {
     leaves,
     pinned: kept,
-    throwers: new Set(leaves.filter((_leaf, index) => (facts[index]?.bases.length ?? 0) > 0)),
+    throwers: new Set(
+      leaves.filter((_leaf, index) => required(facts[index], 'leaf facts').bases.length > 0),
+    ),
   };
 }

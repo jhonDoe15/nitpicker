@@ -188,6 +188,21 @@ export function isModuleValue(
   return includes(bindings.modules, loadedModule(target));
 }
 
+function bindsName(value: TSESTree.Node, name: string): boolean {
+  return (
+    nameOf(value) === name ||
+    (value.type === AST_NODE_TYPES.AssignmentPattern && nameOf(value.left) === name)
+  );
+}
+
+function declaratorOf(
+  context: Context,
+  node: TSESTree.Identifier,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = findVariable(context, node, node.name)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable ? definition.node : undefined;
+}
+
 function destructuredName(
   context: Context,
   node: TSESTree.Node,
@@ -196,11 +211,11 @@ function destructuredName(
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
-  const definition = findVariable(context, node, node.name)?.defs[0];
-  if (definition?.type !== TSESLint.Scope.DefinitionType.Variable) {
+  const declarator = declaratorOf(context, node);
+  if (declarator === undefined) {
     return undefined;
   }
-  const { id: pattern, init } = definition.node;
+  const { id: pattern, init } = declarator;
   if (
     pattern.type !== AST_NODE_TYPES.ObjectPattern ||
     !isModuleValue(context, init ?? undefined, bindings)
@@ -208,11 +223,7 @@ function destructuredName(
     return undefined;
   }
   const property = pattern.properties.find(
-    (entry) =>
-      entry.type === AST_NODE_TYPES.Property &&
-      (nameOf(entry.value) === node.name ||
-        (entry.value.type === AST_NODE_TYPES.AssignmentPattern &&
-          nameOf(entry.value.left) === node.name)),
+    (entry) => entry.type === AST_NODE_TYPES.Property && bindsName(entry.value, node.name),
   );
   return property === undefined ? undefined : staticKey(property);
 }

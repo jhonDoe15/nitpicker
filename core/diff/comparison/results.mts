@@ -22,7 +22,7 @@ import {
   scopeSummary as scopedSummary,
 } from '../../scope/scope-findings.mts';
 import type { Finding, ReportEntry } from '../../../shared/values/findings.mts';
-import { type LabelsOf, findingLabeler, labelCounts } from '../../labels/finding-labels.mts';
+import { findingLabeler, labelCounts } from '../../labels/finding-labels.mts';
 import { labeledFindings, labeledOutcomes, labelRun } from '../../labels/label-filter.mts';
 import type { LabelFilter } from '../../labels/taxonomy.mts';
 import { fieldOf, objectOf } from '../../../shared/values/readers.mts';
@@ -45,7 +45,6 @@ export type ReportContext = {
   readonly quick?: unknown;
   readonly staged?: unknown;
   readonly labels?: LabelFilter | undefined;
-  readonly labelsOf?: LabelsOf | undefined;
   readonly policyAnalyzers?: readonly unknown[] | undefined;
   readonly skippedAnalyzers?: readonly string[] | undefined;
 };
@@ -80,6 +79,8 @@ type BuildContext = Omit<ReportContext, 'additionalToolErrors'> & {
   readonly hidden?: number;
 };
 
+const labelsOf = findingLabeler({ areaOf });
+
 const withFixes: (
   findings: Finding[],
   root: string | undefined,
@@ -106,7 +107,6 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   );
   const toolErrors = [...additionalToolErrors, ...baseRun.toolErrors, ...headRun.toolErrors];
   const compared = compareAnalyzers({ ...context, baseRun, headRun, toolErrors });
-  const labelsOf = context.labelsOf ?? findingLabeler({ areaOf });
   const labeled = labeledOutcomes(
     scopedOutcomes(compared.outcomes, context.scope),
     context.labels,
@@ -124,7 +124,6 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
     toolErrors,
     metadata: mergeMetadata(baseRun.metadata, headRun.metadata),
     hidden: labeled.hidden,
-    labelsOf,
   });
   return {
     ...report,
@@ -186,12 +185,11 @@ function declaredExclusions(analyzers: readonly unknown[]): string[] {
   return [...new Set(analyzers.flatMap((analyzer) => exclusionsOf(analyzer)))].sort();
 }
 
-function labelCountsOf(findings: readonly Finding[], labelsOf: LabelsOf | undefined): object {
+function labelCountsOf(findings: readonly Finding[]): object {
   if (findings.length === 0) {
     return {};
   }
-  const labelsFor = labelsOf ?? findingLabeler({ areaOf });
-  return { labelCounts: labelCounts(findings.map((finding) => ({ labels: labelsFor(finding) }))) };
+  return { labelCounts: labelCounts(findings.map((finding) => ({ labels: labelsOf(finding) }))) };
 }
 
 function runAndScopeSummary(context: BuildContext, outcomes: readonly ScopedOutcome[]): object {
@@ -226,10 +224,7 @@ function buildReport(context: BuildContext): DiffReport {
       newEnforceableFindings: newFindings.filter(
         (finding) => finding.classification === 'enforceable',
       ).length,
-      ...labelCountsOf(
-        newFindings.filter((finding) => finding.classification === 'enforceable'),
-        context.labelsOf,
-      ),
+      ...labelCountsOf(newFindings.filter((finding) => finding.classification === 'enforceable')),
     },
     newFindings: sorted(newFindings),
     resolvedFindings: sorted(collect(outcomes, 'resolvedFindings')),

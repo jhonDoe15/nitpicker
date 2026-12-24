@@ -10,6 +10,7 @@ import {
   CONTAINER_NAME_WORDS,
   GENERIC_NAME_WORDS,
 } from '../../../../../../shared/naming/smell-words.mts';
+import { withoutTypeArguments } from '../../../review-rules/java-sources.mts';
 import { braceDepths, closingIndex, parenDepths } from '../kotlin-source.mts';
 import { smallest } from '../../../../../../shared/lists/lists.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -183,14 +184,15 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
 }
 
 function supertypeNames(header: string): string[] {
-  const colon = header.indexOf(':');
+  const plain = withoutTypeArguments(header);
+  const colon = plain.indexOf(':');
   if (colon === -1) {
     return [];
   }
-  return header
+  return plain
     .slice(colon + 1)
     .split(',')
-    .map((part) => /([A-Z]\w*)\s*(?:<[^>]*>)?\s*(?:\(|$|\s|by\b)/.exec(part.trim())?.[1])
+    .map((part) => /([A-Z]\w*)\s*(?:\(|$|\s|by\b)/.exec(part.trim())?.[1])
     .filter((name): name is string => name !== undefined);
 }
 

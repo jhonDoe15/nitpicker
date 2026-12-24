@@ -56,7 +56,7 @@ function mutatedInside(
     return (
       handed ||
       (callee.type === AST_NODE_TYPES.MemberExpression &&
-        MUTATORS.has(memberName(callee) ?? '') &&
+        MUTATORS.has(String(memberName(callee))) &&
         sourceCode.getText(callee.object) === text)
     );
   });

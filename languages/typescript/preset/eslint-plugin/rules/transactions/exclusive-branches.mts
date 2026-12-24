@@ -8,11 +8,6 @@ export function endsInExit(branch: TSESTree.Node | undefined): boolean {
   return last !== undefined && EXITS.has(last.type);
 }
 
-function commonAncestor(left: TSESTree.Node, right: TSESTree.Node): TSESTree.Node | undefined {
-  const outer = new Set(ancestorsOf(left));
-  return ancestorsOf(right).find((ancestor) => outer.has(ancestor));
-}
-
 function branchesOf(node: TSESTree.Node): (TSESTree.Node | undefined)[] {
   if (
     node.type === AST_NODE_TYPES.IfStatement ||
@@ -20,10 +15,7 @@ function branchesOf(node: TSESTree.Node): (TSESTree.Node | undefined)[] {
   ) {
     return [node.consequent, node.alternate ?? undefined];
   }
-  if (node.type === AST_NODE_TYPES.SwitchStatement) {
-    return node.cases;
-  }
-  return node.type === AST_NODE_TYPES.TryStatement ? [node.block, node.handler ?? undefined] : [];
+  return node.type === AST_NODE_TYPES.SwitchStatement ? node.cases : [];
 }
 
 function exitsBefore(earlier: TSESTree.Node, later: Ranged): boolean {
@@ -38,15 +30,15 @@ function exitsBefore(earlier: TSESTree.Node, later: Ranged): boolean {
 }
 
 export function inExclusiveBranches(left: TSESTree.Node, right: TSESTree.Node): boolean {
-  const [earlier, later] = left.range[0] <= right.range[0] ? [left, right] : [right, left];
-  if (exitsBefore(earlier, later)) {
+  if (exitsBefore(left, right)) {
     return true;
   }
-  const ancestor = commonAncestor(left, right);
-  if (ancestor === undefined) {
-    return false;
-  }
-  const branches = branchesOf(ancestor).filter((branch) => branch !== undefined);
+  const outer = new Set(ancestorsOf(left));
+  const branches = ancestorsOf(right)
+    .filter((ancestor) => outer.has(ancestor))
+    .slice(0, 1)
+    .flatMap(branchesOf)
+    .filter((branch) => branch !== undefined);
   const leftBranch = branches.find((branch) => contains(branch, left));
   const rightBranch = branches.find((branch) => contains(branch, right));
   return leftBranch !== undefined && rightBranch !== undefined && leftBranch !== rightBranch;

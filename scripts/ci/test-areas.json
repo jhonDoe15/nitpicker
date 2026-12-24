@@ -684,7 +684,7 @@
       "file": "shared/unused-api/unused-api-policy.mts",
       "kind": "not-a-call",
       "calls": [
-        "import (a published package or library counts its own tests as callers, so it is not judged)"
+        "import (a published package or library counts its own tests as callers, so it is not judged; an export a Gradle script calls by name is used)"
       ],
       "reason": "Prose in a rule description string, not a call."
     },
@@ -742,6 +742,45 @@
     },
     {
       "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/architecture/entry/command-entries.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(script)"],
+      "loads": [
+        "languages/typescript/preset/architecture/public-contract-usage.mts",
+        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts"
+      ],
+      "reason": "Runs the two architecture commands it names in constants."
+    },
+    {
+      "file": "languages/typescript/preset/architecture/entry/report-scripts.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(script)"],
+      "loads": [
+        "languages/typescript/preset/test-runtime/report.mts",
+        "languages/typescript/preset/entry-points/report.mts"
+      ],
+      "reason": "Runs the two report commands it names in constants."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/test-assertions/units/constants/module-loads.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/test-pins/policy/vitest-config-inputs.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(CONFIG)"],
+      "loads": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
+      "reason": "Loads the preset quality Vitest config by a URL held in a constant."
+    },
+    {
+      "file": "languages/typescript/preset/test-runtime/test-runtime-policy.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],
       "reason": "Code under test held in a string literal; the test runs no import."

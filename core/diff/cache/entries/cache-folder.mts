@@ -4,7 +4,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { chainOf } from '../../../../shared/traversal.mts';
+import { chainEnd } from '../../../../shared/traversal.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
 export const NO_CACHE_WARNING =
@@ -17,11 +17,10 @@ export type CacheFolderProblem = {
 };
 
 function nearestExisting(directory: string): string {
-  const searched = chainOf(directory, (current) => {
+  return chainEnd(directory, (current) => {
     const parent = path.dirname(current);
     return existsSync(current) || parent === current ? undefined : parent;
   });
-  return searched.at(-1) ?? directory;
 }
 
 function problem(directory: string, reason: string, blocked: boolean): CacheFolderProblem {

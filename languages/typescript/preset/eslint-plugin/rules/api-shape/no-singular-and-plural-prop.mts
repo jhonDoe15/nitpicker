@@ -23,19 +23,20 @@ type ExportedFunction = ReturnType<typeof exportedFunctions>[number];
 const INPUT_TYPE_NAME =
   /(?:Props|Options|Opts|Params|Parameters|Args|Arguments|Input|Request|Config|Settings)$/u;
 
+function declaredPropsOf(fn: FunctionNode): TSESTree.TypeNode | undefined {
+  const declared = declaratorOf(fn)?.id.typeAnnotation?.typeAnnotation;
+  return declared !== undefined && 'typeArguments' in declared
+    ? declared.typeArguments?.params[0]
+    : undefined;
+}
+
 function propsTypeOf(fn: FunctionNode): TSESTree.TypeNode | undefined {
   const [parameter] = fn.params;
   const annotation =
     parameter !== undefined && 'typeAnnotation' in parameter
       ? parameter.typeAnnotation?.typeAnnotation
       : undefined;
-  if (annotation !== undefined) {
-    return annotation;
-  }
-  const declared = declaratorOf(fn)?.id.typeAnnotation?.typeAnnotation;
-  return declared !== undefined && 'typeArguments' in declared
-    ? declared.typeArguments?.params[0]
-    : undefined;
+  return annotation ?? declaredPropsOf(fn);
 }
 
 function optionalParameters(fn: ExportedFunction, sourceCode: SourceCode): InputSet {

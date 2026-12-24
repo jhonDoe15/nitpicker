@@ -1,10 +1,11 @@
 import { blankComments } from './scan.mts';
 import type { Annotation } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const ENUM = /\benum\s+(?:class\s+)?(\w+)/gu;
 
 export function enumNames(source: string): string[] {
-  return [...blankComments(source).matchAll(ENUM)].map((match) => match[1] ?? '');
+  return [...blankComments(source).matchAll(ENUM)].map((match) => textOf(match[1]));
 }
 
 export function isEnumField(

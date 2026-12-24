@@ -11,9 +11,10 @@ import {
 const STEP = {
   step: 'stated-values',
   tool: 'structure',
-  label: 'the check for restated formats, lists and schemas, second libraries and defaults',
+  label:
+    'the check for restated formats, lists and schemas, second libraries, hook logic and defaults',
   unchecked:
-    'Regexes, lists and schema types written twice, second libraries and conflicting defaults',
+    'Regexes, lists and schema types written twice, second libraries, repeated hook logic and conflicting defaults',
 };
 
 const COPY_STEP = {
@@ -25,11 +26,11 @@ const COPY_STEP = {
 
 const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
 
-const CONDITION_STEP = {
-  step: 'java-conditions',
+const REPEAT_STEP = {
+  step: 'java-repeats',
   tool: 'structure',
-  label: 'the check for business conditions written in several files',
-  unchecked: 'One condition on a Java type written again in another file',
+  label: 'the check for conditions and conversions written again',
+  unchecked: 'One condition on a Java type, or one conversion between two types, written again',
 };
 
 export type StatedValuesRequest = ProjectCheckRequest;
@@ -46,12 +47,12 @@ function copyRuns(files: readonly string[]): ProjectCheckRun[] {
   });
 }
 
-function conditionRuns(files: readonly string[]): ProjectCheckRun[] {
+function repeatRuns(files: readonly string[]): ProjectCheckRun[] {
   const written = files.filter((file) => file.endsWith('.java'));
   if (written.length === 0) {
     return [];
   }
-  return [{ step: CONDITION_STEP, command: ['java-conditions', '--lombok'], files: written }];
+  return [{ step: REPEAT_STEP, command: ['java-repeats', '--lombok'], files: written }];
 }
 
 function subjectOf(row: unknown): string {
@@ -63,7 +64,7 @@ export function statedValueFindings(
   hooks: EngineHooks = {},
 ): Finding[] {
   const stated = { step: STEP, command: ['stated-values'], files: request.files };
-  const runs = [stated, ...copyRuns(request.files), ...conditionRuns(request.files)];
+  const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
   const ids = Object.values(STATED_RULE_IDS);
   return engineRuleFindings(request, { ids, subjectOf, runs }, hooks);
 }

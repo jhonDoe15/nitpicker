@@ -7,7 +7,7 @@ import { PROGRESS_DESCRIPTOR, type ProjectJob } from './projects/run/execution/l
 import { JOB_END_MARKER, JOB_START_MARKER } from './projects/run/execution/workers/job-streams.mts';
 import type { CliInput } from './cli-context.mts';
 import type { Scope } from './scope/scope-findings.mts';
-import { fieldOf, textsOf } from '../shared/values/readers.mts';
+import { fieldOf, messageOf, textsOf } from '../shared/values/readers.mts';
 import { withInternalFrames } from '../shared/messages/crashes/internal-error.mts';
 import { enterProcessTask } from '../shared/processes/process-log/process-log.mts';
 import { sharedMemoryOf } from '../shared/processes/memory/memory-lease.mts';
@@ -21,7 +21,7 @@ import {
 } from './diff/execution/processes/idle-hosts.mts';
 import { typescriptRuntime } from './languages/typescript-runtime.mts';
 
-function scopeOf(value: unknown): Scope | undefined {
+export function scopeOf(value: unknown): Scope | undefined {
   return value === undefined ? undefined : { paths: textsOf(fieldOf(value, 'paths')) };
 }
 
@@ -62,7 +62,7 @@ async function settle(
     return { exitCode };
   } catch (error) {
     return {
-      error: withInternalFrames(error instanceof Error ? error.message : String(error), error),
+      error: withInternalFrames(messageOf(error), error),
     };
   }
 }

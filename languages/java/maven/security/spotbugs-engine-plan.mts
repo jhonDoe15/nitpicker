@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filesEndingWith } from '../../../../shared/filesystem.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import {
   type SpotbugsEnginePlan,
@@ -21,6 +20,8 @@ import {
   buildDirectoryOf,
   generatedRoots,
 } from '../generated/generated-roots.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
+import { javaFiles } from '../lint/java-files.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 export type SpotbugsEngineInput = {
@@ -154,7 +155,7 @@ export function spotbugsEnginePlan({
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
-    filesEndingWith([root], '.java').map((file) => ({ root, file })),
+    javaFiles(walkedRoots(module, [root])).map((file) => ({ root, file })),
   );
   const generated = [
     ...generatedRoots(module, module.sourceRoots),

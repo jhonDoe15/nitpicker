@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
+import { referencesOf, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { outerValue } from '../messages/text-base.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 export type FieldUse = { readonly field: string; readonly node: TSESTree.Node };
 
@@ -15,11 +16,20 @@ function memberField(node: TSESTree.Node): FieldUse | undefined {
 }
 
 function readsOf(context: SourceContext, id: TSESTree.Identifier): TSESTree.Node[] {
-  return (
-    findVariable(context, id, id.name)
-      ?.references.filter((reference) => reference.isRead())
-      .map((reference) => outerValue(reference.identifier)) ?? []
-  );
+  return referencesOf(context, id, id.name)
+    .filter((reference) => reference.isRead())
+    .map((reference) => outerValue(reference.identifier));
+}
+
+function propertyUses(context: SourceContext, property: TSESTree.Property): FieldUse[] | undefined {
+  const field = nameOf(property.key);
+  if (property.computed || field === undefined) {
+    return undefined;
+  }
+  const target =
+    property.value.type === AST_NODE_TYPES.AssignmentPattern ? property.value.left : property.value;
+  const reads = target.type === AST_NODE_TYPES.Identifier ? readsOf(context, target) : [];
+  return [{ field, node: property }, ...reads.map((node) => ({ field, node }))];
 }
 
 function patternFields(
@@ -28,19 +38,12 @@ function patternFields(
 ): FieldUse[] | undefined {
   const uses: FieldUse[] = [];
   for (const property of pattern.properties) {
-    const field = property.type === AST_NODE_TYPES.Property ? nameOf(property.key) : undefined;
-    if (property.type !== AST_NODE_TYPES.Property || property.computed || field === undefined) {
+    const found =
+      property.type === AST_NODE_TYPES.Property ? propertyUses(context, property) : undefined;
+    if (found === undefined) {
       return undefined;
     }
-    const target =
-      property.value.type === AST_NODE_TYPES.AssignmentPattern
-        ? property.value.left
-        : property.value;
-    const reads = target.type === AST_NODE_TYPES.Identifier ? readsOf(context, target) : [];
-    uses.push({ field, node: property });
-    for (const node of reads) {
-      uses.push({ field, node });
-    }
+    appendAll(uses, found);
   }
   return uses;
 }

@@ -73,9 +73,18 @@ describe('analyzeRustSnapshot', () => {
       environment: { CARGO_TARGET_DIR: 'build/cargo' },
     });
 
-    expect(JSON.stringify(cargo.calls[0]?.env)).toContain(
-      path.join(root, 'build/cargo/nitpicker/head'),
+    expect(fieldOf(cargo.calls[0]?.env, 'CARGO_TARGET_DIR')).toMatch(
+      new RegExp(`^${root}/build/cargo/nitpicker/[0-9a-f]{16}/head$`, 'u'),
     );
+  });
+
+  it('runs no cargo check when every package is a project of its own', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root, '2021', 'crates/a')) });
+
+    analyzeRustSnapshot({ projectRoot: root, ...cargo, policy: { nestedProjects: ['crates/a'] } });
+
+    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata']);
   });
 
   it('applies the exceptions of the config to the lint findings', () => {

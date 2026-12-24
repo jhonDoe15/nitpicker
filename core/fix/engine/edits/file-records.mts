@@ -45,10 +45,10 @@ function backupOf(file: string): EditRecord {
   };
 }
 
-function linkOrCopy(from: string, to: string): void {
+function linkOrCopy(from: string, to: string, link: typeof linkSync): void {
   mkdirSync(path.dirname(to), { recursive: true });
   try {
-    linkSync(from, to);
+    link(from, to);
   } catch (error) {
     if (errorCode(error) === 'EEXIST') {
       throw error;
@@ -87,7 +87,13 @@ export function removed(
     projectRoot,
     file,
     expected,
-  }: { projectRoot: string; file: string; expected: Buffer | undefined },
+    link = linkSync,
+  }: {
+    projectRoot: string;
+    file: string;
+    expected: Buffer | undefined;
+    link?: typeof linkSync;
+  },
   edit: Extract<WholeEdit, { type: 'delete' | 'move' }>,
 ): EditRecord | undefined {
   if (!holds(file, expected)) {
@@ -97,7 +103,7 @@ export function removed(
     return backupOf(file);
   }
   const target = checkRealPath(projectRoot, edit.to);
-  linkOrCopy(file, target);
+  linkOrCopy(file, target, link);
   const backup = backupOf(file);
   return {
     undo: () => {

@@ -8,6 +8,7 @@
   "rust-rules/no-unchecked-byte-slice": ["bug"],
   "rust-rules/no-work-before-early-exit": ["performance"],
   "rust-rules/no-hash-order-output": ["reliability"],
+  "rust-rules/no-moving-image-in-tests": ["tests", "reliability"],
   "rust-rules/no-shared-temp-path-in-tests": ["tests", "reliability"],
   "rust-rules/no-http-client-without-timeout": ["reliability"],
   "rust-rules/no-test-without-assertion": ["tests"],

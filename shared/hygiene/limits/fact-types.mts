@@ -74,7 +74,7 @@ export type FileFacts = {
   readonly jvm?: ClassRecord[];
   readonly typescript?: ClassRecord[];
   readonly enums?: string[];
-  readonly facts?: Fact[];
+  readonly facts: Fact[];
 };
 
 export type ColumnDeclaration = {

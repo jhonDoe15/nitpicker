@@ -23,6 +23,7 @@ const SYNTAX_PACKAGES = new RegExp(
 
 type Named = {
   readonly fn: TypeScript.FunctionLikeDeclaration;
+  readonly body: TypeScript.Node;
   readonly name: string;
   readonly nameNode: TypeScript.Node;
 };
@@ -34,13 +35,17 @@ function functionOf(node: TypeScript.Node): Named | undefined {
     node.name !== undefined &&
     ts.isIdentifier(node.name)
   ) {
-    return { fn: node, name: node.name.text, nameNode: node.name };
+    return { fn: node, body: node.body, name: node.name.text, nameNode: node.name };
   }
-  const init = ts.isVariableDeclaration(node) ? node.initializer : undefined;
+  return ts.isVariableDeclaration(node) ? boundFunction(node) : undefined;
+}
+
+function boundFunction(node: TypeScript.VariableDeclaration): Named | undefined {
+  const init = node.initializer;
   const callable =
     init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init));
-  return callable && ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)
-    ? { fn: init, name: node.name.text, nameNode: node.name }
+  return callable && ts.isIdentifier(node.name)
+    ? { fn: init, body: init.body, name: node.name.text, nameNode: node.name }
     : undefined;
 }
 
@@ -73,6 +78,7 @@ function isTypeApi(type: TypeScript.Type): boolean {
 
 type Walk = {
   readonly fn: TypeScript.FunctionLikeDeclaration;
+  readonly body: TypeScript.Node;
   readonly name: string;
   readonly symbol: TypeScript.Symbol;
 };
@@ -87,11 +93,10 @@ function recursiveTarget(node: TypeScript.CallExpression): TypeScript.MemberName
   return onThis ? callee.name : undefined;
 }
 
-function recursiveCalls({ fn, name, symbol }: Walk, checker: Checker): TypeScript.CallExpression[] {
-  const { body } = fn;
-  if (body === undefined) {
-    return [];
-  }
+function recursiveCalls(
+  { body, name, symbol }: Walk,
+  checker: Checker,
+): TypeScript.CallExpression[] {
   return descendantsOf(body)
     .filter((node) => node !== body)
     .filter(ts.isCallExpression)
@@ -115,7 +120,7 @@ function walkOf(node: TypeScript.Node, checker: Checker): Walk | undefined {
   const found = functionOf(node);
   const symbol = found === undefined ? undefined : checker.getSymbolAtLocation(found.nameNode);
   return found !== undefined && symbol !== undefined
-    ? { fn: found.fn, name: found.name, symbol }
+    ? { fn: found.fn, body: found.body, name: found.name, symbol }
     : undefined;
 }
 
@@ -131,31 +136,46 @@ function findingsIn(sourceFile: TypeScript.SourceFile, checker: Checker): Findin
   return findings;
 }
 
+function namedParameter(
+  parameter: TypeScript.ParameterDeclaration | undefined,
+  checker: Checker,
+): { readonly name: TypeScript.Identifier; readonly symbol: TypeScript.Symbol } | undefined {
+  if (parameter === undefined || !ts.isIdentifier(parameter.name)) {
+    return undefined;
+  }
+  const symbol = checker.getSymbolAtLocation(parameter.name);
+  return symbol === undefined ? undefined : { name: parameter.name, symbol };
+}
+
+function stepInto(
+  argument: TypeScript.Expression,
+  parameter: { readonly name: TypeScript.Identifier; readonly symbol: TypeScript.Symbol },
+  checker: Checker,
+): string | undefined {
+  const paramType = checker.getTypeAtLocation(parameter.name);
+  const argType = checker.getNonNullableType(checker.getTypeAtLocation(unwrap(argument)));
+  const typed =
+    (paramType.flags & ts.TypeFlags.Any) === 0 && (argType.flags & ts.TypeFlags.Any) === 0;
+  const isType = isTypeApi(checker.getNonNullableType(paramType));
+  const step =
+    typed && !isSyntaxType(paramType)
+      ? stepOf(argument, { checker, param: parameter.symbol, isType })
+      : undefined;
+  return step !== undefined && checker.isTypeAssignableTo(argType, paramType)
+    ? step.via
+    : undefined;
+}
+
 function findingOf(
   call: TypeScript.CallExpression,
   fn: TypeScript.FunctionLikeDeclaration,
   checker: Checker,
 ): string | undefined {
   for (const [index, argument] of call.arguments.entries()) {
-    const parameter = fn.parameters[index];
-    const paramSymbol =
-      parameter !== undefined && ts.isIdentifier(parameter.name)
-        ? checker.getSymbolAtLocation(parameter.name)
-        : undefined;
-    if (parameter === undefined || paramSymbol === undefined) {
-      continue;
-    }
-    const paramType = checker.getTypeAtLocation(parameter.name);
-    const argType = checker.getNonNullableType(checker.getTypeAtLocation(unwrap(argument)));
-    const typed =
-      (paramType.flags & ts.TypeFlags.Any) === 0 && (argType.flags & ts.TypeFlags.Any) === 0;
-    const isType = isTypeApi(checker.getNonNullableType(paramType));
-    const step =
-      typed && !isSyntaxType(paramType)
-        ? stepOf(argument, { checker, param: paramSymbol, isType })
-        : undefined;
-    if (step !== undefined && checker.isTypeAssignableTo(argType, paramType)) {
-      return step.via;
+    const parameter = namedParameter(fn.parameters[index], checker);
+    const via = parameter === undefined ? undefined : stepInto(argument, parameter, checker);
+    if (via !== undefined) {
+      return via;
     }
   }
   return undefined;

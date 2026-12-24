@@ -1,6 +1,7 @@
 import { afterEffects, effectsOf, fact } from '../facts.mts';
 import { isArm } from './arms/arms.mts';
 import { nodeText } from './exits.mts';
+import { textOf } from '../../../values/readers.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Fact, Flow, FlowNode, Site } from '../typed/decided-types.mts';
@@ -56,7 +57,7 @@ export function sitesIn(root: FlowNode, flow: Flow): Site[] {
       sites,
       arms.map((arm, index) => ({ node: arm, earlier: arms.slice(0, index), extra })),
     );
-    const chain = isChain(node) ? (node.value ?? '') : '';
+    const chain = isChain(node) ? textOf(node.value) : '';
     const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
     appendAll(
       pending,

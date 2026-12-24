@@ -2,7 +2,7 @@
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
-use crate::engine::source::parent;
+use crate::engine::source::{parent, unparenthesized};
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
@@ -81,7 +81,7 @@ fn precedence_fix(context: &Context, node: Node, kind: &str) -> Fix {
     if !matches!(kind, "&&" | "||" | "+") || parenthesized(left) == parenthesized(right) {
         return basic;
     }
-    let inner = stripped(if parenthesized(left) { left } else { right });
+    let inner = unparenthesized(if parenthesized(left) { left } else { right });
     if inner.kind() != "binary_expression" || operator(inner).is_none_or(|own| context.text(own) != kind) {
         return basic;
     }
@@ -90,14 +90,6 @@ fn precedence_fix(context: &Context, node: Node, kind: &str) -> Fix {
     } else {
         Fix::new().insert(start, "").delete(left.end_byte() - 1, left.end_byte()).insert(end, ")")
     }
-}
-
-fn stripped(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        let Some(inner) = node.named_child(0) else { break };
-        node = inner;
-    }
-    node
 }
 
 fn declares_equals(context: &Context, class: &str) -> bool {
@@ -175,7 +167,7 @@ fn in_comparison_method(context: &Context, at: Node, class: &str, kind: &Type) -
 /// like or an enhanced `for` variable the loop does not reassign, leaves the object itself out of its siblings: identity
 /// is the point. `this == other` on a parameter, a field or a call stays reported, as Error Prone does.
 fn excludes_self(context: &Context, node: Node) -> bool {
-    let operand = |side: &str| node.child_by_field_name(side).map(stripped);
+    let operand = |side: &str| node.child_by_field_name(side).map(unparenthesized);
     let (Some(left), Some(right)) = (operand("left"), operand("right")) else { return false };
     let element = match (left.kind(), right.kind()) {
         ("this", _) => right,

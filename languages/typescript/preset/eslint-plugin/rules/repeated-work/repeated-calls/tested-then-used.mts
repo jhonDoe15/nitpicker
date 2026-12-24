@@ -10,6 +10,9 @@ import { unwrapped } from '../../typed/syntax-views.mts';
 import { wrapped as wrappedExpression } from '../../support/io/call-views.mts';
 import { isCostlyPureLooking, isFsCall, isSettled, sameCall } from './call-shapes.mts';
 
+export type TestingNode =
+  TSESTree.LogicalExpression | TSESTree.ConditionalExpression | TSESTree.IfStatement;
+
 export type Pair = {
   readonly first: TSESTree.CallExpression;
   readonly second: TSESTree.CallExpression;
@@ -47,7 +50,7 @@ function lastTested(test: TSESTree.Node): TSESTree.Node {
     const value = unwrapped(node);
     return value.type === AST_NODE_TYPES.LogicalExpression ? value.right : undefined;
   });
-  return unwrapped(steps.at(-1) ?? test);
+  return unwrapped(steps.reduce((_, step) => step, test));
 }
 
 function settledAround(node: TSESTree.Node, inner: TSESTree.Node): boolean {
@@ -69,36 +72,34 @@ function settledAround(node: TSESTree.Node, inner: TSESTree.Node): boolean {
   return false;
 }
 
-function firstUse(statement: TSESTree.Statement): TSESTree.Node | undefined {
-  const value = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(0) : statement;
-  if (value?.type === AST_NODE_TYPES.ExpressionStatement) {
-    return value.expression;
-  }
+function handedOn(statement: TSESTree.Statement | undefined): TSESTree.Node | undefined {
   if (
-    value?.type === AST_NODE_TYPES.ReturnStatement ||
-    value?.type === AST_NODE_TYPES.ThrowStatement
+    statement?.type === AST_NODE_TYPES.ReturnStatement ||
+    statement?.type === AST_NODE_TYPES.ThrowStatement
   ) {
-    return value.argument ?? undefined;
+    return statement.argument ?? undefined;
   }
-  return value?.type === AST_NODE_TYPES.VariableDeclaration
-    ? (value.declarations.at(0)?.init ?? undefined)
+  return statement?.type === AST_NODE_TYPES.VariableDeclaration
+    ? (statement.declarations[0].init ?? undefined)
     : undefined;
 }
 
-function usesOf(node: TSESTree.Node): [TSESTree.Node, (TSESTree.Node | undefined)[]] | undefined {
+function firstUse(statement: TSESTree.Statement): TSESTree.Node | undefined {
+  const value = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(0) : statement;
+  return value?.type === AST_NODE_TYPES.ExpressionStatement ? value.expression : handedOn(value);
+}
+
+function usesOf(node: TestingNode): [TSESTree.Node, (TSESTree.Node | undefined)[]] {
   if (node.type === AST_NODE_TYPES.LogicalExpression) {
     return [node.left, [node.right]];
   }
   if (node.type === AST_NODE_TYPES.ConditionalExpression) {
     return [node.test, [node.consequent, node.alternate]];
   }
-  if (node.type === AST_NODE_TYPES.IfStatement) {
-    return [
-      node.test,
-      [firstUse(node.consequent), node.alternate ? firstUse(node.alternate) : undefined],
-    ];
-  }
-  return undefined;
+  return [
+    node.test,
+    [firstUse(node.consequent), node.alternate ? firstUse(node.alternate) : undefined],
+  ];
 }
 
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
@@ -137,8 +138,7 @@ function comparesItself(node: TSESTree.Node, call: TSESTree.Node): boolean {
 
 function testsPresence(test: TSESTree.Node, call: TSESTree.Node): boolean {
   const spine = chainOf<TSESTree.Node>(test, spineStep);
-  const end = spine.indexOf(call);
-  return !(end === -1 ? spine : spine.slice(0, end)).some((node) => comparesItself(node, call));
+  return !spine.slice(0, spine.indexOf(call)).some((node) => comparesItself(node, call));
 }
 
 function usedAsValue(use: TSESTree.Node, call: TSESTree.Node): boolean {
@@ -149,11 +149,8 @@ function usedAsValue(use: TSESTree.Node, call: TSESTree.Node): boolean {
   );
 }
 
-export function testedThenUsed(sourceCode: SourceCode, node: TSESTree.Node): Pair | undefined {
+export function testedThenUsed(sourceCode: SourceCode, node: TestingNode): Pair | undefined {
   const parts = usesOf(node);
-  if (parts === undefined) {
-    return undefined;
-  }
   const tested = lastTested(parts[0]);
   const candidates = spineCalls(tested).filter(
     (call) =>

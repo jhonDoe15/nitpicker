@@ -1,13 +1,14 @@
 import { noRelease } from '../../../shared/values/no-ops/no-ops.mts';
 import {
   type ImmediateLease,
+  type KeptLease,
   type LastingLease,
   type Release,
   type Semaphore,
   withdrawn,
 } from '../../../shared/processes/memory/memory-lease.mts';
 
-export type { ImmediateLease, LastingLease, Release, Semaphore };
+export type { ImmediateLease, KeptLease, LastingLease, Release, Semaphore };
 
 type Waiter = {
   readonly weight: number;
@@ -124,7 +125,7 @@ function requested(pool: Pool, asked: Asked): Promise<Release> {
 
 export function createWeightedSemaphore(
   capacity: number,
-): Semaphore & ImmediateLease & LastingLease {
+): Semaphore & ImmediateLease & KeptLease & LastingLease {
   const pool: Pool = {
     capacity,
     available: capacity,
@@ -133,6 +134,9 @@ export function createWeightedSemaphore(
     revocable: new Set(),
   };
   return {
+    tryAcquireKept(weight: number): Promise<Release | undefined> {
+      return Promise.resolve(weight <= pool.available ? grant(pool, weight) : undefined);
+    },
     tryAcquire(weight: number, onRevoke: () => void): Promise<Release | undefined> {
       return Promise.resolve(
         weight <= pool.available && leavesRoomForWaiting(pool, weight)
@@ -149,9 +153,35 @@ export function createWeightedSemaphore(
   };
 }
 
+type Chained = Semaphore & Partial<KeptLease>;
+
+async function keptInBoth(
+  first: Chained,
+  second: Chained | undefined,
+  weight: number,
+): Promise<Release | undefined> {
+  const releaseFirst = await first.tryAcquireKept?.(weight);
+  if (releaseFirst === undefined || second === undefined) {
+    return releaseFirst;
+  }
+  const releaseSecond = await second.tryAcquireKept?.(weight);
+  if (releaseSecond === undefined) {
+    releaseFirst();
+    return undefined;
+  }
+  return () => {
+    releaseSecond();
+    releaseFirst();
+  };
+}
+
 /** Takes each weight from `first`, then from `second` when there is one; releases both together. */
-export function chainedSemaphore(first: Semaphore, second: Semaphore | undefined): Semaphore {
+export function chainedSemaphore(
+  first: Chained,
+  second: Chained | undefined,
+): Semaphore & KeptLease {
   return {
+    tryAcquireKept: (weight: number) => keptInBoth(first, second, weight),
     async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
       const releaseFirst = await first.acquire(weight, signal);
       let releaseSecond: Release;

@@ -49,7 +49,7 @@ export function requiredPythonPeers({ testRunner, typeChecker }: PythonTools): s
 }
 
 function distributionName(requirement: string): string {
-  return /^[A-Za-z0-9_.-]+/u.exec(requirement)?.[0] ?? '';
+  return textOf(/^[A-Za-z0-9_.-]+/u.exec(requirement)?.[0]);
 }
 
 function namePattern(name: string): RegExp {

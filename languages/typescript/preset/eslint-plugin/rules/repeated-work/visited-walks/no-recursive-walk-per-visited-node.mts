@@ -59,7 +59,7 @@ function readsMemo(nodes: readonly TSESTree.Node[]): boolean {
       node.type === AST_NODE_TYPES.CallExpression &&
       node.callee.type === AST_NODE_TYPES.MemberExpression &&
       node.arguments.length > 0 &&
-      MEMO_READS.has(calleeName(node) ?? ''),
+      MEMO_READS.has(String(calleeName(node))),
   );
 }
 

@@ -158,6 +158,9 @@ describe.runIf(hasEngine)('sibling files from the engine', () => {
     written('lib/types.d.ts', "import 'app';");
     written('lib/.hidden/h.ts', "import 'app';");
     written('lib/node_modules/m/i.js', "require('app');");
+    written('lib/package.json', '{"name":"@w/lib"}');
+    written('lib/reports/quality/copy.ts', "import 'app';");
+    const shown = written('lib/src/reports/quality/shown.ts', "import 'app';");
     const given = request({ NITPICKER_IMPORT_SCANS: path.join(root, 'scans') });
     const { projectRoot, roots, packages: all, options, environment } = given;
     const files = codeFilesUnder(roots, { excludedGlobs: GLOBS }, projectRoot);
@@ -169,6 +172,7 @@ describe.runIf(hasEngine)('sibling files from the engine', () => {
       environment,
     });
     expect(expected.length).toBeGreaterThan(3);
+    expect(expected.filter((file) => file.includes('reports'))).toEqual([shown]);
     expect(
       engineSiblingFiles({ ...given, environment: { ...process.env, ...environment } }),
     ).toEqual(expected);

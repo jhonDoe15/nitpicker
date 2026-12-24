@@ -72,9 +72,12 @@ function isIdentityCallback(fn: TSESTree.Node | undefined): boolean {
   }
   const own = unwrapped(sides[0]);
   const other = unwrapped(sides[1]);
+  return comparesItem(own, other, name) || comparesItem(other, own, name);
+}
+
+function comparesItem(side: TSESTree.Node, other: TSESTree.Node, name: string): boolean {
   return (
-    (own.type === AST_NODE_TYPES.Identifier && own.name === name && !referencesName(other, name)) ||
-    (other.type === AST_NODE_TYPES.Identifier && other.name === name && !referencesName(own, name))
+    side.type === AST_NODE_TYPES.Identifier && side.name === name && !referencesName(other, name)
   );
 }
 
@@ -103,10 +106,14 @@ function memberUse({ name, call, member }: MethodUse): Use {
   if (member !== undefined) {
     return member.computed && name === undefined ? POSITIONAL_USE : NEUTRAL;
   }
-  if (name !== undefined && APPENDS.has(name)) {
+  return name === undefined ? NEUTRAL : namedUse(name, call);
+}
+
+function namedUse(name: string, call: TSESTree.CallExpression): Use {
+  if (APPENDS.has(name)) {
     return 'append';
   }
-  if (name !== undefined && POSITIONAL.has(name)) {
+  if (POSITIONAL.has(name)) {
     return POSITIONAL_USE;
   }
   if (name === 'includes' || (name === 'some' && isIdentityCallback(call.arguments[0]))) {
@@ -126,6 +133,33 @@ function useOf(reference: TSESLint.Scope.Reference, name: string): Use {
   return method === undefined ? NEUTRAL : memberUse(method);
 }
 
+function localVariable(
+  sourceCode: SourceCode,
+  declarator: TSESTree.VariableDeclarator,
+): TSESLint.Scope.Variable | undefined {
+  const [variable] = sourceCode.getDeclaredVariables(declarator);
+  return variable?.defs[0]?.node === declarator && !isExported(declarator) ? variable : undefined;
+}
+
+type TrackedUse = {
+  readonly reference: TSESLint.Scope.Reference;
+  readonly use: ReturnType<typeof useOf>;
+};
+
+function repeatedTest(uses: readonly TrackedUse[], declarator: TSESTree.VariableDeclarator) {
+  return uses.find(
+    ({ reference, use }) =>
+      use === 'test' &&
+      repeatedRole(reference.identifier, declarator.parent, { recursion: true }) !== undefined,
+  );
+}
+
+function isAppendOnlyList(uses: readonly TrackedUse[]): boolean {
+  return (
+    !uses.some(({ use }) => use === POSITIONAL_USE) && uses.some(({ use }) => use === 'append')
+  );
+}
+
 export function arrayMembership(
   sourceCode: SourceCode,
   declarator: TSESTree.VariableDeclarator,
@@ -134,21 +168,17 @@ export function arrayMembership(
   if (id.type !== AST_NODE_TYPES.Identifier || !isArrayLiteral(declarator.init ?? undefined)) {
     return undefined;
   }
-  const [variable] = sourceCode.getDeclaredVariables(declarator);
-  if (variable === undefined || variable.defs[0]?.node !== declarator || isExported(declarator)) {
+  const variable = localVariable(sourceCode, declarator);
+  if (variable === undefined) {
     return undefined;
   }
   const uses = variable.references
     .filter((reference) => !reference.init)
     .map((reference) => ({ reference, use: useOf(reference, id.name) }));
-  if (uses.some(({ use }) => use === POSITIONAL_USE) || !uses.some(({ use }) => use === 'append')) {
+  if (!isAppendOnlyList(uses)) {
     return undefined;
   }
-  const test = uses.find(
-    ({ reference, use }) =>
-      use === 'test' &&
-      repeatedRole(reference.identifier, declarator.parent, { recursion: true }) !== undefined,
-  );
+  const test = repeatedTest(uses, declarator);
   if (test === undefined) {
     return undefined;
   }

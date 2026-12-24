@@ -9,6 +9,7 @@ import {
   trailingAnnotations,
 } from './declarations.mts';
 import type { ClassRecord, Fact, LocatedField, ParsedArguments } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const JVM_FILE = /\.(?:java|kt)$/u;
 const CLASS = /(?<![.\w])(?:class|record)\s+(\w+)/gu;
@@ -38,7 +39,7 @@ function classAt(file: string, text: string, match: RegExpExecArray): ClassRecor
   const hasConstructor = text[generics] === '(';
   const constructorEnd = hasConstructor ? closingIndex(text, generics) : generics - 1;
   HEADER.lastIndex = constructorEnd + 1;
-  const header = HEADER.exec(text)?.[0] ?? '';
+  const header = textOf(HEADER.exec(text)?.[0]);
   const bodyOpen = text[HEADER.lastIndex] === '{' ? HEADER.lastIndex : -1;
   const bodyEnd = bodyOpen === -1 ? -1 : closingIndex(text, bodyOpen);
   const kotlin = file.endsWith('.kt');
@@ -60,7 +61,7 @@ function classAt(file: string, text: string, match: RegExpExecArray): ClassRecor
           lineAt(text, bodyOpen + 1),
         );
   return {
-    name: match[1] ?? '',
+    name: textOf(match[1]),
     file,
     parent: PARENT.exec(header)?.[1]?.split('.').at(-1),
     annotations,

@@ -7,6 +7,7 @@ const ruleTester = typescriptRuleTester();
 ruleTester.run('no-accumulator-concat', rule, {
   valid: cases([
     'items.reduce((sum, item) => sum + item.price, 0);',
+    'let out; for (const item of items) { out = out.concat(item); }',
     'items.reduce(combine, []);',
     'items.reduce(({ total }, item) => total.concat(item), []);',
     'items.reduce(() => [].concat(1), []);',

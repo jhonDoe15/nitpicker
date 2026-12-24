@@ -281,9 +281,16 @@ npm run check
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
 above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
-an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
-workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
-`engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
+their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
+`NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
+workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
+`.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
+builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
+list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
+shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
+because fat LTO takes about three times as long.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
@@ -382,6 +389,15 @@ or finish adds nothing, and a local `npm run check` has none of these counts, so
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
+Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
+and CRAP locally. It runs the tests in the folders of the changed source files, plus the changed
+tests, then judges what the change adds or edits, which takes a minute or two on four cores. As in
+CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
+uncovered: test it beside the code, in the cheapest layer that works, or name those test files after
+the base: `npm run check:coverage -- origin/integration <test files>`. It covers TypeScript and
+JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
+for `npm run check`.
+
 The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
@@ -477,6 +493,8 @@ arguments pass through) and rewrites the times of the files it ran.
 ```sh
 node scripts/test-shards/record-durations.mts --maxWorkers=100%
 ```
+
+`scripts/test-shards/README.md` says how to take the times from a CI run instead.
 
 Java end-to-end CI uses 4 isolated runner shards and Kotlin uses 3, with files run serially in
 each shard. Independent behavior groups have separate fixture trees; the full 233 Java and 261

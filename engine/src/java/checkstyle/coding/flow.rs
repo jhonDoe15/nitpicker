@@ -54,9 +54,22 @@ fn empty_catch(file: &SourceFile, node: Node, report: &mut Report) {
     }
 }
 
-fn relief() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new("(?i)falls?[ -]?thr(u|ough)").expect("pattern"))
+/// Whether a comment names the fall-through on purpose: `fall through` as words of its own, not denied
+/// (`not fall through`) and not the idiom `fall through the cracks`.
+fn is_relief(comment: &str) -> bool {
+    static NAMED: OnceLock<Regex> = OnceLock::new();
+    static DENIED: OnceLock<Regex> = OnceLock::new();
+    let named = NAMED.get_or_init(|| {
+        Regex::new(r"(?i)(?:^|[^a-z])falls?[ -]?thr(?:u|ough)s?(?:$|[^a-z])").expect("pattern")
+    });
+    let denied = DENIED.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)\b(?:not|never|cannot|no|(?:do|does|did|should|must|ca|wo|is)n['\u{2019}]?t)\s+(?:be\s+)?(?:an?\s+)?falls?[ -]?thr(?:u|ough)\b",
+            r"|\bfalls?[ -]?thr(?:u|ough)\s+the\s+cracks\b"
+        ))
+        .expect("pattern")
+    });
+    named.is_match(&denied.replace_all(comment, " "))
 }
 
 fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {
@@ -86,7 +99,7 @@ fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {
             .iter()
             .filter(|c| c.start_byte() >= last.end_byte() && c.end_byte() <= next.start_byte())
             .last();
-        if closest.is_some_and(|comment| relief().is_match(comment_content(file, *comment))) {
+        if closest.is_some_and(|comment| is_relief(comment_content(file, *comment))) {
             continue;
         }
         let message = "Fall through from previous branch of the switch statement.".to_string();

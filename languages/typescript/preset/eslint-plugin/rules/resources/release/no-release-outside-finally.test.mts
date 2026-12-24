@@ -30,8 +30,20 @@ tester.run('no-release-outside-finally', rule, {
     'async function run(other) { const client = await other.helper(); await work(); client.release(); }',
     'async function run(pool) { const client = await pool.connect(); if (flag) { await client.query(sql); } else { client.end(); } }',
     'async function run(pool) { const client = await pool.connect(); await client.query(sql).catch(() => {}); client.release(); }',
+    'async function run(pool) { const client = await pool.connect(); await client.query(sql).catch(function () {}); client.release(); }',
+    'async function* run(pool) { const client = await pool.connect(); yield client; client.release(); }',
+    'async function run(pool) { const client = await pool.connect(); await work(); const copy = client; client.release(); }',
+    'async function run(pool) { const client = await pool.connect(); await work(); const all = [client]; client.release(); }',
+    'async function run(pool) { const client = await pool.connect(); await work(); const held = { client }; client.release(); }',
   ],
   invalid: [
+    ...['await pending;', 'await work(); client = other;'].map((body) =>
+      invalid(
+        `async function run(pool) { let client = await pool.connect(); ${body} client.release(); }`,
+        'client',
+        'release',
+      ),
+    ),
     invalid(
       'async function run(dataSource) { const runner = dataSource.createQueryRunner(); await runner.connect(); await runner.query(sql); await runner.release(); }',
       'runner',

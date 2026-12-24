@@ -1,0 +1,218 @@
+{
+  "f38788993472": {
+    "verdict": "true",
+    "reason": "Each keystroke posts the query to the airport search and stores whatever answers last; the project fixed this with a request number and a debounce."
+  },
+  "19bc520767b3": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "f54ecaf3e4e8": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "c62c6f0466a3": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "30cf0447a047": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "9567a80c01e8": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "5bde52e10ea3": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "c29896e8cfd7": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "a1b0fabad0d6": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "8ecfd530678c": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "810d22607773": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "f8841539961f": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "c75f011d7133": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "467bf5cb4551": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "8fe159139001": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "f96f804270bb": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "3d9d153291a8": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "a8ac987c239a": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "d3499315361a": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "a9515979ff13": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "4b11c2a60c19": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "5a3630886c9e": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "c3c8b25421a4": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "bd7e3f289ad3": {
+    "verdict": "unrelated",
+    "reason": "About style, logging, a missing timeout or error handling, not about answers that arrive in another order."
+  },
+  "f3ba1aaa987f": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "a414b826b87f": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "44f993187a65": {
+    "verdict": "true",
+    "reason": "The text event calls the places lookup for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "6685b2b6a1a8": {
+    "verdict": "true",
+    "reason": "Each keystroke asks the address service; the check that the answer is a list says nothing about which text it belongs to."
+  },
+  "e18533b06d74": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "018cda56c2d9": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "0f87f980da59": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "aba0291dd390": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "7d063028fcdb": {
+    "verdict": "true",
+    "reason": "The text event calls the location lookup for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "4589291c744b": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "20ceb566e981": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "525efff6b086": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "e5d53074052f": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "5178d6e94291": {
+    "verdict": "true",
+    "reason": "The text event calls the places lookup for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "66f47e7e2fd2": {
+    "verdict": "true",
+    "reason": "The text event calls the location lookup for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "746c0d5cc2a7": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "eafb9749fcf4": {
+    "verdict": "true",
+    "reason": "Each keystroke searches users; the condition on the mode is the same before and after the request, so an older answer still replaces a newer one."
+  },
+  "e7d20b79d926": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "c5bf3c780aa8": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "d8381bf4a890": {
+    "verdict": "true",
+    "reason": "Each keystroke searches stocks; the check of res.ok says nothing about which text the answer belongs to."
+  },
+  "7f87063ffe80": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "22c80b8639e6": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "9bced27e5955": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "703240eeb925": {
+    "verdict": "true",
+    "reason": "Choosing another template while the first is still loading fills the form with the template whose answer comes last, not the chosen one."
+  },
+  "24dd96c424ce": {
+    "verdict": "true",
+    "reason": "The text event calls a fetch for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "10be6d5f53ee": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  },
+  "34edfbed2469": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setResults takes the answer that arrives last."
+  },
+  "52b2fa32755b": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setResults takes the answer that arrives last."
+  },
+  "11ba316cf1aa": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setResults takes the answer that arrives last."
+  },
+  "977ab1053402": {
+    "verdict": "true",
+    "reason": "The text event calls an HTTP GET for every change with no debounce, abort or request number, and setSuggestions takes the answer that arrives last."
+  }
+}

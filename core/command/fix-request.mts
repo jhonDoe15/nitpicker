@@ -9,6 +9,7 @@ import type { TextOutput } from '../cli-context.mts';
 import { fixAnalysis, type VerifyCli } from './fix/verify-analysis.mts';
 import { clearDryRunOutput, reportDryRun } from './fix/dry-run-report.mts';
 import { FIX_LOG_FILE, sectionText, writeFixLog, type Section } from './fix/console-lines.mts';
+import { textsOf } from '../../shared/values/readers.mts';
 
 type FixCli = VerifyCli & {
   readonly options: {
@@ -67,7 +68,9 @@ export async function fixIfRequested(
   });
   if (fixResult.dryRun !== undefined) {
     reportDryRun(cli.stdout, cli.outputRoot, fixResult.dryRun);
-    writeSections(cli, [{ heading: 'Fix notes (from the dry run)', lines: fixResult.notes ?? [] }]);
+    writeSections(cli, [
+      { heading: 'Fix notes (from the dry run)', lines: textsOf(fixResult.notes) },
+    ]);
     return fixResult;
   }
   writeSections(cli, [
@@ -77,7 +80,7 @@ export async function fixIfRequested(
       indent: '',
     },
     { heading: 'Fixed findings', lines: fixResult.fixedFindings ?? [] },
-    { heading: 'Fix notes', lines: fixResult.notes ?? [] },
+    { heading: 'Fix notes', lines: textsOf(fixResult.notes) },
   ]);
   return fixResult;
 }

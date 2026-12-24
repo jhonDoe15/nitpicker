@@ -1,6 +1,6 @@
 import { logCalls as untypedLogCalls } from '../../../../adapters/kotlin/scan/log-calls.mts';
 import { operands as untypedOperands } from '../../../../adapters/kotlin/scan/logging/log-format-rules.mts';
-import { trimmed as untypedTrimmed } from '../../../../adapters/kotlin/scan/regexes/regex-values.mts';
+import { trimmed as untypedTrimmed } from '../../../../adapters/kotlin/scan/templates/plus-operands.mts';
 import { logTemplates as untypedLogTemplates } from '../../../../adapters/kotlin/scan/rules/calls.mts';
 import { templatePieces as untypedTemplatePieces } from '../../../../adapters/kotlin/scan/security/sql-values.mts';
 import { withoutGroups } from '../shared/boundaries.mts';
@@ -23,7 +23,7 @@ type LogCall = {
 
 const logCalls: (code: string) => readonly LogCall[] = untypedLogCalls;
 
-const operands: (code: string, span: Span) => readonly Span[] = untypedOperands;
+const operands: (scanned: ScannedKotlin, span: Span) => readonly Span[] = untypedOperands;
 
 const trimmed: (code: string, span: Span) => Span = untypedTrimmed;
 
@@ -57,7 +57,7 @@ function piecesOf(
 }
 
 function rewritten(scanned: ScannedKotlin, message: Span): string | undefined {
-  const spans = operands(scanned.code, message);
+  const spans = operands(scanned, message);
   const parts = spans.map((operand, index) => piecesOf(scanned, operand, index === 0));
   const resolved = parts.filter((part) => part !== undefined);
   if (resolved.length < parts.length) {

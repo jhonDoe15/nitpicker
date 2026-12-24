@@ -5,7 +5,8 @@ import {
   isCompositionRootFile,
   type CompositionRootOptions,
 } from '../boundaries/composition-root-files.mts';
-import { ancestorsOf, chainOf } from '../typed/node-views.mts';
+import { chainOf, nameOf } from '../typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { bare, destructuredKey, envSubject, isEnvObject } from './env-reads.mts';
 
 type MessageId = 'undefinedOnly' | 'nullishFallback';
@@ -76,7 +77,12 @@ function joinsConditions(node: TSESTree.Node | undefined): boolean {
 }
 
 function conditionRoot(node: TSESTree.Node): TSESTree.Node {
-  return [node, ...ancestorsOf(node)].find((current) => !joinsConditions(current.parent)) ?? node;
+  return lastOf(
+    chainOf<TSESTree.Node>(node, (current) =>
+      joinsConditions(current.parent) ? current.parent : undefined,
+    ),
+    node,
+  );
 }
 
 function leavesOf(root: TSESTree.Node): TSESTree.Node[] {
@@ -105,7 +111,7 @@ function trimmedValue(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function untrimmed(node: TSESTree.Node): TSESTree.Node {
-  return bare(chainOf<TSESTree.Node>(node, trimmedValue).at(-1) ?? node);
+  return bare(lastOf(chainOf<TSESTree.Node>(node, trimmedValue), node));
 }
 
 function measuredSubject(context: SourceContext, node: TSESTree.Node): string | undefined {
@@ -125,13 +131,25 @@ function comparisonSubject(
   context: SourceContext,
   node: TSESTree.BinaryExpression,
 ): string | undefined {
-  const sides = [node.left, node.right];
-  const empty = sides.find((side) => stringValue(side) === '');
-  if (empty !== undefined) {
-    const other = sides.find((side) => side !== empty);
-    return other === undefined ? undefined : measuredSubject(context, other);
+  if (stringValue(node.left) === '') {
+    return measuredSubject(context, node.right);
   }
-  return sides.map((side) => lengthSubject(context, side)).find((name) => name !== undefined);
+  if (stringValue(node.right) === '') {
+    return measuredSubject(context, node.left);
+  }
+  return [node.left, node.right]
+    .map((side) => lengthSubject(context, side))
+    .find((name) => name !== undefined);
+}
+
+function conversionSubject(
+  context: SourceContext,
+  node: TSESTree.CallExpression,
+): string | undefined {
+  const [argument] = node.arguments;
+  return nameOf(node.callee) === 'Boolean' && argument !== undefined
+    ? envSubject(context, argument)
+    : undefined;
 }
 
 function emptinessSubject(context: SourceContext, leaf: TSESTree.Node): string | undefined {
@@ -140,10 +158,7 @@ function emptinessSubject(context: SourceContext, leaf: TSESTree.Node): string |
     plain.type === AST_NODE_TYPES.CallExpression &&
     plain.callee.type === AST_NODE_TYPES.Identifier
   ) {
-    const [argument] = plain.arguments;
-    return plain.callee.name === 'Boolean' && argument !== undefined
-      ? envSubject(context, argument)
-      : undefined;
+    return conversionSubject(context, plain);
   }
   const receiver =
     plain.type === AST_NODE_TYPES.CallExpression &&

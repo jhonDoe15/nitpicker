@@ -55,6 +55,17 @@ function hasCallSignature(context: Context, node: TSESTree.Node): boolean {
   return services !== undefined && services.getTypeAtLocation(node).getCallSignatures().length > 0;
 }
 
+function passedAsCallback(
+  context: Context,
+  before: TSESTree.Node | undefined,
+  argument: TSESTree.Identifier | TSESTree.MemberExpression,
+): boolean {
+  const previous = unwrapped(resolveConstant(context, unwrapped(before)));
+  const afterOptions = previous?.type === AST_NODE_TYPES.ObjectExpression;
+  const named = argument.type === AST_NODE_TYPES.Identifier && CALLBACK_NAME.test(argument.name);
+  return afterOptions || named || hasCallSignature(context, argument);
+}
+
 export function isCallback(
   context: Context,
   args: readonly TSESTree.Node[],
@@ -64,35 +75,15 @@ export function isCallback(
   if (isFunctionNode(argument) || resolveFunction(context, argument) !== undefined) {
     return true;
   }
-  if (
-    index === 0 ||
-    (argument?.type !== AST_NODE_TYPES.Identifier &&
-      argument?.type !== AST_NODE_TYPES.MemberExpression)
-  ) {
-    return false;
-  }
-  const previous = unwrapped(resolveConstant(context, unwrapped(args[index - 1])));
-  const afterOptions = previous?.type === AST_NODE_TYPES.ObjectExpression;
-  const named = argument.type === AST_NODE_TYPES.Identifier && CALLBACK_NAME.test(argument.name);
-  return afterOptions || named || hasCallSignature(context, argument);
+  return (
+    index > 0 &&
+    (argument?.type === AST_NODE_TYPES.Identifier ||
+      argument?.type === AST_NODE_TYPES.MemberExpression) &&
+    passedAsCallback(context, args[index - 1], argument)
+  );
 }
 
-export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): boolean {
-  const target = unwrapped(resolveConstant(context, unwrapped(node)));
-  if (target === undefined) {
-    return false;
-  }
-  const text =
-    stringValue(target) ??
-    (target.type === AST_NODE_TYPES.TemplateLiteral
-      ? (target.quasis[0]?.value.cooked ?? undefined)
-      : undefined);
-  if (text !== undefined) {
-    return LOCAL_URL.test(text);
-  }
-  if (target.type === AST_NODE_TYPES.Identifier) {
-    return LOCAL_URL_NAME.test(target.name);
-  }
+function buildsLocalUrl(target: TSESTree.Node): boolean {
   const base =
     target.type === AST_NODE_TYPES.NewExpression ? unwrapped(target.arguments[1]) : undefined;
   const isMetaUrl =
@@ -106,6 +97,25 @@ export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): b
   return isMetaUrl || isObjectUrl;
 }
 
+function namesLocalUrl(target: TSESTree.Node): boolean {
+  const text =
+    stringValue(target) ??
+    (target.type === AST_NODE_TYPES.TemplateLiteral
+      ? String(target.quasis[0]?.value.cooked)
+      : undefined);
+  if (text !== undefined) {
+    return LOCAL_URL.test(text);
+  }
+  return target.type === AST_NODE_TYPES.Identifier
+    ? LOCAL_URL_NAME.test(target.name)
+    : buildsLocalUrl(target);
+}
+
+export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): boolean {
+  const target = unwrapped(resolveConstant(context, unwrapped(node)));
+  return target !== undefined && namesLocalUrl(target);
+}
+
 function laterWrites(
   context: Context,
   node: TSESTree.Node,
@@ -115,8 +125,10 @@ function laterWrites(
   if (identifier.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
-  const variable = findVariable(context, identifier, identifier.name);
-  const states = (variable?.references ?? []).map((reference): ConfigState | undefined => {
+  const references = [findVariable(context, identifier, identifier.name)]
+    .filter((variable) => variable !== undefined)
+    .flatMap((variable) => variable.references);
+  const states = references.map((reference): ConfigState | undefined => {
     const owner = reference.identifier.parent;
     const write =
       owner.type === AST_NODE_TYPES.MemberExpression &&

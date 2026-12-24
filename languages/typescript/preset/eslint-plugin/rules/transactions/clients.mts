@@ -61,25 +61,36 @@ export function transactionCallback(node: TSESTree.Node): OpenerFunction | undef
   return fn !== undefined && fn.params.length > 0 ? fn : undefined;
 }
 
-export function clientOrigin(
-  identifier: TSESTree.Identifier,
+function initializerRoot(
+  definition: TSESLint.Scope.Definition | undefined,
+): TSESTree.Node | undefined {
+  const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
+  return init ? rootNode(init) : undefined;
+}
+
+function originStep(
+  current: TSESTree.Identifier,
   { context, fn }: ClientScope,
-): ClientOrigin {
+): ClientOrigin | { readonly next: TSESTree.Node } {
+  const definition = findVariable(context, current, current.name)?.defs[0];
+  if (definition?.type === DefinitionType.Parameter) {
+    return definition.node === fn ? TRANSACTION : 'parameter';
+  }
+  const root = initializerRoot(definition);
+  return root === undefined ? OTHER : { next: root };
+}
+
+export function clientOrigin(identifier: TSESTree.Identifier, scope: ClientScope): ClientOrigin {
   const pending = [identifier];
   for (const current of pending) {
-    const definition = findVariable(context, current, current.name)?.defs[0];
-    if (definition?.type === DefinitionType.Parameter) {
-      return definition.node === fn ? TRANSACTION : 'parameter';
+    const step = originStep(current, scope);
+    if (typeof step === 'string') {
+      return step;
     }
-    const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
-    if (init === undefined || init === null || pending.length > MAX_DEPTH) {
+    if (step.next.type !== AST_NODE_TYPES.Identifier || pending.length > MAX_DEPTH) {
       return OTHER;
     }
-    const root = rootNode(init);
-    if (root?.type !== AST_NODE_TYPES.Identifier) {
-      return OTHER;
-    }
-    pending.push(root);
+    pending.push(step.next);
   }
   return OTHER;
 }

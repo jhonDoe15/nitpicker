@@ -1,7 +1,11 @@
 import { symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
+import {
+  parseArguments,
+  POLICY_ROOT_OPTION,
+  PROJECT_ROOT_OPTION,
+} from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
 import { runTypecheck } from '../../../../../languages/typescript/adapters/static-checks/typescript.mts';
 import { toolRoot, useStaticCheckFixtures } from './test-support/static-check-fixtures.mts';
 import { writeFiles } from '../../../git/test-support/fixture-files.mts';
@@ -25,11 +29,11 @@ function typecheck(projectConfig: object) {
       'typescript-typecheck',
       '--kind',
       'typecheck',
-      '--project-root',
+      PROJECT_ROOT_OPTION,
       projectRoot,
       '--live-project-root',
       liveProjectRoot,
-      '--policy-root',
+      POLICY_ROOT_OPTION,
       toolRoot,
       '--config',
       POLICY_CONFIG,

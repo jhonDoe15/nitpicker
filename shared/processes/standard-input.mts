@@ -1,6 +1,8 @@
-export async function readStandardInput(): Promise<Buffer> {
+export async function readStandardInput(
+  input: AsyncIterable<unknown> = process.stdin,
+): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) {
+  for await (const chunk of input) {
     const bytes: unknown = chunk;
     if (Buffer.isBuffer(bytes)) {
       chunks.push(bytes);

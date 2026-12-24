@@ -3,6 +3,7 @@ import { packageLookup, roleLookup } from '../facts/reuse-modules.mts';
 import { NEUTRAL_TEST_ONLY_MESSAGES, testOnlyFindings } from './test-only-judgement.mts';
 import type { Finding } from '../../values/findings.mts';
 import { appendAll } from '../../lists/lists.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { ReexportStep } from '../facts/fact-graph.mts';
 import type {
   FactDefinition,
@@ -85,7 +86,7 @@ function usesOf({
     named: new Map<string, Set<string>>(),
   };
   for (const record of imports.filter(({ reexport }) => !reexport)) {
-    const role = record.role ?? 'production';
+    const role = present(record.role);
     addRole(graph.loaded, record.to, role);
     for (const { name } of record.names) {
       recordUses(graph, { file: record.to, name }, role);
@@ -145,12 +146,12 @@ export function testOnlyFactFindings(
 ): Finding[] {
   const packageOf = packageLookup(facts.packages);
   const roleOf = roleLookup(facts.modules);
-  const definitions = (facts.definitions ?? []).filter(({ file }) => roleOf(file) !== 'test');
+  const definitions = present(facts.definitions).filter(({ file }) => roleOf(file) !== 'test');
   return testOnlyFindings(
     testOnlyCandidates({
-      modules: facts.modules ?? [],
+      modules: present(facts.modules),
       definitions,
-      imports: facts.imports ?? [],
+      imports: present(facts.imports),
     }),
     {
       analyzerName,

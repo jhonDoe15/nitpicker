@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../../typed/node-views.mts';
+import { nameOf, propertyName } from '../../typed/node-views.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../../typed/syntax-views.mts';
 import { CONSTANT_NAME } from '../construction/url-values.mts';
 import { PATH_CALLS, PATH_OBJECTS } from './path-names.mts';
@@ -34,11 +34,14 @@ function pathCall(callee: TSESTree.Node): boolean {
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return PATH_CALLS.has(callee.name);
   }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
-    return false;
-  }
-  const method = nameOf(callee.property) ?? '';
-  const owner = nameOf(callee.object) ?? '';
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed && isPathMethod(callee)
+  );
+}
+
+function isPathMethod(callee: TSESTree.MemberExpression): boolean {
+  const method = String(nameOf(callee.property));
+  const owner = String(nameOf(callee.object));
   return (
     (PATH_METHODS.has(method) && PATH_OBJECTS.has(owner)) ||
     PATH_CALLS.has(method) ||
@@ -46,13 +49,17 @@ function pathCall(callee: TSESTree.Node): boolean {
   );
 }
 
+function isFoldingMethod(callee: TSESTree.MemberExpression): boolean {
+  const method = String(nameOf(callee.property));
+  return (
+    FOLDING_METHODS.has(method) ||
+    (FOLDING_NAME.test(method) && !PATH_OBJECTS.has(String(nameOf(callee.object))))
+  );
+}
+
 function foldingCall(callee: TSESTree.Node): boolean {
   if (callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed) {
-    const method = nameOf(callee.property) ?? '';
-    return (
-      FOLDING_METHODS.has(method) ||
-      (FOLDING_NAME.test(method) && !PATH_OBJECTS.has(nameOf(callee.object) ?? ''))
-    );
+    return isFoldingMethod(callee);
   }
   return callee.type === AST_NODE_TYPES.Identifier && FOLDING_NAME.test(callee.name);
 }
@@ -86,7 +93,7 @@ function byMember(node: TSESTree.MemberExpression): Operand | undefined {
 }
 
 function byProperty(node: TSESTree.MemberExpression): Operand | undefined {
-  const name = node.computed ? '' : (nameOf(node.property) ?? '');
+  const name = String(propertyName(node));
   if (node.object.type === AST_NODE_TYPES.MetaProperty) {
     return ['dirname', 'filename'].includes(name) ? operand('path', true, name) : undefined;
   }

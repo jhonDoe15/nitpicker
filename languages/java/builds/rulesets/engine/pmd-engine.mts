@@ -31,7 +31,7 @@ import {
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import { covers, crashLog, isCrashed, onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
-import { MAIN_SOURCE_RULES, engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
+import { engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
 import {
   ENGINE_FALLBACK,
   fellBack,
@@ -42,6 +42,7 @@ import {
   stopBeforeEngine,
   type LoadCheck,
 } from './pmd-fallback.mts';
+import { engineRuleArguments } from './arguments/rule-arguments.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
 import { pmdSafeRulesets } from './safe/pmd-safe.mts';
 import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
@@ -60,22 +61,16 @@ export type PmdEnginePlan = {
   readonly pmdJar: string;
   readonly javaHome: string;
   readonly suppressMarker: string;
-  /**
-   * The module's main source folders. When there are any, the same engine call runs
-   * `MAIN_SOURCE_RULES`, engine rules PMD has no counterpart of, over the main files only; their
-   * rows print as PMD rows.
-   */
+  /** The module's main source folders: when there are any, `MAIN_SOURCE_RULES` run over them. */
   readonly mainSources?: readonly string[];
+  /** The compile and runtime class path of the main sources; empty when it is not known. */
+  readonly mainClasspath?: readonly string[];
 };
 export type PmdEngineHooks = EngineHooks & { readonly loadCheck?: LoadCheck };
 export const ENGINE_SARIF = 'pmd-engine.sarif';
 export const ENGINE_LOG = 'pmd-engine-log.txt';
 const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
-const XPATH_RULE_KIND = '_XPath';
-/** Reads the test sources against the classes of the run, which the engine call holds together. */
-export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
-export const GIT_ENVIRONMENT_RULE = 'GitWithInheritedEnvironmentInTest';
 
 export function enginePlanOf(
   plan: unknown,
@@ -97,17 +92,8 @@ export function enginePlanOf(
     javaHome: textOf(fieldOf(plan, 'javaHome')),
     suppressMarker: textOf(fieldOf(plan, 'suppressMarker')),
     mainSources: textsOf(fieldOf(plan, 'mainSources')),
+    mainClasspath: textsOf(fieldOf(plan, 'mainClasspath')),
   };
-}
-
-function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
-  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE, GIT_ENVIRONMENT_RULE];
-  return mainSources.length === 0
-    ? ['--rules', always.join(',')]
-    : [
-        ...['--rules', [...always, ...MAIN_SOURCE_RULES].join(',')],
-        ...['--main-roots', mainSources.join(path.delimiter)],
-      ];
 }
 
 function pmdRulesets(

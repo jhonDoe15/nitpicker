@@ -58,7 +58,7 @@ function runsOf(statements: readonly TreeNode[]): Guard[][] {
 }
 
 function guardName({ node }: Guard): string {
-  return `\`${present(node.children[0]).text ?? ''}\` (line ${String(node.start)})`;
+  return `\`${present(present(node.children[0]).text)}\` (line ${String(node.start)})`;
 }
 
 function guardFinding(run: readonly Guard[], file: string): BranchFinding {

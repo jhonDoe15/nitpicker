@@ -1,4 +1,5 @@
 import { MESSAGES, renderMessage } from '../../policy.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { causeIndex } from './stability-cause.mts';
 import { remembered, setMap } from './graph-maps.mts';
 import type { RoleLike } from '../features/typed/role-types.mts';
@@ -17,7 +18,7 @@ type Pair = {
   readonly edge: StabilityEdge;
 };
 
-type Instability = (level: Level, name: string) => number | undefined;
+type Instability = (level: Level, name: string) => number;
 
 type DirectionContext = {
   readonly context: GraphContext;
@@ -33,8 +34,8 @@ export function rounded(value: number): number {
   return Math.round(value * ROUNDING) / ROUNDING;
 }
 
-function unitInstabilityOf(fanIn: number, fanOut: number): number | undefined {
-  return fanIn + fanOut === 0 ? undefined : rounded(fanOut / (fanIn + fanOut));
+function unitInstabilityOf(fanIn: number, fanOut: number): number {
+  return rounded(fanOut / (fanIn + fanOut));
 }
 
 function graphContext({
@@ -61,7 +62,7 @@ function graphContext({
   function labelOf(level: Level, module: string): string {
     const found = role(module);
     return level === 'unit' && found.kind === 'feature'
-      ? `feature ${found.directory ?? ''}`
+      ? `feature ${present(found.directory)}`
       : `${groupNoun} ${group(module)}`;
   }
   function fileOf(module: string): string {
@@ -73,7 +74,7 @@ function graphContext({
 function unitInstabilities(
   edges: readonly StabilityEdge[],
   unitOf: (module: string) => string,
-): (unit: string) => number | undefined {
+): (unit: string) => number {
   const crossing = edges.filter((edge) => unitOf(edge.source) !== unitOf(edge.target));
   const fanIn = setMap(
     crossing.map(({ source, target }): [string, string] => [unitOf(target), source]),
@@ -143,11 +144,7 @@ function directionOf(
 ): StabilityDirection[] {
   const sourceInstability = instability(pair.level, pair.source);
   const targetInstability = instability(pair.level, pair.target);
-  if (
-    typeof sourceInstability !== 'number' ||
-    typeof targetInstability !== 'number' ||
-    sourceInstability >= targetInstability
-  ) {
+  if (sourceInstability >= targetInstability) {
     return [];
   }
   return [
@@ -187,7 +184,7 @@ export function stabilityDirections({ edges, ...graph }: StabilityGraph): Stabil
     package: unitInstabilities(edges, context.group),
     unit: unitInstabilities(edges, context.unitOf),
   };
-  function instability(level: Level, name: string): number | undefined {
+  function instability(level: Level, name: string): number {
     return byLevel[level](name);
   }
   const causeOf = causeIndex(context, edges);

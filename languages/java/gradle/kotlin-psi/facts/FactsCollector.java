@@ -167,6 +167,11 @@ public final class FactsCollector {
       calls.call((KtCallExpression) element, frame);
       timeouts.call((KtCallExpression) element, frame);
       locking.call((KtCallExpression) element, frame);
+    } else if (element instanceof KtCallableReferenceExpression) {
+      KtCallableReferenceExpression reference = (KtCallableReferenceExpression) element;
+      locking.reference(reference, frame);
+      state.references.add(reference.getCallableReference().getReferencedName());
+      calls.reference(reference, frame);
     } else if (element instanceof KtSuperTypeCallEntry) {
       KtSuperTypeCallEntry entry = (KtSuperTypeCallEntry) element;
       calls.delegation(element, nameOf(entry.getCalleeExpression()), entry.getValueArguments(), List.of());
@@ -185,9 +190,6 @@ public final class FactsCollector {
       predicates.containsForm((KtDotQualifiedExpression) element, frame);
     } else if (element instanceof KtWhenExpression) {
       predicates.when((KtWhenExpression) element, frame);
-    } else if (element instanceof KtCallableReferenceExpression) {
-      state.references.add(((KtCallableReferenceExpression) element).getCallableReference().getReferencedName());
-      calls.reference((KtCallableReferenceExpression) element, frame);
     }
   }
 }

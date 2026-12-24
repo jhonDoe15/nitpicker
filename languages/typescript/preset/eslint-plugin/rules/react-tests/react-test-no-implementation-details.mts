@@ -123,7 +123,7 @@ function reactMock(
 }
 
 function importedBindings(statement: TSESTree.ImportDeclaration): ImportedBindings {
-  const names = wrapperFactories.get(statement.source.value) ?? new Set<string>();
+  const names = new Set(wrapperFactories.get(statement.source.value));
   const specifiers = statement.specifiers;
   return {
     namespaces: specifiers.filter(({ type }) => type !== AST_NODE_TYPES.ImportSpecifier),
@@ -165,15 +165,14 @@ function calleeOf(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
 
 function isWrapperFactoryCall(node: TSESTree.Node | undefined, bindings: FactoryBindings): boolean {
   const callee = calleeOf(node);
-  if (callee === undefined) {
-    return false;
-  }
-  if (callee.type === AST_NODE_TYPES.Identifier) {
+  if (callee?.type === AST_NODE_TYPES.Identifier) {
     return bindings.functions.has(callee.name);
   }
-  const name = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
+  if (callee?.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const name = memberName(callee);
   return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     bindings.namespaces.has(callee.object.name) &&
     name !== undefined &&

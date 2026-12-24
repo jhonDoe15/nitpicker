@@ -30,7 +30,7 @@ function segmentsOf(command: string): string[] {
   return command
     .split(SEGMENT_BREAK)
     .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0 && !PRINTERS.has(segment.split(/\s+/u)[0] ?? ''));
+    .filter((segment) => segment.length > 0 && !PRINTERS.has(segment.split(/\s+/u, 1).join('')));
 }
 
 function calledScripts(scripts: Scripts, segment: string): string[] {

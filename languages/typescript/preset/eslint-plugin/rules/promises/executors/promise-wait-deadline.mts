@@ -67,7 +67,7 @@ function emitterOf(call: ListenerUse['call']): TSESTree.Node {
       chain.push(receiver.callee.object);
     }
   }
-  return chain.at(-1) ?? call.callee.object;
+  return chain.reduce((_outer, inner) => inner);
 }
 
 function isNetwork(services: Services, receiver: TSESTree.Node): boolean {

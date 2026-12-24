@@ -3,6 +3,7 @@
 //! arguments is captured, so neither is ever redundant. Types are compared as javac prints them: with type variables and type arguments.
 use super::Lint;
 use super::shown::type_shown;
+use super::unchecked::casts::var_local;
 use crate::java::fields::Fields;
 use crate::java::types::expr::unwrap;
 use crate::engine::source::{children, parent};
@@ -22,7 +23,7 @@ pub fn check(lint: &Lint) {
     if casts.is_empty() {
         return;
     }
-    let printing = lint.resolver.printing();
+    let printing = lint.resolver.linting();
     for cast in casts {
         match redundant(&printing, cast).filter(|found| found.as_ref().is_none_or(|target| !generic_outer(lint, target))) {
             Some(Some(target)) => lint.report(Lint::line(cast), CAST, format!("redundant cast to {}", type_shown(lint.index, &target))),
@@ -49,10 +50,37 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
         return Some(None);
     }
     let actual = resolver.type_of(value)?;
+    if captured(&actual) && inferred(resolver, value) {
+        return None;
+    }
     if wild(&actual) || actual == Type::Null || unknown(&actual) || unknown(&target) {
         return if unknown(&actual) || unknown(&target) { None } else { Some(None) };
     }
     Some((actual == target).then_some(target))
+}
+
+/// Whether a type is the variable javac captures a wildcard to, or an array of it.
+fn captured(kind: &Type) -> bool {
+    match kind {
+        Type::Array(element) => captured(element),
+        other => matches!(other, Type::Wildcard | Type::Bounded(..)),
+    }
+}
+
+/// Whether javac can infer another type for a value than the captured variable the engine gives it: through a generic
+/// method, a diamond, a conditional or a `var` local.
+fn inferred(resolver: &Resolver, value: Node) -> bool {
+    let mut found = false;
+    crate::engine::source::walk(value, |node| {
+        found |= match node.kind() {
+            "ternary_expression" | "switch_expression" => true,
+            "method_invocation" => resolver.resolve_call(node).is_none_or(|call| !call.method.type_parameters.is_empty()),
+            "object_creation_expression" => crate::java::javac::classes::diamond(resolver.file, node),
+            "identifier" => var_local(resolver.file, node),
+            _ => false,
+        };
+    });
+    found
 }
 
 /// Has a wildcard among its own type arguments, which javac captures: `List<?>`, not `List<List<?>>`.

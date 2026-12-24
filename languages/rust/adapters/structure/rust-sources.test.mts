@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { isTestLine, readRustSources, testSpans } from './rust-sources.mts';
 
 const roots: string[] = [];
@@ -119,5 +120,27 @@ describe('readRustSources', () => {
       'tests/api.rs true',
     ]);
     expect(isTestLine(sources[1] ?? { test: false, testLines: [] }, 1)).toBe(false);
+  });
+});
+
+describe.skipIf(findEngine({}) === undefined)('test modules declared in another file', () => {
+  it('marks the files another file declares as #[cfg(test)] modules', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'rust-sources-'));
+    roots.push(root);
+    mkdirSync(path.join(root, 'src/fixtures'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'src/lib.rs'),
+      '#[cfg(test)]\nmod fixtures;\nmod used;\n#[cfg(not(test))]\nmod real;\n',
+    );
+    for (const file of ['fixtures/mod.rs', 'fixtures/rows.rs', 'used.rs', 'real.rs']) {
+      writeFileSync(path.join(root, 'src', file), 'pub fn a() {}\n');
+    }
+
+    const sources = readRustSources(root);
+
+    expect(sources.filter(({ test }) => test).map(({ path: file }) => file)).toEqual([
+      'src/fixtures/mod.rs',
+      'src/fixtures/rows.rs',
+    ]);
   });
 });

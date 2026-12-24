@@ -58,11 +58,32 @@ function headerCall(value: TSESTree.CallExpression): boolean {
   const [key] = value.arguments;
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
-    ['get', 'getHeader'].includes(nameOf(callee.property) ?? '') &&
+    ['get', 'getHeader'].includes(String(nameOf(callee.property))) &&
     key !== undefined &&
     isLocationKey(key) &&
     (isHeadersObject(callee.object) || nameOf(callee.property) === 'getHeader')
   );
+}
+
+function destructuresLocation(pattern: TSESTree.ObjectPattern, name: string): boolean {
+  return pattern.properties.some(
+    (property) =>
+      property.type === AST_NODE_TYPES.Property &&
+      isLocationKey(property.key) &&
+      property.value.type === AST_NODE_TYPES.Identifier &&
+      property.value.name === name,
+  );
+}
+
+function declaredStep(
+  { id }: TSESTree.VariableDeclarator,
+  init: TSESTree.Expression,
+  name: string,
+): TSESTree.Node | boolean {
+  if (id.type === AST_NODE_TYPES.ObjectPattern) {
+    return isHeadersObject(init) && destructuresLocation(id, name);
+  }
+  return id.type === AST_NODE_TYPES.Identifier ? init : false;
 }
 
 function bindingStep(context: Context, node: TSESTree.Identifier): TSESTree.Node | boolean {
@@ -70,20 +91,7 @@ function bindingStep(context: Context, node: TSESTree.Identifier): TSESTree.Node
   if (definition?.type !== TSESLint.Scope.DefinitionType.Variable || !definition.node.init) {
     return false;
   }
-  const { id, init } = definition.node;
-  if (id.type === AST_NODE_TYPES.ObjectPattern) {
-    return (
-      isHeadersObject(init) &&
-      id.properties.some(
-        (property) =>
-          property.type === AST_NODE_TYPES.Property &&
-          isLocationKey(property.key) &&
-          property.value.type === AST_NODE_TYPES.Identifier &&
-          property.value.name === node.name,
-      )
-    );
-  }
-  return id.type === AST_NODE_TYPES.Identifier ? init : false;
+  return declaredStep(definition.node, definition.node.init, node.name);
 }
 
 function locationStep(context: Context, value: TSESTree.Node): TSESTree.Node | boolean {
@@ -135,8 +143,8 @@ function isRequestCall(node: TSESTree.CallExpression): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    REQUEST_METHODS.has(nameOf(callee.property) ?? '') &&
-    REQUEST_OWNERS.has(nameOf(callee.object) ?? '')
+    REQUEST_METHODS.has(String(nameOf(callee.property))) &&
+    REQUEST_OWNERS.has(String(nameOf(callee.object)))
   );
 }
 
@@ -157,6 +165,28 @@ function isRelativeText(context: Context, node: TSESTree.Node): boolean {
 function checksAbsolute(context: Context, node: TSESTree.Node): boolean {
   const scope = ancestorsOf(node).find(isFunction) ?? context.sourceCode.ast;
   return ABSOLUTE_CHECK.test(context.sourceCode.getText(scope));
+}
+
+function isUnresolvedRequest(
+  context: Context,
+  node: TSESTree.CallExpression,
+  argument: TSESTree.Node,
+): boolean {
+  return isRequestCall(node) && isLocationRead(context, argument) && !checksAbsolute(context, node);
+}
+
+function isRelativeRedirect(
+  context: Context,
+  callee: TSESTree.Node,
+  argument: TSESTree.Node,
+): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    nameOf(callee.property) === 'redirect' &&
+    REDIRECT_OWNERS.has(String(nameOf(callee.object))) &&
+    isRelativeText(context, argument)
+  );
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {
@@ -199,23 +229,12 @@ export const rule: TSESLint.RuleModule<MessageId> = {
       },
       CallExpression(node: TSESTree.CallExpression) {
         const [argument] = node.arguments;
-        const { callee } = node;
         if (argument === undefined || argument.type === AST_NODE_TYPES.SpreadElement) {
           return;
         }
-        if (
-          isRequestCall(node) &&
-          isLocationRead(context, argument) &&
-          !checksAbsolute(context, node)
-        ) {
+        if (isUnresolvedRequest(context, node, argument)) {
           context.report({ node, messageId: LOCATION });
-        } else if (
-          callee.type === AST_NODE_TYPES.MemberExpression &&
-          !callee.computed &&
-          nameOf(callee.property) === 'redirect' &&
-          REDIRECT_OWNERS.has(nameOf(callee.object) ?? '') &&
-          isRelativeText(context, argument)
-        ) {
+        } else if (isRelativeRedirect(context, node.callee, argument)) {
           context.report({ node, messageId: 'redirect' });
         }
       },

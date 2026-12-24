@@ -15,7 +15,7 @@ function isParentOf(value: TSESTree.Node, name: string): boolean {
     return false;
   }
   const object = unwrapped(link.object);
-  const property = memberName(link) ?? '';
+  const property = String(memberName(link));
   const names = link === step ? PARENT_LINKS : PARENT_CALLS;
   return object.type === AST_NODE_TYPES.Identifier && object.name === name && names.has(property);
 }
@@ -32,15 +32,11 @@ function parentStep(node: TSESTree.Node | undefined): string | undefined {
   return isParentOf(step.right, step.left.name) ? step.left.name : undefined;
 }
 
-export function climbingName(loop: TSESTree.Node): string | undefined {
+type Climb = TSESTree.ForStatement | TSESTree.WhileStatement | TSESTree.DoWhileStatement;
+
+export function climbingName(loop: Climb): string | undefined {
   if (loop.type === AST_NODE_TYPES.ForStatement) {
     return parentStep(loop.update ?? undefined);
-  }
-  if (
-    loop.type !== AST_NODE_TYPES.WhileStatement &&
-    loop.type !== AST_NODE_TYPES.DoWhileStatement
-  ) {
-    return undefined;
   }
   const statements =
     loop.body.type === AST_NODE_TYPES.BlockStatement ? loop.body.body : [loop.body];

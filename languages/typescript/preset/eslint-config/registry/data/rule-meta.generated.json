@@ -2901,6 +2901,19 @@
             }
           }
         },
+        "no-misplaced-middleware": {
+          "file": "rules/middleware-order/no-misplaced-middleware.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Register Express middleware where it takes effect" },
+            "schema": [],
+            "messages": {
+              "lateParser": "Express runs handlers in registration order: what is registered on line {{line}} reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+              "earlyHandler": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+              "threeParameters": "Express tells an error handler apart by its four parameters. With three it is ordinary middleware: errors skip it, and the first parameter receives the request. Add `next` as the fourth."
+            }
+          }
+        },
         "no-mocking-subject-under-test": {
           "file": "rules/test-runtime/assertions/no-mocking-subject-under-test.mjs",
           "meta": {
@@ -5524,6 +5537,19 @@
             "schema": [],
             "messages": {
               "literalId": "This component is rendered once per item, so the literal id `{{id}}` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent."
+            }
+          }
+        },
+        "react-no-out-of-order-response": {
+          "file": "rules/react/responses/react-no-out-of-order-response.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Disallow showing the answer of a request started on each change without checking that it is still the latest one"
+            },
+            "schema": [],
+            "messages": {
+              "outOfOrder": "Each change starts another `{{reader}}`, and answers can arrive in another order than they were asked for: when an older one comes last, `{{setter}}` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `{{setter}}`."
             }
           }
         },

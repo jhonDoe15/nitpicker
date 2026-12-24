@@ -156,3 +156,23 @@ describe('partly shared statement runs', () => {
     expect(present(finding.run).every(({ start, end }) => start <= end)).toBe(true);
   });
 });
+
+describe('several shared runs', () => {
+  const OTHER = `
+    const entry = cache.read(name, options.region);
+    const value = unpack(entry.body, options.format);
+    metrics.count(value, name, entry.age);
+    trace.add(value, entry.body, options.region, name);`;
+  const source = (first: string, second: string) =>
+    functions(
+      `\n    prepare(request);${first}\n    reject(request);${second}\n    return 1;`,
+      `\n    log(name);${first}\n    while (options.busy) { wait(); }${second}\n    return 2;`,
+    );
+
+  it.each([
+    ['the longer run comes first', `${RUN}\n    audit.close(token, name);`, OTHER],
+    ['the longer run comes last', OTHER, `${RUN}\n    audit.close(token, name);`],
+  ])('reports the run that shares the most when %s', (_case, first, second) => {
+    expect(provedSource(source(first, second)).verdict).toBe('partial-run');
+  });
+});

@@ -1,0 +1,26 @@
+{
+  "b2ee723fab56": {
+    "verdict": "true",
+    "reason": "All three callers parse the cookie and at once reduce it to the remembered sessions; nobody uses the raw parse."
+  },
+  "495689e2e14e": {
+    "verdict": "true",
+    "reason": "Every API route adds the derived questions and then strips the internal projections; a route that forgets the second step leaks internal data."
+  },
+  "9cce8e6367d7": {
+    "verdict": "debatable",
+    "reason": "All three callers format the percentage the same way, but keeping the number apart from its text is a fair choice, and a test reads the number."
+  },
+  "adba8fe6028e": {
+    "verdict": "true",
+    "reason": "All three routes load the teams and then add the billing status with the same call; none returns the plain list."
+  },
+  "590e9fcd93e8": {
+    "verdict": "unrelated",
+    "reason": "The house rule against `null`, reported for the changed return type; it says nothing about the fallback the callers repeat."
+  },
+  "a35dd577fa33": {
+    "verdict": "true",
+    "reason": "All four callers turn a missing token into an empty text, which the function did itself before the patch."
+  }
+}

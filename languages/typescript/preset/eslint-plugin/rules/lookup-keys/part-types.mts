@@ -56,19 +56,25 @@ function convertedValue(part: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
+function isConvertedNumber(
+  services: NonNullable<ReturnType<typeof typeServices>>,
+  converted: TSESTree.Node,
+): boolean {
+  const checker = services.program.getTypeChecker();
+  const inner = checker.getNonNullableType(services.getTypeAtLocation(converted));
+  return (inner.isUnion() ? inner.types : [inner]).every(isNumeric);
+}
+
 export function partKind(context: Context, part: TSESTree.Node): PartKind | undefined {
   const services = typeServices(context);
   if (services === undefined || SAFE_NAME.test(calleeNameOf(part) ?? '')) {
     return undefined;
   }
-  const checker = services.program.getTypeChecker();
   const converted = convertedValue(part);
-  if (converted !== undefined) {
-    const inner = checker.getNonNullableType(services.getTypeAtLocation(converted));
-    if ((inner.isUnion() ? inner.types : [inner]).every(isNumeric)) {
-      return undefined;
-    }
+  if (converted !== undefined && isConvertedNumber(services, converted)) {
+    return undefined;
   }
+  const checker = services.program.getTypeChecker();
   const type = checker.getNonNullableType(services.getTypeAtLocation(part));
   const kinds = (type.isUnion() ? type.types : [type]).map(kindOfMember);
   return kinds.includes(OBJECT_KIND) ? OBJECT_KIND : kinds.find((kind) => kind !== undefined);

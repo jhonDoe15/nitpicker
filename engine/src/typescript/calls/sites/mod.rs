@@ -117,7 +117,7 @@ impl<'a> Site<'_, 'a> {
     }
 
     pub fn call(&self, node: NodeId, call: &CallExpression<'a>) -> Call {
-        let (uses, promised) = uses::of(self, node);
+        let (uses, promised, apart) = uses::of(self, node);
         let awaited = matches!(self.kind(self.up(node).1), AstKind::AwaitExpression(_));
         Call {
             file: self.relative.to_string(),
@@ -128,6 +128,7 @@ impl<'a> Site<'_, 'a> {
             uses,
             catch: promised.or_else(|| self.catch(node)),
             awaited,
+            apart,
         }
     }
 }

@@ -3,6 +3,7 @@
 pub mod crates;
 pub mod flags;
 pub mod honesty;
+pub mod images;
 pub mod loops;
 pub mod memory;
 pub mod order;
@@ -41,6 +42,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(per_item::regex::RegexPerCall::default()),
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
+        Box::new(images::moving_tag::MovingImage),
         Box::new(flags::BooleanFlagParameter::default()),
         Box::new(timeouts::client::ClientWithoutTimeout),
         Box::new(honesty::assertion::TestWithoutAssertion),

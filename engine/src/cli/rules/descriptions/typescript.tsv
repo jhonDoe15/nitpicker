@@ -109,6 +109,7 @@ no-falsy-error-check	eslint/nitpicker/no-falsy-error-check	Report a caught error
 no-filtered-positional-pairing	eslint/nitpicker/no-filtered-positional-pairing	Disallow pairing a filtered list by position with a list that was not filtered the same way.
 no-first-test-charged-setup	eslint/nitpicker/no-first-test-charged-setup	"{{name}}" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter.
 no-fixed-port-in-tests	eslint/nitpicker/no-fixed-port-in-tests	Start test servers on port 0 instead of a fixed port.
+no-misplaced-middleware	eslint/nitpicker/no-misplaced-middleware	Register Express middleware where it takes effect.
 no-unhandled-request-passthrough	eslint/nitpicker/no-unhandled-request-passthrough	Make a mock server fail on a request that no handler matches.
 no-fixed-sleep-synchronization	eslint/nitpicker/no-fixed-sleep-synchronization	Fixed sleeps are non-deterministic; wait on a condition with {{waitOnCondition}}.
 no-float-equality-in-tests	eslint/nitpicker/no-float-equality-in-tests	Ban exact equality assertions against a non-integral float literal.
@@ -334,6 +335,7 @@ react-no-hardcoded-colors	eslint/nitpicker/react-no-hardcoded-colors	Take colors
 react-no-hydration-mismatch	eslint/nitpicker/react-no-hydration-mismatch	Disallow rendered output that branches on browser-only values in a server-rendered app.
 react-no-leaked-effect-resource	eslint/nitpicker/react-no-leaked-effect-resource	Require effects to close the sockets, workers, observers and loops they open.
 react-no-literal-id-in-list-component	eslint/nitpicker/react-no-literal-id-in-list-component	Disallow a literal DOM id in a component rendered once per item.
+react-no-out-of-order-response	eslint/nitpicker/react-no-out-of-order-response	Disallow showing the answer of a request started on each change without checking that it is still the latest one.
 react-no-random-key	eslint/nitpicker/react-no-random-key	Disallow keys generated from randomness or the clock.
 react-no-render-side-effect	eslint/nitpicker/react-no-render-side-effect	Disallow navigation, document listeners and title writes while rendering.
 react-no-stale-state-update	eslint/nitpicker/react-no-stale-state-update	Disallow state updates built from a state value that is already out of date.

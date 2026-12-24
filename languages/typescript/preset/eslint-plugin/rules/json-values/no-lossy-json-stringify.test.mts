@@ -48,6 +48,7 @@ project.tester.run('no-lossy-json-stringify', rule, {
     typed('JSON.stringify([...map]);'),
     typed('JSON.stringify(Object.fromEntries(map));'),
     typed('JSON.stringify(money);'),
+    typed('JSON.stringify(...params);'),
     typed('JSON.stringify(moneys);'),
     typed(`JSON.stringify(row, (_, v) => (typeof v === "bigint" ? \`\${v}n\` : v));`),
     typed('JSON.stringify(map, replacer);'),

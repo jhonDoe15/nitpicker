@@ -367,6 +367,10 @@ describe('workflow location', () => {
     );
   });
 
+  it('names a folder without any letter or digit by its digest alone', () => {
+    expect(workflowPath('/repo/___', '/repo')).toBe('.github/workflows/nitpicker-bda25155.yml');
+  });
+
   it.each([
     ['a-b', 'a/b', 'nitpicker-a-b.yml', 'nitpicker-a--b.yml'],
     ['my_app', 'My_App', 'nitpicker-my_app.yml', 'nitpicker-my-app-0e86b84b.yml'],

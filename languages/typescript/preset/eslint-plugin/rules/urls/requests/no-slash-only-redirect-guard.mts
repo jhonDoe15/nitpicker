@@ -52,6 +52,10 @@ function isSlash(node: TSESTree.Node | undefined): boolean {
   return node !== undefined && stringValue(node) === '/';
 }
 
+function patternOf(node: TSESTree.Node): string | undefined {
+  return node.type === AST_NODE_TYPES.Literal && 'regex' in node ? node.regex.pattern : undefined;
+}
+
 function testedTarget(value: TSESTree.CallExpression): TSESTree.Node | undefined {
   const { callee } = value;
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
@@ -61,10 +65,7 @@ function testedTarget(value: TSESTree.CallExpression): TSESTree.Node | undefined
   if (method === 'startsWith' && isSlash(value.arguments[0])) {
     return callee.object;
   }
-  const { object } = callee;
-  const pattern =
-    object.type === AST_NODE_TYPES.Literal && 'regex' in object ? object.regex.pattern : undefined;
-  return method === 'test' && pattern !== undefined && BARE_SLASH_PATTERNS.has(pattern)
+  return method === 'test' && BARE_SLASH_PATTERNS.has(String(patternOf(callee.object)))
     ? value.arguments[0]
     : undefined;
 }
@@ -76,19 +77,27 @@ function slashOperand(value: TSESTree.BinaryExpression): TSESTree.Node | undefin
   return isSlash(value.left) ? value.right : undefined;
 }
 
+function indexedTarget(member: TSESTree.MemberExpression): TSESTree.Node | undefined {
+  const { property } = member;
+  return member.computed && stringValue(property) === undefined && nameOf(property) === undefined
+    ? member.object
+    : undefined;
+}
+
+function charAtTarget(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression && nameOf(callee.property) === 'charAt'
+    ? callee.object
+    : undefined;
+}
+
 function comparedTarget(value: TSESTree.BinaryExpression): TSESTree.Node | undefined {
   const read = slashOperand(value);
-  const inner = read === undefined ? undefined : unwrapOf(read, NULLISH_WRAPPERS);
-  if (inner?.type === AST_NODE_TYPES.MemberExpression && inner.computed) {
-    return stringValue(inner.property) === undefined && nameOf(inner.property) === undefined
-      ? inner.object
-      : undefined;
+  const inner = read && unwrapOf(read, NULLISH_WRAPPERS);
+  if (inner?.type === AST_NODE_TYPES.MemberExpression) {
+    return indexedTarget(inner);
   }
-  return inner?.type === AST_NODE_TYPES.CallExpression &&
-    inner.callee.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(inner.callee.property) === 'charAt'
-    ? inner.callee.object
-    : undefined;
+  return inner?.type === AST_NODE_TYPES.CallExpression ? charAtTarget(inner) : undefined;
 }
 
 function slashGuardTarget(node: TSESTree.Node): TSESTree.Node | undefined {
@@ -109,12 +118,10 @@ function isSink(node: TSESTree.CallExpression): boolean {
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return false;
   }
-  const method = nameOf(callee.property) ?? '';
-  const owner = lastNameOf(callee.object) ?? '';
+  const method = String(nameOf(callee.property));
   return (
     REDIRECT_CALLS.has(method) ||
-    (method === 'redirect' && owner !== '') ||
-    (ROUTER_METHODS.has(method) && ROUTER_OWNER.test(owner))
+    (ROUTER_METHODS.has(method) && ROUTER_OWNER.test(String(lastNameOf(callee.object))))
   );
 }
 
@@ -191,7 +198,7 @@ function reportGuards(context: RuleContext, guards: readonly Guard[], region: TS
   for (const guard of guards) {
     const guardScope = scopeText(sourceCode, guard.test);
     if (
-      TARGET_NAME.test(lastNameOf(guard.target) ?? '') &&
+      TARGET_NAME.test(String(lastNameOf(guard.target))) &&
       !DOUBLE_SLASH_CHECK.test(guardScope) &&
       !HELPER_CHECK.test(guardScope) &&
       usesTarget(context, region, sourceCode.getText(guard.target))

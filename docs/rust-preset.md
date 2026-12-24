@@ -17,13 +17,35 @@ choices instead of writing rules of its own.
 
 ## Selection
 
-`"preset": "rust"` in `nitpicker.config.json`. Like `go`, `java` and `python` it is never picked
-silently: a project without a `preset` whose source roots hold no TypeScript or JavaScript but that
-has a `Cargo.toml` stops with a config error naming the preset to set.
+`"preset": "rust"` in `nitpicker.config.json`. Like `go`, `java` and `python` it is not picked
+silently for one project: a project without a `preset` whose source roots hold no TypeScript or
+JavaScript but that has a `Cargo.toml` stops with a config error naming the preset to set. The
+members of a Cargo workspace at the top of a repository get it without being named, also beside a
+top project of another language; `"projects": []` in the top config turns that off.
 
-The project root is a folder with a `Cargo.toml`: one package, or a workspace. At the root of a
-workspace the preset checks every member (`--workspace`); in a member's folder it checks that
-package only.
+The project root is a folder with a `Cargo.toml`: one package, or a workspace.
+
+### Cargo workspaces
+
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) once the
+top has a `nitpicker.config.json` (`{ "preset": "rust" }` is enough): each member is a project with its own report, thresholds and exceptions, and only the members the change
+touches, and those that depend on them by path, run. Members are found the way cargo finds them:
+`members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
+root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,
+`Cargo.lock`, toolchain, rustfmt, clippy or cargo-deny file runs every member.
+
+- In a member's folder cargo checks that package only. At the root, the members that are projects of
+  their own are left out (`--workspace --exclude <member>`, or `--package <name>` for each package
+  that is left).
+- When a package the member builds on does not compile, the member gets a `build/compile-error` on
+  its `Cargo.toml` that names the broken file.
+- The [feature boundary rules](#feature-boundaries) see one member at a time, so a use of another
+  member is not checked. With `"projects": []` they see the whole workspace (#5550).
+- The tests of a member count for that member's coverage and mutation testing only.
+- `"projects": []` in `nitpicker.config.json` keeps the workspace one project, checked with
+  `--workspace`, so tests in one member count for the code of another.
+- The settings of the top `nitpicker.config.json` apply to every member. A `paths` or `exclude`
+  entry there is written from the top; in a member's own config it is written from the member.
 
 The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
 project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
@@ -47,6 +69,20 @@ Apache-2.0); a missing one is a tool error of its own analyzer that names its in
 
 In CI, an action that downloads prebuilt binaries (such as `taiki-e/install-action`) saves the
 build time of `cargo install`.
+
+### Upgrading a workspace from 0.1.0-rc.5
+
+Up to 0.1.0-rc.5 a Cargo workspace was one project. To keep that, set `"projects": []` in the top
+`nitpicker.config.json`. That turns off every other workspace kind too, so a repository that also has
+npm, pnpm, uv or other workspace members lists its earlier projects instead, such as
+`"projects": [".", "packages/*"]`. Otherwise:
+
+- Reports and thresholds are per member. An `exceptions` or `exclude` path in the top config is
+  still written from the top; one in a member's own config is written from the member.
+- Each member needs tests of its own. A test in one member no longer covers the code of another.
+- The feature boundary rules no longer see a use of another member (#5550).
+- A repository whose top project is in another language gets a Rust project for each member of a
+  Cargo workspace at its top, and those runs need the Rust tools.
 
 ## How it works
 
@@ -83,21 +119,24 @@ full run, and a missing `cargo` is a tool error.
 For each snapshot (the merge base and head) the `rust` analyzer runs:
 
 1. `cargo metadata --no-deps` to find the workspace root and its packages.
-2. `cargo fmt --check` (with `--all` at a workspace root), which follows the project's own
-   `rustfmt.toml` or `.rustfmt.toml`.
+2. `cargo fmt --check` (with `--all` at the root of a workspace that is one project), which follows
+   the project's own `rustfmt.toml` or `.rustfmt.toml`.
 3. One build: `cargo clippy --all-targets --keep-going --message-format=json` with the preset's
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
-   run, so the code is checked once, not once for `cargo check` and again for clippy.
+   run, so the code is checked once, not once for `cargo check` and again for clippy. When a lint
+   error stops the build, clippy runs a second time with `--cap-lints warn`, so
+   the packages and targets behind it are checked too.
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
-it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
-written into the project. The merge base and head each get their own subfolder, reused from run to
-run: Cargo decides freshness by file times, and a shared folder could replay the other snapshot's
-diagnostics for workspace members.
+it, and otherwise under `~/.cache/nitpicker/cargo-target/`, so nothing is written into the project.
+Each project has its own folder there. The members of a workspace share one folder for the clippy build, so
+what they have in common builds once. The merge base and head each get their own subfolder, reused
+from run to run: Cargo decides freshness by file times, and a shared folder could replay the other
+snapshot's diagnostics for workspace members.
 
 ## What runs
 
@@ -141,8 +180,8 @@ both. Top-level modules of a crate are not features by default.
 - A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
   directly under it. Anything deeper is internal.
 - The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
-  child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
-  not followed.
+  child module, an imported name or a workspace crate reached by a path dependency, when both crates
+  are in the same project). Re-exports are not followed.
 - Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
   inside a macro call, a module a macro declares, or a path reached only through a glob import.
 - A source-only run has them too. Without the engine they do not run.
@@ -154,7 +193,8 @@ The project's `rustfmt.toml` always applies: the preset has no formatter setting
 file that does not parse is left to the build, which reports it as a compile error.
 
 `nitpicker --fix` formats the changed `.rs` files with `rustfmt`, from each file's folder so the
-project's `rustfmt.toml` is found, and with the edition of the package the file belongs to.
+project's `rustfmt.toml` is found, and with the edition of the package the file belongs to. It leaves a file that `cargo fmt --check` does not
+cover as it is, such as a crate `cargo vendor` wrote.
 `nitpicker --fix --all --rule rustfmt/format` formats every file `cargo fmt --check` lists, also one
 that was unformatted on the merge base.
 
@@ -205,9 +245,15 @@ fine. The preset turns on the ones that pick one way of doing a thing:
 | `mem_forget`                      | `mem::forget` leaks; use `ManuallyDrop` when skipping a destructor is the point                     | everywhere           |
 | `allow_attributes_without_reason` | An `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here       | everywhere           |
 
+A lint that the project itself denies (`#![deny(clippy::unwrap_used)]`) is reported in tests and
+entry points too, because it fails the build. An error that only a blanket `deny(warnings)` or
+`-D warnings` raised keeps the scope in the table, because the preset turned the lint on. rustc does
+not say when the project turned the same lint on as a warning (`#![warn(clippy::unwrap_used)]`), so
+such a lint in a test is not reported either; deny the lint by name to have it reported.
+
 "Tests" are files under `tests/` and `benches/`, files named `test.rs` or `tests.rs` or ending in
 `_test.rs` or `_tests.rs`, modules under `#[cfg(test)]` or `#[cfg(all(test, ...))]`, and functions
-under `#[test]`, `#[<path>::test(...)]` or `#[rstest]` (found by their rustfmt layout). "Entry points" are
+under `#[test]`, `#[<path>::test(...)]` or `#[rstest]` (found by their rustfmt layout). A file that another file declares as a test module (`#[cfg(test)] mod fixtures;`) is a test too; only the nitpicker engine finds these, so without it they count as production code. "Entry points" are
 the root file of a binary, an example and a build script (`src/main.rs`, `src/bin/*.rs`,
 `examples/*.rs`, `build.rs`); their other modules are held to the rule like library code.
 
@@ -273,13 +319,14 @@ earlier in a function already decide.
 
 The `rust-tests` analyzer runs the tests once, under coverage:
 `cargo llvm-cov nextest --no-report --no-fail-fast` when cargo-nextest is installed, else
-`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at a workspace root), then
+`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at the root of a workspace), then
 `cargo llvm-cov report --json`. Builds go to an `llvm-cov-target` folder inside the snapshot's
 build folder, so the clippy build is not invalidated.
 
 - **Failing tests.** One `tests/tests-failed` tool error lists each failing test with the file,
   line and message of its panic. The other findings still come from the tests that ran.
-- **No tests.** A run in which no test ran is `tests/no-tests-ran`.
+- **No tests.** A run in which no test ran is `tests/no-tests-ran`, unless the crate has no function
+  to test.
 - **Test time.** With cargo-nextest, each passing test has a time, and a test over
   `thresholds.unitTestSeconds` (5 s), or `thresholds.integrationTestSeconds` (30 s) for a test
   under `tests/`, is `test-runtime/slow-test` at its function. `cargo test` gives no time per test
@@ -324,7 +371,8 @@ and then every check of it runs, licenses included. Without one, the preset's de
 It does not check licenses: the preset does not pick a license policy for other people's projects.
 A finding is `cargo-deny/<code>` (`cargo-deny/vulnerability`, `cargo-deny/duplicate`,
 `cargo-deny/source-not-allowed`...), on the `Cargo.toml` line that declares the crate, or on its
-`Cargo.lock` entry when it comes in through another crate. Advisory data comes from the RustSec
+`Cargo.lock` entry when it comes in through another crate (on the project as a whole for a workspace
+member, whose `Cargo.lock` is above it). Advisory data comes from the RustSec
 database (CC0), which cargo-deny fetches.
 
 An advisory published after the base was checked would otherwise look new on head. So in a head
@@ -341,7 +389,7 @@ does not show (a proc-macro dependency named in generated code, say) goes under
 The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
 (`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
 and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. The exceptions are
-`no-shared-temp-path-in-tests`, `no-test-without-assertion`, `no-sleep-before-assertion-in-tests` and
+`no-moving-image-in-tests`, `no-shared-temp-path-in-tests`, `no-test-without-assertion`, `no-sleep-before-assertion-in-tests` and
 `no-inherited-git-environment-in-tests`, which read test code only. Some are the Rust forms of rules the
 TypeScript and Java presets have, some come from bugs fixed in nitpicker's own engine, and some
 report code the language has a simpler form for.
@@ -358,6 +406,7 @@ report code the language has a simpler form for.
 | `no-ignored-global-init`                | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                                                                                                                                                                                                                                                                                                                                                             | Handle or report the error                                                                      |
 | `no-vec-front-shift-in-loop`            | `v.remove(0)` or `v.insert(0, x)` inside a loop on a vector declared outside it (a work list drained from the front, leading items stripped); `VecDeque`, `SmallVec` and maps are left out                                                                                                                                                                                                                                                                                                                                                        | A `VecDeque` (`pop_front`), `drain(..k)` once, or push then `reverse()`                         |
 | `no-hash-order-output`                  | Items of a `HashMap` or `HashSet` returned as a `String`, joined, written or asserted in hash order; sorted, counted and re-collected items pass, and so does a returned list, which the caller may sort                                                                                                                                                                                                                                                                                                                                          |
+| `no-moving-image-in-tests`              | The tag `latest` on a testcontainers image that a registry publishes: a module image (`Postgres::default().with_tag("latest")`), or a listed name (`redis`, `postgres`, `minio/minio`) given to `GenericImage::new` or `with_name`. The last name and tag of a chain count. Left out: any other name, since the project may build it, an image passed to a function together with other values, and a file that calls `with_tag` or `with_name` on a variable                                                                                     | `GenericImage::new("redis", "7.4")`, or the tag the module image pins                           |
 | `no-shared-temp-path-in-tests`          | Two tests of a file that use and remove one temp path, named from literals, the process id and arguments both pass; a counter in the name, a lock or `#[serial]` passes                                                                                                                                                                                                                                                                                                                                                                           |
 | `no-http-client-without-timeout`        | A `reqwest` async client or `ureq` agent built in a file that sets no time limit; `reqwest::blocking`, builders kept or passed on, and limits set in another file are not seen                                                                                                                                                                                                                                                                                                                                                                    | `.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)`                              |
 | `no-test-without-assertion`             | A test with no assertion, `?`, `unwrap`, index, `#[should_panic]`, `Result` return, checking helper (same file, named for a check, or of a helper module) or unknown macro, that does not await a handle it holds                                                                                                                                                                                                                                                                                                                                 | Assert on the result or the effect                                                              |
@@ -368,7 +417,7 @@ report code the language has a simpler form for.
 | `no-boolean-flag-parameter`             | Not run by the preset yet (#5061). A `bool` parameter of a free `pub` or `pub(crate)` function that only decides `if`, `while` and `match` (with `!`, `&&`, `\|\|`), when no call computes it and calls outside test code write both `true` and `false`. Calls are matched by name, so it stays silent when the name is shared, imported from another module or used any other way (a value, a macro, a variable). Left alone: methods, setters and factories, exported or attribute-bound signatures                                             | one function for each behaviour, or an enum                                                     |
 | `no-bypassed-collaborator`              | A struct given a `Clock`, `WallClock`, `UtcClock`, `Generator<DateTime<..>>` or `reqwest::Client` field whose method reads the system clock, or calls `Client::new()` or `reqwest::get`. Left alone: clock reads in a type that times something, `governor` and `quanta` clocks, a client no constructor takes, `Option` fields, builders, renewing the field, test code                                                                                                                                                                          |
 | `no-handwritten-derive`                 | A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that equals the derived one. Left alone: any other body, order or extra method; generics, packed or macro-rewritten structs; a field type with its own `clone` or `hash` in the file; `Clone` of a `Copy` type (clippy answers it); `Hash` or `Copy` unless the file shows `PartialEq` or `Clone` derived or equal to derived                                                                                                                             | `#[derive(..)]` on the struct                                                                   |
-| `no-io-in-loop`                         | Not run by the preset yet (#5142). A query (sqlx, diesel, tokio-postgres) or request (reqwest) once per item of a `for` loop or iterator closure, also through a project function; left out: `while`, `loop`, chunked, fixed and retry loops, calls that run once or end on success, sleeps, transactions, one statement per database, spawned or joined requests, names declared twice, rusqlite                                                                                                                                                 | one statement for all items, a batch endpoint, `join_all` or `buffer_unordered`                 |
+| `no-io-in-loop`                         | Not run by the preset yet (#5142). A query (sqlx, diesel, tokio-postgres) or request (reqwest) once per item of a `for` loop or iterator closure, also through a project function; left out: `while`, `loop`, chunked, fixed and retry loops, calls that run once or end on success, sleeps, transactions (also one the called function opens), a write that records what was just sent, one statement per database, spawned or joined requests, names declared twice, rusqlite                                                                   | one statement for all items, a batch endpoint, `join_all` or `buffer_unordered`                 |
 | `no-regex-compiled-per-call`            | A literal `Regex`, `RegexSet` or `Selector` compiled in a function a loop or iterator closure calls, in any file of the run, or written in an iterator closure; lazy statics, caches, set-up functions and functions returning it are left out; inside a loop it is clippy's `regex_creation_in_loops`                                                                                                                                                                                                                                            | a `static` `LazyLock`                                                                           |
 | `no-uncommitted-transaction`            | A transaction of sqlx, tokio-postgres, postgres or rusqlite that writes, where `commit` is never called or a `return Ok` leaves before the first one. Left alone: read-only transactions, `rollback`, a transaction returned or handed on, closure APIs, exits that ask what a statement returned or whether this is a dry run, test code                                                                                                                                                                                                         | `tx.commit()` before the success exit                                                           |
 | `no-unbounded-input-allocation`         | `with_capacity`, `vec![x; n]`, `resize` or `reserve` sized by a 32 or 64 bit number decoded from input in the same function. Passes when the number, or one computed from it, is first compared (not with 0), given to `min`, `clamp`, `contains`, `filter`, an assertion, a `helper(n)?;` statement or a function named like a check (check, valid, limit, bound, verify, ensure, guard), or narrowed to 8 or 16 bits                                                                                                                            | a limit checked before the allocation                                                           |
@@ -420,15 +469,16 @@ Each is a ticket of the Rust plan (#3384):
 
 ## Known limits
 
+- A workspace member outside the workspace folder (`members = ["../shared"]`) is not a project, and a
+  folder that is both a member and a package with TypeScript or JavaScript sources runs as the
+  latter. List such a folder in `projects` with `"preset": "rust"`.
+
 - cargo-nextest makes an empty `target/nextest/` folder in the project, even though the build goes
   to nitpicker's own folder.
 - The test console check (output a passing test prints) does not run for Rust yet.
 - A test's time is found at its function by the last part of its name; two test functions of the
   same name in different files are told apart only by the first one found.
 
-- A Cargo workspace is one project. Listing its members as separate `projects` of a monorepo
-  config works only when each member folder is named on its own; a `Cargo.toml` `[workspace]` is
-  not expanded into members the way a pnpm or uv workspace is.
 - Test regions inside a file are found by their rustfmt layout: a test module or function whose
   closing brace is not at the indentation of its opening line, or that is written on one line, is
   counted as production code.
