@@ -4,7 +4,7 @@ import { memberName, staticKey, unwrapped, type Context } from '../security/secu
 import { plainName } from './plain-names.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { valueKind } from './value-kinds.mts';
-import { chainOf, concatOperands } from '../typed/node-views.mts';
+import { concatOperands } from '../typed/node-views.mts';
 import { memberChain } from '../collections/costly-forms/repeated-runs.mts';
 
 type MessageId = 'encodeHeader';
@@ -82,14 +82,17 @@ function isRiskyLeaf(plain: TSESTree.Node, header: string): boolean {
       isCallOf(plain, 'JSON', new Set(['stringify'])) || isCallOf(plain, 'path', PATH_FUNCTIONS)
     );
   }
-  if (plain.type === AST_NODE_TYPES.Identifier || plain.type === AST_NODE_TYPES.MemberExpression) {
-    return (
-      RISKY_NAMES.has((plainName(plain) ?? '').toLowerCase()) ||
-      isRequestData(plain) ||
-      (DATA_HEADER.test(header) && DATA_NAME.test(plainName(plain) ?? ''))
-    );
-  }
-  return false;
+  const read =
+    plain.type === AST_NODE_TYPES.Identifier || plain.type === AST_NODE_TYPES.MemberExpression;
+  return read && isRiskyRead(plain, header);
+}
+
+function isRiskyRead(plain: TSESTree.Node, header: string): boolean {
+  return (
+    RISKY_NAMES.has((plainName(plain) ?? '').toLowerCase()) ||
+    isRequestData(plain) ||
+    (DATA_HEADER.test(header) && DATA_NAME.test(plainName(plain) ?? ''))
+  );
 }
 
 function isRiskyText(context: Context, node: TSESTree.Node, header = ''): boolean {
@@ -114,13 +117,18 @@ function headerValues(node: TSESTree.CallExpression): TSESTree.Node[] {
     return [];
   }
   const method = memberName(callee) ?? '';
-  const receiver = plainName(callee.object) ?? '';
   const second = node.arguments[1];
-  if (second === undefined || !SET_METHODS.has(method)) {
-    return [];
+  return second !== undefined && SET_METHODS.has(method) && setsHeader(callee, method)
+    ? [second]
+    : [];
+}
+
+function setsHeader(callee: TSESTree.MemberExpression, method: string): boolean {
+  if (method === 'setHeader' || method === 'appendHeader') {
+    return true;
   }
-  const sets = method === 'setHeader' || method === 'appendHeader';
-  return sets || RECEIVER.test(receiver) || /headers?$/iu.test(receiver) ? [second] : [];
+  const receiver = plainName(callee.object) ?? '';
+  return RECEIVER.test(receiver) || /headers?$/iu.test(receiver);
 }
 
 function objectValues(node: TSESTree.ObjectExpression): TSESTree.Node[] {
@@ -139,15 +147,18 @@ function headerName(value: TSESTree.Node): string {
   if (parent?.type === AST_NODE_TYPES.Property) {
     return staticKey(parent) ?? '';
   }
-  const [name] = parent?.type === AST_NODE_TYPES.CallExpression ? parent.arguments : [];
-  return stringValue(name) ?? '';
+  const call = parent?.type === AST_NODE_TYPES.CallExpression ? parent : undefined;
+  return (call && stringValue(call.arguments[0])) || '';
+}
+
+function outermostBranch(node: TSESTree.Node): TSESTree.Node {
+  return node.parent !== undefined && BRANCHES.has(node.parent.type)
+    ? outermostBranch(node.parent)
+    : node;
 }
 
 function isRequestOptions(node: TSESTree.Node): boolean {
-  const branches = chainOf<TSESTree.Node>(node, (current) =>
-    current.parent !== undefined && BRANCHES.has(current.parent.type) ? current.parent : undefined,
-  );
-  const current = branches.at(-1) ?? node;
+  const current = outermostBranch(node);
   const call = current.parent;
   return (
     call?.type === AST_NODE_TYPES.NewExpression ||

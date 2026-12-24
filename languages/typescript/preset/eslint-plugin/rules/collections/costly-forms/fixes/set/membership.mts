@@ -21,35 +21,41 @@ export type Membership = {
 const ABSENT_COMPARISONS = new Set(['=== -1', '== -1', '< 0', '<= -1']);
 const PRESENT_COMPARISONS = new Set(['!== -1', '!= -1', '>= 0', '> -1']);
 
-function identityElement(callback: TSESTree.Node | undefined): TSESTree.Node | undefined {
-  const name = singleParameter(callback);
-  const body = returnedExpression(callback);
-  const comparison = body === undefined ? undefined : unwrapped(body);
-  if (
-    name === undefined ||
-    comparison?.type !== AST_NODE_TYPES.BinaryExpression ||
-    comparison.operator !== '==='
-  ) {
-    return undefined;
-  }
-  const sides = equalitySides(comparison);
-  const [left, right] = (sides ?? []).map(unwrapped);
-  if (left === undefined || right === undefined) {
-    return undefined;
-  }
+function strictSides(body: TSESTree.Node | undefined): [TSESTree.Node, TSESTree.Node] | undefined {
+  const comparison = body && unwrapped(body);
+  return comparison?.type === AST_NODE_TYPES.BinaryExpression && comparison.operator === '==='
+    ? equalitySides(comparison)
+    : undefined;
+}
+
+function otherSide(
+  [first, second]: [TSESTree.Node, TSESTree.Node],
+  name: string,
+): TSESTree.Node | undefined {
+  const left = unwrapped(first);
+  const right = unwrapped(second);
   if (identifierName(left) === name && !referencesName(right, name)) {
     return right;
   }
   return identifierName(right) === name && !referencesName(left, name) ? left : undefined;
 }
 
-function comparisonKey(call: TSESTree.CallExpression): string | undefined {
-  const comparison = outerOf(call).parent;
-  if (comparison?.type !== AST_NODE_TYPES.BinaryExpression || comparison.left !== call) {
+function identityElement(callback: TSESTree.Node): TSESTree.Node | undefined {
+  const name = singleParameter(callback);
+  const sides = strictSides(returnedExpression(callback));
+  return name === undefined || sides === undefined ? undefined : otherSide(sides, name);
+}
+
+type Presence = { readonly replaced: TSESTree.Node; readonly present: boolean };
+
+function presenceTest(call: TSESTree.CallExpression): Presence | undefined {
+  const comparison = call.parent;
+  if (comparison.type !== AST_NODE_TYPES.BinaryExpression || comparison.left !== call) {
     return undefined;
   }
   const key = `${comparison.operator} ${String(numberValue(comparison.right))}`;
-  return ABSENT_COMPARISONS.has(key) || PRESENT_COMPARISONS.has(key) ? key : undefined;
+  const present = PRESENT_COMPARISONS.has(key);
+  return present || ABSENT_COMPARISONS.has(key) ? { replaced: comparison, present } : undefined;
 }
 
 function plainCall(call: TSESTree.CallExpression): boolean {
@@ -63,39 +69,36 @@ function plainCall(call: TSESTree.CallExpression): boolean {
   );
 }
 
-export function membershipOf(
-  reference: TSESTree.Identifier,
-): (Membership & { readonly call: TSESTree.CallExpression }) | undefined {
+type Found = Membership & { readonly call: TSESTree.CallExpression };
+
+function indexMembership(call: TSESTree.CallExpression, element: TSESTree.Node): Found | undefined {
+  const test = presenceTest(call);
+  return test && { call, ...test, element, strict: true };
+}
+
+function methodMembership(
+  call: TSESTree.CallExpression,
+  argument: TSESTree.Node,
+  name: string | undefined,
+): Found | undefined {
+  if (name === 'indexOf') {
+    return indexMembership(call, argument);
+  }
+  const strict = name === 'some';
+  const searched = name === 'includes' ? argument : undefined;
+  const element = strict ? identityElement(argument) : searched;
+  return element && { call, replaced: call, element, present: true, strict };
+}
+
+function isBarePlainCall(call: TSESTree.CallExpression, reference: TSESTree.Identifier): boolean {
+  return plainCall(call) && outerOf(reference) === reference;
+}
+
+export function membershipOf(reference: TSESTree.Identifier): Found | undefined {
   const method = methodCallOn(reference);
   const call = method?.call;
   const [argument] = call?.arguments ?? [];
-  if (
-    call === undefined ||
-    argument === undefined ||
-    !plainCall(call) ||
-    outerOf(reference) !== reference
-  ) {
-    return undefined;
-  }
-  if (method?.name === 'includes') {
-    return { call, replaced: call, element: argument, present: true, strict: false };
-  }
-  if (method?.name === 'some') {
-    const element = identityElement(argument);
-    return element === undefined
-      ? undefined
-      : { call, replaced: call, element, present: true, strict: true };
-  }
-  const key = method?.name === 'indexOf' ? comparisonKey(call) : undefined;
-  const comparison = outerOf(call).parent;
-  if (key === undefined || comparison === undefined || outerOf(call) !== call) {
-    return undefined;
-  }
-  return {
-    call,
-    replaced: comparison,
-    element: argument,
-    present: PRESENT_COMPARISONS.has(key),
-    strict: true,
-  };
+  return call !== undefined && argument !== undefined && isBarePlainCall(call, reference)
+    ? methodMembership(call, argument, method?.name)
+    : undefined;
 }

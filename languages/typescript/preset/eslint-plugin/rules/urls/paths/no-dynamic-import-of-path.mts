@@ -17,34 +17,34 @@ const NODE_SIGNAL =
 const URL_TEXT = /pathToFileURL|\.href|new URL|\.toString\(|url/iu;
 const PATH_NAME = /(?:Path|File|Dir|Filepath|Filename)$/u;
 
-function isPathCall(node: TSESTree.CallExpression, imported: ReadonlySet<string>): boolean {
-  const { callee } = node;
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return PATH_CALLS.has(callee.name) || callee.name === 'cwd' || imported.has(callee.name);
-  }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
-    return false;
-  }
-  const method = nameOf(callee.property) ?? '';
+function isPathMethod(callee: TSESTree.MemberExpression): boolean {
+  const method = String(nameOf(callee.property));
   const owner = callee.object;
-  const ownerName =
-    owner.type === AST_NODE_TYPES.MemberExpression ? nameOf(owner.property) : nameOf(owner);
+  const ownerName = String(
+    owner.type === AST_NODE_TYPES.MemberExpression ? nameOf(owner.property) : nameOf(owner),
+  );
   return (
-    (PATH_FUNCTIONS.has(method) && PATH_OBJECTS.has(ownerName ?? '')) ||
+    (PATH_FUNCTIONS.has(method) && PATH_OBJECTS.has(ownerName)) ||
     (method === 'resolve' && ownerName === 'require') ||
     PATH_CALLS.has(method) ||
     (method === 'cwd' && ownerName === 'process')
   );
 }
 
-function isCurrentDirectory(node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return CURRENT_DIRECTORY_NAMES.has(node.name);
+function isPathCall(node: TSESTree.CallExpression, imported: ReadonlySet<string>): boolean {
+  const { callee } = node;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return PATH_CALLS.has(callee.name) || callee.name === 'cwd' || imported.has(callee.name);
   }
   return (
-    node.type === AST_NODE_TYPES.MemberExpression &&
+    callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed && isPathMethod(callee)
+  );
+}
+
+function isImportMetaDirectory(node: TSESTree.MemberExpression): boolean {
+  return (
     node.object.type === AST_NODE_TYPES.MetaProperty &&
-    ['dirname', 'filename'].includes(nameOf(node.property) ?? '')
+    ['dirname', 'filename'].includes(String(nameOf(node.property)))
   );
 }
 
@@ -104,7 +104,7 @@ function structureOutcome(value: TSESTree.Node, depth: number): boolean | Pendin
   if (value.type === AST_NODE_TYPES.Identifier) {
     return CURRENT_DIRECTORY_NAMES.has(value.name);
   }
-  return value.type === AST_NODE_TYPES.MemberExpression && isCurrentDirectory(value);
+  return value.type === AST_NODE_TYPES.MemberExpression && isImportMetaDirectory(value);
 }
 
 function pathOutcome(walk: Walk, { node, depth }: Pending): boolean | Pending[] {
@@ -137,7 +137,7 @@ function isPathValue(node: TSESTree.Node, walk: Walk): boolean {
 function startsAsFileUrl(node: TSESTree.Node): boolean {
   return (
     node.type === AST_NODE_TYPES.TemplateLiteral &&
-    FILE_URL_START.test(node.quasis[0]?.value.cooked ?? '')
+    FILE_URL_START.test(String(node.quasis[0]?.value.cooked))
   );
 }
 

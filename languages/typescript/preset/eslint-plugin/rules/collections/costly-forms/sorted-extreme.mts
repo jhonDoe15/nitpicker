@@ -17,7 +17,7 @@ const ENDS = new Set(['pop', 'shift']);
 const FIRST = 0;
 const LAST = -1;
 
-export function isIndexZero(property: TSESTree.Node): boolean {
+function isIndexZero(property: TSESTree.Node): boolean {
   const value = unwrapped(property);
   return (
     numberValue(value) === FIRST || (value.type === AST_NODE_TYPES.Literal && value.value === '0')
@@ -25,43 +25,46 @@ export function isIndexZero(property: TSESTree.Node): boolean {
 }
 
 function isFirstElementRead(member: TSESTree.MemberExpression): boolean {
-  const outer = outerOf(member);
+  return member.computed && !isWritten(outerOf(member)) && isIndexZero(member.property);
+}
+
+function isWritten(outer: TSESTree.Node): boolean {
   const { parent } = outer;
-  const written =
+  return (
     (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === outer) ||
-    (parent?.type === AST_NODE_TYPES.UpdateExpression && parent.argument === outer) ||
-    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete');
-  return member.computed && !written && isIndexZero(member.property);
+    parent?.type === AST_NODE_TYPES.UpdateExpression ||
+    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
+  );
+}
+
+function takesSoleElement(id: TSESTree.BindingName): boolean {
+  return (
+    id.type === AST_NODE_TYPES.ArrayPattern &&
+    id.elements.length === 1 &&
+    id.elements[0]?.type !== AST_NODE_TYPES.RestElement
+  );
 }
 
 function takesEnd(call: TSESTree.CallExpression): boolean {
   const outer = outerOf(call);
   const { parent } = outer;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === outer) {
-    const { id } = parent;
-    return (
-      id.type === AST_NODE_TYPES.ArrayPattern &&
-      id.elements.length === 1 &&
-      id.elements[0]?.type !== AST_NODE_TYPES.RestElement
-    );
+    return takesSoleElement(parent.id);
   }
   const method = methodCallOn(call);
   if (method?.member !== undefined) {
     return isFirstElementRead(method.member);
   }
-  if (method?.call === undefined) {
-    return false;
-  }
-  const { arguments: args } = method.call;
-  if (method.name !== undefined && ENDS.has(method.name)) {
+  return method?.call !== undefined && callsForEnd(method.name, method.call.arguments);
+}
+
+function callsForEnd(name: string | undefined, args: TSESTree.CallExpressionArgument[]): boolean {
+  if (name !== undefined && ENDS.has(name)) {
     return args.length === 0;
   }
   const position = numberValue(args[0]);
   return (
-    method.name === 'at' &&
-    args.length === 1 &&
-    position !== undefined &&
-    [FIRST, LAST].includes(position)
+    name === 'at' && args.length === 1 && position !== undefined && [FIRST, LAST].includes(position)
   );
 }
 

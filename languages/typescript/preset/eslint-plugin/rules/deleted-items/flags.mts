@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { parentOf, ts } from '../typed/typescript-views.mts';
+import { ts } from '../typed/typescript-views.mts';
 
 export type Flag = {
   readonly name: string;
@@ -26,13 +26,7 @@ const WRAPPING_TYPES = new Set<TypeScript.SyntaxKind>([
 ]);
 
 function unwrapped(node: TypeScript.Node): TypeScript.Node {
-  const chain = [node];
-  for (const current of chain) {
-    if (WRAPPING_TYPES.has(current.kind)) {
-      chain.push(current.parent);
-    }
-  }
-  return chain.at(-1) ?? node;
+  return WRAPPING_TYPES.has(node.kind) ? unwrapped(node.parent) : node;
 }
 
 function isAliasedLiteral(literal: TypeScript.Node): boolean {
@@ -40,10 +34,7 @@ function isAliasedLiteral(literal: TypeScript.Node): boolean {
 }
 
 function isDeclaringMember(declaration: TypeScript.Declaration): boolean {
-  const parent = parentOf(declaration);
-  if (parent === undefined) {
-    return false;
-  }
+  const { parent } = declaration;
   const typeAlias = ts.isTypeLiteralNode(parent) && isAliasedLiteral(parent);
   return DECLARING_PARENTS.has(parent.kind) || typeAlias;
 }
@@ -95,20 +86,31 @@ function isFlagType(name: string, type: TypeScript.Type): boolean {
   );
 }
 
+function flagNamed(
+  checker: TypeScript.TypeChecker,
+  type: TypeScript.Type,
+  { name, location }: { readonly name: string; readonly location: TypeScript.Node },
+): Flag | undefined {
+  const symbol = checker.getPropertyOfType(type, name);
+  const key = symbol && declarationKey(symbol);
+  if (symbol === undefined || key === undefined) {
+    return undefined;
+  }
+  const flagType = checker.getTypeOfSymbolAtLocation(symbol, location);
+  return isFlagType(name, flagType)
+    ? { name, key, narrowed: isNarrowedType(name, flagType), alias: type.aliasSymbol?.name }
+    : undefined;
+}
+
 export function flagOf(
   checker: TypeScript.TypeChecker,
   type: TypeScript.Type,
   location: TypeScript.Node,
 ): Flag | undefined {
   for (const name of FLAGS) {
-    const symbol = checker.getPropertyOfType(type, name);
-    const key = symbol === undefined ? undefined : declarationKey(symbol);
-    const flagType =
-      symbol === undefined || key === undefined
-        ? undefined
-        : checker.getTypeOfSymbolAtLocation(symbol, location);
-    if (key !== undefined && flagType !== undefined && isFlagType(name, flagType)) {
-      return { name, key, narrowed: isNarrowedType(name, flagType), alias: type.aliasSymbol?.name };
+    const found = flagNamed(checker, type, { name, location });
+    if (found !== undefined) {
+      return found;
     }
   }
   return undefined;
@@ -122,11 +124,9 @@ const ASSIGNMENTS = new Set<TypeScript.SyntaxKind>([
 ]);
 
 function isAssigned(identifier: TypeScript.Identifier): boolean {
-  const access = parentOf(identifier);
-  const assignment = access === undefined ? undefined : parentOf(access);
+  const access = identifier.parent;
+  const assignment = access.parent;
   return (
-    access !== undefined &&
-    assignment !== undefined &&
     ts.isPropertyAccessExpression(access) &&
     access.name === identifier &&
     ts.isBinaryExpression(assignment) &&

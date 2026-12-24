@@ -4,10 +4,18 @@ import { calleeNameOf } from '../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
+type SourceCode = Readonly<TSESLint.SourceCode>;
+
 type MessageId = 'uncheckedJson';
 
 const BODY_READERS = new Set(['json', 'text', 'blob', 'arrayBuffer', 'formData', 'clone', 'body']);
 const FETCH_OWNERS = new Set(['globalThis', 'window', 'self']);
+const SEARCH_BOUNDARIES = new Set<string>([
+  AST_NODE_TYPES.Program,
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.FunctionExpression,
+  AST_NODE_TYPES.ArrowFunctionExpression,
+]);
 
 function isFetchCall(node: TSESTree.Node | undefined): boolean {
   if (node?.type !== AST_NODE_TYPES.CallExpression || calleeNameOf(node.callee) !== 'fetch') {
@@ -22,13 +30,8 @@ function isFetchCall(node: TSESTree.Node | undefined): boolean {
   );
 }
 
-function isThenCallbackOfFetch(param: TSESTree.Identifier): boolean {
-  const callback = param.parent;
-  const call = callback.parent;
+function isThenOfFetch(call: TSESTree.Node | undefined, callback: TSESTree.Node): boolean {
   return (
-    (callback.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-      callback.type === AST_NODE_TYPES.FunctionExpression) &&
-    callback.params[0] === param &&
     call?.type === AST_NODE_TYPES.CallExpression &&
     call.arguments[0] === callback &&
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -38,13 +41,23 @@ function isThenCallbackOfFetch(param: TSESTree.Identifier): boolean {
   );
 }
 
+function isThenCallbackOfFetch(param: TSESTree.Identifier): boolean {
+  const callback = param.parent;
+  return (
+    (callback.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+      callback.type === AST_NODE_TYPES.FunctionExpression) &&
+    callback.params[0] === param &&
+    isThenOfFetch(callback.parent, callback)
+  );
+}
+
 function isResponseOrigin(definition: TSESLint.Scope.Definition): boolean {
   const { node, name } = definition;
   if (
     definition.type === DefinitionType.Variable &&
     node.type === AST_NODE_TYPES.VariableDeclarator
   ) {
-    return node.id === name && isFetchCall(unwrapAwait(node.init ?? undefined));
+    return node.id === name && node.init !== null && isFetchCall(unwrapAwait(node.init));
   }
   return (
     definition.type === DefinitionType.Parameter &&
@@ -53,30 +66,19 @@ function isResponseOrigin(definition: TSESLint.Scope.Definition): boolean {
   );
 }
 
+function isGuardedBy(parent: TSESTree.Node, child: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.TryStatement && parent.block === child && parent.handler !== null
+  );
+}
+
 function isInTryWithCatch(node: TSESTree.Node): boolean {
-  const chain = [node];
-  for (const child of chain) {
-    const parent = child.parent ?? undefined;
-    if (parent === undefined || parent.type === AST_NODE_TYPES.Program) {
-      return false;
-    }
-    if (
-      parent.type === AST_NODE_TYPES.TryStatement &&
-      parent.block === child &&
-      parent.handler !== null
-    ) {
-      return true;
-    }
-    if (
-      parent.type === AST_NODE_TYPES.FunctionDeclaration ||
-      parent.type === AST_NODE_TYPES.FunctionExpression ||
-      parent.type === AST_NODE_TYPES.ArrowFunctionExpression
-    ) {
-      return false;
-    }
-    chain.push(parent);
-  }
-  return false;
+  const { parent } = node;
+  return (
+    parent !== undefined &&
+    !SEARCH_BOUNDARIES.has(parent.type) &&
+    (isGuardedBy(parent, node) || isInTryWithCatch(parent))
+  );
 }
 
 function isCaught(call: TSESTree.CallExpression): boolean {
@@ -100,7 +102,7 @@ function isPlainBodyUse(reference: TSESLint.Scope.Reference): boolean {
   return (
     parent.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === reference.identifier &&
-    BODY_READERS.has(readerName(parent) ?? '')
+    BODY_READERS.has(String(readerName(parent)))
   );
 }
 
@@ -124,6 +126,38 @@ function isJsonRead(
     : undefined;
 }
 
+function isCheckedBefore(variable: TSESLint.Scope.Variable, target: TSESTree.Identifier): boolean {
+  return variable.references.some(
+    (reference) =>
+      reference.isRead() &&
+      reference.identifier !== target &&
+      reference.identifier.range[0] < target.range[0] &&
+      !isPlainBodyUse(reference),
+  );
+}
+
+function isUncheckedResponse(
+  sourceCode: SourceCode,
+  node: TSESTree.CallExpression,
+  target: TSESTree.Identifier,
+): boolean {
+  const variable = sourceCode
+    .getScope(node)
+    .references.find(({ identifier }) => identifier === target)?.resolved;
+  return variable?.defs.some(isResponseOrigin) === true && !isCheckedBefore(variable, target);
+}
+
+function uncheckedName(sourceCode: SourceCode, node: TSESTree.CallExpression): string | undefined {
+  const target = isJsonRead(node);
+  if (target === undefined || isCaught(node) || isInTryWithCatch(node)) {
+    return undefined;
+  }
+  if (target.type === AST_NODE_TYPES.AwaitExpression) {
+    return 'response';
+  }
+  return isUncheckedResponse(sourceCode, node, target) ? target.name : undefined;
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -140,29 +174,9 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     const { sourceCode } = context;
     return {
       CallExpression(node) {
-        const target = isJsonRead(node);
-        if (target === undefined || isCaught(node) || isInTryWithCatch(node)) {
-          return;
-        }
-        if (target.type === AST_NODE_TYPES.AwaitExpression) {
-          context.report({ node, messageId: 'uncheckedJson', data: { name: 'response' } });
-          return;
-        }
-        const variable = sourceCode
-          .getScope(node)
-          .references.find(({ identifier }) => identifier === target)?.resolved;
-        if (variable === undefined || variable === null || !variable.defs.some(isResponseOrigin)) {
-          return;
-        }
-        const checkedBefore = variable.references.some(
-          (reference) =>
-            reference.isRead() &&
-            reference.identifier !== target &&
-            reference.identifier.range[0] < node.range[0] &&
-            !isPlainBodyUse(reference),
-        );
-        if (!checkedBefore) {
-          context.report({ node, messageId: 'uncheckedJson', data: { name: target.name } });
+        const name = uncheckedName(sourceCode, node);
+        if (name !== undefined) {
+          context.report({ node, messageId: 'uncheckedJson', data: { name } });
         }
       },
     };

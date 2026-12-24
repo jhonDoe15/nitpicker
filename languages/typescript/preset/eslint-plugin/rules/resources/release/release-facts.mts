@@ -25,6 +25,15 @@ const RELEASES = new Set<string>([
   'disconnect',
 ]);
 const ESCAPING_METHODS = new Set<string>(['push', 'set', 'add', 'register', 'track', 'unshift']);
+const NEEDS_AWAIT = new Set<string>(['connect', 'acquire', 'lock']);
+const ESCAPING_PARENTS = new Set<string>([
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.YieldExpression,
+  AST_NODE_TYPES.ArrayExpression,
+  AST_NODE_TYPES.VariableDeclarator,
+  AST_NODE_TYPES.Property,
+  AST_NODE_TYPES.ArrowFunctionExpression,
+]);
 const SCOPES = new Set<string>([
   AST_NODE_TYPES.FunctionDeclaration,
   AST_NODE_TYPES.FunctionExpression,
@@ -33,29 +42,26 @@ const SCOPES = new Set<string>([
   AST_NODE_TYPES.ClassExpression,
 ]);
 
-function unwrapped(node: TSESTree.Node): { node: TSESTree.Node; awaited: boolean } {
-  const chain = [node];
-  let awaited = false;
-  for (const current of chain) {
-    if (current.type === AST_NODE_TYPES.AwaitExpression) {
-      awaited = true;
-      chain.push(current.argument);
-    } else if (
-      current.type === AST_NODE_TYPES.TSAsExpression ||
-      current.type === AST_NODE_TYPES.ChainExpression ||
-      current.type === AST_NODE_TYPES.TSNonNullExpression
-    ) {
-      chain.push(current.expression);
-    }
+type Unwrapped = { readonly node: TSESTree.Node; readonly awaited: boolean };
+
+function unwrapped(node: TSESTree.Node, awaited = false): Unwrapped {
+  if (node.type === AST_NODE_TYPES.AwaitExpression) {
+    return unwrapped(node.argument, true);
   }
-  return { node: chain.at(-1) ?? node, awaited };
+  return node.type === AST_NODE_TYPES.TSAsExpression ||
+    node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression
+    ? unwrapped(node.expression, awaited)
+    : { node, awaited };
 }
 
 export function ownNodes(root: TSESTree.Node): TSESTree.Node[] {
   return nodesWithoutNested(root, SCOPES, nodeChildren);
 }
 
-export function acquiredName(statement: TSESTree.Node): string | undefined {
+type Binding = { readonly name: string; readonly init: TSESTree.Expression };
+
+function soleBinding(statement: TSESTree.Node): Binding | undefined {
   if (
     statement.type !== AST_NODE_TYPES.VariableDeclaration ||
     statement.kind === 'using' ||
@@ -64,20 +70,27 @@ export function acquiredName(statement: TSESTree.Node): string | undefined {
   ) {
     return undefined;
   }
-  const [declarator] = statement.declarations;
-  if (declarator.id.type !== AST_NODE_TYPES.Identifier || declarator.init === null) {
-    return undefined;
-  }
-  const { node, awaited } = unwrapped(declarator.init);
+  const [{ id, init }] = statement.declarations;
+  return id.type === AST_NODE_TYPES.Identifier && init !== null
+    ? { name: id.name, init }
+    : undefined;
+}
+
+function acquires(init: TSESTree.Expression): boolean {
+  const { node, awaited } = unwrapped(init);
   if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return undefined;
+    return false;
   }
   const { callee } = node;
-  const method = nameOf(callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee);
-  const needsAwait = method === 'connect' || method === 'acquire' || method === 'lock';
-  return method !== undefined && ACQUIRES.has(method) && (awaited || !needsAwait)
-    ? declarator.id.name
-    : undefined;
+  const method = String(
+    nameOf(callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee),
+  );
+  return ACQUIRES.has(method) && (awaited || !NEEDS_AWAIT.has(method));
+}
+
+export function acquiredName(statement: TSESTree.Node): string | undefined {
+  const binding = soleBinding(statement);
+  return binding !== undefined && acquires(binding.init) ? binding.name : undefined;
 }
 
 export function releaseOf(
@@ -139,16 +152,21 @@ function exits(node: TSESTree.Node, name: string): boolean {
   );
 }
 
-function swallowsFailure(node: TSESTree.Node): boolean {
+function catchHandler(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type !== AST_NODE_TYPES.AwaitExpression) {
-    return false;
+    return undefined;
   }
   const call = node.argument;
-  const [handler] = call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
-  return (
-    call.type === AST_NODE_TYPES.CallExpression &&
+  return call.type === AST_NODE_TYPES.CallExpression &&
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(call.callee.property) === 'catch' &&
+    nameOf(call.callee.property) === 'catch'
+    ? call.arguments[0]
+    : undefined;
+}
+
+function swallowsFailure(node: TSESTree.Node): boolean {
+  const handler = catchHandler(node);
+  return (
     (handler?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
       handler?.type === AST_NODE_TYPES.FunctionExpression) &&
     !ownNodes(handler).some((inner) => inner.type === AST_NODE_TYPES.ThrowStatement)
@@ -173,30 +191,21 @@ export function canFailBefore(statements: readonly TSESTree.Statement[], name: s
   );
 }
 
-function escapesVia(identifier: TSESTree.Node): boolean {
-  const parent = identifier.parent;
-  if (parent === undefined) {
-    return false;
-  }
-  if (
-    parent.type === AST_NODE_TYPES.ReturnStatement ||
-    parent.type === AST_NODE_TYPES.YieldExpression ||
-    parent.type === AST_NODE_TYPES.ArrayExpression ||
-    parent.type === AST_NODE_TYPES.VariableDeclarator ||
-    parent.type === AST_NODE_TYPES.Property ||
-    parent.type === AST_NODE_TYPES.ArrowFunctionExpression
-  ) {
-    return true;
-  }
-  if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
-    return parent.right === identifier;
-  }
+function isStoredBy(parent: TSESTree.Node | undefined, identifier: TSESTree.Node): boolean {
   return (
-    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-    ESCAPING_METHODS.has(nameOf(parent.callee.property) ?? '') &&
+    ESCAPING_METHODS.has(String(nameOf(parent.callee.property))) &&
     parent.arguments.some((argument) => argument === identifier)
   );
+}
+
+function escapesVia(identifier: TSESTree.Node): boolean {
+  const { parent } = identifier;
+  if (parent?.type === AST_NODE_TYPES.AssignmentExpression) {
+    return parent.right === identifier;
+  }
+  return ESCAPING_PARENTS.has(String(parent?.type)) || isStoredBy(parent, identifier);
 }
 
 export function escapes(nodes: readonly TSESTree.Node[], name: string): boolean {

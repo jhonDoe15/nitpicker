@@ -15,7 +15,9 @@ type Problem = { readonly kind: string; readonly [field: string]: unknown };
 type JsdocPatterns = { readonly blockTag: RegExp; readonly marker: RegExp };
 export type CommentSource = {
   readonly getTokenAfter: (comment: TSESTree.Comment) => TSESTree.Token | undefined;
-  readonly getNodeByRangeIndex: (index: number) => TSESTree.Node | undefined;
+  readonly getNodeByRangeIndex: (
+    index: number,
+  ) => ReturnType<TSESLint.SourceCode['getNodeByRangeIndex']> | undefined;
   readonly getAncestors: (node: TSESTree.Node) => TSESTree.Node[];
 };
 type Member = TSESTree.TSPropertySignature | TSESTree.TSMethodSignature;
@@ -55,18 +57,29 @@ function declaredName(node: TSESTree.Node): string | undefined {
     return keyName(node.key);
   }
   const declaration = isExportDeclaration(node) ? node.declaration : undefined;
-  if (!hasKind(declaration, 'VariableDeclaration')) {
-    return declaration !== undefined &&
-      declaration !== null &&
-      'id' in declaration &&
-      declaration.id !== null &&
-      'name' in declaration.id
-      ? declaration.id.name
-      : undefined;
-  }
+  return hasKind(declaration, 'VariableDeclaration')
+    ? soleVariableName(declaration)
+    : identifiedName(declaration);
+}
+
+function soleVariableName(declaration: TSESTree.VariableDeclaration): string | undefined {
   const [declarator] = declaration.declarations;
   return declaration.declarations.length === 1 && hasKind(declarator.id, 'Identifier')
     ? declarator.id.name
+    : undefined;
+}
+
+type Declared = (
+  TSESTree.ExportNamedDeclaration | TSESTree.ExportDefaultDeclaration
+)['declaration'];
+
+function identifiedName(declaration: Declared | undefined): string | undefined {
+  return declaration !== undefined &&
+    declaration !== null &&
+    'id' in declaration &&
+    declaration.id !== null &&
+    'name' in declaration.id
+    ? declaration.id.name
     : undefined;
 }
 
@@ -107,12 +120,8 @@ function declarationStartingAt(
   token: TSESTree.Token,
 ): TSESTree.Node | undefined {
   const innermost = sourceCode.getNodeByRangeIndex(token.range[0]);
-  if (innermost === undefined) {
-    return undefined;
-  }
-  return [...sourceCode.getAncestors(innermost), innermost].find(
-    (node) => !hasKind(node, 'Program') && node.range[0] === token.range[0],
-  );
+  const chain = innermost && [...sourceCode.getAncestors(innermost), innermost];
+  return chain?.find((node) => !hasKind(node, 'Program') && node.range[0] === token.range[0]);
 }
 
 function isExportedTypeMember(node: TSESTree.Node): boolean {
@@ -146,7 +155,7 @@ export function publicApiNode(
 export function commentSource(sourceCode: Readonly<TSESLint.SourceCode>): CommentSource {
   return {
     getTokenAfter: (comment) => sourceCode.getTokenAfter(comment) ?? undefined,
-    getNodeByRangeIndex: (index) => sourceCode.getNodeByRangeIndex(index) ?? undefined,
+    getNodeByRangeIndex: (index) => sourceCode.getNodeByRangeIndex(index),
     getAncestors: (node) => sourceCode.getAncestors(node),
   };
 }

@@ -53,9 +53,14 @@ function isGuard(facts: TypedFacts, node: TSESTree.Node, target: string): boolea
   if (node.type === AST_NODE_TYPES.MemberExpression && text(node.object) === target) {
     return propertyName(node) === 'length' || (node.computed && text(node.property) === '0');
   }
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
+  return node.type === AST_NODE_TYPES.CallExpression && callsGuard(node, target, text);
+}
+
+function callsGuard(
+  node: TSESTree.CallExpression,
+  target: string,
+  text: (value: TSESTree.Node) => string,
+): boolean {
   const { callee } = node;
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
     return text(callee.object) === target && GUARD_CALLS.has(propertyName(callee) ?? '');

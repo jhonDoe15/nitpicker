@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, type SourceCode } from '../../../../typed/node-views.mts';
+import type { SourceCode } from '../../../../typed/node-views.mts';
 import { operandsOf } from '../../../../typed/syntax-views.mts';
 import { someNode, unwrapped } from '../../repeated-runs.mts';
 import { isSimpleValue } from '../simple-values.mts';
@@ -22,15 +22,17 @@ function receiverOf(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return object?.type === AST_NODE_TYPES.Identifier ? object : undefined;
 }
 
-function meaningOf(node: TSESTree.Node, references: References): Meaning | undefined {
+type Negated = { readonly node: TSESTree.Node; readonly negations: number };
+
+function withoutNegations(node: TSESTree.Node, negations: number): Negated {
   const inner = unwrapped(node);
-  const chain = chainOf<TSESTree.Node>(inner, (link) =>
-    link.type === AST_NODE_TYPES.UnaryExpression && link.operator === '!'
-      ? unwrapped(link.argument)
-      : undefined,
-  );
-  const negations = chain.length - 1;
-  const current = chain.at(-1) ?? inner;
+  return inner.type === AST_NODE_TYPES.UnaryExpression && inner.operator === '!'
+    ? withoutNegations(inner.argument, negations + 1)
+    : { node: inner, negations };
+}
+
+function meaningOf(node: TSESTree.Node, references: References): Meaning | undefined {
+  const { node: current, negations } = withoutNegations(node, 0);
   const receiver = receiverOf(current);
   const membership =
     receiver !== undefined && references.has(receiver) ? membershipOf(receiver) : undefined;
@@ -89,13 +91,9 @@ function mentions(guard: Guard, test: TSESTree.Node, { operator, present }: Ment
   });
 }
 
-function guardingIf(statement: TSESTree.Node): TSESTree.IfStatement | undefined {
-  const holder = statement.parent;
-  if (holder?.type === AST_NODE_TYPES.IfStatement) {
-    return holder.consequent === statement ? holder : undefined;
-  }
-  const owner = holder?.parent;
-  return holder?.type === AST_NODE_TYPES.BlockStatement &&
+function openingIf(holder: TSESTree.Node, statement: TSESTree.Node) {
+  const owner = holder.parent;
+  return holder.type === AST_NODE_TYPES.BlockStatement &&
     holder.body[0] === statement &&
     owner?.type === AST_NODE_TYPES.IfStatement &&
     owner.consequent === holder
@@ -103,22 +101,36 @@ function guardingIf(statement: TSESTree.Node): TSESTree.IfStatement | undefined 
     : undefined;
 }
 
-function blockGuard(guard: Guard, statement: TSESTree.Node): boolean {
-  const owner = guardingIf(statement);
-  if (owner !== undefined) {
-    return mentions(guard, owner.test, { operator: '&&', present: false });
-  }
+function guardingIf(statement: TSESTree.Node): TSESTree.IfStatement | undefined {
   const holder = statement.parent;
-  if (holder?.type !== AST_NODE_TYPES.BlockStatement && holder?.type !== AST_NODE_TYPES.Program) {
-    return false;
+  if (holder?.type === AST_NODE_TYPES.IfStatement) {
+    return holder.consequent === statement ? holder : undefined;
   }
-  const before = holder.body[holder.body.findIndex((item) => item === statement) - 1];
+  return holder && openingIf(holder, statement);
+}
+
+function statementBefore(statement: TSESTree.Node): TSESTree.Node | undefined {
+  const holder = statement.parent;
+  return holder?.type === AST_NODE_TYPES.BlockStatement || holder?.type === AST_NODE_TYPES.Program
+    ? holder.body[holder.body.findIndex((item) => item === statement) - 1]
+    : undefined;
+}
+
+function followsExit(guard: Guard, statement: TSESTree.Node): boolean {
+  const before = statementBefore(statement);
   return (
     before?.type === AST_NODE_TYPES.IfStatement &&
     before.alternate === null &&
     isExit(before.consequent) &&
     mentions(guard, before.test, { operator: '||', present: true })
   );
+}
+
+function blockGuard(guard: Guard, statement: TSESTree.Node): boolean {
+  const owner = guardingIf(statement);
+  return owner === undefined
+    ? followsExit(guard, statement)
+    : mentions(guard, owner.test, { operator: '&&', present: false });
 }
 
 export function isGuardedPush(

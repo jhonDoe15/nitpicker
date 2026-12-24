@@ -91,21 +91,19 @@ function suppressionReport(comment: TSESTree.Comment): CommentReport[] | undefin
     return [
       {
         messageId: 'coverageSuppression',
-        data: { directive: (coverage[1] ?? '').replace(/\s+/g, ' ') },
+        data: { directive: String(coverage[1]).replace(/\s+/g, ' ') },
       },
     ];
   }
   return eslintSuppression.test(comment.value) ? [{ messageId: 'eslintSuppression' }] : undefined;
 }
 
-function isMessageId(id: string): id is MessageIds {
-  return Object.hasOwn(rule.meta.messages, id);
+function isKnownProblem(problem: JsdocProblem): problem is JsdocProblem & CommentReport {
+  return Object.hasOwn(rule.meta.messages, problem.messageId);
 }
 
 function problemReports(problems: readonly JsdocProblem[]): CommentReport[] {
-  return problems.flatMap((problem) =>
-    isMessageId(problem.messageId) ? [{ ...problem, messageId: problem.messageId }] : [],
-  );
+  return problems.filter(isKnownProblem);
 }
 
 function jsdocReports(comment: TSESTree.Comment, sourceCode: SourceCode): CommentReport[] {

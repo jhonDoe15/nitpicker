@@ -33,8 +33,12 @@ function isValueWrapper(node: TSESTree.Node): node is ValueWrapper {
   );
 }
 
-function lastOf(start: TSESTree.Node, next: (node: TSESTree.Node) => TSESTree.Node | undefined) {
-  return chainOf(start, next).at(-1) ?? start;
+function lastOf(
+  start: TSESTree.Node,
+  next: (node: TSESTree.Node) => TSESTree.Node | undefined,
+): TSESTree.Node {
+  const following = next(start);
+  return following === undefined ? start : lastOf(following, next);
 }
 
 function isStaticChain(node: TSESTree.Node): boolean {
@@ -65,14 +69,16 @@ function memberRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return end.type === AST_NODE_TYPES.Identifier ? end : undefined;
 }
 
+function assignedValue(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.AssignmentExpression ? node.right : undefined;
+}
+
 function assignmentChain(node: TSESTree.Node): TSESTree.Node[] {
-  return chainOf(node, (current) =>
-    current.type === AST_NODE_TYPES.AssignmentExpression ? current.right : undefined,
-  );
+  return chainOf(node, assignedValue);
 }
 
 function isFreshObject(init: TSESTree.Node): boolean {
-  const value = assignmentChain(init).at(-1) ?? init;
+  const value = lastOf(init, assignedValue);
   if (value.type !== AST_NODE_TYPES.CallExpression) {
     return FRESH_VALUES.has(value.type);
   }
@@ -91,10 +97,11 @@ function isTopLevel(variable: TSESLint.Scope.Variable): boolean {
 
 function isLocalDefinition(context: SourceContext, identifier: TSESTree.Identifier): boolean {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.at(0);
-  if (variable === undefined || definition === undefined || !isTopLevel(variable)) {
-    return false;
-  }
+  const definition = variable && isTopLevel(variable) ? variable.defs.at(0) : undefined;
+  return definition !== undefined && isDefinedHere(definition);
+}
+
+function isDefinedHere(definition: TSESLint.Scope.Definition): boolean {
   if (
     definition.type === DefinitionType.FunctionName ||
     definition.type === DefinitionType.ClassName
@@ -148,16 +155,21 @@ function isDefinitionValue(value: TSESTree.Node): boolean {
   return [...depthFirst(value, nestedValues)].every((node) => isDefinitionPart(node));
 }
 
-function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
-  const { callee } = call;
-  const [target, ...rest] = call.arguments;
+function isGlobalDescriptor(context: SourceContext, callee: TSESTree.Node): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === GLOBAL_OBJECT &&
-    (findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length ?? 0) === 0 &&
+    !findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
-    DESCRIPTOR_CALLS.has(callee.property.name) &&
+    DESCRIPTOR_CALLS.has(callee.property.name)
+  );
+}
+
+function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
+  const [target, ...rest] = call.arguments;
+  return (
+    isGlobalDescriptor(context, call.callee) &&
     target !== undefined &&
     isLocalMember(context, target) &&
     rest.every((argument) => isDefinitionValue(argument))

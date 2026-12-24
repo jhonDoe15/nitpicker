@@ -45,21 +45,24 @@ export function lastNameOf(node: TSESTree.Node): string | undefined {
   return undefined;
 }
 
+function isPlainName(name: string): boolean {
+  return PLAIN_NAME.test(name) || CONSTANT_NAME.test(name);
+}
+
+function isPlainMember(member: TSESTree.MemberExpression): boolean {
+  const name = String(nameOf(member.property));
+  return URL_PARTS.has(name) || name === 'length' || isPlainName(name);
+}
+
 function isPlainLeaf(value: TSESTree.Node): boolean {
   if (value.type === AST_NODE_TYPES.Literal) {
     return typeof value.value !== 'string' || /^[\w.~-]*$/u.test(value.value);
   }
   if (value.type === AST_NODE_TYPES.MemberExpression && !value.computed) {
-    const member = nameOf(value.property) ?? '';
-    return (
-      URL_PARTS.has(member) ||
-      member === 'length' ||
-      PLAIN_NAME.test(member) ||
-      CONSTANT_NAME.test(member)
-    );
+    return isPlainMember(value);
   }
   if (value.type === AST_NODE_TYPES.Identifier) {
-    return PLAIN_NAME.test(value.name) || CONSTANT_NAME.test(value.name);
+    return isPlainName(value.name);
   }
   if (value.type === AST_NODE_TYPES.BinaryExpression) {
     return value.operator !== '+';

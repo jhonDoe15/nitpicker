@@ -114,18 +114,20 @@ function isTypeContext(use: TSESTree.Node): boolean {
 }
 
 function globalConsoleUses(sourceCode: SourceCode): TSESTree.Node[] {
-  const globalScope = sourceCode.scopeManager?.globalScope;
-  if (globalScope === undefined || globalScope === null) {
-    return [];
-  }
+  return [sourceCode.scopeManager?.globalScope]
+    .filter((scope) => scope !== undefined && scope !== null)
+    .flatMap(consoleReferences)
+    .map(({ identifier }) => identifier)
+    .filter((identifier) => !isTypeContext(identifier));
+}
+
+function consoleReferences(globalScope: TSESLint.Scope.Scope) {
   const declared = globalScope.set.get(CONSOLE);
   const resolved = declared?.defs.length === 0 ? declared.references : [];
   return [
     ...resolved,
     ...globalScope.through.filter(({ identifier }) => identifier.name === CONSOLE),
-  ]
-    .map(({ identifier }) => identifier)
-    .filter((identifier) => !isTypeContext(identifier));
+  ];
 }
 
 function reportStreams({ context, streamsAllowed }: State, found: StreamUse[]): void {

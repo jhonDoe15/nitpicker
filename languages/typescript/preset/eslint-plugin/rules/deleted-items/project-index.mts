@@ -56,8 +56,7 @@ function narrowedHelper(
   if (!(checker.isArrayType(type) && isReference(type))) {
     return undefined;
   }
-  const [element] = checker.getTypeArguments(type);
-  const flag = element === undefined ? undefined : flagOf(checker, element, call);
+  const [flag] = checker.getTypeArguments(type).map((element) => flagOf(checker, element, call));
   const name = calleeNameOf(call);
   return flag?.narrowed && name !== undefined ? { key: flag.key, name } : undefined;
 }
