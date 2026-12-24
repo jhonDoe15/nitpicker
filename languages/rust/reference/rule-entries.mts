@@ -209,6 +209,13 @@ const RULES: readonly RuleText[] = [
       'Bind the value as a parameter, or double its quotes where the statement takes none (`CREATE ROLE ... PASSWORD`).',
   },
   {
+    rule: 'no-axum-path-syntax-mismatch',
+    summary:
+      'A route whose parameters are written for another axum version: `/:id` with axum 0.8, `/{id}` with axum 0.7.',
+    why: 'Axum 0.8 panics on the old form when the router is built. Axum 0.7 takes `/{id}` as plain text, so the route never matches, and panics on `/{*rest}`.',
+    allowed: '`/{id}` and `/{*rest}` from axum 0.8 on, `/:id` and `/*rest` before.',
+  },
+  {
     rule: 'no-unbounded-input-allocation',
     summary:
       'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
