@@ -164,7 +164,10 @@ export function byId<T extends { readonly id: string }>(items: readonly T[], id:
   return found;
 }
 
-export function callsOf(facts: ProjectFacts, id: string) {
+export function callsOf(
+  facts: ProjectFacts,
+  id: string,
+): { target: string; cleanup?: true }[] | undefined {
   return byId(facts.callables, id).calls?.map((call) => withoutPlace(call));
 }
 

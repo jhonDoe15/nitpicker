@@ -162,7 +162,9 @@ describe('near-duplicate on Go', () => {
       roleOf: () => 'production',
     });
 
-    expect(found?.message).toContain('apart from 1 type (...*b#Alpha / ...*a#Alpha)');
+    expect(found?.message).toBe(
+      'Load(Source) is a copy of Load(Source) (a/rules.go:5) apart from 1 type (...*b#Alpha / ...*a#Alpha). Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor. If this is intended, add {"rule":"near-duplicate","paths":["b/rules.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it.each([

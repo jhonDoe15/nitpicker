@@ -3,15 +3,16 @@ type Call = { readonly target: string; readonly statement?: unknown };
 export function placesOf(calls: readonly Call[]): string[] {
   const lists: string[] = [];
   return calls.map(({ target, statement }) => {
-    const member = target.replace(/^.*[#.](?=\w)/u, '');
+    const member = target.replace(/^.*[#.]\b/u, '');
     if (typeof statement !== 'string') {
       return member;
     }
-    const [list = '', at = ''] = statement.split(':');
+    const separator = statement.indexOf(':');
+    const list = statement.slice(0, separator);
     if (!lists.includes(list)) {
       lists.push(list);
     }
-    return `${member} ${String(lists.indexOf(list))}:${at}`;
+    return `${member} ${String(lists.indexOf(list))}${statement.slice(separator)}`;
   });
 }
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { designFacts, designRun, fn, owner, summaries } from '../test-support/design-facts.mts';
-import { byText } from '../../../text-order/by-text.mts';
 import type { DesignCallable, DesignType } from '../typed/design-types.mts';
 
 type Fields = { readonly [field: string]: unknown };

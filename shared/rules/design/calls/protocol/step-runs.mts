@@ -9,8 +9,8 @@ import type {
 const SETTER = /^(?:set|Set)[A-Z_]/u;
 
 function placeOf({ statement = '' }: DesignCall): { list: string; at: number } {
-  const [list = '', at] = statement.split(':');
-  return { list, at: Number(at) };
+  const separator = statement.indexOf(':');
+  return { list: statement.slice(0, separator), at: Number(statement.slice(separator + 1)) };
 }
 
 function runsOf(calls: readonly DesignCall[]): Map<DesignCall, string> {

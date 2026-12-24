@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { chainEnd, ts } from '../syntax/typed.mts';
 
 type Statement = TypeScript.Statement;
-type Place = { readonly list: number; readonly at: number };
+type StatementList = TypeScript.Block | TypeScript.CaseOrDefaultClause;
 
 function isWrapped({ parent }: TypeScript.Node): boolean {
   return (
@@ -18,34 +18,34 @@ function statementOf(node: TypeScript.Node): Statement | undefined {
   return ts.isExpressionStatement(value.parent) ? value.parent : undefined;
 }
 
-function stepsOf(statement: Statement): number {
-  if (ts.isTryStatement(statement)) {
-    return sizeOf(statement.tryBlock.statements) + sizeOf(statement.finallyBlock?.statements ?? []);
-  }
-  return ts.isEmptyStatement(statement) ? 0 : 1;
+function listOf({ parent }: Statement): StatementList | undefined {
+  return ts.isBlock(parent) || ts.isCaseOrDefaultClause(parent) ? parent : undefined;
 }
 
-function sizeOf(statements: readonly Statement[]): number {
-  return statements.reduce((size, statement) => size + stepsOf(statement), 0);
+function outerList({ parent }: StatementList): StatementList | undefined {
+  return ts.isTryStatement(parent) ? listOf(parent) : undefined;
 }
 
-function placeIn(statement: Statement): Place | undefined {
-  const list = statement.parent;
-  if (!ts.isBlock(list) && !ts.isCaseOrDefaultClause(list)) {
-    return undefined;
+function stepsOf(list: StatementList): Statement[] {
+  const steps: Statement[] = [];
+  const pending = [...list.statements].toReversed();
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (ts.isTryStatement(next)) {
+      const inner = [...next.tryBlock.statements, ...(next.finallyBlock?.statements ?? [])];
+      pending.push(...inner.toReversed());
+    } else if (!ts.isEmptyStatement(next)) {
+      steps.push(next);
+    }
   }
-  const at = sizeOf(list.statements.slice(0, list.statements.indexOf(statement)));
-  const attempt = list.parent;
-  if (!ts.isTryStatement(attempt)) {
-    return { list: list.pos, at };
-  }
-  const outer = placeIn(attempt);
-  const before = list === attempt.finallyBlock ? sizeOf(attempt.tryBlock.statements) : 0;
-  return outer === undefined ? undefined : { list: outer.list, at: outer.at + before + at };
+  return steps;
 }
 
 export function placeOf(node: TypeScript.Node): string | undefined {
   const statement = statementOf(node);
-  const place = statement === undefined ? undefined : placeIn(statement);
-  return place === undefined ? undefined : `${String(place.list)}:${String(place.at)}`;
+  const list = statement === undefined ? undefined : listOf(statement);
+  if (statement === undefined || list === undefined) {
+    return undefined;
+  }
+  const outer = chainEnd(list, outerList);
+  return `${String(outer.pos)}:${String(stepsOf(outer).indexOf(statement))}`;
 }

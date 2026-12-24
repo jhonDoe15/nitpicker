@@ -21,17 +21,18 @@ const PARSE_METHODS = new Set<string | undefined>([
   'safeParseAsync',
   'spa',
 ]);
+const QUERY = 'query';
 const QUERY_STRING = 'query string';
 const HEADERS = 'headers';
 const REQUEST_FIELDS: Names = new Map([
-  ['query', QUERY_STRING],
+  [QUERY, QUERY_STRING],
   ['params', 'path'],
   ['headers', HEADERS],
 ]);
 const REQUEST_NAMES = new Set(['req', 'request', 'ctx']);
 const REQUEST_MEMBERS = new Set(['req', 'request']);
 const HONO_ACCESSORS: Names = new Map([
-  ['query', QUERY_STRING],
+  [QUERY, QUERY_STRING],
   ['queries', QUERY_STRING],
   ['param', 'path'],
   ['header', HEADERS],
@@ -42,7 +43,7 @@ const HONO_VALIDATORS = [
   '@hono/standard-validator',
 ];
 const HONO_TARGETS: Names = new Map([
-  ['query', QUERY_STRING],
+  [QUERY, QUERY_STRING],
   ['param', 'path'],
   ['header', HEADERS],
   ['form', 'multipart form'],
