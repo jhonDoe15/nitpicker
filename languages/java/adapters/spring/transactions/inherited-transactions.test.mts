@@ -93,4 +93,20 @@ describe('transactions inherited from a project supertype', () => {
       }).map(({ rule }) => rule),
     ).toEqual(['SpringDataWriteWithoutTransaction']);
   });
+
+  it('reads no supertypes from a declaration without a body, and a finding without a line', () => {
+    const projectRoot = project(
+      { [SERVICE]: 'package shop;\nclass Orders extends Base;\nclass Next {}\n' },
+      { jpa: false },
+    );
+    const findings = [{ tool: 'pmd', rule: 'SpringMultiWriteWithoutTransaction', path: SERVICE }];
+
+    expect(withoutInheritedTransactions(findings, { projectRoot, roots: [] })).toEqual(findings);
+  });
+
+  it('runs the filters when no source roots are listed for all modules', () => {
+    const projectRoot = project({ [SERVICE]: service('class Orders') }, { jpa: false });
+
+    expect(withSpringTransactionFilters(FINDINGS, { projectRoot })).toEqual(FINDINGS);
+  });
 });

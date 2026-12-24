@@ -73,6 +73,14 @@ afterEach(() => {
 });
 
 describe('declaredDependencies', () => {
+  it('keeps a dependency that names no coordinates, with empty names', () => {
+    const pom = pomOf('<dependency><version>1</version></dependency>');
+
+    expect(declaredDependencies(pom)).toEqual([
+      { group: '', name: '', scope: 'compile', optional: false },
+    ]);
+  });
+
   it('keeps the dependencies the POM itself declares with compile scope and not optional', () => {
     expect(declaredDependencies(POM).map(({ group, name }) => `${group}:${name}`)).toEqual([
       'org.apache.commons:commons-lang3',

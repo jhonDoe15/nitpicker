@@ -82,3 +82,53 @@ describe('WallClockElapsed in Kotlin', () => {
     ).toEqual(['start']);
   });
 });
+
+describe('WallClockElapsed reads and sinks', () => {
+  function method(...lines: readonly string[]): string {
+    return ['void run(long limit) {', ...lines, '}'].join('\n');
+  }
+
+  it.each([
+    ['Instant.now()', 'Instant'],
+    ['LocalDateTime.now()', 'LocalDateTime'],
+    ['systemClock.millis()', 'long'],
+  ])('reports %s only used in a duration', (read, type) => {
+    expect(
+      names(
+        method(
+          `  ${type} start = ${read};`,
+          '  work();',
+          `  metrics.record(Duration.between(start, ${read}));`,
+        ),
+      ),
+    ).toEqual(['start']);
+  });
+
+  it('reports two wall-clock locals subtracted from each other', () => {
+    expect(
+      names(
+        method(
+          '  long start = System.currentTimeMillis();',
+          '  long end = System.currentTimeMillis();',
+          '  work(first, second, third, fourth);',
+          '  if (end - start > limit) { fail(); }',
+        ),
+      ),
+    ).toEqual(['start']);
+  });
+
+  it.each([
+    ['is on the right of a comparison', '  if (limit > waited) { fail(); }'],
+    ['is recorded', '  metrics.record(waited);'],
+  ])('reports a read whose duration %s', (_, sink) => {
+    expect(
+      names(
+        method(
+          '  long start = System.currentTimeMillis();',
+          '  long waited = System.currentTimeMillis() - start;',
+          sink,
+        ),
+      ),
+    ).toEqual(['start']);
+  });
+});

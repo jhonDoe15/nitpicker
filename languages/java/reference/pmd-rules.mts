@@ -96,6 +96,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Spring Security applies the first matcher that matches a request, so for a path that an earlier rule of the same chain already matches, the later rule never applies and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
   },
   {
+    rule: 'ConfigurationPropertiesNotValidated',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Validated to the class. Spring Boot checks the constraints of a @ConfigurationProperties class only when it is @Validated, so without it the application starts with a blank secret or an out-of-range number.',
+  },
+  {
     rule: 'BypassedCollaborator',
     scope: MAIN_SOURCES_ONLY,
     spring: false,
@@ -131,7 +138,7 @@ function readRuleset(file: string): string {
 
 function messageText(raw: string): string {
   return raw
-    .replaceAll(ENTITY, (entity) => ENTITIES[entity] ?? entity)
+    .replaceAll(ENTITY, (entity) => String(ENTITIES[entity]))
     .replaceAll(QUOTED_BRACE, '$1')
     .replaceAll(DOUBLED_QUOTE, "'");
 }

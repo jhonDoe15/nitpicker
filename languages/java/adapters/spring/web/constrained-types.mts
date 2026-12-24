@@ -73,7 +73,7 @@ export function sourceOf(index: TypeIndex, file: string): ConstrainedSource | un
 }
 
 function find(index: TypeIndex, qualified: string): FoundType | undefined {
-  const top = (qualified.split('$')[0] ?? '').split('.').at(-1) ?? '';
+  const top = String(qualified.split('$')[0]).replace(/^.*\./su, '');
   return filesNamed(index, top)
     .map((file) => ({ file, source: sourceOf(index, file) }))
     .flatMap(({ source }) => {
@@ -102,7 +102,7 @@ function isConstraint(index: TypeIndex, candidates: readonly string[]): boolean 
   const exact = candidates.length === 1;
   return (
     candidates.some((candidate) => LISTED_CONSTRAINTS.has(candidate)) ||
-    (exact && CONSTRAINT_PACKAGE.test(candidates[0] ?? '')) ||
+    (exact && CONSTRAINT_PACKAGE.test(String(candidates[0]))) ||
     candidates.some((candidate) => isCustom(index, candidate))
   );
 }
@@ -114,7 +114,7 @@ function declaresConstraint(
 ): boolean {
   const names = new Set([
     ...type.annotations,
-    ...[...region.matchAll(ANNOTATION)].map((match) => (match[1] ?? '').replaceAll(/\s/gu, '')),
+    ...[...region.matchAll(ANNOTATION)].map((match) => String(match[1]).replaceAll(/\s/gu, '')),
   ]);
   return [...names].some((name) => isConstraint(index, source.resolve(name)));
 }
@@ -131,7 +131,7 @@ function superNames(text: string, type: TypeDeclaration): string[] {
 }
 
 function namesIn(text: string): string[] {
-  return text.match(TYPE_NAME) ?? [];
+  return [...text.matchAll(TYPE_NAME)].map(([name]) => name);
 }
 
 function isAbstractLike(text: string, type: TypeDeclaration): boolean {
@@ -141,8 +141,8 @@ function isAbstractLike(text: string, type: TypeDeclaration): boolean {
 }
 
 function isUnseen(name: string, candidates: readonly string[]): boolean {
-  const jdk = candidates.length === 1 && JDK_PACKAGE.test(candidates[0] ?? '');
-  return !(JDK_TYPES.has(name.split('.').at(-1) ?? '') || jdk);
+  const jdk = candidates.length === 1 && JDK_PACKAGE.test(String(candidates[0]));
+  return !(JDK_TYPES.has(name.replace(/^.*\./su, '')) || jdk);
 }
 
 function relatedNames(source: ConstrainedSource, type: TypeDeclaration): RelatedNames {
@@ -178,7 +178,7 @@ function step(index: TypeIndex, item: QueueItem, seen: Set<string>): StepResult 
 
 export function bodyStatus(index: TypeIndex, source: ConstrainedSource, typeText: string): string {
   const queue = namesIn(typeText)
-    .filter((name) => /^\p{Lu}/u.test(name.split('.').at(-1) ?? ''))
+    .filter((name) => /^\p{Lu}/u.test(name.replace(/^.*\./su, '')))
     .map((name): QueueItem => ({ source, name, root: true }));
   const seen = new Set<string>();
   let unresolved = false;

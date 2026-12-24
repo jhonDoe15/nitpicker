@@ -56,7 +56,7 @@ function headerBefore(text: string, index: number): string {
 
 function annotationsIn(header: string): string[] {
   return [...topLevel(header).matchAll(ANNOTATION)]
-    .map((match) => (match[1] ?? '').replaceAll(/\s/gu, ''))
+    .map((match) => String(match[1]).replaceAll(/\s/gu, ''))
     .filter((name) => name !== 'interface');
 }
 
@@ -80,7 +80,7 @@ export function typeDeclarations(text: string, packageName: string): TypeDeclara
   const declared: RawDeclaration[] = [...text.matchAll(TYPE_DECLARATION)].map((match) => {
     const open = bodyOpening(text, match.index + match[0].length);
     return {
-      name: match[2] ?? '',
+      name: String(match[2]),
       annotation: match[1] !== undefined,
       index: match.index,
       open,
@@ -113,9 +113,9 @@ export function javaResolver(
   const stars: string[] = [];
   for (const match of text.matchAll(IMPORT)) {
     if (match[2] === undefined) {
-      explicit.set((match[1] ?? '').split('.').at(-1) ?? '', match[1] ?? '');
+      explicit.set(String(match[1]).replace(/^.*\./su, ''), String(match[1]));
     } else {
-      stars.push(match[1] ?? '');
+      stars.push(String(match[1]));
     }
   }
   const local = new Map(declaredTypes.map((type) => [type.name, type.qualified]));

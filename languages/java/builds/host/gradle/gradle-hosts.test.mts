@@ -64,6 +64,15 @@ describe('openGradleHosts', () => {
     }).not.toThrow();
   });
 
+  it('runs the build without hosts when the directory cannot be created', () => {
+    vi.stubEnv('TMPDIR', '/missing/tmp');
+
+    const hosts = openGradleHosts({ timeoutMs: 0, warn: { write: warnings } });
+
+    expect(hosts.arguments).toEqual([]);
+    expect(warnings).toHaveBeenCalledWith(expect.stringContaining('tool hosting is off'));
+  });
+
   it('passes Gradle nothing when hosting is turned off', () => {
     vi.stubEnv(HOSTS_OFF_VARIABLE, '1');
 

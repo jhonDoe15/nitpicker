@@ -1,0 +1,71 @@
+{
+  "issue": 5027,
+  "language": "java",
+  "rules": ["persisted-json-changed"],
+  "expect": "Reports a change that leaves rows stored as JSON without a property they hold, which no other check sees because it needs both revisions. No wrong reports. Not run by the gate: no finding on real code yet, so the share of wrong reports is unmeasured.",
+  "runner": "command",
+  "command": [
+    "migrations",
+    "--stored-json",
+    "--root",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--base",
+    "{base}",
+    "--base-files",
+    "{baseList}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "renamed-range",
+      "kind": "seeded",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "add33667e4388f053acce6e58cbb326a2857190b",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/hyperion/domain/QuizQuestionPoolLectureUnit.java",
+        "src/main/java/de/tum/cit/aet/artemis/hyperion/domain/QuizQuestionPoolScreening.java"
+      ],
+      "patch": "renamed-range.patch",
+      "at": [
+        {
+          "file": "src/main/java/de/tum/cit/aet/artemis/hyperion/domain/QuizQuestionPoolScreening.java",
+          "lines": [33, 34]
+        }
+      ]
+    },
+    {
+      "name": "renamed-segment",
+      "kind": "seeded",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "add33667e4388f053acce6e58cbb326a2857190b",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscription.java",
+        "src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java"
+      ],
+      "patch": "renamed-segment.patch",
+      "at": [
+        {
+          "file": "src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java",
+          "lines": [5, 6]
+        }
+      ]
+    },
+    {
+      "name": "artemis-since-june-2026",
+      "kind": "sample",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "2fbc6195fe2642835c89fd9b3d0fdbffb49e3f06",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/hyperion/domain",
+        "src/main/java/de/tum/cit/aet/artemis/lecture/domain",
+        "src/main/java/de/tum/cit/aet/artemis/iris/domain"
+      ]
+    }
+  ]
+}

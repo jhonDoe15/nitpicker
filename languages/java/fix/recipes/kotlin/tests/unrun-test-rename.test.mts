@@ -95,3 +95,10 @@ describe('kotlinUnrunTestRenameRecipe', () => {
     expect(fix(files)).toEqual(files);
   });
 });
+
+describe('kotlinUnrunTestRenameRecipe without project access', () => {
+  it('plans nothing when it cannot read the build files', () => {
+    const plan = kotlinUnrunTestRenameRecipe.plan({ files: [{ path: IT, text: SOURCE }] });
+    expect(plan).toEqual({ fixes: [] });
+  });
+});

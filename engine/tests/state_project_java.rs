@@ -187,3 +187,38 @@ fn a_file_that_does_not_parse_keeps_the_fields_it_names_open() {
     let found = java(&[("Account.java", ACCOUNT), ("Broken.java", broken)], &[]);
     assert_eq!(found.field("Account", "balance")["open"], json!("visible"));
 }
+
+#[test]
+fn a_project_class_of_the_same_package_hides_the_imported_jdk_package() {
+    let own = "package p; public class Duration { public int n; }";
+    let holder = "package p;
+import java.time.*;
+class A {
+    private Duration d; private Instant at;
+    Duration d() { return d; } Instant at() { return at; }
+}";
+    let found = java(&[("Duration.java", own), ("A.java", holder)], &[]);
+    assert_eq!(found.field("A", "d")["shared"], json!(true));
+    assert_eq!(found.field("A", "at")["shared"], json!(false));
+}
+
+#[test]
+fn an_inherited_or_nested_type_of_that_name_is_not_the_imported_one() {
+    let base = "package q; public class B { public static class Duration { public int n; } }";
+    let child = "package p;
+import java.time.*;
+class A extends q.B {
+    private Duration d;
+    Duration d() { return d; }
+}";
+    let nested = "package p;
+import java.time.Instant;
+class C {
+    static class Instant { int n; }
+    private Instant at;
+    Instant at() { return at; }
+}";
+    let found = java(&[("B.java", base), ("A.java", child), ("C.java", nested)], &[]);
+    assert_eq!(found.field("A", "d")["shared"], json!(true));
+    assert_eq!(found.field("C", "at")["shared"], json!(true));
+}

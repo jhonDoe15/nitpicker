@@ -1,5 +1,6 @@
 pub mod command;
 pub mod needless;
+pub mod skipped_check;
 pub mod unused;
 
 use serde::Serialize;

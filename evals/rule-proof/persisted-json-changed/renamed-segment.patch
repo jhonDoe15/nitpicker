@@ -1,0 +1,11 @@
+diff --git a/src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java b/src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java
+index e556f7925c..0054c36f2b 100644
+--- a/src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java
++++ b/src/main/java/de/tum/cit/aet/artemis/lecture/domain/LectureTranscriptionSegment.java
+@@ -3,5 +3,5 @@ package de.tum.cit.aet.artemis.lecture.domain;
+ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+ 
+ @JsonIgnoreProperties(ignoreUnknown = true)
+-public record LectureTranscriptionSegment(Double startTime, Double endTime, String text, int slideNumber) {
++public record LectureTranscriptionSegment(Double startTime, Double endTime, String text, int slide) {
+ }

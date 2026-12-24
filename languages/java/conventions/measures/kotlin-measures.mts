@@ -17,7 +17,7 @@ const TRAILING_COMMENT = /\s+\/\/.*$/;
 const MIN_LISTS = 2;
 
 export function wildcardImports(text: string): string | undefined {
-  const imports = [...text.matchAll(IMPORT)].map((match) => match[1] ?? '');
+  const imports = [...text.matchAll(IMPORT)].map((match) => String(match[1]));
   if (imports.length === 0) {
     return undefined;
   }

@@ -26,7 +26,11 @@ export const TOOLS_PROPERTY = '-Pnitpicker.fix.tools=';
 
 type Files = Readonly<Record<string, string>>;
 type Repository = { readonly root: string };
-type FixPolicy = { readonly headPolicy?: object; readonly config?: object };
+type FixPolicy = {
+  readonly headPolicy?: object;
+  readonly config?: object;
+  readonly selectedRules?: readonly string[];
+};
 
 export function linkSentence(key: string): string {
   return textOf(callUntyped(untypedLinkSentence, key));
@@ -46,17 +50,18 @@ export function topic(base: Files, changes: Files): Repository {
 export function fix(
   repository: Repository,
   tools: FakeJvmTools,
-  { headPolicy = {}, config = { preset: 'java' } }: FixPolicy = {},
+  { headPolicy = {}, config = { preset: 'java' }, selectedRules }: FixPolicy = {},
 ): Promise<FixOutcome> {
-  return fixWorkingTree(
-    javaFixOptions({
+  return fixWorkingTree({
+    ...javaFixOptions({
       root: repository.root,
       executeFixCommand: tools.executeFixCommand,
       headPolicy: { exclude: [], conventions: {}, ...headPolicy },
       config,
       cacheHome: fixCache(),
     }),
-  );
+    selectedRules,
+  });
 }
 
 export function read(repository: Repository, name: string): string {

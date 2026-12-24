@@ -37,6 +37,15 @@ describe('Java HTML strings', () => {
     ).toEqual([4]);
   });
 
+  it('reads a text block passed to format or formatted as a format string', () => {
+    const block = '"""\n  <td>%s</td>"""';
+    expect(java(`String row(String x) {\n  return String.format(${block}, x);\n}`)).toEqual([4]);
+    expect(java(`String row(String x) {\n  return ${block}.formatted(x);\n}`)).toEqual([5]);
+    expect(
+      java(`String row(int x) {\n  return String.format(${block}, escapeHtml(x));\n}`),
+    ).toEqual([]);
+  });
+
   it('leaves escaped, numeric, constant and non-markup strings alone', () => {
     expect(
       java('String row(String name) {\n  return "<td>" + HtmlUtils.htmlEscape(name) + "</td>";\n}'),
@@ -148,5 +157,17 @@ describe('Kotlin HTML strings', () => {
     expect(
       kotlin('fun row(to: String): Nothing =\n  throw IllegalStateException("<div id=$to>")'),
     ).toEqual([]);
+  });
+});
+
+describe('markup built in unusual places', () => {
+  it('reports markup concatenated in parentheses and at the top of a Kotlin file', () => {
+    expect(java('String a(String x) {\n  String s = ("<b>" + x);\n  return s;\n}')).toEqual([4]);
+    expect(kotlin('}\nval page = "<b>" + title\nclass Rest {')).toEqual([4]);
+  });
+
+  it('reads as many format values as there are verbs and no more', () => {
+    expect(java('String a() {\n  return "<p></p>".formatted();\n}')).toEqual([]);
+    expect(java('String a() {\n  return String.format("<p>%s %s</p>", 1);\n}')).toEqual([]);
   });
 });

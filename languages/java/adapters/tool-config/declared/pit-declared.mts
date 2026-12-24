@@ -9,7 +9,7 @@ import {
   mavenText,
   quotedStrings,
 } from './declared-build.mts';
-import { textOf } from '../../../../../shared/values/readers.mts';
+import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { largest as untypedLargest } from '../../../../../shared/lists/items.mjs';
 import type {
   ChoiceContext,
@@ -88,7 +88,7 @@ function gradleDeclarations(scripts: readonly Script[]): Declaration[] {
     context: /pitest/iu,
     names: [...GRADLE_NAMES.keys()],
   }).map((found) => {
-    const setting = GRADLE_NAMES.get(found.name) ?? '';
+    const setting = String(GRADLE_NAMES.get(found.name));
     const values =
       setting === JVM_ARGS ? quotedStrings(found.value) : pieces(quotedStrings(found.value));
     const value = NUMBERS.includes(setting) ? numberIn(found.value) : values;
@@ -159,14 +159,18 @@ function scalarsOf(value: unknown): Scalar[] {
   );
 }
 
+function rejectedText(value: string, setting: string): boolean {
+  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
+  const removal = setting === MUTATORS && /^[-!]/u.test(value);
+  const split = setting === JVM_ARGS && value.includes(',');
+  return value.includes('$') || value.includes('@{') || everything || removal || split;
+}
+
 function usable(value: Scalar, setting: string): boolean {
   if (typeof value === 'number') {
     return setting !== THREADS || (Number.isInteger(value) && value >= 1);
   }
-  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
-  const removal = setting === MUTATORS && /^[-!]/u.test(value);
-  const split = setting === JVM_ARGS && value.includes(',');
-  return !(value.includes('$') || value.includes('@{') || everything || removal || split);
+  return !rejectedText(value, setting);
 }
 
 function valuesOf(declarations: readonly Declaration[], setting: string): Scalar[] {
@@ -240,17 +244,17 @@ export function pitLayers(
 }
 
 export function pitArguments(layers: PitLayers): string[] {
-  const lists: Record<string, string[] | undefined> = {
+  const lists = {
     ...layers.lists,
-    avoidCallsTo: [...LOGGING_CLASSES, ...(layers.lists['avoidCallsTo'] ?? [])],
+    avoidCallsTo: [...LOGGING_CLASSES, ...textsOf(layers.lists['avoidCallsTo'])],
   };
   return [
     ...['--threads', String(layers.threads)],
     ...['--timeoutConst', String(layers.timeoutConst)],
     ...['--timeoutFactor', String(layers.timeoutFactor)],
     ...['--mutators', layers.mutators.join(',')],
-    ...LISTS.flatMap((setting) =>
-      (lists[setting] ?? []).length === 0 ? [] : [`--${setting}`, (lists[setting] ?? []).join(',')],
+    ...Object.entries(lists).flatMap(([setting, values]) =>
+      values.length === 0 ? [] : [`--${setting}`, values.join(',')],
     ),
   ];
 }

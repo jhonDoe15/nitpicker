@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { lineAt } from '../max-value-sums/source/positions.mts';
 import { bracketLayout } from '../../reuse/source/tokens/jvm-tokens.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
@@ -86,16 +88,20 @@ function marksOf(tokens: readonly Token[], range: Range | undefined): string {
     .join(' ');
 }
 
+function depthAt(layout: Layout, at: number): number {
+  return layout.depth[at] ?? 0;
+}
+
 function expressionEnd(tokens: readonly Token[], layout: Layout, from: number): number {
-  const level = layout.depth[from] ?? 0;
+  const level = depthAt(layout, from);
   const end = tokens.findIndex((token, at) => {
     const previous = tokens[at - 1];
     const newMember =
-      layout.depth[at] === level &&
+      depthAt(layout, at) === level &&
       previous !== undefined &&
       token.line > previous.line &&
       MEMBER_STARTS.has(token.text);
-    return at > from && ((layout.depth[at] ?? 0) < level || newMember);
+    return at > from && (depthAt(layout, at) < level || newMember);
   });
   return end === -1 ? tokens.length : end;
 }
@@ -135,6 +141,12 @@ function afterAnnotations(tokens: readonly Token[], layout: Layout, from: number
   return next === -1 ? tokens.length : next;
 }
 
+function bodyAt(tokens: readonly Token[], layout: Layout, open: number): Range {
+  return tokens[open]?.text === '{'
+    ? { from: open + 1, to: layout.close.get(open) ?? open + 1 }
+    : { from: open + 1, to: expressionEnd(tokens, layout, open + 1) };
+}
+
 function methodOf(tokens: readonly Token[], layout: Layout, annotation: number): Found | undefined {
   const start = afterAnnotations(tokens, layout, annotation);
   const parameters = tokens.findIndex(
@@ -149,10 +161,7 @@ function methodOf(tokens: readonly Token[], layout: Layout, annotation: number):
   if (tokens[parameters]?.text !== '(' || nameToken === undefined || opener === undefined) {
     return undefined;
   }
-  const body =
-    opener.text === '{'
-      ? { from: open + 1, to: layout.close.get(open) ?? open + 1 }
-      : { from: open + 1, to: expressionEnd(tokens, layout, open + 1) };
+  const body = bodyAt(tokens, layout, open);
   const first = tokens.findLastIndex((_, at) => at < annotation && !layout.covered.has(at)) + 1;
   const marks = { from: first, to: start };
   return opener.text === ';'
@@ -162,38 +171,38 @@ function methodOf(tokens: readonly Token[], layout: Layout, annotation: number):
 
 function startsStatement(tokens: readonly Token[], at: number): boolean {
   const before = tokens[at - 1];
-  return (
-    before === undefined || BOUNDARIES.has(before.text) || before.line < (tokens[at]?.line ?? 0)
-  );
+  return before === undefined || BOUNDARIES.has(before.text) || before.line < lineAt(tokens, at);
 }
 
 function isKotestCall(tokens: readonly Token[], at: number): boolean {
   return (
-    KOTEST_BUILDERS.has(tokens[at]?.text ?? '') &&
-    tokens[at + 1]?.text === '(' &&
+    KOTEST_BUILDERS.has(textAt(tokens, at)) &&
+    textAt(tokens, at + 1) === '(' &&
     tokens[at + CALL_NAME_OFFSET]?.kind === 'string' &&
-    tokens[at + CALL_CLOSE_OFFSET]?.text === ')' &&
-    tokens[at + CALL_OPEN_OFFSET]?.text === '{'
+    textAt(tokens, at + CALL_CLOSE_OFFSET) === ')' &&
+    textAt(tokens, at + CALL_OPEN_OFFSET) === '{'
   );
 }
 
+type Labelled = { readonly label: Token | undefined; readonly open: number };
+
+function labelledAt(tokens: readonly Token[], at: number): Labelled | undefined {
+  if (isKotestCall(tokens, at)) {
+    return { label: tokens[at + CALL_NAME_OFFSET], open: at + CALL_OPEN_OFFSET };
+  }
+  return tokens[at]?.kind === 'string' && textAt(tokens, at + 1) === '{'
+    ? { label: tokens[at], open: at + 1 }
+    : undefined;
+}
+
 function kotestAt(tokens: readonly Token[], layout: Layout, at: number): Found | undefined {
-  const token = tokens[at];
-  const call = isKotestCall(tokens, at);
-  const named = token?.kind === 'string' && tokens[at + 1]?.text === '{';
-  const open = call ? at + CALL_OPEN_OFFSET : at + 1;
-  const label = call ? tokens[at + CALL_NAME_OFFSET] : token;
-  if (
-    token === undefined ||
-    label === undefined ||
-    !(call || named) ||
-    !startsStatement(tokens, at)
-  ) {
+  const { label, open } = labelledAt(tokens, at) ?? { label: undefined, open: at };
+  if (label === undefined || !startsStatement(tokens, at)) {
     return undefined;
   }
   return {
     name: label.text.replaceAll('"', ''),
-    line: token.line,
+    line: lineAt(tokens, at),
     body: { from: open + 1, to: layout.close.get(open) ?? open + 1 },
   };
 }

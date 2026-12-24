@@ -14,7 +14,13 @@ import {
   stopReuseAhead,
 } from './reuse-ahead.mts';
 import { REQUEST_FILE, RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
-import { REVIEW_PART, reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
+import {
+  REVIEW_PART,
+  requestOf,
+  reuseRequest,
+  reviewRequest,
+  sourceStamps,
+} from './reuse-request.mts';
 import { startGradleReuse, startMavenReview } from './reuse-start.mts';
 import { mavenReportProjects } from '../java-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
@@ -346,5 +352,21 @@ describe('starting the review child from the Maven module reports', () => {
 
     expect(reviewRulesAhead(root, inputsWith(), inProcess(calls))).toEqual([]);
     expect(calls).toEqual([inputsWith()]);
+  });
+});
+
+describe('requestOf', () => {
+  it('reads a project that gives no qualifier as the root project', () => {
+    const request = JSON.stringify({ projects: [{ published: true }] });
+
+    expect(requestOf(request).projects).toEqual([
+      {
+        qualifier: '',
+        sourceRoots: [],
+        kotlinSourceRoots: [],
+        kotlinExcludedFiles: [],
+        published: true,
+      },
+    ]);
   });
 });

@@ -39,10 +39,10 @@ function skipSpace(code: string, index: number): number {
 function kotlinTyped(match: RegExpExecArray, text: string): PropertyMember {
   const rest = text.slice(match[0].length).trimStart();
   if (!rest.startsWith(':')) {
-    return { name: match[1] ?? '', type: undefined };
+    return { name: String(match[1]), type: undefined };
   }
-  const declared = rest.slice(1).split('=')[0] ?? '';
-  return { name: match[1] ?? '', type: (declared.split(KOTLIN_TYPE_END)[0] ?? '').trim() };
+  const declared = String(rest.slice(1).split('=')[0]);
+  return { name: String(match[1]), type: String(declared.split(KOTLIN_TYPE_END)[0]).trim() };
 }
 
 function afterGenerics(code: string, index: number): number {
@@ -65,7 +65,7 @@ function bodyOf(code: string, from: number, kotlin: boolean): BodyRead {
   const brace = code.indexOf('{', from);
   const header = code.slice(from, brace < 0 ? code.length : brace);
   if (brace < 0 || (kotlin && KOTLIN_HEADER_END.test(header))) {
-    return { header: kotlin ? (header.split('\n')[0] ?? '') : header, body: '' };
+    return { header: kotlin ? String(header.split('\n')[0]) : header, body: '' };
   }
   return { header, body: code.slice(brace + 1, closingIndex(code, brace)) };
 }
@@ -86,7 +86,7 @@ function kotlinParameter(text: string): PropertyMember[] {
 
 function javaParameter(text: string): PropertyMember[] {
   const match = JAVA_FIELD.exec(text.replace(/\.\.\.$/u, ''));
-  return match === null ? [] : [{ name: match[2] ?? '', type: match[1] }];
+  return match === null ? [] : [{ name: String(match[2]), type: match[1] }];
 }
 
 function parameterMembers(parameters: string, kotlin: boolean): PropertyMember[] {
@@ -109,7 +109,7 @@ function setterOf(text: string): PropertyMember | undefined {
     .replace(/^final\s+/u, '');
   const nameStart = parameter.search(/\s\w+$/u);
   return {
-    name: setter[1] ?? '',
+    name: String(setter[1]),
     type: nameStart < 0 ? undefined : parameter.slice(0, nameStart).trim(),
   };
 }
@@ -128,16 +128,16 @@ function javaMember(segment: string, className: string): PropertyMember[] {
     const open = constructor[0].length - 1;
     return parameterMembers(text.slice(open + 1, closingIndex(text, open)), false);
   }
-  const [declaration, ...others] = topLevelParts(text, [',']).map((part) =>
-    (part.text.split('=')[0] ?? '').trim(),
+  const [declaration = '', ...others] = topLevelParts(text, [',']).map((part) =>
+    String(part.text.split('=')[0]).trim(),
   );
-  if (/\bstatic\b/u.test(declaration ?? '') || (text.includes('{') && !text.includes('='))) {
+  if (/\bstatic\b/u.test(declaration) || (text.includes('{') && !text.includes('='))) {
     return [];
   }
-  const field = JAVA_FIELD.exec((declaration ?? '').replace(JAVA_MODIFIERS, ''));
+  const field = JAVA_FIELD.exec(declaration.replace(JAVA_MODIFIERS, ''));
   return field === null
     ? []
-    : [field[2] ?? '', ...others.filter((name) => /^\w+$/u.test(name))].map((name) => ({
+    : [String(field[2]), ...others.filter((name) => /^\w+$/u.test(name))].map((name) => ({
         name,
         type: field[1],
       }));
@@ -158,7 +158,7 @@ function membersOf({ body, parameters, kotlin, name }: MembersInput): PropertyMe
 }
 
 function declarationKind(code: string, match: RegExpExecArray): string {
-  const kind = match[1] ?? '';
+  const kind = String(match[1]);
   return kind === 'class' &&
     KOTLIN_ENUM.test(code.slice(Math.max(0, match.index - ENUM_LOOKBACK), match.index))
     ? 'enum'
@@ -167,7 +167,7 @@ function declarationKind(code: string, match: RegExpExecArray): string {
 
 export function classesIn({ code, kotlin }: ClassSource): ClassDeclaration[] {
   return [...code.matchAll(DECLARATION)].map((match) => {
-    const name = match[2] ?? '';
+    const name = String(match[2]);
     const kind = declarationKind(code, match);
     const constructor = constructorOf(code, match.index + match[0].length);
     const { header, body } = bodyOf(code, constructor.end, kotlin);

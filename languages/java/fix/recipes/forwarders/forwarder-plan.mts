@@ -70,7 +70,7 @@ function fixOf(
   recipe: ForwarderRecipe,
   forwarder: Forwarder,
   edits: ReadonlyMap<string, readonly SpanEdit[]>,
-): RecipeFix {
+): Planned {
   const { source } = forwarder;
   const all = new Map(edits);
   all.set(
@@ -81,11 +81,15 @@ function fixOf(
       forwarder.kind === 'wrapper' ? forwarder.qualifier : undefined,
     ),
   );
+  const touched = new Map([...all].map(([path, planned]) => [path, merged(planned)]));
   return {
-    finding: { tool: TOOL, rule: recipe.rule, path: source.path, line: forwarder.line },
-    edits: [...all].flatMap(([path, planned]): RecipeEdit[] =>
-      merged(planned).map(({ start, end, text }) => ({ type: 'replace', path, start, end, text })),
-    ),
+    touched,
+    fix: {
+      finding: { tool: TOOL, rule: recipe.rule, path: source.path, line: forwarder.line },
+      edits: [...touched].flatMap(([path, planned]): RecipeEdit[] =>
+        planned.map(({ start, end, text }) => ({ type: 'replace', path, start, end, text })),
+      ),
+    },
   };
 }
 
@@ -116,7 +120,11 @@ type Step = {
   readonly project: Project;
   readonly accepts: (name: string) => boolean;
 };
-type Outcome = { fix?: RecipeFix; note?: string };
+type Planned = {
+  readonly fix: RecipeFix;
+  readonly touched: ReadonlyMap<string, readonly SpanEdit[]>;
+};
+type Outcome = { planned?: Planned; note?: string };
 
 function planOne(step: Step, forwarder: Forwarder): Outcome {
   const { recipe, project, accepts } = step;
@@ -129,19 +137,7 @@ function planOne(step: Step, forwarder: Forwarder): Outcome {
   if ('declined' in callers) {
     return { note: `${where} ${callers.declined}` };
   }
-  return { fix: fixOf(recipe, forwarder, callers.edits) };
-}
-
-function replacesOf(fix: RecipeFix | undefined): Map<string, SpanEdit[]> {
-  const touched = new Map<string, SpanEdit[]>();
-  for (const edit of fix?.edits ?? []) {
-    if (edit.type === 'replace') {
-      const list = touched.get(edit.path) ?? [];
-      list.push(edit);
-      touched.set(edit.path, list);
-    }
-  }
-  return touched;
+  return { planned: fixOf(recipe, forwarder, callers.edits) };
 }
 
 function scopeOf(recipe: ForwarderRecipe, { files, inputs }: RecipePlanInput): Set<string> {
@@ -199,8 +195,8 @@ function planSource(
     }
     const outcome = planOne(step, parsed.forwarder);
     outcomes.push(outcome);
-    if (outcome.fix !== undefined && claim(claims, replacesOf(outcome.fix))) {
-      fixes.push(outcome.fix);
+    if (outcome.planned !== undefined && claim(claims, outcome.planned.touched)) {
+      fixes.push(outcome.planned.fix);
     }
   }
   return { fixes, notes: notesOf(step.recipe, source, outcomes) };

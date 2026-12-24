@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { chmodSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import {
   warningHeaders,
   writeFiles,
 } from './test-support/lint-project.mts';
+import { lintFingerprint, reusableWarnings } from './lint-baseline.mts';
 
 const temporaries = createTemporaries();
 
@@ -319,4 +321,63 @@ describe('the differential lint', () => {
       );
     },
   );
+});
+
+describe('a javac that does not run', () => {
+  afterEach(() => {
+    temporaries.remove();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    [new Error('spawn javac ENOENT'), 'spawn javac ENOENT'],
+    ['javac was stopped', 'javac was stopped'],
+  ])('fails the lint with %s', (error, message) => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    const root = temporaries.directory();
+    writeFiles(root, { 'src/main/java/demo/A.java': RAW_NAMES });
+
+    expect(() => lint(javaPlan(root, { spawn: () => ({ error }) }))).toThrow(message);
+  });
+});
+
+describe('the fingerprint and reuse of classes javac wrote no source name for', () => {
+  afterEach(() => {
+    temporaries.remove();
+  });
+
+  it('changes when a class path entry that was missing appears', () => {
+    const root = temporaries.directory();
+    const plan = javaPlan(root, { classpath: [path.join(root, 'lib.jar')] });
+    const missing = lintFingerprint(plan);
+    writeFiles(root, { 'lib.jar': 'jar' });
+
+    expect(lintFingerprint(plan)).not.toBe(missing);
+  });
+
+  it('finds the sources of classes in the default package by their names', () => {
+    const base = temporaries.directory();
+    const head = temporaries.directory();
+    const sources = {
+      'src/main/java/Uses.java': 'class Uses { Used field; class Inner {} }',
+      'src/main/java/Used.java': 'class Used {}',
+      'src/main/java/Alone.java': 'class Alone {}',
+    };
+    writeFiles(base, sources);
+    writeFiles(head, { ...sources, 'src/main/java/Used.java': 'class Used { int size; }' });
+    const plan = javaPlan(head);
+    execFileSync(JAVAC, ['-g:none', '-d', plan.classDirectory, ...plan.sources], {
+      timeout: 10_000,
+    });
+    baseCache(javaPlan(base), []);
+
+    const { unchanged } = reusableWarnings(plan, {
+      baselineRoot: base,
+      sources: plan.sources,
+      fingerprint: lintFingerprint(javaPlan(base)),
+      reportPath: (file) => path.relative(head, file),
+    });
+
+    expect([...unchanged].map((file) => path.basename(file))).toEqual(['Alone.java']);
+  });
 });

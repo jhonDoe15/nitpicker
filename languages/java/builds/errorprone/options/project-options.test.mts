@@ -97,3 +97,13 @@ describe('quietInGeneratedCode', () => {
     expect(quietInGeneratedCode([], checks, levels)).toBeUndefined();
   });
 });
+
+describe('options the engine cannot follow', () => {
+  it('include an excluded path that is no pattern at all, which then excludes nothing', () => {
+    const head = flags('-XepExcludedPaths:(', '-XepOpt:Unknown:Option=1');
+
+    expect(unsupportedOption(head)).toBe('-XepExcludedPaths:(');
+    expect(excludedFile(head)('/p/src/A.java')).toBe(false);
+    expect([...optionReaders(head)]).toEqual([]);
+  });
+});

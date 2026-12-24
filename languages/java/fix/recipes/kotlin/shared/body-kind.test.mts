@@ -31,3 +31,10 @@ describe('kindOfBody', () => {
     expect(kindOfLastBody('interface Marker\n\nabstract class Shape {\n}')).toBe('type');
   });
 });
+
+describe('kindOfBody across lines', () => {
+  it('reads a header whose supertype sits on the next line', () => {
+    expect(kindOfLastBody('class A :\n    Base() {')).toBe('type');
+    expect(kindOfLastBody('class A\nif (x) {')).toBe('other');
+  });
+});

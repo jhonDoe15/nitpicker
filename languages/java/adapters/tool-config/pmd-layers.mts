@@ -41,7 +41,7 @@ function catalogOf({
   const covers: RuleCatalog['covers'] = new Map();
   const mainCovers: RuleCatalog['mainCovers'] = new Map();
   for (const { file, rule, element: definition } of scopedRulesOf(testRuleset)) {
-    definitions.set(rule ?? '', { file, element: definition, testOnly: true });
+    definitions.set(String(rule), { file, element: definition, testOnly: true });
   }
   for (const { file, rule, element: definition } of scopedRulesOf(mainRuleset)) {
     if (rule === undefined) {
@@ -66,10 +66,6 @@ function catalogOf({
 
 function covered(covers: RuleCatalog['covers'], file: string, name: string): boolean {
   return covers.has(file) && covers.get(file)?.has(name) !== true;
-}
-
-function runsRule({ definitions, covers }: RuleCatalog, file: string, name: string): boolean {
-  return definitions.has(name) || covered(covers, file, name);
 }
 
 function mergedProperties(base: readonly XmlElement[], over: readonly XmlElement[]): XmlElement[] {
@@ -119,8 +115,8 @@ function wholeCategory({
   file: string;
   catalog: RuleCatalog;
 }): XmlElement | XmlElement[] {
-  const covers = catalog.covers.has(file) ? catalog.covers : catalog.mainCovers;
-  if (!covers.has(file)) {
+  const covered = catalog.covers.get(file) ?? catalog.mainCovers.get(file);
+  if (covered === undefined) {
     const named = [...catalog.definitions].filter(([, entry]) => entry.file === file);
     const present = excludedNames(rule);
     const added = named.map(([name]) => name).filter((name) => !present.has(name));
@@ -132,7 +128,7 @@ function wholeCategory({
         };
   }
   const own = excludedNames(rule);
-  return [...(covers.get(file) ?? [])]
+  return [...covered]
     .filter((name) => !(catalog.definitions.has(name) || own.has(name)))
     .map((name) => element('rule', { ref: `${file}/${name}` }));
 }
@@ -150,7 +146,7 @@ function splitProjectRule(
   if (definition === undefined) {
     return covered(catalog.mainCovers, file, name)
       ? { kept: [], replaced: [], main: [[name, rule]] }
-      : { kept: [rule], replaced: runsRule(catalog, file, name) ? [name] : [] };
+      : { kept: [rule], replaced: covered(catalog.covers, file, name) ? [name] : [] };
   }
   const merged = projectWins
     ? overlay(definition.element, rule)
@@ -220,13 +216,16 @@ function nitpickerRuleset({
   replaced: readonly string[];
   helpers: readonly string[];
 }): string {
-  const withAssertion = helpers.length > 0 && !replaced.includes(ASSERT_RULE);
+  const assertion =
+    helpers.length > 0 && !replaced.includes(ASSERT_RULE)
+      ? catalog.definitions.get(ASSERT_RULE)?.element
+      : undefined;
   return wrapperRuleset({
     name: 'nitpicker',
     text: "Nitpicker's PMD rules, without the rules the project's ruleset sets itself.",
     path: nitpickerPath,
-    excluded: [...replaced, ...(withAssertion ? [ASSERT_RULE] : [])],
-    rules: withAssertion ? [catalog.definitions.get(ASSERT_RULE)?.element ?? element('rule')] : [],
+    excluded: [...replaced, ...(assertion === undefined ? [] : [ASSERT_RULE])],
+    rules: assertion === undefined ? [] : [assertion],
   });
 }
 

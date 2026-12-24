@@ -1,0 +1,58 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { writeRulesets } from './pmd-wrappers.mts';
+
+const projectWith = useTempProjects('nitpicker-pmd-wrappers-');
+
+function refsOf(options: { spring: boolean; springData: boolean; reactor?: true }): {
+  main: string[];
+  tests: string[];
+} {
+  const written = writeRulesets({
+    module: { sourceRoots: ['src/main/java'], testSourceRoots: ['src/test/java'] },
+    reportDir: projectWith({}),
+    configs: {},
+    springRules: undefined,
+    ...options,
+  });
+  const names = (file: string): string[] =>
+    [...readFileSync(file, 'utf8').matchAll(/(?:ref="[^"]*\/|<exclude name=")([^"/]+)"/gu)].map(
+      (match) => String(match[1]),
+    );
+  return { main: names(written.mainRuleset), tests: names(written.testsRuleset) };
+}
+
+describe('writeRulesets', () => {
+  it('runs only the plain main and test rulesets without Spring or Reactor', () => {
+    expect(refsOf({ spring: false, springData: false })).toEqual({
+      main: ['pmd-main-ruleset.xml'],
+      tests: ['pmd-test-ruleset.xml'],
+    });
+  });
+
+  it('adds the Spring rules without the Spring Data ones when the project has no Spring Data', () => {
+    expect(refsOf({ spring: true, springData: false, reactor: true })).toEqual({
+      main: [
+        'pmd-main-ruleset.xml',
+        'spring-ruleset.xml',
+        'SpringDataRowWriteInLoop',
+        'SpringDataNoFlush',
+        'SpringDataNoSaveInLoop',
+        'SpringDataSaveInLoopHelper',
+        'SpringDataNativeQuery',
+        'reactor-ruleset.xml',
+      ],
+      tests: ['pmd-test-ruleset.xml', 'spring-test-ruleset.xml'],
+    });
+  });
+
+  it('knows Spring Data calls as I/O in a Spring Data project', () => {
+    expect(refsOf({ spring: true, springData: true }).main).toEqual([
+      'pmd-main-ruleset.xml',
+      'IoCallInLoop',
+      'IoCallInLoop',
+      'spring-ruleset.xml',
+    ]);
+  });
+});

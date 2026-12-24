@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main, reportRootPattern, toolCommand } from './tool-commands.mts';
 
 const roots: string[] = [];
@@ -9,6 +9,35 @@ afterEach(() => {
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+describe('running tool-commands as a program', () => {
+  it('writes the command line named by its arguments', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-tool-commands-'));
+    roots.push(root);
+    writeFileSync(path.join(root, 'values.json'), '{"report":"/r/cpd.xml","directories":["/p"]}');
+    const program = path.join(import.meta.dirname, 'tool-commands.mts');
+    const argv = process.argv;
+    process.argv = [
+      process.execPath,
+      program,
+      'cpd',
+      path.join(root, 'values.json'),
+      path.join(root, 'command.json'),
+    ];
+    try {
+      vi.resetModules();
+      await import('./tool-commands.mts');
+    } finally {
+      process.argv = argv;
+    }
+
+    expect(JSON.parse(readFileSync(path.join(root, 'command.json'), 'utf8'))).toEqual({
+      launcher: path.join(import.meta.dirname, '..', '..', 'gradle', 'CpdReport.java'),
+      args: ['/r/cpd.xml', '/p'],
+      accept: { exits: [0], report: '/r/cpd.xml', reportPattern: String.raw`<pmd-cpd[\s/>]` },
+    });
+  });
 });
 
 describe('toolCommand', () => {

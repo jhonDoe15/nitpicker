@@ -1,3 +1,5 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { lineAt } from '../../hidden-fields/own-regions.mts';
 import { RESPONSE_BODY_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { callBefore, declarations, eachFrame, ownUses, textsOf } from '../scan.mts';
 import type { Declaration, ValueCheck, ValueFound } from '../scan.mts';
@@ -38,7 +40,7 @@ function bodyReads(source: SourceFile, range: Span, name: string): number[] {
 }
 
 function isParsedAt(source: SourceFile, { index, range, alias }: ParseSite): boolean {
-  if (JSON_PARSERS.has(callBefore(source, index) ?? '')) {
+  if (JSON_PARSERS.has(String(callBefore(source, index)))) {
     return true;
   }
   if (alias === undefined) {
@@ -47,9 +49,8 @@ function isParsedAt(source: SourceFile, { index, range, alias }: ParseSite): boo
   return ownUses(source, { from: index, to: range.to }, alias).some((use) => {
     const { tokens } = source;
     const direct =
-      ['(', ','].includes(tokens[use - 1]?.text ?? '') &&
-      [')', ','].includes(tokens[use + 1]?.text ?? '');
-    return direct && JSON_PARSERS.has(callBefore(source, use) ?? '');
+      ['(', ','].includes(textAt(tokens, use - 1)) && [')', ','].includes(textAt(tokens, use + 1));
+    return direct && JSON_PARSERS.has(String(callBefore(source, use)));
   });
 }
 
@@ -74,7 +75,7 @@ function reportsFor(
   const checked = ownUses(source, { from: response.end, to: first }, response.name).some(
     (use) => !(tokens[use + 1]?.text === '.' && tokens[use + 2]?.text === 'body'),
   );
-  return checked ? [] : [{ line: tokens[first]?.line ?? 0, name: response.name }];
+  return checked ? [] : [{ line: lineAt(source, first, 0), name: response.name }];
 }
 
 function findIn(source: SourceFile, range: Span, frame: Frame): ValueFound[] {

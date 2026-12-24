@@ -1,5 +1,10 @@
 import { lineAt, lineStarts } from '../../adapters/doc-comments/doc-scopes.mts';
-import { GENERIC_DEPTH, PAREN_DEPTH, closingByDepth } from '../../source/frames/bracket-depths.mts';
+import {
+  GENERIC_DEPTH,
+  PAREN_DEPTH,
+  closingByDepth,
+  closingOrEnd,
+} from '../../source/frames/bracket-depths.mts';
 import { frameOperations } from '../../source/frames/member-frames.mts';
 import type {
   Annotation,
@@ -10,6 +15,7 @@ import type {
   JavaMethod,
   State,
 } from './member-types.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 const { braceHeader, dispatchToken, leaveBrace, resetMember } = frameOperations();
 
@@ -25,11 +31,6 @@ const MODIFIERS = new Set(
 const METHOD_NAME = /([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*(?:throws\b[^{;]*)?$/u;
 const EXTENDS = /\bextends\s+([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)/u;
 
-function balancedEnd(text: string, open: number): number {
-  const close = closingByDepth(text, open, PAREN_DEPTH);
-  return close < 0 ? text.length : close + 1;
-}
-
 function annotationAt(text: string, index: number): Annotation | undefined {
   ANNOTATION_START.lastIndex = index;
   const match = ANNOTATION_START.exec(text);
@@ -37,9 +38,9 @@ function annotationAt(text: string, index: number): Annotation | undefined {
     return undefined;
   }
   const after = index + match[0].length;
-  const end = text[after] === '(' ? balancedEnd(text, after) : after;
+  const end = text[after] === '(' ? closingOrEnd(text, after, PAREN_DEPTH) + 1 : after;
   return {
-    name: (match[1] ?? '').replaceAll(/\s+/gu, ''),
+    name: String(match[1]).replaceAll(/\s+/gu, ''),
     start: index,
     end,
     argumentsStart: text[after] === '(' ? after + 1 : undefined,
@@ -54,7 +55,7 @@ function leadingAnnotations(
   const annotations: Annotation[] = [];
   const positions = [from];
   for (const position of positions) {
-    const index = position + (/^\s*/u.exec(text.slice(position))?.[0].length ?? 0);
+    const index = position + String(/^\s*/u.exec(text.slice(position))?.[0]).length;
     const annotation = annotationAt(text, index);
     if (annotation === undefined) {
       return { annotations, end: index };
@@ -73,7 +74,7 @@ function splitTopLevel(text: string): string[] {
     if (depth === 0 && character === ',') {
       parts.push('');
     } else {
-      parts[parts.length - 1] = (parts.at(-1) ?? '') + character;
+      parts[parts.length - 1] = String(parts.at(-1)) + character;
     }
   }
   return parts.map((part) => part.trim());
@@ -113,12 +114,12 @@ function fieldsOf({
   }
   const { modifiers, rest } = withoutModifiers(declaration.trim());
   const [first, ...others] = splitTopLevel(rest);
-  const head = /^([\s\S]*?[\w$>\]?])\s+([A-Za-z_$][\w$]*(?:\s*\[\s*\])*)$/u.exec(first ?? '');
+  const head = /^([\s\S]*?[\w$>\]?])\s+([A-Za-z_$][\w$]*(?:\s*\[\s*\])*)$/u.exec(String(first));
   if (head === null) {
     return [];
   }
-  const headType = head[1] ?? '';
-  const declarators = [head[2] ?? '', ...others.map((other) => other.split(/\s/u)[0] ?? '')];
+  const headType = String(head[1]);
+  const declarators = [String(head[2]), ...others.map((other) => String(other.split(/\s/u)[0]))];
   let searchFrom = afterAnnotations + declaration.indexOf(rest) + headType.length;
   return declarators.flatMap((declarator) => {
     const name = declaratorName(declarator);
@@ -145,9 +146,9 @@ function methodOf(header: string): JavaMethod | undefined {
   if (match === null) {
     return undefined;
   }
-  const argumentsText = match[2] ?? '';
+  const argumentsText = String(match[2]);
   const parameters = argumentsText.trim() === '' ? 0 : splitTopLevel(argumentsText).length;
-  return { name: match[1] ?? '', parameters };
+  return { name: String(match[1]), parameters };
 }
 
 function withoutGenerics(text: string): string {
@@ -160,10 +161,8 @@ function withoutGenerics(text: string): string {
     .join('');
 }
 
-function typeParametersOf(header: string): string[] {
-  const declared = CLASS_HEADER.exec(header);
-  const after =
-    declared === null ? '' : header.slice(declared.index + declared[0].length).trimStart();
+function typeParametersOf(header: string, declared: RegExpExecArray): string[] {
+  const after = header.slice(declared.index + declared[0].length).trimStart();
   if (!after.startsWith('<')) {
     return [];
   }
@@ -175,19 +174,20 @@ function typeParametersOf(header: string): string[] {
 function newClass(
   state: State,
   {
+    declared,
     header,
     headerStart,
     bodyStart,
-    kind,
-    name,
-  }: { header: string; headerStart: number; bodyStart: number; kind: string; name: string },
+  }: { declared: RegExpExecArray; header: string; headerStart: number; bodyStart: number },
 ): JavaClass {
   const owner = state.frames.at(-1)?.klass;
+  const kind = declared[1] === '@interface' ? 'annotation' : String(declared[1]);
+  const name = String(declared[2]);
   const { annotations } = leadingAnnotations(state.text, headerStart);
   const plain = withoutGenerics(header);
   const superclass =
     kind === 'class'
-      ? (EXTENDS.exec(plain.split(/\bimplements\b/u)[0] ?? '') ?? undefined)
+      ? (EXTENDS.exec(String(plain.split(/\bimplements\b/u)[0])) ?? undefined)
       : undefined;
   const klass: JavaClass = {
     name: owner === undefined ? name : `${owner.name}.${name}`,
@@ -197,7 +197,7 @@ function newClass(
     annotations,
     line: lineAt(state.starts, headerStart + header.search(/\S/u)),
     extendsName: superclass?.[1]?.replaceAll(/\s+/gu, ''),
-    typeParameters: typeParametersOf(header),
+    typeParameters: typeParametersOf(header, declared),
     bodyStart,
     fields: [],
     methods: [],
@@ -248,13 +248,11 @@ function onOpenBrace(state: State, frame: Frame, offset: number): void {
     state.skip = 1;
     return;
   }
-  const kind = declared[1] === '@interface' ? 'annotation' : (declared[1] ?? '');
   const klass = newClass(state, {
+    declared,
     header,
     headerStart: frame.memberStart,
     bodyStart: offset + 1,
-    kind,
-    name: declared[2] ?? '',
   });
   state.frames.push(frameOf(klass, offset + 1));
 }
@@ -271,10 +269,7 @@ function skipped(state: State, token: string, offset: number): void {
   state.skip += token === '{' ? 1 : 0;
   state.skip -= token === '}' ? 1 : 0;
   if (state.skip === 0) {
-    const top = state.frames.at(-1);
-    if (top !== undefined) {
-      resetMember(top, offset + 1);
-    }
+    resetMember(required(state.frames.at(-1), 'the class holding a skipped block'), offset + 1);
   }
 }
 

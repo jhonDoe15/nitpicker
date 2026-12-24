@@ -1,13 +1,12 @@
-use super::{Answer, Group, Index, Match, Modules, Reach, Row, groups, matches, rows, sources};
+use super::{Index, Modules, Reach, Row, findings, groups, matches, rows, sources};
 use crate::engine::report;
+use rayon::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
 
 const PASS: &str = "helpers";
-const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
-const COPY: &str = "helper-copy";
-const SPELLED: &str = "helper-spelled";
-const ESTABLISHED: usize = 2;
+const LANGUAGES: &[(&str, &[&str])] =
+    &[("java", &["java"]), ("rust", &["rs"]), ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])];
 
 #[derive(Deserialize)]
 struct Ask {
@@ -26,36 +25,10 @@ fn read_json<Value: for<'de> Deserialize<'de> + Default>(path: Option<String>) -
     })
 }
 
-fn findings(rows: &[Row], groups: &[Group], matches: &[Match]) -> serde_json::Value {
-    let row = |id: &str| rows.iter().find(|row| row.id == id);
-    let mut found = Vec::new();
-    for group in groups {
-        let Some(shared) = group.shared.as_deref().and_then(row) else { continue };
-        if !group.exact {
-            continue;
-        }
-        for other in group.members.iter().filter(|id| **id != shared.id).filter_map(|id| row(id)) {
-            let message = format!("Same body as `{}` in {}, which this file can call.", shared.name, shared.file);
-            found
-                .push(json!({ "file": other.file, "rule": COPY, "line": other.line, "column": 1, "message": message }));
-        }
-    }
-    let fitting = |one: &&Match| {
-        let typed = one.arguments.iter().all(|argument| argument.pure && argument.fits != Some(false));
-        typed && one.callers >= ESTABLISHED && matches!(one.answer, Answer::Yes { .. })
-    };
-    for one in matches.iter().filter(fitting) {
-        let Some(helper) = row(&one.helper) else { continue };
-        let message = format!("Spells out `{}` of {}, which this file can call.", helper.name, helper.file);
-        found.push(json!({ "file": one.file, "rule": SPELLED, "line": one.line, "column": 1, "message": message }));
-    }
-    serde_json::Value::Array(found)
-}
-
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
     let (mut out, mut project, mut files, mut language) = (None, None, None, None);
-    let (mut modules, mut ask, mut probe) = (None, None, false);
+    let (mut modules, mut ask, mut probe, mut rules) = (None, None, false, None);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
@@ -65,6 +38,7 @@ pub fn run(args: &[String]) {
             "--modules" => modules = Some(arguments.value("--modules")),
             "--ask" => ask = Some(arguments.value("--ask")),
             "--findings" => probe = true,
+            "--rules" => rules = Some(arguments.value("--rules")),
             _ => arguments.unknown(&argument),
         }
     }
@@ -72,9 +46,11 @@ pub fn run(args: &[String]) {
     let project = arguments.required(project, "--project");
     let list = arguments.required(files, "--files");
     let language = arguments.required(language, "--language");
-    if !LANGUAGES.contains(&language.as_str()) {
-        usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
-    }
+    let Some((_, extensions)) = LANGUAGES.iter().find(|(known, _)| *known == language) else {
+        let known: Vec<&str> = LANGUAGES.iter().map(|(known, _)| *known).collect();
+        usage(&format!("--language must be one of {}", known.join(", ")));
+    };
+    let written = |line: &String| line.rsplit_once('.').is_some_and(|(_, end)| extensions.contains(&end));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> = listed
@@ -86,11 +62,11 @@ pub fn run(args: &[String]) {
                 .strip_prefix(&project)
                 .map_or(line.clone(), |relative| relative.to_string_lossy().replace('\\', "/"))
         })
-        .filter(|line| crate::context::command::inside(line))
+        .filter(|line| crate::context::command::inside(line) && written(line))
         .collect();
     let modules: Modules = read_json::<Option<Modules>>(modules).unwrap_or_else(|| Modules::found(&project, &names));
     let index: Index = sources(&project, &language, &names, &modules);
-    let rows: Vec<Row> = index.sources.iter().flat_map(rows).collect();
+    let rows: Vec<Row> = index.sources.par_iter().flat_map(rows).collect();
     let reach = Reach::new(&index, &modules);
     let groups = groups(&rows, &reach);
     let asked: Vec<serde_json::Value> = read_json::<Vec<Ask>>(ask)
@@ -101,8 +77,9 @@ pub fn run(args: &[String]) {
             json!({ "from": question.from, "helper": question.helper, "answer": answer })
         })
         .collect();
-    let matches = matches(&index, &rows, &reach);
-    let probed = probe.then(|| findings(&rows, &groups, &matches));
+    let inline = rules.is_none_or(|chosen: String| chosen.split(',').any(|rule| rule == "helper-spelled"));
+    let matches = if inline { matches(&index, &rows, &reach) } else { Vec::new() };
+    let probed = probe.then(|| findings(&rows, &groups, &matches, &reach));
     let mut body =
         json!({ "language": language, "helpers": rows, "groups": groups, "matches": matches, "answers": asked });
     if let Some(found) = probed {

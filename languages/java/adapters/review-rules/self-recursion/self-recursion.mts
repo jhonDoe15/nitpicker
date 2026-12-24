@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { SELF_RECURSION_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingsFromSources } from './parsed-sources.mts';
 import { callsOf } from './calls.mts';
@@ -31,7 +32,7 @@ export function readSelfRecursionFindings(
 ): ReviewFinding[] {
   return findingsFromSources(projectRoot, options, ({ file, kotlin, source, finding }) => {
     function named(open: number): string {
-      return source.tokens[open - 1]?.text ?? '';
+      return textAt(source.tokens, open - 1);
     }
     return recursionsOf(source, callsOf(source)).map(({ call, mutual }) => {
       const name = named(call.source.open);
