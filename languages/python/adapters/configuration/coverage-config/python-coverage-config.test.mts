@@ -340,6 +340,24 @@ describe('the project coverage config under tools.coverage', () => {
     expect(text).toBe(expected(projectRoot, { excluded: ['raise AssertionError(.*, .*)'] }));
   });
 
+  it('writes the disabled warnings one per line', () => {
+    const { text, projectRoot } = written(['project'], {
+      files: { '.coveragerc': '[run]\ndisable_warnings = no-data-collected, no-ctracer\n' },
+    });
+
+    expect(text).toBe(
+      expected(projectRoot, {
+        run: ['disable_warnings =', '    no-data-collected', '    no-ctracer'],
+      }),
+    );
+  });
+
+  it('fails on a coverage config that does not parse, even without the opt-in', () => {
+    expect(() => written(undefined, { files: { 'pyproject.toml': '[tool.coverage\n' } })).toThrow(
+      /^The coverage config could not be parsed \(pyproject\.toml: [\s\S]+\): fix it$/u,
+    );
+  });
+
   it('fails when the project is listed without a coverage config, or with one that does not parse', () => {
     expect(() => written(['project'], { files: { 'pyproject.toml': '[project]\n' } })).toThrow(
       /^"tools\.coverage\.precedence" lists "project" but a coverage config .* is missing/,

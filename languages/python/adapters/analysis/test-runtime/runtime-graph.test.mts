@@ -9,6 +9,7 @@ import {
   relative,
   scanned,
 } from './test-support/runtime-data.mts';
+import { buildRuntimeGraph } from './runtime-graph.mts';
 
 describe('reaching production code at runtime', () => {
   it('counts a direct import', () => {
@@ -163,5 +164,39 @@ describe('string literals that name a production module', () => {
     });
 
     expect(categories(report)).toEqual({ 'tests/test_a.py': 'no-production-runtime' });
+  });
+});
+
+describe('the runtime graph itself', () => {
+  it('gives a test that was not asked about no fixtures', () => {
+    const graph = buildRuntimeGraph({ modules: [], imports: {} });
+
+    expect(graph.fixtures('tests/test_a.py')).toEqual({
+      files: [],
+      unresolved: new Set(),
+      marks: new Set(),
+    });
+  });
+
+  it('keeps a relative import of a test as written', () => {
+    const report = analyze({
+      others: [other('tests/api/test_a.py'), other('tests/__init__.py', 'other')],
+      imports: { 'tests/api/test_a.py': [relative(1, 'missing', 'build')] },
+    });
+
+    expect(categories(report)).toEqual({ 'tests/api/test_a.py': 'no-production-runtime' });
+  });
+
+  it('takes the project root as the import root when every folder is a package', () => {
+    const report = analyze({
+      others: [
+        other('__init__.py', 'other'),
+        other('tests/__init__.py', 'other'),
+        other('tests/test_a.py'),
+      ],
+      imports: { 'tests/test_a.py': [absolute('app.service', 'run')] },
+    });
+
+    expect(categories(report)).toEqual({ 'tests/test_a.py': 'direct-production-runtime' });
   });
 });

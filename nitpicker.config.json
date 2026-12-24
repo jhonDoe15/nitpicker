@@ -1180,6 +1180,14 @@
     },
     {
       "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": [
+        "languages/python/adapters/persistence/python-persistence.mts",
+        "languages/python/adapters/size/python-size.mts"
+      ],
+      "reason": "The key is a Python dotted name (module.Class), looked up by the same text written in source; another way of joining the parts would not match (#5150)."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
       "paths": ["core/licensing/test-support/pom-licenses.mts"],
       "reason": "The key is a Maven group:artifact coordinate, written that way in the license table; neither part can hold a colon."
     },

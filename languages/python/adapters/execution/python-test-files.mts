@@ -46,8 +46,8 @@ const filePaths: (
 
 function isTestScope(file: string): boolean {
   const parts = file.split('/');
-  const inTestDirectory = parts.length > 1 && ROOT_TEST_DIRECTORIES.includes(parts[0] ?? '');
-  return (parts.length === 1 || inTestDirectory) && TEST_FILE_NAME.test(parts.at(-1) ?? '');
+  const inTestDirectory = parts.length > 1 && ROOT_TEST_DIRECTORIES.includes(String(parts[0]));
+  return (parts.length === 1 || inTestDirectory) && TEST_FILE_NAME.test(path.posix.basename(file));
 }
 
 export function existingTestFiles(projectRoot: string): string[] {

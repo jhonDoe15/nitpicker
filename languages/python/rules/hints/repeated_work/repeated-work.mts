@@ -8,7 +8,7 @@ import {
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
-function constantLookupDescribe(subject = 'lookup|value'): string {
+function constantLookupDescribe(subject: string): string {
   const separator = subject.indexOf('|');
   const kind = separator === -1 ? 'lookup' : subject.slice(0, separator);
   const call = separator === -1 ? subject : subject.slice(separator + 1);
@@ -18,14 +18,14 @@ function constantLookupDescribe(subject = 'lookup|value'): string {
   return `\`${call}\` performs the same constant lookup on every pass of this loop`;
 }
 
-function subtreeSearchDescribe(subject = 'node|node.children'): string {
+function subtreeSearchDescribe(subject: string): string {
   const separator = subject.indexOf('|');
   const name = separator === -1 ? 'node' : subject.slice(0, separator);
   const search = separator === -1 ? subject : subject.slice(separator + 1);
   return `This loop climbs from \`${name}\` towards the root and runs \`${search}\` at every level, so one lookup costs depth times width, and near the root that is the whole tree`;
 }
 
-function repeatedCallDescribe(subject = 'call|lookup(key)'): string {
+function repeatedCallDescribe(subject: string): string {
   const parts = subject.split('|');
   if (parts[0] === 'recursion') {
     const [, name = 'fn', ...rest] = parts;
@@ -36,7 +36,7 @@ function repeatedCallDescribe(subject = 'call|lookup(key)'): string {
   return `\`${call}\` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer`;
 }
 
-function repeatedCallAllowed(subject = 'call|lookup(key)'): string {
+function repeatedCallAllowed(subject: string): string {
   if (subject.startsWith('recursion|')) {
     return 'Call it once and keep the result in a local, or remember the answers per argument with `@functools.cache` or a `dict`.';
   }

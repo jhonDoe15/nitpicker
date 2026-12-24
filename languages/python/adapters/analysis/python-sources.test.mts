@@ -17,6 +17,7 @@ import {
   writeSourceListing,
 } from './typed/sources-views.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -426,6 +427,17 @@ describe('listing the Python files of a Git checkout', () => {
     ]);
     expect(listOtherModules(root, ['src'], production).map(({ file }) => file)).toEqual([
       'tools/build.py',
+    ]);
+  });
+});
+
+describe('naming a file outside the source roots', () => {
+  it('names a package by its folder and leaves out an __init__.py at the project root', () => {
+    const root = temporaryRoot('nitpicker-python-outside-');
+    writeFiles(root, { '__init__.py': '', 'scripts/__init__.py': '' });
+
+    expect(listOtherModules(root, ['src'], [])).toEqual([
+      { file: 'scripts/__init__.py', module: 'scripts', kind: 'other', inRoots: false },
     ]);
   });
 });

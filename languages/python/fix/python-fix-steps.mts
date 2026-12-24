@@ -57,7 +57,7 @@ function stdinFormatter(
       const result = run({
         operation,
         command,
-        acceptedStatuses: [0, FORMAT_FAILURE_STATUS[formatter] ?? 0],
+        acceptedStatuses: [0, Number(FORMAT_FAILURE_STATUS[formatter])],
         input: source,
       });
       if (result.status === 0 && result.stderr.includes(JUPYTER_MISSING)) {
@@ -92,14 +92,14 @@ export function lintStep({ context, run, projectRoot, files, selectedRules, writ
   const decodable = splitByEncoding(projectRoot, files).files;
   const before = readBytes(projectRoot, decodable);
   const codes = selectedRuffCodes(selectedRules);
-  if (selectedRules.length > 0 && codes.length === 0) {
+  if (decodable.length === 0 || (selectedRules.length > 0 && codes.length === 0)) {
     return { written: [], notes: [] };
   }
-  const commandsFor = decodable.length === 0 ? undefined : lintCommands(context, selectedRules);
+  const commandsFor = lintCommands(context, selectedRules);
   const planned = decodable.flatMap(({ path: name }) => {
-    const original = before.get(name)?.toString('utf8') ?? '';
+    const original = String(before.get(name));
     let source = original;
-    for (const command of commandsFor?.(name) ?? []) {
+    for (const command of commandsFor(name)) {
       const result = run({
         operation: 'ruff-fix',
         command,
