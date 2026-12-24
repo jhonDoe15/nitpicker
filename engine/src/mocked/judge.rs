@@ -78,7 +78,12 @@ impl<'a> Source<'a> {
         }
         let object = self.field(node, "object");
         let mock = object.strip_prefix("this.").unwrap_or(object);
-        let fixed = self.arguments(node).into_iter().all(|one| self.inert(one));
+        let fixed = self.arguments(node).into_iter().all(|one| {
+            let created = scope.locals.get(self.of(one));
+            created.is_some_and(|value| value.kind() == "object_creation_expression")
+                || one.kind() != "identifier" && self.inert(one)
+                || self.constant(one)
+        });
         scope
             .mocks
             .get(mock)
@@ -161,7 +166,11 @@ impl<'a> Source<'a> {
         (fixed && stable).then_some(call.mock)
     }
 
-    fn own_calls(&self, body: Node<'a>, scope: &Scope<'a>) -> HashMap<(&'a str, &'a str), usize> {
+    fn own_calls(
+        &self,
+        body: Node<'a>,
+        scope: &Scope<'a>,
+    ) -> HashMap<(&'a str, &'a str, &'a str), usize> {
         let mut found = HashMap::new();
         Self::walk(body, 0, &mut |node| {
             if node.kind() != "method_invocation" {
@@ -177,20 +186,46 @@ impl<'a> Source<'a> {
                 && !stubbing
                 && !checked
             {
-                *found.entry((call.mock, call.method)).or_default() += 1;
+                let given = self.field(node, "arguments");
+                *found.entry((call.mock, call.method, given)).or_default() += 1;
             }
         });
         found
     }
 
-    fn confirms_itself(&self, verify: Node<'a>, own: &HashMap<(&'a str, &'a str), usize>) -> bool {
+    fn confirms_itself(
+        &self,
+        verify: Node<'a>,
+        own: &HashMap<(&'a str, &'a str, &'a str), usize>,
+    ) -> bool {
         let given = self.arguments(verify);
         let once = given
             .get(1)
             .is_none_or(|mode| self.of(*mode).ends_with("times(1)"));
         let method = parent(verify).filter(|outer| outer.kind() == "method_invocation");
         given.first().zip(method).is_some_and(|(mock, method)| {
-            once && own.get(&(self.of(*mock), self.field(method, "name"))) == Some(&1)
+            let call = (
+                self.of(*mock),
+                self.field(method, "name"),
+                self.field(method, "arguments"),
+            );
+            let matched = method
+                .child_by_field_name("arguments")
+                .map(children)
+                .unwrap_or_default();
+            let any = !matched.is_empty()
+                && matched.iter().all(|one| {
+                    one.kind() == "method_invocation" && self.field(*one, "name").starts_with("any")
+                });
+            let counted = if any {
+                own.iter()
+                    .filter(|((mock, name, _), _)| *mock == call.0 && *name == call.1)
+                    .map(|(_, count)| count)
+                    .sum()
+            } else {
+                own.get(&call).copied().unwrap_or(0)
+            };
+            once && counted == 1
         })
     }
 
@@ -203,12 +238,11 @@ impl<'a> Source<'a> {
         injected: &[&'a str],
     ) -> Option<(usize, &'a str)> {
         let scope = self.scope(body, fields, parameters);
-        let built: Vec<&str> = scope
+        let built: HashSet<&str> = scope
             .locals
             .iter()
             .filter(|(_, value)| value.kind() == "object_creation_expression")
             .map(|(name, _)| *name)
-            .chain(injected.iter().copied())
             .collect();
         let own = self.own_calls(body, &scope);
         let mut first = None;
@@ -243,8 +277,9 @@ impl<'a> Source<'a> {
             .mocks
             .iter()
             .filter_map(|(name, mock)| mock.then_some(*name))
-            .chain(built)
+            .chain(built.iter().copied())
+            .chain(injected.iter().copied())
             .collect();
-        first.filter(|_| !meaningful && !unread && self.understood(body, &owned, &checked))
+        first.filter(|_| !meaningful && !unread && self.understood(body, &owned, &built, &checked))
     }
 }

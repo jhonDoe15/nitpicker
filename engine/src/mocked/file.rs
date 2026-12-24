@@ -155,7 +155,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         .iter()
         .filter_map(|(name, mock)| mock.then_some(*name))
         .collect();
-    if source.hands_out(tree.root_node(), &mocked) {
+    if source.hands_out(tree.root_node(), &mocked, &injected) {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -163,7 +163,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         let test = source
             .marks(method)
             .iter()
-            .any(|(name, _)| name.ends_with("Test"));
+            .any(|(name, arguments)| name.ends_with("Test") && !arguments.contains("expected"));
         if let Some(body) = method.child_by_field_name("body").filter(|_| test) {
             let parameters: Vec<&str> = method
                 .child_by_field_name("parameters")

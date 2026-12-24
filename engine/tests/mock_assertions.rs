@@ -117,3 +117,30 @@ fn anything_the_rule_does_not_understand_silences_the_test() {
         "try (Repository repository = service.open()) {\n  assertNull(repository.name());\n}";
     assert_eq!(reported("resource", resource), 0);
 }
+
+#[test]
+fn production_values_reaching_a_mock_silence_the_test() {
+    for (case, last) in [
+        (
+            "checker",
+            "Checker checker = new Checker();\nchecker.check(service);",
+        ),
+        (
+            "chain",
+            "when(repository.count()).thenReturn(0).thenReturn(service.total());",
+        ),
+        ("helper-instance", "fixtures.stubCount(repository);"),
+        ("own-method", "this.stubCount(repository);"),
+        (
+            "key",
+            "String key = service.key(1);\nassertEquals(\"v\", repository.get(key));",
+        ),
+        (
+            "other-verify",
+            "service.run();\nassertNull(repository.find(99L));\nverify(repository).find(1L);",
+        ),
+    ] {
+        let body = format!("assertFalse(repository.exists(7));\n{last}");
+        assert_eq!(reported(case, &body), 0, "{case}");
+    }
+}
