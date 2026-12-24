@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 14,
+    "true": 13,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -45,7 +45,7 @@
           "rule": "undefined-client-env",
           "file": "apps/web/src/lib/env.ts",
           "line": 8,
-          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
           "verdict": "true"
         },
         {
@@ -91,7 +91,7 @@
           "rule": "undefined-client-env",
           "file": "lib/env.ts",
           "line": 41,
-          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `app/[locale]/map/MapClient.tsx`: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `app/[locale]/map/MapClient.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
           "verdict": "true"
         },
         {
@@ -432,16 +432,8 @@
     {
       "name": "feastqr-base-url",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
-        {
-          "key": "12b226cac7f2",
-          "rule": "undefined-client-env",
-          "file": "src/utils/getBaseUrl.ts",
-          "line": 2,
-          "message": "`VERCEL_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there through `src/pageComponents/ResetPasswordPage/ResetPassword.page.tsx`. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_VERCEL_URL` and read `process.env.NEXT_PUBLIC_VERCEL_URL`, spelled out.",
-          "verdict": "true"
-        },
         {
           "key": "71b993c8fe8b",
           "rule": "undefined-client-env",
