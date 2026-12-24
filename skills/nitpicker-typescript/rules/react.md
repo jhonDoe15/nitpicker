@@ -10,6 +10,9 @@ exception route in the message: write that form, don't work around the rule.
 - `useState` and `useRef` take a function or a lazy fill, not a built value: `useState(() => getTimes(range, now))`,
   `useRef<Runner | null>(null)`; a router, store or `QueryClient` is created once, not in the component body
   (`nitpicker/react-no-eager-initial-value`).
+- A request started from `onChange` checks that its answer is still the latest before it sets state: abort the
+  previous request, or count requests in a ref (`const id = ++latest.current`) and after the `await` go on only
+  when `id === latest.current` (`nitpicker/react-no-out-of-order-response`).
 - A state update that reads its own state after an `await`, or after an earlier call of the same setter, takes an
   updater: `setItems((current) => [...current, tag])`, not `setItems([...items, tag])`
   (`nitpicker/react-no-stale-state-update`).

@@ -136,6 +136,11 @@ generate, load, read or init, `JSON.parse`, `localStorage.getItem`), and `create
 `configureStore` and `new QueryClient()` called directly in a component or hook body, except in an async component or a server file. Getters, translations,
 type conversions, hook calls, `Date.now()` and built-in constructors are allowed, as are a function argument and a guarded lazy fill.
 
+React answers out of order: `nitpicker/react-no-out-of-order-response` (production source in a React project, in
+`eslint-lint`) reports a `useState` setter that gets the answer of a request started from the value of an `onChange`,
+`onInput` or `onChangeText` event, directly or through at most two functions of the same file, when nothing between
+the request and the setter can tell that a newer request has started.
+
 React stale state: `nitpicker/react-no-stale-state-update` (production source in a React project, in `eslint-lint`)
 reports a `useState` setter called with an array, an object or arithmetic that reads the setter's own state when the
 call follows an `await` that certainly ran (outside branches, loops and optional calls; in a `try`, only its first

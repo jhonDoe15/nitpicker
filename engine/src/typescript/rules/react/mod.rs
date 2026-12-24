@@ -16,6 +16,7 @@ pub mod names;
 mod props;
 mod purity;
 mod render;
+mod responses;
 pub mod state;
 pub mod stores;
 mod styling;
@@ -43,6 +44,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-no-eager-initial-value", render::eager_initial::check),
     ("react-no-hydration-mismatch", hydration::mismatch::check),
     ("react-no-literal-id-in-list-component", ids::literal_id::check),
+    ("react-no-out-of-order-response", responses::check),
     ("react-no-random-key", render::random_key::check),
     ("react-no-render-side-effect", render::side_effect::check),
     ("react-no-stale-state-update", state::stale_update::check),
@@ -68,6 +70,15 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 /// `nameOf`.
 pub fn name_of(node: Option<Node>) -> Option<String> {
     node.and_then(|node| node.text("name")).map(|name| name.into_owned())
+}
+
+/// `x` of `object.x`: a member name, not a variable.
+pub fn is_property_name(identifier: Node) -> bool {
+    identifier.parent().is_some_and(|parent| {
+        let member = parent.is("MemberExpression") && parent.node("property") == Some(identifier);
+        let key = parent.is("Property") && !parent.flag("shorthand") && parent.node("key") == Some(identifier);
+        (member || key) && !parent.flag("computed")
+    })
 }
 
 /// A string literal's text.
