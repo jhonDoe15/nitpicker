@@ -18,7 +18,7 @@ function findingsOf(row: object) {
   );
 }
 
-function reported(message: string) {
+function reported(message: string, value: string) {
   return {
     tool: 'ts',
     rule: 'needless-parameter',
@@ -27,6 +27,7 @@ function reported(message: string) {
     message: `${message}${HINT}`,
     classification: 'enforceable',
     symbol: 'save.mode',
+    anchor: { key: `value:${value}`, moveKey: `save.mode:value:${value}` },
     location: { line: 4 },
   };
 }
@@ -38,6 +39,7 @@ describe('needless-parameter', () => {
         '`save` takes `mode`, but all 3 calls pass `true`. ' +
           'Remove the parameter and fold the value into the body, ' +
           'which drops the branches no caller reaches.',
+        'true',
       ),
     ]);
   });
@@ -47,6 +49,7 @@ describe('needless-parameter', () => {
       reported(
         '`save` takes `mode`, but none of its 2 calls pass it. ' +
           'Remove the parameter and keep what the body does without it.',
+        '',
       ),
     ]);
   });

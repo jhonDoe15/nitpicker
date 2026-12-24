@@ -1,3 +1,4 @@
+import type { FindingAnchor } from '../../finding-parts.mts';
 import type { Finding } from '../../../values/findings.mts';
 
 export type DesignField = {
@@ -111,6 +112,7 @@ type DesignFindingInput = {
   readonly identity: string;
   readonly symbol?: string | undefined;
   readonly line?: number | undefined;
+  readonly anchor?: FindingAnchor | undefined;
   readonly message: string;
 };
 

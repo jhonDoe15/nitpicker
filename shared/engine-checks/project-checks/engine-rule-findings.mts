@@ -1,5 +1,5 @@
 import { exceptionMatcher } from '../../rules/exceptions.mts';
-import { hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
+import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../values/readers.mts';
 import { findEngine } from '../../engine/engine-binary.mts';
@@ -35,8 +35,9 @@ export type ProjectCheckRun = {
 
 export type ProjectCheckRules = {
   readonly ids: readonly string[];
-  readonly failing: readonly string[];
+  readonly failing?: readonly string[];
   readonly subjectOf: (row: unknown) => string;
+  readonly anchorOf?: (rule: string, subject: string) => FindingAnchor | undefined;
 };
 
 type SingleRuleCheck = {
@@ -71,7 +72,7 @@ function engineRows(
 
 export function rowFindings(
   { analyzerName, exceptions }: Pick<ProjectCheckRequest, 'analyzerName' | 'exceptions'>,
-  { ids, failing, subjectOf }: ProjectCheckRules,
+  { ids, failing = [], subjectOf, anchorOf }: ProjectCheckRules,
   rows: readonly unknown[],
 ): Finding[] {
   const finding = ruleFindingFactory(
@@ -83,11 +84,13 @@ export function rowFindings(
     if (!ids.includes(rule)) {
       return [];
     }
+    const subject = subjectOf(row);
     return finding({
       rule,
       path: textOf(fieldOf(row, 'file')),
-      identity: `${rule}:${hash(subjectOf(row))}`,
+      identity: `${rule}:${hash(subject)}`,
       line: numberOr(fieldOf(row, 'line'), 1),
+      anchor: anchorOf?.(rule, subject),
       message: messageOf(row),
     });
   });
@@ -118,9 +121,5 @@ export function singleRuleFindings(
 ): Finding[] {
   const step = { step: rule, tool: 'structure', label, unchecked };
   const runs = [{ step, command: [rule], files: request.files }];
-  return engineRuleFindings(
-    request,
-    { ids: [rule], failing: [], subjectOf: messageOf, runs },
-    hooks,
-  );
+  return engineRuleFindings(request, { ids: [rule], subjectOf: messageOf, runs }, hooks);
 }

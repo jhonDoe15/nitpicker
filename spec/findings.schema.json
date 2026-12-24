@@ -321,6 +321,10 @@
         "requireUnchangedLine": {
           "description": "When true, only a finding whose line the change left as it was can match by anchor, so code moved into a new function stays new.",
           "type": "boolean"
+        },
+        "moveKey": {
+          "description": "What the finding says, whatever file it is in. A new finding counts as present when the base has an unmatched finding with the same tool, rule, classification and move key in any file, so code moved to another file keeps its findings.",
+          "$ref": "#/$defs/nonEmptyString"
         }
       }
     },

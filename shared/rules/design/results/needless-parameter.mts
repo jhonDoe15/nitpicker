@@ -20,6 +20,7 @@ function needlessMessage(row: unknown): string {
 export function needlessParameterFindings(facts: Facts, finding: DesignFinding): Finding[] {
   return listOf(facts['needless']).flatMap((row) => {
     const file = textOf(fieldOf(row, 'file'));
+    const value = `value:${textOf(fieldOf(row, 'value') ?? '')}`;
     const symbol = `${textOf(fieldOf(row, 'name'))}.${textOf(fieldOf(row, 'parameter'))}`;
     return finding({
       rule: RULE,
@@ -27,6 +28,7 @@ export function needlessParameterFindings(facts: Facts, finding: DesignFinding):
       identity: `${RULE}:${file}:${symbol}`,
       symbol,
       line: numberOr(fieldOf(row, 'line'), 1),
+      anchor: { key: value, moveKey: `${symbol}:${value}` },
       message: needlessMessage(row),
     });
   });

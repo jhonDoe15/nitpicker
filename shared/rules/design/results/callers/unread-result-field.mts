@@ -26,12 +26,14 @@ export function unreadResultFieldFindings(facts: Facts, finding: DesignFinding):
     const file = textOf(fieldOf(row, 'file'));
     const symbol = textOf(fieldOf(row, 'name'));
     const fields = listOf(fieldOf(row, 'fields')).map((field) => textOf(field));
+    const key = `fields:${fields.join(',')}`;
     return finding({
       rule: RULE,
       path: file,
       identity: `${RULE}:${file}:${symbol}`,
       symbol,
       line: numberOr(fieldOf(row, 'line'), 1),
+      anchor: { key, moveKey: `${symbol}:${key}` },
       message: unreadMessage(row, fields),
     });
   });

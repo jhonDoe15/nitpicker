@@ -188,10 +188,13 @@ function parseAnchor(value: unknown, context: string): Anchor {
   if (!isRecord(value)) {
     throw new TypeError(`${context} must be an object`);
   }
-  const anchor: { key: string; requireUnchangedLine?: true } = {
+  const anchor: { key: string; requireUnchangedLine?: true; moveKey?: string } = {
     key: requiredString(value['key'], `${context}.key`),
   };
-  const { requireUnchangedLine } = value;
+  const { requireUnchangedLine, moveKey } = value;
+  if (moveKey !== undefined) {
+    anchor.moveKey = requiredString(moveKey, `${context}.moveKey`);
+  }
   if (requireUnchangedLine !== undefined) {
     if (typeof requireUnchangedLine !== 'boolean') {
       throw new TypeError(`${context}.requireUnchangedLine must be a boolean`);
