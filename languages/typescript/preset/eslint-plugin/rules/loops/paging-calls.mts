@@ -133,31 +133,29 @@ function boundNames(target: TSESTree.Node, visitorKeys: VisitorKeys): Set<string
   return target.type === AST_NODE_TYPES.MemberExpression ? new Set() : namesIn(target, visitorKeys);
 }
 
+type Fetched = { readonly call: PagedCall; readonly names: ReadonlySet<string> };
+
+function closedOver(
+  fetched: Fetched,
+  bindings: readonly Binding[],
+  visitorKeys: VisitorKeys,
+): ReadonlySet<string> {
+  const derived = bindings
+    .filter(({ value }) => value !== undefined && derivesFrom(value, fetched, visitorKeys))
+    .flatMap(({ target }) => [...boundNames(target, visitorKeys)]);
+  const names = new Set([...fetched.names, ...derived]);
+  return names.size === fetched.names.size
+    ? names
+    : closedOver({ ...fetched, names }, bindings, visitorKeys);
+}
+
 function resultNames(
   call: PagedCall,
   nodes: readonly TSESTree.Node[],
   visitorKeys: VisitorKeys,
-): Set<string> {
+): ReadonlySet<string> {
   const bindings = nodes.map(bindingOf).filter((binding) => binding !== undefined);
-  const names = new Set<string>();
-  let known = -1;
-  while (known < names.size) {
-    known = names.size;
-    for (const { target, value } of bindings) {
-      if (value !== undefined && derivesFrom(value, { call, names }, visitorKeys)) {
-        appendNames(names, boundNames(target, visitorKeys));
-      }
-    }
-  }
-  return names;
-}
-
-type Fetched = { readonly call: PagedCall; readonly names: ReadonlySet<string> };
-
-function appendNames(names: Set<string>, added: ReadonlySet<string>): void {
-  for (const name of added) {
-    names.add(name);
-  }
+  return closedOver({ call, names: new Set() }, bindings, visitorKeys);
 }
 
 function derivesFrom(
@@ -180,8 +178,8 @@ function nodesPerPass(
   visitorKeys: VisitorKeys,
 ): TSESTree.Node[] {
   const body = descendants(loop.body, visitorKeys, isFunction);
-  const update = 'update' in loop ? loop.update : null;
-  if (update === null) {
+  const update = 'update' in loop ? (loop.update ?? undefined) : undefined;
+  if (update === undefined) {
     return body;
   }
   const results = resultNames(call, body, visitorKeys);

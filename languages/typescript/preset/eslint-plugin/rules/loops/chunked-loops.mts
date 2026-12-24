@@ -41,7 +41,7 @@ function forOfChunks(
 ): readonly TSESLint.Scope.Variable[] {
   const { left, right } = loop;
   const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
-  if (!isChunkSource(right) && !isTypedChunk(context, item)) {
+  if (!(isChunkSource(right) || isTypedChunk(context, item))) {
     return [];
   }
   if (left.type === AST_NODE_TYPES.VariableDeclaration) {
