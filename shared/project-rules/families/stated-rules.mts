@@ -9,6 +9,7 @@ export const STATED_RULE_IDS = {
   restatedSchema: 'restated-schema',
   repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
+  libraryCopy: 'library-copy',
   repeatedConversion: 'repeated-conversion',
   repeatedHookLogic: 'repeated-hook-logic',
 };
@@ -65,6 +66,11 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
     limit:
       'report-only: one Spring property, system property or environment variable that the production files of one module (the folder above `src/main`, else the nearest folder with a `pom.xml` or Gradle build file) read with two different literal defaults: the default of an `@Value` placeholder, `System.getProperty`, `System.getenv().getOrDefault` and `getProperty` of a Spring `Environment`; numbers, booleans, durations, sizes, names and lists written in two ways are one default; empty and computed defaults, `@Profile` types, two reads that are both under an `@Conditional` annotation and example folders are left alone; a configuration file that sets the key makes the defaults unused, and the finding does not look for one',
     languages: JAVA,
+  },
+  libraryCopy: {
+    limit:
+      'report-only: a function whose body gives the same results as a library function that a production file of the package already imports: in TypeScript, `escapeRegExp`, `escape` and `chunk` of lodash (4 or later, 4.17 for `escape`), `es-toolkit` (1.20 or later for the first two) or their single-function packages, declared in the `dependencies`, `optionalDependencies` or (unless optional) `peerDependencies` of the nearest `package.json`; in Java, a private `boolean` method of one `String`, with a fitting word such as `blank`, `empty` or `text` in its name, that does what `isBlank`, `isNotBlank`, `isEmpty` or `isNotEmpty` of the commons-lang 3 `StringUtils` or `hasText` or `hasLength` of the Spring one does; only bodies equal to one of a fixed list are found, every parameter needs the written type `string`, `String`, `number` or an array, a method must be private, and a chunk function must be called only in its own file, with sizes that are whole numbers of at least 1; tests and generated code are left alone',
+    languages: [...TYPESCRIPT_ONLY, ...JAVA],
   },
 };
 
