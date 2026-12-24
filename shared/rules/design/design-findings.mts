@@ -6,6 +6,7 @@ import { DESIGN_RULE_IDS } from '../../project-rules/design/design-rules.mts';
 import { repeatedProtocolFindings } from './calls/caller-protocol.mts';
 import { forwardingChainFindings } from './calls/forwarding-chain.mts';
 import { protocolContractFindings } from './calls/protocol-contracts.mts';
+import { passThroughModuleFindings } from './calls/pass-through-module.mts';
 import { foreignStateDecisionFindings } from './decisions/foreign-state-decision.mts';
 import { repeatedPolicyDecisionFindings } from './decisions/repeated-policy-decision.mts';
 import { designFindingFactory } from './design-finding.mts';
@@ -37,6 +38,7 @@ const RULES: Readonly<Record<string, DesignRule>> = {
   [DESIGN_RULE_IDS.repeatedPolicyDecision]: repeatedPolicyDecisionFindings,
   [DESIGN_RULE_IDS.foreignStateDecision]: foreignStateDecisionFindings,
   [DESIGN_RULE_IDS.refusedMember]: refusedMemberFindings,
+  [DESIGN_RULE_IDS.passThroughModule]: passThroughModuleFindings,
 };
 
 export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = {

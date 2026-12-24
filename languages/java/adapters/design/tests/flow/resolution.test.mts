@@ -24,6 +24,7 @@ const TYPES_0 = [
   type({
     file: 'a/Circle.java',
     symbol: 'Circle',
+    adorned: true,
     line: 3,
     kind: 'class',
     fields: [{ name: 'radius', private: true }],
@@ -31,7 +32,7 @@ const TYPES_0 = [
   }),
   type({ file: 'a/Outer.java', symbol: 'Outer', line: 3, kind: 'class' }),
   type({ file: 'a/Outer.java', symbol: 'Outer.Inner', line: 4, kind: 'class' }),
-  type({ file: 'a/Outer.java', symbol: 'Outer.Weird', line: 23, kind: 'class' }),
+  type({ file: 'a/Outer.java', symbol: 'Outer.Weird', adorned: true, line: 23, kind: 'class' }),
   type({ file: 'a/Same.java', symbol: 'Same', line: 3, kind: 'class' }),
   type({ file: 'a/Shape.java', symbol: 'Shape', line: 3, kind: 'interface' }),
   type({ file: 'a/Util.java', symbol: 'Util', line: 3, kind: 'class' }),
@@ -39,6 +40,7 @@ const TYPES_0 = [
   type({
     file: 'c/Client.java',
     symbol: 'Client',
+    adorned: true,
     line: 10,
     kind: 'class',
     fields: [
@@ -297,6 +299,7 @@ const CALLABLES_3 = [
     file: 'c/Client.java',
     owner: 'Client',
     member: 'viaInnerLoop',
+    generics: 'List<Circle>;double',
     line: 45,
     params: [{ name: 'circles', type: 'List' }],
     returns: 'double',
