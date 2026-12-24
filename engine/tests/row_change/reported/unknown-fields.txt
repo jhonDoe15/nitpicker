@@ -1,0 +1,148 @@
+=== a value that is not in the schema does not reach the answer
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import jwt from 'jsonwebtoken';
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findOne({ email: req.body.email });
+  const token = jwt.sign({ id: user._id }, process.env.SECRET);
+  «user.token = token»;
+  user.password = undefined;
+  res.status(200).json(user);
+}
+export async function wrapped(req, res) {
+  const user = await User.findById(req.params.id);
+  «user.isAdmin = user.email.endsWith('@example.com')»;
+  res.json({ ok: true, user });
+}
+export async function stringified(id, socket) {
+  const user = await User.findById(id);
+  «user['online'] = true»;
+  socket.write(JSON.stringify(user));
+}
+=== a value that is not in the schema is not saved and not copied
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function touch(id) {
+  const user = await User.findById(id);
+  «user.lastSeen = new Date()»;
+  await user.save();
+}
+export async function copied(id) {
+  const user = await User.findById(id);
+  «user.lastSeen = new Date()»;
+  return user.toObject();
+}
+=== Object.assign and set lose it too
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function assigned(req, res) {
+  const user = await User.findById(req.params.id);
+  «Object.assign(user, { token: req.token })»;
+  res.json(user);
+}
+export async function set(req, res) {
+  const user = await User.findById(req.params.id);
+  «user.set('token', req.token)»;
+  res.json(user);
+}
+=== a list of rows with a computed value
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function list(_req, res) {
+  const users = await User.find();
+  users.forEach((user) => {
+    «user.initials = user.name.slice(0, 2)»;
+  });
+  res.json(users);
+}
+=== a Sequelize instance keeps a value without a column to itself
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findOne({ where: { email: req.body.email } });
+  «user.token = sign(user.id)»;
+  res.json(user);
+}
+export async function touch(id) {
+  const user = await User.findByPk(id);
+  «user.lastSeen = new Date()»;
+  await user.save();
+}
+=== a loose schema saves only what set puts in
+--- src/models/event.ts
+import { model, Schema } from 'mongoose';
+export const Event = model('Event', new Schema({ kind: String }, { strict: false }));
+--- src/events.ts
+import { Event } from './models/event';
+export async function mark(id) {
+  const event = await Event.findById(id);
+  «event.seen = true»;
+  await event.save();
+}
+=== the return value of a NestJS handler is the answer
+--- src/models/user.ts < mongoose
+--- src/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { User } from './models/user';
+@Controller('users')
+export class UsersController {
+  @Get(':id')
+  async show(@Param('id') id: string) {
+    const user: any = await User.findById(id);
+    «user.online = true»;
+    return user;
+  }
+}
+=== a computed value for every row, with a query in between
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { Team, User } from './models/user';
+export async function list(_req, res) {
+  const users = await User.find();
+  const answer = await Promise.all(
+    users.map(async (user) => {
+      «user.teamCount = await Team.countDocuments({ owner: user._id })»;
+      return user;
+    }),
+  );
+  res.json(answer);
+}
+export async function looped(_req, res) {
+  const users = await User.find();
+  for (const user of users) {
+    «user.teamCount = await Team.countDocuments({ owner: user._id })»;
+  }
+  res.send(users);
+}
+=== other ways to send the row
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { NextResponse } from 'next/server';
+import { User } from './models/user';
+export async function GET() {
+  const user = await User.findOne();
+  «user.online = true»;
+  return NextResponse.json(user);
+}
+export async function POST() {
+  const user = await User.findOne();
+  «user.online = true»;
+  return Response.json({ user });
+}
+=== set with an object and a value inside a nested object or a list item
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  «user.set({ token: req.token })»;
+  «user.contact.extra = 1»;
+  «user.addresses[0].extra = 1»;
+  res.json(user);
+}

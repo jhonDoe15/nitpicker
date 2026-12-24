@@ -1,0 +1,81 @@
+=== a NestJS service with right and wrong changes to its documents
+--- src/users/user.schema.ts
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+@Schema({ timestamps: true })
+export class User {
+  @Prop({ required: true }) email: string;
+  @Prop({ required: true }) password: string;
+  @Prop() refreshToken?: string;
+}
+export type UserDocument = HydratedDocument<User>;
+export const UserSchema = SchemaFactory.createForClass(User);
+--- src/users/users.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { CreateUserDto } from './create-user.dto';
+import { User, UserDocument } from './user.schema';
+@Injectable()
+export class UsersService {
+  constructor(@InjectModel(User.name) private readonly users: Model<UserDocument>) {}
+  async create(input: CreateUserDto) {
+    const created = await this.users.create(input);
+    «delete created.password»;
+    return created;
+  }
+  async findOne(id: string): Promise<UserDocument> {
+    const user = await this.users.findById(id).exec();
+    if (!user) throw new NotFoundException();
+    return user;
+  }
+  async findAll() {
+    const users = await this.users.find().lean().exec();
+    return users.map((user) => {
+      delete user.password;
+      return user;
+    });
+  }
+  async rotate(id: string, token: string) {
+    const user = await this.findOne(id);
+    user.refreshToken = token;
+    await user.save();
+  }
+}
+--- src/users/users.controller.ts
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { CreateUserDto } from './create-user.dto';
+import { UsersService } from './users.service';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly service: UsersService) {}
+  @Get(':id')
+  async show(@Param('id') id: string) {
+    const user = await this.service.findOne(id);
+    «delete user.password»;
+    «delete user.refreshToken»;
+    return user;
+  }
+  @Get(':id/profile')
+  async profile(@Param('id') id: string) {
+    const user = (await this.service.findOne(id)).toObject();
+    delete user.password;
+    delete user.refreshToken;
+    return user;
+  }
+  @Get()
+  async list() {
+    const users = await this.service.findAll();
+    users.forEach((user) => delete user.refreshToken);
+    return users;
+  }
+  @Post()
+  create(@Body() input: CreateUserDto) {
+    return this.service.create(input);
+  }
+}
+--- src/users/create-user.dto.ts
+export class CreateUserDto {
+  email: string;
+  password: string;
+}

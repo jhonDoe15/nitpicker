@@ -1,0 +1,156 @@
+=== a CommonJS model of Mongoose
+--- models/User.js
+const mongoose = require('mongoose');
+const UserSchema = new mongoose.Schema({
+  email: String,
+  password: String,
+});
+module.exports = mongoose.model('User', UserSchema);
+--- routes/users.js
+const User = require('../models/User');
+module.exports.show = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  «delete user.password»;
+  res.json(user);
+};
+=== a model that is made once and then reused
+--- src/models/User.ts
+import mongoose, { InferSchemaType } from 'mongoose';
+const UserSchema = new mongoose.Schema({ email: String, password: String });
+export type UserFields = InferSchemaType<typeof UserSchema>;
+export default mongoose.models.User || mongoose.model<UserFields>('User', UserSchema);
+--- app/api/users/route.ts
+import { NextResponse } from 'next/server';
+import User from '../../../src/models/User';
+export async function POST(request: Request) {
+  const user = await User.create(await request.json());
+  «delete user.password»;
+  return NextResponse.json(user);
+}
+=== a model that is looked up by its name
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import mongoose from 'mongoose';
+import './models/user';
+const User = mongoose.model('User');
+export async function show(id) {
+  const user = await User.findById(id);
+  «delete user.password»;
+  return user;
+}
+=== a field that is added to the schema later
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String });
+userSchema.add({ password: String });
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  «delete user.password»;
+  return user;
+}
+=== a NestJS schema class
+--- src/users/user.schema.ts
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+@Schema({ timestamps: true })
+export class User {
+  @Prop({ required: true }) email: string;
+  @Prop() password: string;
+}
+export type UserDocument = HydratedDocument<User>;
+export const UserSchema = SchemaFactory.createForClass(User);
+--- src/users/users.service.ts
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { User, UserDocument } from './user.schema';
+@Injectable()
+export class UsersService {
+  constructor(@InjectModel(User.name) private readonly userModel: Model<UserDocument>) {}
+  async findOne(id: string) {
+    const user = await this.userModel.findById(id);
+    «delete user.password»;
+    return user;
+  }
+  async create(input: CreateUserDto) {
+    const user = new this.userModel(input);
+    await user.save();
+    «delete user.password»;
+    return user;
+  }
+}
+=== a Typegoose class
+--- src/user.ts
+import { getModelForClass, prop } from '@typegoose/typegoose';
+export class User {
+  @prop({ required: true }) public email!: string;
+  @prop() public password?: string;
+}
+export const UserModel = getModelForClass(User);
+--- src/users.ts
+import { UserModel } from './user';
+export async function show(id: string) {
+  const user = await UserModel.findById(id);
+  «delete user.password»;
+  return user;
+}
+=== a sequelize-typescript class
+--- src/user.model.ts
+import { Column, Model, Table } from 'sequelize-typescript';
+@Table
+export class User extends Model {
+  @Column declare email: string;
+  @Column declare password: string;
+}
+--- src/users.service.ts
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/sequelize';
+import { User } from './user.model';
+@Injectable()
+export class UsersService {
+  constructor(@InjectModel(User) private userModel: typeof User) {}
+  async findOne(id: string) {
+    const user = await this.userModel.findOne({ where: { id } });
+    «delete user.password»;
+    return user;
+  }
+}
+=== the model files and the index that the Sequelize command line writes
+--- models/user.js
+'use strict';
+module.exports = (sequelize, DataTypes) => {
+  const User = sequelize.define('User', { email: DataTypes.STRING, password: DataTypes.STRING }, {});
+  return User;
+};
+--- models/index.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const Sequelize = require('sequelize');
+const basename = path.basename(__filename);
+const db = {};
+const sequelize = new Sequelize(process.env.DATABASE_URL);
+fs.readdirSync(__dirname)
+  .filter((file) => file !== basename && file.slice(-3) === '.js')
+  .forEach((file) => {
+    const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
+    db[model.name] = model;
+  });
+db.sequelize = sequelize;
+module.exports = db;
+--- controllers/users.js
+const db = require('../models');
+const { User } = require('../models');
+exports.show = async (req, res) => {
+  const user = await User.findByPk(req.params.id);
+  «delete user.password»;
+  res.json(user);
+};
+exports.create = async (req, res) => {
+  const user = await db.User.create(req.body);
+  «delete user.password»;
+  res.json(user);
+};

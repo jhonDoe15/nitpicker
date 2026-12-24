@@ -1,0 +1,115 @@
+=== a row that is plain on one of the ways
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function either(id, plain) {
+  const query = User.findById(id);
+  const user = plain ? await query.lean() : await query;
+  delete user.password;
+  return user;
+}
+export async function cached(id, cache) {
+  const user = cache.get(id) ?? (await User.findById(id));
+  delete user.password;
+  return user;
+}
+export async function converted(id) {
+  let user = await User.findById(id);
+  if (user.toObject) user = user.toObject();
+  delete user.password;
+  return user;
+}
+=== options that the code does not show
+--- src/connection.ts < connection
+--- src/models/user.ts < mongoose
+--- src/models/account.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+import { User as Account } from './models/account';
+export async function byId(id, options) {
+  const user = await User.findById(id, null, options);
+  delete user.password;
+  return user;
+}
+export async function byKey(id, options) {
+  const user = await Account.findByPk(id, options);
+  delete user.password;
+  return user;
+}
+export async function spread(id, options) {
+  const user = await Account.findByPk(id, { ...options, limit: 1 });
+  delete user.password;
+  return user;
+}
+=== a helper that may make a copy
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { toPlain } from 'some-helpers';
+import { User } from './models/user';
+export async function show(id) {
+  const user = toPlain(await User.findById(id));
+  delete user.password;
+  return user;
+}
+=== a function that is also handed other objects
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export function hidePassword(user) {
+  delete user.password;
+  return user;
+}
+export async function show(id) {
+  return hidePassword(await User.findById(id));
+}
+export async function plain(id) {
+  return hidePassword(await User.findById(id).lean());
+}
+=== a parameter whose callers are not in the project
+--- src/hide.ts
+export function hidePassword(user) {
+  delete user.password;
+  return user;
+}
+=== a model or a schema that is not in the project
+--- src/users.ts
+import { User } from 'our-shared-models';
+import { model } from 'mongoose';
+import { userSchema } from 'our-shared-schemas';
+const Account = model('Account', userSchema);
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.password;
+  const account = await Account.findById(id);
+  delete account.password;
+  return { user, account };
+}
+=== a field name that is only known at run time
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id, hidden) {
+  const user = await User.findById(id);
+  for (const field of hidden) delete user[field];
+  return user;
+}
+=== the user of the request, when the project does not show who sets it
+--- src/models/user.ts < mongoose
+--- src/users.ts
+export function me(req, res) {
+  const user = req.user;
+  delete user.password;
+  res.json(user);
+}
+=== two models with one name
+--- src/a/user.ts < mongoose
+--- src/b/user.ts
+import { model, Schema } from 'mongoose';
+export const Person = model('User', new Schema({ email: String }));
+--- src/users.ts
+import mongoose from 'mongoose';
+export async function show(id) {
+  const user = await mongoose.model('User').findById(id);
+  delete user.password;
+  return user;
+}
