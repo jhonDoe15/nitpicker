@@ -1684,7 +1684,8 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -1949,7 +1950,8 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -2193,6 +2195,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2503,6 +2507,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3190,6 +3196,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3443,6 +3451,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3830,7 +3840,9 @@
         "restated-list",
         "structure/restated-list",
         "second-library",
-        "structure/second-library"
+        "structure/second-library",
+        "list-item-fetch",
+        "structure/list-item-fetch"
       ]
     }
   }

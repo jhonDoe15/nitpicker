@@ -2178,6 +2178,8 @@ remove it. The same rules run on every preset whose column in the
   or enum it could be derived from.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
+- `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
+  their own entry's data, often several components down, so 100 rows send 100 requests.
 
 Two of them do fail, because they are not a guess:
 

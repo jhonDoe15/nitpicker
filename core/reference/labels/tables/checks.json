@@ -81,6 +81,7 @@
   "structure/repeated-format": ["maintainability"],
   "structure/restated-list": ["maintainability"],
   "structure/second-library": ["maintainability"],
+  "structure/list-item-fetch": ["performance", "react"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],

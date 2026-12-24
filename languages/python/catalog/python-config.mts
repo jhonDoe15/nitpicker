@@ -1,3 +1,4 @@
+import { LIST_FETCH_RULE_IDS } from '../../../shared/project-rules/families/list-fetch-rules.mts';
 import { STATED_RULE_IDS } from '../../../shared/project-rules/families/stated-rules.mts';
 import path from 'node:path';
 import { floorOf } from '../../../shared/support/versions.mts';
@@ -20,7 +21,10 @@ type RuleOptions = { readonly projectRuff: boolean };
 
 const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
-const UNREAD_BY_PYTHON = new Set(Object.values(STATED_RULE_IDS));
+const UNREAD_BY_PYTHON = new Set([
+  ...Object.values(STATED_RULE_IDS),
+  ...Object.values(LIST_FETCH_RULE_IDS),
+]);
 
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
   ...COMMON_EXCEPTION_RULES.filter((rule) => !UNREAD_BY_PYTHON.has(rule)),
