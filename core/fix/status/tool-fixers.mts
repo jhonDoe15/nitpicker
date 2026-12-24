@@ -8,6 +8,7 @@ export const FORMATTER_RULES = Object.freeze([
   { tool: 'palantir-java-format', rule: FORMAT, presets: JVM_PRESETS },
   { tool: 'ktfmt', rule: FORMAT, presets: ['kotlin'] },
   { tool: 'ruff-format', rule: FORMAT, presets: ['python'] },
+  { tool: 'black', rule: FORMAT, presets: ['python'] },
   { tool: 'gofmt', rule: FORMAT, presets: ['go'] },
   { tool: 'gofumpt', rule: FORMAT, presets: ['go'] },
   { tool: 'goimports', rule: FORMAT, presets: ['go'] },

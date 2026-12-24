@@ -34,10 +34,13 @@ const workspace = {
   ],
 };
 
-function fakeRustfmt(root: string, reported: readonly string[] = []) {
+function fakeRustfmt(root: string, reported: readonly string[] = ['src/lib.rs']) {
   const calls: Invocation[] = [];
   function execute(invocation: Invocation) {
     if (invocation.command === 'cargo' && invocation.args[0] === 'fmt') {
+      if (reported.length === 0) {
+        return { status: 1, stdout: '', stderr: 'error: expected item\n --> src/bad.rs:1:1\n' };
+      }
       const listed = reported.map((name) => `${path.join(root, name)}\n`).join('');
       return { status: 1, stdout: listed, stderr: '' };
     }
@@ -141,6 +144,48 @@ describe('--fix for Rust', () => {
       'pub fn a() {}\n',
       'a  b\n',
     ]);
+  });
+
+  it('leaves a changed file that cargo fmt does not cover as it is', async () => {
+    const repository = topic({
+      'src/lib.rs': 'pub  fn a() {}\n',
+      'vendor/x/src/lib.rs': 'pub  fn x() {}\n',
+    });
+
+    const { result } = await fix(repository);
+
+    expect(result.fixedFiles).toEqual(['src/lib.rs']);
+    expect(read(repository, 'vendor/x/src/lib.rs')).toBe('pub  fn x() {}\n');
+  });
+
+  it('still formats the changed files of a crate with a syntax error, and no vendored crate', async () => {
+    const repository = topic({
+      'src/lib.rs': 'pub  fn a() {}\n',
+      'src/bad.rs': 'BROKEN\n',
+      'vendor/x/Cargo.toml': CARGO_TOML,
+      'vendor/x/src/lib.rs': 'pub  fn x() {}\n',
+    });
+
+    const { result } = await fix(repository, undefined, { reported: [] });
+
+    expect(result.fixedFiles).toEqual(['src/lib.rs']);
+    expect(result.notes).toEqual([
+      'rustfmt rewrote src/lib.rs',
+      'rustfmt could not parse src/bad.rs',
+    ]);
+  });
+
+  it('says that --all leaves a crate with a syntax error as it is', async () => {
+    const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\n' });
+
+    const { result } = await fix(repository, undefined, {
+      reported: [],
+      allFiles: true,
+      selectedRules: ['rustfmt/format'],
+    });
+
+    expect(result.fixedFiles).toEqual([]);
+    expect(result.notes).toEqual([expect.stringContaining('fix the error and run it again')]);
   });
 
   it('names a file rustfmt cannot parse and leaves it as it is', async () => {

@@ -1,3 +1,4 @@
+import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
 import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
 import { rule as ruleNoSyncNodeApiInAsync } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../../rules/lifetimes/no-task-outliving-resource.mts';
@@ -97,9 +98,9 @@ import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/rea
 import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
 import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
 import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-props/react-no-unstable-memo-props.mts';
-import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
 
 export const partRules = {
+  'no-swapped-arguments': ruleNoSwappedArguments,
   'no-switched-off-tests': ruleNoSwitchedOffTests,
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
   'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,
   'react-no-unstable-memo-props': ruleReactNoUnstableMemoProps,
-  'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
 };
