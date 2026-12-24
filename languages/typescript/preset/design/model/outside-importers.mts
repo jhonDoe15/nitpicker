@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
 import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { type ProgramRequest, projectProgramInputs } from '../../unused-api/program.mts';
@@ -8,78 +9,50 @@ export const PAGE_FILE = /\.(?:x?html|htm|php|ejs|hbs|njk|erb|twig)$/iu;
 const COMPONENT = /\.(?:vue|svelte|astro|mdx)$/u;
 const SCRIPT = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const CONFIG = /^(?:[tj]sconfig.*\.json|.*\.config\.[cm]?[jt]s)$/u;
-const WRITTEN_PATH = /["'`][^"'`\n]*\/[^"'`\n]*["'`]/gu;
-
-type Written = { readonly stamp: string; readonly paths: string };
-
-const writtenPaths = new Map<string, Written>();
-
-/** The quoted paths of a file, kept while the file stays as it is, since every package asks for them. */
-function pathsIn(file: string): string {
-  const stats = statSync(file, { throwIfNoEntry: false });
-  const stamp = `${String(stats?.mtimeMs)}:${String(stats?.size)}`;
-  const known = writtenPaths.get(file);
-  if (known?.stamp === stamp) {
-    return known.paths;
-  }
-  const text = stats?.isFile() === true ? readFileSync(file, 'utf8') : '';
-  const paths = (text.match(WRITTEN_PATH) ?? []).join('\n');
-  writtenPaths.set(file, { stamp, paths });
-  return paths;
-}
 
 function isUnder(file: string, folder: string): boolean {
   return file.startsWith(`${folder}${path.sep}`);
 }
 
-function folderOwner(directories: ReadonlySet<string>): (folder: string) => string | undefined {
-  const owners = new Map<string, string | undefined>();
-  function ownerOf(folder: string): string | undefined {
-    if (directories.has(folder) || path.dirname(folder) === folder) {
-      return directories.has(folder) ? folder : undefined;
-    }
-    if (!owners.has(folder)) {
-      owners.set(folder, ownerOf(path.dirname(folder)));
-    }
-    return owners.get(folder);
-  }
-  return ownerOf;
+function topmost(directories: readonly string[]): string | undefined {
+  return directories.find((dir) => !directories.some((other) => isUnder(dir, other)));
 }
 
-/**
- * Pages and components anywhere in the workspace, the scripts that belong to none of its packages, and those of a
- * package whose own configuration names this one, since an alias can hide the import.
- */
 function besidePackages({ projectRoot, packagesInfo }: ProgramRequest): string[] {
-  const directories = packagesInfo.packages.map(({ dir }) => dir);
-  const above = directories.filter((dir) => isUnder(projectRoot, dir));
-  const top = above.toSorted((left, right) => left.length - right.length)[0];
+  const { packages } = packagesInfo;
+  const names = packages.filter(({ dir }) => dir === projectRoot).map(({ name }) => name);
+  const written = [`${path.basename(projectRoot)}/`, ...names.filter(Boolean)];
+  function isNaming(file: string): boolean {
+    const text = readFileSync(file, 'utf8');
+    return written.some((name) => text.includes(name));
+  }
+  function hasAlias(dir: string): boolean {
+    return readdirSync(dir).some((name) => CONFIG.test(name) && isNaming(path.join(dir, name)));
+  }
+  const directories = new Set(packages.map(({ dir }) => dir));
+  const above = [...directories].filter((dir) => isUnder(projectRoot, dir));
+  const top = topmost(above);
   if (top === undefined) {
     return [];
   }
-  const own = packagesInfo.packages.find(({ dir }) => dir === projectRoot)?.name ?? '';
-  const names = [`${path.basename(projectRoot)}/`, own].filter((name) => name !== '');
-  const isNaming = (file: string) => names.some((name) => pathsIn(file).includes(name));
-  const aliasing = new Set(
-    directories.filter(
-      (dir) =>
-        dir !== projectRoot &&
-        !above.includes(dir) &&
-        readdirSync(dir).some((name) => CONFIG.test(name) && isNaming(path.join(dir, name))),
-    ),
-  );
-  const ownerOf = folderOwner(new Set(directories));
+  const beside = [...directories].filter((dir) => dir !== projectRoot && !above.includes(dir));
+  const aliasing = new Set<string | undefined>(beside.filter((dir) => hasAlias(dir)));
+  const shared = new Set<string | undefined>(above);
   return projectFilesUnder(top, { skipDirectory: isPackageReportFolder }).filter((file) => {
     const isPage = PAGE_FILE.test(file) || COMPONENT.test(file);
-    if (!isPage && !SCRIPT.test(file)) {
+    if (!(isPage || SCRIPT.test(file))) {
       return false;
     }
-    const owner = ownerOf(path.dirname(file)) ?? top;
-    return aliasing.has(owner) || ((isPage || above.includes(owner)) && isNaming(file));
+    const owner = ancestorDirectories(path.dirname(file)).find((dir) => directories.has(dir));
+    return aliasing.has(owner) || ((isPage || shared.has(owner)) && isNaming(file));
   });
 }
 
-/** The files outside this package that import it, by any path. */
+/**
+ * The files outside this package that may import it: those the program takes in, pages and components anywhere in
+ * the workspace, scripts of no package, and packages whose own configuration names this one, since an alias can hide
+ * the import.
+ */
 export function outsideImporters(request: ProgramRequest): string[] {
   const projectRoot = path.resolve(request.projectRoot);
   const importing = projectProgramInputs(request).rootNames;

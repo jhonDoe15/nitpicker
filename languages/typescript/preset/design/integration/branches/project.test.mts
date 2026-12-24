@@ -245,12 +245,16 @@ describe('call facts of a workspace', () => {
     expect(rowsWith([outside])).toBe(0);
     const command = path.join(projectRoot, 'cli');
     const packagesInfo = loadPackages(projectRoot, layout);
-    const named = packagesInfo.packages.map((entry) => ({ ...entry, manifest: { bin: './cli' } }));
+    const withBin = (bin: unknown) => ({
+      ...packagesInfo,
+      packages: packagesInfo.packages.map((entry) => ({ ...entry, manifest: { bin } })),
+    });
     writeFileSync(
       command,
       "#!/usr/bin/env node\nimport * as all from './src/used.js';\nvoid all;\n",
     );
-    expect(rowsWith([], { ...packagesInfo, packages: named })).toBe(0);
+    expect(rowsWith([], withBin('./cli'))).toBe(0);
+    expect(rowsWith([], withBin({ app: './cli', other: './other.js' }))).toBe(0);
     rmSync(command);
     writeFileSync(page, '<script type="module">void import("./src/used.js");</script>\n');
     expect(rowsWith([])).toBe(0);

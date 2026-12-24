@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { callRows } from '../../../../../shared/engine/model/call-facts.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { isRecord } from '../../../../../shared/rules/facts/shape/checks.mts';
 import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
@@ -22,11 +23,10 @@ type Request = {
 const SOURCE = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro|mdx)$/u;
 const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module', 'main'];
 
-/** The files of `bin` without a source ending, which only their first line marks as scripts. */
-function plainCommands({ projectRoot, packagesInfo }: Request): string[] {
+function commandsWithoutEnding({ projectRoot, packagesInfo }: Request): string[] {
   return packagesInfo.packages.flatMap(({ dir, manifest }) => {
     const bin = fieldOf(manifest, 'bin');
-    const named = typeof bin === 'object' && bin !== null ? Object.values(bin) : [bin];
+    const named = isRecord(bin) ? Object.values(bin) : [bin];
     return named
       .filter((file) => typeof file === 'string')
       .filter((file) => path.extname(file) === '')
@@ -77,7 +77,7 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     packages: modelPackages(files, request),
     callers: [
       ...all.filter((file) => PAGE_FILE.test(file)),
-      ...plainCommands(request),
+      ...commandsWithoutEnding(request),
       ...importers,
     ],
   });

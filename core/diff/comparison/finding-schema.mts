@@ -184,25 +184,26 @@ function parseMetric(input: unknown, context: string): Metric {
   };
 }
 
-type Writable<T> = { -readonly [Key in keyof T]: T[Key] };
+function parseAnchorKeys(
+  value: Readonly<Record<string, unknown>>,
+  context: string,
+): Pick<Anchor, 'key' | 'otherKeys' | 'moveKey'> {
+  const { key, otherKeys, moveKey } = value;
+  return {
+    key: requiredString(key, `${context}.key`),
+    ...(otherKeys === undefined
+      ? {}
+      : { otherKeys: parseTokens(otherKeys, `${context}.otherKeys`) }),
+    ...(moveKey === undefined ? {} : { moveKey: requiredString(moveKey, `${context}.moveKey`) }),
+  };
+}
 
 function parseAnchor(value: unknown, context: string): Anchor {
   if (!isRecord(value)) {
     throw new TypeError(`${context} must be an object`);
   }
-  const anchor: Writable<Anchor> = {
-    key: requiredString(value['key'], `${context}.key`),
-  };
-  const { requireUnchangedLine, otherKeys, moveKey } = value;
-  if (otherKeys !== undefined) {
-    if (!Array.isArray(otherKeys)) {
-      throw new TypeError(`${context}.otherKeys must be an array`);
-    }
-    anchor.otherKeys = otherKeys.map((key) => requiredString(key, `${context}.otherKeys`));
-  }
-  if (moveKey !== undefined) {
-    anchor.moveKey = requiredString(moveKey, `${context}.moveKey`);
-  }
+  const anchor: Anchor & { requireUnchangedLine?: true } = parseAnchorKeys(value, context);
+  const { requireUnchangedLine } = value;
   if (requireUnchangedLine !== undefined) {
     if (typeof requireUnchangedLine !== 'boolean') {
       throw new TypeError(`${context}.requireUnchangedLine must be a boolean`);
