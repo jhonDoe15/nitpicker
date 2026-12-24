@@ -292,7 +292,9 @@ above the folder makes part of a larger build. Any other run, every Gradle
 multi-project build included, keeps every finding.
 
 A start hook is a Play 1 plugin's `onApplicationStart` or `afterApplicationStart` method, with no parameters, in a
-class that directly extends `play.PlayPlugin` and implements nothing, or a `@PostConstruct` method with no other
+class that directly extends `play.PlayPlugin` and implements nothing, the `doJob` or `doJobWithResult` method of a
+class that directly extends `play.jobs.Job`, carries `@OnApplicationStart` without `async = true` and no other
+annotation, never calls `in`, `now`, `every` or `afterRequest` on itself and never passes `this` on, or a `@PostConstruct` method with no other
 annotation in a class that extends and
 implements nothing and whose only annotations are Spring stereotypes (`@Component`, `@Service`,
 `@Repository`, `@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
@@ -306,7 +308,7 @@ whose body holds a lambda, a method reference, an anonymous or local class, a ne
 `supplyAsync(`, `invoke(`, `invokeAll(`, `invokeAny(`, `fork(` or `parallelStream(` call is not a
 start hook. That guard is best effort: a thread started inside a method the hook calls is not seen.
 A plugin hook follows the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
-EJB beans, Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
+EJB beans, other Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
 class. Code in a lambda, an anonymous or local class, a constructor, and any other method may run
 again on a request thread, so it stays reported.
 

@@ -25,11 +25,11 @@ import {
   type Annotation,
   type Names,
 } from './java-type-names.mts';
-import { isPluginStartShape } from './plugin-hooks.mts';
+import { isPluginStartShape, isStartJobShape } from './plugin-hooks.mts';
 
 /**
  * Which code of a project runs only during one-shot startup: a class's static initialisation, for
- * its own fields, and a start hook, either a Play 1 plugin's start method or a lone
+ * its own fields, and a start hook, either a Play 1 plugin's or application-start job's method or a lone
  * `@PostConstruct` on a plain Spring stereotype bean that no source calls, constructs, extends,
  * names by a class literal or lets `this` escape from, and that hands no work to another thread.
  * The Java preset docs list every condition.
@@ -125,7 +125,7 @@ function isStartHook(project: Project, facts: FileFacts, { type, member }: HookS
     return known;
   }
   const hook =
-    (isHookShape(facts, type, member) || isPluginStartShape(facts, type, member)) &&
+    [isHookShape, isPluginStartShape, isStartJobShape].some((shape) => shape(facts, type, member)) &&
     !reachedByCode(project, facts, { type, member });
   project.hooks.set(member, hook);
   return hook;
