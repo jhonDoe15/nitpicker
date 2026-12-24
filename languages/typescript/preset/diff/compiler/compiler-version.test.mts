@@ -1,9 +1,11 @@
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TSRS_VERSION } from '../../../adapters/typed-engine/compiler-binary.mts';
 import type { AnalyzerBody } from '../typed/analyzer-types.mts';
+import { withSizeScales } from '../memory-scales.mts';
 import { applyCompilerVersion } from './compiler-version.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-compiler-version-'));
@@ -88,5 +90,18 @@ describe('the compiler part of analyzer versions', () => {
       'pmd@1',
       undefined,
     ]);
+  });
+
+  it('reserves more for tsgo than for tsrs, and still counts what the typed server holds', () => {
+    const served = { NITPICKER_TYPED_SERVER: '/tmp/nitpicker-ts-x/s' };
+    function programOf(policy: unknown, environment: Readonly<Record<string, string>>): number {
+      const sized = withSizeScales(analyzer('structure'), environment);
+      const [configured] = applyCompilerVersion([sized], policy, environment);
+      return Number(fieldOf(configured?.memoryScale, 'programMegabytes'));
+    }
+    const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
+
+    expect(programOf(tsgo, {})).toBeGreaterThan(programOf(tsrs, {}));
+    expect(programOf(tsgo, served)).toBeLessThan(programOf(tsgo, {}));
   });
 });
