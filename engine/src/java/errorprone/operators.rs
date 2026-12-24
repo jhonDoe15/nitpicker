@@ -3,6 +3,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{parent, unparenthesized};
+use crate::java::types::identity::compares_identity;
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
@@ -92,47 +93,6 @@ fn precedence_fix(context: &Context, node: Node, kind: &str) -> Fix {
     }
 }
 
-fn declares_equals(context: &Context, class: &str) -> bool {
-    let index = context.resolver.index;
-    std::iter::once(class.to_string()).chain(super::hierarchy::closure(index, class)).filter(|name| name != OBJECT).any(|name| {
-        index.get(&name).is_some_and(|info| {
-            info.methods.iter().any(|method| {
-                method.name == "equals" && !method.is_static && method.parameters.len() == 1 && method.parameters[0].name() == OBJECT
-            })
-        })
-    })
-}
-
-/// A class outside the JDK, or any type of the run's sources, that declares no `equals` and has no known subtype
-/// declaring one: `Objects.equals` would compare identities too, so `==` says what the code means. A JDK type stays
-/// reported, since a JDK subtype the index has not read may compare by value (`Number`, `CharSequence`).
-fn identity_only(context: &Context, class: &str) -> bool {
-    let index = context.resolver.index;
-    let jdk = ["java.", "javax.", "jdk.", "sun."].iter().any(|prefix| class.starts_with(prefix));
-    (index.from_source(class) || !jdk) && !index.overridden_in_sources(class, "equals", 1)
-}
-
-fn reference_equality_is_value_equality(context: &Context, class: &str, depth: usize) -> bool {
-    let index = context.resolver.index;
-    if depth > 1000 {
-        return false;
-    }
-    if class.contains('&') {
-        return false;
-    }
-    if index.is_subtype(class, "java.lang.Enum") {
-        return true;
-    }
-    if declares_equals(context, class) {
-        return false;
-    }
-    let Some(info) = index.get(class) else { return false };
-    if info.flags & flag::FINAL != 0 || identity_only(context, class) {
-        return true;
-    }
-    info.permitted.as_ref().is_some_and(|permitted| permitted.iter().all(|sub| reference_equality_is_value_equality(context, sub, depth + 1)))
-}
-
 fn overrides_named(context: &Context, class: &str, method: Node, base: &str, name: &str) -> bool {
     let Some((origin, own)) = super::hierarchy::declared_method(context, method) else { return false };
     if own.name != name || origin.name != class || !context.resolver.index.is_subtype(class, base) {
@@ -209,7 +169,7 @@ pub fn reference_equality(context: &Context, node: Node) {
             return;
         }
         if let Type::Class(name, _) = &kind {
-            if reference_equality_is_value_equality(context, name, 0) {
+            if compares_identity(context.resolver.index, name) {
                 return;
             }
         }

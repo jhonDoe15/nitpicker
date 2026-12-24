@@ -37,8 +37,9 @@
   </rule>
   <rule ref="category/java/errorprone.xml/CompareObjectsWithEquals">
     <properties>
-      <!-- A comparison with this asks for the same instance, and == next to equals or compareTo of the same two
-           variables is the shortcut before the value comparison. -->
+      <!-- A comparison with this asks for the same instance, == next to equals or compareTo of the same two
+           variables is the shortcut before the value comparison, and on a class without its own equals the two
+           say the same. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 .[let $self := .,
@@ -59,6 +60,7 @@
         else ($tests/self::UnaryExpression[@Operator = '!']/MethodCall
               | $tests/self::InfixExpression[@Operator = '!=']/MethodCall[@MethodName = 'compareTo'])
   return exists(ThisExpression)
+    or exists(*[nitpicker:comparesIdentity()])
     or ($left != '' and $right != ''
         and (exists($calls[@MethodName = ('equals', 'compareTo')]
                       [string(*[1][self::VariableAccess]/@Name) = ($left, $right)]
