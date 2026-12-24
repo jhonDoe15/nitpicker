@@ -361,6 +361,17 @@ render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` tha
 value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
 lookups. It does not see requests made in effects, render props, class components or other query libraries.
 
+## Repeated conditions (`engine/src/java/conditions/`)
+
+`nitpicker-engine java-conditions --out <file> --project <folder> --files <list>` (with the Java settings flags of
+`call-sites`) reads the Java files of `--files`, resolves types as `call-sites` does and writes `repeated-condition`
+findings; `data.subject` is the type and the condition as written. A condition is a whole `&&` or `||` chain whose
+operands all ask one receiver expression: a boolean method without arguments, or a field or no-argument method
+compared with an enum constant. The receiver's static type is declared in the listed sources. A `&&` chain is compared
+as the `||` chain of its negations, so both forms meet. Two files are needed. A method of the type whose body is only
+that condition is named as the answer and not reported. Generated files and tests are not reported, and a Lombok
+accessor resolves only when the run has the Lombok setting.
+
 ## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed

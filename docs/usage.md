@@ -2177,6 +2177,7 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
+- `repeated-condition` (Java): one condition on a type of the project written in several files.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
   infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under
