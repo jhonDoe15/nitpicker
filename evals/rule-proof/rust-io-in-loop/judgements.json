@@ -1,0 +1,30 @@
+{
+  "d6681ea97310": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); the project's own fix does that."
+  },
+  "4f048f0d6ca5": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); the project's own fix does that."
+  },
+  "cfb1d48713a1": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); the categories come from the request."
+  },
+  "6edb759bd7b5": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); the additional categories come from the request."
+  },
+  "d3e4ebedff35": {
+    "verdict": "debatable",
+    "reason": "One statement would do, but a file has only a fixed, small number of hashes."
+  },
+  "771a95bd275d": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); the loaders come from the request."
+  },
+  "a30059397ace": {
+    "verdict": "true",
+    "reason": "One statement inserts the rows of all items (`unnest` or several `VALUES`); a version can list dozens of game versions."
+  }
+}

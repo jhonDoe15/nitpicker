@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../analysis/ancestry.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { outermostWrapper } from '../typed/node-views.mts';
 

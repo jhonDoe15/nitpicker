@@ -4,7 +4,12 @@ import { typeServices, type Context } from '../security/security-values.mts';
 import { isEstreeConsumed, isTerminalMethod } from './flow/consumed.mts';
 import { estreeCallView } from './io/call-views.mts';
 import { directEffects, namedKind, type Effects } from './io/call-tags.mts';
-import { isKnownPackage, libraryKind, messagePackages, type IoKind } from './io/packages.mts';
+import {
+  isKnownPackage,
+  libraryKind,
+  messagePackages,
+  type IoKind,
+} from './io/packages/packages.mts';
 import {
   programMayPublish,
   programState,

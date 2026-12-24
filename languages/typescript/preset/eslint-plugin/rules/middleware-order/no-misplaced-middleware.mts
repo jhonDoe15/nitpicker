@@ -15,7 +15,7 @@ import { apps, type App, type Step } from './registrations.mts';
 import { importedBindings } from './syntax.mts';
 
 type Messages = 'lateParser' | 'earlyHandler' | 'threeParameters';
-const HANDLER_PARAMETERS = 3;
+const HANDLER_NAMES = /^(?:err|error),_*(?:req|request),_*(?:res|response)$/u;
 const ERROR_PARAMETERS = 4;
 
 type Context = Readonly<TSESLint.RuleContext<Messages, []>>;
@@ -82,13 +82,7 @@ function checkParsers(context: Context, sources: Sources, app: App): void {
 }
 
 function namedLikeAnErrorHandler(names: readonly string[]): boolean {
-  const [error, request, response] = names;
-  return (
-    names.length === HANDLER_PARAMETERS &&
-    /^(?:err|error)$/u.test(error ?? '') &&
-    /^_*(?:req|request)$/u.test(request ?? '') &&
-    /^_*(?:res|response)$/u.test(response ?? '')
-  );
+  return HANDLER_NAMES.test(names.join(','));
 }
 
 function ownsTheFailure(sources: Sources, previous: Step | undefined): boolean {

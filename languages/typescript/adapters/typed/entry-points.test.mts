@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importEntryPointAnalyzer } from './entry-points.mts';
-import { importPrettier } from './prettier-layers.mts';
+import { importPrettier } from './checks/prettier-layers.mts';
 
 const MODULE = 'data:text/javascript,export default {}';
 

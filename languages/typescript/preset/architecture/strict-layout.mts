@@ -4,7 +4,7 @@ import {
   FEATURES_FOLDER,
   SHARED_FOLDER,
   typescriptFeatureLayout,
-} from '../coupling/feature-layout.mts';
+} from '../coupling/features/feature-layout.mts';
 import { rootPattern } from '../layout/source-root/root-paths.mts';
 import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from '../layout/test-names/test-names.mts';
 import { perLayout, perPolicy } from '../head-policy.mts';

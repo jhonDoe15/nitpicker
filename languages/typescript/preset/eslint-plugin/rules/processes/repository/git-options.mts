@@ -2,11 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../typed/node-views.mts';
 import { isProcessMember } from '../process-members.mts';
 
-function property(object: TSESTree.ObjectExpression, name: string): TSESTree.Node | undefined {
-  for (const entry of object.properties) {
-    if (entry.type !== AST_NODE_TYPES.Property) {
-      continue;
-    }
+function property(options: readonly TSESTree.Property[], name: string): TSESTree.Node | undefined {
+  for (const entry of options) {
     const key =
       nameOf(entry.key) ??
       (entry.key.type === AST_NODE_TYPES.Literal ? entry.key.value : undefined);
@@ -31,10 +28,23 @@ function isCurrentFolder(node: TSESTree.Node): boolean {
 
 type Resolve = (node: TSESTree.Node | undefined) => TSESTree.Node | undefined;
 
-function inherits(options: TSESTree.ObjectExpression, execa: boolean, resolve: Resolve): boolean {
+function extendsEnvironment(options: readonly TSESTree.Property[], execa: boolean): boolean {
   const extend = property(options, 'extendEnv');
-  const extendsEnvironment =
-    execa && !(extend?.type === AST_NODE_TYPES.Literal && extend.value === false);
+  return execa && !(extend?.type === AST_NODE_TYPES.Literal && extend.value === false);
+}
+
+function spreadsEnvironment(environment: TSESTree.ObjectExpression): boolean {
+  return environment.properties.some(
+    (entry) =>
+      entry.type === AST_NODE_TYPES.SpreadElement && isProcessMember(entry.argument, 'env'),
+  );
+}
+
+function inherits(
+  options: readonly TSESTree.Property[],
+  execa: boolean,
+  resolve: Resolve,
+): boolean {
   const environment = resolve(property(options, 'env'));
   if (
     environment === undefined ||
@@ -45,11 +55,7 @@ function inherits(options: TSESTree.ObjectExpression, execa: boolean, resolve: R
   }
   return (
     environment.type === AST_NODE_TYPES.ObjectExpression &&
-    (extendsEnvironment ||
-      environment.properties.some(
-        (entry) =>
-          entry.type === AST_NODE_TYPES.SpreadElement && isProcessMember(entry.argument, 'env'),
-      ))
+    (extendsEnvironment(options, execa) || spreadsEnvironment(environment))
   );
 }
 
@@ -61,12 +67,13 @@ export function movesWithInheritedEnvironment(
     resolve,
   }: { readonly moved: boolean; readonly execa: boolean; readonly resolve: Resolve },
 ): boolean {
-  if (options.properties.some((entry) => entry.type === AST_NODE_TYPES.SpreadElement)) {
+  const entries = options.properties.filter((entry) => entry.type === AST_NODE_TYPES.Property);
+  if (entries.length < options.properties.length) {
     return false;
   }
-  const folder = resolve(property(options, 'cwd'));
+  const folder = resolve(property(entries, 'cwd'));
   return (
     (moved || (folder !== undefined && !isCurrentFolder(folder))) &&
-    inherits(options, execa, resolve)
+    inherits(entries, execa, resolve)
   );
 }

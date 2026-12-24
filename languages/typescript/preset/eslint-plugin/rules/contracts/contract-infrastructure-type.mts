@@ -47,7 +47,7 @@ function nameOf(node: TSESTree.Identifier | TSESTree.StringLiteral): string {
 
 function declaredNames(declaration: TSESTree.Node): string[] {
   if (isDeclarationNode(declaration)) {
-    return declaration.id === null ? [] : [declaration.id.name];
+    return [declaration.id].filter((id) => id !== null).map(({ name }) => name);
   }
   return declaration.type === AST_NODE_TYPES.VariableDeclaration
     ? declaration.declarations.flatMap(({ id }) =>

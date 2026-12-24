@@ -54,6 +54,13 @@ function typescript7Options(options: ProgramInputs['options']): Readonly<Record<
   };
 }
 
+function wholeDiskRoot(
+  rootDir: string | undefined,
+  projectRoot: string,
+): Readonly<Record<string, string>> {
+  return rootDir === undefined ? { rootDir: path.parse(path.resolve(projectRoot)).root } : {};
+}
+
 export function engineProjectConfig(
   { parsed, options, rootNames }: ProgramInputs,
   { configPath, projectRoot }: { readonly configPath: string; readonly projectRoot: string },
@@ -68,6 +75,7 @@ export function engineProjectConfig(
       types: [],
       typeRoots: [...new Set(ts.getEffectiveTypeRoots(options, ts.sys))],
       ...(parsed.options.jsx === undefined ? { jsx: 'react-jsx' } : {}),
+      ...wholeDiskRoot(options.rootDir, projectRoot),
       paths: absolutePaths(options.paths ?? {}, pathsBaseOf(options, projectRoot)),
       ...typescript7Options(options),
     },

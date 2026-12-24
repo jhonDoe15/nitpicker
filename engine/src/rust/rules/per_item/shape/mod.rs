@@ -53,6 +53,25 @@ fn written_out(view: &View, value: u32) -> bool {
         || view.kind(value) == "macro_invocation" && view.text(value).starts_with("vec![")
 }
 
+fn number(view: &View, node: u32) -> bool {
+    view.kind(node) == "integer_literal" || constant(view.text(node))
+}
+
+fn capped(view: &View, link: u32) -> bool {
+    if view.kind(link) == "call_expression" {
+        let taken = callee(view, link) == Some("take");
+        return taken && arguments(view, link).first().is_some_and(|most| number(view, *most));
+    }
+    let held = declaration(view, link, view.text(link)).filter(|_| view.kind(link) == "identifier");
+    let kind = held.and_then(|held| view.field(held, "type"));
+    kind.is_some_and(|kind| view.kind(kind) == "array_type" || view.text(kind).contains("ArrayVec<"))
+}
+
+pub fn few(view: &View, iterable: u32) -> bool {
+    let counted = |link: u32| view.kind(link) == "range_expression" && !view.text(link).contains(".len()");
+    chain(view, iterable).into_iter().any(|link| capped(view, link) || counted(link))
+}
+
 fn fixed(view: &View, iterable: u32) -> bool {
     let links = chain(view, iterable);
     let text = view.text(iterable).to_ascii_lowercase();
@@ -61,9 +80,7 @@ fn fixed(view: &View, iterable: u32) -> bool {
     }
     let Some(&source) = links.last() else { return false };
     match view.kind(source) {
-        "range_expression" => view.children(source).iter().all(|limit| {
-            view.kind(*limit) == "integer_literal" || constant(view.text(*limit))
-        }),
+        "range_expression" => view.children(source).iter().all(|limit| number(view, *limit)),
         "identifier" | "scoped_identifier" => {
             constant(view.text(source))
                 || declaration(view, source, view.text(source))
@@ -123,11 +140,13 @@ pub fn per_item(view: &View, node: u32) -> Option<u32> {
             "while_expression" | "loop_expression" => return None,
             "for_expression" if view.nodes[at as usize].field == Some("body") => {
                 let iterable = view.field(outer, "value")?;
-                let skipped = fixed(view, iterable) || retries(view, outer, iterable);
+                let skipped = fixed(view, iterable) || few(view, iterable) || retries(view, outer, iterable);
                 return (!skipped && !calls_any(view, at, OWN_SCOPE)).then_some(outer);
             }
             "closure_expression" if closure_runs_per_element(view, outer) => {
-                return (!calls_any(view, outer, OWN_SCOPE)).then_some(outer);
+                let walks = view.parent(outer).and_then(|list| view.parent(list));
+                let skipped = walks.and_then(|call| receiver(view, call)).is_some_and(|walked| few(view, walked));
+                return (!skipped && !calls_any(view, outer, OWN_SCOPE)).then_some(outer);
             }
             _ => {}
         }

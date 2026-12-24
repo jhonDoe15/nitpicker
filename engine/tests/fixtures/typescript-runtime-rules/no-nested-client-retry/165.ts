@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); function deep(e) { return deep(e.a) || deep(e.b) || deep(e.c) || deep(e.d) || deep(e.f); } await pRetry(() => client.chat.completions.create({ model, messages }), { shouldRetry: ({ error }) => deep(error) });

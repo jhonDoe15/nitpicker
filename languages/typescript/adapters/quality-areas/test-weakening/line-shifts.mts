@@ -1,5 +1,5 @@
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import { diffAgainstBase } from '../runners/mutation-scope.mts';
+import { diffAgainstBase } from '../runners/scope/mutation-scope.mts';
 import { DIFF_SECTION_START } from '../../../../../shared/patterns/text-patterns.mts';
 
 export type Hunk = {

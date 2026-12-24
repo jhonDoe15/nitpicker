@@ -19,6 +19,7 @@ function contextOf(reply: Replies): { context: RustContext; calls: string[] } {
   return {
     context: {
       projectRoot: root,
+      liveRoot: root,
       environment: {},
       spawn,
       timeoutMs: 1000,
@@ -71,6 +72,7 @@ describe('runTests', () => {
       coverage: '{"data":[{"functions":[]}]}',
     });
     expect(calls.slice(2)).toEqual([
+      'cargo llvm-cov clean --workspace',
       'cargo llvm-cov test --no-report --workspace --no-fail-fast',
       `cargo llvm-cov report --json --output-path ${path.join(context.targetDirectory, 'coverage.json')}`,
     ]);
@@ -96,7 +98,7 @@ describe('runTests', () => {
       branchCoverage: true,
       coverage: '{"data":[{"functions":[]}]}',
     });
-    expect(calls[2]).toBe(
+    expect(calls[3]).toBe(
       [
         'cargo llvm-cov nextest --no-report --workspace --branch --no-fail-fast --no-tests=pass',
         `--tool-config-file nitpicker:${path.join(context.targetDirectory, 'nitpicker-nextest.toml')}`,
@@ -109,7 +111,9 @@ describe('runTests', () => {
     const { context } = contextOf((args) =>
       args[1] === 'test'
         ? { status: 101, stdout: '', stderr: 'error: could not compile `shop`' }
-        : MISSING,
+        : args[0] === 'nextest'
+          ? MISSING
+          : OK,
     );
 
     expect(runTests(context, workspaceOf(context))).toEqual({
@@ -209,6 +213,6 @@ describe('runTests', () => {
 
     runTests(context, { workspaceRoot: path.join(context.projectRoot, 'crate'), packages: [] });
 
-    expect(calls[2]).toBe('cargo llvm-cov test --no-report --no-fail-fast');
+    expect(calls[3]).toBe('cargo llvm-cov test --no-report --no-fail-fast');
   });
 });

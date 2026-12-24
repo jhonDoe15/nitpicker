@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { JoinSite } from '../../../rules/joins/relation-types.mts';
+import type { JoinSite } from '../../../rules/joins/relations/relation-types.mts';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { addingProperty } from '../../support/objects.mts';

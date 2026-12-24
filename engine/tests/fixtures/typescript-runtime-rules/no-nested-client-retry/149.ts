@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); let again = true; while (again) { try { answer = await client.chat.completions.create({ model, messages }); break; } catch (error) { again = error.code === "ECONNRESET"; } }

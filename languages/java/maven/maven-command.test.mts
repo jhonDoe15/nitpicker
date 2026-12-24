@@ -2,7 +2,7 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyzeJavaSnapshot } from '../adapters/java-runner.mts';
 import {
   mavenErrorSummary,
@@ -31,6 +31,7 @@ function project(files: Readonly<Record<string, FileSpec>> = {}) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -93,6 +94,19 @@ describe.skipIf(process.platform === 'win32')('mavenTarget', () => {
     ).toThrow(
       `Maven failed in ${root}:\n[ERROR] COMPILATION ERROR :\n[ERROR] /src/A.java:[3,1] class, interface, enum, or record expected`,
     );
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the Maven options of a run', () => {
+  it('limits only a short run to the fast compiler', () => {
+    vi.stubEnv('MAVEN_OPTS', '-Xmx1g');
+    const root = project({ mvn: { text: '#!/bin/sh\necho "$MAVEN_OPTS"\n', mode: 0o755 } });
+    const run = { projectRoot: root, maven: path.join(root, 'mvn'), args: ['help'] };
+
+    expect([runMaven(run), runMaven({ ...run, shortRun: true })]).toEqual([
+      '-Xmx1g\n',
+      '-XX:TieredStopAtLevel=1 -Xmx1g\n',
+    ]);
   });
 });
 

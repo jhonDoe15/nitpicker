@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { describePath } from '../support/io-effects.mts';
 import type { VisitorKeys } from '../typed/node-views.mts';
 import { isIsolated, itemWork, settlesAll } from './item-loops.mts';

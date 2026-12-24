@@ -12,7 +12,7 @@ import { awaited } from '../effects/lazy-relations.mts';
 import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import { readLayout } from '../typed/policy-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 

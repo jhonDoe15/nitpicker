@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, type SourceContext } from '../analysis/constant-resolution.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { globalName, type Call } from './construction-kinds.mts';
+import { globalName, type Call } from './kinds/construction-kinds.mts';
 
 type Part = TSESTree.Node | TSESTree.ArrayExpression['elements'][number] | undefined;
 

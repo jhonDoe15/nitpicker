@@ -12,8 +12,8 @@ impl Types {
     /// `getTypeAtLocation` of the compiler's node of this kind and extent (byte offsets of the engine's tree).
     pub fn type_of_node(&mut self, kind: u32, start: u32, end: u32) -> Option<Type> {
         let handle = self.node_of_kind(kind, start, end)?;
-        let found = self.session.types_at(&[handle]);
-        self.answered(found).pop().flatten()
+        let found = self.session.type_at(&handle);
+        self.answered(found)
     }
 
     /// `getSymbolAtLocation` of the compiler's node of this kind and extent.

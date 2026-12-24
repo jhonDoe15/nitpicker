@@ -60,13 +60,10 @@ function aliasOf(identifier: TSESTree.Node): TSESTree.Identifier | undefined {
 }
 
 function canMutate(identifier: TSESTree.Node): boolean {
-  const parent = throughMembers(identifier).parent;
-  if (parent === undefined) {
-    return false;
-  }
+  const { parent } = throughMembers(identifier);
   return (
-    MUTATING_PARENTS.has(parent.type) ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
+    (parent !== undefined && MUTATING_PARENTS.has(parent.type)) ||
+    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
   );
 }
 

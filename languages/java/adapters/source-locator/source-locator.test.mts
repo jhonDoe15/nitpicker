@@ -1,0 +1,79 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sourceFileOf, sourceLocator } from './source-locator.mts';
+
+let root = '';
+
+function source(file: string, text: string): void {
+  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  writeFileSync(path.join(root, file), text);
+}
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'nitpicker-source-locator-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('sourceLocator', () => {
+  it('finds a file in the folder of its package before one that only declares it', () => {
+    source('src/other/App.java', 'package demo.app;');
+    source('src/demo/app/App.java', 'package demo.app;');
+
+    expect(sourceLocator(root, ['src'])('demo/app', 'App.java')).toBe('src/demo/app/App.java');
+  });
+
+  it.each(['App.java', 'App.kt'])('finds %s by the package it declares', (name) => {
+    source(`tools/first/${name}`, 'package demo.other;');
+    source(`tools/second/${name}`, '// a note\npackage demo.app;');
+    const locate = sourceLocator(root, ['missing', 'tools']);
+
+    expect(locate('demo/app', name)).toBe(`tools/second/${name}`);
+    expect(locate('demo/other', name)).toBe(`tools/first/${name}`);
+    expect(locate('demo/none', name)).toBeUndefined();
+    expect(locate('demo/app', `My${name}`)).toBeUndefined();
+  });
+
+  it('finds a file without a package outside the source root folder itself', () => {
+    source('tools/deep/Main.java', 'class Main {}');
+
+    expect(sourceLocator(root, ['tools'])('', 'Main.java')).toBe('tools/deep/Main.java');
+  });
+
+  it('reads the declaration and not a comment that looks like one', () => {
+    source('tools/App.java', '/*\npackage demo.old;\n*/ package demo.app;');
+    const locate = sourceLocator(root, ['tools']);
+
+    expect(locate('demo/app', 'App.java')).toBe('tools/App.java');
+    expect(locate('demo/old', 'App.java')).toBeUndefined();
+  });
+
+  it('passes over a folder, a dead link and a root that is a file', () => {
+    source('tools/first/App.java/note.txt', '');
+    source('tools/second/other.txt', '');
+    symlinkSync(path.join(root, 'gone'), path.join(root, 'tools/second/App.java'));
+    source('tools/third/App.java', 'package demo.app;');
+    source('notes', '');
+
+    expect(sourceLocator(root, ['notes', 'tools'])('demo/app', 'App.java')).toBe(
+      'tools/third/App.java',
+    );
+  });
+
+  it('does not look for other kinds of files by their text', () => {
+    source('tools/App.groovy', 'package demo.app');
+
+    expect(sourceLocator(root, ['tools'])('demo/app', 'App.groovy')).toBeUndefined();
+  });
+
+  it('gives a nested class the file of its outer class', () => {
+    source('tools/App.java', 'package demo.app;');
+    const locate = sourceLocator(root, ['tools']);
+
+    expect(sourceFileOf(locate, 'demo.app.App$Inner', undefined)).toBe('tools/App.java');
+  });
+});

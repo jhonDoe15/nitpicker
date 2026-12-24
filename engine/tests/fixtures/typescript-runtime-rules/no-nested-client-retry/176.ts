@@ -1,0 +1,1 @@
+import pRetry from "p-retry"; import OpenAI from "openai"; import { SNSClient } from "@aws-sdk/client-sns"; const one = new OpenAI(); const other = new SNSClient({}); const client = one ?? other; await pRetry(() => client.chat.completions.create({ model, messages }));

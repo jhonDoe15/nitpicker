@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { coverageFindings } from './coverage-findings.mts';
+import { branchFindings, coverageFindings } from './coverage-findings.mts';
 
 const STRUCTURE = 'structure.json';
 
@@ -90,5 +90,83 @@ describe('coverageFindings of reports that reach outside the run', () => {
       coverageFindings(context({ testsFailed: true }), options),
       coverageFindings(context({}, { mutationOff: true }), options),
     ]).toEqual([[], []]);
+  });
+});
+
+describe('coverageFindings of a file outside its package folder', () => {
+  const report = (covered: number) => `<report name="app"><package name="demo/app">
+    <class name="demo/app/Calc" sourcefilename="Calc.java">
+      <method name="run" desc="()I" line="3">
+        <counter type="LINE" missed="${String(1 - covered)}" covered="${String(covered)}"/>
+      </method>
+    </class>
+    <sourcefile name="Calc.java">
+      <line nr="3" mi="0" ci="4" mb="1" cb="1"/>
+      <counter type="LINE" missed="${String(1 - covered)}" covered="${String(covered)}"/>
+    </sourcefile>
+  </package></report>`;
+  const calc = {
+    file: 'tools/calc/Calc.java',
+    name: 'Calc.run',
+    signature: 'run()',
+    start: 3,
+    end: 3,
+    complexity: 2,
+  };
+  const context = (jacoco: string) => ({
+    projectRoot: root,
+    reportRoot: root,
+    reactorRoot: root,
+    kotlin: false,
+    quick: true,
+    manifest: {},
+    module: {},
+    sourceRoots: ['tools'],
+    jacoco,
+  });
+  const options = { crapLimit: 9, structureSkipped: false };
+  const rulesOf = (findings: readonly unknown[]): unknown[][] =>
+    findings.map((finding) => ['rule', 'path'].map((key) => fieldOf(finding, key)));
+
+  beforeEach(() => {
+    mkdirSync(path.join(root, 'tools/calc'), { recursive: true });
+    writeFileSync(
+      path.join(root, calc.file),
+      'package demo.app;\nclass Calc {\n  int run() { return Math.random() > 0.5 ? 1 : 2; }\n}\n',
+    );
+    writeFileSync(path.join(root, STRUCTURE), JSON.stringify([calc]));
+  });
+
+  it('reads the coverage of its methods and lines', () => {
+    const covered = rulesOf(coverageFindings(context(report(1)), options));
+    const missed = rulesOf(coverageFindings(context(report(0)), options));
+
+    expect(covered).not.toContainEqual(['crap-coverage-unknown', calc.file]);
+    expect(covered).toContainEqual(['line-coverage', calc.file]);
+    expect(missed).toContainEqual(['uncovered-method', calc.file]);
+  });
+
+  it('checks its branches', () => {
+    expect(rulesOf(branchFindings(context(report(1)), report(1)))).toEqual([
+      ['changed-branch-coverage', calc.file],
+    ]);
+  });
+
+  it('gives a copy of a class no coverage of the file in the package folder', () => {
+    mkdirSync(path.join(root, 'tools/demo/app'), { recursive: true });
+    cpSync(path.join(root, calc.file), path.join(root, 'tools/demo/app/Calc.java'));
+
+    expect(rulesOf(coverageFindings(context(report(1)), options))).toEqual([
+      ['line-coverage', 'tools/demo/app/Calc.java'],
+      ['crap-coverage-unknown', calc.file],
+    ]);
+  });
+
+  it('still reports a file whose class is not in the report', () => {
+    const empty = '<report name="app"></report>';
+
+    expect(rulesOf(coverageFindings(context(empty), options))).toEqual([
+      ['crap-coverage-unknown', calc.file],
+    ]);
   });
 });

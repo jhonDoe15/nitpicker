@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../analysis/constant-resolution.mts';
 import type { OpenerFunction } from '../effects/scopes/scope-types.mts';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { estreeRunsWithCaller } from '../support/flow/sync-callbacks.mts';
 import { callChain, rootNode } from '../support/orm/chains.mts';

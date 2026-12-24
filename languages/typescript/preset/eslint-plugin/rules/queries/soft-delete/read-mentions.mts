@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { childrenOf } from '../../loops/loop-shapes.mts';
+import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
 import { firstString, type ChainStep } from '../../support/orm/chains.mts';
 import { ormSite, type FoundSite } from '../../support/orm/sites.mts';
 import { tableKey } from '../../support/orm/table-names.mts';

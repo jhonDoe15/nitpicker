@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { isOwned } from '../support/flow/scope-owners.mts';
 import { estreeRunsWithCaller } from '../support/flow/sync-callbacks.mts';

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calleeDeclaration, calleeFamily } from '../../../rules/queries/receivers/orm-callee.mts';
-import { TYPEORM } from '../../../rules/database/orm-modules.mts';
+import { TYPEORM } from '../../../rules/database/orm/orm-modules.mts';
 import { memberName, type Context } from '../../../rules/security/security-values.mts';
 import { hasProperty } from '../../../rules/support/checked-types.mts';
 import { ownerIndex } from '../typeorm-receivers.mts';

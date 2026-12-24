@@ -13,5 +13,3 @@ export type ToolCallOutcome = {
   readonly error?: { readonly message: string };
   readonly unserved?: true;
 };
-
-export const WORKER_DIED = -1;

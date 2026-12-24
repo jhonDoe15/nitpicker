@@ -7,7 +7,7 @@ const VERSION = /^(\d+)\.(\d+)/u;
 
 export function projectDependencies(filename: string): ReadonlySet<string> {
   const names = new Set<string>();
-  const pending = [path.dirname(filename)];
+  const pending = new Set([path.dirname(filename)]);
   for (const directory of pending) {
     const manifest = nearestManifest(directory);
     if (manifest?.kind !== 'manifest') {
@@ -16,10 +16,7 @@ export function projectDependencies(filename: string): ReadonlySet<string> {
     for (const name of [...manifest.runtime, ...manifest.development]) {
       names.add(name);
     }
-    const parent = path.dirname(path.dirname(manifest.file));
-    if (parent !== path.dirname(manifest.file)) {
-      pending.push(parent);
-    }
+    pending.add(path.dirname(path.dirname(manifest.file)));
   }
   return names;
 }

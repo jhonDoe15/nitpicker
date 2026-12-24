@@ -7,6 +7,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { isFile } from '../../../../../../shared/filesystem.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { isFunctionNode, type Bindings } from './syntax.mts';
 
 const PLAIN: ReadonlySet<string> = new Set([
@@ -86,8 +87,9 @@ function moduleText(specifier: string, from: string, depth: number): string | un
     const text = readFileSync(file, 'utf8');
     const lines = text.split(/\r\n|\r|\n/u);
     texts.push(lines.filter((line) => !line.trimStart().startsWith('//')).join('\n'));
-    for (const found of next.depth > 0 ? text.matchAll(RELATIVE) : []) {
-      pending.push({ specifier: found[1] ?? '', from: file, depth: next.depth - 1 });
+    const imports = next.depth > 0 ? [...text.matchAll(RELATIVE)] : [];
+    for (const imported of imports.flatMap(([, ...groups]) => groups)) {
+      pending.push({ specifier: imported, from: file, depth: next.depth - 1 });
     }
   }
   return texts.length === 0 ? undefined : texts.join('\n');
@@ -127,7 +129,7 @@ function rootOf(argument: TSESTree.Node): TSESTree.Node {
       chain.push(node.object);
     }
   }
-  return chain.at(-1) ?? argument;
+  return lastOf(chain, argument);
 }
 
 function inlineText(sources: Sources, argument: TSESTree.Node): string | undefined {
@@ -154,8 +156,8 @@ function packageText(
   return PLAIN.has(module) ? '' : moduleText(module, sources.filename, 2);
 }
 
-function requiredText(sources: Sources, argument: TSESTree.Node): string | undefined {
-  const given = argument.type === AST.CallExpression ? argument.arguments[0] : undefined;
+function requiredText(sources: Sources, argument: TSESTree.CallExpression): string | undefined {
+  const [given] = argument.arguments;
   return given?.type === AST.Literal
     ? moduleText(String(given.value), sources.filename, 2)
     : undefined;

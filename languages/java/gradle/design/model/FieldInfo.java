@@ -25,10 +25,10 @@ public final class FieldInfo {
     return flags().contains(Modifier.PRIVATE)
         || flags().contains(Modifier.PROTECTED)
         || owner.isRecord()
-        || owner.lombokPrivate;
+        || owner.lombok().privateFields();
   }
 
   public boolean isFinal() {
-    return flags().contains(Modifier.FINAL) || owner.isRecord() || owner.lombokFinal;
+    return flags().contains(Modifier.FINAL) || owner.isRecord() || owner.lombok().finalFields();
   }
 }

@@ -47,7 +47,7 @@ function singleEntry(site: ReduceSite): EntryProperty | undefined {
     : undefined;
 }
 
-function fixOf(context: Context, callback: Callback): FixPlan | undefined {
+export function reduceObjectFix(context: Context, callback: Callback): FixPlan | undefined {
   const { sourceCode } = context;
   const site = reduceSite(context, callback, 'object');
   const entry = site === undefined ? undefined : singleEntry(site);
@@ -65,11 +65,4 @@ function fixOf(context: Context, callback: Callback): FixPlan | undefined {
   const result = `[${key}, ${expressionText(sourceCode, entry.value)}]`;
   const mapped = rewrittenCall(sourceCode, site, { method: 'map', result });
   return replacing(site.call.range, `Object.fromEntries(${mapped})`);
-}
-
-export function reduceObjectFix(context: Context, callback: TSESTree.Node): FixPlan | undefined {
-  return callback.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    callback.type === AST_NODE_TYPES.FunctionExpression
-    ? fixOf(context, callback)
-    : undefined;
 }

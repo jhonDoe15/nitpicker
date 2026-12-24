@@ -1323,6 +1323,18 @@ machine's cores run and the run's memory ledger leases room for its compiler (ha
 call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
 `docs/internals.md` (Shared typed server).
 
+A question costs more in the round trip than in the answer, so the checks ask in groups and keep what they learn
+(`src/typescript/types/`). The typed lint rules ask for one type at a time; after four such questions about the file
+being linted, the engine asks in one question for the types of the nodes rules mostly read: receivers, callees,
+arguments, operands, conditions and returned values (`types/ahead.rs`). Up to about 20,000 answers
+are kept from file to file. Trees of source files other than the one being linted stay until they take over 32 MB
+together, then they are fetched again when needed.
+
+The unused API check resolves an imported name once for each module and name, not once for each importing file
+(`typed/unused_api/imports.rs`). Which module a specifier names depends on the folder and extension of the importing
+file, so an answer is shared only below the nearest `package.json` or `node_modules`, and imports with attributes
+are never shared.
+
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
@@ -1347,7 +1359,8 @@ every union and every object type sorted, and the fields of a type are listed by
 their declarations. A return type is read from a comment only in a JavaScript file. The engine hands a project
 back when a JavaScript file of it has types in documentation comments, or a property is declared by
 assignment. The generated project names the type roots of the original one, so `/// <reference types>` lines
-find the same packages.
+find the same packages. It sits in a temporary folder, so unless the original names a `rootDir`, it names the disk's
+root: the compiler otherwise reports each source file as outside the project's root folder, hundreds on a large one.
 
 Measured on Grafana, 4 cores (wall, CPU, peak memory of the process tree; findings identical in every row):
 

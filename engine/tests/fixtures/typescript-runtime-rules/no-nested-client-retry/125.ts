@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); let mixed = null; mixed = client; mixed = load(); await pRetry(() => mixed.responses.create({ model }));

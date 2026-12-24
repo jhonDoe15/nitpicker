@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exceptionMatcher } from '../exceptions.mts';
 import { baselineFromFacts, readMovesFile } from './baseline.mts';
-import { roleLookup } from './reuse-modules.mts';
+import { roleLookup } from './graph/reuse-modules.mts';
 import { assertPolicy } from './typed/policy-check.mts';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'moves-'));

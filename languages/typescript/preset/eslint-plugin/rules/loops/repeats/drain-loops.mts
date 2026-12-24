@@ -10,7 +10,7 @@ import {
   type TestedLoop,
   type LoopNode,
   type VisitorKeys,
-} from '../loop-shapes.mts';
+} from '../shapes/loop-shapes.mts';
 import { bodyDeclaredNames, itemNames, referencedNames } from './loop-names.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 

@@ -185,3 +185,22 @@ tester.run('handler-entity-type shapes that are not routes or responses', rule, 
     ),
   ],
 });
+
+write(
+  'node_modules/@mikro-orm/core/index.d.ts',
+  'export declare function Entity(): ClassDecorator;\n',
+);
+write(
+  'src/main/features/users/team.entity.ts',
+  "import { Entity } from '@mikro-orm/core';\n@Entity()\nexport class Team { name = ''; }\n",
+);
+
+tester.run('handler-entity-type: an ORM split over several packages', rule, {
+  valid: [],
+  invalid: [
+    source(
+      `import { Team } from '../users/team.entity';\n${EXPRESS}export function getTeam(req: Request, res: Response): void { res.json(new Team()); }`,
+      { errors: [entity('res.json(...)', 'Team', 'MikroORM')] },
+    ),
+  ],
+});

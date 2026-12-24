@@ -13,6 +13,7 @@ import {
   type RunnerLanguageAnalyzer,
 } from '../../../core/tooling/runner-language/analyzers/runner-analyzer.mts';
 import {
+  LIVE_ROOT_OPTION,
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
   RUST_BUILD_PART,
@@ -58,13 +59,14 @@ function rustAnalyzer(
     reportedTools,
     switchableParts: [RUST_BUILD_PART],
     timeoutMs: ANALYZER_TIMEOUT_MS,
-    createInvocation: ({ projectRoot, toolRoot }) => ({
+    createInvocation: ({ projectRoot, liveProjectRoot, toolRoot }) => ({
       command: process.execPath,
       args: [
         PACKAGE_CLI,
         RUST_ANALYZER_COMMAND,
         '--project-root',
         projectRoot,
+        ...(liveProjectRoot === undefined ? [] : [LIVE_ROOT_OPTION, liveProjectRoot]),
         ...(name === RUST_ANALYZER_NAME ? [] : ['--part', name]),
       ],
       cwd: toolRoot,

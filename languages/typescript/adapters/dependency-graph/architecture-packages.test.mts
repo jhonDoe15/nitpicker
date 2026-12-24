@@ -12,7 +12,7 @@ import { resolveLayout as untypedResolveLayout } from '../../preset/layout.mts';
 import { staticChecks } from '../../preset/quality-checks.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../../preset/architecture/strict-boundary-rules.mts';
 import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
-import { sharedReachPath } from '../typed/static-checks.mts';
+import { sharedReachPath } from '../typed/checks/static-checks.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 
 const resolveLayout: () => ReturnType<typeof untypedResolveLayout> = untypedResolveLayout;

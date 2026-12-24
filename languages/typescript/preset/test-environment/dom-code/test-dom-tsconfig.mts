@@ -3,7 +3,7 @@ import path from 'node:path';
 import { END_TO_END_ROOT } from '../../layout.mts';
 import { readHeadPolicy as untypedReadHeadPolicy } from '../../head-policy.mts';
 import { fieldOf, fieldsOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
-import { hasDomDirectiveTests } from './dom-tests.mts';
+import { hasDomDirectiveTests } from './directives/dom-tests.mts';
 
 type DomContext = {
   readonly projectDirectory: string;

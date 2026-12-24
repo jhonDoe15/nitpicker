@@ -7,7 +7,7 @@ import {
   SEQUELIZE,
   TYPEORM,
   type ModuleScope,
-} from '../../rules/database/orm-modules.mts';
+} from '../../rules/database/orm/orm-modules.mts';
 import { PRISMA } from '../../rules/queries/receivers/orm-callee.mts';
 import { unwrapped } from '../../rules/security/security-values.mts';
 import { ancestorsOf } from '../../rules/typed/node-views.mts';

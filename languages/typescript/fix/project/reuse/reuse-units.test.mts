@@ -12,7 +12,7 @@ import {
 import { declarationOf, importInsertion } from './declarations.mts';
 import { canonicalOf, copyEdits } from './duplicate-definition.mts';
 import { planImporter } from './name-collision.mts';
-import { reachable } from './reachable.mts';
+import { reachable } from '../graph/reachable.mts';
 import { findingLine } from './reuse-findings.mts';
 
 const ts = lazyTypeScriptApi();

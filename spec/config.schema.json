@@ -1702,7 +1702,8 @@
                     "repeated-hook-logic",
                     "conflicting-default",
                     "library-copy",
-                    "list-item-fetch"
+                    "list-item-fetch",
+                    "undefined-client-env"
                   ]
                 }
               }
@@ -1980,7 +1981,8 @@
                     "repeated-hook-logic",
                     "conflicting-default",
                     "library-copy",
-                    "list-item-fetch"
+                    "list-item-fetch",
+                    "undefined-client-env"
                   ]
                 }
               }
@@ -2245,6 +2247,8 @@
                             "structure/repeated-hook-logic",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2576,6 +2580,8 @@
                             "structure/repeated-hook-logic",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3290,6 +3296,8 @@
                             "structure/repeated-hook-logic",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3563,6 +3571,8 @@
                             "structure/repeated-hook-logic",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3957,7 +3967,9 @@
         "library-copy",
         "structure/library-copy",
         "list-item-fetch",
-        "structure/list-item-fetch"
+        "structure/list-item-fetch",
+        "undefined-client-env",
+        "structure/undefined-client-env"
       ]
     }
   }
