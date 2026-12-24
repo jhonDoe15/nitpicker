@@ -119,8 +119,9 @@ nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   --session hands the request to the session serving <inbox>, and serves it here when there is none"),
     public("session", "one process serving the Java source sets and effects of a whole build inside a memory budget", "\
 nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]
-  serves the java-module requests (java-module --session <folder> drops them) and effects-module requests (one
-  module of an effects request each, in dependency order) callers drop into <folder>, until a file named finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
+  serves the requests callers drop into <folder>: java-module requests (java-module --session <folder> drops them)
+  and effects-module requests (one module of an effects request each, in dependency order), until a file named
+  finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
   --memory-budget-mb defaults to half the machine's memory; --debug build-stats=<file> counts each unit"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),

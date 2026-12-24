@@ -240,12 +240,15 @@ architecture rules of a Maven run) keeps its own process, since a session cannot
 
 **Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
 counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
-dump) as the `effects` command would for the whole build. What each module found out about its own classes is kept
+dump). For modules that each have their own classes, these are the files the `effects` command writes for the whole
+build. The session only compares a consumer with the modules it needs, so a class or `main` folder that another
+module also has still counts as the needed module's own. What each module found out about its own classes is kept
 for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
 view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
 between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
-session reads every entry again. The answer file of a request is `<id>.answer.json` as above. Gradle and Maven do not
+session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+across both kinds of request in an inbox. Gradle and Maven do not
 send these requests yet (#4559).
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
@@ -262,7 +265,7 @@ JDK stays) and hands freed pages back to the system. Parsed source trees are not
 them after their unit until the build phase of #4434 does.
 
 **Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `kind`, `status`, `line` with what
-`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+`java-module` prints or `effects-module: <id>; <n> ms`, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
 `peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
 arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
 `java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
@@ -270,6 +273,8 @@ arguments and listing its files), `shared visit` for each visit that the `java` 
 `store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
 listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
+An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
+`summariesKept`.
 
 ## Custom rules
 

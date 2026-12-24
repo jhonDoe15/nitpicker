@@ -246,3 +246,74 @@ fn a_tight_budget_drops_classes_and_writes_the_same() {
     assert_eq!(last["store"]["effects"]["summariesKept"], 3, "{last}");
     assert!(last["evicted"].as_u64() > Some(0), "{lines:?}");
 }
+
+#[test]
+fn an_unreadable_request_does_not_hold_its_consumers() {
+    let folder = work("unreadable");
+    let modules = homes();
+    let (found, inbox) = (folder.join("found"), folder.join("inbox"));
+    let child = session(&inbox, &[]);
+    send(&inbox, &modules[0], &found);
+    send(&inbox, &modules[2], &found);
+    submit(&inbox, &json!({ "id": "helper" }));
+    assert_eq!(answer(&inbox, "helper")["status"], "failed");
+    assert_eq!(answer(&inbox, "caller")["status"], "done");
+    finish(&inbox, child);
+}
+
+#[test]
+fn a_module_sent_again_and_failing_leaves_nothing_behind() {
+    let folder = work("again");
+    let modules = homes();
+    let (wanted, found, inbox) = (folder.join("command"), folder.join("found"), folder.join("inbox"));
+    std::fs::create_dir_all(&wanted).expect("folder");
+    command(&wanted, &modules[1..2], &[]);
+    let child = session(&inbox, &[]);
+    send(&inbox, &modules[2], &found);
+    assert_eq!(answer(&inbox, "store")["status"], "done");
+    std::fs::remove_file(inbox.join("store.answer.json")).expect("read");
+    let mut unwritable = placed(&modules[2], &found);
+    unwritable["output"] = json!(folder);
+    submit(&inbox, &unwritable);
+    assert_eq!(answer(&inbox, "store")["status"], "failed");
+    send(&inbox, &modules[1], &found);
+    finish(&inbox, child);
+    assert_eq!(answer(&inbox, "helper")["status"], "done");
+    assert_same(&wanted, &found, &["helper"]);
+}
+
+#[test]
+fn an_entry_that_changes_between_requests_is_read_again() {
+    let folder = work("changed");
+    let copy = folder.join("classes");
+    let (found, wanted, inbox) = (folder.join("found"), folder.join("command"), folder.join("inbox"));
+    std::fs::create_dir_all(&wanted).expect("folder");
+    let replace = |from: &str| {
+        let _ = std::fs::remove_dir_all(&copy);
+        let mut pending = vec![PathBuf::new()];
+        while let Some(inside) = pending.pop() {
+            std::fs::create_dir_all(copy.join(&inside)).expect("folder");
+            for entry in std::fs::read_dir(Path::new(&classes(from)).join(&inside)).expect("classes").flatten() {
+                let name = inside.join(entry.file_name());
+                if entry.path().is_dir() {
+                    pending.push(name);
+                } else {
+                    std::fs::copy(entry.path(), copy.join(name)).expect("copied");
+                }
+            }
+        }
+    };
+    let stubs = classes("stubs");
+    let changing = module("changing", copy.to_str().expect("text"), &[&stubs], &[], &[]);
+    let child = session(&inbox, &[]);
+    replace("homes/client");
+    send(&inbox, &changing, &found);
+    assert_eq!(answer(&inbox, "changing")["status"], "done");
+    std::fs::remove_file(inbox.join("changing.answer.json")).expect("read");
+    replace("library");
+    send(&inbox, &changing, &found);
+    assert_eq!(answer(&inbox, "changing")["status"], "done");
+    finish(&inbox, child);
+    command(&wanted, std::slice::from_ref(&changing), &[]);
+    assert_same(&wanted, &found, &["changing"]);
+}

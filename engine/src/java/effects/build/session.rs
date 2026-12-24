@@ -1,8 +1,3 @@
-//! `effects-module` requests as the units of a build session: `<id>.effects-module.json` holds one module of an
-//! `effects` request and `needs`, the ids of the modules it reads from. It is served once those are answered; one
-//! that failed, or that had not arrived when the session stopped waiting, is analysed in the consumer's view. What
-//! each module found out is kept for the whole session; decoded classes are kept until memory runs short, or until
-//! a file of an entry changes.
 use super::Build;
 use crate::engine::session::{Estimate, Served, Units};
 use crate::java::effects::classes::store::{Store, entry_key};
@@ -31,12 +26,11 @@ struct Analysed {
     found: Arc<Exported>,
 }
 
-/// The bytes, the latest time and the count of the files of an entry.
 type Stamp = (u64, Option<SystemTime>, u64);
 
 struct Entry {
+    target: PathBuf,
     stamp: Stamp,
-    keys: HashSet<String>,
     used: u64,
 }
 
@@ -45,7 +39,7 @@ struct State {
     needs: HashMap<String, Vec<String>>,
     analysed: HashMap<String, Arc<Analysed>>,
     store: Arc<Store>,
-    entries: HashMap<PathBuf, Entry>,
+    entries: HashMap<String, Entry>,
     clock: u64,
     retired_reads: u64,
 }
@@ -73,6 +67,12 @@ fn stamp(path: &Path) -> Stamp {
     }
 }
 
+fn id_of(request: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(request).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string)
+}
+
 fn class_path(module: &Module) -> impl Iterator<Item = &String> {
     module.main.iter().chain(&module.classpath).chain(&module.dependency)
 }
@@ -82,7 +82,6 @@ impl EffectsModules {
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// The analysed modules `unit` reads from, directly or through others, by id.
     fn behind_it(&self, unit: &Unit) -> Vec<Arc<Analysed>> {
         let state = self.state();
         let mut pending = unit.needs.clone();
@@ -95,28 +94,28 @@ impl EffectsModules {
         seen.iter().filter_map(|id| state.analysed.get(id).cloned()).collect()
     }
 
-    /// The store to read a module's entries from: a new one when an entry changed since it was first read.
     fn store_for(&self, module: &Module, behind: &[Arc<str>]) -> Arc<Store> {
         let entries = class_path(module).map(String::as_str).chain(behind.iter().map(|entry| &**entry));
-        let stamped: Vec<(PathBuf, &str, Stamp)> = entries
+        let stamped: Vec<(String, Entry)> = entries
             .map(|entry| {
-                let path = canonical(Path::new(entry));
-                let stamp = stamp(&path);
-                (path, entry, stamp)
+                let target = canonical(Path::new(entry));
+                let stamp = stamp(&target);
+                (entry_key(entry), Entry { target, stamp, used: 0 })
             })
             .collect();
         let mut state = self.state();
-        if stamped.iter().any(|(path, _, stamp)| state.entries.get(path).is_some_and(|known| known.stamp != *stamp)) {
+        let changed = |(key, now): &(String, Entry)| {
+            state.entries.get(key).is_some_and(|known| (&known.target, known.stamp) != (&now.target, now.stamp))
+        };
+        if stamped.iter().any(changed) {
             state.retired_reads += state.store.reads() as u64;
             state.store = Arc::default();
             state.entries.clear();
         }
         state.clock += 1;
         let used = state.clock;
-        for (path, entry, stamp) in stamped {
-            let known = state.entries.entry(path).or_insert_with(|| Entry { stamp, keys: HashSet::new(), used });
-            known.keys.insert(entry_key(entry));
-            known.used = used;
+        for (key, entry) in stamped {
+            state.entries.insert(key, Entry { used, ..entry });
         }
         state.store.clone()
     }
@@ -132,8 +131,12 @@ impl Units for EffectsModules {
     }
 
     fn estimate(&self, request: &Path) -> Estimate {
-        let Ok(unit) = read(request) else { return Estimate::default() };
-        let mut estimate = Estimate { provides: Some(key(&unit.module.id)), ..Estimate::default() };
+        let id = id_of(request);
+        if let Some(id) = &id {
+            self.state().analysed.remove(id);
+        }
+        let mut estimate = Estimate { provides: id.as_deref().map(key), ..Estimate::default() };
+        let Ok(unit) = read(request) else { return estimate };
         if !consumer_view() {
             let others = unit.needs.iter().filter(|id| **id != unit.module.id);
             estimate.after = others.map(|id| key(id)).collect();
@@ -187,15 +190,15 @@ impl Units for EffectsModules {
 
     fn evict(&self, named: &HashSet<PathBuf>, free: u64) -> (usize, u64) {
         let state = self.state();
-        let mut unnamed: Vec<(&PathBuf, &Entry)> =
-            state.entries.iter().filter(|(path, _)| !named.contains(*path)).collect();
-        unnamed.sort_by_key(|(path, entry)| (entry.used, *path));
+        let mut unnamed: Vec<(&String, &Entry)> =
+            state.entries.iter().filter(|(_, entry)| !named.contains(&entry.target)).collect();
+        unnamed.sort_by_key(|(key, entry)| (entry.used, *key));
         let (mut dropped, mut freed) = (0, 0);
-        for (_, entry) in unnamed {
+        for (key, entry) in unnamed {
             if freed >= free {
                 break;
             }
-            if entry.keys.iter().map(|key| state.store.forget(key)).sum::<usize>() > 0 {
+            if state.store.forget(key) > 0 {
                 (dropped, freed) = (dropped + 1, freed + entry.stamp.0);
             }
         }

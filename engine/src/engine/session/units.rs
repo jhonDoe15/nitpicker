@@ -2,8 +2,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// What a unit is expected to read: the bytes of its sources and of its class path, and the class path entries it
-/// names, which the session keeps while the unit waits or runs. `provides` names what the unit leaves for others
-/// and `after` what it waits for.
+/// names, which the session keeps while the unit waits or runs.
 #[derive(Default, Clone)]
 pub struct Estimate {
     pub source_bytes: u64,

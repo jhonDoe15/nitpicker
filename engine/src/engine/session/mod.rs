@@ -42,7 +42,7 @@ pub(super) struct Running {
     classes: u64,
 }
 
-type Finished = (String, Result<Served, stop::Stop>);
+type Finished = (PathBuf, Result<Served, stop::Stop>);
 
 pub fn run(rest: &[String], kinds: Kinds) {
     let mut arguments = Args::new("session", rest);
@@ -84,8 +84,8 @@ pub fn run(rest: &[String], kinds: Kinds) {
             unit.peak_rss = unit.peak_rss.max(rss);
         }
         let mut ended = false;
-        while let Ok((id, result)) = finished.try_recv() {
-            let at = running.iter().position(|unit| unit.id == id).expect("a running unit");
+        while let Ok((request, result)) = finished.try_recv() {
+            let at = running.iter().position(|unit| unit.request == request).expect("a running unit");
             let unit = running.remove(at);
             budget.learn(&unit);
             settled.extend(unit.estimate.provides.clone());
@@ -111,7 +111,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
             let classes = units::classes_read(kinds);
             let id = unit.id.clone();
             let request = unit.request.clone();
-            if let Err(problem) = start(kinds[unit.kind], id.clone(), request.clone(), done.clone()) {
+            if let Err(problem) = start(kinds[unit.kind], request.clone(), done.clone()) {
                 open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: problem }));
                 settled.extend(unit.estimate.provides);
                 continue;
@@ -161,7 +161,7 @@ fn named(waiting: &[Waiting], running: &[Running]) -> HashSet<PathBuf> {
 }
 
 /// Serves one unit on a thread and a worker pool of its own and sends its result back.
-fn start(units: &'static dyn Units, id: String, request: PathBuf, done: mpsc::Sender<Finished>) -> Result<(), String> {
+fn start(units: &'static dyn Units, request: PathBuf, done: mpsc::Sender<Finished>) -> Result<(), String> {
     let work = move || {
         let result = stop::family(|| {
             let pool = rayon::ThreadPoolBuilder::new().stack_size(crate::engine::guard::STACK).build();
@@ -171,7 +171,7 @@ fn start(units: &'static dyn Units, id: String, request: PathBuf, done: mpsc::Se
             served
         });
         crate::release_freed_memory();
-        let _ = done.send((id, result));
+        let _ = done.send((request, result));
     };
     let spawned = std::thread::Builder::new().stack_size(crate::engine::guard::STACK).spawn(work);
     spawned.map(drop).map_err(|problem| format!("session: no unit thread: {problem}"))

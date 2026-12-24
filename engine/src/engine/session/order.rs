@@ -5,9 +5,6 @@ pub(super) fn ready(unit: &Waiting, settled: &HashSet<String>) -> bool {
     unit.estimate.after.iter().all(|key| settled.contains(key))
 }
 
-/// Makes a unit ready when every waiting unit is blocked, nothing runs and no more requests are expected: first
-/// what no waiting unit provides counts as settled, as if it had failed; if that frees none, the units wait on each
-/// other, and the one of the cycle with the lowest name stops waiting for the next.
 pub(super) fn unblock(waiting: &mut [Waiting], settled: &mut HashSet<String>) {
     let provided: HashSet<&String> = waiting.iter().filter_map(|unit| unit.estimate.provides.as_ref()).collect();
     let after = waiting.iter().flat_map(|unit| &unit.estimate.after);
