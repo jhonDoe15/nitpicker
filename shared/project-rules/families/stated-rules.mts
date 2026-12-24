@@ -12,6 +12,7 @@ export const STATED_RULE_IDS = {
   libraryCopy: 'library-copy',
   repeatedConversion: 'repeated-conversion',
   repeatedHookLogic: 'repeated-hook-logic',
+  unreadSetting: 'unread-setting',
 };
 
 type StatedRule = { readonly limit: string; readonly languages: readonly PresetId[] };
@@ -71,6 +72,11 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
     limit:
       'report-only: a function whose body gives the same results as a library function that a production file of the package already imports: in TypeScript, `escapeRegExp`, `escape` and `chunk` of lodash (4 or later, 4.17 for `escape`), `es-toolkit` (1.20 or later for the first two) or their single-function packages, declared in the `dependencies`, `optionalDependencies` or (unless optional) `peerDependencies` of the nearest `package.json`; in Java, a private `boolean` method of one `String`, with a fitting word such as `blank`, `empty` or `text` in its name, that does what `isBlank`, `isNotBlank`, `isEmpty` or `isNotEmpty` of the commons-lang 3 `StringUtils` or `hasText` or `hasLength` of the Spring one does; only bodies equal to one of a fixed list are found, every parameter needs the written type `string`, `String`, `number` or an array, a method must be private, and a chunk function must be called only in its own file, with sizes that are whole numbers of at least 1; tests and generated code are left alone',
     languages: [...TYPESCRIPT_ONLY, ...JAVA],
+  },
+  unreadSetting: {
+    limit:
+      'report-only: a setting that is declared and bound, and that nothing reads. Java: a field of a Spring `@ConfigurationProperties` type, over a build of every module; silent when a module could not be read, for a public type of a published module, when the object or a list of its items is handed on whole, when another type binds the same key and reads it, and when a placeholder, SpEL expression or condition names the key; a read in a test does not count. TypeScript and JavaScript: an environment variable (capitals, digits and `_`, four characters or more) that a zod object parsed from `process.env`, or a `createEnv` call, lists in the same file, over the whole repository; any mention in code, tests, scripts, patches and components is a read, and so is an expansion such as `$KEY` in a configuration file, while documentation, type declarations and configuration lines that only set the variable are not; silent when the parsed object or the schema is listed, spread, serialised or handed to code outside the repository, when code builds the name while it runs, when the name starts with the name of a dependency or of the platform, when it is marked deprecated, when the package publishes the schema and in a repository with a git submodule that is not checked out',
+    languages: [...SCRIPTS, ...JAVA],
   },
 };
 

@@ -10,7 +10,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   `/** @import { Invoice } from '../../invoices/index.js' */` in the other feature. Never copy a
   type: import it, or derive it from a function you call (`Parameters<typeof runGreeting>[1]`).
 - `adapters/` does I/O and parses untrusted input (files, HTTP bodies, JSON) once, with the project's
-  validation library (zod if it has none; add it then). Field rules and conversions live in the schema
+  validation library (zod if it has none; add it then). An environment variable a schema lists is read
+  somewhere, or deleted from it (`structure/unread-setting`, report-only). Field rules and conversions live in the schema
   (`z.string().trim().min(1)`, `z.email()`, `z.iso.date()`, `.transform(toCents)`), never
   `z.unknown()` fields plus hand checks. A JSON list is `z.array(recordSchema)`; the issues'
   `path` (`[index, field]`) names the bad record: `issues.map((issue) => issue.path.join('.'))`.

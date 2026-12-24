@@ -8,6 +8,11 @@ fn part(letter: char) -> bool {
 }
 
 impl Summary {
+    pub(super) fn code_string(&mut self, text: &str) {
+        self.string(text);
+        self.setting_names(text);
+    }
+
     pub(super) fn string(&mut self, text: &str) {
         for word in text.split(|letter| !part(letter)) {
             let word = word.trim_matches('.');
@@ -27,6 +32,7 @@ impl Summary {
                     && let Ok(text) = std::fs::read_to_string(&file)
                 {
                     self.string(&text);
+                    self.resource_settings(&file, &text);
                 }
             }
         }
@@ -65,7 +71,7 @@ pub(super) fn declaring(method: &str) -> &str {
     }
 }
 
-pub(super) fn class_names(text: &str) -> Vec<String> {
+pub(in crate::java::index) fn class_names(text: &str) -> Vec<String> {
     let bytes = text.as_bytes();
     let (mut found, mut open, mut last, mut at): (Vec<String>, Vec<Option<String>>, Option<String>, usize) =
         (Vec::new(), Vec::new(), None, 0);

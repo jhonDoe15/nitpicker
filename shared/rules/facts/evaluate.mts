@@ -1,3 +1,4 @@
+import { required } from '../../values/required.mts';
 import { isPlainObject } from '../../config.mts';
 import {
   fieldOf,
@@ -243,10 +244,7 @@ function preparedFacts(facts: unknown, givenOptions: unknown): PreparedFacts {
 function evaluated({ rules, facts, context, options }: PreparedFacts): Finding[] {
   const modules = reuseModules(facts);
   return rules.flatMap((rule) => {
-    const evaluator = EVALUATORS[rule];
-    if (evaluator === undefined) {
-      throw new Error(`No evaluator is defined for fact rule "${rule}"`);
-    }
+    const evaluator = required(EVALUATORS[rule], `evaluator of the fact rule ${rule}`);
     const input: EvaluatorInput = { facts, modules, context, options };
     return evaluator(input);
   });

@@ -5,6 +5,7 @@ mod hooks;
 mod libraries;
 mod lists;
 mod provided;
+mod settings;
 mod shapes;
 mod trees;
 mod typescript;
@@ -25,6 +26,7 @@ const RULES: &[&str] = &[
     defaults::RULE,
     hooks::RULE,
     provided::RULE,
+    settings::RULE,
 ];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
@@ -144,6 +146,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == hooks::RULE) {
         found.extend(hooks::findings(&stated));
+    }
+    if rules.iter().any(|rule| rule == settings::RULE) {
+        found.extend(settings::findings(Path::new(&project), &names));
     }
     if rules.iter().any(|rule| rule == provided::RULE) {
         found.extend(provided::findings(Path::new(&project), &stated));

@@ -1,0 +1,150 @@
+{
+  "8df7bbb952e2": {
+    "verdict": "true",
+    "reason": "Nothing reads it: the only other mention in the repository is a commented line of an example file. The maintainers later removed it under the title that nothing reads it."
+  },
+  "d8d5aa64022c": {
+    "verdict": "true",
+    "reason": "The deployment workflow and the Dockerfile only pass it on to the build, and no code reads it. The maintainers later removed it in the same commit."
+  },
+  "15e0e5683e0e": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no package depends on the Inngest library any more."
+  },
+  "e2e0510eef83": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no package depends on the Inngest library any more."
+  },
+  "7c8d024e2674": {
+    "verdict": "true",
+    "reason": "Example files, a guide and a deployment file set it, and no code reads it: the install link uses NEXT_PUBLIC_PAGERDUTY_APP_ID instead."
+  },
+  "15174d317516": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "4dcfdfac83eb": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "37c88f49156f": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "1c6c892aa8e6": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "01afcdd8c178": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "6bf22ec36197": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "85cc6d16cd6e": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "41cbab5543bf": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "1933f327be3b": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "4af257e991f6": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "1b5640ada2ec": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "251577a7f674": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "5c4ac73d6eca": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "0665b5bf364f": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "71b2fd732b71": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "5ec656405aca": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "2a77a4e824a7": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "69dc858e47bc": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "4bb9a13fe8da": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "2c7a37a1e9d4": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "36848b15cb47": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "64f96f0dc358": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "3aed552ebc87": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "03dafc5f1c55": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "84dbb75452c2": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "581e073b1528": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "160653b27548": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "3d8ede48c890": {
+    "verdict": "true",
+    "reason": "The schema is the only place in the repository that names it, and no code puts such a name together."
+  },
+  "223be98b31fe": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "54b0b7ec053a": {
+    "verdict": "true",
+    "reason": "No code names it or puts such a name together, so setting a separate reader host or port has no effect."
+  },
+  "f3401c4e071f": {
+    "verdict": "unrelated",
+    "reason": "It asks for another spelling of the key and says nothing about whether the variable is read."
+  },
+  "41b64b2965f4": {
+    "verdict": "unrelated",
+    "reason": "It asks for another spelling of the key and says nothing about whether the variable is read."
+  }
+}

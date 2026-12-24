@@ -4,7 +4,7 @@ import {
   troubleshootingError,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { asError, textOf } from '../../../../shared/values/readers.mts';
 import type { AnalyzerTask } from '../tasks.mts';
 import { parseJsonDescriptor } from '../../../../shared/values/json/pieces/json-lines.mts';
 import { MEMORY_ADVICE, isOutOfMemory } from '../../../../shared/processes/memory/node-heap.mts';
@@ -88,12 +88,9 @@ function parsedReport(rawReport: unknown, analyzerName: string): AnalyzerReport 
   try {
     return parseKeepingValid(rawReport, analyzerName);
   } catch (error) {
-    if (error instanceof Error) {
-      error.message = textOf(
-        withTroubleshooting(error.message, TROUBLESHOOTING_ANCHORS.analyzerCrashed),
-      );
-    }
-    throw error;
+    const problem = asError(error);
+    problem.message = withTroubleshooting(problem.message, TROUBLESHOOTING_ANCHORS.analyzerCrashed);
+    throw problem;
   }
 }
 

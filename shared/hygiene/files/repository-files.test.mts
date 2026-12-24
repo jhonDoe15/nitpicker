@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.mts';
-import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { fixtureGit, useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { trackedFiles } from '../tracked-files.mts';
 import { LARGE_FILE_BYTES } from '../../project-rules/hygiene-rules.mts';
 import { withoutExcepted } from '../rules.mts';
@@ -162,6 +162,16 @@ describe('committed private keys', () => {
       'ssl/server.p12 may hold a private key',
       'ssl/server.pem holds a private key',
     ]);
+  });
+
+  it('passes over a key that git still finds in its index and the folder no longer has', () => {
+    const key = `${PRIVATE_KEY_HEADER}\n${KEY_BODY}\n${PRIVATE_KEY_FOOTER}\n`;
+    const findings = check({ 'config/server.txt': key }, (root) => {
+      fixtureGit(root, ['update-index', '--assume-unchanged', 'config/server.txt']);
+      rmSync(path.join(root, 'config/server.txt'));
+    });
+
+    expect(findings).toEqual([]);
   });
 
   it('leaves throwaway keys and key stores in test and fixture folders', () => {

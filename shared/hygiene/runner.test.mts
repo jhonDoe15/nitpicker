@@ -331,6 +331,7 @@ describe('the hygiene configuration hash', () => {
       'values/json/pieces/piece-frames.mts',
       'values/parse-module.mts',
       'values/readers.mts',
+      'values/required.mts',
     ]);
   });
 });

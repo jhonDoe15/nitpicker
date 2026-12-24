@@ -291,6 +291,13 @@ static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
+The report's `findings` are the rows of rules that ask the whole build, each with the full rule id, the source file and
+line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
+(`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
+`escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
+that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+`report.rs` and its message in `languages/java/builds/build-index/rows/`.
+
 One request per module, `<id>.index-module.json`:
 
 ```json

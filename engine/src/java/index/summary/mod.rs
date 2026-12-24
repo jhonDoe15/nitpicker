@@ -67,6 +67,7 @@ pub struct Type {
     pub access: u32,
     pub role: Role,
     pub source: Option<PathBuf>,
+    pub folder: Arc<Path>,
     pub supertypes: Vec<Symbol>,
     pub annotations: Vec<Symbol>,
     pub members: Vec<Member>,
@@ -96,11 +97,15 @@ pub struct Summary {
     pub references: Vec<Reference>,
     pub named: HashSet<Symbol>,
     pub mentioned: HashMap<(Symbol, Symbol), u8>,
+    pub settings: Settings,
     pub problems: Vec<String>,
 }
 
 mod class;
+mod settings;
 mod text;
+pub use settings::{Settings, squashed};
+pub(in crate::java::index) use text::class_names;
 
 fn files(folder: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
     let mut found = Vec::new();

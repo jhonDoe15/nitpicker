@@ -93,6 +93,7 @@ describe('stated value findings', () => {
       ['typescript', 'javascript'],
       ['java'],
       ['typescript', 'java'],
+      ['typescript', 'javascript', 'java'],
     ]);
   });
 

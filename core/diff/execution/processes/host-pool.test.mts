@@ -35,6 +35,16 @@ const echoRunner = script(
 `,
 );
 
+const unlinkRunner = script(
+  'unlink-runner.mjs',
+  `import { unlinkSync } from 'node:fs';
+export async function hostedRun([file]) {
+  unlinkSync(file);
+  return 0;
+}
+`,
+);
+
 const exitRunner = script(
   'exit-runner.mjs',
   'export async function hostedRun() { process.exit(7); }',
@@ -191,6 +201,23 @@ describe('analyzer host pool', () => {
     expect(secondProbe?.split(' ')[0]).toBe(firstProbe?.split(' ')[0]);
     expect(first.stderr).toBe('warn one\n');
     expect(second.stderr).toBe('warn two\n');
+  });
+
+  it('reports no error output when the task removed the file it goes to', async () => {
+    const stdoutFile = emptyStdoutFile();
+    const args = [unlinkRunner, `${stdoutFile}.stderr`];
+    const env = { PATH: process.env['PATH'] };
+    const run = startHostedTask(
+      { command: process.execPath, args, cwd: directory, env },
+      stdoutFile,
+    );
+
+    await expect(outcomeOf(run, stdoutFile)).resolves.toEqual({
+      status: 0,
+      signal: undefined,
+      stdout: '',
+      stderr: '',
+    });
   });
 
   it('starts a fresh host after a task fails', async () => {

@@ -15,6 +15,11 @@ function proofOf(left: string, right: string): Proof | undefined {
   return proveSameLogic(sidesOf(source));
 }
 
+function guardOn(test: string): string {
+  return `if (${test}) { return send(a, b, a.id, b.id, a.kind, 'x'); }
+    return send(a, b, a.id, b.id, a.kind, 'y');`;
+}
+
 const PROVED = { proved: true };
 
 describe('proveSameLogic', () => {
@@ -123,6 +128,18 @@ describe('proveSameLogic', () => {
     const bare: ProofSide = { unit: left.unit, tree: unspelled(left.tree) };
 
     expect(proveSameLogic([bare, right])).toEqual(proveSameLogic([left, right]));
+  });
+
+  it('keeps a name of the source that looks like a parameter number', () => {
+    const [left, right] = sidesOf(`
+      function left(a, b) { ${guardOn('$p7 * a > 1')} }
+      function right(a, b) { ${guardOn('$p7 * a > 2')} }`);
+
+    expect(proveSameLogic([left, right])).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: '(free:$p7 * a) = (/ 3.0 2.0)',
+    });
   });
 });
 

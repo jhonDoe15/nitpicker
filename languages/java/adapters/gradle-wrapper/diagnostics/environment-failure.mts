@@ -1,5 +1,5 @@
 import { explainedError } from '../../../../../shared/messages/troubleshooting.mts';
-import { fieldOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
+import { asError, fieldOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaBudget } from '../../typed/java-run-options.mts';
 
 type SpawnContext = {
@@ -65,7 +65,7 @@ export function gradleSpawnFailure(
       { cause: error },
     );
   }
-  return error instanceof Error ? error : new Error(String(error));
+  return asError(error);
 }
 
 export function gradleEnvironmentError(output: string): Error | undefined {
