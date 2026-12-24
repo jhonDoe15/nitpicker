@@ -1993,7 +1993,11 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     name (`'md5'`, `'SHA-1'`, `'RSA-SHA1'`), not a prefix such as `'md5-calculator'`. HMAC-SHA1
     (`createHmac('sha1')`, `HmacSHA1`, subtle `{ name: 'HMAC', hash: 'SHA-1' }`, TOTP options with
     `digits` or `period`) is allowed, since HMAC does not rest on collision resistance and TOTP and
-    OAuth 1.0a fix it; HMAC-MD5 is reported with its own message. Allowed: `createHash('sha256')` or
+    OAuth 1.0a fix it; HMAC-MD5 is reported with its own message. A `createHash`,
+    `crypto.hash` or `digest` call in a function named for a cache key, shard, partition, bucket, dedup or stable
+    id is allowed when nothing in the function or the names around it speaks of a secret, since the id must stay
+    the same across releases. Signing and key derivation are still reported. Unlike the Java preset, a digest fed
+    into a name-based UUID is not allowed by itself. Allowed: `createHash('sha256')` or
     stronger, `createHmac('sha256', key)`, and `scrypt`, argon2 or bcrypt for passwords.
   - `nitpicker/no-disabled-tls-verification`: `rejectUnauthorized: false`, `strictSSL: false`,
     `sslValidate: false`, a `rejectUnauthorized` set from the environment or a condition
