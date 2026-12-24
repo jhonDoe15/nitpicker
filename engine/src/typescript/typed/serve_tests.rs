@@ -139,57 +139,30 @@ fn the_server_forgets_the_symbols_of_the_project_before() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
-fn open_in(server: &Server, project: &str) -> Server {
-    let mut call = server.another().expect("a shared compiler");
-    call.open(project).expect("project opens");
-    call
-}
-
-fn latest_project(server: &Server) -> Option<Option<String>> {
-    let shared = server.channel.shared()?;
-    let (snapshot, project, _) = shared.snapshots.join()?;
-    drop(shared.snapshots.leave(snapshot));
-    Some(project)
+fn kept_compiler(compiler: &Path, folder: &Path) -> Kept {
+    let mut kept = None;
+    let session = session_for(compiler, &project_with(folder, "export const first = 1;\n"), &mut kept).expect("types");
+    Kept::of(compiler, session)
 }
 
 #[test]
-fn an_idle_compiler_lets_go_of_its_last_project_and_loads_the_next_from_nothing() {
+fn one_usable_compiler_stays_idle_and_lets_go_of_its_project() {
     let Some(compiler) = installed_compiler() else {
         eprintln!("skipped: no TypeScript 7 compiler installed");
         return;
     };
-    let folder = std::env::temp_dir().join(format!("nitpicker-serve-idle-{}", std::process::id()));
-    let project = project_with(&folder.join("one"), "export const first = 1;\n");
-    let server = Server::start_shared(&compiler, &folder).expect("server");
-    let call = open_in(&server, &project);
-    assert!(server.joined_if_idle().is_none(), "a call still uses the project");
-    drop(call);
-    assert_eq!(latest_project(&server), Some(Some(project.clone())));
-    server.joined_if_idle().expect("no call uses the project").close_idle().expect("closes");
-    assert_eq!(latest_project(&server), Some(None));
-    assert!(server.joined_if_idle().is_none(), "nothing is left to close");
-    let again = open_in(&server, &project);
-    assert_eq!(latest_project(&server), Some(Some(project)));
-    drop(again);
-    let _ = std::fs::remove_dir_all(folder);
-}
-
-#[test]
-fn a_call_that_joins_as_the_project_is_released_keeps_it() {
-    let Some(compiler) = installed_compiler() else {
-        eprintln!("skipped: no TypeScript 7 compiler installed");
-        return;
-    };
-    let folder = std::env::temp_dir().join(format!("nitpicker-serve-idle-race-{}", std::process::id()));
-    let project = project_with(&folder.join("one"), "export const first = 1;\n");
-    let server = Server::start_shared(&compiler, &folder).expect("server");
-    drop(open_in(&server, &project));
-    let mut closing = server.joined_if_idle().expect("idle");
-    let mut arriving = server.another().expect("joins");
-    closing.close_idle().expect("closes");
-    assert_eq!(latest_project(&server), Some(Some(project.clone())), "the arriving call's snapshot stays the latest");
-    assert!(arriving.open(&project).is_ok());
-    drop((closing, arriving));
-    assert_eq!(latest_project(&server), Some(Some(project)));
+    let folder = std::env::temp_dir().join(format!("nitpicker-serve-pool-{}", std::process::id()));
+    let idle = std::sync::Mutex::new(None);
+    let mut unfit = kept_compiler(&compiler, &folder.join("unfit"));
+    unfit.server.channel.mark_broken();
+    assert!(threads::keep(&idle, Some(unfit)).is_some(), "an unfit compiler is stopped");
+    assert!(threads::keep(&idle, Some(kept_compiler(&compiler, &folder.join("one")))).is_none());
+    assert!(threads::keep(&idle, Some(kept_compiler(&compiler, &folder.join("two")))).is_some(), "one stays idle");
+    threads::release_idle(&idle);
+    threads::release_idle(&idle);
+    let mut kept = idle.lock().expect("idle").take();
+    assert!(kept.as_mut().is_some_and(|kept| kept.server.channel.is_usable()));
+    let again = project_with(&folder.join("one"), "export const first = 1;\n");
+    assert!(session_for(&compiler, &again, &mut kept).is_ok());
     let _ = std::fs::remove_dir_all(folder);
 }

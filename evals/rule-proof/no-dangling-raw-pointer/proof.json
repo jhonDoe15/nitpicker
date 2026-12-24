@@ -1,0 +1,24 @@
+{
+  "issue": 3992,
+  "language": "rust",
+  "rules": ["no-dangling-raw-pointer"],
+  "expect": "Reports a raw pointer used after its buffer was grown, replaced or dropped, where today's rules report nothing. No wrong reports on unsafe-heavy samples.",
+  "cases": [
+    {
+      "name": "pageant-name-buffer",
+      "kind": "seeded",
+      "repo": "https://github.com/Eugeny/russh",
+      "commit": "44cdd087752f990b02e32ed6558c39050d3bc715",
+      "files": ["pageant/src/namedpipes.rs"],
+      "patch": "seed.patch",
+      "at": [{ "file": "pageant/src/namedpipes.rs", "lines": [87, 87] }]
+    },
+    {
+      "name": "sqlx-sqlite-ffi",
+      "kind": "sample",
+      "repo": "https://github.com/launchbadge/sqlx",
+      "commit": "b509740f5f65c31547f9565ffbb69809926abdda",
+      "files": ["sqlx-sqlite/src"]
+    }
+  ]
+}

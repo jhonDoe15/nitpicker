@@ -74,6 +74,7 @@ describe('rustRuleFindings', () => {
       '--rules',
       RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
       '--depth',
+      '--imports',
       '--out',
       path.join(folder, 'findings.json'),
     ]);

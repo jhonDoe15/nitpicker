@@ -9,6 +9,7 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
 import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
+import { rustBoundaryFindings } from './boundary-rules.mts';
 import { rustDepthFindings } from './depth-rules.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../rust-types.mts';
 
@@ -186,11 +187,12 @@ export function rustRuleFindings(
     return tested;
   }
   const production = RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule));
-  const options = ['--rules', production.join(','), '--depth'];
+  const options = ['--rules', production.join(','), '--depth', '--imports'];
   const report = ruleReport(context, checked, { binary, run, options });
   return [
     ...rows(engineFindings(report), byPath, { inTests: false }),
     ...rustDepthFindings(report, checked, policy),
+    ...rustBoundaryFindings(report, checked, policy),
     ...tested,
   ];
 }

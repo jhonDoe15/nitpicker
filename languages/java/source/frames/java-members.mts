@@ -1,3 +1,5 @@
+import { withoutAnnotations } from './annotations.mts';
+
 export type Member = {
   kind: string;
   name: string | undefined;
@@ -34,7 +36,7 @@ type Span = { start?: number; end?: number | undefined };
 
 const STRUCTURE = /[{}();,[\]]/gu;
 const TYPE_HEADER = /(?:^|[^\w$.])(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
-const ANNOTATIONS = /@(?!interface\b)[\w$.]+(?:\s*\([^()]*\))?/gu;
+const UNCLOSED_ANNOTATION = /@(?!interface\b)[\w$.]+/gu;
 const ASSIGNMENT = /(?<![=!<>+\-*/%&|^])=(?!=)/u;
 const NAME_BEFORE = /([A-Za-z_$][\w$]*)\s*(?:\[\s*\]\s*)*$/u;
 const FIRST_NAME = /^\s*([A-Za-z_$][\w$]*)/u;
@@ -58,7 +60,8 @@ function typeFrame(name: string, { kind, parent, owner }: TypeInit): OutlineType
 }
 
 function headerOf(state: OutlineState, type: OutlineType, index: number): string {
-  return state.text.slice(type.memberStart, index).replaceAll(ANNOTATIONS, ' ').trim();
+  const header = withoutAnnotations(state.text.slice(type.memberStart, index));
+  return header.replaceAll(UNCLOSED_ANNOTATION, ' ').trim();
 }
 
 function topLevelAssignment(header: string): number | undefined {

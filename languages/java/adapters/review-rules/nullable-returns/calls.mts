@@ -1,6 +1,6 @@
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from './declarations.mts';
-import { eligible, newBefore } from './returns.mts';
+import { eligible } from './returns.mts';
 import type { Declared, ClassInfo, MethodInfo, Nullable } from './declarations.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 
@@ -74,17 +74,9 @@ function targetIn(cls: ProjectClass, name: string, count: number): Target | 'abs
   return { owner: cls.name, file: cls.file, key, method: first, nullable: found[0] };
 }
 
-function enclosingClasses(scope: Scope, index: number): ProjectClass[] | undefined {
+function enclosingClasses(scope: Scope, index: number): ProjectClass[] {
   const { source } = scope.model;
   const chain = enclosingOpeners(source.opener, index);
-  const anonymous = chain.some(
-    (open) =>
-      source.tokens[open - 1]?.text === ')' &&
-      newBefore(source.tokens, source.partner[open - 1] ?? 0),
-  );
-  if (anonymous) {
-    return undefined;
-  }
   const byOpen = new Map(scope.model.classes.map((cls) => [cls.open, cls]));
   return chain.flatMap((open) => byOpen.get(open) ?? []);
 }
@@ -153,7 +145,7 @@ function callableAt(scope: Scope, index: number): Callable | undefined {
     close >= 0 &&
     before !== 'new' &&
     before !== '::';
-  if (!callable || classes === undefined) {
+  if (!callable) {
     return undefined;
   }
   const count = splitTopLevel(scope.model.source, { from: index + 2, to: close }).length;

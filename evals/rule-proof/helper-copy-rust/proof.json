@@ -1,0 +1,37 @@
+{
+  "issue": 5030,
+  "language": "rust",
+  "rules": ["helper-copy"],
+  "expect": "Reports a small function written again under another name in a crate that can call the original. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "helpers",
+    "--language",
+    "rust",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--findings",
+    "--rules",
+    "helper-copy",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "ruff-dunder",
+      "kind": "sample",
+      "repo": "https://github.com/astral-sh/ruff",
+      "commit": "c43b2afd786a3169a2dae50238f41932bfa81474",
+      "files": [
+        "crates/ruff_python_ast/Cargo.toml",
+        "crates/ruff_python_ast/src/lib.rs",
+        "crates/ruff_python_ast/src/helpers.rs",
+        "crates/ruff_python_semantic/Cargo.toml",
+        "crates/ruff_python_semantic/src/lib.rs",
+        "crates/ruff_python_semantic/src/analyze"
+      ]
+    }
+  ]
+}
