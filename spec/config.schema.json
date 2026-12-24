@@ -1709,6 +1709,8 @@
                     "unread-setting",
                     "list-item-fetch",
                     "undefined-client-env",
+                    "stale-prop-copy",
+                    "lossy-json-type",
                     "skipped-request-validation"
                   ]
                 }
@@ -1990,6 +1992,8 @@
                     "unread-setting",
                     "list-item-fetch",
                     "undefined-client-env",
+                    "stale-prop-copy",
+                    "lossy-json-type",
                     "skipped-request-validation"
                   ]
                 }
@@ -2259,6 +2263,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "skipped-request-validation",
                             "structure/skipped-request-validation",
                             "folder-depth-limit",
@@ -2596,6 +2604,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "skipped-request-validation",
                             "structure/skipped-request-validation",
                             "folder-depth-limit",
@@ -2728,6 +2740,7 @@
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
                             "effects/StaticIoAccess",
+                            "effects/EntityReloadedAfterBulkUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -3316,6 +3329,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "skipped-request-validation",
                             "structure/skipped-request-validation",
                             "folder-depth-limit",
@@ -3595,6 +3612,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "skipped-request-validation",
                             "structure/skipped-request-validation",
                             "unused-dependency",
@@ -3996,6 +4017,10 @@
         "structure/list-item-fetch",
         "undefined-client-env",
         "structure/undefined-client-env",
+        "stale-prop-copy",
+        "structure/stale-prop-copy",
+        "lossy-json-type",
+        "structure/lossy-json-type",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]

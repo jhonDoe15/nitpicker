@@ -1,0 +1,154 @@
+{
+  "3232f948c5f3": {
+    "verdict": "true",
+    "reason": "history.json is written with JSON.stringify, so startedAt, finishedAt and the click timestamps come back as strings under a type that says Date. The fix turns them back into dates."
+  },
+  "fe96c08b4680": {
+    "verdict": "true",
+    "reason": "history.json is written with JSON.stringify, so startedAt, finishedAt and the click timestamps come back as strings under a type that says Date. The fix turns them back into dates."
+  },
+  "bf189f76b30f": {
+    "verdict": "true",
+    "reason": "The stored nights come back with text dates under a type that says Date. The fix converts them after the read."
+  },
+  "b67bdbf677d6": {
+    "verdict": "true",
+    "reason": "The copy through JSON turns the service period dates into text while its type still says Date. The fix restores them."
+  },
+  "9f47d7d99a25": {
+    "verdict": "true",
+    "reason": "The answer of the file host is cast to a type whose create_date is a Date; it is text."
+  },
+  "86e75e2db079": {
+    "verdict": "true",
+    "reason": "The row or request body crosses HTTP as JSON, so the dates that the type promises are text."
+  },
+  "8d0b09bbc5de": {
+    "verdict": "true",
+    "reason": "The row or request body crosses HTTP as JSON, so the dates that the type promises are text."
+  },
+  "c56c05fc42ea": {
+    "verdict": "true",
+    "reason": "The settings pass through an environment variable as JSON, so the sets inside the path matchers arrive as plain objects and has() on them throws."
+  },
+  "82a0b041293a": {
+    "verdict": "true",
+    "reason": "The upload answer is JSON, so uploadedAt is text under a type that says Date."
+  },
+  "25ef742c6a5c": {
+    "verdict": "true",
+    "reason": "The list of keys comes from the project's own route as JSON, so createdAt and updatedAt are text under a type that says Date."
+  },
+  "ac974227c7f9": {
+    "verdict": "true",
+    "reason": "The entry is restored from session storage, where the Map of elements was written as an empty object, so get() on it throws."
+  },
+  "79cf124dd7d8": {
+    "verdict": "true",
+    "reason": "The request body is JSON, so the date in it is text under a type that says Date."
+  },
+  "ee05149a2a3a": {
+    "verdict": "true",
+    "reason": "The request body is JSON, so the date in it is text under a type that says Date."
+  },
+  "dd40602642e9": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "56521fe72b11": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "ef59986fda20": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "3be3fb756698": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "ee47f137ebc1": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "136f0a504736": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "9361769e997b": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "16bc894a9896": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "546c1bc03026": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "35c4be963acc": {
+    "verdict": "true",
+    "reason": "The answer of the auth API is JSON, so its dates are text under a type that says Date."
+  },
+  "b887bf6f1011": {
+    "verdict": "true",
+    "reason": "The page props are made plain with a JSON round trip, which turns the dates into text while the type still says Date."
+  },
+  "2eaaad87157f": {
+    "verdict": "true",
+    "reason": "The page props are made plain with a JSON round trip, which turns the dates into text while the type still says Date."
+  },
+  "7f8fd067a30d": {
+    "verdict": "true",
+    "reason": "The page props are made plain with a JSON round trip, which turns the dates into text while the type still says Date."
+  },
+  "f342762d1768": {
+    "verdict": "true",
+    "reason": "The page props are made plain with a JSON round trip, which turns the dates into text while the type still says Date."
+  },
+  "f06969c2d8b0": {
+    "verdict": "true",
+    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
+  },
+  "a5c3c9bb4c66": {
+    "verdict": "true",
+    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
+  },
+  "327d8815d9cf": {
+    "verdict": "true",
+    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
+  },
+  "fc58f87f9456": {
+    "verdict": "true",
+    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
+  },
+  "06135665727d": {
+    "verdict": "unrelated",
+    "reason": "It bans every type assertion, right or wrong, and says nothing about the dates in the type."
+  },
+  "4ed177c72983": {
+    "verdict": "unrelated",
+    "reason": "It asks for a schema at every JSON.parse and says nothing about the dates in the type."
+  },
+  "25eca80891f4": {
+    "verdict": "unrelated",
+    "reason": "It bans every type assertion, right or wrong, and says nothing about the dates in the type."
+  },
+  "9949b2882e58": {
+    "verdict": "unrelated",
+    "reason": "It asks for a schema at every JSON.parse and says nothing about the dates in the type."
+  },
+  "d88dd4db3fa2": {
+    "verdict": "unrelated",
+    "reason": "It bans every type assertion, right or wrong, and says nothing about the dates in the type."
+  },
+  "47c04e70df6e": {
+    "verdict": "unrelated",
+    "reason": "It is about JSON having no known type in this setup."
+  },
+  "766808c4e088": {
+    "verdict": "same",
+    "reason": "It asks for structuredClone in place of the round trip, which keeps the dates."
+  }
+}

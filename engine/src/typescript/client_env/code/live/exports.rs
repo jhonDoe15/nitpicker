@@ -1,5 +1,5 @@
 //! What an exported name of a module leads to.
-use super::super::module::export_name;
+use crate::typescript::row_fetches::find::export_name;
 use super::{Live, Want};
 use oxc_ast::ast::{Declaration, ExportDefaultDeclarationKind, Statement};
 

@@ -1,0 +1,324 @@
+=== m-modal
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <Modal show onHide={onClose}>{input}</Modal>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-dialog-native
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <dialog open>{input}</dialog>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-class
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div className="modal-backdrop"><div className="modal">{input}</div></div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-cssmodule
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div className={styles.overlay} onClick={onClose}><div className={styles.modal}>{input}</div></div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-tailwind
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div className="fixed top-0 left-0 w-full h-full z-50 bg-black/50">{input}</div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-inset
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div className="fixed inset-0 z-50">{input}</div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-aria
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div role="dialog" aria-modal="true">{input}</div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-aria2
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div aria-modal={true} role={'dialog'}>{input}</div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-nested
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <div className="wrap"><Modal show>{input}</Modal></div>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-toast
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <><Modal show>{input}</Modal><Toaster /></>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-toast2
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <><Modal show>{input}</Modal><ToastContainer /></>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-nested-confirm
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <><Modal show>{input}</Modal>{name === '' && <p />}<ConfirmDialog /></>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-shell
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <Shell onClose={onClose}>{input}</Shell>;
+}
+function Shell({ children }: any) { return <Dialog open>{children}</Dialog>; }
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-styled
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <Backdrop><Box>{input}</Box></Backdrop>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-styled2
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <Wrapper><Box>{input}</Box></Wrapper>;
+}
+const Wrapper = styled.div`position: fixed; top: 0; left: 0; right: 0; bottom: 0;`;
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-provider
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <FormProvider><Modal show>{input}</Modal></FormProvider>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-shadcn
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <AlertDialog open><AlertDialogContent>{input}</AlertDialogContent></AlertDialog>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== m-return-if
+export function EditUser({ user, onClose }: any) {
+  const [name, setName] = useState(user.name);
+  const input = <input value={name} onChange={(e) => setName(e.target.value)} />;
+  return <Modal show><button />{input}</Modal>;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setEditing(u)} />)}{editing && <EditUser user={editing} onClose={() => setEditing(null)} />}</div>;
+}
+=== settings-sections
+export function NameForm({ user, onSaved }: any) {
+  const [name, setName] = useState(user.name);
+  const save = async () => onSaved(await api.patch(user.id, { name }));
+  return <form onSubmit={save}><input value={name} onChange={(e) => setName(e.target.value)} /></form>;
+}
+export function EmailForm({ user, onSaved }: any) {
+  const [email, setEmail] = useState(user.email);
+  const save = async () => onSaved(await api.patch(user.id, { email }));
+  return <form onSubmit={save}><input value={email} onChange={(e) => setEmail(e.target.value)} /></form>;
+}
+export function Settings({ initialUser }: any) {
+  const [user, setUser] = useState(initialUser);
+  return <div><NameForm user={user} onSaved={setUser} /><EmailForm user={user} onSaved={setUser} /></div>;
+}
+=== refetch-list
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ id }: any) {
+  const [rows, setRows] = useState<any[]>([]);
+  const reload = async () => setRows(await fetchRows());
+  const row = rows.find((r: any) => r.id === id);
+  return <div><button onClick={reload} />{<Form user={row} />}</div>;
+}
+=== nested-fn-return
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [u, setU] = useState(users[0]);
+  const [mode, setMode] = useState('list');
+  if (mode === 'list') { return <List onPick={(x: any) => { setU(x); setMode('edit'); }} />; }
+  return <Form user={u} />;
+}
+=== let-content
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [u, setU] = useState(users[0]);
+  const [mode, setMode] = useState('list');
+  let content;
+  if (mode === 'list') content = <List onPick={(x: any) => { setU(x); setMode('edit'); }} />;
+  else content = <Form user={u} />;
+  return <main>{content}</main>;
+}
+=== let-switch
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [u, setU] = useState(users[0]);
+  const [mode, setMode] = useState('list');
+  let content;
+  switch (mode) { case 'list': content = <List onPick={(x: any) => { setU(x); setMode('edit'); }} />; break; case 'edit': content = <Form user={u} />; break; }
+  return <main>{content}</main>;
+}
+=== switch-return-block
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [step, setStep] = useState('pick');
+  const [u, setU] = useState<any>(null);
+  switch (step) {
+    case 'pick': { return <Picker onPick={(x: any) => { setU(x); setStep('edit'); }} />; }
+    case 'edit': { return <Form user={u} onSave={() => setStep('done')} />; }
+    default: return <Done />;
+  }
+}
+=== tabs-items
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [u, setU] = useState(users[0]);
+  const [k, setK] = useState('list');
+  const items = [{ key: 'list', content: <List onPick={(x: any) => { setU(x); setK('edit'); }} /> }, { key: 'edit', content: <Form user={u} /> }];
+  return <main>{items.find((i) => i.key === k)?.content}</main>;
+}
+=== tabs-antd
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users }: any) {
+  const [u, setU] = useState(users[0]);
+  const items = [{ key: 'list', children: <List onPick={(x: any) => setU(x)} /> }, { key: 'edit', children: <Form user={u} /> }];
+  return <Tabs destroyInactiveTabPane items={items} />;
+}
+=== conditional-choice
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ user }: any) {
+  const [busy, setBusy] = useState(false);
+  return <div><button onClick={() => setBusy(next())} /><Form user={busy ? user : user} /></div>;
+}
+=== lazy-block
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(() => { return user.name; });
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== template
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(`${user.name}`);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== trim
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name.trim());
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== literal-set
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function L() {
+  const [u, setU] = useState('a');
+  return <div><button onClick={() => setU('b')} /><button onClick={() => setU('c')} /><Form user={u} /></div>;
+}

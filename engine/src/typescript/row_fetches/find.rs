@@ -72,7 +72,7 @@ impl<'b, 'a> Module<'b, 'a> {
     }
 }
 
-fn export_name<'b>(name: &'b ModuleExportName) -> Option<&'b str> {
+pub fn export_name<'b>(name: &'b ModuleExportName) -> Option<&'b str> {
     match name {
         ModuleExportName::StringLiteral(literal) => literal.value.as_str(),
         ModuleExportName::IdentifierName(identifier) => Some(identifier.name.as_str()),
@@ -176,6 +176,8 @@ struct Search<'v, 'w> {
     visit: &'w mut Visit<'v>,
     seen: Seen,
     batched: bool,
+    /// Look into modules that fill the query cache or batch lookups too.
+    reads_batching: bool,
 }
 
 impl Search<'_, '_> {
@@ -219,7 +221,7 @@ impl Search<'_, '_> {
 
     fn exported(&mut self, module: Module, name: &str, depth: usize) {
         self.batched = self.batched || module.batches();
-        if depth > MAX_DEPTH || module.batches() {
+        if depth > MAX_DEPTH || !self.reads_batching && module.batches() {
             return;
         }
         if name == "default"
@@ -263,14 +265,19 @@ impl Search<'_, '_> {
 /// Visits the function `name` stands for in `module`, when a project file declares one. Says whether the way there
 /// passed a file that fills the query cache or batches lookups.
 pub fn resolve(module: Module, name: &str, visit: &mut Visit) -> bool {
-    let mut search = Search { visit, seen: Vec::new(), batched: false };
+    let mut search = Search { visit, seen: Vec::new(), batched: false, reads_batching: false };
     search.local(module, name, 0);
     search.batched
+}
+
+/// Visits the function `name` stands for in `module`, whatever its file does with the query cache.
+pub fn function_named(module: Module, name: &str, visit: &mut Visit) {
+    Search { visit, seen: Vec::new(), batched: false, reads_batching: true }.local(module, name, 0);
 }
 
 /// Visits the function a module exports by default, named or not.
 pub fn default_function(module: Module, visit: &mut Visit) {
     if let Some(found) = default_value(module) {
-        Search { visit, seen: Vec::new(), batched: false }.found(module, found, 0);
+        Search { visit, seen: Vec::new(), batched: false, reads_batching: false }.found(module, found, 0);
     }
 }
