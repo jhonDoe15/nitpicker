@@ -10,6 +10,7 @@ import {
   warnOnFailure,
   type IndexModule,
   type PlannedModule,
+  type Runner,
 } from './index-run.mts';
 
 export type MavenBuild = {
@@ -97,7 +98,11 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   };
 }
 
-function sendMavenBuild(build: MavenBuild, environment: EngineEnvironment): void {
+function sendMavenBuild(
+  build: MavenBuild,
+  environment: EngineEnvironment,
+  engine: Runner | undefined,
+): void {
   const planned = plannedOf(build);
   const everyId = build.built.map((module) => idOf(build.mavenRoot, module));
   const inactive = inactiveModules(build.mavenRoot, build.reactor).map((id) => ({
@@ -111,11 +116,16 @@ function sendMavenBuild(build: MavenBuild, environment: EngineEnvironment): void
       report: path.join(build.mavenRoot, MAVEN_REPORT_DIRECTORY, INDEX_REPORT),
     },
     environment,
+    engine,
   );
 }
 
-export function indexMavenBuild(build: MavenBuild, environment: EngineEnvironment): void {
+export function indexMavenBuild(
+  build: MavenBuild,
+  environment: EngineEnvironment,
+  engine?: Runner,
+): void {
   warnOnFailure(() => {
-    sendMavenBuild(build, environment);
+    sendMavenBuild(build, environment, engine);
   });
 }

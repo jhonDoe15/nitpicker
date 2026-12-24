@@ -5,27 +5,21 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { indexGradleBuild } from './gradle-index.mts';
 import { indexMavenBuild } from './maven-index.mts';
-import { indexBuild } from './index-run.mts';
+import { indexBuild, type Runner } from './index-run.mts';
 
-const sent = vi.hoisted(() => ({
-  runs: [] as { requests: string[]; plan: string }[],
-  status: 0,
-}));
+const sent = { runs: [] as { requests: string[]; plan: string }[], status: 0 };
 
-vi.mock(import('../../../../shared/engine/engine-run.mts'), async (original) => ({
-  ...(await original()),
-  runEngineSync: (argumentList: readonly string[]) => {
-    const inbox = argumentList.at(-1) ?? '';
-    const names = readdirSync(inbox).sort();
-    sent.runs.push({
-      requests: names
-        .filter((name) => name.endsWith('.index-module.json'))
-        .map((name) => readFileSync(path.join(inbox, name), 'utf8')),
-      plan: readFileSync(path.join(inbox, 'finish'), 'utf8'),
-    });
-    return { status: sent.status, stdout: '', stderr: 'broken' };
-  },
-}));
+const engine: Runner = (argumentList) => {
+  const inbox = argumentList.at(-1) ?? '';
+  const names = readdirSync(inbox).sort();
+  sent.runs.push({
+    requests: names
+      .filter((name) => name.endsWith('.index-module.json'))
+      .map((name) => readFileSync(path.join(inbox, name), 'utf8')),
+    plan: readFileSync(path.join(inbox, 'finish'), 'utf8'),
+  });
+  return { status: sent.status, stdout: '', stderr: 'broken' };
+};
 
 const projectWith = useTempProjects('nitpicker-build-index-');
 
@@ -65,7 +59,7 @@ describe('indexBuild', () => {
       { id: ':app', needs: [':lib'] },
     ];
 
-    indexBuild({ planned, modules: [module(root)], report }, environmentIn(root));
+    indexBuild({ planned, modules: [module(root)], report }, environmentIn(root), engine);
 
     expect(sentRequests()).toEqual([
       {
@@ -97,6 +91,7 @@ describe('indexBuild', () => {
     indexBuild(
       { planned: [], modules: [module(root)], report },
       { ...environmentIn(root), ...extra },
+      engine,
     );
 
     expect(sent.runs).toEqual([]);
@@ -111,6 +106,7 @@ describe('indexBuild', () => {
     indexBuild(
       { planned: [], modules: [module(root)], report: path.join(root, 'r.json') },
       environmentIn(root),
+      engine,
     );
 
     expect(warning).toHaveBeenCalledWith('the build index was not written: broken');
@@ -123,7 +119,7 @@ describe('indexGradleBuild', () => {
     const root = projectWith({ engine: '', 'index-plan.json': 'no json' });
     const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
-    indexGradleBuild(root, environmentIn(root));
+    indexGradleBuild(root, environmentIn(root), engine);
 
     expect(warning).toHaveBeenCalledOnce();
     warning.mockRestore();
@@ -145,7 +141,7 @@ describe('indexGradleBuild', () => {
     ];
     writeFileSync(path.join(root, 'index-plan.json'), JSON.stringify({ modules: plan }));
 
-    indexGradleBuild(root, environmentIn(root));
+    indexGradleBuild(root, environmentIn(root), engine);
 
     expect(sentRequests()).toEqual([{ id: ':lib', needs: [], ...written }]);
     expect(sentPlans()).toEqual([
@@ -159,7 +155,7 @@ describe('indexGradleBuild', () => {
   it('does nothing for a build that wrote no plan', () => {
     const root = projectWith({ engine: '' });
 
-    indexGradleBuild(root, environmentIn(root));
+    indexGradleBuild(root, environmentIn(root), engine);
 
     expect(sent.runs).toEqual([]);
   });
@@ -202,6 +198,7 @@ describe('indexMavenBuild', () => {
     indexMavenBuild(
       { mavenRoot: root, reactor: [lib, app], built: [lib, app], checked: [app] },
       environmentIn(root),
+      engine,
     );
 
     const annotations = path.join(root, 'app/target/generated-sources/annotations');

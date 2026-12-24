@@ -66,7 +66,13 @@ export function warnOnFailure(index: () => void): void {
   }
 }
 
-export function indexBuild(build: BuildIndex, environment: EngineEnvironment): void {
+export type Runner = typeof runEngineSync;
+
+export function indexBuild(
+  build: BuildIndex,
+  environment: EngineEnvironment,
+  engine: Runner = runEngineSync,
+): void {
   rmSync(build.report, { force: true });
   const binary = findEngine(environment);
   if (binary === undefined || sessionsTurnedOff(environment) || build.modules.length === 0) {
@@ -76,7 +82,7 @@ export function indexBuild(build: BuildIndex, environment: EngineEnvironment): v
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
-    const run = runEngineSync(['session', '--inbox', folder], {
+    const run = engine(['session', '--inbox', folder], {
       binary,
       environment,
       timeoutMs: TOOL_RUN_CEILING_MS,
