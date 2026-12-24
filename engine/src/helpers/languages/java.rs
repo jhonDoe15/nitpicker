@@ -98,6 +98,7 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
         ..Source::default()
     };
     let mut methods = Vec::new();
+    let mut types = Vec::new();
     walk(tree.root_node(), |node| match node.kind() {
         "package_declaration" => {
             let written = named_children(node).into_iter().last().map(|part| file.of(part));
@@ -116,8 +117,16 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
             }
         }
         "method_declaration" => methods.push(node),
+        kind if HOLDERS.contains(&kind) => types.push(node),
         _ => {}
     });
+    for declared in types {
+        let Some(simple) = declared.child_by_field_name("name").map(|found| file.of(found)) else { continue };
+        let (owner, ..) = file.holder(declared);
+        let path = [source.space.as_str(), owner.as_str(), simple];
+        let full = path.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(".");
+        source.origins.insert(simple.to_string(), full);
+    }
     let starts: HashMap<u32, Node> =
         methods.into_iter().map(|method| (method.start_position().row as u32 + 1, method)).collect();
     for unit in units {

@@ -24,7 +24,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'feature-internal-import': [
     'A production module outside a feature that imports a module behind the public face of that feature.',
     'A feature that others reach into cannot change its internals without breaking them.',
-    "Import the feature's public face (its index file or package `__init__`), or export what you need from it.",
+    "Import the feature's public face (its index file, package `__init__` or Rust root module), or export what you need from it.",
   ],
   'shared-imports-feature': [
     'A production module under a shared root that imports a feature module.',
@@ -251,6 +251,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'helper-copy': [
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
+    'A fix or a new case reaches one copy and not the others.',
+    'Delete the copy and call the named function.',
   ],
   'second-library': [
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',

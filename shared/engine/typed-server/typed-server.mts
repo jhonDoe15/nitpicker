@@ -138,8 +138,8 @@ function servedBy(binary: string, environment: Environment, options: TypedServer
 }
 
 /**
- * Starts one engine server that runs the typed checks of every project in a run, several calls at once on one
- * compiler: one call whenever it is free, each further one once the run's ledger leases room for its program.
+ * Starts one engine server that runs the typed checks of every project in a run, several calls at once, each
+ * on a compiler of its own: one call whenever it is free, each further one once the run's ledger leases room for it.
  */
 export async function startTypedServer(
   environment: Environment,

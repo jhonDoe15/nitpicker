@@ -344,7 +344,7 @@ impl<'a, 't> Machine<'a, 't> {
     fn kind_is(&self, kind: &Type, name: &str) -> bool {
         match kind {
             Type::Class(actual, _) if self.unresolved(kind) => actual == name,
-            Type::Class(actual, given) => self.resolver.index.is_subtype_as_pmd(actual, given.is_empty(), name),
+            Type::Class(actual, _) => self.resolver.index.is_subtype(actual, name),
             Type::Array(element) => match name.strip_suffix("[]") {
                 Some(inner) => match element.as_ref() {
                     Type::Primitive(primitive) => *primitive == inner,

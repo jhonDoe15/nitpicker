@@ -25,12 +25,15 @@ pub struct Unit {
     #[serde(rename = "final")]
     pub is_final: bool,
     pub tree: TreeNode,
+    /// Names whose value can differ between two reads, for the rules that decide conditions.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changing: Vec<String>,
 }
 
 impl Unit {
     /// The unit of `tree`, called `name` in the file shown as `display`.
     pub fn of(display: &str, name: String, tokens: usize, is_final: bool, tree: TreeNode) -> Unit {
-        Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens, is_final, tree }
+        Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens, is_final, tree, changing: Vec::new() }
     }
 }
 

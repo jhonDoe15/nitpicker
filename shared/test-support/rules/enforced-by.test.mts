@@ -51,10 +51,19 @@ const KOTLIN_FILES_NOT_READ = {
   file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
   evidence: /kotlin \? \[\] : facts\.modules/u,
 };
+const HELPERS_READ_ONLY_TYPESCRIPT = {
+  file: 'shared/engine/stated-values/stated-values.mts',
+  evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
+};
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
-  rust: { ...RUST_STRUCTURE_NOT_RUN, 'restated-list': NO_UNION_OR_ENUM_READ },
+  rust: {
+    ...RUST_STRUCTURE_NOT_RUN,
+    'restated-list': NO_UNION_OR_ENUM_READ,
+    'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
+  },
   typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
   java: {
+    'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'public-alternative-bypass': {
       file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
       evidence: /kotlin \? kotlinEntryPointFindings/u,
@@ -65,6 +74,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-format': KOTLIN_FILES_NOT_READ,
     'restated-list': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,
+    'helper-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {
