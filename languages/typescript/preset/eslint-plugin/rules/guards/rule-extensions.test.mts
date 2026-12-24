@@ -360,11 +360,24 @@ tester.run('no-managed-resource-construction anchored root and factories', noMan
       filename: '/repo/src/main/features/a/adapters/x.ts',
       code: 'const a = new AbortController();',
     },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'export function send(queue = new MessageQueue(), { cache = new UserCache() as Cache } = {}) {}',
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'class Billing { constructor(private readonly client: PaymentClient = new PaymentClient()) {} }',
+    },
   ],
   invalid: [
     {
       filename: '/repo/src/main/features/a/adapters/server.ts',
       code: 'const client = new PaymentClient();',
+      errors: [{ messageId: 'outsideRoot' }],
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const { cache = new UserCache() } = options;',
       errors: [{ messageId: 'outsideRoot' }],
     },
     {

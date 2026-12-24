@@ -84,6 +84,27 @@ const PROJECTS = [
       }),
     },
   },
+  {
+    name: 'options TypeScript 5.5 removed along an extends chain',
+    files: {
+      'configs/base.json': JSON.stringify({
+        compilerOptions: { importsNotUsedAsValues: 'error', paths: { '@gen/*': ['../gen/*'] } },
+      }),
+      'configs/shared.json': JSON.stringify({
+        extends: './base',
+        compilerOptions: { suppressImplicitAnyIndexErrors: true },
+      }),
+      'tsconfig.json': JSON.stringify({
+        extends: './configs/shared.json',
+        compilerOptions: { ...PINNED_OPTIONS, preserveValueImports: true },
+      }),
+      'gen/value.ts': 'export declare const value: string | null;\n',
+      'src/consumer.ts': [
+        "import { value } from '@gen/value';",
+        ...CONSUMER.split('\n').slice(1),
+      ].join('\n'),
+    },
+  },
 ];
 
 const roots: string[] = [];

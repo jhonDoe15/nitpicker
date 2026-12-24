@@ -1,16 +1,14 @@
 {
   "id": "second-library",
-  "comparedWith": "every other engine rule that needs no types",
-  "status": "not-supported",
-  "reasons": [
-    "care-dayjs-beside-date-fns: not checked: src/components/Immunization/ImmunizationRecordSheet.tsx (not-answered), src/components/Location/LocationCardWrapper.tsx (not-answered), src/components/Medicine/MedicationAdministration/AdministrationTab.tsx (not-answered), src/components/Patient/PatientRegistration.tsx (not-answered), src/components/Questionnaire/QuestionTypes/DeathQuestion.tsx (not-answered), src/components/ui/date-field.tsx (not-answered), src/components/ui/date-picker-parts.tsx (not-answered), src/components/ui/date-picker-single.tsx (not-answered), src/pages/Appointments/AppointmentDetail.tsx (not-answered)"
-  ],
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
   "counts": {
     "true": 19,
     "false": 0,
     "debatable": 0,
     "same": 0,
-    "unrelated": 3,
+    "unrelated": 4,
     "other": 0,
     "unjudged": 0
   },
@@ -26,7 +24,7 @@
           "rule": "second-library",
           "file": "src/Utils/dayjs.ts",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -34,7 +32,7 @@
           "rule": "second-library",
           "file": "src/components/Location/LocationSheet.tsx",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -42,7 +40,7 @@
           "rule": "second-library",
           "file": "src/components/Patient/PatientDetailsTab/Demography.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -50,7 +48,7 @@
           "rule": "second-library",
           "file": "src/components/Patient/PatientHeader.tsx",
           "line": 26,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -58,7 +56,7 @@
           "rule": "second-library",
           "file": "src/pages/Encounters/widgets/EncounterVitalsWidget.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -66,7 +64,7 @@
           "rule": "second-library",
           "file": "src/pages/Facility/settings/devices/components/ServiceHistoryForm.tsx",
           "line": 3,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -74,7 +72,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/appointment.tsx",
           "line": 6,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -82,7 +80,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/components/PatientAppointments.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -90,7 +88,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/components/VisitRecords.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -98,7 +96,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/index.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -106,7 +104,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/records.tsx",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -114,7 +112,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/records/PatientPrescriptionDetail.tsx",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -122,7 +120,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/records/PatientReportDetail.tsx",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -130,7 +128,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/records/PatientReportResults.tsx",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -138,7 +136,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/records/recordGroups.ts",
           "line": 1,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -146,7 +144,7 @@
           "rule": "second-library",
           "file": "src/pages/Patient/usePatientAppointments.ts",
           "line": 2,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -154,7 +152,7 @@
           "rule": "second-library",
           "file": "src/pages/Scheduling/components/CreateScheduleExceptionSheet.tsx",
           "line": 3,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -162,7 +160,7 @@
           "rule": "second-library",
           "file": "src/pages/Scheduling/components/CreateScheduleTemplateSheet.tsx",
           "line": 4,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         },
         {
@@ -170,7 +168,7 @@
           "rule": "second-library",
           "file": "src/pages/Scheduling/components/EditScheduleTemplateSheet.tsx",
           "line": 4,
-          "message": "This imports Day.js for dates, but 62 files use date-fns. Use date-fns here as well.",
+          "message": "This imports Day.js for dates, but 54 files use date-fns. Use date-fns here as well.",
           "verdict": "true"
         }
       ],
@@ -199,22 +197,20 @@
           "line": 1,
           "message": "This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in a file the test runner does not run as a test.",
           "verdict": "unrelated"
+        },
+        {
+          "key": "de22445d96c7",
+          "rule": "typescript-typecheck/TS2307",
+          "file": "src/Utils/dayjs.ts",
+          "line": 1,
+          "message": "Cannot find module 'dayjs' or its corresponding type declarations.",
+          "verdict": "unrelated"
         }
       ],
       "caught": "yes",
       "newVsToday": "yes",
       "silentAfterFix": "yes",
-      "unread": [
-        "src/components/Immunization/ImmunizationRecordSheet.tsx (not-answered)",
-        "src/components/Location/LocationCardWrapper.tsx (not-answered)",
-        "src/components/Medicine/MedicationAdministration/AdministrationTab.tsx (not-answered)",
-        "src/components/Patient/PatientRegistration.tsx (not-answered)",
-        "src/components/Questionnaire/QuestionTypes/DeathQuestion.tsx (not-answered)",
-        "src/components/ui/date-field.tsx (not-answered)",
-        "src/components/ui/date-picker-parts.tsx (not-answered)",
-        "src/components/ui/date-picker-single.tsx (not-answered)",
-        "src/pages/Appointments/AppointmentDetail.tsx (not-answered)"
-      ]
+      "unread": []
     },
     {
       "name": "renovate-util",

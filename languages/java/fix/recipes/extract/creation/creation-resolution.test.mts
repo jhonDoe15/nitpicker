@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
 import { urlAndUri } from '../test-support/creation-sources.mts';
 
 const PATH = 'src/main/java/demo/Adapters.java';

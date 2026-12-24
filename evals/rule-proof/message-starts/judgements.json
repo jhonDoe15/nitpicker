@@ -1,0 +1,18 @@
+{
+  "872b8eb3e2e6": {
+    "verdict": "true",
+    "reason": "The send to mailbox is consumed by the @JmsListener on mailbox in Receiver, and the sender does not wait for it."
+  },
+  "e0bbe7fe7f32": {
+    "verdict": "true",
+    "reason": "The listener hands a lambda to a SimpleAsyncTaskExecutor and returns without waiting for it."
+  },
+  "58dfeb405cff": {
+    "verdict": "true",
+    "reason": "The listener hands a lambda to a SimpleAsyncTaskExecutor and returns without waiting for it."
+  },
+  "4883431a856f": {
+    "verdict": "true",
+    "reason": "The send to topic1 is consumed by the @KafkaListener on topic1, and the sender does not wait for it."
+  }
+}

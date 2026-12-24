@@ -107,3 +107,20 @@ describe('withSpotbugsEngineResults', () => {
     ]);
   });
 });
+
+describe('withSpotbugsEngineResults of reports with parts left out', () => {
+  it('orders an added result without a rule or a place before the others', () => {
+    const merged = withSpotbugsEngineResults(log(), {
+      runs: [{ results: [result('B', ['p.A']), {}] }, {}],
+    });
+
+    expect(shown(merged)).toEqual([[undefined], ['B', 'p.A']]);
+  });
+
+  it('adds nothing when the engine report holds no run', () => {
+    expect([
+      shown(withSpotbugsEngineResults({ runs: [{}] }, {})),
+      withSpotbugsEngineResults({}, {}),
+    ]).toEqual([[], {}]);
+  });
+});

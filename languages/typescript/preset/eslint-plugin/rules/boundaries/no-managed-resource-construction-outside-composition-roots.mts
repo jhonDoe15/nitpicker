@@ -53,6 +53,37 @@ function isResourceFactoryCall(callee: TSESTree.Node): boolean {
   );
 }
 
+const WRAPPERS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSTypeAssertion,
+  AST_NODE_TYPES.AwaitExpression,
+]);
+const PATTERNS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.ObjectPattern,
+  AST_NODE_TYPES.ArrayPattern,
+  AST_NODE_TYPES.Property,
+  AST_NODE_TYPES.RestElement,
+  AST_NODE_TYPES.TSParameterProperty,
+]);
+
+function isParameterDefault(node: TSESTree.Node): boolean {
+  let value = node;
+  while (value.parent !== undefined && WRAPPERS.has(value.parent.type)) {
+    value = value.parent;
+  }
+  if (value.parent?.type !== AST_NODE_TYPES.AssignmentPattern || value.parent.right !== value) {
+    return false;
+  }
+  let owner: TSESTree.Node | undefined = value.parent;
+  while (owner !== undefined && PATTERNS.has(owner.type)) {
+    owner = owner.parent;
+  }
+  return owner?.type.includes('Function') === true;
+}
+
 export const rule: TSESLint.RuleModule<'outsideRoot', CompositionRootOptions> = {
   meta: {
     type: 'problem',
@@ -74,7 +105,9 @@ export const rule: TSESLint.RuleModule<'outsideRoot', CompositionRootOptions> = 
       node: TSESTree.NewExpression | TSESTree.CallExpression,
       name: string | undefined,
     ): void {
-      context.report({ node, messageId: 'outsideRoot', data: { name } });
+      if (!isParameterDefault(node)) {
+        context.report({ node, messageId: 'outsideRoot', data: { name } });
+      }
     }
 
     return {

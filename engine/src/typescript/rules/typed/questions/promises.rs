@@ -57,7 +57,7 @@ impl Types {
     }
 
     pub fn property_declarations_at(&mut self, object: &str, name: &str) -> Vec<String> {
-        let Some(kind) = self.type_at_handle(object) else { return Vec::new() };
+        let Some(kind) = self.type_at_handle(object).and_then(|kind| self.non_nullable(&kind)) else { return Vec::new() };
         let found = self.property(&kind, name);
         let resolved = self.session.resolved(found);
         let symbol = self.answered(resolved.map(Some)).flatten();

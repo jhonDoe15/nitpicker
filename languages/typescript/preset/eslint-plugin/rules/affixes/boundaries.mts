@@ -5,6 +5,7 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
+import { isChanged } from '../analysis/mutations/changed-uses.mts';
 import { nameText, wordsOf } from './names.mts';
 
 const BOUNDARY_CHARACTERS = '/\\.:-_@?#=&';
@@ -67,6 +68,52 @@ function operandsOf(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
   return node.type === AST_NODE_TYPES.LogicalExpression ? [node.left, node.right] : undefined;
 }
 
+const ELEMENT_CALLBACKS = new Set(['some', 'every', 'find', 'findIndex', 'filter']);
+
+function mappedValue(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const [callback] = call.arguments;
+  return call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    nameText(call.callee) === 'map' &&
+    callback?.type === AST_NODE_TYPES.ArrowFunctionExpression &&
+    callback.body.type !== AST_NODE_TYPES.BlockStatement
+    ? callback.body
+    : undefined;
+}
+
+function builtElements(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    const mapped = mappedValue(node);
+    return mapped === undefined ? undefined : [mapped];
+  }
+  if (node.type !== AST_NODE_TYPES.ArrayExpression || node.elements.length === 0) {
+    return undefined;
+  }
+  const elements = node.elements.flatMap((element) =>
+    element === null || element.type === AST_NODE_TYPES.SpreadElement ? [] : [element],
+  );
+  return elements.length === node.elements.length ? elements : undefined;
+}
+
+function iteratedElements(
+  context: SourceContext,
+  node: TSESTree.Identifier,
+): readonly TSESTree.Node[] | undefined {
+  const name = findVariable(context, node, node.name)?.defs[0]?.name as TSESTree.Node | undefined;
+  const callback = name?.parent;
+  const call = callback?.parent;
+  if (
+    callback?.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
+    callback.params[0] !== name ||
+    call?.type !== AST_NODE_TYPES.CallExpression ||
+    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
+    !ELEMENT_CALLBACKS.has(nameText(call.callee) ?? '')
+  ) {
+    return undefined;
+  }
+  const { object } = call.callee;
+  return isChanged(context, object) ? undefined : builtElements(resolveConstant(context, object));
+}
+
 function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   const text = stringValue(resolved);
   if (text !== undefined) {
@@ -85,7 +132,13 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   if (namesSeparator(resolved)) {
     return SEPARATOR_STEP;
   }
-  return resolved.type === AST_NODE_TYPES.Identifier ? assignedStep(context, resolved) : PLAIN_STEP;
+  if (resolved.type !== AST_NODE_TYPES.Identifier) {
+    return PLAIN_STEP;
+  }
+  const elements = iteratedElements(context, resolved);
+  return elements === undefined
+    ? assignedStep(context, resolved)
+    : { ends: elements.every((element) => endsWithBoundary(context, element)), next: [] };
 }
 
 function levelBelow(

@@ -62,5 +62,57 @@
   "bf54982113e4": {
     "verdict": "true",
     "reason": "The three asset plugins test the same query flag with their own copy of the pattern."
+  },
+  "d91453eb2620": {
+    "verdict": "unrelated",
+    "reason": "about the length of the function"
+  },
+  "0fd82630ca16": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "51832a7060ba": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "845f84ea90df": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "eea59431b73f": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "4e5bea17336a": {
+    "verdict": "unrelated",
+    "reason": "about a missing return"
+  },
+  "074fac056916": {
+    "verdict": "unrelated",
+    "reason": "about a value typed any"
+  },
+  "69474b7ddaee": {
+    "verdict": "unrelated",
+    "reason": "about nesting depth"
+  },
+  "7000e98fe2a9": {
+    "verdict": "unrelated",
+    "reason": "about the length of the function"
+  },
+  "85ed2efd07e4": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "9c69657df939": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "e1bde1bb6ee6": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
+  },
+  "f886415ec9cc": {
+    "verdict": "unrelated",
+    "reason": "a size note on the function"
   }
 }

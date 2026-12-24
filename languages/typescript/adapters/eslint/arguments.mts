@@ -12,6 +12,7 @@ import {
   analyzerDeadlineMs,
   sizeAllowanceMs,
 } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 const CONFIG_OPTION = '--config';
 const TIMEOUT_OPTION = '--timeout-ms';
@@ -173,7 +174,7 @@ function validatePattern(value: string): string {
   if (
     normalizedPattern.length === 0 ||
     path.posix.isAbsolute(normalizedPattern) ||
-    /^[A-Za-z]:\//.test(normalizedPattern) ||
+    DRIVE_ROOT.test(normalizedPattern) ||
     normalizedPattern.split('/').includes('..')
   ) {
     throw new Error('--pattern must stay within the analyzed snapshot');

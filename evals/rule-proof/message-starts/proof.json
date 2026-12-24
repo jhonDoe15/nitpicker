@@ -1,6 +1,7 @@
 {
   "issue": 4967,
   "language": "java",
+  "fact": true,
   "runner": "effects",
   "engineArgs": ["--debug", "effects-starts"],
   "rules": ["_LeftoverWork"],
