@@ -1,0 +1,326 @@
+=== keyof
+interface Order { id: string; placedAt: Date }
+export const columns = () => JSON.parse(localStorage.getItem('cols') ?? '[]') as (keyof Order)[];
+=== keyof-ret
+interface Order { id: string; placedAt: Date }
+export function columns(): keyof Order { return JSON.parse(localStorage.getItem('cols') ?? '[]'); }
+=== date-or-number
+interface Ev { id: string; at: Date | number }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== date-or-alias
+type IsoString = string;
+interface Ev { id: string; at: Date | IsoString }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== date-or-template
+interface Ev { id: string; at: Date | `${number}-${number}-${number}` }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== date-or-unknown
+interface Ev { id: string; at: Date | unknown }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== date-or-literal
+interface Ev { id: string; until: Date | 'forever' }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== map-or-record
+interface Ev { id: string; scores: Map<string, number> | Record<string, number> }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== set-or-array
+interface Opt { exclude: Set<string> | string[] }
+export const load = (t: string) => { const o = JSON.parse(t) as Opt; return Array.from(o.exclude as string[]); };
+=== loop-keys
+interface Ev { id: string; createdAt: Date; updatedAt: Date }
+export async function load(r: Response) {
+  const ev = (await r.json()) as Ev;
+  for (const key of ['createdAt', 'updatedAt'] as const) ev[key] = new Date(ev[key]);
+  return ev;
+}
+=== fixDates
+import { fixDates } from './dates';
+interface Ev { id: string; createdAt: Date; updatedAt: Date }
+export async function load(r: Response) { const ev = (await r.json()) as Ev; return fixDates(ev); }
+--- dates.ts
+export function fixDates<T>(o: T): T { return o; }
+=== withDates
+interface Ev { id: string; createdAt: Date }
+declare function withDates<T>(o: T): T;
+export async function load(r: Response): Promise<Ev> { return withDates((await r.json()) as Ev); }
+=== datesFromJson
+interface Ev { id: string; createdAt: Date }
+declare function stringsToDates<T>(o: T): T;
+export async function load(r: Response): Promise<Ev> { const raw: Ev = await r.json(); stringsToDates(raw); return raw; }
+=== toEvent
+interface Ev { id: string; createdAt: Date }
+const toEvent = (raw: Ev): Ev => ({ ...raw, createdAt: new Date(raw.createdAt) });
+export async function load(r: Response) { const raw = (await r.json()) as Ev[]; return raw.map(toEvent); }
+=== mapEvent
+interface Ev { id: string; createdAt: Date }
+const fromJson = (raw: Ev): Ev => ({ ...raw, createdAt: new Date(raw.createdAt) });
+export async function load(r: Response) { return fromJson((await r.json()) as Ev); }
+=== class-ctor
+interface EvProps { id: string; createdAt: Date }
+export class Ev { createdAt: Date; constructor(p: EvProps) { this.createdAt = new Date(p.createdAt); }
+  static fromText(t: string) { return new Ev(JSON.parse(t) as EvProps); } }
+=== class-method
+interface EvProps { id: string; createdAt: Date }
+export class Repo {
+  private fix(p: EvProps) { p.createdAt = new Date(p.createdAt); return p; }
+  async get(r: Response) { return this.fix((await r.json()) as EvProps); }
+}
+=== own-client
+import { api } from './api';
+interface Ev { id: string; createdAt: Date }
+export async function load(): Promise<Ev> { return api.get('/e').json(); }
+--- api.ts
+import ky from 'ky';
+export const api = ky.create({ parseJson: (text) => JSON.parse(text, (k, v) => (k.endsWith('At') ? new Date(v) : v)) });
+=== own-json-class
+interface Ev { id: string; createdAt: Date }
+class ApiResponse { constructor(private r: Response) {} async json() { return JSON.parse(await this.r.text(), (k, v) => k.endsWith('At') ? new Date(v) : v); } }
+export async function load(r: Response) { return (await new ApiResponse(r).json()) as Ev; }
+=== shadow-json
+import JSON from './json-dates';
+interface Ev { id: string; createdAt: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+--- json-dates.ts
+export default { parse(t: string): any { return t; } };
+=== ns-devalue
+import * as JSON from 'json-with-dates';
+interface Ev { id: string; createdAt: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== destruct-rename
+interface Ev { id: string; createdAt: Date }
+export const load = (t: string) => { const { createdAt: raw, ...rest } = JSON.parse(t) as Ev; const createdAt = new Date(raw); return { ...rest, createdAt }; };
+=== destruct-same
+interface Ev { id: string; createdAt: Date }
+export const load = (t: string) => { const { createdAt, ...rest } = JSON.parse(t) as Ev; return { ...rest, createdAt: new Date(createdAt) }; };
+=== spread-map
+interface Ev { id: string; createdAt: Date }
+export const load = async (r: Response): Promise<Ev[]> => { const l: Ev[] = await r.json(); return l.map((e) => ({ ...e, createdAt: new Date(e.createdAt) })); };
+=== omit
+interface Ev { id: string; createdAt: Date }
+type Raw = Omit<Ev, 'createdAt'> & { createdAt: string };
+export const load = (t: string) => JSON.parse(t) as Raw;
+=== iface-extends-any
+interface Ev { id: string; createdAt: Date }
+interface RawEv extends Ev { createdAt: any }
+export const load = (t: string) => JSON.parse(t) as RawEv;
+=== iface-extends-never
+interface Ev { id: string; createdAt?: Date }
+interface RawEv extends Ev { createdAt?: never }
+export const load = (t: string) => JSON.parse(t) as RawEv;
+=== serialized
+interface Ev { id: string; createdAt: Date }
+type Serialized<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] };
+type X = Serialized<Ev>;
+export const load = (t: string) => JSON.parse(t) as X;
+export const load2 = (t: string) => JSON.parse(t) as Serialized<Ev>;
+=== jsonify
+import type { Jsonify } from 'type-fest';
+interface Ev { id: string; createdAt: Date }
+export const load = (t: string): Jsonify<Ev> => JSON.parse(t);
+=== imported-date
+import { Date } from 'some-calendar';
+export const load = (t: string) => JSON.parse(t) as { at: Date };
+=== default-map
+import Map from 'ol/Map';
+export const load = (t: string) => JSON.parse(t) as { m: Map };
+=== global-date
+declare global { interface Foo { at: string } }
+export const load = (t: string) => JSON.parse(t) as Foo;
+=== nested-ns
+namespace Api { export interface Ev { at: string } }
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Api.Ev;
+=== in-namespace
+interface Ev { at: Date }
+export namespace Api { export interface Ev { at: string } export const load = (t: string) => JSON.parse(t) as Ev; }
+=== local-type
+import type { Ev } from './ev';
+export function load(t: string) { interface Ev { at: string } return JSON.parse(t) as Ev; }
+--- ev.ts
+export interface Ev { at: Date }
+=== local-date
+export function load(t: string) { type Date = { y: number }; return JSON.parse(t) as { at: Date }; }
+=== generic-param-date
+export function load<Set>(t: string) { return JSON.parse(t) as Set; }
+=== ns-date
+export namespace Cal { export interface Date { y: number } export const load = (t: string) => JSON.parse(t) as { at: Date }; }
+=== reviver-wrapper
+interface Ev { at: Date }
+const parseWithDates = (t: string) => JSON.parse(t, (k, v) => v) as Ev;
+export const load = (t: string): Ev => parseWithDates(t);
+=== structured
+interface Ev { at: Date }
+export const load = (t: string) => { const raw = JSON.parse(t) as Ev; const at = new Date(raw['at']); return { at }; };
+=== only-id
+interface Ev { id: string; at: Date }
+export const load = (t: string) => (JSON.parse(t) as Ev).id;
+=== pick-destr
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const { id } = (await r.json()) as Ev; return id; };
+=== mapentries
+export const load = (t: string) => { const m: Map<string, number> = new Map(JSON.parse(t)); return m; };
+=== setlist
+export const load = (t: string): Set<string> => new Set(JSON.parse(t));
+=== convert-in-then
+interface Ev { id: string; at: Date }
+export const load = () => fetch('/x').then((r) => r.json() as Promise<Ev>).then((e) => ({ ...e, at: new Date(e.at) }));
+=== convert-short
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const e = (await r.json()) as Ev; const at = parseIt(e); return { ...e, at }; };
+declare function parseIt(e: Ev): Date;
+=== lit-key
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const e = (await r.json()) as Ev; e['at'] = new Date(e['at']); return e; };
+=== obj-computed
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const e = (await r.json()) as Ev; Object.keys(e).forEach((k) => { if (k === 'at') (e as any)[k] = new Date((e as any)[k]); }); return e; };
+=== dayjs
+import dayjs from 'dayjs';
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const e = (await r.json()) as Ev; return dayjs(e.at).format(); };
+=== dayjs-list
+import dayjs from 'dayjs';
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const l = (await r.json()) as Ev[]; return l.sort((a, b) => dayjs(a.at).diff(b.at)); };
+=== zod
+import { z } from 'zod';
+const S = z.object({ at: z.coerce.date() }); type Ev = z.infer<typeof S>;
+export const load = async (r: Response): Promise<Ev> => S.parse(await r.json());
+=== zod-async
+interface Ev { at: Date }
+declare const S: { parseAsync(x: unknown): Promise<Ev>; validate(x: Ev): Ev; cast(x: Ev): Ev };
+export const load = async (r: Response): Promise<Ev> => { const raw = (await r.json()) as Ev; return S.cast(raw); };
+=== plainToInstance
+import { plainToInstance } from './pti';
+interface Ev { at: Date }
+export const load = async (r: Response): Promise<Ev> => { const raw = (await r.json()) as Ev; return plainToInstance(raw); };
+=== angular
+interface Ev { at: Date }
+export async function list(): Promise<Ev[]> { const data: Ev[] = await (await fetch('/x')).json(); data.forEach((d) => { d.at = new Date(d.at); }); return data; }
+=== root-mocks
+export {}
+--- mocks/h.ts
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== fixtures
+export {}
+--- fixtures/h.ts
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== merged
+interface Ev { id: string }
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== let
+interface Ev { at: Date }
+export const load = async (r: Response) => { let e: Ev; e = await r.json(); return e; };
+=== nsimport
+import * as T from './t';
+export const load = async (r: Response) => (await r.json()) as T.Ev;
+--- t.ts
+export interface Ev { at: Date }
+=== defexport
+import Ev from './t';
+export const load = async (r: Response) => (await r.json()) as Ev;
+--- t.ts
+export default interface Ev { at: Date }
+=== defexport2
+import type Ev from './t';
+export const load = async (r: Response) => (await r.json()) as Ev;
+--- t.ts
+interface Ev { at: Date }
+export default Ev;
+=== used-as-key
+interface Ev { id: string; at: Date }
+export const load = (t: string) => (JSON.parse(t) as Ev[]).map((e) => String(e.at));
+=== indexed
+interface Ev { id: string; at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev['at'];
+=== mapped-fn
+interface Ev { id: string; at: Date; cb(): Date; f: () => Date }
+export const load = (t: string) => JSON.parse(t) as Pick<Ev, 'id'>;
+=== patch-dto
+interface Ev { id: string; at?: Date }
+interface Req { json(): Promise<any> }
+export const load = async (req: Req) => { const p = (await req.json()) as Partial<Ev>; if (p.at) p.at = new Date(p.at); return p; };
+=== generic-iface
+interface Page<T> { items: T[]; at: Date }
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Page<Ev>;
+=== date-usage-safe
+interface Ev { id: string; at: Date }
+export const load = (t: string) => { const e = JSON.parse(t) as Ev; return formatDate(e.at); };
+declare function formatDate(d: Date | string): string;
+=== react-comp
+interface Ev { id: string; at: Date }
+export function List() { const [e, setE] = useState<Ev[]>([]); useEffect(() => { fetch('/e').then((r) => r.json()).then((d) => setE(d as Ev[])); }, []); return e; }
+=== hydrated-by-each
+interface Ev { id: string; at: Date }
+const DATE_FIELDS = ['at'] as const;
+export const load = async (r: Response) => { const l = (await r.json()) as Ev; DATE_FIELDS.forEach((f) => { l[f] = new Date(l[f]); }); return l; };
+=== entries-map
+interface C { scores: Map<string, number> }
+export const load = (t: string) => { const raw = JSON.parse(t) as C; const scores = new Map(Object.entries(raw.scores)); return { ...raw, scores }; };
+=== cache-reload
+interface C { ids: Set<string> }
+export const load = (t: string) => { const raw = JSON.parse(t) as C; const ids = toSet(raw.ids); return { ids }; };
+declare function toSet(x: any): Set<string>;
+=== toDate
+interface C { at: Date }
+export const load = (t: string) => { const raw = JSON.parse(t) as C; return { at: toDate(raw.at) }; };
+=== toDate-shorthand
+interface C { at: Date }
+export const load = (t: string) => { const raw = JSON.parse(t) as C; const at = asLocal(raw.at); return { ...raw, at }; };
+declare function asLocal(x: any): Date;
+=== destr-arrow
+interface C { id: string; at: Date }
+export const load = async (r: Response) => ((await r.json()) as C[]).map(({ at, ...c }) => ({ ...c, when: new Date(at) }));
+=== arr-of-union
+type V = string | number | boolean | Date | null;
+export const load = (t: string) => JSON.parse(t) as Record<string, V>;
+export const load1 = (t: string) => JSON.parse(t) as V[];
+=== json-value-alias
+type Prim = string | number; type V = Prim | Date;
+export const load1 = (t: string) => JSON.parse(t) as { v: V };
+=== enum-or-date
+enum When { Now = 'now' }
+export const load1 = (t: string) => JSON.parse(t) as { v: Date | When };
+=== object-or-map
+export const load1 = (t: string) => JSON.parse(t) as { v: Map<string, string> | { [k: string]: string } };
+=== json5
+import { JSON } from './ejson';
+interface Ev { at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== param-json
+interface Ev { at: Date }
+export const load = (t: string, JSON: { parse(t: string): any }) => JSON.parse(t) as Ev;
+=== prisma
+import type { Post } from '@prisma/client';
+export const load = async (r: Response) => (await r.json()) as Post;
+=== mongo-model
+interface Ev { at: Date }
+declare const doc: { json(): Ev };
+export const h = (): Ev => doc.json();
+=== typed-json-method
+interface Ev { at: Date }
+class Row { constructor(private at: Date) {} json() { return { at: this.at }; } }
+export const h = (row: Row): Ev => row.json();
+=== sequelize-tojson
+interface Ev { at: Date }
+export const h = (row: any): Ev => row.toJSON();
+=== function-overload
+interface Ev { at: Date }
+export function load(t: string): Ev;
+export function load(t: string): any { return JSON.parse(t); }
+=== generator
+interface Ev { at: Date }
+export function* load(t: string): Generator<Ev> { yield JSON.parse(t); }
+=== hops
+export { }
+--- a.ts
+import { Ev } from './b';
+export const load = (t: string) => JSON.parse(t) as Ev;
+--- b.ts
+export * from './c'; export * from './a';
+--- c.ts
+export * from './b'; export type Ev = Ev2; import { Ev as Ev2 } from './c';
