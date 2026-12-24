@@ -89,8 +89,20 @@ export function f(args: number[], wanted: number[], strict: boolean) { const kep
   if (strict || wanted.length != kept.length) throw new Error(); for (let i = 0; i < kept.length; i++) {
   use(kept[i], wanted[i]); } }
 declare function use(...xs: unknown[]): void;
+
+export function f(entries: number[]) { const blobs = entries.filter((x) => x > 0);
+  const input = blobs.map(String).join(); const sizes = read(input).split(",");
+  return blobs.map((x, i) => [x, sizes[i]]); }
+declare function read(input: string): string;
+
+export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
+  return kept.length === atoms.length && kept.every((node, i) => node === atoms[i]); }
 `),
   invalid: [
+    {
+      code: 'export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0); return kept.every((node, i) => node === atoms[i]); }',
+      errors: [PAIRED('kept')],
+    },
     ...[
       'if (kept.length !== wanted.length) { warn(); }',
       'if (strict) { if (kept.length !== wanted.length) return; }',
