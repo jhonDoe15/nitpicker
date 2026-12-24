@@ -60,7 +60,7 @@ fn is_relief(comment: &str) -> bool {
     static NAMED: OnceLock<Regex> = OnceLock::new();
     static DENIED: OnceLock<Regex> = OnceLock::new();
     let named = NAMED.get_or_init(|| {
-        Regex::new(r"(?i)(?:^|[^a-z])falls?[ -]?thr(?:u|ough)(?:$|[^a-z])").expect("pattern")
+        Regex::new(r"(?i)(?:^|[^a-z])falls?[ -]?thr(?:u|ough)s?(?:$|[^a-z])").expect("pattern")
     });
     let denied = DENIED.get_or_init(|| {
         Regex::new(concat!(

@@ -87,6 +87,7 @@ fn usual_relief_comments_count() {
         "// Don't break, fall through",
         "// no break: fall through",
         "// no, fall through",
+        "// fallthroughs are intended",
         "// does not return; falls through",
         "// not done yet, so fall through",
     ];
