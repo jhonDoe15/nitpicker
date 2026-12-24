@@ -91,11 +91,8 @@ describe('the reply of a hosted run', () => {
 
     const result = hostedRun(run(), 1000, ALLOWED);
 
-    expect([result?.signal, result?.status, fieldOf(result?.error, 'code')]).toEqual([
-      'SIGTERM',
-      result?.status,
-      'ETIMEDOUT',
-    ]);
+    expect([result?.signal, fieldOf(result?.error, 'code')]).toEqual(['SIGTERM', 'ETIMEDOUT']);
+    expect(result?.status).toBeNull();
   });
 
   it('is a killed spawn when the shared JVM stopped under the tool', () => {

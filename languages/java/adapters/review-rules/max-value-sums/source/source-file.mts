@@ -193,7 +193,9 @@ function kotlinFrame(source: BareSource, index: number): OpenFrame | undefined {
 function frameFor(source: BareSource, index: number): OpenFrame | undefined {
   const { tokens, kotlin } = source;
   if (kotlin) {
-    return tokens[index]?.text === 'fun' ? kotlinFrame(source, index) : undefined;
+    const declaresFunction =
+      tokens[index]?.text === 'fun' && tokens[index + 1]?.text !== 'interface';
+    return declaresFunction ? kotlinFrame(source, index) : undefined;
   }
   return tokens[index + 1]?.text === '(' && partnerAt(source, index + 1) > 0
     ? javaFrame(source, index)

@@ -9,10 +9,10 @@ function result(uri: unknown, region: Record<string, unknown>): unknown {
 }
 
 describe('factsAt', () => {
-  const read = factsReader(project({ 'A.java': 'class A {}' }), (source) => source.length);
+  const reader = () => factsReader(project({ 'A.java': 'class A {}' }), (source) => source.length);
 
   it('gives the site without a column when the result has none', () => {
-    expect(factsAt(result('A.java', { startLine: 1 }), read)).toEqual({
+    expect(factsAt(result('A.java', { startLine: 1 }), reader())).toEqual({
       site: { file: 'A.java', position: { line: 1 } },
       facts: 10,
     });
@@ -23,6 +23,6 @@ describe('factsAt', () => {
     ['names no line', result('A.java', {})],
     ['names a file that does not exist', result('B.java', { startLine: 1 })],
   ])('gives nothing for a result that %s', (_case, located) => {
-    expect(factsAt(located, read)).toBeUndefined();
+    expect(factsAt(located, reader())).toBeUndefined();
   });
 });

@@ -23,6 +23,7 @@ const TIMEOUT_PROPERTY = /\b(connectTimeout|readTimeout)\s*=|\bset(Connect|Read)
 function beforeBuild(code: string, open: number, text: string): KotlinEdit[] {
   return chainedCalls(code, open)
     .slice(-1)
+    .filter(({ name }) => name === 'build')
     .map((build) => ({ start: build.dot, end: build.dot, text: `${text}${build.gap}` }));
 }
 

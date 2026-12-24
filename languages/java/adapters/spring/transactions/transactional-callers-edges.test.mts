@@ -43,7 +43,9 @@ describe('callers found inside nested blocks and lambdas', () => {
   it('follows a caller to the calls a subclass in another file makes on itself', () => {
     const first = '  public void first() {\n    remove(1);\n  }';
     const nightly =
-      'package shop;\nclass Nightly extends Cleanup {\n  public void run() {\n    first();\n  }\n}\n';
+      'package shop;\nclass Nightly extends Cleanup {\n' +
+      '  @Transactional(propagation = Propagation.NOT_SUPPORTED)\n' +
+      '  public void run() {\n    first();\n  }\n}\n';
 
     expect(kept({ [SERVICE]: cleanup(first), 'src/main/java/shop/Nightly.java': nightly }, 4)).toBe(
       1,

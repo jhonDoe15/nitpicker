@@ -29,6 +29,12 @@ describe('kotlinHttpTimeoutRecipe', () => {
       ]),
     );
   });
+  it.each([
+    'ClientBuilder.newBuilder().build().target(URL(url).readText())',
+    'HttpRequest.newBuilder(uri).header("token", URL(url).readText()).build().headers()',
+  ])('leaves a builder chain that does not end in build alone: %s', (statement) => {
+    expect(fix([statement])).toBe(wrap([statement]));
+  });
   it('adds the JAX-RS client timeouts before build', () => {
     expect(fix(['val client = ClientBuilder.newBuilder().build()'])).toBe(
       wrap([
