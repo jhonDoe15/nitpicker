@@ -2,22 +2,14 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
-import { typecheckServed } from '../modules/program-reach/served-typecheck.mts';
+import { type Compilers, type Sizing, sizingOf } from './compiler/program-sizes.mts';
+import { compiledInRunner, typecheckServed } from '../modules/program-reach/served-typecheck.mts';
 import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 
 type ProgramRoots = (projectRoot: string) => readonly string[];
 const TYPECHECK = 'typescript-typecheck';
+const OTHER_COMPILER: Compilers = 'other';
 const PROGRAM_ROOTS = new Map<string, ProgramRoots>([[TYPECHECK, typecheckProgramRoots]]);
-
-type Sizing = {
-  readonly perThousandFiles: number;
-  readonly base: number;
-  readonly program?: number;
-  readonly programInChildren?: true;
-};
-
-const NODE_PROCESS_MEGABYTES = 300;
-const TYPED_TOOLS_MEGABYTES = 400;
 
 type Served = {
   readonly served: (projectRoot: string) => boolean;
@@ -30,41 +22,7 @@ const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
   [TYPECHECK, { served: typecheckServed }],
 ]);
 
-const SIZINGS = new Map<string, Sizing>([
-  [
-    'eslint-lint',
-    { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
-  ],
-  [
-    TYPECHECK,
-    {
-      perThousandFiles: 1000,
-      base: NODE_PROCESS_MEGABYTES,
-      program: 1850,
-      programInChildren: true,
-    },
-  ],
-  [
-    'structure',
-    {
-      perThousandFiles: 700,
-      base: NODE_PROCESS_MEGABYTES,
-      program: 2850,
-      programInChildren: true,
-    },
-  ],
-  ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
-  ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
-  ['eslint-logging', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
-  ['eslint-module-effects', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
-  ['entry-points', { perThousandFiles: 420, base: NODE_PROCESS_MEGABYTES }],
-  ['dead-code', { perThousandFiles: 380, base: TYPED_TOOLS_MEGABYTES }],
-  ['prettier-format', { perThousandFiles: 320, base: NODE_PROCESS_MEGABYTES }],
-  ['dependency-architecture', { perThousandFiles: 250, base: NODE_PROCESS_MEGABYTES }],
-  ['duplicates', { perThousandFiles: 120, base: NODE_PROCESS_MEGABYTES }],
-  ['coupling', { perThousandFiles: 40, base: NODE_PROCESS_MEGABYTES }],
-  ['test-runtime', { perThousandFiles: 40, base: NODE_PROCESS_MEGABYTES }],
-]);
+const COMPILED_IN_RUNNER = new Set(['structure', TYPECHECK]);
 
 type MemoryScale = {
   perThousandFilesMegabytes: number;
@@ -74,6 +32,7 @@ type MemoryScale = {
   programMegabytes?: number;
   programInChildren?: true;
   holdsProgram?: (projectRoot: string) => boolean;
+  inProject?: (projectRoot: string) => MemoryScale | undefined;
 };
 
 function withProgramRoots<Scale>(analyzerName: string, scale: Scale): Scale {
@@ -102,7 +61,7 @@ function programNeed(
 ): Pick<MemoryScale, 'programMegabytes' | 'holdsProgram'> {
   const server = sharedTypedServer(environment) === undefined ? undefined : served;
   return {
-    programMegabytes: server?.keptMegabytes ?? megabytes,
+    programMegabytes: Math.min(server?.keptMegabytes ?? megabytes, megabytes),
     holdsProgram: (projectRoot) =>
       holdsProgram(projectRoot) && !(server?.served(projectRoot) ?? false),
   };
@@ -122,19 +81,38 @@ function programScale(
       };
 }
 
+function sizedByProject(
+  analyzerName: string,
+  environment: Environment,
+  scale: MemoryScale,
+): MemoryScale {
+  return COMPILED_IN_RUNNER.has(analyzerName)
+    ? {
+        ...scale,
+        inProject: (projectRoot) =>
+          compiledInRunner(projectRoot)
+            ? memoryScaleOf(analyzerName, environment, OTHER_COMPILER)
+            : scale,
+      }
+    : scale;
+}
+
 export function memoryScaleOf(
   analyzerName: string,
   environment: Environment,
+  compilers: Compilers = 'tsrs',
 ): MemoryScale | undefined {
-  const sizing = SIZINGS.get(analyzerName);
-  return sizing === undefined
-    ? undefined
-    : {
-        perThousandFilesMegabytes: sizing.perThousandFiles,
-        baseMegabytes: sizing.base,
-        extensions: codeExtensionNames,
-        ...programScale(analyzerName, sizing, environment),
-      };
+  const sizing = sizingOf(analyzerName, compilers);
+  if (sizing === undefined) {
+    return undefined;
+  }
+  const scale = {
+    perThousandFilesMegabytes: sizing.perThousandFiles,
+    baseMegabytes: sizing.base,
+    extensions: codeExtensionNames,
+    ...programScale(analyzerName, sizing, environment),
+  };
+  return compilers === OTHER_COMPILER ? scale : sizedByProject(analyzerName, environment, scale);
 }
 
 function typechecksOwnProgram(settings: unknown): boolean {
@@ -144,8 +122,15 @@ function typechecksOwnProgram(settings: unknown): boolean {
 export function withOwnTypecheckProgram<
   Analyzer extends { readonly name: string; memoryScale?: MemoryScale },
 >(analyzer: Analyzer, settings: unknown): Analyzer {
-  const memoryScale = typechecksOwnProgram(settings) ? memoryScaleOf(analyzer.name, {}) : undefined;
-  return analyzer.name === TYPECHECK && memoryScale !== undefined
-    ? { ...analyzer, memoryScale }
+  return analyzer.name === TYPECHECK && typechecksOwnProgram(settings)
+    ? withOtherCompilerSizes(analyzer, {})
     : analyzer;
+}
+
+/** Sizes an analyzer for a compiler other than tsrs, which needs several times the memory for one program. */
+export function withOtherCompilerSizes<
+  Analyzer extends { readonly name: string; memoryScale?: MemoryScale },
+>(analyzer: Analyzer, environment: Environment): Analyzer {
+  const memoryScale = memoryScaleOf(analyzer.name, environment, OTHER_COMPILER);
+  return memoryScale === undefined ? analyzer : { ...analyzer, memoryScale };
 }
