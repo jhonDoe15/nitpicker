@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSource as parse } from '../max-value-sums/source/source-file.mts';
-import { findUnpagedListings } from './object-listings.mts';
+import { findUnpagedListings, unpagedListingRule } from './object-listings.mts';
 
 function java(imports: string, body: string) {
   const text = `${imports}\nclass Loader {\n  void load() {\n${body}\n  }\n}\n`;
@@ -65,5 +65,26 @@ describe('UnpagedListing', () => {
       ),
     ).toEqual([]);
     expect(java('', 'var items = repository.listObjects(request);')).toEqual([]);
+  });
+});
+
+describe('UnpagedListing receivers and messages', () => {
+  it('leaves a listing method that is called on no object', () => {
+    expect(java(AWS, 'listObjectsV2(request);')).toEqual([]);
+  });
+
+  it('tells how to page an object listing and a search', () => {
+    expect(
+      unpagedListingRule.message(
+        { line: 1, kind: 'listing', symbol: 'listObjects', key: 'listObjects' },
+        false,
+      ),
+    ).toContain('listObjectsV2Paginator');
+    expect(
+      unpagedListingRule.message(
+        { line: 1, kind: 'search', symbol: 'ftSearch', key: 'ftSearch' },
+        false,
+      ),
+    ).toContain('FT.SEARCH');
   });
 });
