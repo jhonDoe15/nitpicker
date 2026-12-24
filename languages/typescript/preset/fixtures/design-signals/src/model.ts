@@ -31,19 +31,26 @@ export class Account {
 }
 
 export class Toolkit {
+  private parsed = 0;
+  private rendered = 0;
+
   parseName(text: string): string {
+    this.parsed += 1;
     return text.trim();
   }
 
   parseAge(text: string): number {
+    this.parsed += 1;
     return Number(text);
   }
 
   renderName(name: string): string {
+    this.rendered += 1;
     return `<${name}>`;
   }
 
   renderAge(age: number): string {
+    this.rendered += 1;
     return String(age);
   }
 }

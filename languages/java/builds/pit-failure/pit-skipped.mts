@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
+import { textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 const UNMUTATED_FILE = 'unmutated-failures.txt';
 const SKIPPED_FILE = 'skipped-tests.txt';
@@ -34,18 +36,20 @@ function unmutatedFailureLines(output: unknown): string[] {
 export function writeUnmutatedFailures(pitDir: string, output: unknown): boolean {
   const lines = unmutatedFailureLines(output);
   if (lines.length > 0) {
-    writeFileSync(path.join(pitDir, UNMUTATED_FILE), `${lines.join('\n')}\n`);
+    writeLines(path.join(pitDir, UNMUTATED_FILE), lines, (line) => line);
   }
   return lines.length > 0;
 }
 
 function simpleName(testClass: string): string {
-  return testClass.split('.').at(-1) ?? testClass;
+  return textOf(testClass.split('.').at(-1));
 }
 
 export function unmutatedFailures(output: unknown): UnmutatedTest[] {
   const tests = unmutatedFailureLines(output).map((line) => {
-    const [, testClass = '', name = ''] = NOT_PASSING.exec(line) ?? [];
+    const parts = textsOf(NOT_PASSING.exec(line));
+    const testClass = textOf(parts[1]);
+    const name = textOf(parts[2]);
     const method = JUNIT_METHOD.exec(name)?.[1];
     return { testClass, label: `${simpleName(testClass)}.${method ?? name}` };
   });

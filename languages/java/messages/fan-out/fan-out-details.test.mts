@@ -179,7 +179,7 @@ function between(text: string, from: string, to: string): string {
 }
 
 describe('pmd/UnboundedReactiveFanOut', () => {
-  const fanOut = ruleText('UnboundedFanOut');
+  const fanOut = ruleText(FAN_OUT_RULE);
   const reactive = ruleText('UnboundedReactiveFanOut');
 
   it.each(SHARED)(
@@ -206,6 +206,16 @@ describe('pmd/UnboundedReactiveFanOut', () => {
         'for a zip, use Flux.fromIterable(items).flatMap(this::fetch, 8).collectList().',
         'An exception fits only when the collection is always small.',
       ].join(' '),
+    );
+  });
+});
+
+describe('a fan-out finding whose file is gone', () => {
+  it('keeps its generic message', () => {
+    const findings = [finding(1)];
+
+    expect(withFanOutDetails(findings, { projectRoot: projectWith('') + '/gone' })).toEqual(
+      findings,
     );
   });
 });

@@ -18,6 +18,7 @@ import {
 import { definingModules } from './defining-modules.mts';
 import { exportedConstants } from './exported-constants.mts';
 import { importedModule, loadedModule, type ModuleLoad } from './module-loads.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'copiedNumber' | 'copiedString';
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
@@ -62,7 +63,7 @@ function seenConstants(
       const member = name.split('.').at(-1) ?? name;
       const mentions = [member, ...(member === name ? (names.get(name) ?? []) : [])];
       const entry = { name, owner: specifier, mentions };
-      seen.set(valueKey(value), [...(seen.get(valueKey(value)) ?? []), entry]);
+      addToGroup(seen, valueKey(value), entry);
     }
   }
   return seen;

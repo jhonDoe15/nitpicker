@@ -173,4 +173,43 @@ describe('projectProxyAnnotations', () => {
       }),
     ).toEqual({ proxied: [], constraints: ['shop.Code', 'shop.Sku'] });
   });
+
+  it('follows the advice parameters past other annotations and generic types', () => {
+    expect(
+      project({
+        'shop/Cached.java': [
+          'import org.aspectj.lang.annotation.*;',
+          '@Aspect',
+          'class Cached {',
+          '  @Around("@annotation(marked)")',
+          '  @Deprecated',
+          '  Object around(Map<String, Object> cache, shop.marks.Kept marked) { return null; }',
+          '}',
+        ].join('\n'),
+      }).proxied,
+    ).toEqual(['shop.marks.Kept']);
+  });
+
+  it('takes the written name when the advice has no parameter list to bind it', () => {
+    expect(
+      project({
+        'shop/Half.java': [
+          'package shop;',
+          'import org.aspectj.lang.annotation.*;',
+          '@Aspect',
+          'class Half {',
+          '  @Pointcut("@annotation(marked)")',
+          '}',
+        ].join('\n'),
+      }).proxied,
+    ).toEqual(['shop.marked']);
+  });
+
+  it('names annotations declared in the default package without a leading dot', () => {
+    expect(
+      project({
+        'Later.java': '@org.springframework.scheduling.annotation.Async @interface Later {}',
+      }).proxied,
+    ).toEqual(['Later']);
+  });
 });

@@ -99,3 +99,12 @@ describe('processWaitsWithoutTimeout', () => {
     expect(lines(source)).toEqual([]);
   });
 });
+
+describe('an output that is handed on, not held', () => {
+  it('reports no read', () => {
+    const source =
+      'fun run(cmd: List<String>) {\n    val process = ProcessBuilder(cmd).start()\n    consume(process.inputStream)\n}\n';
+
+    expect(lines(source)).toEqual([]);
+  });
+});

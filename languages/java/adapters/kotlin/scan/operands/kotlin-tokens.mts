@@ -1,6 +1,7 @@
 import { literalAt } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { RawToken, Token } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const TOKEN = new RegExp(
   [
@@ -40,10 +41,7 @@ function kindOf(text: string): string {
 }
 
 function stringToken(scanned: Scanned, start: number): RawToken {
-  const literal = literalAt(scanned, start);
-  if (literal === undefined) {
-    return { kind: 'mark', text: '"', start, end: start + 1 };
-  }
+  const literal = present(literalAt(scanned, start));
   const text = scanned.source.slice(literal.start, literal.end);
   return { kind: 'string', text, start, end: literal.end, literal };
 }
@@ -73,16 +71,16 @@ export function kotlinTokens(scanned: Scanned): Token[] {
 }
 
 function pairStep(tokens: Token[], open: number[], index: number): number | undefined {
-  const text = tokens[index]?.text ?? '';
+  const { text } = present(tokens[index]);
   if (OPENERS.has(text)) {
     open.push(index);
     return undefined;
   }
-  const opener = CLOSERS.has(text) ? open.pop() : undefined;
   if (!CLOSERS.has(text)) {
     return undefined;
   }
-  return opener !== undefined && OPENERS.get(tokens[opener]?.text ?? '') === text ? opener : -1;
+  const opener = open.pop();
+  return opener !== undefined && OPENERS.get(present(tokens[opener]).text) === text ? opener : -1;
 }
 
 export function closingTokens(tokens: Token[]): Map<number, number> | undefined {

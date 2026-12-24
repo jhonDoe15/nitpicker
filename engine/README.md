@@ -192,14 +192,15 @@ both ways write the same bytes as separate calls.
 ### A build session (`session`)
 
 `nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]` serves the
-`java-module` requests of a whole build from one process (`src/engine/session/`, #4443, design in #4434). The build
+`java-module` and `effects-module` requests of a whole build from one process (`src/engine/session/`, #4443 and
+#4557, design in #4434). The build
 starts it once, before the first compile ends, with the settings every request shares; callers then run
 `java-module --session <folder> <request.json>` instead of `java-module <request.json>`. That caller hands the request
 to the session and exits as `java-module` would once the session has written the hand-back file; when there is no
 session in the folder, the session runs with another fingerprint, it ends before answering, or it answers that it
 could not serve the request, the caller serves the request in its own process and says why on stderr, so a build
 never loses a source set to the session (a request the session failed on fails the same way there, with the exit
-status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats`
+status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats` and `build-index`
 aside), the working folder (relative paths in a request) and `JAVA_HOME`.
 
 The inbox is plain files, the same on every platform and from Gradle workers, the Maven runner or Node:
@@ -210,11 +211,15 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `alive` | session | the time in milliseconds since 1970, rewritten every half second. Where `/proc` exists, a `pid` with no process means the session is gone, and a `pid` still there waits up to 120 s for the next beat (a suspended machine or stopped process); elsewhere an `alive` older than 10 s does. A caller in another process namespace than the session's never sees its process and serves its requests itself |
 | `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
+| `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
+| `<id>.index-module.json` | caller | one module for the build index (see "The build index"); written like the requests above |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
-| `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
+| `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
 The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
-leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
+between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
@@ -232,23 +237,40 @@ project, the Spring architecture rules), as a request of one family, so what the
 again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
 architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
-`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
+
+**Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
+counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
+dump). For modules that each have their own classes, these are the files the `effects` command writes for the whole
+build. The session only compares a consumer with the modules it needs, so a class or `main` folder that another
+module also has still counts as the needed module's own. What each module found out about its own classes is kept
+for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
+view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
+idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
+between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
+session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+across both kinds of request in an inbox. Gradle sends a module's
+request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
+against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
+modules of that JDK in one `effects` command, as without a session (`languages/java/builds/effects/`, #4559).
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
 lists, and the files of a source folder only when no list names a file under it, so a folder that a list covers in
 part counts as that part) plus an eighth of the bytes of the jars on its class path (a class folder counts none),
-scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+scaled by what earlier units of the same kind that ran alone added to the resident memory. An `effects-module` unit
+counts the class files of its `main` and `dependency` entries as sources and the rest of its class path as jars. A
+waiting unit is admitted
 while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
 one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
 under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
 JDK stays) and hands freed pages back to the system. Parsed source trees are not kept between units yet: nothing reads
 them after their unit until the build phase of #4434 does.
 
-**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `status`, `line` with what
-`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `kind`, `status`, `line` with what
+`java-module` prints or `effects-module: <id>; <n> ms`, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
 `peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
 arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
 `java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
@@ -256,6 +278,55 @@ arguments and listing its files), `shared visit` for each visit that the `java` 
 `store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
 listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
+An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
+`summariesKept`.
+
+#### The build index
+
+The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
+the class files and, for names only the source shows, from the source files. No runner sends it yet.
+
+One request per module, `<id>.index-module.json`:
+
+```json
+{
+  "id": ":app",
+  "needs": [":lib"],
+  "published": false,
+  "sets": [{ "role": "main", "classes": ["app/build/classes"], "sources": ["app/src/main/java"], "generated": [] }],
+  "resources": ["app/src/main/resources"]
+}
+```
+
+`role` is `main` or `test`. A type whose source is under a `generated` root has the role `Generated`. `published` says
+whether code outside the build uses the module; without it that question is unknown for what such code could reach.
+Every folder listed must exist: a caller leaves out the folders its build does not have. References to `java.*` and
+`jdk.*` are left out. Words of resource files of up to 1 MiB and of string constants are kept, as names reflection can
+use.
+
+The `finish` file, written as `finish.part` and renamed, holds the plan and where the report goes:
+
+```json
+{ "modules": [{ "id": ":lib" }, { "id": ":app", "needs": [":lib"] }], "report": "build-index.json" }
+```
+
+An empty `finish` file runs no build phase. The report counts types, members, references and their bytes per module.
+`--debug build-index=<file>` writes every answer, one symbol a line. A plan that cannot be read or a report that cannot
+be written ends the session with a non-zero exit status and leaves no earlier report behind.
+
+An answer about who uses a symbol is unknown, never "nobody", in these cases:
+
+- A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
+  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  module it needs. A module the plan does not list is hidden.
+- The symbol is a compile-time constant, because javac copies the value into its readers.
+- Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local
+  variable, a source-only annotation).
+- Nothing uses a method the platform calls (`equals`, `main`, the serialization methods) or a public or protected method
+  of a type that extends or implements a type from outside the build.
+
+A call to a method counts as a use of every method that overrides it. A call that javac removes, inside a branch that a
+constant switches off, is not seen.
 
 ## Custom rules
 
@@ -453,12 +524,25 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
-- Two engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator` and `--main-roots`.
-  Their rows print as `pmd/ThreadLocalNeverRemoved` and `pmd/BypassedCollaborator`. `ThreadLocalNeverRemoved` reads
+- `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
+  test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
+- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
+  Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
+  `pmd/HttpClientWithoutBootBuilder`,
+  `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
+  `pmd/ConfigurationPropertiesNotValidated`; `NestedConstraintsNotCascaded` prints as
+  `pmd/NestedConstraintsNotCascaded`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
-  client or JSON mapper although it is given one. When the engine does not run, neither rule runs: PMD has no
+  client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
+  timeouts that a Spring Boot application builds without the auto-configured builder. `SelfBuiltClient` reports a Spring stereotype class that builds its own
+  outbound client and keeps it. `HandBuiltBean` reports `new` on a Spring component that relies on the
+  container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
+  shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
+  checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
+  never goes into. When the engine does not run,
+  none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
@@ -649,6 +733,20 @@ the grammar rejects is handed back and left out of every row. The format and the
 `docs/internals.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
+## Where state is written (`src/context/state/`)
+
+`nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
+class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
+and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
+compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
+are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
+open as findings of `state/write`, for the proof tool.
+`--whole-project --skipped-checks` (Java) prints instead the findings of `skipped-construction-check`: every
+constructor that stores a field holds its value to a condition, and another method that the project or a framework uses
+stores its parameter there with no check. It reads the call sites of the listed files as well.
+
 ## Shared rule concepts (`src/context/concepts/`)
 
 A rule that means the same in several languages is written once here. A concept asks its questions through the
@@ -740,6 +838,11 @@ missed and 7 extra. The 19 differences are type questions (a raw `Constructor` r
 overload, a lambda parameter inside `argThat`, the diamond on a self-bounded class) and one file tree-sitter
 parses differently. 302 of the 342 rules fire on these projects; `tests/fixtures/builtins` makes most of the
 rest fire.
+
+Known upstream bug: PMD 7.16.0 drops supertypes without type parameters from a raw type, however it is written
+(declared, extended or built) and wherever the class comes from (sources, compiled classes or jars): a raw `Serde` is no
+`Closeable` there, and `new ArrayList()` no `RandomAccess`, so `typeIs` misses them. The engine keeps them, as Java does
+(`tests/expected/raw-pmd-missed.json`).
 
 ## Memory
 
@@ -1078,7 +1181,7 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
-  model's row of each module), each function's metrics
+  model's row of each module, `--imports` one row per import from a listed file to a listed file), each function's metrics
   (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.
@@ -1162,8 +1265,8 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
 
-A parallel run starts one `typescript-typed-serve` and keeps its compiler for the whole run, so a file that
-several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
+several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
@@ -1174,26 +1277,24 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
-The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
-run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. All
-of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
-works on others; each call has its own channel to it and waits only for its own answers. The first call starts the
-compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
-part way) retires it, and the next call starts another. A compiler that sends nothing for 10 minutes while a question waits is
-stopped, and the call's error says so. A call's first snapshot is built from the latest one any
-call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
-released once no call uses it and a newer one is the latest. When no call has run or waited for 2 s, the server
-asks the compiler to close the project the latest snapshot holds and replaces that snapshot with one that holds none,
-so the compiler frees the last package's program and types between packages and while the run goes on after its last
-call; the next call opens its project from nothing and parses its files again. A call that joins the snapshot while
-it is being closed keeps it. `--debug typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2
-s), and 0 never closes the project. Each snapshot records how many entries of the run's log
-of changed files it holds, so a call that builds on an older snapshot still tells the compiler about every file that
-changed since, even when another call saw the change first. The run's server (`shared/engine/typed-server/`) sends a
-job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
-ledger leases room for its program (half the compiler's memory limit); a call that gets no room runs once room is
-leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
-A compiler of a call's own, outside the server, still uses the MessagePack pipe.
+The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
+server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
+answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call takes the
+idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The others stop
+with their call, so a call that runs beside another parses its program from nothing. The compiler's JSON-RPC mode
+(`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
+cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
+compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is
+stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to
+release its snapshot, so it frees the last package's program and types between packages and while the run goes on
+after its last call; the next call opens its project from nothing and parses its files again. `--debug
+typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2 s), and 0 never closes the project. A
+compiler that loads another project makes a new snapshot and then releases the last one, so it sees every file that
+changed, appeared or went away since and still reuses what it parsed of unchanged files. The run's server
+(`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
+machine's cores run and the run's memory ledger leases room for its compiler (half the compiler's memory limit); a
+call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
+`docs/internals.md` (Shared typed server).
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
@@ -1709,6 +1810,8 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
+  from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
   built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
   one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each

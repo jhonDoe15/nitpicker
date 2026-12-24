@@ -11,6 +11,10 @@ import {
   strykerRunConfig,
   writeTemporaryFile,
 } from './stryker/stryker-config.mts';
+import {
+  keepingProjectTypeScriptInTests,
+  redirectedForChecker,
+} from './stryker/project-typescript.mts';
 import { withProcessListing } from './stryker/ps-stand-in.mts';
 import { readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import {
@@ -56,6 +60,8 @@ import type { StrykerConfig } from '../../../preset/project-configs/project-conf
 import { normalizeMutation, withUnreachedMutantsUncovered } from '../reporting/tests.mts';
 import { withMutationSourceHashes } from '../reporting/source-hashes.mts';
 
+type StrykerCommandRunner = typeof runStryker;
+
 type StrykerRun = {
   readonly options: QualityAreaOptions;
   readonly sourceConfig: StrykerConfig;
@@ -75,9 +81,10 @@ export function runMutation(options: QualityAreaOptions): Promise<Finding[]> {
   });
 }
 
-async function mutationReport(
+export async function mutationReport(
   options: QualityAreaOptions,
   targets: readonly string[] | undefined,
+  stryker: StrykerCommandRunner = runStryker,
 ): Promise<MutationOutcome> {
   const testRunner = projectTestRunner(options);
   const unsupported = unsupportedMutationRunner(options, testRunner.runner);
@@ -101,12 +108,17 @@ async function mutationReport(
   return targets !== undefined &&
     configuredTargets(targets, mutatePatterns(sourceConfig)).length === 0
     ? { report: { files: {} } }
-    : strykerReport(options, { sourceConfig, targets, testRunner });
+    : strykerReport(options, { sourceConfig, targets, testRunner, stryker });
 }
 
 async function strykerReport(
   options: QualityAreaOptions,
-  { sourceConfig, targets, testRunner }: Omit<StrykerRun, 'options' | 'createdFiles'>,
+  {
+    sourceConfig,
+    targets,
+    testRunner,
+    stryker,
+  }: Omit<StrykerRun, 'options' | 'createdFiles'> & { readonly stryker: StrykerCommandRunner },
 ): Promise<MutationOutcome> {
   const configPath = path.join(options.projectRoot, '.nitpicker-diff-stryker.config.mjs');
   const createdFiles = createdFilesTracker();
@@ -119,7 +131,7 @@ async function strykerReport(
       createdFiles,
       testRunner,
     });
-    const run = runStrykerOnce(options, configPath, written);
+    const run = runStrykerOnce(options, configPath, { ...written, stryker });
     if (run.skipped !== undefined) {
       return { skipped: run.skipped };
     }
@@ -200,12 +212,14 @@ async function writeStrykerConfig({
   readonly command: RunnerCommand;
   readonly config: StrykerConfig;
 }> {
-  const config = strykerRunConfig(
-    layeredStrykerConfig(
-      await runnerConfig({ options, sourceConfig, targets, createdFiles, testRunner }),
-      options.environment,
+  const config = keepingProjectTypeScriptInTests(
+    strykerRunConfig(
+      layeredStrykerConfig(
+        await runnerConfig({ options, sourceConfig, targets, createdFiles, testRunner }),
+        options.environment,
+      ),
+      { snapshot: options.snapshot, targets },
     ),
-    { snapshot: options.snapshot, targets },
   );
   writeTemporaryFile(
     configPath,
@@ -222,10 +236,14 @@ type StrykerOutcome =
 function runStrykerOnce(
   options: QualityAreaOptions,
   configPath: string,
-  written: { readonly command: RunnerCommand; readonly config: StrykerConfig },
+  written: {
+    readonly command: RunnerCommand;
+    readonly config: StrykerConfig;
+    readonly stryker: StrykerCommandRunner;
+  },
 ): StrykerOutcome {
   try {
-    runStryker(options, configPath, written.command);
+    written.stryker(options, configPath, written.command);
     return { config: written.config, notes: [] };
   } catch (error) {
     const failure = error instanceof Error ? uninstrumentedFile(error.message) : undefined;
@@ -235,7 +253,7 @@ function runStrykerOnce(
     }
     writeFileSync(configPath, `export default ${JSON.stringify(config, null, 2)};\n`);
     try {
-      runStryker(options, configPath, written.command);
+      written.stryker(options, configPath, written.command);
     } catch (retryError) {
       return { skipped: explainedSkip(options, retryError) };
     }
@@ -248,7 +266,7 @@ function runStryker(options: QualityAreaOptions, configPath: string, command: Ru
     options,
     relativeToolPath: '@stryker-mutator/core/bin/stryker.js',
     arguments_: ['run', configPath],
-    environment: withProcessListing(command.environment, {
+    environment: withProcessListing(redirectedForChecker(command.environment), {
       inheritedPath: options.environment['PATH'],
     }),
     acceptedStatuses: [0],

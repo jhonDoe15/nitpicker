@@ -37,6 +37,10 @@ exception route in the message: write that form, don't work around the rule.
   `onError` in the project covers every mutation.
 - A `memo` component gets props that stay the same between renders: constants at module level, `useMemo` values and
   `useCallback` functions, not `style={{ ... }}` or `onPick={() => ...}` (`nitpicker/react-no-unstable-memo-props`).
+- A custom hook whose result an effect depends on returns stable values: wrap objects and arrays in `useMemo` and
+  functions in `useCallback` inside the hook (`nitpicker/react-no-unstable-hook-dependency`).
+- A list row does not fetch its own data: fetch for all entries in one request above the list, or return the data
+  with the list, and pass it down (`structure/list-item-fetch`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
   `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })` or `s.items.filter(...)`
   alone (`nitpicker/react-no-unstable-selector-result`).

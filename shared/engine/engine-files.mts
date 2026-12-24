@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { writePieces } from '../report-output/pieces/json-pieces.mts';
 import { findEngine } from './engine-binary.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
@@ -108,6 +109,23 @@ export function engineStepOutput<Result>(
   return UNANSWERED;
 }
 
+function* fileListLines(files: Run['files']): Generator<string> {
+  for (const file of files) {
+    yield `${file.path}\t${file.display}\n`;
+  }
+}
+
+function writeFileList(list: string, files: Run['files']): void {
+  const handle = openSync(list, 'w');
+  try {
+    writePieces(fileListLines(files), (text) => {
+      writeFileSync(handle, text);
+    });
+  } finally {
+    closeSync(handle);
+  }
+}
+
 function outputIn<Result>(
   folder: string,
   {
@@ -120,7 +138,7 @@ function outputIn<Result>(
 ): Ran<Result> {
   const list = path.join(folder, 'files.tsv');
   const out = path.join(folder, 'out');
-  writeFileSync(list, files.map((file) => `${file.path}\t${file.display}\n`).join(''));
+  writeFileList(list, files);
   const { status, stderr } = runEngineSync([command, '--files', list, '--out', out], {
     binary,
     timeoutMs: TIME_LIMIT_MS,

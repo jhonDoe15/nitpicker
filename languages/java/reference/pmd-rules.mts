@@ -37,9 +37,10 @@ type Optional<Value> = Value | undefined;
 type OwnRuleset = { file: string; scope: string; spring?: Optional<boolean> };
 export type OwnPmdRule = { rule: string; scope: string; spring: boolean; message: string };
 
+const MAIN_SOURCES_ONLY = 'Main sources only.';
 const OWN_RULESETS: OwnRuleset[] = [
   { file: NITPICKER_RULESET, scope: 'Main and test sources.' },
-  { file: 'pmd-main-ruleset.xml', scope: 'Main sources only.' },
+  { file: 'pmd-main-ruleset.xml', scope: MAIN_SOURCES_ONLY },
   { file: 'pmd-test-ruleset.xml', scope: 'Test sources only.' },
   {
     file: 'spring-ruleset.xml',
@@ -55,13 +56,62 @@ const OWN_RULESETS: OwnRuleset[] = [
     file: 'reactor-ruleset.xml',
     scope: 'Main sources of a project with Reactor on the compile classpath.',
   },
-  { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
+  { file: 'rules/guards-ruleset.xml', scope: MAIN_SOURCES_ONLY },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
   {
+    rule: 'ReflectionOnPrivateMemberInTest',
+    scope: 'Test sources only, read against the classes of the same run.',
+    spring: false,
+    message:
+      'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
+  },
+  {
+    rule: 'HandBuiltBean',
+    scope: 'Main sources: `new` on a Spring component of the build.',
+    spring: true,
+    message:
+      'Inject the bean: a copy built with new has no injected fields, no lifecycle callbacks and no proxy, so annotations such as @Transactional do nothing.',
+  },
+  {
+    rule: 'SelfBuiltClient',
+    scope: 'Main sources: Spring stereotype classes.',
+    spring: true,
+    message:
+      'Take the client as a constructor parameter: one built inside the class cannot be replaced by a test or configured by the application.',
+  },
+  {
+    rule: 'HttpClientWithoutBootBuilder',
+    scope: 'Main sources of a Spring Boot application with Actuator or a tracing bridge.',
+    spring: true,
+    message:
+      'Build the client from the injected RestClient.Builder, WebClient.Builder or RestTemplateBuilder: a client from a static factory gets no observation, customizer or configured timeout, so its calls are missing from metrics and traces. Only Spring-managed classes and @Bean methods are checked, and a file that sets observation or client customizers itself is left alone.',
+  },
+  {
+    rule: 'SpringSecurityShadowedMatcher',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Spring Security applies the first matcher that matches a request, so for a path that an earlier rule of the same chain already matches, the later rule never applies and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
+  },
+  {
+    rule: 'ConfigurationPropertiesNotValidated',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Validated to the class. Spring Boot checks the constraints of a @ConfigurationProperties class only when it is @Validated, so without it the application starts with a blank secret or an out-of-range number.',
+  },
+  {
+    rule: 'NestedConstraintsNotCascaded',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Valid to the field, or to the element type of the list. Validation goes into a nested object only where @Valid is written, so its constraints are never checked.',
+  },
+  {
     rule: 'BypassedCollaborator',
-    scope: 'Main sources only.',
+    scope: MAIN_SOURCES_ONLY,
     spring: false,
     message:
       "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. It does not report clock reads in a class that compares or subtracts them, a new client or mapper that is kept or configured before use, or a collaborator that the class checks for null.",
@@ -95,7 +145,7 @@ function readRuleset(file: string): string {
 
 function messageText(raw: string): string {
   return raw
-    .replaceAll(ENTITY, (entity) => ENTITIES[entity] ?? entity)
+    .replaceAll(ENTITY, (entity) => String(ENTITIES[entity]))
     .replaceAll(QUOTED_BRACE, '$1')
     .replaceAll(DOUBLED_QUOTE, "'");
 }

@@ -8,6 +8,7 @@ import type {
   YamlRow,
   YamlState,
 } from './typed/config-types.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
 
 const PROFILE_KEYS = new Set(
   ['spring.config.activate.on-profile', 'spring.profiles'].map(relaxKey),
@@ -94,7 +95,8 @@ function propertyEntry(logical: string, line: number): ConfigEntry | undefined {
     return undefined;
   }
   const match = PROPERTY_KEY.exec(logical);
-  const [matched = '', rawKey = ''] = match ?? [];
+  const matched = String(match?.[0]);
+  const rawKey = String(match?.[1]);
   return {
     key: unescapeProperty(rawKey),
     value: unescapeProperty(logical.slice(matched.length).trim()),
@@ -143,7 +145,7 @@ function readYamlLine(state: YamlState, raw: string, line: number): void {
     return;
   }
   const row = { content, indent, line };
-  if (content === '-' || content.startsWith('- ')) {
+  if (/^-(?: |$)/u.test(content)) {
     readListItem(state, row);
   } else if (state.listIndent === undefined || indent <= state.listIndent) {
     state.listIndent = undefined;
@@ -179,7 +181,7 @@ function readYamlPair(state: YamlState, { content, indent, line }: YamlRow): voi
 
 function readScalar(state: YamlState, { key, value, indent, line }: ScalarRead): void {
   state.blockIndent = indent;
-  if (!/^[|>]/.test(value) && !isOpenFlow(value) && !isOpenQuote(value)) {
+  if (!(/^[|>]/.test(value) || isOpenFlow(value) || isOpenQuote(value))) {
     for (const entry of flowEntries(key, value, line)) {
       state.entries.push(entry);
     }
@@ -200,24 +202,31 @@ function isOpenQuote(value: string): boolean {
   return value.startsWith("'") && !/^'(?:[^']|'')*'$/.test(value);
 }
 
+type FlowNode = { readonly key: string; readonly value: string };
+
 function flowEntries(key: string, value: string, line: number): ConfigEntry[] {
+  return [...depthFirst<FlowNode>({ key, value }, mappedPairs)].flatMap((node) =>
+    leafEntries(node, line),
+  );
+}
+
+function leafEntries({ key, value }: FlowNode, line: number): ConfigEntry[] {
   if (value.startsWith('[')) {
     return flowItems(value)
       .filter((item) => !/^[[{]/.test(item))
       .map((item) => ({ key, value: scalarValue(item), line, list: true }));
   }
-  if (value.startsWith('{')) {
-    return flowItems(value).flatMap((item) => flowPairEntries(key, item, line));
-  }
-  return [{ key, value: scalarValue(value), line, list: false }];
+  return value.startsWith('{') ? [] : [{ key, value: scalarValue(value), line, list: false }];
 }
 
-function flowPairEntries(parent: string, item: string, line: number): ConfigEntry[] {
+function mappedPairs({ key, value }: FlowNode): FlowNode[] {
+  return value.startsWith('{') ? flowItems(value).flatMap((item) => flowPair(key, item)) : [];
+}
+
+function flowPair(parent: string, item: string): FlowNode[] {
   const pair = splitPair(item);
   const value = pair === undefined ? '' : withoutNodeProperties(pair.value);
-  return pair === undefined || value === ''
-    ? []
-    : flowEntries(`${parent}.${pair.key}`, value, line);
+  return pair === undefined || value === '' ? [] : [{ key: `${parent}.${pair.key}`, value }];
 }
 
 function flowItems(value: string): string[] {
@@ -228,8 +237,7 @@ function flowItems(value: string): string[] {
     if (token === ',' && depth === 0) {
       parts.push('');
     } else {
-      const last = parts.length - 1;
-      parts[last] = `${parts[last] ?? ''}${token}`;
+      parts.push(`${String(parts.pop())}${token}`);
     }
   }
   return parts.map((part) => part.trim()).filter((part) => part !== '');

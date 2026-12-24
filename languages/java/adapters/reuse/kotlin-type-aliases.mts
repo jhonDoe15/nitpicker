@@ -2,6 +2,7 @@ import { folderOf as untypedFolderOf } from '../../../../shared/rules/entry-poin
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import type { BoundEntry, Definition, ProjectIndex, Reexport, Token } from './jvm-reuse-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const folderOf: (file: string) => string = untypedFolderOf;
 
@@ -52,7 +53,7 @@ function targetFile(
   target: readonly string[],
 ): string | undefined {
   if (target.length === 1) {
-    return (bindings.get(target[0] ?? '') ?? []).find(({ type }) => type === true)?.file;
+    return (bindings.get(present(target[0])) ?? []).find(({ type }) => type === true)?.file;
   }
   return typeFileOf(index, target.join(DOT), module);
 }
@@ -63,7 +64,7 @@ function aliasReexport(index: ProjectIndex, entry: BoundEntry, definition: Defin
     return [];
   }
   const to = targetFile(index, entry, parts.target);
-  const name = parts.target.at(-1) ?? '';
+  const name = present(parts.target.at(-1));
   return to === undefined || !isSubfolderFile(to, entry.file)
     ? []
     : [

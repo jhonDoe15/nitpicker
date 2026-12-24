@@ -146,11 +146,11 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
 }
 
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
-/// parameter and a value after an escaped backslash pair still are, and so is a whole pattern held in a variable named
-/// `regex`, which the message sends to `Pattern.compile`.
+/// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
+/// on purpose and is not reported.
 #[test]
 fn a_manually_escaped_value_is_not_reported() {
-    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [13, 13, 21, 25]);
+    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [21, 25]);
 }
 
 /// A class that only stores, compares or hands on a context or bean factory is not a service locator; a class that
@@ -172,13 +172,13 @@ fn every_method_level_request_mapping_is_reported() {
 /// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
 /// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
 /// of a filter that is not unique (also on the id together with another column), a query that is also read in another
-/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
-/// runs on every path), a `limit` inside a subquery and offset paging still are.
+/// way, `anyMatch` or `findFirst().orElse` over the rows, a `size() > 1` check on two rows that does not throw right
+/// after the query (it may not run on every path), a `limit` inside a subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
     assert_eq!(
         lines_of("UnorderedQuery", "queries"),
-        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+        [30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
     );
 }
 
@@ -286,14 +286,14 @@ fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported(
 }
 
 /// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array (with
-/// an int offset and length) are not reported (#4083). A client passed to a constructor whose object is returned or
-/// stored in a field still is: neither proves the object keeps the client or that anyone closes it. So are a factory
-/// call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a sink name
-/// the class redeclares, a stream passed to a plain helper, a closeable built from a byte array and a file, and
-/// sockets built from a port.
+/// an int offset and length) are not reported (#4083). Nor is a client of `handedOffTypes` passed to a constructor whose
+/// object is returned or stored in a field: that object keeps it. A JDK resource passed the same way still is, as are a
+/// factory call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a
+/// sink name the class redeclares, a stream passed to a plain helper or a method, a closeable built from a byte array
+/// and a file, and sockets built from a port.
 #[test]
 fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
-    let expected = [44, 44, 50, 57, 57, 58, 59, 59, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
+    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98, 107, 108, 109];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
 
@@ -321,11 +321,18 @@ fn borrowed_factories_come_from_the_project() {
 /// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
 /// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
 /// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
+/// A field spelled with and without `this.` is one subject unless a local takes its name, and an `&&` or a self
+/// comparison confirms a guard only through an operand that reads the subject exactly (#4342).
 #[test]
 fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
     assert_eq!(
         locations_of("WeakAssertionInTest", "weak-assertions"),
         [
+            "RescueGaps.java:42",
+            "RescueGaps.java:48",
+            "RescueGaps.java:52",
+            "RescueGaps.java:58",
+            "RescueGaps.java:61",
             "WeakChains.java:56",
             "WeakChains.java:57",
             "WeakChains.java:58",
@@ -384,6 +391,20 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
     );
 }
 
+/// Putting back a value saved from the same state, after the test redirected it, is not reported; the redirect is
+/// (#4099). A value saved from other state or another property key, or with no redirect in between, is still reported.
+#[test]
+fn restoring_a_saved_value_is_not_reported_as_the_leak() {
+    assert_eq!(lines_of("GlobalStateLeakInTest", "restores"), [15, 25, 26, 33, 35, 41, 42, 44, 45]);
+}
+
+/// MD5 or SHA-1 that only derives a cache, shard or name-based id is not reported (#4105). Still reported: the same
+/// hash in a method that names a secret, and a method that does not say what the hash is for.
+#[test]
+fn a_hash_that_only_derives_a_stable_key_is_not_weak_crypto() {
+    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28, 32, 37]);
+}
+
 #[test]
 fn modifying_is_not_asked_of_derived_deletes() {
     assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
@@ -427,4 +448,16 @@ fn a_wait_on_a_future_checked_as_done_is_not_reported() {
 #[test]
 fn a_test_catch_that_only_rethrows_is_not_reported() {
     assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
+}
+
+#[test]
+fn lists_whose_sizes_were_compared_first_may_be_paired() {
+    assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
+}
+
+#[test]
+fn a_container_image_with_no_fixed_version_is_reported() {
+    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 20].map(|line| format!("Moving.java:{line}")).to_vec();
+    expected.sort_unstable();
+    assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
 }

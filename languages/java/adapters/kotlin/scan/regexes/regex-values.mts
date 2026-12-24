@@ -1,3 +1,5 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   UNQUOTED_REGEX_VALUE,
   PLAIN_TEXT_REGEX,
@@ -53,14 +55,14 @@ export function trimmed(code: string, { start, end }: Span): Span {
   return { start: from, end: from + text.trim().length };
 }
 
-function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
+export function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
   const level = depths[part.start];
   const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
     .map(({ index }) => part.start + index)
     .filter((index) => depths[index] === level);
   const starts = [part.start, ...pluses.map((index) => index + 1)];
   const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: ends[index] ?? part.end }));
+  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
 }
 
 function closingBrace(text: string, open: number): number {
@@ -71,7 +73,7 @@ function isEscapedDollar(literal: Literal, index: number): boolean {
   if (literal.raw) {
     return false;
   }
-  const slashes = (/\\*$/.exec(literal.text.slice(0, index))?.[0] ?? '').length;
+  const slashes = textOf(/\\*$/.exec(literal.text.slice(0, index))?.[0]).length;
   return slashes % 2 === 1;
 }
 
@@ -189,12 +191,13 @@ function unquotedIn(
 function receiverPart(scanned: Scanned, dot: number): Span | undefined {
   const before = scanned.code.slice(0, dot).trimEnd();
   const end = before.length;
-  const last = before.at(-1);
-  if (last === '"') {
-    const literal = scanned.literals.find((candidate) => candidate.end === end);
-    return literal === undefined ? undefined : { start: literal.start, end };
+  if (before.endsWith('"')) {
+    return {
+      start: present(scanned.literals.find((candidate) => candidate.end === end)).start,
+      end,
+    };
   }
-  if (last !== ')') {
+  if (!before.endsWith(')')) {
     return undefined;
   }
   const depths = parenDepths(scanned.code);

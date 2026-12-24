@@ -160,7 +160,6 @@ describe('overlaps on the probe project', () => {
         'C4Switches.java:6',
         ['errorprone/StatementSwitchToExpressionSwitch', 'pmd/NonExhaustiveSwitch'],
       ],
-      ['Encodings.java:9', ['errorprone/DefaultCharset', 'pmd/AvoidFileStream']],
       ['G12Worker.java:8', ['forbiddenapis/new-thread', 'pmd/ClassLoadEffect']],
       ['G13Guards.java:13', ['pmd/SqlConcatenation', 'spotbugs/SQL_INJECTION_JDBC']],
       ['G13Guards.java:19', ['pmd/SqlConcatenation', 'spotbugs/SQL_INJECTION_JDBC']],
@@ -189,7 +188,6 @@ describe('overlaps on the probe project', () => {
       ['Misc.java:23', ['errorprone/SynchronizeOnNonFinalField', 'pmd/AvoidSynchronizedStatement']],
       ['Numbers.java:10', ['checkstyle/MagicNumber', 'errorprone/ComparisonOutOfRange']],
       ['Numbers.java:12', ['errorprone/MathAbsoluteNegative', 'spotbugs/PREDICTABLE_RANDOM']],
-      ['Numbers.java:7', ['checkstyle/MagicNumber', 'errorprone/BadShiftAmount']],
       ['Numbers.java:8', ['errorprone/RandomCast', 'spotbugs/PREDICTABLE_RANDOM']],
       [
         'Numbers.java:9',

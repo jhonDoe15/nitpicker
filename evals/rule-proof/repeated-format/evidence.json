@@ -1,0 +1,301 @@
+{
+  "id": "repeated-format",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 11,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 18,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "vite-asset-url",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "578fc7be91bc",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 316,
+          "message": "The regex `new\\s+URL.+import\\.meta\\.url` is also written in packages/vite/src/node/plugins/assetImportMetaUrl.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f1df9a7b4af",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 321,
+          "message": "The regex `\\bnew\\s+URL\\s*\\(\\s*('[^']+'|\"[^\"]+\"|`[^`]+`)\\s*,\\s*import\\.meta\\.url\\s*(?:,\\s*)?\\)` is also written in packages/vite/src/node/plugins/assetImportMetaUrl.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "21cf626f97a7",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 59,
+          "message": "The regex `new\\s+URL.+import\\.meta\\.url` is also written in packages/vite/src/node/optimizer/rolldownDepPlugin.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "b397dfebf70a",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 64,
+          "message": "The regex `\\bnew\\s+URL\\s*\\(\\s*('[^']+'|\"[^\"]+\"|`[^`]+`)\\s*,\\s*import\\.meta\\.url\\s*(?:,\\s*)?\\)` is also written in packages/vite/src/node/optimizer/rolldownDepPlugin.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "d91453eb2620",
+          "rule": "structure/function-statements-limit",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "rolldownDepPlugin.transform.handler has 22 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {\"rule\":\"function-statements-limit\",\"paths\":[\"packages/vite/src/node/optimizer/rolldownDepPlugin.ts\"],\"function\":\"rolldownDepPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0fd82630ca16",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "parameters for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "51832a7060ba",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "maxControlNesting for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "845f84ea90df",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "lines for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "eea59431b73f",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "statements for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4e5bea17336a",
+          "rule": "typescript-typecheck/TS7030",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "Not all code paths return a value.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ee68611df134",
+          "rule": "functional/no-let",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 319,
+          "message": "Unexpected let, use const instead.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6e4d19af8c6d",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 320,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "074fac056916",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-member-access",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "Unsafe use of the `any` value `code` in assetImportMetaUrlPlugin.transform.handler: it affects 6 places. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-member-access\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "98487d51e107",
+          "rule": "nitpicker/cognitive-complexity",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "This function has a cognitive complexity of 46; the limit is 15. Move nested branches and conditions into smaller named functions.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "69474b7ddaee",
+          "rule": "structure/function-control-nesting-limit",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "assetImportMetaUrlPlugin.transform.handler nests control flow 4 deep (limit 2). Return early instead of nesting. If this is intended, add {\"rule\":\"function-control-nesting-limit\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"function\":\"assetImportMetaUrlPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7000e98fe2a9",
+          "rule": "structure/function-statements-limit",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "assetImportMetaUrlPlugin.transform.handler has 51 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {\"rule\":\"function-statements-limit\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"function\":\"assetImportMetaUrlPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "85ed2efd07e4",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "statements for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9c69657df939",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "maxControlNesting for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e1bde1bb6ee6",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "parameters for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f886415ec9cc",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "lines for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0239a12afde2",
+          "rule": "functional/no-let",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 62,
+          "message": "Unexpected let, use const instead.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7bb507e7a2a8",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 63,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "vite-plugins",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "a60b05eaec3f",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/asset.ts",
+          "line": 65,
+          "message": "The regex `[?&]inline\\b` is also written in packages/vite/src/node/plugins/css.ts, packages/vite/src/node/plugins/worker.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "22ee801667fe",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/css.ts",
+          "line": 249,
+          "message": "The regex `[?&]html-proxy\\b` is also written in packages/vite/src/node/plugins/html.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e0cf7896d82",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/css.ts",
+          "line": 252,
+          "message": "The regex `[?&]inline\\b` is also written in packages/vite/src/node/plugins/asset.ts, packages/vite/src/node/plugins/worker.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "140be5cb4550",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/esbuildBannerFooterCompatPlugin.ts",
+          "line": 22,
+          "message": "The regex `\\.(m?ts|[jt]sx)$` is also written in packages/vite/src/node/plugins/oxc.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "d36da24aec2a",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/html.ts",
+          "line": 64,
+          "message": "The regex `[?&]html-proxy\\b` is also written in packages/vite/src/node/plugins/css.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "e2ae8d551f97",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/oxc.ts",
+          "line": 218,
+          "message": "The regex `\\.(m?ts|[jt]sx)$` is also written in packages/vite/src/node/plugins/esbuildBannerFooterCompatPlugin.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        },
+        {
+          "key": "bf54982113e4",
+          "rule": "repeated-format",
+          "file": "packages/vite/src/node/plugins/worker.ts",
+          "line": 354,
+          "message": "The regex `[?&]inline\\b` is also written in packages/vite/src/node/plugins/asset.ts, packages/vite/src/node/plugins/css.ts. Define it once and use that definition everywhere.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "gson-main",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ripgrep-crates",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

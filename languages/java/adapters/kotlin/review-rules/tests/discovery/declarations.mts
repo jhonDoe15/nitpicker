@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import { groupOf } from '../typed/indexing.mts';
 import type { ClassInfo, Header, SuperType, TestScanned } from '../typed/discovery-types.mts';
@@ -37,6 +38,7 @@ const SUPERTYPE_HEAD = /^\s*([\w.]+)/u;
 const HEADER_MARKS = /[()[\]{}<>:\n]/gu;
 const SPLIT_MARKS = /[([<{)\]>},]/gu;
 const NEXT_ANGLE: Record<string, number | undefined> = { '<': 1, '>': -1 };
+const NEXT_DEPTH: Record<string, number | undefined> = { '(': 1, '[': 1, ')': -1, ']': -1 };
 const MAX_ANNOTATION_TOKENS = 40;
 const WINDOW = 160;
 
@@ -45,7 +47,7 @@ export function unquote(raw: string): string {
 }
 
 export function simpleName(qualified: string): string {
-  return lastSegment(unquote(qualified)) ?? '';
+  return lastSegment(unquote(qualified));
 }
 
 function argumentsBefore(
@@ -100,13 +102,12 @@ export function headerBefore(scanned: TestScanned, index: number): Header {
 
 function continuesHeader(scanned: TestScanned, newline: number): boolean {
   const continues = '{,:'.includes(nextSignificant(scanned.code, newline + 1) ?? ' ');
-  const hanging = ',:'.includes(previousSignificant(scanned, newline) ?? ' ');
+  const hanging = ',:'.includes(present(previousSignificant(scanned, newline)));
   return continues || hanging;
 }
 
 function trackHeader(state: HeaderState, char: string, index: number): void {
-  state.depth += '(['.includes(char) ? 1 : 0;
-  state.depth -= ')]'.includes(char) ? 1 : 0;
+  state.depth += NEXT_DEPTH[char] ?? 0;
   state.angle += state.depth === 0 ? (NEXT_ANGLE[char] ?? 0) : 0;
   if (char === ':' && state.depth === 0 && state.angle === 0 && state.colon < 0) {
     state.colon = index + 1;
@@ -170,7 +171,7 @@ function classAt(scanned: TestScanned, match: RegExpExecArray): ClassInfo[] {
   const header = headerEnd(scanned, after);
   const bodyClose = header.bodyOpen < 0 ? -1 : closeOf(scanned, header.bodyOpen);
   const before = headerBefore(scanned, match.index);
-  const nameStart = after - (named === undefined ? 0 : (named[1]?.length ?? 0));
+  const nameStart = after - (named === undefined ? 0 : groupOf(named, 1).length);
   return [
     {
       kind: groupOf(match, 1),

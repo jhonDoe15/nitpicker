@@ -9,7 +9,7 @@ import {
   type Fields,
 } from '../../../../../shared/values/readers.mts';
 import type { ToolContext } from '../typed/tool-types.mts';
-import { requireProjectConfig, toolLayers, unique } from '../project-tool-layers.mts';
+import { requireProjectConfig, toolLayers, unique } from '../layers/project-tool-layers.mts';
 import { environmentOf, readProjectPyright } from './pyright-project-config.mts';
 
 export const PYRIGHT_TOOL = 'pyright';

@@ -2,7 +2,7 @@
 //! scaled by what units that ran alone really added to the resident memory. A unit is admitted when the resident
 //! memory, what the running units may still add and its own footprint fit the budget; one unit always runs. Under
 //! pressure what the units keep and no waiting or running unit names is dropped, used longest ago first.
-use super::{Estimate, Running, Units};
+use super::{Estimate, Kinds, Running};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -15,26 +15,27 @@ const CLASSPATH_SHARE: u64 = 8;
 
 pub struct Budget {
     limit: u64,
-    scale: f64,
+    scales: Vec<f64>,
 }
 
 impl Budget {
     /// The budget given, else half the machine's memory, else 4 GB.
-    pub fn new(given: Option<u64>) -> Budget {
-        Budget { limit: given.or_else(|| total_memory().map(|total| total / 2)).unwrap_or(4 << 30).max(1), scale: 1.0 }
+    pub fn new(given: Option<u64>, kinds: usize) -> Budget {
+        let limit = given.or_else(|| total_memory().map(|total| total / 2)).unwrap_or(4 << 30).max(1);
+        Budget { limit, scales: vec![1.0; kinds] }
     }
 
     pub fn limit(&self) -> u64 {
         self.limit
     }
 
-    fn footprint(&self, estimate: &Estimate) -> u64 {
-        (raw(estimate) as f64 * self.scale) as u64
+    fn footprint(&self, kind: usize, estimate: &Estimate) -> u64 {
+        (raw(estimate) as f64 * self.scales[kind]) as u64
     }
 
     /// The footprint the waiting unit is admitted with, or `None` while it does not fit next to the running ones.
-    pub fn admit(&self, estimate: &Estimate, running: &[Running]) -> Option<u64> {
-        let footprint = self.footprint(estimate);
+    pub fn admit(&self, kind: usize, estimate: &Estimate, running: &[Running]) -> Option<u64> {
+        let footprint = self.footprint(kind, estimate);
         let parallel = std::thread::available_parallelism().map_or(1, usize::from);
         let fits = running.is_empty() || (running.len() < parallel && in_use(running) + footprint <= self.limit);
         fits.then_some(footprint)
@@ -42,26 +43,30 @@ impl Budget {
 
     /// Drops class path entries no unit named in `named` needs until the next unit (`head`) would fit, or, with
     /// nothing running, until the resident memory is inside the budget. Returns the entries and bytes dropped.
-    pub fn relieve(&self, units: &dyn Units, head: Option<&Estimate>, running: &[Running], named: &HashSet<PathBuf>) -> (usize, u64) {
-        let wanted = in_use(running) + head.map_or(0, |estimate| self.footprint(estimate));
+    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: &HashSet<PathBuf>) -> (usize, u64) {
+        let wanted = in_use(running) + head.map_or(0, |(kind, estimate)| self.footprint(kind, estimate));
         if wanted <= self.limit {
             return (0, 0);
         }
-        let dropped = units.evict(named, wanted - self.limit);
+        let free = wanted - self.limit;
+        let dropped = kinds.iter().fold((0, 0), |(entries, bytes), units| {
+            let (more, freed) = units.evict(named, free.saturating_sub(bytes));
+            (entries + more, bytes + freed)
+        });
         if dropped.0 > 0 {
             crate::release_freed_memory();
         }
         dropped
     }
 
-    /// Corrects the scale from a unit that ran alone: what it added to the resident memory against its raw estimate.
+    /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw estimate.
     pub fn learn(&mut self, unit: &Running) {
         let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else { return };
         if !unit.alone {
             return;
         }
         let ratio = peak.saturating_sub(start).max(BASE / 4) as f64 / raw(&unit.estimate).max(1) as f64;
-        self.scale = ((self.scale + ratio) / 2.0).clamp(0.1, 10.0);
+        self.scales[unit.kind] = ((self.scales[unit.kind] + ratio) / 2.0).clamp(0.1, 10.0);
     }
 }
 
@@ -107,6 +112,7 @@ mod tests {
 
     fn running(footprint: u64) -> Running {
         Running {
+            kind: 0,
             id: "a".into(),
             request: PathBuf::new(),
             estimate: Estimate::default(),
@@ -123,23 +129,23 @@ mod tests {
 
     #[test]
     fn one_unit_always_runs_and_a_second_waits_for_room() {
-        let budget = Budget { limit: 1, scale: 1.0 };
-        assert!(budget.admit(&Estimate::default(), &[]).is_some());
-        assert!(budget.admit(&Estimate::default(), &[running(BASE)]).is_none());
-        let roomy = Budget { limit: u64::MAX / 4, scale: 1.0 };
-        assert!(std::thread::available_parallelism().map_or(1, usize::from) < 2 || roomy.admit(&Estimate::default(), &[running(BASE)]).is_some());
+        let budget = Budget { limit: 1, scales: vec![1.0] };
+        assert!(budget.admit(0, &Estimate::default(), &[]).is_some());
+        assert!(budget.admit(0, &Estimate::default(), &[running(BASE)]).is_none());
+        let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
+        assert!(std::thread::available_parallelism().map_or(1, usize::from) < 2 || roomy.admit(0, &Estimate::default(), &[running(BASE)]).is_some());
     }
 
     #[test]
     fn the_scale_follows_units_that_ran_alone() {
-        let mut budget = Budget { limit: 1 << 40, scale: 1.0 };
+        let mut budget = Budget { limit: 1 << 40, scales: vec![1.0] };
         let mut unit = running(BASE);
         unit.start_rss = Some(100 << 20);
         unit.peak_rss = Some((100 << 20) + 3 * BASE);
         budget.learn(&unit);
-        assert!((budget.scale - 2.0).abs() < 1e-9, "{}", budget.scale);
+        assert!((budget.scales[0] - 2.0).abs() < 1e-9, "{}", budget.scales[0]);
         unit.alone = false;
         budget.learn(&unit);
-        assert!((budget.scale - 2.0).abs() < 1e-9);
+        assert!((budget.scales[0] - 2.0).abs() < 1e-9);
     }
 }

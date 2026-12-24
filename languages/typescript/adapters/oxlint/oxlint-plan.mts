@@ -6,7 +6,7 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { listNativeRules } from './plan/rule-listing.mts';
 import { readLayout } from '../../preset/head-policy.mts';
 import { END_TO_END_ROOT } from '../../preset/layout/end-to-end.mts';
-import { isInvokedModule } from '../typed/static-checks.mts';
+import { isInvokedModule } from '../typed/output/adapter-output.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { omitted } from '../../../../shared/config.mts';
@@ -21,6 +21,8 @@ import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-hos
 import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
 import type { ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
+
+const RULES = 'rules';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -184,7 +186,7 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   if (known !== undefined) {
     return known;
   }
-  const rules = enabledRules(fieldOf(config, 'rules'));
+  const rules = enabledRules(fieldOf(config, RULES));
   const metadataRules = metadataRulesOf(plan.metadataProjects, config, rules);
   const plain: GroupSettings = withReplayDecorations(
     {
@@ -266,10 +268,10 @@ export function ruleDefinition(config: unknown, ruleId: string): unknown {
   const separator = ruleId.lastIndexOf('/');
   const plugins = fieldOf(config, 'plugins');
   if (separator === -1) {
-    return fieldOf(fieldOf(fieldOf(plugins, '@'), 'rules'), ruleId);
+    return fieldOf(fieldOf(fieldOf(plugins, '@'), RULES), ruleId);
   }
   return fieldOf(
-    fieldOf(fieldOf(plugins, ruleId.slice(0, separator)), 'rules'),
+    fieldOf(fieldOf(plugins, ruleId.slice(0, separator)), RULES),
     ruleId.slice(separator + 1),
   );
 }

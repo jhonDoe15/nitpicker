@@ -2,6 +2,8 @@ import { maskKotlinSource } from '../adapters/kotlin/rules/kotlin-literals.mts';
 import { closingIndex } from './brackets.mts';
 import { maskJavaSource } from './java-masking.mts';
 
+const KOTLIN = 'kotlin';
+
 const TEST_ANNOTATION =
   /@(?:[\w.]+\.)?(?:Test|ParameterizedTest|RepeatedTest|TestTemplate)\b(\s*\((?:[^()]|\([^()]*\))*\))?/g;
 const DISABLED = /@(?:[\w.]+\.)?(?:Disabled|Ignore)\b/;
@@ -10,7 +12,7 @@ const HEAD = /([^{};(=]*)\(/y;
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'synchronized', 'try', 'else']);
 const KOTLIN_NAME = /`([^`]+)`\s*$|(\w+)\s*$/;
 const JAVA_NAME = /(\w+)\s*$/;
-const AFTER_PARAMETERS: Record<string, RegExp> = {
+const AFTER_PARAMETERS = {
   java: /\s*(?:throws[^{;]*)?(\{)/y,
   kotlin: /\s*(?::[^={]*)?([{=])/y,
 };
@@ -19,7 +21,7 @@ const WRAPPER = /^\s*\w+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s*\{/;
 export type TestMethod = { name: string; body: string };
 
 function maskedSource(text: string, language: string): string {
-  return language === 'kotlin' ? maskKotlinSource(text).code : maskJavaSource(text);
+  return language === KOTLIN ? maskKotlinSource(text).code : maskJavaSource(text);
 }
 
 function lineIndent(code: string, index: number): number {
@@ -29,7 +31,7 @@ function lineIndent(code: string, index: number): number {
 
 function expressionEnd(code: string, from: number, indent: number): number {
   const lines = code.slice(from).split('\n');
-  let offset = from + (lines[0] ?? '').length;
+  let offset = from + String(lines[0]).length;
   for (const line of lines.slice(1)) {
     if (line.trim() !== '' && line.search(/\S/) <= indent) {
       return offset;
@@ -50,10 +52,7 @@ function bodyOf({
   indent: number;
   language: string;
 }): string | undefined {
-  const pattern = AFTER_PARAMETERS[language];
-  if (pattern === undefined) {
-    return undefined;
-  }
+  const pattern = language === KOTLIN ? AFTER_PARAMETERS.kotlin : AFTER_PARAMETERS.java;
   pattern.lastIndex = afterParameters;
   const match = pattern.exec(code);
   if (match === null) {
@@ -69,7 +68,7 @@ function bodyOf({
 }
 
 function nameOf(head: string, language: string): string | undefined {
-  if (language === 'kotlin') {
+  if (language === KOTLIN) {
     const match = /\bfun\b/.test(head) ? KOTLIN_NAME.exec(head) : undefined;
     return match?.[1] ?? match?.[2];
   }
@@ -80,13 +79,13 @@ type Method = { name: string; body: string; open: number };
 
 function methodAfter(code: string, from: number, language: string): Method | undefined {
   ANNOTATIONS.lastIndex = from;
-  const skipped = ANNOTATIONS.exec(code)?.[0].length ?? 0;
+  const skipped = String(ANNOTATIONS.exec(code)?.[0]).length;
   HEAD.lastIndex = from + skipped;
   const match = HEAD.exec(code);
-  const name = match === null ? undefined : nameOf(match[1] ?? '', language);
   if (match === null) {
     return undefined;
   }
+  const name = nameOf(String(match[1]), language);
   if (name === undefined || KEYWORDS.has(name)) {
     return undefined;
   }
@@ -123,7 +122,7 @@ export function testMethods(text: string, language: string): TestMethod[] {
 export function definedFunctions(text: string, language: string): TestMethod[] {
   const code = maskedSource(text, language);
   const starts =
-    language === 'kotlin'
+    language === KOTLIN
       ? [...code.matchAll(/\bfun\b/g)].map((match) => match.index)
       : [0, ...[...code.matchAll(/[;{}]/g)].map((match) => match.index + 1)];
   const found = new Map<number, TestMethod>();

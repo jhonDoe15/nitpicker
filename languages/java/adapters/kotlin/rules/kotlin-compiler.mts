@@ -6,6 +6,7 @@ import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compilerWarningRule } from './kotlin-rules.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Warning = { file: string; line: number; rule: string; text: string };
 type Kind = 'main' | 'test';
@@ -32,15 +33,15 @@ const advice: Readonly<Record<string, string>> = KOTLINC_ADVICE;
 export function parseCompilerWarnings(text: string): Warning[] {
   return text.split(/\r?\n/).flatMap((line) => {
     const match = WARNING.exec(line);
-    const rule = match === null ? undefined : compilerWarningRule(match[3] ?? '');
+    const rule = match === null ? undefined : compilerWarningRule(textOf(match[3]));
     return match === null || rule === undefined
       ? []
       : [
           {
-            file: match[1] ?? '',
+            file: textOf(match[1]),
             line: Number(match[2]),
             rule: rule.slice(TOOL.length + 1),
-            text: match[4] ?? '',
+            text: textOf(match[4]),
           },
         ];
   });
@@ -75,7 +76,7 @@ function warningFinding(
     rule,
     path: file,
     identity: next(`${rule}:${hash(subject)}`),
-    message: `${advice[rule] ?? ''} The compiler warns: ${text.replace(/\.$/, '')}.`,
+    message: `${present(advice[rule])} The compiler warns: ${text.replace(/\.$/, '')}.`,
     classification: 'enforceable',
     location: { line },
   };

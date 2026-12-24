@@ -237,3 +237,11 @@ describe('a directive in a file with locked inline configuration', () => {
     });
   });
 });
+
+describe('a run without configured analyzers', () => {
+  it('keeps every report', () => {
+    const run = { reports: new Map([['eslint-lint', { findings: [] }]]) };
+
+    expect(withSharedUnusedDirectives(run, undefined)).toBe(run);
+  });
+});

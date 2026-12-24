@@ -12,6 +12,7 @@ import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../adapters/style
 import { CATALOG_TOOLS, readCatalog } from '../messages/rule-messages.mts';
 import { GRADLE_PRESETS, MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { readToolText } from './tool-text/tool-text.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 export const JVM_ANALYZERS: Record<string, string[]> = { java: ['java'], kotlin: ['kotlin'] };
 export const JVM_BUILDS: Record<string, string[]> = Object.fromEntries(
@@ -108,17 +109,23 @@ function withoutLeadIn(text: string): string {
 
 function pmdText(rule: string, texts: ToolText<PmdText>): TextFields {
   const own = texts.rules[rule];
-  const text = own?.renamedTo === undefined ? own : texts.rules[own.renamedTo];
-  if (text === undefined) {
-    throw new Error(`The PMD ${texts.version} snapshot has no rule ${rule}`);
-  }
-  const [first = '', ...rest] = paragraphsOf((text.description ?? '').split(FENCE)[0] ?? '');
+  const text = required(
+    own?.renamedTo === undefined ? own : texts.rules[own.renamedTo],
+    `rule ${rule} in the PMD ${texts.version} snapshot`,
+  );
+  const description = required(text.description, `description of the PMD rule ${rule}`);
+  const [first = '', ...rest] = paragraphsOf(String(description.split(FENCE)[0]));
   const { first: summary, rest: more } = splitFirstSentence(first);
   const why = withoutLeadIn([more, ...rest].filter((part) => part !== '').join(' '));
   return {
-    summary: summary ?? '',
+    summary: String(summary),
     why: why === '' ? PMD_WHY : why,
-    links: [{ label: 'PMD rule documentation', url: text.url ?? '' }],
+    links: [
+      {
+        label: 'PMD rule documentation',
+        url: required(text.url, `documentation URL of the PMD rule ${rule}`),
+      },
+    ],
   };
 }
 
@@ -131,13 +138,16 @@ function checkstyleCheck(
     return { name: rule, category: synthetic };
   }
   const module = CHECKSTYLE_ID_MODULES[rule] ?? rule;
-  const name = Object.keys(texts.rules)
-    .filter((check) => module.startsWith(check))
-    .toSorted((a, b) => b.length - a.length)[0];
-  if (name === undefined) {
-    throw new Error(`The Checkstyle ${texts.version} snapshot has no check for ${rule}`);
-  }
-  return { name, category: texts.rules[name]?.category ?? '' };
+  const [name, { category }] = required(
+    Object.entries(texts.rules)
+      .filter(([check]) => module.startsWith(check))
+      .reduce<[string, CheckstyleText] | undefined>(
+        (best, entry) => (best === undefined || entry[0].length > best[0].length ? entry : best),
+        undefined,
+      ),
+    `check for ${rule} in the Checkstyle ${texts.version} snapshot`,
+  );
+  return { name, category };
 }
 
 function checkstyleText(
@@ -161,11 +171,14 @@ function checkstyleText(
 }
 
 function spotbugsText(rule: string, texts: ToolText<SpotbugsText>): TextFields {
-  const text = texts.rules[rule];
-  if (text === undefined) {
-    throw new Error(`The SpotBugs ${texts.version} snapshot has no pattern ${rule}`);
-  }
-  const [title, what] = SPOTBUGS_CATEGORIES[text.category] ?? ['', ''];
+  const text = required(
+    texts.rules[rule],
+    `pattern ${rule} in the SpotBugs ${texts.version} snapshot`,
+  );
+  const [title, what] = required(
+    SPOTBUGS_CATEGORIES[text.category],
+    `title of the SpotBugs category ${text.category}`,
+  );
   return {
     summary: `A SpotBugs ${title} pattern, \`${rule}\`.`,
     why: `SpotBugs reports ${what}, in the compiled classes of the main sources at medium confidence and above, plus the low-confidence rows of a chosen list of patterns; every pattern it reports fails the gate when the change adds it.`,

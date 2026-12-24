@@ -1,6 +1,6 @@
+import { reachableFrom } from '../../../../../shared/lists/lists.mts';
 import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
 import type { CouplingEdge } from '../../metrics/java-coupling-types.mts';
-import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 export type UsageProject = {
   readonly qualifier: string;
@@ -119,18 +119,10 @@ function isWiring(target: string): boolean {
 }
 
 function grownWiring(candidates: readonly CouplingEdge[]): Set<string> {
-  const wiring = new Set<string>();
-  const pending = candidates.filter(({ target }) => isWiring(target)).map(({ source }) => source);
-  for (const annotation of pending) {
-    if (!wiring.has(annotation)) {
-      wiring.add(annotation);
-      appendAll(
-        pending,
-        candidates.filter(({ target }) => target === annotation).map(({ source }) => source),
-      );
-    }
-  }
-  return wiring;
+  const direct = candidates.filter(({ target }) => isWiring(target)).map(({ source }) => source);
+  return reachableFrom(direct, (annotation) =>
+    candidates.filter(({ target }) => target === annotation).map(({ source }) => source),
+  );
 }
 
 function metaWiring(metas: ReadonlyMap<string, readonly string[]>): Set<string> {
@@ -176,6 +168,10 @@ function ownedClasses(
   ]);
 }
 
+export function classKey(qualifier: string, className: string): string {
+  return `${qualifier}\0${className}`;
+}
+
 export function mainUsages(
   projects: readonly UsageProject[],
   resolve: Resolve,
@@ -189,7 +185,7 @@ export function mainUsages(
   );
   const wires = wiringAnnotations(edges, ownedClasses(projects, edges), metas);
   for (const { source, target, qualifier } of edges) {
-    const own = `${qualifier}\0${outerClass(source)}`;
+    const own = classKey(qualifier, outerClass(source));
     const used = resolve(target, qualifier);
     if (wires(target)) {
       wired.add(own);

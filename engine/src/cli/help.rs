@@ -10,11 +10,21 @@ pub struct Command {
 }
 
 const fn public(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
-    Command { name, summary, usage, internal: false }
+    Command {
+        name,
+        summary,
+        usage,
+        internal: false,
+    }
 }
 
 const fn internal(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
-    Command { name, summary, usage, internal: true }
+    Command {
+        name,
+        summary,
+        usage,
+        internal: true,
+    }
 }
 
 pub const COMMANDS: &[Command] = &[
@@ -53,6 +63,7 @@ nitpicker-engine rust <folder or file>... [flags]
   --rules <id,custom/id,...>  the rules to run (default: every built-in rule and every rust rule of the files)
   --duplicates <tokens>       report token duplicates of at least that size
   --depth                     add the code model's depth row of each module
+  --imports                   add one row per import from a listed file to a listed file
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
@@ -106,10 +117,11 @@ nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   arguments: [...]}]}: each family writes what its own command writes; the hand-back file lists the families that
   stopped, with the exit status of their own command. --debug module-view=separate runs them one by one.
   --session hands the request to the session serving <inbox>, and serves it here when there is none"),
-    public("session", "one process serving the Java source sets of a whole build inside a memory budget", "\
+    public("session", "one process serving the Java source sets and effects of a whole build inside a memory budget", "\
 nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]
-  serves the java-module requests callers drop into <folder> (java-module --session <folder> does that) until a
-  file named finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
+  serves the requests callers drop into <folder>: java-module requests (java-module --session <folder> drops them)
+  and effects-module requests (one module of an effects request each, in dependency order), until a file named
+  finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
   --memory-budget-mb defaults to half the machine's memory; --debug build-stats=<file> counts each unit"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
@@ -131,18 +143,39 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
+    internal("rust-starts", "which calls leave a spawned task or thread running", "\
+nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
-nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
+nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]
   typescript: [--packages <file>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
-        [--release <n>] [--source <n>] [--lombok]"),
+        [--release <n>] [--source <n>] [--lombok]
+  rust: [--published <list>] [--other <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
-    internal("stated-values", "formats and value lists written more than once across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list]"),
+    internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
+nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
+    internal("mock-assertions", "tests that assert what a mock returns", "\
+nitpicker-engine mock-assertions --root <folder> --files <list> [--out <file>]"),
+    internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
+nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
+  --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
+  --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
+    internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
+nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
+  [--modules <file>] [--ask <file>] [--findings] [--rules helper-copy,helper-spelled]"),
+    internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
+nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
+    [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
+    internal("list-item-fetch", "list rows that each fetch their own data", "\
+nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
+    internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,conflicting-default]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
+    internal("java-conditions", "one business condition on a type written in several files", "\
+nitpicker-engine java-conditions --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] [--release <n>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
@@ -197,9 +230,21 @@ pub fn command(name: &str) -> Option<&'static Command> {
 /// The run settings and debug switches every command takes.
 fn settings() -> String {
     use crate::engine::settings::{DEBUG, SETTINGS};
-    let flags: Vec<(String, &str)> = SETTINGS.iter().map(|setting| (format!("{} {}", setting.flag, setting.value.unwrap_or("")).trim_end().to_string(), setting.help)).collect();
+    let flags: Vec<(String, &str)> = SETTINGS
+        .iter()
+        .map(|setting| {
+            (
+                format!("{} {}", setting.flag, setting.value.unwrap_or(""))
+                    .trim_end()
+                    .to_string(),
+                setting.help,
+            )
+        })
+        .collect();
     let width = flags.iter().map(|(flag, _)| flag.len()).max().unwrap_or(0);
-    let mut text = String::from("Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n");
+    let mut text = String::from(
+        "Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n",
+    );
     for (flag, help) in &flags {
         text.push_str(&format!("  {flag:width$}  {help}\n"));
     }
@@ -212,17 +257,32 @@ fn settings() -> String {
 
 /// The text of `nitpicker-engine --help`.
 pub fn overview() -> String {
-    let width = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
+    let width = COMMANDS
+        .iter()
+        .map(|command| command.name.len())
+        .max()
+        .unwrap_or(0);
     let listed = |internal: bool| -> String {
-        COMMANDS.iter().filter(|command| command.internal == internal).map(|command| format!("  {:width$}  {}\n", command.name, command.summary)).collect()
+        COMMANDS
+            .iter()
+            .filter(|command| command.internal == internal)
+            .map(|command| format!("  {:width$}  {}\n", command.name, command.summary))
+            .collect()
     };
     format!(
         "{}\n\nUsage: nitpicker-engine <command> [flags]   (`nitpicker-engine <command> --help` for its flags)\n\nCommands:\n{}\nSteps of nitpicker's own runs:\n{}\n{}\n{}\n",
-        version(), listed(false), listed(true), settings(), EXIT_STATUSES
+        version(),
+        listed(false),
+        listed(true),
+        settings(),
+        EXIT_STATUSES
     )
 }
 
 /// The text of `nitpicker-engine <command> --help`.
 pub fn of(command: &Command) -> String {
-    format!("{}: {}\n\nUsage: {}\n\nRun settings, --run <file.json> and --debug: `nitpicker-engine --help`.\n\n{}\n", command.name, command.summary, command.usage, EXIT_STATUSES)
+    format!(
+        "{}: {}\n\nUsage: {}\n\nRun settings, --run <file.json> and --debug: `nitpicker-engine --help`.\n\n{}\n",
+        command.name, command.summary, command.usage, EXIT_STATUSES
+    )
 }

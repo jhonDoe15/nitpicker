@@ -158,6 +158,16 @@ describe('running mutmut', () => {
     );
   });
 
+  it('does not retry a run that failed for another reason than the tests', () => {
+    const calls = callsLog();
+    const root = project({ 'mutmut-exit.txt': '2\n', 'mutmut-output.txt': 'Segmentation fault\n' });
+
+    expect(() => mutationFindings(contextFor(root))).toThrow(
+      'mutmut run exited 2 in the virtualenv environment:\nSegmentation fault',
+    );
+    expect(mutmutCalls(calls)).toHaveLength(1);
+  });
+
   it('points to also_copy when mutmut cannot collect its stats', () => {
     const root = project({
       'mutmut-exit.txt': '1\n',

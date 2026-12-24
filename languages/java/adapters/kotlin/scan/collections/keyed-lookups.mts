@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen } from '../kotlin-source.mts';
 import { loopBodies } from '../loops.mts';
@@ -31,7 +32,7 @@ function lambdaParts(body: string): { parameter: string; expression: string } | 
   }
   return parameter === undefined || parameter === null
     ? { parameter: 'it', expression: body.trim() }
-    : { parameter: parameter[1] ?? '', expression: body.slice(arrow + 2).trim() };
+    : { parameter: textOf(parameter[1]), expression: body.slice(arrow + 2).trim() };
 }
 
 function keyOf(side: string, parameter: string): string | undefined {
@@ -62,7 +63,7 @@ function lookupKey(body: string): string | undefined {
 
 function scopeAfter(code: string, from: number): { start: number; end: number } {
   const open = code.indexOf('{', from);
-  return { start: from, end: open === -1 ? code.length : closingIndex(code, open) };
+  return { start: from, end: closingIndex(code, open) };
 }
 
 function declarationOf(
@@ -106,7 +107,7 @@ export function keyedLookups(scanned: Scanned): Ruled[] {
   const { code } = scanned;
   const loops = loopBodies(code);
   return [...code.matchAll(LOOKUP)].flatMap((match) => {
-    const name = match[2] ?? '';
+    const name = textOf(match[2]);
     const open = match.index + match[0].length - 1;
     const key = lookupKey(code.slice(open + 1, closingIndex(code, open)));
     const declaration = key === undefined ? undefined : declarationOf(code, name, match.index);

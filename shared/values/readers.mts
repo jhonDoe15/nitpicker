@@ -27,6 +27,21 @@ export function fieldOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
+function exportsFunction<Module>(value: unknown, name: keyof Module & string): value is Module {
+  return typeof fieldOf(value, name) === 'function';
+}
+
+export function moduleExporting<Module>(
+  loaded: unknown,
+  name: keyof Module & string,
+  problem: string,
+): Module {
+  if (!exportsFunction<Module>(loaded, name)) {
+    throw new TypeError(problem);
+  }
+  return loaded;
+}
+
 export function fieldsOf(value: unknown): Fields {
   return typeof value === 'object' && value !== null
     ? Object.fromEntries(Object.entries(value))
@@ -87,4 +102,12 @@ export function textListsOf(value: unknown): Record<string, string[]> {
 
 export function hasField(value: Fields, key: string): boolean {
   return Object.hasOwn(value, key) && value[key] !== undefined;
+}
+
+export function parseNamedJson(text: string, name: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new TypeError(`${name} is not valid JSON: ${messageOf(error)}`, { cause: error });
+  }
 }

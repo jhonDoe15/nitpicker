@@ -1,6 +1,7 @@
 import { normalizeGitPath } from '../../git/normalize.mts';
 import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 import { isPlainObject } from '../../../../shared/values/readers.mts';
+import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 export { isPlainObject as isRecord };
 
@@ -53,7 +54,7 @@ export function normalizeFindingPath(value: string, context: string): string {
     normalizedPath === '..' ||
     normalizedPath.startsWith('../') ||
     normalizedPath.startsWith('/') ||
-    /^[A-Za-z]:\//.test(normalizedPath)
+    DRIVE_ROOT.test(normalizedPath)
   ) {
     throw new TypeError(`${context} must stay within the analyzed project`);
   }

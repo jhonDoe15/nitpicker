@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { variableNames } from '../../../preset/eslint-plugin/rules/typed/typescript-views.mts';
 import { importSpecifier } from '../imports/retarget.mts';
 import { moduleReferences } from '../model/module-references.mts';
 import { withProject } from '../model/project-model.mts';
@@ -19,14 +18,19 @@ import { declined, verifyEdits } from '../typed/project-views.mts';
 import { fullLayoutOf, loadPackages } from '../typed/reuse-views.mts';
 import type { FullLayout } from '../typed/reuse-views.mts';
 import { repointImport } from './repoint-import.mts';
+import {
+  CODE_FILE,
+  TEST_SUPPORT_FOLDER_PATH,
+} from '../../../../../shared/patterns/file-patterns.mts';
+import { IDENTIFIER_WORDS } from '../../../../../shared/patterns/text-patterns.mts';
 
 const ts = typescriptApi();
 
 const RULE = { tool: 'dead-code', rule: 'test-only-export' };
-const SUPPORT = /(?:^|\/)test-support\//u;
-const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 
-type Exported = { readonly name: string; readonly statement: TypeScript.Statement };
+type Named = { readonly name: string; readonly nameNode: TypeScript.Node };
+
+type Exported = Named & { readonly statement: TypeScript.Statement };
 
 function exportedDeclarations(sourceFile: TypeScript.SourceFile | undefined): Exported[] {
   return (sourceFile?.statements ?? []).flatMap((statement) => {
@@ -34,69 +38,47 @@ function exportedDeclarations(sourceFile: TypeScript.SourceFile | undefined): Ex
       (ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined) ?? []
     ).some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword);
     const declared = isExported ? declarationNames(statement) : [];
-    return declared.map((name) => ({ name, statement }));
+    return declared.map((named) => ({ ...named, statement }));
   });
 }
 
-function declarationNames(statement: TypeScript.Statement): string[] {
+export function declarationNames(statement: TypeScript.Statement): Named[] {
   if (ts.isVariableStatement(statement)) {
-    return variableNames(statement);
+    return statement.declarationList.declarations.flatMap(({ name }) =>
+      ts.isIdentifier(name) ? [{ name: name.text, nameNode: name }] : [],
+    );
   }
   const named =
     ts.isFunctionDeclaration(statement) ||
     ts.isClassDeclaration(statement) ||
     ts.isTypeAliasDeclaration(statement) ||
     ts.isInterfaceDeclaration(statement);
-  return named && statement.name !== undefined ? [statement.name.text] : [];
+  return named && statement.name !== undefined
+    ? [{ name: statement.name.text, nameNode: statement.name }]
+    : [];
 }
 
 function judge(
   project: Project,
   {
     name,
-    symbol,
+    nameNode,
     layout,
-  }: { readonly name: string; readonly symbol: string; readonly layout: FullLayout },
+  }: { readonly name: string; readonly nameNode: TypeScript.Node; readonly layout: FullLayout },
 ): { readonly testOnly: boolean; readonly local: boolean } {
-  const nameNode = nameNodeOf(project.sourceFile(name), symbol);
   const refs = (project.service.findReferences(project.absolute(name), nameNode.getStart()) ?? [])
     .flatMap(({ references }) => references)
     .map((reference) => project.nameOf(reference.fileName));
   const others = refs.flatMap((file) => (file !== undefined && file !== name ? [file] : []));
   function isTest(file: string): boolean {
-    return layout.isTestFile(file) || layout.isTestPath(file) || SUPPORT.test(file);
+    return (
+      layout.isTestFile(file) || layout.isTestPath(file) || TEST_SUPPORT_FOLDER_PATH.test(file)
+    );
   }
   return {
     testOnly: others.length > 0 && others.every(isTest),
     local: refs.filter((file) => file === name).length > 1,
   };
-}
-
-function nameNodeOf(
-  sourceFile: TypeScript.SourceFile | undefined,
-  symbol: string,
-): TypeScript.Node {
-  const found = exportedDeclarations(sourceFile).find((entry) => entry.name === symbol);
-  const statement = found?.statement;
-  if (statement !== undefined && ts.isVariableStatement(statement)) {
-    const declared = statement.declarationList.declarations.find(
-      ({ name }) => ts.isIdentifier(name) && name.text === symbol,
-    );
-    if (declared !== undefined) {
-      return declared.name;
-    }
-  }
-  if (
-    statement !== undefined &&
-    (ts.isFunctionDeclaration(statement) ||
-      ts.isClassDeclaration(statement) ||
-      ts.isTypeAliasDeclaration(statement) ||
-      ts.isInterfaceDeclaration(statement)) &&
-    statement.name !== undefined
-  ) {
-    return statement.name;
-  }
-  throw new TypeError(`${symbol} is not an exported declaration`);
 }
 
 function supportPath(context: FixContext, name: string): string {
@@ -115,7 +97,7 @@ function importsFor(
   project: Project,
   { name, target, text }: { readonly name: string; readonly target: string; readonly text: string },
 ): string[] {
-  const used = new Set(text.match(/[A-Za-z_$][\w$]*/gu));
+  const used = new Set(text.match(IDENTIFIER_WORDS));
   return moduleReferences(project.sourceFile(name))
     .filter(({ kind }) => kind === 'import')
     .flatMap(({ node, specifier }) => {
@@ -140,7 +122,7 @@ function importsFor(
         rebased ?? (module === undefined ? undefined : importSpecifier(project, target, module));
       return next === undefined
         ? []
-        : [node.getText().replace(node.moduleSpecifier.getText(), `'${next}'`)];
+        : [node.getText().replace(node.moduleSpecifier.getText(), () => `'${next}'`)];
     });
 }
 
@@ -191,7 +173,7 @@ export const testOnlyExportRecipe: ProjectRecipe = {
         (name) =>
           CODE_FILE.test(name) &&
           layout.isSourceFile(name) &&
-          !SUPPORT.test(name) &&
+          !TEST_SUPPORT_FOLDER_PATH.test(name) &&
           !packages.packageOf(path.join(context.projectRoot, name))?.published &&
           !context.inputs?.isExcepted?.('test-only-export', name),
       );
@@ -199,19 +181,19 @@ export const testOnlyExportRecipe: ProjectRecipe = {
       const fixes: ProjectFix[] = [];
       const notes: string[] = [];
       for (const name of candidates) {
-        const judged = exportedDeclarations(project.sourceFile(name)).map(({ name: symbol }) => ({
-          symbol,
-          ...judge(project, { name, symbol, layout }),
-        }));
+        const judged = exportedDeclarations(project.sourceFile(name)).map(
+          ({ name: symbol, nameNode }) => ({
+            symbol,
+            nameNode,
+            ...judge(project, { name, nameNode, layout }),
+          }),
+        );
         const testOnly = judged.filter((entry) => entry.testOnly);
         const [first] = testOnly;
         if (first === undefined) {
           continue;
         }
-        const line = project.lineOf(
-          name,
-          nameNodeOf(project.sourceFile(name), first.symbol).getStart(),
-        );
+        const line = project.lineOf(name, first.nameNode.getStart());
         const local = testOnly.find((entry) => entry.local);
         const planned: Planned =
           local === undefined

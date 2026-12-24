@@ -11,8 +11,8 @@ function sectionName(line: string): string | undefined {
 function splitOption(line: string): { key: string; value: string } {
   const equals = line.indexOf('=');
   const colon = line.indexOf(':');
-  const cut = [equals, colon].filter((index) => index >= 0).sort((a, b) => a - b)[0];
-  return cut === undefined
+  const cut = equals < 0 || (colon >= 0 && colon < equals) ? colon : equals;
+  return cut < 0
     ? { key: line, value: '' }
     : { key: line.slice(0, cut).trim(), value: line.slice(cut + 1).trim() };
 }
@@ -28,7 +28,7 @@ function addLine(sections: IniFile, state: IniFileState, raw: string): void {
   }
   const name = sectionName(line);
   if (isIndented(raw) && state.options !== undefined && state.current !== undefined) {
-    state.options.set(state.current, `${state.options.get(state.current) ?? ''}\n${line}`.trim());
+    state.options.set(state.current, `${String(state.options.get(state.current))}\n${line}`.trim());
   } else if (name !== undefined) {
     state.options = new Map<string, string>();
     sections.set(name, state.options);

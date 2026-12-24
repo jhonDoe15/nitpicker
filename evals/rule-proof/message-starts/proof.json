@@ -1,14 +1,10 @@
 {
   "issue": 4967,
   "language": "java",
+  "fact": true,
   "runner": "effects",
-  "engineArgs": [
-    "--debug",
-    "effects-starts"
-  ],
-  "rules": [
-    "_LeftoverWork"
-  ],
+  "engineArgs": ["--debug", "effects-starts"],
+  "rules": ["_LeftoverWork"],
   "expect": "Reports each message send that a listener of the same code consumes, next to the starts step 1 already reports. No wrong rows.",
   "cases": [
     {
@@ -16,16 +12,11 @@
       "kind": "sample",
       "repo": "https://github.com/spring-guides/gs-messaging-jms",
       "commit": "a773b2ce163bcd6b0f41350e5b132a5b160baea3",
-      "files": [
-        "complete/src/main/java/hello"
-      ],
+      "files": ["complete/src/main/java/hello"],
       "at": [
         {
           "file": "complete/src/main/java/hello/Application.java",
-          "lines": [
-            49,
-            49
-          ]
+          "lines": [49, 49]
         }
       ],
       "classpath": [
@@ -76,30 +67,19 @@
       "kind": "sample",
       "repo": "https://github.com/spring-projects/spring-kafka",
       "commit": "3b11042aa79159d12618dcaea4739a804d33a575",
-      "files": [
-        "samples/sample-01/src/main/java/com"
-      ],
+      "files": ["samples/sample-01/src/main/java/com"],
       "at": [
         {
           "file": "samples/sample-01/src/main/java/com/example/Controller.java",
-          "lines": [
-            28,
-            28
-          ]
+          "lines": [28, 28]
         },
         {
           "file": "samples/sample-01/src/main/java/com/example/Application.java",
-          "lines": [
-            68,
-            68
-          ]
+          "lines": [68, 68]
         },
         {
           "file": "samples/sample-01/src/main/java/com/example/Application.java",
-          "lines": [
-            74,
-            74
-          ]
+          "lines": [74, 74]
         }
       ],
       "classpath": [

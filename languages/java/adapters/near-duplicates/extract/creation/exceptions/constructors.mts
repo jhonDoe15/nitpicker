@@ -6,10 +6,9 @@ import { annotatedRest } from '../../../tree/nodes.mts';
 import { field, namedChildren, parentOf, present, required, squashed } from '../../syntax.mts';
 
 type ConstructorInfo = { readonly size: number; readonly throws: string[] };
-type ClassInfo = {
-  readonly constructors?: readonly ConstructorInfo[];
-  readonly jdk?: string;
-};
+type ClassInfo =
+  | { readonly constructors: readonly ConstructorInfo[]; readonly jdk?: undefined }
+  | { readonly jdk: string; readonly constructors?: undefined };
 type Lookup = {
   readonly info?: ClassInfo;
   readonly unsure?: true;
@@ -206,8 +205,19 @@ function inherited(superName: string, name: string, context: LookupContext): Loo
   return found ?? UNSURE;
 }
 
+function fromSupertypes(owner: Node, name: string, context: LookupContext): Lookup | undefined {
+  const supers = ownerTypes(owner)?.map(typeName);
+  const known = supers?.filter((superName) => superName !== undefined);
+  if (supers === undefined || known === undefined || known.length !== supers.length) {
+    return UNSURE;
+  }
+  return known
+    .map((superName) => inherited(superName, name, context))
+    .find((found) => found !== ABSENT);
+}
+
 function enclosing(creation: Node, name: string, context: LookupContext): Lookup | undefined {
-  const bodies = chainOf(creation.parent ?? undefined, (node) => node.parent ?? undefined).filter(
+  const bodies = chainOf(parentOf(creation), (node) => node.parent ?? undefined).filter(
     ({ type }) => type === 'class_body',
   );
   for (const body of bodies) {
@@ -215,14 +225,7 @@ function enclosing(creation: Node, name: string, context: LookupContext): Lookup
     if (member !== undefined) {
       return infoOf(member);
     }
-    const supers = ownerTypes(parentOf(body))?.map(typeName);
-    const known = supers?.filter((superName) => superName !== undefined);
-    if (supers === undefined || known === undefined || known.length !== supers.length) {
-      return UNSURE;
-    }
-    const outcome = known
-      .map((superName) => inherited(superName, name, context))
-      .find((found) => found !== ABSENT);
+    const outcome = fromSupertypes(parentOf(body), name, context);
     if (outcome !== undefined) {
       return outcome;
     }
@@ -247,6 +250,11 @@ function viaImports(name: string, context: LookupContext): Lookup {
   return imports.some(({ wildcard }) => wildcard) ? UNSURE : { info: { jdk: `java.lang.${name}` } };
 }
 
+function scopedInfo(type: Node, types: TypeSources): Lookup {
+  const text = squashed(type);
+  return /^[a-z]/u.test(text) ? (fromSource(types, text) ?? { info: { jdk: text } }) : UNSURE;
+}
+
 function classInfo(creation: Node, types: TypeSources): Lookup | undefined {
   const type = field(creation, 'type');
   const anonymous = creation.children.some(({ type: kind }) => kind === 'class_body');
@@ -254,8 +262,7 @@ function classInfo(creation: Node, types: TypeSources): Lookup | undefined {
     return undefined;
   }
   if (type.type === 'scoped_type_identifier') {
-    const text = squashed(type);
-    return /^[a-z]/u.test(text) ? (fromSource(types, text) ?? { info: { jdk: text } }) : UNSURE;
+    return scopedInfo(type, types);
   }
   if (type.type !== 'type_identifier') {
     return undefined;
@@ -279,7 +286,7 @@ export function isSingleConstructor(creation: Node, types?: TypeSources): boolea
     const size = namedChildren(required(creation, 'arguments')).length;
     return info.constructors.filter((found) => found.size === size).length === 1;
   }
-  return info !== undefined && SAFE_JDK.has(info.jdk ?? '');
+  return info !== undefined && SAFE_JDK.has(info.jdk);
 }
 
 export function thrownBy(creation: Node, types?: TypeSources): string[] | undefined {
@@ -288,5 +295,5 @@ export function thrownBy(creation: Node, types?: TypeSources): string[] | undefi
     const size = namedChildren(required(creation, 'arguments')).length;
     return info.constructors.filter((found) => found.size === size).flatMap(({ throws }) => throws);
   }
-  return info === undefined ? undefined : JDK_THROWS.get(info.jdk ?? '');
+  return info === undefined ? undefined : JDK_THROWS.get(info.jdk);
 }

@@ -36,7 +36,7 @@ function messageOf(written: string, verdict: Verdict): string {
   }
   const fix =
     verdict.replacement === undefined
-      ? `use a key that the ${verdict.prefix ?? ''} properties define.`
+      ? `use a key that the ${String(verdict.prefix)} properties define.`
       : `did you mean ${verdict.replacement}?`;
   return `${written} binds to no property, so Spring ignores it; ${fix} ${UNDECLARED_ROUTE}`;
 }
@@ -78,7 +78,7 @@ function knownIndex(
 function uniqueByLine(keys: readonly WrittenKey[]): WrittenKey[] {
   const seen = new Set<string>();
   return keys.filter(({ path: file, line, key }) => {
-    const id = `${file}\0${String(line)}\0${judgedKey(key)}`;
+    const id = JSON.stringify([file, line, judgedKey(key)]);
     const fresh = !seen.has(id);
     seen.add(id);
     return fresh;

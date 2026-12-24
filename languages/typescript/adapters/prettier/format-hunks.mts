@@ -30,7 +30,9 @@ export function formattingHunks(source: string, formatted: string): FormattingHu
   const end = commonPrefixLength(left.slice(start).toReversed(), right.slice(start).toReversed());
   const changedLeft = left.slice(start, left.length - end);
   const changedRight = right.slice(start, right.length - end);
-  if (changedLeft.length === 0 && changedRight.length === 0) return [];
+  if (changedLeft.length === 0 && changedRight.length === 0) {
+    return [];
+  }
   return alignedRuns(changedLeft, changedRight).map((run) => ({
     line: start + run.leftStart + 1,
     count: run.original.length,
@@ -58,7 +60,7 @@ function commonSubsequenceLengths(left: readonly string[], right: readonly strin
   const width = right.length + 1;
   const table = new Uint32Array((left.length + 1) * width);
   function cell(row: number, column: number): number {
-    return table[row * width + column] ?? 0;
+    return Number(table[row * width + column]);
   }
   for (const row of beyondReplacedOffsets(0, left.length).toReversed()) {
     for (const column of beyondReplacedOffsets(0, right.length).toReversed()) {
@@ -102,7 +104,7 @@ function insertionsBefore(
       line === right[candidate] || lengthAt(row + 1, candidate) >= lengthAt(row, candidate + 1),
   );
   return right
-    .slice(column, stop ?? right.length)
+    .slice(column, stop)
     .map((inserted): EditStep => ({ kind: 'insert', row, line: inserted }));
 }
 

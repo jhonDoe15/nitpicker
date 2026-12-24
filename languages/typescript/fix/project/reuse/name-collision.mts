@@ -7,7 +7,7 @@ import type { FixContext, Planned, Project, ProjectRecipe } from '../typed/proje
 import { declined, inCasing, renameEdits, verifyEdits } from '../typed/project-views.mts';
 import { recordPlan } from '../typed/reuse-views.mts';
 import type { PlanResult, ToolFinding } from '../typed/reuse-views.mts';
-import { reuseFindingsFor } from './reuse-findings.mts';
+import { findingLine, reuseFindingsFor } from './reuse-findings.mts';
 
 const ts = typescriptApi();
 
@@ -21,34 +21,32 @@ type NamedImport = {
 };
 
 function namedImports(project: Project, name: string): NamedImport[] {
-  return moduleReferences(project.sourceFile(name))
-    .filter(({ kind }) => kind === 'import')
-    .flatMap(({ node, specifier }) => {
-      const namedBindings = ts.isImportDeclaration(node)
-        ? node.importClause?.namedBindings
-        : undefined;
-      const module = specifier === undefined ? undefined : project.resolve(specifier, name);
-      return namedBindings !== undefined && ts.isNamedImports(namedBindings) && module !== undefined
-        ? namedBindings.elements.map((element) => ({
-            element,
-            module,
-            imported: (element.propertyName ?? element.name).text,
-            local: element.name.text,
-          }))
-        : [];
-    });
+  return moduleReferences(project.sourceFile(name)).flatMap(({ node, specifier }) => {
+    const namedBindings = ts.isImportDeclaration(node)
+      ? node.importClause?.namedBindings
+      : undefined;
+    const module = project.resolve(String(specifier), name);
+    return namedBindings !== undefined && ts.isNamedImports(namedBindings) && module !== undefined
+      ? namedBindings.elements.map((element) => ({
+          element,
+          module,
+          imported: (element.propertyName ?? element.name).text,
+          local: element.name.text,
+        }))
+      : [];
+  });
 }
 
 function aliasFor(symbol: string, module: string): string {
   const folder = path.posix.basename(path.posix.dirname(module));
-  const stem = folder === '.' ? (path.posix.basename(module).split('.')[0] ?? '') : folder;
+  const stem = folder === '.' ? path.posix.basename(module).replace(/\..*$/su, '') : folder;
   const isType = /^[A-Z]/u.test(symbol);
   const prefix = inCasing(stem, isType ? 'PascalCase' : 'camelCase');
   const rest = symbol.charAt(0).toUpperCase() + symbol.slice(1);
   return `${String(prefix)}${rest}`;
 }
 
-function planImporter(
+export function planImporter(
   context: FixContext,
   project: Project,
   { importer, finding }: { readonly importer: string; readonly finding: ToolFinding },
@@ -96,7 +94,7 @@ export const exportedNameCollisionRecipe: ProjectRecipe = {
       for (const finding of found) {
         for (const importer of sources) {
           const planned = planImporter(context, project, { importer, finding });
-          const line = finding.location?.line ?? 1;
+          const line = findingLine(finding);
           const located = { tool: finding.tool, rule: RULE, path: finding.path, line };
           recordPlan(result, { planned, finding: located, rule: RULE });
         }

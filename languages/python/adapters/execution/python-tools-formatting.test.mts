@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  lintOptions,
   FORMAT_REPORT,
   onlyUnparsableFiles,
   RUFF_REPORT,
@@ -115,6 +116,25 @@ describe('lint and format arguments', () => {
       '.',
     ]);
   });
+  it('leaves the target version to a project ruff config that sets one', () => {
+    const root = project({ 'pyproject.toml': '[tool.ruff]\ntarget-version = "py311"\n' });
+    const { context } = contextFor(root);
+    const optedIn = {
+      ...context,
+      toolPrecedence: { ruff: ['project'] },
+      spawn: () => ({
+        status: 0,
+        signal: undefined,
+        stdout: '\nlinter.rules.enabled = []\nlinter.per_file_ignores = {}\n',
+        stderr: '',
+        error: undefined,
+      }),
+    };
+
+    expect(
+      [context, optedIn].map((each) => lintOptions(each).includes('--target-version')),
+    ).toEqual([true, false]);
+  });
   it('gives black the excluded globs as one regular expression', () => {
     const calls = callsLog();
     const root = project({ 'pyproject.toml': '[tool.black]\n' });
@@ -134,7 +154,7 @@ describe('lint and format arguments', () => {
     const { context, reportRoot } = contextFor(root, { formatter });
 
     expect(runPythonTools(context)).toEqual([]);
-    expect(readReport(reportRoot, FORMAT_REPORT)).toMatch(/^[\s\S]*src\/demo\/a\.py$/);
+    expect(readReport(reportRoot, FORMAT_REPORT)).toMatch(/^[\s\S]*src\/demo\/a\.py\n$/);
   });
   it('still fails when the formatter exits with its failure status for another reason', () => {
     const root = project({ 'fail.json': JSON.stringify({ 'ruff format': 'invalid config' }) });

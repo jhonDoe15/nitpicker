@@ -54,6 +54,13 @@ write('src/errors.ts', [
   'import { NotFoundException } from "@nestjs/common";',
   'export class ProductMissing extends NotFoundException {}',
 ]);
+write('src/anonymous.ts', ['export default class extends Error {}']);
+write('src/loaders.ts', [
+  'import { MissingResource } from "./errors";',
+  'export default function () { throw new MissingResource(); }',
+  'export function load() { throw new MissingResource(); }',
+  'export declare function remote(): void;',
+]);
 write('src/filters.ts', [
   'import { Catch } from "@nestjs/common";',
   'import { DomainError, GloballyMapped, NamedByCatchAll, PermissionDenied, QuotedErr, ShortErr } from "./errors";',
@@ -73,6 +80,9 @@ write('src/app.module.ts', [
   '@Module({ providers: [{ provide: APP_FILTER, useClass: GlobalFilter }, { provide: APP_FILTER, useClass }] })',
   'export class AppModule {}',
   '@Module({ providers: [{ "provide": APP_FILTER, "useClass": QuotedFilter }] }) export class OtherModule {}',
+  '@Module({ providers: [{ provide: APP_FILTER, useValue: new ShortFilter() }, { provide: APP_FILTER }] })',
+  'export class ValueModule {}',
+  'export const extras = { ...app, [APP_FILTER]: 1 };',
 ]);
 write('src/main.ts', [
   'import { AllFilter } from "./filters";',
@@ -157,6 +167,12 @@ tester.run('no-unmapped-exception', rule, {
       '@Controller() export class R { constructor(private readonly orders: OrdersService) {} @Get() r() { return Promise.resolve().then(() => this.orders.find("1")).catch(() => null); } }',
     ),
     typed(
+      '@Controller() export class V { @Get() v() { function later() { throw new errors.PermissionDenied(); } return later.name; } }',
+    ),
+    typed(
+      'import { remote } from "./loaders";\n@Controller() export class W { @Get() w() { try { remote(); } catch (error) { throw error; } remote(); } }',
+    ),
+    typed(
       'import { Catch } from "@nestjs/common";\n@Catch(Error) class ErrorFilter { catch(error: unknown) { if (error instanceof errors.MissingResource) { return 404; } return 500; } }\n@Controller() @UseFilters(ErrorFilter) export class S { @Get() s() { throw new errors.MissingResource(); } }',
     ),
   ],
@@ -187,5 +203,36 @@ tester.run('no-unmapped-exception', rule, {
       'import { Catch } from "@nestjs/common";\n@Catch(Error) class ErrorFilter { catch(error: unknown) { return error; } }\n@Controller() @UseFilters(ErrorFilter) export class U { @Get() u() { throw new errors.PermissionDenied(); } }',
       [unmapped('U.u', 'PermissionDenied')],
     ),
+    typed(
+      'class NoCatch {}\n@Controller() @UseFilters(NoCatch) export class X { @Get() x() { throw new errors.PermissionDenied(); } }',
+      [unmapped('X.x', 'PermissionDenied')],
+    ),
+    typed(
+      'declare const tag: any; declare const tags: any;\n@tag @(tags["a"]) @tags.b() @Controller() @UseFilters export class Y { @Get() y() { throw new errors.PermissionDenied(); } }',
+      [unmapped('Y.y', 'PermissionDenied')],
+    ),
+    typed('class Bare {}\n@Controller() export class Z { @Get() z() { throw new Bare(); } }', [
+      unmapped('Z.z', 'Bare'),
+    ]),
+    typed(
+      'import Anonymous from "./anonymous";\n@Controller() export class AA { @Get() a() { throw new Anonymous(); } }',
+      [unmapped('AA.a', 'anonymous class')],
+    ),
+    typed(
+      `class E0 extends Error {}\n${Array.from({ length: 14 }, (_, at) => `class E${String(at + 1)} extends E${String(at)} {}`).join('\n')}\n@Controller() export class AB { @Get() a() { throw new E14(); } }`,
+      [unmapped('AB.a', 'E14')],
+    ),
+    typed(
+      'import fallback, { load } from "./loaders";\n@Controller() export class AC { @Get() a() { fallback(); } @Get() b() { load(); } }',
+      [
+        unmapped('AC.a', 'MissingResource', ' (through `anonymous function`)'),
+        unmapped('AC.b', 'MissingResource', ' (through `load`)'),
+      ],
+    ),
   ],
+});
+
+typescriptRuleTester().run('no-unmapped-exception without type information', rule, {
+  valid: ['class A { a() { throw new Denied(); } }'],
+  invalid: [],
 });

@@ -68,8 +68,6 @@ pub struct TypeIndex {
     /// placed. See `wildcard_names`. Set by `project::build`.
     pub source_wildcard_names: Option<WildcardNames>,
     settled: bool,
-    /// The classes of the source files that the class path holds too.
-    compiled: HashSet<String>,
     pub binary_classes: usize,
     pub source_classes: usize,
     /// Packages whose methods must have their result used, each with its subpackages: the outermost source packages.
@@ -367,7 +365,6 @@ impl TypeIndex {
                 if visible && self.hidden.remove(&name) {
                     self.classes.insert(name.clone(), Slot::Later(origin));
                 }
-                self.compiled.insert(name);
             } else {
                 if !visible {
                     self.hidden.insert(name.clone());
@@ -412,9 +409,6 @@ impl TypeIndex {
 
     pub fn put(&mut self, class: ClassInfo) {
         self.hidden.remove(&class.name);
-        if matches!(self.classes.get(&class.name), Some(Slot::Later(..))) {
-            self.compiled.insert(class.name.clone());
-        }
         self.classes.insert(class.name.clone(), Slot::Ready(class));
     }
 
@@ -595,26 +589,6 @@ impl TypeIndex {
             return of.split('&').all(|part| self.is_subtype_seen(name, part));
         }
         name == of || of == "java.lang.Object" || self.lineage_seen(name).iter().any(|ancestor| ancestor == of)
-    }
-
-    /// PMD's typeIs for a class type. PMD erases the supertypes of a raw type, and an erased type that takes no type
-    /// arguments is no subtype of its plain self there: a raw `Serde` is no `Closeable`, while `Serde<String>` is one.
-    /// PMD loads the named class from the class path. One it finds only in the sources it takes for a class without
-    /// type parameters, so a generic class of the sources is treated the same way.
-    pub fn is_subtype_as_pmd(&self, name: &str, raw: bool, of: &str) -> bool {
-        if !self.is_subtype(name, of) {
-            return false;
-        }
-        if name == of || name.contains('&') || of.contains('&') || matches!(of, OBJECT | "java.lang.Cloneable" | "java.io.Serializable") {
-            return true;
-        }
-        let Some(target) = self.get(of) else { return true };
-        let loaded = matches!(self.classes.get(of), Some(Slot::Later(..))) || self.compiled.contains(of);
-        if loaded && !target.type_parameters.is_empty() {
-            return true;
-        }
-        let raw = raw && self.generic(name);
-        self.plain_path(name, raw, (of, target.is_interface), &mut HashSet::new()).unwrap_or(true)
     }
 
     /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as raw.

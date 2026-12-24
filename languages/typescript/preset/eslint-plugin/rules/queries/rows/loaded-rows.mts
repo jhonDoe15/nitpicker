@@ -15,19 +15,15 @@ const DRIZZLE_SELECTS = new Set(['select', 'selectDistinct']);
 function isGuardRead(read: TSESTree.Node): boolean {
   const outer = outerOf(read);
   const member = outer.parent;
-  if (member === undefined) {
-    return false;
-  }
-  const isLength =
-    member.type === AST_NODE_TYPES.MemberExpression &&
+  return (
+    member?.type === AST_NODE_TYPES.MemberExpression &&
     member.object === outer &&
     !member.computed &&
-    nameOf(member.property) === 'length';
-  const path = [member, ...ancestorsOf(member)];
-  const test = path.find(
-    (node) => node.parent?.type === AST_NODE_TYPES.IfStatement && node.parent.test === node,
+    nameOf(member.property) === 'length' &&
+    [member, ...ancestorsOf(member)].some(
+      (node) => node.parent?.type === AST_NODE_TYPES.IfStatement && node.parent.test === node,
+    )
   );
-  return isLength && test !== undefined;
 }
 
 export function loadedRows(context: Context, awaited: TSESTree.Node): LoadedRows | undefined {
@@ -39,8 +35,9 @@ export function loadedRows(context: Context, awaited: TSESTree.Node): LoadedRows
   if (declarator.id.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
-  const [variable] = context.sourceCode.getDeclaredVariables(declarator);
-  const references = variable?.references ?? [];
+  const references = context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references);
   const writes = references.filter((reference) => reference.isWrite());
   const reads = references
     .filter((reference) => reference.isRead())
@@ -59,10 +56,10 @@ export function singleRead(context: Context, node: TSESTree.Node): TSESTree.Node
   return reads.length === 1 && variable?.references.length === 2 ? reads[0]?.identifier : undefined;
 }
 
-function hasProjectionKey(argument: TSESTree.CallExpressionArgument | undefined): boolean {
-  const target = argument === undefined ? undefined : unwrapped(argument);
+function hasProjectionKey(argument: TSESTree.CallExpressionArgument): boolean {
+  const target = unwrapped(argument);
   return (
-    target?.type === AST_NODE_TYPES.ObjectExpression &&
+    target.type === AST_NODE_TYPES.ObjectExpression &&
     target.properties.some((property) => PROJECTIONS.has(staticKey(property) ?? ''))
   );
 }
@@ -71,7 +68,7 @@ export function isProjection(query: TSESTree.CallExpression): boolean {
   const drizzle = callChain(query).some(
     (call) =>
       call.callee.type === AST_NODE_TYPES.MemberExpression &&
-      DRIZZLE_SELECTS.has(nameOf(call.callee.property) ?? '') &&
+      DRIZZLE_SELECTS.has(String(nameOf(call.callee.property))) &&
       call.arguments.length > 0,
   );
   return drizzle || query.arguments.some(hasProjectionKey);

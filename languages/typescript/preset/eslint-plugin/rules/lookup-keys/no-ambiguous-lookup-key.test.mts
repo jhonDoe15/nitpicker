@@ -57,3 +57,20 @@ tester.run('no-ambiguous-lookup-key', rule, {
     body(`const groups: Record<string, number> = {}; groups[\`\${row}/\${col}\`] ??= 1;`),
   ].map((code) => typed(code, ERROR)),
 });
+
+tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, {
+  valid: [
+    body('cells.set(`${row}\\0${col}`, 1);'),
+    body('seen.add([row, col].join("\\0"));'),
+    body("const RULES = new Set(['a/b']); RULES.has(`${row}/${col}`);"),
+    body('const chosen = new Set(id.split(",")); chosen.has(`${row}/${col}`);'),
+    body("const byId = new Map([['a/b', 1]]); byId.get(`${row}/${col}`);"),
+    body('const types = new Set<string>(); types.add(row); types.has(`${col}.${row}`);'),
+  ].map((code) => typed(code)),
+  invalid: [
+    body('const joined = new Set([`${row}/${col}`]); joined.has(`${col}/${row}`);'),
+    body(
+      'const keys = [`${row}/${col}`]; const joined = new Set(keys); joined.has(`${col}/${row}`);',
+    ),
+  ].map((code) => typed(code, [{ messageId: 'ambiguousKey' }])),
+});

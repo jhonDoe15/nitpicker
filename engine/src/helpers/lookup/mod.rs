@@ -1,0 +1,217 @@
+mod callers;
+mod patterns;
+mod safety;
+
+use super::row::{BodyShape, canonical};
+use super::{Answer, Index, Reach, Row, Source, Visibility};
+use crate::near::tree::{Node, Tree, pre_order, same_tree};
+use crate::near::units::Unit;
+use callers::Callers;
+use patterns::{Candidates, Patterns, found_at};
+use rayon::prelude::*;
+use serde::Serialize;
+use std::collections::HashMap;
+
+#[derive(Serialize)]
+pub struct Argument {
+    pub parameter: String,
+    pub text: Option<String>,
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
+    pub pure: bool,
+    pub fits: Option<bool>,
+}
+
+#[derive(Serialize)]
+pub struct Match {
+    pub helper: String,
+    pub file: String,
+    pub line: i64,
+    pub end: i64,
+    pub arguments: Vec<Argument>,
+    pub ordered: bool,
+    pub callers: usize,
+    #[serde(skip)]
+    local: bool,
+    #[serde(flatten)]
+    pub answer: Answer,
+}
+
+pub struct Pattern<'r> {
+    pub row: &'r Row,
+    pub expression: Tree,
+    callers: usize,
+}
+
+#[derive(Default)]
+struct Bindings {
+    holes: HashMap<usize, Tree>,
+    order: Vec<usize>,
+    locals: HashMap<String, String>,
+}
+
+fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings) -> bool {
+    if pattern.is_bound() {
+        let name = pattern.value.as_deref().unwrap_or_default();
+        if let Some(hole) = names.iter().position(|parameter| parameter == name) {
+            if found.category() != "expression" {
+                return false;
+            }
+            bindings.order.push(hole);
+            return match bindings.holes.get(&hole) {
+                Some(bound) => same_tree(bound, found),
+                None => {
+                    bindings.holes.insert(hole, found.clone());
+                    true
+                }
+            };
+        }
+        let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else {
+            return false;
+        };
+        return bindings.locals.entry(name.to_string()).or_insert_with(|| other.to_string()) == other;
+    }
+    !(pattern.is("name") && found.is_bound())
+        && pattern.kind == found.kind
+        && pattern.value == found.value
+        && pattern.literal == found.literal
+        && pattern.children.len() == found.children.len()
+        && pattern.children.iter().zip(&found.children).all(|(one, other)| unify(one, other, names, bindings))
+}
+
+fn reads(node: &Node) -> usize {
+    let callee = usize::from(node.is("call"));
+    let own = usize::from(node.is("member"));
+    let below: usize = node
+        .children
+        .iter()
+        .enumerate()
+        .map(|(at, child)| reads(child) - usize::from(at < callee && child.is("member")))
+        .sum();
+    own + below
+}
+
+fn pattern<'r>(callers: &Callers, row: &'r Row) -> Option<Pattern<'r>> {
+    let traits = &row.traits;
+    let skipped = traits.test || traits.generated || traits.identity || traits.instance;
+    if skipped
+        || traits.is_async
+        || traits.generator
+        || row.shape != BodyShape::Logic
+        || !row.distinct
+        || reads(&row.tree) + row.operations < 2
+    {
+        return None;
+    }
+    let [only] = row.tree.children.as_slice() else {
+        return None;
+    };
+    if !(only.is("return") || only.is("evaluate")) || !safety::replaceable(only.child(0)) {
+        return None;
+    }
+    Some(Pattern { row, expression: only.child(0).clone(), callers: callers.of(row) })
+}
+
+fn declared_types(tree: &Tree) -> HashMap<String, String> {
+    let mut nodes = Vec::new();
+    pre_order(tree, &mut nodes);
+    nodes
+        .iter()
+        .filter(|node| (node.is("parameter") || node.is("declare")) && node.children.len() > 1)
+        .filter_map(|node| Some((node.child(1).value.as_ref()?, node.child(0).value.as_ref()?)))
+        .map(|(name, kind)| (name.to_string(), kind.to_string()))
+        .collect()
+}
+
+fn argument(name: &str, expected: Option<&String>, found: &Tree, types: &HashMap<String, String>) -> Argument {
+    let kind = found.value.as_deref().filter(|_| found.is_bound()).and_then(|local| types.get(local)).cloned();
+    let fits = expected.zip(kind.as_ref()).map(|(expected, kind)| expected == kind);
+    Argument {
+        fits,
+        parameter: name.to_string(),
+        text: found.text.as_ref().or(found.value.as_ref()).map(|text| text.to_string()),
+        kind,
+        pure: false,
+    }
+}
+
+struct Site<'a> {
+    source: &'a Source,
+    types: HashMap<String, String>,
+}
+
+fn try_at(site: &Site, node: &Tree, pattern: &Pattern, reach: &Reach) -> Option<Match> {
+    let mut bindings = Bindings::default();
+    let names = &pattern.row.names;
+    if !unify(&pattern.expression, node, names, &mut bindings) || bindings.holes.len() != names.len() {
+        return None;
+    }
+    let places = safety::places(&pattern.expression, names);
+    let arguments = names
+        .iter()
+        .enumerate()
+        .map(|(hole, name)| {
+            let expected = pattern.row.parameters.get(hole).and_then(Option::as_ref);
+            let found = &bindings.holes[&hole];
+            let pure = safety::movable(found, places[hole]);
+            Argument { pure, ..argument(name, expected, found, &site.types) }
+        })
+        .collect();
+    let ordered = bindings.order.iter().copied().eq(0..names.len());
+    Some(Match {
+        helper: pattern.row.id.clone(),
+        file: site.source.file.clone(),
+        line: node.start?,
+        end: node.end?,
+        arguments,
+        ordered,
+        callers: pattern.callers,
+        local: pattern.row.visibility != Visibility::Public,
+        answer: reach.ask(&site.source.file, pattern.row),
+    })
+}
+
+fn search(site: &Site, node: &Tree, patterns: &Candidates, reach: &Reach, found: &mut Vec<Match>) {
+    for pattern in found_at(patterns, node) {
+        found.extend(try_at(site, node, pattern, reach));
+    }
+    for child in &node.children {
+        search(site, child, patterns, reach, found);
+    }
+}
+
+pub fn matches(index: &Index, rows: &[Row], reach: &Reach) -> Vec<Match> {
+    let callers = Callers::of_index(index);
+    let patterns = Patterns { all: rows.par_iter().filter_map(|row| pattern(&callers, row)).collect() };
+    let needing = patterns.needing();
+    let keys: HashMap<&str, &str> = rows.iter().map(|row| (row.id.as_str(), row.key.as_str())).collect();
+    let in_source = |source: &Source| {
+        let mut found = Vec::new();
+        let units = source.units.iter().map(|(unit, declared)| (unit, Some(declared.unit.as_str())));
+        for (unit, label) in units.chain(source.others.iter().map(|unit: &Unit| (unit, None))) {
+            let tree = canonical(source, unit);
+            let own = label.map(|label| format!("{}#{label}", source.file));
+            let site = Site { source, types: declared_types(&tree) };
+            let mut here = Vec::new();
+            search(&site, &tree, &patterns.within(&tree, &needing), reach, &mut here);
+            let body = own.as_deref().and_then(|own| keys.get(own));
+            here.retain(|one| own.as_ref() != Some(&one.helper) && body != keys.get(one.helper.as_str()));
+            found.append(&mut here);
+        }
+        found
+    };
+    let mut found: Vec<Match> = index.sources.par_iter().flat_map_iter(in_source).collect();
+    let body = |one: &Match| keys.get(one.helper.as_str()).copied();
+    let refused = |one: &Match| !matches!(one.answer, Answer::Yes { .. });
+    found.sort_by(|left, right| {
+        let place = (&left.file, left.line, left.end, body(left));
+        place
+            .cmp(&(&right.file, right.line, right.end, body(right)))
+            .then_with(|| (refused(left), right.callers, left.local).cmp(&(refused(right), left.callers, right.local)))
+            .then_with(|| left.helper.cmp(&right.helper))
+    });
+    found.dedup_by(|next, kept| {
+        (&next.file, next.line, next.end, body(next)) == (&kept.file, kept.line, kept.end, body(kept))
+    });
+    found
+}

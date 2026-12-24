@@ -6,6 +6,7 @@ import {
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import { classAt, type JavaClass } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
@@ -32,7 +33,7 @@ const ANNOTATED_CLASS =
 const CAPITALIZED = /\b[A-Z][\w$]*/gu;
 
 function literalsIn(text: string): string[] {
-  return [...text.matchAll(CLASS_LITERAL)].map((match) => lastSegment(match[1] ?? ''));
+  return [...text.matchAll(CLASS_LITERAL)].map((match) => lastSegment(present(match[1])));
 }
 
 function capitalized(text: string): string[] {
@@ -57,9 +58,9 @@ function directlyBound(clean: string, classes: readonly JavaClass[]): string[] {
   const reads = [...clean.matchAll(READ_CALL)].flatMap((match) =>
     literalsIn(callArguments(clean, match.index + match[0].length - 1)),
   );
-  const tokens = [...clean.matchAll(TYPE_TOKEN)].flatMap((match) => capitalized(match[1] ?? ''));
+  const tokens = [...clean.matchAll(TYPE_TOKEN)].flatMap((match) => capitalized(present(match[1])));
   const parameters = [...clean.matchAll(BINDING_PARAMETER)].flatMap((match) =>
-    capitalized(match[1] ?? ''),
+    capitalized(present(match[1])),
   );
   return [...reads, ...tokens, ...parameters, ...annotatedTypes(clean, classes)];
 }

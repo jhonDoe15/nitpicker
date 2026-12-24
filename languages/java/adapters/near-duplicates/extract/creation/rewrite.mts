@@ -1,5 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Renderer } from '../../extract-types.mts';
+import { present } from '../syntax.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 function postOrder(root: Node): Node[] {
@@ -18,7 +19,7 @@ function plain(node: Node, done: ReadonlyMap<number, string>): string {
   let at = node.startIndex;
   for (const child of node.children) {
     out += node.text.slice(at - node.startIndex, child.startIndex - node.startIndex);
-    out += done.get(child.id) ?? '';
+    out += present(done.get(child.id));
     at = child.endIndex;
   }
   return out + node.text.slice(at - node.startIndex);
@@ -27,11 +28,11 @@ function plain(node: Node, done: ReadonlyMap<number, string>): string {
 export function rewritten(node: Node, rules: ReadonlyMap<number, Renderer>): string {
   const done = new Map<number, string>();
   function render(child: Node): string {
-    return done.get(child.id) ?? '';
+    return present(done.get(child.id));
   }
   for (const current of postOrder(node)) {
     const rule = rules.get(current.id);
     done.set(current.id, rule === undefined ? plain(current, done) : rule(render));
   }
-  return done.get(node.id) ?? '';
+  return present(done.get(node.id));
 }

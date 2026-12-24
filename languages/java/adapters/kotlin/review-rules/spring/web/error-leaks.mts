@@ -32,6 +32,14 @@ function logged(use: ExceptionUse): boolean {
   });
 }
 
+function rendered({ context, argumentOf }: ExceptionUse): boolean {
+  return (
+    context === 'template' ||
+    context === 'concat' ||
+    (context === 'argument' && FORMATTERS.has(argumentOf))
+  );
+}
+
 function leakForm(use: ExceptionUse, isGeneric: boolean): boolean {
   const [first, second] = use.path;
   if (use.path.some((step) => STACK.has(step))) {
@@ -43,12 +51,7 @@ function leakForm(use: ExceptionUse, isGeneric: boolean): boolean {
   if (TEXT.has(first) || (CAUSES.has(first) && TEXT.has(second))) {
     return true;
   }
-  return (
-    use.path.length === 0 &&
-    (use.context === 'template' ||
-      use.context === 'concat' ||
-      (use.context === 'argument' && FORMATTERS.has(use.argumentOf)))
-  );
+  return use.path.length === 0 && rendered(use);
 }
 
 function localUses(uses: ExceptionUse[], local: string): ExceptionUse[] {

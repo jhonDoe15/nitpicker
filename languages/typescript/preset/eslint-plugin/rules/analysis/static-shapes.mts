@@ -31,3 +31,14 @@ export function logicalOperands(
   }
   return operands.sort((first, second) => first.range[0] - second.range[0]);
 }
+
+export function containedValues(node: TSESTree.Node): TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ObjectExpression) {
+    return node.properties.map((property) =>
+      property.type === AST_NODE_TYPES.Property ? property.value : property,
+    );
+  }
+  return node.type === AST_NODE_TYPES.ArrayExpression
+    ? node.elements.filter((element) => element !== null)
+    : [];
+}

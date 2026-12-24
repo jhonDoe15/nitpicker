@@ -1,8 +1,9 @@
 import { NETWORK_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import { CLOCK_RULE, RANDOM_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
-import type { TestScanned } from '../typed/discovery-types.mts';
+import type { Span, TestScanned } from '../typed/discovery-types.mts';
 import type { Report } from '../typed/report-types.mts';
 import { clockReads, isFaked } from './clock/clock-reads.mts';
+import { fillsFixture } from './clock/fixture-fill.mts';
 import { isMeasuring } from './clock/measuring.mts';
 import { networkCalls } from './network/network-calls.mts';
 import { randomDraws } from './random/random-draws.mts';
@@ -28,11 +29,13 @@ const NETWORK = {
 
 export function isolationReports(
   scanned: TestScanned,
-  { network }: { network: boolean } = { network: true },
+  { network, tests = [] }: { network: boolean; tests?: Span[] } = { network: true },
 ): Report[] {
   const clock = isFaked(scanned)
     ? []
-    : clockReads(scanned).filter((read) => !isMeasuring(scanned, read));
+    : clockReads(scanned).filter(
+        (read) => !(isMeasuring(scanned, read) || fillsFixture(scanned, read, tests)),
+      );
   return [
     ...clock.map((hit) => reportOf(scanned, CLOCK, hit)),
     ...randomDraws(scanned).map((hit) => reportOf(scanned, RANDOM, hit)),

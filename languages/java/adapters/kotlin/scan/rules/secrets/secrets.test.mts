@@ -52,6 +52,10 @@ describe('hardcodedSecrets', () => {
     ['a function that returns it', 'fun token(): String { return "a1b2c3d4e5" }\n'],
     ['a getter', 'val token: String get() = "a1b2c3d4e5"\n'],
     ['a when branch', 'val token = when (env) { "prod" -> "a1b2c3d4e5"; else -> read() }\n'],
+    [
+      'a braced when branch',
+      'val token = when (env) { "prod" -> { "a1b2c3d4e5" }; else -> read() }\n',
+    ],
     ['a braced if branch', 'val token = if (prod) { "a1b2c3d4e5" } else { read() }\n'],
     ['a map fallback in a lambda', 'val token = map.getOrElse("T") { "a1b2c3d4e5" }\n'],
     ['a keyed fallback in a lambda', 'map.getOrPut("token") { "a1b2c3d4e5" }\n'],
@@ -170,5 +174,41 @@ describe('the shared secret value rules', () => {
 
     expect(performance.now() - started).toBeLessThan(1000);
     expect(reported).toEqual([]);
+  });
+});
+
+describe('pairs and blocks around a secret value', () => {
+  it.each(['val pair = "password", "hunter22"\n', 'val pair = ("password", "hunter22")\n'])(
+    'takes no key from the loose comma in %j',
+    (source) => {
+      expect(found(hardcodedSecrets, source)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a value in parentheses', 'val password = ("hunter22")\n'],
+    ['a branch of a when', 'val password = when (env) { "a" -> "hunter22"\n else -> read() }\n'],
+  ])('reads %s', (_name, source) => {
+    expect(found(hardcodedSecrets, source).map(([rule]) => rule)).toEqual(['HardcodedSecret']);
+  });
+});
+
+describe('lambdas that yield lambdas', () => {
+  it('passes a literal in a lambda nested in an unrelated call', () => {
+    expect(found(hardcodedSecrets, 'val token = fetch { x -> { "a1b2c3d4e5" } }\n')).toEqual([]);
+  });
+});
+
+describe('secrets written inside a template expression', () => {
+  it.each([
+    ['a keyed call', 'log("${m.put("password", "a1b2c3d4e5")}")\n'],
+    ['a named argument', 'log("${connect(password = "a1b2c3d4e5")}")\n'],
+    ['an indexed entry', 'log("${run { m["password"] = "a1b2c3d4e5" }}")\n'],
+  ])('reads %s', (_name, source) => {
+    expect(found(hardcodedSecrets, source)).toHaveLength(1);
+  });
+
+  it('takes no assignment from the text of a literal', () => {
+    expect(found(hardcodedSecrets, 'log("password = ${read()} ok")\n')).toEqual([]);
   });
 });

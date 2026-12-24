@@ -29,17 +29,11 @@ import { formatSteps } from './format/format-steps.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
-type JvmSettings = Omit<FixSettings, 'selectedRules' | 'recipes'> & {
-  readonly selectedRules?: readonly string[];
-  readonly recipes?: unknown;
-  readonly environment?: Environment;
-};
-type Resolved = JvmSettings & { readonly headPolicy: unknown; readonly config: unknown };
+type JvmSettings = FixSettings & { readonly environment?: Environment };
 type RecipeRequest = {
-  readonly settings: Resolved;
+  readonly settings: JvmSettings;
   readonly files: readonly FixFile[];
   readonly accepts: (name: string) => boolean;
-  readonly selectedRules: readonly string[];
   readonly patchEntries: PatchEntries;
 };
 
@@ -52,7 +46,7 @@ const jvmRecipes: readonly unknown[] = JVM_RECIPES;
 const sharedRecipes: readonly unknown[] = SHARED_RECIPES;
 
 function patchAttempt(
-  settings: Resolved,
+  settings: JvmSettings,
   files: readonly FixFile[],
   mergeBaseSha: string | undefined,
 ): FixStep & { readonly entries: PatchEntries } {
@@ -67,7 +61,8 @@ function patchAttempt(
   }
 }
 
-function recipeRun({ settings, files, accepts, selectedRules, patchEntries }: RecipeRequest) {
+function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
+  const { selectedRules } = settings;
   const shared = sharedInputs({
     projectRoot: settings.projectRoot,
     headPolicy: fieldsOf(settings.headPolicy),
@@ -85,7 +80,7 @@ function recipeRun({ settings, files, accepts, selectedRules, patchEntries }: Re
     files,
     recipes: listOf(recipes),
     writer: settings.writer,
-    preset: textOf(fieldOf(settings.config, 'preset') ?? 'java'),
+    preset: textOf(fieldOf(settings.config, 'preset')),
     selectedRules,
     accepts,
     inputs: shared.inputs,
@@ -97,12 +92,12 @@ function acceptsOf({
   projectRoot,
   headPolicy,
   config,
-  selectedRules = [],
-}: Resolved): (name: string) => boolean {
+  selectedRules,
+}: JvmSettings): (name: string) => boolean {
   const excluded = callUntyped(excludedBy, fieldOf(headPolicy, 'exclude'));
   const withKotlin = fieldOf(config, 'preset') === 'kotlin';
   const withBuildFiles = selectedRules.includes(UNRUN_TESTS_RULE);
-  const roots: unknown = declaredSourceRoots(projectRoot);
+  const roots = declaredSourceRoots(projectRoot);
   function isExcluded(name: string): boolean {
     return callUntyped(excluded, name) === true;
   }
@@ -128,30 +123,18 @@ function fixFilesOf(settings: JvmSettings, accepts: (name: string) => boolean) {
 }
 
 export function fixJvm(settings: JvmSettings): FixOutcome {
-  const { projectRoot } = settings;
-  const selectedRules = settings.selectedRules ?? [];
-  const resolved = {
-    ...settings,
-    headPolicy: settings.headPolicy ?? {},
-    config: settings.config ?? {},
-  };
-  const accepts = acceptsOf(resolved);
+  const { projectRoot, selectedRules } = settings;
+  const accepts = acceptsOf(settings);
   const { comparison, files, links } = fixFilesOf(settings, accepts);
   if (files.length === 0 && selectedRules.length === 0) {
     return { fixedFiles: [], toolErrors: [], notes: linkNote(links) };
   }
   const before = readBytes(projectRoot, files);
-  const patch = patchAttempt(resolved, files, comparison.mergeBaseSha);
-  const recipes = recipeRun({
-    settings: resolved,
-    files,
-    accepts,
-    selectedRules,
-    patchEntries: patch.entries,
-  });
+  const patch = patchAttempt(settings, files, comparison.mergeBaseSha);
+  const recipes = recipeRun({ settings, files, accepts, patchEntries: patch.entries });
   const formatted =
     selectedRules.length === 0 ? recipes.files : changedFiles(projectRoot, recipes.files, before);
-  const outcomes = formatSteps(resolved, formatted, comparison.mergeBaseSha);
+  const outcomes = formatSteps(settings, formatted, comparison.mergeBaseSha);
   return {
     fixedFiles: rewrittenPaths(projectRoot, files, before),
     fixedFindings: recipes.fixedFindings,

@@ -1,3 +1,5 @@
+import { textOf } from '../../../../shared/values/readers.mts';
+
 export type MavenDependency = {
   readonly groupId: string;
   readonly artifactId: string;
@@ -37,10 +39,10 @@ export function parseDependencyList(text: string): MavenDependency[] {
         ? []
         : [
             {
-              groupId: parts[0] ?? '',
-              artifactId: parts[1] ?? '',
-              type: parts[2] ?? '',
-              scope: parts[index] ?? '',
+              groupId: textOf(parts[0]),
+              artifactId: textOf(parts[1]),
+              type: textOf(parts[2]),
+              scope: textOf(parts[index]),
               file: parts.slice(index + 1).join(':'),
             },
           ];

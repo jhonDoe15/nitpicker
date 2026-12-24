@@ -18,11 +18,11 @@ function skipAll(text: string, start: number, pattern: RegExp): number {
       positions.push(text[end] === '(' && pattern === ANNOTATION ? closingOf(text, end) + 1 : end);
     }
   }
-  return positions.at(-1) ?? start;
+  return Number(positions.at(-1));
 }
 
 function genericsEnd(text: string, start: number): number {
-  const at = start + (/^\s*/u.exec(text.slice(start))?.[0].length ?? 0);
+  const at = text.length - text.slice(start).trimStart().length;
   if (text[at] !== '<') {
     return start;
   }

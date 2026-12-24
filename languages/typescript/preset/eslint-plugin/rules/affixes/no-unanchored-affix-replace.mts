@@ -175,7 +175,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           replacement === undefined ||
           pattern.type === AST_NODE_TYPES.SpreadElement ||
           replacement.type === AST_NODE_TYPES.SpreadElement ||
-          isRegularExpression(pattern)
+          isRegularExpression(resolveConstant(context, pattern))
         ) {
           return;
         }

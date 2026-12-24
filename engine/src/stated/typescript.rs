@@ -1,8 +1,10 @@
-use super::facts::{Format, Listed, Stated, value_set};
+use super::facts::{Format, Import, Listed, Stated, value_set};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, Expression, ImportOrExportKind, NewExpression, RegExpLiteral, TSEnumDeclaration,
-    TSLiteral, TSType, TSTypeAliasDeclaration, VariableDeclaration, VariableDeclarator,
+    Argument, ArrayExpressionElement, CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression,
+    ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, ImportOrExportKind, NewExpression, RegExpLiteral,
+    TSEnumDeclaration, TSImportEqualsDeclaration, TSLiteral, TSModuleReference, TSType, TSTypeAliasDeclaration,
+    VariableDeclaration, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 
@@ -26,6 +28,11 @@ impl Reader<'_, '_, '_> {
             let (line, column) = self.place(offset);
             Listed { name: name.to_string(), values, line, column }
         })
+    }
+
+    fn library(&mut self, module: String, offset: u32) {
+        let (line, column) = self.place(offset);
+        self.stated.libraries.push(Import { module, line, column });
     }
 
     fn format(&mut self, pattern: &str, flags: &str, offset: u32) {
@@ -76,6 +83,61 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
     fn visit_reg_exp_literal(&mut self, literal: &RegExpLiteral<'a>) {
         let flags = literal.regex.flags.to_inline_string();
         self.format(literal.regex.pattern.text.as_str(), flags.as_str(), literal.span.start);
+    }
+
+    fn visit_import_declaration(&mut self, import: &ImportDeclaration<'a>) {
+        let only_types = import.specifiers.as_ref().is_some_and(|specifiers| {
+            !specifiers.is_empty()
+                && specifiers.iter().all(|specifier| {
+                    matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(named)
+                        if named.import_kind == ImportOrExportKind::Type)
+                })
+        });
+        if import.import_kind == ImportOrExportKind::Value && !only_types {
+            if let Some(module) = import.source.value.as_str() {
+                self.library(module.to_string(), import.span.start);
+            }
+        }
+    }
+
+    fn visit_export_from_declaration(&mut self, export: &ExportFromDeclaration<'a>) {
+        if export.export_kind == ImportOrExportKind::Value {
+            if let Some(module) = export.source.value.as_str() {
+                self.library(module.to_string(), export.span.start);
+            }
+        }
+    }
+
+    fn visit_export_all_declaration(&mut self, export: &ExportAllDeclaration<'a>) {
+        if export.export_kind == ImportOrExportKind::Value {
+            if let Some(module) = export.source.value.as_str() {
+                self.library(module.to_string(), export.span.start);
+            }
+        }
+    }
+
+    fn visit_ts_import_equals_declaration(&mut self, import: &TSImportEqualsDeclaration<'a>) {
+        if let TSModuleReference::ExternalModuleReference(external) = &import.module_reference {
+            if let Some(module) = external.expression.value.as_str() {
+                self.library(module.to_string(), import.span.start);
+            }
+        }
+    }
+
+    fn visit_import_expression(&mut self, import: &ImportExpression<'a>) {
+        if let Some(module) = text(&import.source) {
+            self.library(module, import.span.start);
+        }
+        walk::walk_import_expression(self, import);
+    }
+
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if named(&call.callee, "require") {
+            if let Some(module) = call.arguments.first().and_then(Argument::as_expression).and_then(text) {
+                self.library(module, call.span.start);
+            }
+        }
+        walk::walk_call_expression(self, call);
     }
 
     fn visit_new_expression(&mut self, created: &NewExpression<'a>) {
@@ -158,8 +220,12 @@ pub fn read(path: &str, source: &str, stated: &mut Stated) -> Result<(), String>
             return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
         stated.imports = specifiers(file);
-        let lines = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
-        Reader { file, lines, constant: false, stated }.visit_program(file.program);
+        let lines: Vec<usize> = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+        let mut reader = Reader { file, lines, constant: false, stated };
+        reader.visit_program(file.program);
+        let mut shapes = std::mem::take(&mut reader.stated.shapes);
+        super::shapes::read(file, &|at| reader.place(at), &mut shapes);
+        reader.stated.shapes = shapes;
         Ok(())
     })
 }

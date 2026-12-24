@@ -1,14 +1,12 @@
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import type { ArgCall, Form } from '../../typed/rule-types.mts';
 
-type LaterCall = ArgCall & { later: Span };
+type LaterCall = ArgCall & { later: Span; body: Span };
 import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
   argumentCalls,
   ASSERT_ROOT,
-  assertedSubject,
   dotReceiver,
-  exactlyCheckedLater,
   isLast,
   receiverStart,
   reportOffset,
@@ -16,6 +14,7 @@ import {
   squeezed,
   usedAgain,
 } from './call-scan.mts';
+import { assertedSubject, chainedExactly, exactlyCheckedLater } from './later/exact-checks.mts';
 
 const NOT_NULL = /^(?:(.+?)!=null|null!=(.+))$/u;
 const IS_NULL = /^(?:(.+?)==null|null==(.+))$/u;
@@ -52,7 +51,11 @@ function assertNotNull(scanned: TestScanned, call: LaterCall): boolean {
   return (
     call.name === 'assertNotNull' &&
     call.args.length > 0 &&
-    resultUnused(scanned, qualifiedStart(scanned, call.offset), call.close) &&
+    resultUnused(scanned, {
+      from: qualifiedStart(scanned, call.offset),
+      close: call.close,
+      body: call.body,
+    }) &&
     !guardsLater(scanned, call.later, assertedValue(call))
   );
 }
@@ -71,7 +74,7 @@ function shouldNotBeNull(scanned: TestScanned, call: LaterCall): boolean {
   const receiver = call.name === 'shouldNotBeNull' ? dotReceiver(scanned, call.offset) : undefined;
   return (
     receiver !== undefined &&
-    resultUnused(scanned, receiver.start, call.close) &&
+    resultUnused(scanned, { from: receiver.start, close: call.close, body: call.body }) &&
     !guardsLater(scanned, call.later, receiver.text)
   );
 }
@@ -82,20 +85,21 @@ function assertJNotNull(scanned: TestScanned, call: LaterCall): boolean {
     receiver !== undefined &&
     ASSERT_ROOT.test(receiver.text) &&
     isLast(scanned, call.close) &&
+    !chainedExactly(receiver.text) &&
     !exactlyCheckedLater(scanned, call.later, assertedSubject(receiver.text))
   );
 }
 
 function infixNotNull(
   scanned: TestScanned,
-  { start, end, later }: { start: number; end: number; later: Span },
+  { start, end, body }: { start: number; end: number; body: Span },
 ): boolean {
   const left = receiverStart(scanned, start);
   const expression = scanned.code.slice(left, trimmedEnd(scanned, start)).trim();
   return (
     expression !== '' &&
-    resultUnused(scanned, left, end - 1) &&
-    !guardsLater(scanned, later, expression)
+    resultUnused(scanned, { from: left, close: end - 1, body }) &&
+    !guardsLater(scanned, { start: end, end: body.end }, expression)
   );
 }
 
@@ -103,7 +107,7 @@ function infixMatches(scanned: TestScanned, body: Span): Form[] {
   return [...scanned.code.slice(body.start, body.end).matchAll(KOTEST_NULL)]
     .map((match) => {
       const end = body.start + match.index + match[0].length;
-      return { start: body.start + match.index, end, later: { start: end, end: body.end } };
+      return { start: body.start + match.index, end, body };
     })
     .filter((range) => infixNotNull(scanned, range))
     .map(({ start }) => ({ offset: receiverStart(scanned, start), form: 'shouldNotBe-null' }));
@@ -124,7 +128,7 @@ function presenceForm(scanned: TestScanned, call: LaterCall): string | undefined
 
 export function presenceChecks(scanned: TestScanned, body: Span): Form[] {
   const calls = argumentCalls(scanned, body).flatMap((found) => {
-    const call = { ...found, later: { start: found.close, end: body.end } };
+    const call = { ...found, later: { start: found.close, end: body.end }, body };
     const form = presenceForm(scanned, call);
     return form === undefined ? [] : [{ offset: reportOffset(scanned, call.offset), form }];
   });

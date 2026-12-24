@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatTestFailures } from '../../quality-areas/reporting/test-report.mts';
-import { loadFailureReport, reportFromMocha } from './mocha-report.mts';
+import { loadFailureReport, mochaReportOf, reportFromMocha } from './mocha-report.mts';
 import type { TestFileResult, TestReport } from '../typed/runner-types.mts';
 
 function resultsOf(report: TestReport | undefined): readonly TestFileResult[] {
@@ -147,5 +147,38 @@ describe('the report of a Mocha run that stopped while loading the test files', 
 
   it('is not used when Mocha stopped for another reason', () => {
     expect(loadFailureReport('Error: unknown option --nope', files)).toBeUndefined();
+  });
+});
+
+describe('a Mocha report with little in it', () => {
+  it('refuses a report that is not an object', () => {
+    expect(() => mochaReportOf('nothing')).toThrow(
+      new TypeError('Mocha wrote a report that is not an object'),
+    );
+  });
+
+  it('counts no test when the lists are missing', () => {
+    expect(reportFromMocha(mochaReportOf({}), '/p')).toStrictEqual({
+      numTotalTests: 0,
+      numFailedTests: 0,
+      testResults: [],
+    });
+  });
+
+  it('passes a test with no error entry and reads no hook from a failure without a title', () => {
+    const report = reportFromMocha(
+      { tests: [{ file: 'a.js' }], failures: [{ file: 'b.js' }] },
+      '/p',
+    );
+
+    expect(resultsOf(report).map(({ name, status }) => [name, status])).toStrictEqual([
+      ['/p/a.js', 'passed'],
+    ]);
+  });
+
+  it('says failed for an error with neither a stack nor a message', () => {
+    const report = reportFromMocha({ tests: [{ file: 'a.js', err: { actual: 1 } }] }, '/p');
+
+    expect(resultsOf(report)[0]?.assertionResults?.[0]?.failureMessages).toStrictEqual(['failed']);
   });
 });

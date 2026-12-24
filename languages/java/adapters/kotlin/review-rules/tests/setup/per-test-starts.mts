@@ -1,5 +1,6 @@
 import type { StartReport, StartSite } from '../typed/rule-types.mts';
 import type { FunctionInfo, Span, Suite, TestScanned } from '../typed/discovery-types.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../typed/indexing.mts';
 
 type Phases = { hooks: Span[]; teardowns: Span[] };
@@ -113,6 +114,19 @@ function sameOwner(scanned: TestScanned, ranges: Span[], offset: number): Span[]
   return ranges.filter(({ start }) => ownerOf(scanned, start) === owner);
 }
 
+function handledByLifecycle(
+  scanned: TestScanned,
+  phases: Phases,
+  { receiver, offset }: { receiver: string; offset: number },
+): boolean {
+  const hooks = sameOwner(scanned, phases.hooks, offset);
+  const teardowns = sameOwner(scanned, phases.teardowns, offset);
+  return (
+    mentions(scanned, { ranges: hooks, name: receiver, tail: ASSIGNED }) ||
+    mentions(scanned, { ranges: teardowns, name: receiver, tail: STOPPED })
+  );
+}
+
 function isFresh({ scanned, phases }: StartContext, site: StartSite, range: Span): boolean {
   if (site.receiver === undefined) {
     return true;
@@ -122,13 +136,10 @@ function isFresh({ scanned, phases }: StartContext, site: StartSite, range: Span
   if (resolved === undefined || kind === undefined) {
     return false;
   }
-  const hooks = sameOwner(scanned, phases.hooks, site.offset);
-  const teardowns = sameOwner(scanned, phases.teardowns, site.offset);
   return (
     kind === 'always' ||
     resolved.local ||
-    mentions(scanned, { ranges: hooks, name: site.receiver, tail: ASSIGNED }) ||
-    mentions(scanned, { ranges: teardowns, name: site.receiver, tail: STOPPED }) ||
+    handledByLifecycle(scanned, phases, { receiver: site.receiver, offset: site.offset }) ||
     perTestInstances(memberClass(scanned, resolved.declaration.offset))
   );
 }
@@ -190,7 +201,7 @@ function repeatedStarts(context: StartContext, suites: Suite[], sites: StartSite
   );
   const tests = Map.groupBy(keyed, ({ key }) => key);
   return keyed
-    .filter(({ key }) => new Set((tests.get(key) ?? []).map(({ test }) => test.symbol)).size > 1)
+    .filter(({ key }) => new Set(present(tests.get(key)).map(({ test }) => test.symbol)).size > 1)
     .map(({ site, test }) => ({
       offset: site.offset,
       symbol: test.symbol,
@@ -198,20 +209,31 @@ function repeatedStarts(context: StartContext, suites: Suite[], sites: StartSite
     }));
 }
 
-function annotatedProperty(scanned: TestScanned, match: RegExpExecArray): boolean {
-  const names = new Set(headerBefore(scanned, match.index).annotations.map(({ name }) => name));
-  const klass = memberClass(scanned, match.index);
-  const heavy = declarationsOf(scanned).some(
-    ({ offset, kind }) => offset === match.index && kind !== undefined,
-  );
+function registeredExtension(scanned: TestScanned, match: RegExpExecArray): boolean {
   const initializer = scanned.code.slice(match.index, expressionEnd(scanned, match.index));
   return (
-    (names.has('Container') && imports(scanned, CONTAINER) && perTestInstances(klass)) ||
-    (names.has('Rule') && imports(scanned, RULE) && klass?.kind === 'class' && heavy) ||
-    (names.has('RegisterExtension') &&
-      imports(scanned, REGISTER_EXTENSION) &&
-      perTestInstances(klass) &&
-      /\bWireMockExtension\b/u.test(initializer))
+    imports(scanned, REGISTER_EXTENSION) &&
+    perTestInstances(memberClass(scanned, match.index)) &&
+    /\bWireMockExtension\b/u.test(initializer)
+  );
+}
+
+function ruleProperty(scanned: TestScanned, match: RegExpExecArray): boolean {
+  return (
+    imports(scanned, RULE) &&
+    memberClass(scanned, match.index)?.kind === 'class' &&
+    declarationsOf(scanned).some(({ offset, kind }) => offset === match.index && kind !== undefined)
+  );
+}
+
+function annotatedProperty(scanned: TestScanned, match: RegExpExecArray): boolean {
+  const names = new Set(headerBefore(scanned, match.index).annotations.map(({ name }) => name));
+  return (
+    (names.has('Container') &&
+      imports(scanned, CONTAINER) &&
+      perTestInstances(memberClass(scanned, match.index))) ||
+    (names.has('Rule') && ruleProperty(scanned, match)) ||
+    (names.has('RegisterExtension') && registeredExtension(scanned, match))
   );
 }
 

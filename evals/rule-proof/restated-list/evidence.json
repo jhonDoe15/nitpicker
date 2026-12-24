@@ -1,0 +1,60 @@
+{
+  "id": "restated-list",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "renovate-status-check-when",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "76b81a4292f3",
+          "rule": "restated-list",
+          "file": "lib/config/types.ts",
+          "line": 46,
+          "message": "`StatusCheckWhen` writes out the same 3 values as `allowedWhenValues` (lib/config/validation.ts:874). Derive one from the other so they cannot differ.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "renovate-config",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "81d61075fcb3",
+          "rule": "restated-list",
+          "file": "lib/config/types.ts",
+          "line": 31,
+          "message": "`RenovateConfigStage` writes out the same 6 values as `stages` (lib/config/index.ts:79). Derive one from the other so they cannot differ.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

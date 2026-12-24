@@ -11,10 +11,11 @@ import {
 import { readMypyConfig } from '../configuration/mypy/mypy-config.mts';
 import { detectTypeCheckers } from '../../catalog/python-project.mts';
 import { ignoredMutmutKeys, MUTMUT_TOOL, readMutmutConfig } from './mutmut/mutmut-config.mts';
-import { MYPY_TOOL } from './mypy-layers.mts';
+import { MYPY_TOOL } from './layers/mypy-layers.mts';
+import type { MutmutConfig } from './typed/tool-types.mts';
 import { PYRIGHT_TOOL } from './pyright/pyright-config.mts';
 import { pyrightConfigLabel, readProjectPyright } from './pyright/pyright-project-config.mts';
-import { attempt } from './project-tool-layers.mts';
+import { attempt } from './layers/project-tool-layers.mts';
 import { retriesNotices } from '../test-runs/retries/pytest-retries.mts';
 
 const ENVIRONMENT_NOTE = ' except its environment keys';
@@ -68,7 +69,7 @@ function mypyNotices(projectRoot: string, config: NitpickerConfig): string[] {
       ];
 }
 
-const MUTMUT_LABELS: Readonly<Record<string, string>> = {
+const MUTMUT_LABELS: Readonly<Record<MutmutConfig['file'], string>> = {
   'pyproject.toml': '[tool.mutmut] in pyproject.toml',
   'setup.cfg': '[mutmut] in setup.cfg',
 };
@@ -80,12 +81,7 @@ function mutmutNotices(projectRoot: string, config: NitpickerConfig): string[] {
       : readMutmutConfig(projectRoot);
   return found === undefined || ignoredMutmutKeys(found.table).length === 0
     ? []
-    : [
-        ignoredConfigNotice(
-          `${MUTMUT_LABELS[found.file] ?? found.file}${MUTMUT_NOTE}`,
-          MUTMUT_TOOL,
-        ),
-      ];
+    : [ignoredConfigNotice(`${MUTMUT_LABELS[found.file]}${MUTMUT_NOTE}`, MUTMUT_TOOL)];
 }
 
 const COVERAGE_NOTE = ' except concurrency, patch and plugins, which the run needs';

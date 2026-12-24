@@ -18,6 +18,9 @@ function found(
   return sqlStringBuilding(scanned, { declarations }).map(({ offset }) => lineOf(scanned, offset));
 }
 
+const EMPTY_LIST = 'val where = mutableListOf<String>()';
+const JOINED_WHERE = 'val sql = "SELECT * FROM users WHERE " + where.joinToString(" AND ")';
+
 describe('sqlStringBuilding', () => {
   it.each([
     [
@@ -174,5 +177,90 @@ describe('sqlStringBuilding', () => {
         `jdbc.query("SELECT * FROM users WHERE \${conditions.joinToString(" AND ")}", mapper)`,
       ]),
     ).toEqual([4]);
+  });
+});
+
+describe('sql built at the edges', () => {
+  it.each([
+    ['a bare update call', ['update("UPDATE users SET name = " + name)'], [2]],
+    [
+      'a format with literal percent and line breaks',
+      ['val sql = String.format("SELECT * FROM users WHERE name LIKE \'a%%\'%n AND id = %s", id)'],
+      [2],
+    ],
+    [
+      'a format with a missing value',
+      ['val sql = String.format("SELECT * FROM users WHERE id = %s")'],
+      [2],
+    ],
+    [
+      'a template with a lambda of its own',
+      [`val sql = "SELECT * FROM users WHERE id IN (\${ids.joinToString { "?" }})"`],
+      [],
+    ],
+    [
+      'a choice between two numbers',
+      ['const val LIMIT = if (true) 1 else 2', 'val sql = "SELECT * FROM users LIMIT " + LIMIT'],
+      [],
+    ],
+    ['a typed list declared empty', ['val where: MutableList<String>', JOINED_WHERE], [3]],
+    [
+      'a conditional lowercase constant',
+      [
+        'const val sorting = if (true) "id" else "name"',
+        'val sql = "SELECT * FROM users ORDER BY " + sorting',
+      ],
+      [],
+    ],
+    ['a list built empty and only joined', [EMPTY_LIST, JOINED_WHERE], []],
+    ['a list handed to another function', [EMPTY_LIST, 'fill(where)', JOINED_WHERE], [4]],
+    ['a text literal inside a template', [`val sql = "SELECT * FROM users WHERE a = \${"b"}"`], []],
+    ['a character inside a template', [`val sql = "SELECT * FROM users WHERE a = \${'x'}"`], []],
+    [
+      'a nested template inside a template',
+      [`val sql = "SELECT * FROM users WHERE id = \${ "x\${id}$name" }"`],
+      [2],
+    ],
+    [
+      'a member of a call result',
+      ['val sql = "SELECT * FROM users WHERE id = " + order.customer().trim()'],
+      [2],
+    ],
+    ['a format with no literal format', ['val sql = String.format(template, id)'], []],
+    ['a sum that stops at a sign', ['val sql = "SELECT * FROM users WHERE id = " + -1'], []],
+  ])('judges %s', (_name, body, expected) => {
+    expect(found(body)).toEqual(expected);
+  });
+});
+
+describe('sqlStringBuilding on a file without a final newline', () => {
+  it('reads a literal added to a list on the last line', () => {
+    const source = [EMPTY_LIST, JOINED_WHERE, 'where += "a = 1"'].join('\n');
+    const declarations = kotlinDeclarations([]);
+    expect(sqlStringBuilding(scanKotlinSource(source), { declarations })).toEqual([]);
+  });
+});
+
+describe('constants joined from literals', () => {
+  it.each([
+    ['a joined constant', ['const val sorting = "id" + "name"']],
+    ['a typed constant over two lines', ['const val sorting: String = "id" +', '  "name"']],
+    ['a constant built from another', ['const val sorting = PREFIX + "name"']],
+  ])('takes %s as fixed', (_name, declaration) => {
+    const query = 'val sql = "SELECT * FROM users ORDER BY $sorting"';
+
+    expect(found([...declaration, query])).toEqual([]);
+  });
+
+  it('still reports a parameter that shares the name of a constant', () => {
+    expect(
+      found(
+        [
+          'const val sorting = "id" + "name"',
+          'fun f(sorting: String) = db.query("SELECT * FROM users ORDER BY $sorting")',
+        ],
+        'class Repo {',
+      ),
+    ).toEqual([3]);
   });
 });

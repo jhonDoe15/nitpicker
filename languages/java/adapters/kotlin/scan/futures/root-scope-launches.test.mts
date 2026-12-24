@@ -56,6 +56,14 @@ describe('unhandledRootCoroutines', () => {
       `${IMPORTS}private val scope = CoroutineScope(\n    SupervisorJob() + CoroutineExceptionHandler { _, error -> log(error) },\n)\n\nfun start() {\n    scope.launch { work() }\n}\n`,
     ],
     [
+      'a handler added to the scope on the next line',
+      `${IMPORTS}private val scope = CoroutineScope(Job())\n    .plus(Dispatchers.IO)\n    .plus(CoroutineExceptionHandler { _, e -> log(e) })\n\nfun start() {\n    scope.launch { work() }\n}\n`,
+    ],
+    [
+      'a handler added after a plain context element',
+      `${IMPORTS}private val scope = CoroutineScope(Job())\n    + Dispatchers.IO\n    + CoroutineExceptionHandler { _, e -> log(e) }\n\nfun start() {\n    scope.launch { work() }\n}\n`,
+    ],
+    [
       'a handler passed to the launch',
       `${ROOT}    fun start(handler: CoroutineExceptionHandler) {\n        scope.launch(handler) { work() }\n        scope.launch(CoroutineExceptionHandler { _, e -> log(e) }) { work() }\n    }\n}\n`,
     ],
@@ -99,5 +107,32 @@ describe('unhandledRootCoroutines', () => {
     const source = `${ROOT}    fun start() {\n        runDetached {\n            scope.launch { work() }\n        }\n        appScope.launch { work() }\n        scope.launch { work() }\n    }\n\n    private val appScope = CoroutineScope(Job())\n}\n`;
     expect(lines(source)).toEqual([8, 10, 11]);
     expect(lines(source, { runners: ['runDetached', 'appScope'] })).toEqual([11]);
+  });
+});
+
+describe('unhandledRootCoroutines on unusual sites', () => {
+  it.each([
+    [
+      'a launch that passes its block as a value',
+      `${ROOT}    fun start() = scope.launch(block = work)\n}\n`,
+    ],
+    [
+      'an async handed straight to a call',
+      `${ROOT}    fun start() = consume(scope.async { work() })\n}\n`,
+    ],
+  ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+
+  it('keeps reporting when a runner is named without a lambda', () => {
+    const source = `${ROOT}    fun start(job: Job) {\n        runDetached(job)\n        scope.launch { work() }\n    }\n}\n`;
+
+    expect(lines(source, { runners: ['runDetached'] })).toEqual([8]);
+  });
+
+  it('reads a scope declared on the last line, which has no line break', () => {
+    const source = `${IMPORTS}fun a() { scope.launch { work() } }\nprivate val scope = CoroutineScope(Job()) + Dispatchers.IO`;
+
+    expect(lines(source)).toEqual([3]);
   });
 });

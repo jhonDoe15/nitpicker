@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   LOG_FORMAT_ARGUMENTS,
   LOG_EXCEPTION_FIRST,
@@ -16,6 +17,7 @@ import { messageFormat, printfFormat, wrongConversion } from './log-formats.mts'
 import type { Scanned, Literal } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type { Checked, FormatCall, FormatValue, ParsedFormat } from './log-format-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const JBOSS = 'jboss';
 const LOG_FORMAT_MESSAGES = {
@@ -60,11 +62,15 @@ export function operands(code: string, { start, end }: Span): Span[] {
   return [...parts, { start: from, end }];
 }
 
+function isText<Piece extends object>(piece: Piece): piece is Extract<Piece, { text: string }> {
+  return 'text' in piece;
+}
+
 function literalValue(literal: Literal): FormatValue {
   const pieces = templatePieces(literal);
-  return pieces.some((piece) => 'expression' in piece)
-    ? { dynamic: true, template: true }
-    : { text: pieces.map((piece) => ('text' in piece ? piece.text : '')).join('') };
+  return pieces.every(isText)
+    ? { text: pieces.map(({ text }) => text).join('') }
+    : { dynamic: true, template: true };
 }
 
 function constantValue(scanned: Scanned, name: string): FormatValue {
@@ -105,7 +111,7 @@ function formatValue(scanned: Scanned, part: Span): FormatValue {
   }
   return values.some(({ unknown }) => unknown === true)
     ? { unknown: true }
-    : { text: values.map(({ text }) => text ?? '').join('') };
+    : { text: values.map(({ text }) => textOf(text)).join('') };
 }
 
 function argumentKind(code: string, text: string): string | undefined {
@@ -127,7 +133,7 @@ function julValues(scanned: Scanned, call: FormatCall): string[] | undefined {
     return [];
   }
   if (ARRAY_OF.test(parameter)) {
-    const open = scanned.code.indexOf('(', call.restParts[0]?.start ?? 0);
+    const open = scanned.code.indexOf('(', Number(call.restParts[0]?.start));
     return splitArguments(scanned.code, open).parts.map(({ start, end }) =>
       scanned.source.slice(start, end).trim(),
     );
@@ -145,7 +151,7 @@ function valuesOf(scanned: Scanned, call: FormatCall): string[] | undefined {
   if (call.api === 'jul') {
     return julValues(scanned, call);
   }
-  return !call.formats && call.rest.length === 1 && isThrowable(code, call.rest[0] ?? '')
+  return !call.formats && call.rest.length === 1 && isThrowable(code, present(call.rest[0]))
     ? []
     : call.rest;
 }
@@ -155,27 +161,42 @@ function countMismatch({ code, call, values }: Checked, parsed: ParsedFormat): b
   if (call.api === 'log4j' && !call.formats && values.length === 0) {
     return parsed.conversions.length > 0;
   }
-  const trailing =
+  const plain = call.api === JBOSS ? values.filter((text) => !isThrowable(code, text)) : values;
+  return (
+    values.length !== required &&
+    plain.length !== required &&
+    !trailingThrowable({ code, call, values }, required)
+  );
+}
+
+function trailingThrowable({ code, call, values }: Checked, required: number): boolean {
+  return (
     call.api === 'log4j' &&
     values.length === required + 1 &&
-    isThrowable(code, values.at(-1) ?? '');
-  const plain = call.api === JBOSS ? values.filter((text) => !isThrowable(code, text)) : values;
-  return values.length !== required && plain.length !== required && !trailing;
+    isThrowable(code, textOf(values.at(-1)))
+  );
 }
 
 function mismatched(checked: Checked, text: string): boolean {
   const { code, call, values } = checked;
   const parsed = call.printf ? printfFormat(text) : messageFormat(text);
-  const formats = !call.printf || call.formats || values.length > 0;
   return (
-    (formats && parsed.malformed) ||
-    (values.length > 0 && parsed.otherSyntax) ||
+    wrongSyntax(checked, parsed) ||
     countMismatch(checked, parsed) ||
-    parsed.conversions.some(
-      ({ argument, conversion }) =>
-        values[argument - 1] !== undefined &&
-        wrongConversion(conversion, argumentKind(code, values[argument - 1] ?? '')),
-    )
+    wrongArgument(code, values, parsed)
+  );
+}
+
+function wrongSyntax({ call, values }: Checked, { malformed, otherSyntax }: ParsedFormat): boolean {
+  const formats = !call.printf || call.formats || values.length > 0;
+  return (formats && malformed) || (values.length > 0 && otherSyntax);
+}
+
+function wrongArgument(code: string, values: string[], { conversions }: ParsedFormat): boolean {
+  return conversions.some(
+    ({ argument, conversion }) =>
+      values[argument - 1] !== undefined &&
+      wrongConversion(conversion, argumentKind(code, textOf(values[argument - 1]))),
   );
 }
 

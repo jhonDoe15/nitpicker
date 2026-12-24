@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../lists/lists.mts';
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { quoted } from '../design-finding.mts';
 import { listSites, siteText } from '../design-index.mts';
@@ -101,7 +102,7 @@ function candidateSets(sites: readonly ClumpSite[]): string[][] {
   for (const site of sites) {
     for (const triple of triples(site.keys)) {
       const key = triple.join('\0');
-      supporters.set(key, [...(supporters.get(key) ?? []), site]);
+      addToGroup(supporters, key, site);
     }
   }
   const sets = new Map<string, string[]>();
@@ -120,9 +121,14 @@ function supportOf(keys: readonly string[], sites: readonly ClumpSite[]): ClumpS
 
 function existingOwner(keys: readonly string[], index: DesignIndex): DesignType | undefined {
   const names = keys.map((key) => key.split(': ')[0] ?? '');
-  return index.types.find(({ kind, fields = [] }) => {
+  return index.types.find(({ kind, fields = [], supertypes = [] }) => {
     const fieldNames = new Set(fields.map((field) => field.name));
-    return (kind === 'data' || kind === 'class') && names.every((name) => fieldNames.has(name));
+    return (
+      (kind === 'data' || kind === 'class') &&
+      supertypes.length === 0 &&
+      fieldNames.size === names.length &&
+      names.every((name) => fieldNames.has(name))
+    );
   });
 }
 

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readInside as readInsideUntyped } from '../../../../shared/conventions/read-inside.mts';
+import { readInside } from '../../../../shared/conventions/read-inside.mts';
 import { projectFilePaths as projectFilePathsUntyped } from '../../../../shared/project-files/project-files.mts';
 import { messageOf, optionalText } from '../../../../shared/values/readers.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
@@ -67,17 +67,14 @@ export function declaresSpring(
 ): boolean {
   return files
     .filter((file) => BUILD_FILE.test(file))
-    .some((file) => SPRING.test(readInside(projectRoot, file)?.replaceAll(COMMENTS, ' ') ?? ''));
+    .some((file) =>
+      SPRING.test(readInside(projectRoot, file, 'utf8')?.replaceAll(COMMENTS, ' ') ?? ''),
+    );
 }
 
 export function hasFeatureFolders(files: readonly string[], layout: unknown): boolean {
   const isFeatureFace = featureFaceMatcher({ layout, modulePath: '' });
   return files.some((file) => MAIN_SOURCE.test(file) && isFeatureFace(file));
-}
-
-function readInside(root: string, relative: string): string | undefined {
-  const text = readInsideUntyped(root, relative, 'utf8');
-  return typeof text === 'string' ? text : undefined;
 }
 
 function effectivePomOf(

@@ -9,6 +9,7 @@ import type { NodeToolResult } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import { lstatSync } from 'node:fs';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import { describeProcessEnd } from '../../../../../shared/processes/process-failure.mts';
@@ -88,7 +89,7 @@ export function spawnNodeTool({
   options,
   relativeToolPath,
   absoluteToolPath,
-  arguments_,
+  arguments_: argumentList,
   nodeArguments = [],
   nodeOptions = [],
   cwd = options.projectRoot,
@@ -97,7 +98,7 @@ export function spawnNodeTool({
   const toolPaths = nodeToolPaths(options, { relativeToolPath, absoluteToolPath });
   const result = spawnSyncWithOutputFile(
     process.execPath,
-    [...nodeArguments, ...toolPaths, ...arguments_],
+    [...nodeArguments, ...toolPaths, ...argumentList],
     {
       cwd,
       env: withNodeOptions({ ...process.env, ...environment }, nodeOptions),
@@ -131,14 +132,8 @@ export function policyFile(policyRoot: string, relativePath: unknown): string {
   ) {
     throw new TypeError('Mutation companion config must be a relative path');
   }
-  const filePath = path.resolve(policyRoot, relativePath);
-  const relativeToPolicy = path.relative(policyRoot, filePath);
-  if (
-    relativeToPolicy === '..' ||
-    relativeToPolicy.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativeToPolicy) ||
-    !lstatSync(filePath).isFile()
-  ) {
+  const filePath = pathInside(policyRoot, relativePath);
+  if (filePath === undefined || !lstatSync(filePath).isFile()) {
     throw new Error(`Mutation companion config must stay within the policy root: ${relativePath}`);
   }
   return filePath;

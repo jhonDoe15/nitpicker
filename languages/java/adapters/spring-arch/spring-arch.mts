@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
 import { exceptionHint as hintFor } from '../../../../shared/rules/exceptions.mts';
@@ -20,6 +20,7 @@ import type {
   ArchViolation,
 } from './spring-arch-types.mts';
 import { SPRING_ARCH_MESSAGES } from './spring-arch-messages.mts';
+import { readJsonFile } from '../../../../shared/filesystem.mts';
 
 const exceptionHint: (rule: string, path: string) => string = hintFor;
 const newCounter: () => (identity: string) => string = createIdentityCounter;
@@ -57,7 +58,7 @@ function identityDetail(rule: string, short: string): string {
   if (rule === UNMAPPED) {
     return short.split(':').slice(0, 2).join(':');
   }
-  return VERBATIM_DETAILS.has(rule) ? (short.split(':')[0] ?? '') : short;
+  return VERBATIM_DETAILS.has(rule) ? String(short.split(':')[0]) : short;
 }
 
 function targetOf(detail: string, root: string): ArchTarget {
@@ -127,14 +128,7 @@ function keepsRule(violation: ArchViolation, filePath: string, options: ArchKept
   );
 }
 
-function isKept(
-  violation: ArchViolation,
-  filePath: string | undefined,
-  options: ArchKeptOptions,
-): boolean {
-  if (filePath === undefined) {
-    return false;
-  }
+function isKept(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
   if (violation.rule === CONTRACT_RULE) {
     return keepsContract(violation.detail, filePath, options.isFeatureFace ?? (() => false));
   }
@@ -183,7 +177,7 @@ export function readSpringArchFindings(reportRoot: string, options: ArchOptions)
   if (!existsSync(file)) {
     throw new Error(`The Spring architecture report ${SPRING_ARCH_REPORT} is missing`);
   }
-  const report: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const report: unknown = readJsonFile(file);
   const rootValue = fieldOf(report, 'root');
   const root = typeof rootValue === 'string' ? rootValue : '';
   const violations = listOf(fieldOf(report, 'violations')).map(violationOf);

@@ -16,14 +16,20 @@ import {
 import { pathInside as untypedPathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
-import { mainUsages, type Resolve, type UsageProject, type Usages } from './test-only-usage.mts';
+import {
+  classKey,
+  mainUsages,
+  type Resolve,
+  type UsageProject,
+  type Usages,
+} from './test-only-usage.mts';
 import { isScannedSubtype, scannedSubtypes } from './scanned-subtypes.mts';
 import { classpathAnnotations } from '../../../builds/jar-annotations/classpath-annotations.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { completeProjects } from '../../typed/complete-projects.mts';
 
-type ReportProject = {
+export type ReportProject = {
   readonly reportRoot: string;
   readonly qualifier: string;
   readonly sourceRoots: readonly string[];
@@ -31,7 +37,7 @@ type ReportProject = {
   readonly resourceRoots?: readonly string[] | undefined;
 };
 
-type ReadProject = ReportProject &
+export type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
@@ -64,7 +70,7 @@ const pathInside: (base: string, relative: string) => string = untypedPathInside
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;
 
-function readProject(project: ReportProject): ReadProject {
+export function readProject(project: ReportProject): ReadProject {
   function report(name: string): string {
     return readFileSync(pathInside(project.reportRoot, name), 'utf8');
   }
@@ -84,6 +90,10 @@ function readProject(project: ReportProject): ReadProject {
   };
 }
 
+export function readCompleteProjects(projects: readonly ReportProject[]): ReadProject[] {
+  return completeProjects(projects, REPORTS).map(readProject);
+}
+
 export function ownersOf(projects: readonly UsageProject[]): Map<string, string[]> {
   const declared = projects.flatMap(({ classes, qualifier }) =>
     [...new Set(classes.map(outerClass))].map((name) => ({ name, qualifier })),
@@ -100,9 +110,9 @@ export function resolver(owners: ReadonlyMap<string, readonly string[]>): Resolv
   return (target, qualifier) => {
     const found = owners.get(outerClass(target)) ?? [];
     if (found.includes(qualifier)) {
-      return `${qualifier}\0${outerClass(target)}`;
+      return classKey(qualifier, outerClass(target));
     }
-    return found.length === 1 ? `${String(found[0])}\0${outerClass(target)}` : undefined;
+    return found.length === 1 ? classKey(String(found[0]), outerClass(target)) : undefined;
   };
 }
 
@@ -186,13 +196,15 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
 
 export function readTestOnlyClassFindings(
   projectRoot: string,
-  { projects }: { readonly projects: readonly ReportProject[] },
+  {
+    projects,
+    unseenModules,
+  }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
+  read: readonly ReadProject[] = readCompleteProjects(projects),
 ): TestOnlyFinding[] {
-  const complete = completeProjects(projects, REPORTS);
-  if (complete.length === 0) {
+  if (unseenModules || read.length === 0) {
     return [];
   }
-  const read = complete.map(readProject);
   const found = candidates(projectRoot, read);
   if (found.length === 0) {
     return [];

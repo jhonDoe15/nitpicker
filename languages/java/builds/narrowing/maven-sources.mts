@@ -5,35 +5,17 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
-import { messageOf } from '../../../../shared/values/readers.mts';
-import type {
-  FileReader,
-  FilterEntry,
-  RootsEntry,
-  SourceEntry,
-} from '../typed/narrowing-types.mts';
-import { SUREFIRE_CLASS, excludeCovers, includeScope } from './source-patterns.mts';
+import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
+import type { FileReader } from '../typed/narrowing-types.mts';
 
-type Context = { readonly project: XmlElement; readonly module: string; readonly file: string };
+type Context = { readonly project: XmlElement; readonly module: string };
 type Adder = { readonly plugin: string; readonly container: string; readonly item: string };
-type AddFilter = (action: string, kind: string, patterns: readonly string[]) => void;
-type MavenFilter = { readonly action: string; readonly kind: string; readonly patterns: string[] };
 
-const EXCLUDE = 'exclude';
-const INCLUDE = 'include';
 const SOURCE = 'source';
-const EXCLUDES = 'excludes';
-const INCLUDES = 'includes';
-const INTEGRATION_TAG = 'integrationTag';
 const BUILD = 'build';
 const PLUGINS = 'plugins';
 const PLUGIN = 'plugin';
-const SUREFIRE = 'maven-surefire-plugin';
-const FAILSAFE = 'maven-failsafe-plugin';
 const BASEDIR = /^\$\{(?:project\.)?basedir\}\/?/u;
-const SKIP_SETTINGS = ['skip', 'skipTests', 'skipITs'];
-const SKIP_PROPERTIES = ['skipITs', 'skipTests'];
-const LIST_SEPARATOR = /[\s,]+/u;
 const PLUGIN_LISTS = [
   [BUILD, PLUGINS, PLUGIN],
   [BUILD, 'pluginManagement', PLUGINS, PLUGIN],
@@ -106,39 +88,29 @@ function declaredDirectory(project: XmlElement, directory: string): string | und
     .findLast((value) => value !== undefined && value !== '');
 }
 
-function rootsEntry(
-  { project, module, file }: Context,
+function setRoots(
+  { project, module }: Context,
   {
-    set,
     directory,
     fallback,
     adders,
   }: {
-    readonly set: string;
     readonly directory: string;
     readonly fallback: string;
     readonly adders: readonly Adder[];
   },
-): RootsEntry {
+): string[] {
   const declared = declaredDirectory(project, directory);
   const roots = [
     resolvedRoot(module, declared ?? fallback),
     ...adders.flatMap((adder) => helperRoots(project, module, adder)),
   ].filter((root) => root !== undefined);
-  return {
-    type: 'roots',
-    key: `maven:${module}:sourceSet:${set}`,
-    file,
-    label: `Maven ${set} source directories in ${file}`,
-    set,
-    roots: [...new Set(roots)],
-  };
+  return [...new Set(roots)];
 }
 
-function rootEntries(context: Context): RootsEntry[] {
+function projectRoots(context: Context): string[] {
   return [
-    rootsEntry(context, {
-      set: 'main',
+    ...setRoots(context, {
       directory: 'sourceDirectory',
       fallback: 'src/main/java',
       adders: [
@@ -146,8 +118,7 @@ function rootEntries(context: Context): RootsEntry[] {
         { plugin: 'kotlin-maven-plugin', container: 'sourceDirs', item: 'sourceDir' },
       ],
     }),
-    rootsEntry(context, {
-      set: 'test',
+    ...setRoots(context, {
       directory: 'testSourceDirectory',
       fallback: 'src/test/java',
       adders: [{ plugin: 'build-helper-maven-plugin', container: 'sources', item: SOURCE }],
@@ -155,144 +126,17 @@ function rootEntries(context: Context): RootsEntry[] {
   ];
 }
 
-function splitList(values: readonly string[]): string[] {
-  return values.flatMap((value) => value.split(LIST_SEPARATOR)).filter(Boolean);
+function parsed(text: string | undefined): XmlElement | undefined {
+  return text === undefined ? undefined : valueOr(() => parseXml(text), undefined);
 }
 
-function skipsOf(configuration: XmlElement): string[] {
-  return SKIP_SETTINGS.filter((name) => mavenTextsOf(configuration, name).includes('true')).map(
-    (name) => `${name} = true`,
-  );
-}
-
-function testPluginFilters(project: XmlElement, add: AddFilter): void {
-  for (const plugin of pluginsNamed(project, new Set([SUREFIRE]))) {
-    for (const configuration of configurations(plugin)) {
-      add(EXCLUDE, 'test', mavenTextsOf(configuration, EXCLUDES, EXCLUDE));
-      add(EXCLUDE, 'tag', splitList(mavenTextsOf(configuration, 'excludedGroups')));
-      add(EXCLUDE, 'tag', skipsOf(configuration));
-      add(INCLUDE, 'test', mavenTextsOf(configuration, INCLUDES, INCLUDE));
-      add(INCLUDE, 'tag', splitList(mavenTextsOf(configuration, 'groups')));
-      add(INCLUDE, 'name', splitList(mavenTextsOf(configuration, 'test')));
-    }
-  }
-  for (const plugin of pluginsNamed(project, new Set([FAILSAFE]))) {
-    for (const configuration of configurations(plugin)) {
-      add(EXCLUDE, 'integration', mavenTextsOf(configuration, EXCLUDES, EXCLUDE));
-      add(EXCLUDE, INTEGRATION_TAG, splitList(mavenTextsOf(configuration, 'excludedGroups')));
-      add(EXCLUDE, INTEGRATION_TAG, skipsOf(configuration));
-    }
-  }
-}
-
-function compilerFilters(project: XmlElement, add: AddFilter): void {
-  for (const plugin of pluginsNamed(project, new Set(['maven-compiler-plugin']))) {
-    for (const configuration of configurations(plugin)) {
-      add(EXCLUDE, SOURCE, mavenTextsOf(configuration, EXCLUDES, EXCLUDE));
-      add(EXCLUDE, 'test', mavenTextsOf(configuration, 'testExcludes', 'testExclude'));
-      add(INCLUDE, SOURCE, mavenTextsOf(configuration, INCLUDES, INCLUDE));
-      add(INCLUDE, 'testSource', mavenTextsOf(configuration, 'testIncludes', 'testInclude'));
-    }
-  }
-}
-
-function bindsFailsafe(project: XmlElement): boolean {
-  return owners(project)
-    .flatMap((owner) => childrenAt(owner, BUILD, PLUGINS, PLUGIN))
-    .some((plugin) => childAt(plugin, 'artifactId')?.text === FAILSAFE);
-}
-
-function skippedProperties(project: XmlElement): string[] {
-  return owners(project)
-    .map((owner) => childAt(owner, 'properties'))
-    .filter((properties) => properties !== undefined)
-    .flatMap((properties) =>
-      SKIP_PROPERTIES.filter((name) => mavenTextsOf(properties, name).includes('true')),
-    );
-}
-
-function collectFilters(project: XmlElement, runsFailsafe: boolean): MavenFilter[] {
-  const found = new Map<string, MavenFilter>();
-  function add(action: string, kind: string, patterns: readonly string[]): void {
-    if (patterns.length > 0) {
-      const key = `${action}:${kind}`;
-      found.set(key, {
-        action,
-        kind,
-        patterns: [...(found.get(key)?.patterns ?? []), ...patterns],
-      });
-    }
-  }
-  testPluginFilters(project, add);
-  compilerFilters(project, add);
-  const skipped = runsFailsafe ? skippedProperties(project) : [];
-  add(
-    EXCLUDE,
-    INTEGRATION_TAG,
-    [...new Set(skipped)].map((name) => `${name} = true`),
-  );
-  return [...found.values()];
-}
-
-const COMPILER_KINDS = new Set([SOURCE, 'testSource']);
-
-function labelOf({ action, kind }: MavenFilter, file: string): string {
-  const owner =
-    COMPILER_KINDS.has(kind) || (action === EXCLUDE && kind === SOURCE) ? 'compiler' : 'test';
-  return `Maven ${owner} ${action}s in ${file}`;
-}
-
-function filterEntries(
-  { project, module, file }: Context,
-  {
-    roots,
-    runsFailsafe,
-  }: { readonly roots: readonly RootsEntry[]; readonly runsFailsafe: boolean },
-): FilterEntry[] {
-  return collectFilters(project, runsFailsafe).map((filter) => ({
-    type: filter.action === EXCLUDE ? EXCLUDES : INCLUDES,
-    key: `maven:${module}:${filter.action}:${filter.kind}`,
-    file,
-    label: labelOf(filter, file),
-    patterns: [...new Set(filter.patterns)],
-    covers: excludeCovers(filter.kind, roots),
-    ...(filter.action === INCLUDE ? includeScope(filter.kind, roots, SUREFIRE_CLASS) : {}),
-  }));
-}
-
-function parsed(text: string | undefined): {
-  root?: XmlElement | undefined;
-  failure?: string | undefined;
-} {
-  if (text === undefined) {
-    return {};
-  }
-  try {
-    return { root: parseXml(text) };
-  } catch (error) {
-    return { failure: messageOf(error) };
-  }
-}
-
-function inSubtree(module: string, other: string): boolean {
-  return module === '.' || other === module || other.startsWith(`${module}/`);
-}
-
-export function readMavenSources(files: readonly string[], readFile: FileReader): SourceEntry[] {
-  const poms = files
+export function mavenSourceRoots(files: readonly string[], readFile: FileReader): string[] {
+  return files
     .filter((file) => /(?:^|\/)pom\.xml$/u.test(file))
     .flatMap((file) => {
-      const { root: project } = parsed(readFile(file));
+      const project = parsed(readFile(file));
       return project?.name === 'project'
-        ? [{ project, module: path.posix.dirname(file), file }]
+        ? projectRoots({ project, module: path.posix.dirname(file) })
         : [];
     });
-  const withRoots = poms.map((context) => ({ context, roots: rootEntries(context) }));
-  const runsFailsafe = poms.some(({ project }) => bindsFailsafe(project));
-  return withRoots.flatMap(({ context, roots }) => {
-    const subtree = withRoots
-      .filter((other) => inSubtree(context.module, other.context.module))
-      .flatMap((other) => other.roots);
-    return [...roots, ...filterEntries(context, { roots: subtree, runsFailsafe })];
-  });
 }

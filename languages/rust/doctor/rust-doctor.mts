@@ -1,10 +1,17 @@
-import { checked, ok, reportedVersion } from '../../../core/doctor/doctor-checks.mts';
-import type { DoctorCheck } from '../../../core/doctor/doctor-types.mts';
+import { checked, reportedVersion, versionFound } from '../../../core/doctor/doctor-checks.mts';
+import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
 
-export function rustDoctor(): readonly DoctorCheck[] {
+const CARGO = 'cargo';
+
+export function rustDoctor({ projectRoot }: DoctorProject): readonly DoctorCheck[] {
   return [
-    checked('cargo', undefined, () =>
-      ok(reportedVersion('cargo', { args: ['--version'], pattern: /^cargo (\S+)/mu }) ?? 'starts'),
-    ),
+    checked(CARGO, undefined, () => {
+      const version = reportedVersion(CARGO, {
+        args: ['--version'],
+        pattern: /^cargo (\S+)/mu,
+        cwd: projectRoot,
+      });
+      return versionFound('rust', { version, at: CARGO });
+    }),
   ];
 }

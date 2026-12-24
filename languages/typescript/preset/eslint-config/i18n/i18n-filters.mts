@@ -110,7 +110,7 @@ function isNode(value: unknown): value is TSESTree.Node {
 }
 
 function nodeOf(descriptor: Descriptor): TSESTree.Node | undefined {
-  const node: unknown = 'node' in descriptor ? descriptor.node : undefined;
+  const node = 'node' in descriptor ? descriptor.node : undefined;
   return isNode(node) ? node : undefined;
 }
 

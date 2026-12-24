@@ -203,9 +203,9 @@ function symbolOf(
   if (!ts.isStringLiteralLike(key)) {
     return checker.getSymbolAtLocation(callee);
   }
-  return key === callee.argumentExpression
-    ? checker.getSymbolAtLocation(key)
-    : checker.getPropertyOfType(checker.getTypeAtLocation(callee.expression), key.text);
+  const written = key === callee.argumentExpression ? checker.getSymbolAtLocation(key) : undefined;
+  const object = checker.getNonNullableType(checker.getTypeAtLocation(callee.expression));
+  return written ?? checker.getPropertyOfType(object, key.text);
 }
 
 function calleeDeclarations(

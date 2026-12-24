@@ -1,6 +1,8 @@
 mod across;
 mod calls;
+mod field;
 mod fill;
+mod mybatis;
 mod probe;
 mod sources;
 
@@ -12,7 +14,8 @@ use crate::java::effects::flow::fixed::int_constant;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub use probe::probe;
@@ -55,11 +58,16 @@ impl Size {
 struct Frame<'f> {
     flow: Rc<MethodFlow>,
     caller: Option<(&'f Frame<'f>, usize)>,
+    writing: bool,
 }
 
 impl Frame<'_> {
     fn root(flow: Rc<MethodFlow>) -> Frame<'static> {
-        Frame { flow, caller: None }
+        Frame { flow, caller: None, writing: false }
+    }
+
+    fn writing(flow: Rc<MethodFlow>) -> Frame<'static> {
+        Frame { flow, caller: None, writing: true }
     }
 }
 
@@ -67,11 +75,17 @@ pub struct Sizes<'a> {
     program: &'a Program,
     steps: Cell<usize>,
     places: OnceCell<across::Places>,
+    roots: Vec<String>,
+    mappers: OnceCell<mybatis::Mappers>,
+    active: RefCell<HashSet<across::Named>>,
+    fields: RefCell<HashMap<across::Named, bool>>,
 }
 
 impl<'a> Sizes<'a> {
-    pub fn new(program: &'a Program) -> Sizes<'a> {
-        Sizes { program, steps: Cell::new(0), places: OnceCell::new() }
+    pub fn new(program: &'a Program, roots: Vec<String>) -> Sizes<'a> {
+        let (steps, places, mappers) = (Cell::new(0), OnceCell::new(), OnceCell::new());
+        let (active, fields) = (RefCell::default(), RefCell::default());
+        Sizes { program, steps, places, roots, mappers, active, fields }
     }
 
     pub fn of(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>) -> Size {
@@ -87,7 +101,8 @@ impl<'a> Sizes<'a> {
         }
         let identity = Origins::new(flow).identity(value);
         let terminals = identity.terminals.items().iter().map(|at| *at as usize);
-        let produced = terminals.filter(|at| !flow.is(*at, ACONST_NULL));
+        let produced = terminals.filter(|at| !flow.is(*at, ACONST_NULL) && !(frame.writing
+            && self.skipped(frame, *at)));
         let mut found: Vec<Size> = produced.map(|at| self.terminal(frame, at, depth)).collect();
         for position in 0..descriptor::argument_count(&flow.def().desc) {
             let slot = flow.parameter_slot(position);
@@ -96,7 +111,7 @@ impl<'a> Sizes<'a> {
                     Origins::new(flow).identity(value).parameters.contains(slot)
                 };
                 let sent = self.parameter(frame, position, depth);
-                let changed = sent.is_data() && !self.untouched(flow, &mine);
+                let changed = sent.is_data() && !self.unchanged(frame, &mine);
                 found.push(if changed { Size::Unknown } else { sent });
             }
         }
@@ -115,10 +130,13 @@ impl<'a> Sizes<'a> {
         if flow.is(at, NEWARRAY) || flow.is(at, ANEWARRAY) {
             return if self.constant(flow, flow.top(at)) { Size::Fixed } else { Size::Unknown };
         }
+        if flow.field(at).is_some() {
+            return self.field(flow, at, depth);
+        }
         let Some(call) = flow.call(at) else { return Size::Unknown };
         let found = self.call(frame, at, depth);
         let kept = self.holds_elements(descriptor::returns(&call.desc));
-        if found.is_data() && kept && !self.untouched(flow, &|value| fill::holds(flow, value, at)) {
+        if found.is_data() && kept && !self.unchanged(frame, &|value| fill::holds(flow, value, at)) {
             return Size::Unknown;
         }
         found

@@ -9,6 +9,7 @@ import type {
   ExplainedCycleCheck,
   FileEdge,
 } from './typed/cycle-types.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 const isExplainedCycle: ExplainedCycleCheck = untypedIsExplainedCycle;
 const listed: (items: readonly string[]) => string = untypedListed;
@@ -36,15 +37,12 @@ function adjacencyOf(
   from: keyof CycleEdge,
   to: keyof CycleEdge,
 ): Map<string, string[]> {
-  const adjacency = new Map<string, string[]>();
-  for (const edge of edges) {
-    adjacency.set(edge[from], [...(adjacency.get(edge[from]) ?? []), edge[to]]);
-  }
-  return adjacency;
+  const bySource = Map.groupBy(edges, (edge) => edge[from]);
+  return new Map([...bySource].map(([source, found]) => [source, found.map((edge) => edge[to])]));
 }
 
 function decrement(degree: Map<string, number>, node: string, queue: string[]): void {
-  const left = (degree.get(node) ?? 0) - 1;
+  const left = Number(degree.get(node)) - 1;
   degree.set(node, left);
   if (left === 0) {
     queue.push(node);
@@ -84,7 +82,7 @@ function reachable(adjacency: Adjacency, start: string, allowed: ReadonlySet<str
   const seen = new Set([start]);
   const queue = [start];
   for (const current of queue) {
-    const fresh = (adjacency.get(current) ?? []).filter(
+    const fresh = required(adjacency.get(current), 'neighbours of a node in a loop').filter(
       (next) => allowed.has(next) && !seen.has(next),
     );
     for (const next of fresh) {
@@ -158,7 +156,7 @@ function packageEdges(
   const seen = new Map<string, CycleEdge>();
   for (const edge of edges) {
     const mapped = { source: packageOf(edge.source), target: packageOf(edge.target) };
-    seen.set(`${mapped.source}\0${mapped.target}`, mapped);
+    seen.set(JSON.stringify([mapped.source, mapped.target]), mapped);
   }
   return [...seen.values()].filter((edge) => edge.source !== edge.target);
 }
@@ -192,7 +190,7 @@ export function cycleFindings(
   const internal = edges.filter((edge) => known.has(edge.source) && known.has(edge.target));
   const sorted = [...known].sort((left, right) => left.localeCompare(right));
   function anchorOf(member: string): string {
-    return fileOf(sorted.find((name) => packageOf(name) === member) ?? '');
+    return fileOf(String(sorted.find((name) => packageOf(name) === member)));
   }
   const packaged = fileEdges(internal, { packageOf, fileOf });
   const components = cyclicComponents([...known].map(packageOf), packageEdges(internal, packageOf));

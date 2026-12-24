@@ -1,0 +1,113 @@
+{
+  "id": "migration-not-null",
+  "comparedWith": "every other engine rule, and what the gate reports with repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "seeded-column-on-user",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "30ffe9e5f7e9",
+          "rule": "migration-not-null",
+          "file": "packages/prisma/migrations/29990101000000_add_region/migration.sql",
+          "line": 1,
+          "message": "Adding the NOT NULL column region to User without a default fails as soon as the table has a row. Give it a DEFAULT, or add it nullable, fill it and then set NOT NULL.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "seeded-column-on-booking",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d1454ce4e152",
+          "rule": "migration-not-null",
+          "file": "packages/prisma/migrations/29990101000000_add_channel/migration.sql",
+          "line": 1,
+          "message": "Adding the NOT NULL column channel to Booking without a default fails as soon as the table has a row. Give it a DEFAULT, or add it nullable, fill it and then set NOT NULL.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "documenso-since-2024",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "8017b46b7820",
+          "rule": "migration-not-null",
+          "file": "packages/prisma/migrations/20250217120859_add_session_fields/migration.sql",
+          "line": 15,
+          "message": "Adding the NOT NULL column expiresAt to Session without a default fails as soon as the table has a row. Give it a DEFAULT, or add it nullable, fill it and then set NOT NULL.",
+          "verdict": "true"
+        },
+        {
+          "key": "5fc5f65c1859",
+          "rule": "migration-not-null",
+          "file": "packages/prisma/migrations/20250217120859_add_session_fields/migration.sql",
+          "line": 17,
+          "message": "Adding the NOT NULL column updatedAt to Session without a default fails as soon as the table has a row. Give it a DEFAULT, or add it nullable, fill it and then set NOT NULL.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "calcom-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "monitorfish-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

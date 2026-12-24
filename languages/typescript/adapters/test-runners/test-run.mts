@@ -2,9 +2,9 @@ import { existsSync, rmSync } from 'node:fs';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import path from 'node:path';
 import { trackTemporaryPath } from '../typed/tooling.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../typed/head-policy.mts';
+import { readLayout } from '../typed/head-policy.mts';
 import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolve.mts';
-import { projectTestRunner, readHeadPolicyFile, readTestReport } from './typed/runner-tools.mts';
+import { readHeadPolicyFile, readTestReport } from './typed/runner-tools.mts';
 import {
   isIntegrationTestFor,
   resolveTestTimeouts,
@@ -24,6 +24,8 @@ import type {
   TimeoutLimits,
 } from './typed/runner-types.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
+
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
 
 export const TEST_TIMEOUT_MS: number = TEST_TIMEOUT_CEILING_MS;
 const MAX_WORKERS = 4;
@@ -101,10 +103,11 @@ export function coverageOutputFile(options: TestOptions): string {
 }
 
 export function temporaryProjectPath(options: TestOptions, name: string): string {
-  const filePath = path.resolve(options.projectRoot, `.nitpicker-diff-${name}`);
-  if (!filePath.startsWith(`${options.projectRoot}${path.sep}`)) {
-    throw new Error(`Temporary test file is outside the project: ${filePath}`);
-  }
+  const root = path.resolve(options.projectRoot);
+  const filePath = containedPath(root, `.nitpicker-diff-${name}`, {
+    outside: (outside) =>
+      `Temporary test file is outside the project: ${path.resolve(root, outside)}`,
+  });
   if (existsSync(filePath)) {
     throw new Error(`Temporary test file already exists: ${filePath}`);
   }
@@ -127,30 +130,6 @@ export function runnableTestFiles(options: TestOptions): string[] {
     options,
     layout.projectCodeFiles(options.projectRoot).filter(layout.isRunnableTestFile),
   );
-}
-
-function knowsRunnableTests(options: TestOptions): boolean {
-  return (
-    fieldOf(fieldOf(readHeadPolicy().tools, 'tests'), 'testFiles') !== undefined ||
-    projectTestRunner(options).runner === 'vitest'
-  );
-}
-
-export function projectTestFiles(
-  options: TestOptions,
-  layout: Layout,
-  files: readonly string[],
-): string[] {
-  const isTest = knowsRunnableTests(options) ? layout.isRunnableTestFile : layout.isTestFile;
-  return files.filter(isTest);
-}
-
-export function hasProjectTests(
-  options: TestOptions,
-  layout: Layout,
-  files: readonly string[],
-): boolean {
-  return projectTestFiles(options, layout, files).length > 0;
 }
 
 export function coverageSourceFiles(options: TestOptions): string[] {

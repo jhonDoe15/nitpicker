@@ -101,6 +101,10 @@ describe('declaresSpring', () => {
     expect(declaresSpring(gitCheckout({ 'app/build.gradle': spring }))).toBe(true);
   });
 
+  it('skips a listed build file that is gone', () => {
+    expect(declaresSpring(outsideGit({}), ['gone/pom.xml'])).toBe(false);
+  });
+
   it('reads the build files of a folder outside Git', () => {
     const root = outsideGit({ 'pom.xml': '<project>org.springframework</project>' });
 

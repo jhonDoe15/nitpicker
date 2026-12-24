@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import path from 'node:path';
-import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 
 const reports = scratchTrees('nitpicker-checked-modules-');
 
@@ -38,6 +38,25 @@ describe('the Gradle projects whose checks finished', () => {
     ]);
   });
 
+  it('keep the report error of a build whose tool task failed without being stopped', () => {
+    const failed = {
+      tasks: [{ project: ':lib', task: 'nitpickerPmd', reason: 'r' }],
+      error: stopped,
+    };
+
+    expect(() => checkedModules(failed, place(reports({ 'modules.json': '{' })))).toThrow(
+      SyntaxError,
+    );
+  });
+
+  it('are none, with the preset named, when no project finished and no error was kept', () => {
+    const noted = { tasks: [], error: undefined, stoppedAfterMinutes: 20 };
+
+    expect(() => checkedModules(noted, place(reports({})))).toThrow(
+      new Error('The java preset failed in every Gradle project'),
+    );
+  });
+
   it('are none, with the timeout as the failure, when no project finished or was listed', () => {
     const noted = { tasks: [], error: stopped, stoppedAfterMinutes: 20 };
 
@@ -58,6 +77,19 @@ describe('a Gradle run that holds the whole build', () => {
       isWholeBuild(one, finished, reports({ 'settings.gradle': "rootProject.name = 'a'" })),
     ).toBe(true);
     expect(isWholeBuild(one, finished, reports({ 'build.gradle': '' }))).toBe(true);
+  });
+
+  it('misses no module in a whole multi-project build', () => {
+    const lib = { ...rootModule, key: 'module-lib', path: ':lib', dir: 'lib' };
+    const parent = reports({ 'settings.gradle': "include 'app'", 'app/build.gradle': '' });
+    const many = { ...one, modules: [rootModule, lib] };
+
+    expect(missesModules(many, finished, parent)).toBe(false);
+    expect(missesModules(one, finished, path.join(parent, 'app'))).toBe(true);
+    expect(
+      missesModules({ ...one, skipped: [{ path: ':lib', dir: 'lib' }] }, finished, parent),
+    ).toBe(true);
+    expect(missesModules(one, { ...finished, stoppedAfterMinutes: 20 }, parent)).toBe(true);
   });
 
   it('is not a multi-project, composite, nested, failed or stopped run', () => {

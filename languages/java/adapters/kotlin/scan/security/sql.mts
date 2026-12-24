@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { SQL_STRING_BUILDING } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
@@ -18,6 +19,7 @@ import type {
   Segment,
   SqlPiece,
 } from './sql-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const SINK_NAMES = [
   String.raw`query\w*`,
@@ -62,7 +64,7 @@ function callSink(code: string, offset: number): boolean {
     return false;
   }
   const call = CALL_BEFORE.exec(code.slice(0, open + 1));
-  return call !== null && isSinkCall(call[1], call[2] ?? '');
+  return call !== null && isSinkCall(call[1], textOf(call[2]));
 }
 
 function variableSink(code: string, name: string): boolean {
@@ -75,7 +77,7 @@ function variableSink(code: string, name: string): boolean {
     const call = CALL_BEFORE.exec(code.slice(0, open + 1));
     const { parts } = splitArguments(code, open);
     const isArgument = parts.some((part) => code.slice(part.start, part.end).trim() === name);
-    return call !== null && isArgument && isSinkCall(call[1], call[2] ?? '');
+    return call !== null && isArgument && isSinkCall(call[1], textOf(call[2]));
   });
 }
 
@@ -83,7 +85,7 @@ function sinkOf(scanned: Scanned, start: number): boolean {
   const assigned = ASSIGNED_BEFORE.exec(scanned.code.slice(0, start));
   return (
     callSink(scanned.code, start) ||
-    (assigned !== null && variableSink(scanned.code, assigned[1] ?? ''))
+    (assigned !== null && variableSink(scanned.code, textOf(assigned[1])))
   );
 }
 
@@ -125,7 +127,7 @@ function primaryEnd(code: string, at: number): number {
       segments.push(segment(code, next));
     }
   }
-  return segments.at(-1)?.end ?? at;
+  return present(segments.at(-1)).end;
 }
 
 function nextOperand(scanned: Scanned, end: number): { operand: Operand; end: number } | undefined {
@@ -155,11 +157,15 @@ function operandsAfter(
       steps.push(next);
     }
   }
-  return { end: steps.at(-1)?.end ?? start, operands: steps.map(({ operand }) => operand) };
+  return { end: present(steps.at(-1)).end, operands: steps.map(({ operand }) => operand) };
 }
 
 function literalPieces(literal: Literal): SqlPiece[] {
   return literal.template ? templatePieces(literal) : [{ text: literal.text }];
+}
+
+function leadingPieces(before: string): SqlPiece[] {
+  return PLUS_BEFORE.test(before) ? [{ expression: NAME_BEFORE.exec(before)?.[1] ?? '()' }] : [];
 }
 
 function concatenation(scanned: Scanned, literal: Literal): Candidate | undefined {
@@ -171,8 +177,7 @@ function concatenation(scanned: Scanned, literal: Literal): Candidate | undefine
     return undefined;
   }
   const { end, operands } = operandsAfter(scanned, literal.end, { literal });
-  const leading = NAME_BEFORE.exec(before);
-  const lead: SqlPiece[] = PLUS_BEFORE.test(before) ? [{ expression: leading?.[1] ?? '()' }] : [];
+  const lead = leadingPieces(before);
   if (operands.length === 1 && lead.length === 0) {
     return literal.template
       ? { start: literal.start, end, pieces: literalPieces(literal) }
@@ -215,11 +220,8 @@ function formatCalls(scanned: Scanned): Candidate[] {
     if (formatAt === -1) {
       return [];
     }
-    const formatPart = parts[formatAt];
-    const literal = formatPart === undefined ? undefined : literalOf(scanned, formatPart);
-    if (formatPart === undefined || literal === undefined) {
-      return [];
-    }
+    const formatPart = present(parts[formatAt]);
+    const literal = present(literalOf(scanned, formatPart));
     const pieces = formatPieces(scanned, literal, parts.slice(formatAt + 1));
     return [{ start: match.index, end: formatPart.end, pieces }];
   });

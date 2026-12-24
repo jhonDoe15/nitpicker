@@ -2,13 +2,12 @@ import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importEntryPointAnalyzer, toEntryPointDiffFindings } from './typed/entry-points.mts';
+import { type CruiseReport, existingRoots } from './typed/static-checks.mts';
 import {
   type AdapterOutput,
-  type CruiseReport,
-  existingRoots,
   isInvokedModule,
   writeAdapterFindings,
-} from './typed/static-checks.mts';
+} from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import type { Finding } from './static-checks/shared.mts';
 import { PACKAGE_ROOT, SNAPSHOT_DIRECTORY_NAMES } from '../../../core/tooling/tool-resolution.mts';
@@ -17,6 +16,9 @@ import { loadProjectModules } from './dependency-graph/shared-graph/project-modu
 import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
+
+import { PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION } from './static-checks/arguments.mts';
 
 type EntryPointOptions = {
   readonly projectRoot: string;
@@ -26,7 +28,7 @@ type EntryPointOptions = {
 };
 
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
-const ARGUMENT_NAMES = ['--project-root', '--policy-root', '--tool-root', '--source-root'];
+const ARGUMENT_NAMES = [PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION, '--tool-root', '--source-root'];
 const policyModulePath: (file: string) => string = checkoutModulePath;
 
 export function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
@@ -70,7 +72,11 @@ function graphLoader(
 ): (sourceRoot: string) => Promise<CruiseReport> {
   const graphs = new Map<string, Promise<CruiseReport>>();
   return (sourceRoot) => {
-    if (!existsSync(path.join(options.projectRoot, sourceRoot))) {
+    const directory = containedPath(path.resolve(options.projectRoot), sourceRoot, {
+      includeRoot: true,
+      outside: (outside) => `--source-root ${outside} must stay within the analyzed snapshot`,
+    });
+    if (!existsSync(directory)) {
       return Promise.resolve({ modules: [] });
     }
     const patterns = layout.graphRoots.includes(sourceRoot)
@@ -98,10 +104,10 @@ function loadModules(
   });
 }
 
-function collectArguments(arguments_: readonly string[]) {
+function collectArguments(argumentList: readonly string[]) {
   const values = new Map<string, string>();
   const sourceRoots: string[] = [];
-  const remaining = arguments_.values();
+  const remaining = argumentList.values();
   for (const name of remaining) {
     const { value } = remaining.next();
     if (!ARGUMENT_NAMES.includes(name) || value === undefined) {
@@ -116,8 +122,8 @@ function collectArguments(arguments_: readonly string[]) {
   return { values, sourceRoots };
 }
 
-function parseArguments(arguments_: readonly string[]): EntryPointOptions {
-  const { values, sourceRoots } = collectArguments(arguments_);
+function parseArguments(argumentList: readonly string[]): EntryPointOptions {
+  const { values, sourceRoots } = collectArguments(argumentList);
   if (sourceRoots.length === 0) {
     throw new Error('--source-root is required');
   }
@@ -128,8 +134,8 @@ function parseArguments(arguments_: readonly string[]): EntryPointOptions {
   }
 
   return {
-    projectRoot: validatedRoot(requiredValue(values, '--project-root'), '--project-root'),
-    policyRoot: validatedRoot(requiredValue(values, '--policy-root'), '--policy-root'),
+    projectRoot: validatedRoot(requiredValue(values, PROJECT_ROOT_OPTION), PROJECT_ROOT_OPTION),
+    policyRoot: validatedRoot(requiredValue(values, POLICY_ROOT_OPTION), POLICY_ROOT_OPTION),
     toolRoot,
     sourceRoots,
   };

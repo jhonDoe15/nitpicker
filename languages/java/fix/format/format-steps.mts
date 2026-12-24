@@ -78,7 +78,7 @@ function javaStep(
         java: callUntyped(formatterJava, {
           tool: plan.label,
           spawn: callUntyped(fixSpawn, { operation: 'java-probe', executeFixCommand }),
-          environment: settings.environment ?? {},
+          environment: { ...settings.environment },
         }),
         executeFixCommand,
       });
@@ -148,7 +148,7 @@ function planned(tool: string, build: () => FormatStep | string): Planned {
 }
 
 function plannedSteps(settings: FormatSettings, files: readonly FixFile[]): Planned[] {
-  const pinned: unknown = readPinnedTools();
+  const pinned = readPinnedTools();
   const javaFiles = files.filter(({ path: name }) => JAVA_FILE.test(name));
   const kotlinFiles = files.filter(({ path: name }) => KOTLIN_FILE.test(name));
   return [

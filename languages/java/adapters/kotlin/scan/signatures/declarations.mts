@@ -1,3 +1,5 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 const MODIFIER_WORDS =
   'public|private|protected|internal|override|open|abstract|final|data|sealed|enum|inner|value|suspend|inline|operator|infix|tailrec|external|const|lateinit|actual|expect|annotation|companion';
@@ -49,7 +51,7 @@ export function hasModifier(code: string, index: number, word: string): boolean 
 }
 
 function annotationNames(text: string): string[] {
-  return [...text.matchAll(ANNOTATION)].map((match) => match[1] ?? '');
+  return [...text.matchAll(ANNOTATION)].map((match) => textOf(match[1]));
 }
 
 export function isMappedText(text: string): boolean {
@@ -66,7 +68,7 @@ export function isMappedClass(code: string, index: number): boolean {
 
 const DEFAULTED = /\bBoolean\?\s*=\s*(?:true|false|Boolean\.(?:TRUE|FALSE))\s*(?=$|[,)\n;])/u;
 const DEFAULT_VALUE = /@(?:\w+:)?(?:[\w.]+\.)?DefaultValue\s*\(\s*[^\s)]/u;
-const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]*\bgroups\b)/u;
+const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]+\bgroups\b)/u;
 const VALIDATION = /^\s*import\s+(?:jakarta|javax)\.validation\./mu;
 
 export function isAlwaysBound(code: string, header: number, member: string): boolean {
@@ -110,10 +112,10 @@ export function typeHeaderAt(code: string, open: number): number | undefined {
     return undefined;
   }
   const keywords = [...window.matchAll(CLASS_KEYWORD)];
-  return keywords.length === 0 ? undefined : from + (keywords.at(-1)?.index ?? 0);
+  return from + present(keywords.at(-1)).index;
 }
 
 export function isMemberLevel(code: string, enclosing: Int32Array, offset: number): boolean {
-  const open = enclosing[offset] ?? -1;
+  const open = present(enclosing[offset]);
   return open === -1 || typeHeaderAt(code, open) !== undefined;
 }

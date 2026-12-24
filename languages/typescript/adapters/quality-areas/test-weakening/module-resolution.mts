@@ -23,9 +23,8 @@ function parsedConfig(configPath: string): TypeScript.ParsedCommandLine {
   const read: { readonly config?: unknown } = ts.readConfigFile(configPath, (file) =>
     ts.sys.readFile(file),
   );
-  const json = read.config ?? {};
   return ts.parseJsonConfigFileContent(
-    json,
+    read.config,
     ts.sys,
     path.dirname(configPath),
     undefined,

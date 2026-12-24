@@ -17,6 +17,7 @@ import {
   timeoutBindings,
   timeoutOf,
 } from './operations/timeout-entries.mts';
+import { clippedText } from '../text-truncation/clipped-text.mts';
 
 type Scope = ClientScope & TimeoutBindings;
 type RaceTimeout = Race & { readonly timeout: string; readonly losers: readonly TSESTree.Node[] };
@@ -29,7 +30,7 @@ const ADVICE =
 
 function calleeText(context: Context, call: TSESTree.CallExpression): string {
   const text = context.sourceCode.getText(call.callee).replaceAll(/\s+/gu, ' ');
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}...` : text;
+  return clippedText(text, MAX_TEXT);
 }
 
 function isAbandoned(scope: Scope, call: TSESTree.CallExpression, race: Race): boolean {
@@ -93,28 +94,22 @@ export const rule: TSESLint.RuleModule<'noSignal' | 'ignoredSignal', Options> = 
   create(context) {
     const options: Readonly<Record<string, unknown>> = context.options[0] ?? {};
     const { fetch: fetchOption, nodeFetchTimeout: nodeOption } = options;
-    let scope: Scope | undefined;
+    const program = context.sourceCode.ast;
+    const scope: Scope = {
+      context,
+      checkFetch: fetchOption !== false,
+      nodeFetchTimeout: nodeOption !== false,
+      ...clientBindings(program),
+      ...timeoutBindings(program),
+    };
     return {
-      Program(node) {
-        scope = {
-          context,
-          checkFetch: fetchOption !== false,
-          nodeFetchTimeout: nodeOption !== false,
-          ...clientBindings(node),
-          ...timeoutBindings(node),
-        };
-      },
       CallExpression(node) {
-        const current = scope;
-        if (current === undefined) {
-          return;
-        }
-        const race = raceTimeout(current, node);
+        const race = raceTimeout(scope, node);
         if (race === undefined) {
           return;
         }
         const losers = race.losers.flatMap((entry) => operationsIn(context, entry));
-        for (const call of losers.filter((loser) => isAbandoned(current, loser, race))) {
+        for (const call of losers.filter((loser) => isAbandoned(scope, loser, race))) {
           const parameter = signalParameterOf(context, call.callee);
           context.report({
             node: call,

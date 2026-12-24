@@ -1,3 +1,4 @@
+import type { SpawnSyncReturns } from 'node:child_process';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import {
 } from './maven-command.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
 
 const roots: string[] = [];
 const FAKE_MAVEN = path.resolve(import.meta.dirname, '../adapters/fixtures/fake-maven.mjs');
@@ -154,6 +156,44 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(() => run(137)).toThrow('PIT failed with exit code 137: no diagnostic output');
   });
 
+  it('passes on a spawn error that is neither a missing program nor a timeout', () => {
+    const denied = Object.assign(new Error('spawn denied'), { code: 'EACCES' });
+    const spawn = () => ({
+      pid: 0,
+      output: [],
+      stdout: '',
+      stderr: '',
+      status: null,
+      signal: null,
+      error: denied,
+    });
+    const cwd = project();
+
+    expect(() => runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn })).toThrow(
+      denied,
+    );
+    expect(() => runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn })).toThrow(denied);
+  });
+
+  it('names the signal when Maven or a Java tool is killed after printing output', () => {
+    const killed = (stdout: string) => (): SpawnSyncReturns<string> => ({
+      pid: 0,
+      output: [],
+      stdout,
+      stderr: '',
+      status: null,
+      signal: 'SIGKILL',
+    });
+    const cwd = project();
+
+    expect(() =>
+      runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn: killed('[ERROR] heap') }),
+    ).toThrow(/killed by SIGKILL[\s\S]*\[ERROR\] heap/u);
+    expect(() =>
+      runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn: killed(''), accept: () => false }),
+    ).toThrow('PIT was killed by SIGKILL');
+  });
+
   it('reports a failed Maven build of the analyzed project as java/maven-failure', () => {
     const root = project({ 'pom.xml': {} });
     const maven = project({
@@ -163,9 +203,9 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(analyzeJavaSnapshot(root, { maven: path.join(maven, 'mvn') }).findings).toEqual([
       {
         tool: 'java',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
+        identity: MAVEN_FAILURE_RULE,
         message: `Maven failed in ${root}:\n[ERROR] broken pom\n${String(linkSentence('mavenFails'))}`,
         classification: 'tool-error',
       },
@@ -184,9 +224,9 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     ).toEqual([
       {
         tool: 'kotlin',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
+        identity: MAVEN_FAILURE_RULE,
         message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${String(linkSentence('mavenFails'))}`,
         classification: 'tool-error',
       },

@@ -50,3 +50,11 @@ describe('engine diagnostics', () => {
     expect(withEngineDiagnostics([{ line: 1 }], reportDir)).toStrictEqual([{ line: 1 }]);
   });
 });
+
+describe('an engine report that is not a list', () => {
+  it('leaves the Error Prone report as it is', () => {
+    const reportDir = projectWith({ [ENGINE_REPORT]: '{}' });
+
+    expect(withEngineDiagnostics([{ line: 1 }], reportDir)).toStrictEqual([{ line: 1 }]);
+  });
+});

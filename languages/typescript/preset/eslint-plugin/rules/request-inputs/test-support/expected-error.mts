@@ -1,7 +1,7 @@
 import { rule } from '../no-uncoerced-request-input.mts';
 
 function escaped(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, (special) => `\\${special}`);
 }
 
 const messages: Record<string, string> = rule.meta.messages;
@@ -10,13 +10,13 @@ export function expectedError(
   messageId: string,
   data: Record<string, string> = {},
 ): { message: RegExp } {
-  const template = messages[messageId] ?? '';
+  const template = String(messages[messageId]);
   const parts = template.split(/(\{\{\w+\}\})/u).map((part: string) => {
     const name = /^\{\{(\w+)\}\}$/u.exec(part)?.[1];
     if (name === undefined) {
       return escaped(part);
     }
-    return Object.hasOwn(data, name) ? escaped(data[name] ?? '') : '.+';
+    return Object.hasOwn(data, name) ? escaped(String(data[name])) : '.+';
   });
   return { message: new RegExp(['^', ...parts, '$'].join(''), 'u') };
 }

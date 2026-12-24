@@ -22,6 +22,10 @@ function isOmitted(value: unknown): boolean {
   return value === undefined || typeof value === 'function' || typeof value === 'symbol';
 }
 
+function jsonText(value: unknown, space: string): unknown {
+  return JSON.stringify(value, undefined, space);
+}
+
 function isOmittedMember(value: unknown): boolean {
   if (isOmitted(value)) {
     return true;
@@ -30,8 +34,7 @@ function isOmittedMember(value: unknown): boolean {
     typeof value === 'object' &&
     value !== null &&
     typeof Reflect.get(value, 'toJSON') === 'function';
-  const text: unknown = converts ? JSON.stringify(value) : '';
-  return text === undefined;
+  return converts && jsonText(value, '') === undefined;
 }
 
 function childrenOf(value: unknown): readonly unknown[] {
@@ -63,7 +66,7 @@ function membersOf(value: Readonly<Record<string, unknown>>): Members {
 }
 
 function leafText(value: unknown, space: string): string {
-  const text: unknown = JSON.stringify(isOmitted(value) ? null : value, null, space);
+  const text = isOmitted(value) ? 'null' : jsonText(value, space);
   return typeof text === 'string' ? text : 'null';
 }
 
@@ -110,7 +113,7 @@ function* prettyArray(items: readonly unknown[], indent: string): Generator<Piec
     yield `${index === 0 ? '' : ','}\n${inner}`;
     yield { child: item, indent: inner };
   }
-  yield items.length === 0 ? ']' : `\n${indent}]`;
+  yield `\n${indent}]`;
 }
 
 function* prettyObject(members: Members, indent: string): Generator<Piece> {

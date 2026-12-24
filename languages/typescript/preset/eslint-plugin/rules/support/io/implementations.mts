@@ -3,6 +3,7 @@ import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { readLayout } from '../../typed/policy-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
+import { addToGroup, lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 export type TsFunction = (
   | TypeScript.FunctionDeclaration
@@ -31,7 +32,7 @@ function unwrappedExpression(node: TypeScript.Node): TypeScript.Node {
       chain.push(current.expression);
     }
   }
-  return chain.at(-1) ?? node;
+  return lastOf(chain, node);
 }
 
 function isFunctionWithBody(node: TypeScript.Node | undefined): node is TsFunction {
@@ -102,10 +103,7 @@ function isBodiless(declaration: TypeScript.Node): boolean {
   );
 }
 
-function ownerName(container: TypeScript.Node | undefined): TypeScript.Identifier | undefined {
-  if (container === undefined) {
-    return undefined;
-  }
+function ownerName(container: TypeScript.Node): TypeScript.Identifier | undefined {
   if (ts.isInterfaceDeclaration(container) || ts.isClassDeclaration(container)) {
     return container.name;
   }
@@ -134,15 +132,27 @@ function returnedObjects(fn: TypeScript.SignatureDeclaration): ImplementedType[]
     .map((object): ImplementedType => [type.typeName, object]);
 }
 
-function implementedTypes(node: TypeScript.Node): ImplementedType[] {
-  if ((ts.isClassDeclaration(node) || ts.isClassExpression(node)) && node.heritageClauses) {
-    return node.heritageClauses.flatMap(({ types }) =>
-      types.map(({ expression }): ImplementedType => [expression, node]),
-    );
+function heritageTypes(node: TypeScript.ClassLikeDeclaration): ImplementedType[] {
+  return (node.heritageClauses ?? []).flatMap(({ types }) =>
+    types.map(({ expression }): ImplementedType => [expression, node]),
+  );
+}
+
+function typedObject(node: TypeScript.VariableDeclaration): ImplementedType[] {
+  const { type } = node;
+  if (type === undefined || !ts.isTypeReferenceNode(type)) {
+    return [];
   }
-  if (ts.isVariableDeclaration(node) && node.type && ts.isTypeReferenceNode(node.type)) {
-    const value = node.initializer && unwrappedExpression(node.initializer);
-    return value && ts.isObjectLiteralExpression(value) ? [[node.type.typeName, value]] : [];
+  const value = node.initializer && unwrappedExpression(node.initializer);
+  return value && ts.isObjectLiteralExpression(value) ? [[type.typeName, value]] : [];
+}
+
+function implementedTypes(node: TypeScript.Node): ImplementedType[] {
+  if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+    return heritageTypes(node);
+  }
+  if (ts.isVariableDeclaration(node)) {
+    return typedObject(node);
   }
   return ts.isFunctionLike(node) ? returnedObjects(node) : [];
 }
@@ -176,7 +186,7 @@ function implementationIndex({ program, checker }: ImplementationState): Impleme
   for (const node of pending) {
     for (const [typeName, implementation] of implementedTypes(node)) {
       const symbol = resolvedSymbol(checker, typeName);
-      index.set(symbol, [...(index.get(symbol) ?? []), implementation]);
+      addToGroup(index, symbol, implementation);
     }
     ts.forEachChild(node, (child) => {
       pending.push(child);

@@ -49,7 +49,7 @@ fn joined(prefix: &str, name: &str) -> String {
 }
 
 /// Whether the module or file whose items `holder` holds is marked as test code by an inner attribute.
-pub(super) fn inner_test(file: &SourceFile, holder: Node) -> bool {
+pub(in crate::rust) fn inner_test(file: &SourceFile, holder: Node) -> bool {
     let inner: Vec<&str> = named_children(holder).into_iter().filter(|item| item.kind() == "inner_attribute_item").map(|item| file.text_of(item)).collect();
     super::is_test(&inner)
 }

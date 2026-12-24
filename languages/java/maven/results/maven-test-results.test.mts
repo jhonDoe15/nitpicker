@@ -1,4 +1,4 @@
-import { readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
@@ -6,7 +6,7 @@ import { archunitMatcher } from '../maven-tests.mts';
 import { copyTestResults, requireTestngRun } from './maven-test-results.mts';
 
 const trees = temporaryTrees('nitpicker-maven-results-');
-const since = Date.now() - 2000;
+const since = new Date(2021, 0, 1).getTime();
 const LONG_AGO = new Date(2020, 0, 1);
 
 function tree(files: Readonly<Record<string, string>>): string {
@@ -140,6 +140,20 @@ describe('requireTestngRun', () => {
     requireTestngRun({ module, since, isArchunit: archunitMatcher(), testRuntime });
     return 'passed';
   };
+
+  it.each([
+    [
+      'its suite',
+      '<testsuites><testsuite name="shop.OrderTest"><testcase name="t"/></testsuite></testsuites>',
+    ],
+    ['its report file', '<testsuite><testcase name="t"/></testsuite>'],
+  ])('takes the class of a test case that names none from %s', (_name, report) => {
+    const module = moduleWith([]);
+    mkdirSync(module.surefireReports, { recursive: true });
+    writeFileSync(path.join(module.surefireReports, 'TEST-shop.OrderTest.xml'), report);
+
+    expect(check(module, PLATFORM_TESTNG)()).toBe('passed');
+  });
 
   it('fails when the JUnit Platform ran only the ArchUnit classes of a TestNG module', () => {
     const module = moduleWith(['TEST-shop.LayerArchTest.xml']);

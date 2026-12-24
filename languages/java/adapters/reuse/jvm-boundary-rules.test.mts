@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, messageFields } from '../../../../shared/policy.mts';
 import { exceptionText } from '../../../../shared/rules/exceptions.mts';
-import { readJvmReuseFindings } from './jvm-reuse-facts.mts';
+import { jvmReuseFacts, readJvmReuseFindings } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
   KOTLIN_ROOT,
   SINGLE_PROJECT,
 } from './test-support/reuse-projects.mts';
+
+const PRODUCTION = 'production';
 
 const RULE = 'shared-used-by-one-feature';
 const SINGLE = SINGLE_PROJECT;
@@ -258,5 +260,63 @@ describe('public-alternative-bypass on Kotlin type aliases', () => {
       'Import Bill from shop.billing.',
     ]);
     expect(bypasses(sameFolder)).toEqual([]);
+  });
+});
+
+describe('the reuse facts of a Kotlin file without a package', () => {
+  it('names it by its path and re-exports only the alias of a class in a subfolder', () => {
+    const file = `${KOTLIN_ROOT}/Alias.kt`;
+    const invoice = `${KOTLIN_ROOT}/inner/Invoice.kt`;
+    const root = project({
+      [file]: [
+        'import Nowhere.member',
+        'typealias Bill = inner.Invoice',
+        'typealias Gone = Unknown',
+        'typealias Far = java.util.List<String>',
+        'typealias Where = java.util.Locale',
+      ].join('\n'),
+      [invoice]: 'package inner\n\nclass Invoice\n',
+    });
+
+    const { modules, packages, imports } = jvmReuseFacts(root, {
+      projects: [{ sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] }],
+      kotlin: true,
+      analyzeGeneratedSources: true,
+    });
+
+    expect({ modules, packages, imports }).toEqual({
+      modules: [
+        { file: invoice, role: PRODUCTION },
+        { file, role: PRODUCTION, publicNames: ['Bill'], entryName: file },
+      ],
+      packages: [{ root: '', published: false }],
+      imports: [
+        { from: file, to: invoice, names: [{ name: 'Invoice', alias: 'inner.Invoice' }] },
+        { from: file, to: invoice, names: [{ name: 'Invoice', alias: 'Bill' }], reexport: true },
+      ],
+    });
+  });
+
+  it('re-exports a class that a nested project holds', () => {
+    const file = `${KOTLIN_ROOT}/Alias.kt`;
+    const invoice = `${KOTLIN_ROOT}/inner/Invoice.kt`;
+    const root = project({
+      [file]: 'typealias Bill = inner.Invoice\n',
+      [invoice]: 'package inner\n\nclass Invoice\n',
+    });
+
+    const { modules } = jvmReuseFacts(root, {
+      projects: [
+        { qualifier: 'inner', sourceRoots: [], kotlinSourceRoots: [`${KOTLIN_ROOT}/inner`] },
+        { qualifier: 'outer', sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] },
+      ],
+      kotlin: true,
+      analyzeGeneratedSources: true,
+    });
+
+    expect(modules).toEqual([
+      { file: invoice, role: PRODUCTION },
+      { file, role: PRODUCTION, publicNames: ['Bill'], entryName: file },
+    ]);
   });
 });

@@ -159,6 +159,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-shared-test-state', {}],
   ['no-silent-catch', {}],
   ['no-log-and-rethrow', {}],
+  ['no-unhandled-request-passthrough', {}],
+  ['no-moving-image-in-tests', {}],
   ['no-string-as-regex', TYPED],
   ['no-swapped-arguments', TYPED],
   [
@@ -200,7 +202,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-unresolved-relative-url', {}],
   ['no-unsafe-deserialization', { facts: optionFacts('yamlMajor') }],
   ['no-unstripped-remote-text', {}],
-  ['no-uncoerced-request-input', {}],
+  ['no-uncoerced-request-input', { facts: optionFacts('castsOnly') }],
   [
     'no-untrimmed-request-text',
     { facts: (filename) => ({ 'global-trimmer': String(hasGlobalTrimmer(filename)) }) },

@@ -1,0 +1,62 @@
+{
+  "issue": 5030,
+  "language": "typescript",
+  "rules": ["helper-copy"],
+  "expect": "Reports a small helper written again under another name, or in another package, and names a copy the file can call. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "helpers",
+    "--language",
+    "typescript",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--findings",
+    "--rules",
+    "helper-copy",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "excalidraw-clamp-again",
+      "kind": "seeded",
+      "repo": "https://github.com/excalidraw/excalidraw",
+      "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+      "files": ["packages/math/package.json", "packages/math/src"],
+      "patch": "clamp.patch",
+      "at": [
+        {
+          "file": "packages/math/src/segment.ts",
+          "lines": [22, 28]
+        }
+      ]
+    },
+    {
+      "name": "backstage-child-path",
+      "kind": "sample",
+      "repo": "https://github.com/backstage/backstage",
+      "commit": "c046698b33d4f45ddfcbc0b6312d2ce9f064b8a3",
+      "files": [
+        "packages/cli-common/package.json",
+        "packages/cli-common/src",
+        "packages/repo-tools/package.json",
+        "packages/repo-tools/src/lib"
+      ]
+    },
+    {
+      "name": "nitpicker-shared",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "dae137784518aa5a1e42d97171cecc4466d75ec2",
+      "files": [
+        "package.json",
+        "shared",
+        "core/test-support",
+        "languages/typescript/adapters/test-support",
+        "languages/typescript/adapters/test-runners"
+      ]
+    }
+  ]
+}

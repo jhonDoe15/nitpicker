@@ -12,6 +12,8 @@ const HEADER = [
   'declare const maybe: { update(x: number): undefined };',
   'declare const loose: { update: any };',
   'declare const holder: { load(): Promise<number>; clear(): Promise<void> };',
+  'interface Selfish { then(onfulfilled: (value: Selfish) => void): void }',
+  'declare const selfish: { update(x: number): Selfish };',
   '',
 ].join('\n');
 
@@ -36,6 +38,7 @@ project.tester.run('no-dropped-delegate-result with types', rule, {
     { ...typed('class A { update(x: number) { loose.update(x); } }'), errors },
     { ...typed('class A { async load() { await holder.load(); } }'), errors },
     { ...typed('class A { load() { holder.load(); } }'), errors },
+    { ...typed('class A { update(x: number) { selfish.update(x); } }'), errors },
     {
       ...typed(
         'class Base { update(x) { return x; } }\nclass B extends Base { update(x) { super.update(x); } }',

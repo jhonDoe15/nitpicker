@@ -1963,7 +1963,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   62,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   71
  ],
@@ -1981,7 +1981,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   27
  ],
@@ -1990,7 +1990,7 @@
   "nitpicker/no-partial-output-assertion",
   5,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   5,
   25
  ],
@@ -2017,7 +2017,7 @@
   "nitpicker/no-partial-output-assertion",
   3,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   3,
   10
  ],
@@ -2026,7 +2026,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   1,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   7
  ],
@@ -2044,7 +2044,7 @@
   "nitpicker/no-partial-output-assertion",
   6,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   6,
   13
  ],
@@ -2053,7 +2053,7 @@
   "nitpicker/no-partial-output-assertion",
   8,
   19,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   8,
   26
  ],
@@ -2062,9 +2062,72 @@
   "nitpicker/no-partial-output-assertion",
   9,
   22,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   9,
   29
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  15,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  15,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  16,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  16,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  5,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  5,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  6,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  6,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  7,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  7,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  8,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  8,
+  25
  ],
  [
   "no-float-equality-in-tests/01.ts",
@@ -6946,5 +7009,190 @@
   "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
   7,
   28
- ]
-]
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  13,
+  44,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  13,
+  55
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  14,
+  52,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  14,
+  63
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  15,
+  67,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `updateMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  15,
+  78
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  16,
+  54,
+  "`user` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  16,
+  58
+ ],
+ [
+  "no-undefined-orm-filter/02.ts",
+  "nitpicker/no-undefined-orm-filter",
+  17,
+  21,
+  "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  17,
+  28
+ ],
+ [
+  "no-undefined-orm-filter/02.ts",
+  "nitpicker/no-undefined-orm-filter",
+  19,
+  67,
+  "`created` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  19,
+  74
+ ],
+ [
+  "no-undefined-orm-filter/03.ts",
+  "nitpicker/no-undefined-orm-filter",
+  12,
+  66,
+  "`slug` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  12,
+  70
+ ],
+ [
+  "no-undefined-orm-filter/04.ts",
+  "nitpicker/no-shared-test-state",
+  6,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `seeded` inside the test, or declare it without a value and set it in `beforeEach`.",
+  6,
+  16
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  10,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `f` inside the test, or declare it without a value and set it in `beforeEach`.",
+  10,
+  13
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  9,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
+  9,
+  38
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  42,
+  63,
+  "`d` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  42,
+  64
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  43,
+  40,
+  "`e` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  43,
+  41
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  46,
+  40,
+  "`row` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  46,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-unpinned-assertion",
+  35,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  35,
+  15
+ ],
+ [
+  "no-unhandled-request-passthrough/01.ts",
+  "nitpicker/no-unhandled-request-passthrough",
+  4,
+  17,
+  "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+  4,
+  32
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  17,
+  38,
+  "`eachId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  17,
+  44
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  18,
+  38,
+  "`ownId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  18,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  23,
+  40,
+  "`outerId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  23,
+  47
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  35,
+  40,
+  "`helped` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  35,
+  46
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  48,
+  38,
+  "`caught` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  48,
+  44
+ ],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",7,46,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",7,53],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",8,49,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",8,66],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",9,43,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",9,48],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",10,46,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",10,53],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",14,11,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",14,21],
+["no-moving-image-in-tests/01.ts","nitpicker/no-moving-image-in-tests",20,44,"This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",20,49]]

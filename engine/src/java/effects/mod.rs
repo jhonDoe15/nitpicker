@@ -7,6 +7,9 @@
 //! decoded and its frames are computed once, whatever number of modules see it. `effects --input <input.txt>
 //! --output <effects.json> [--dump <file>]` runs one module from an input file (lines `main`, `classpath`, ...).
 //!
+//! In a build session (`build::session`) each module is a request of its own, answered after the modules it reads
+//! from.
+//!
 //! A run of one module is the Java pass's: the classes of a dependency are classified with the class path of the
 //! module that is being analysed. In a run of a whole build each class is summarised once, in the view of the
 //! module that compiled it, and the modules that depend on it read that (`build`); `--debug effects-view=consumer`
@@ -59,6 +62,8 @@ mod size;
 pub(crate) mod starts;
 mod writes;
 
+pub use build::session::UNITS as SESSION_UNITS;
+
 use build::Build;
 use build::release::Held;
 use classes::index::ClassIndex;
@@ -78,7 +83,7 @@ use std::sync::Arc;
 struct View<'a> {
     build: &'a Build,
     at: usize,
-    held: &'a Held<'a>,
+    summaries: &'a dyn Fn(usize) -> Option<Arc<Exported>>,
 }
 
 impl View<'_> {
@@ -86,13 +91,12 @@ impl View<'_> {
     /// read the class from.
     fn home(&self, entry: &str, origin: &str) -> Option<Arc<Exported>> {
         let resource = origin.strip_prefix(entry).unwrap_or(origin).trim_start_matches(['!', '/']);
-        self.held.summary(self.build.home(self.at, entry, resource)?)
+        (self.summaries)(self.build.home(self.at, entry, resource)?)
     }
 }
 
 fn fail(message: &str) -> ! {
-    eprintln!("nitpicker-engine effects: {message}");
-    std::process::exit(2);
+    crate::engine::stop::stop(2, &format!("nitpicker-engine effects: {message}"));
 }
 
 /// `Effects.classFile`, on the last part of a path or entry name.
@@ -200,7 +204,8 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
         vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
     report.note("degraded", degraded);
     if crate::engine::settings::debugging("effects-sizes") {
-        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, &mut report));
+        let roots = module.main.iter().chain(&module.dependency).chain(&module.resources).cloned().collect();
+        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, roots, &mut report));
     }
     let json = report.to_json();
     let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));
@@ -212,6 +217,21 @@ fn write(path: &str, text: &str) {
         let _ = std::fs::create_dir_all(folder);
     }
     std::fs::write(path, text).unwrap_or_else(|error| fail(&format!("cannot write {path}: {error}")));
+}
+
+fn emit(module: &Module, json: &str, dump: Option<String>) {
+    write(&module.output, json);
+    if let (Some(path), Some(text)) = (&module.dump, dump) {
+        write(path, &text);
+    }
+}
+
+fn consumer_view() -> bool {
+    match crate::engine::settings::debug_value("effects-view") {
+        None => false,
+        Some("consumer") => true,
+        Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
+    }
 }
 
 fn request(args: &[String]) -> Request {
@@ -241,20 +261,14 @@ fn request(args: &[String]) -> Request {
 pub fn run(args: &[String]) {
     let request = request(args);
     let store = Arc::new(Store::default());
-    let build = match crate::engine::settings::debug_value("effects-view") {
-        None => Build::of(&store, &request.modules),
-        Some("consumer") => Build::apart(request.modules.len()),
-        Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
-    };
+    let build = if consumer_view() { Build::apart(request.modules.len()) } else { Build::of(&store, &request.modules) };
     let held = Held::new(&build, &request.modules);
     let stats = crate::engine::settings::debug_value("effects-stats");
     build.each(|at| {
         let module = &request.modules[at];
-        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, held: &held });
-        write(&module.output, &json);
-        if let (Some(path), Some(text)) = (&module.dump, dump) {
-            write(path, &text);
-        }
+        let summaries = |home| held.summary(home);
+        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, summaries: &summaries });
+        emit(module, &json, dump);
         if let Some(found) = found {
             held.keep(at, found);
         }

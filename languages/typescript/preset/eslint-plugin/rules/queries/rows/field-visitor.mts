@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, unwrapped } from '../../security/security-values.mts';
 import { chainOf } from '../../typed/node-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
@@ -37,7 +38,7 @@ export function rootOf(member: TSESTree.MemberExpression): {
     const object = unwrapped(current.object);
     return object.type === AST_NODE_TYPES.MemberExpression ? object : undefined;
   });
-  const first = chain.at(-1) ?? member;
+  const first = lastOf(chain, member);
   const computed = chain.some(
     (current) => current.computed && current.property.type !== AST_NODE_TYPES.Literal,
   );
@@ -71,7 +72,7 @@ function plainFieldReceiver(node: TSESTree.Node): MaybeNode {
 
 export function fieldOf(node: TSESTree.Node, state: State): Field | undefined {
   const start = unwrapped(node);
-  const target = chainOf<TSESTree.Node>(start, plainFieldReceiver).at(-1) ?? start;
+  const target = lastOf(chainOf<TSESTree.Node>(start, plainFieldReceiver), start);
   if (target.type === AST_NODE_TYPES.Identifier) {
     return state.destructured.get(target.name);
   }

@@ -207,3 +207,52 @@ describe('lock-order inversions in Kotlin', () => {
     expect(findings).toEqual([]);
   });
 });
+
+describe('lock names and scopes recorded without the usual parts', () => {
+  const symbols = (acquisitions: unknown[], overrides = {}) =>
+    findingsFor([ledger(acquisitions, overrides)]).map(({ symbol }) => symbol);
+  const bare = { k: 'lambda', host: 'synchronized' };
+  const pair = (lock: string) => [
+    take(4, 'synchronized', lock, [lambda('synchronized', 'accounts')]),
+    take(9, 'synchronized', 'accounts', [lambda('synchronized', lock)], { member: 'report' }),
+  ];
+
+  it.each([
+    ['a this. name the class does not declare', 'this.unknown'],
+    ['an indexed lock', 'locks[0]'],
+  ])('does not order %s', (_name, lock) => {
+    expect(symbols(pair(lock))).toEqual([]);
+  });
+
+  it('keeps an unnamed lock of a synchronized lambda out of the pairs', () => {
+    expect(
+      symbols([
+        take(4, 'synchronized', 'audit', [bare, lambda('synchronized', 'accounts')]),
+        take(9, 'synchronized', 'accounts', [bare, lambda('synchronized', 'audit')], {
+          member: 'report',
+        }),
+      ]),
+    ).toEqual(['Ledger.transfer: accounts -> audit', 'Ledger.report: audit -> accounts']);
+  });
+
+  it('names an init block and a function without a name', () => {
+    const inside = (unit: Loose, outer: string) => [
+      lambda('synchronized', outer),
+      unit,
+      CLASS_SCOPE,
+    ];
+
+    expect(
+      symbols([
+        {
+          ...take(4, 'synchronized', 'audit'),
+          scopes: inside({ k: 'init' }, 'accounts'),
+        },
+        {
+          ...take(9, 'synchronized', 'accounts'),
+          scopes: inside({ k: 'fun' }, 'audit'),
+        },
+      ]),
+    ).toHaveLength(2);
+  });
+});

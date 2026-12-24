@@ -171,6 +171,25 @@ describe('Python analyzer', () => {
     ]);
   });
 
+  it('hands the mutation scope to the mutation part only', () => {
+    const context = {
+      projectRoot: '/snapshot',
+      liveProjectRoot: '/live',
+      toolRoot: '/tool',
+      baselineMovesFile: undefined,
+      mutationScope: ['src/a.py'],
+    };
+
+    expect(createMutationAnalyzer().createInvocation(context).args.slice(-2)).toEqual([
+      '--mutation-scope',
+      '["src/a.py"]',
+    ]);
+    expect(createPythonAnalyzer().createInvocation(context).args.slice(-2)).toEqual([
+      '--live-root',
+      '/live',
+    ]);
+  });
+
   it('hands the moves file of the head run to the python part only', () => {
     const context = {
       projectRoot: '/snapshot',

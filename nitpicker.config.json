@@ -54,6 +54,7 @@
       "core/reference/generate.mts",
       "core/reference/engine/write-engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
+      "core/projects/run/execution/test-support/job-recording-worker.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
       "core/projects/run/execution/workers/test-support/echo-worker.mts",
       "languages/typescript/preset/head-policy/test-support/import-modules.mts",
@@ -109,6 +110,131 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
+      "reason": "The reuse step hands the engine lookup the environment this process was started with; it is reached from the Java report readers and the ahead-of-time reuse build, and no composition root above them passes a config down."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/adapters/metrics/java-coupling.mts"],
+      "reason": "Only probes whether a class's source file exists under the build's source roots, which may lie outside the project root; the class name has every dot replaced by a slash, so it cannot hold a `..` segment."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/typecheck/removed-options/inherited-config.mts"],
+      "reason": "Walks the extends chain of a tsconfig, parents before children; it never revisits a file on the way down, so the depth is bounded by the chain's configs."
+    },
+    {
+      "rule": "javascript-in-typescript-project",
+      "paths": ["languages/typescript/adapters/patterns/node-patterns.cjs"],
+      "reason": "The CommonJS preloads restore-mocks.cjs and loaded-sources.cjs load it with require inside the project's test process, so it stays CommonJS."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/adapters/patterns/node-patterns.cjs"],
+      "reason": "The only top-level statement is the module.exports assignment that hands two constant patterns to the CommonJS preloads; it does no work."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/adapters/oxlint/stage/oxlint-directives.mts",
+        "languages/typescript/adapters/oxlint/stage/oxlint-inline-config.mts",
+        "languages/typescript/adapters/oxlint/stage/oxlint-stage.mts"
+      ],
+      "reason": "These mirror the lint plan's files and the project's own folder listing into the throwaway stage; the other names are constants, plugin aliases and an index. The plan's files come from the run's patterns, which may reach a sibling folder, so no check may confine them to the project root."
+    },
+    {
+      "rule": "@typescript-eslint/no-require-imports",
+      "paths": [
+        "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
+        "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
+      ],
+      "reason": "CommonJS preloads that a test process loads with --require, so they cannot use import statements."
+    },
+    {
+      "rule": "unused-result",
+      "paths": ["languages/typescript/adapters/test-runners/mocha/mocha-files.config.mts"],
+      "reason": "The failure is ignored on purpose: a mocha without the file-loader class is expected, and then only the removal of duplicate files is skipped. The value exists because a catch block must not be empty."
+    },
+    {
+      "rule": "repeated-key-table",
+      "paths": ["languages/typescript/adapters/test-runners/test-console-run.mts"],
+      "reason": "node:test records console output through loaded-sources.cjs and needs no producer file. The compiler checks the table against every other runner name."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/python/rules/design/test-support/design-harness.mts"],
+      "reason": "Test support: the script under test reads one JSON options object, and the lists in it name the handful of files of a fixture tree."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/python/catalog/python-project.mts"],
+      "reason": "Every joined part is a name from the project's own directory listing, a constant file name, or a configured source root that configuration validation keeps relative to the project, with no '..'."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/python/catalog/rules/python-rule-ids.mts"],
+      "reason": "Reads the ruff configuration shipped with the package once at import: the rule lists built from it are constants that other modules build their own constant tables from."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
+      "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["core/diff/reporting/github/emit.mts"],
+      "reason": "The lines come from annotationLines, which cuts both lists to GitHub's annotation limit; the rule does not follow a list into another file."
+    },
+    {
+      "rule": "nitpicker/no-case-sensitive-path-compare",
+      "paths": ["core/projects/selection/select-projects.mts"],
+      "reason": "Both sides are repository paths taken from the same project list, under different property names, so their casing cannot differ."
+    },
+    {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
+      "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
+    },
+    {
+      "rule": "nitpicker/no-internal-module-mocks",
+      "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
+      "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
+      "reason": "A stack frame whose URL has a stray % is kept as written: it only names a file in a report."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/adapters/lint-engine/lint-engine.mts",
+        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+      ],
+      "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/oxlint/test-support/oxlint-project.mts"],
+      "reason": "Test support: the lint run under test gets the environment the test process was started with, plus the case's policy and project variables."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"],
+      "reason": "The test run preload records what tests print, so it wraps the global console itself."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/typecheck/native-diagnostics.mts"],
+      "reason": "A diagnostic message chain is converted into the same nested shape; its depth is the depth of one compiler message."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/typecheck/globals/global-diagnostics.mts"],
+      "reason": "A file that cannot be read or parsed counts as one that declares `using`, so the type check asks for global diagnostics, which is the safe answer."
+    },
+    {
       "rule": "large-file",
       "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
       "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
@@ -134,6 +260,12 @@
         "eslint-plugin-testing-library"
       ],
       "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["smol-toml", "ts-node"],
+      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
     },
     {
       "rule": "nitpicker/no-silent-catch",
@@ -301,6 +433,54 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
+        "languages/typescript/preset/structure/component-stories.mts",
+        "languages/typescript/preset/structure/reuse/project-files.mts",
+        "languages/typescript/preset/unused-api/analyze.mts"
+      ],
+      "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/typescript/preset/coding-standards/check.mts"],
+      "reason": "The joined part is a layout.sourceRoots entry of the project being analyzed, its own configuration naming its own folders (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/preset/structure/test-support/reuse-project.mts",
+        "languages/typescript/preset/unused-api/test-support/project.mts"
+      ],
+      "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts",
+        "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"
+      ],
+      "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
+      "reason": "The next character is checked, so a longer name such as /foobar or /foo-x is rejected; in a regex source a slash is not the only valid boundary, so the check cannot be a prefix that ends in one."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": ["languages/typescript/preset/eslint-plugin/test-support/parser-program.mts"],
+      "reason": "The parser package types its tree with its own copy of the AST types, which does not assign to ours; the unknown value is narrowed by a guard."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"
+      ],
+      "reason": "TypeScript types parent as always present, but a declaration built by the checker has none; the unknown value is narrowed by a guard."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/java/builds/spotbugs/spotbugs-lombok.mts"],
       "reason": "Follows lombok.config import lines the way Lombok does; an import may point outside the project, and the joined part is the fixed name lombok.config."
     },
@@ -464,9 +644,15 @@
       "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {
+      "rule": "slow-test",
+      "paths": ["languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts"],
+      "reason": "One --fix run against a git base, with the type-aware ESLint pass running on the change before and after fixing, is the thing under test. It takes about 16 seconds alone on a four-CPU machine and went over the 30-second limit in CI."
+    },
+    {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts",
         "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
         "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
@@ -488,22 +674,49 @@
       "rule": "javascript-in-typescript-project",
       "paths": [
         "scripts/typescript/emit.mjs",
+        "scripts/typescript/ship-compilers.mjs",
         "scripts/reference/eslint-registry.mjs",
         "scripts/reference/gen-rules.mjs",
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
         "scripts/reference/rule-meta/run-mode.mjs",
+        "scripts/reference/refresh/snapshots.mjs",
+        "scripts/reference/refresh/write-generated.mjs",
+        "shared/entry/when-invoked.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
         "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
       ],
-      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs and the scripts/reference modules, with shared/lists/items.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
+      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs, scripts/typescript/ship-compilers.mjs and the scripts/reference modules, with shared/lists/items.mjs and shared/entry/when-invoked.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
     },
     {
       "rule": "nitpicker/no-default-export",
       "paths": ["languages/typescript/adapters/test-runners/node-test/node-test-reporter.mts"],
       "reason": "node --test-reporter loads a reporter only through the module's default export."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": [
+        "@stryker-mutator/jest-runner",
+        "@stryker-mutator/mocha-runner",
+        "@stryker-mutator/tap-runner",
+        "@stryker-mutator/vitest-runner"
+      ],
+      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
+      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["ts-jest", "tsx"],
+      "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
     },
     {
       "rule": "unused-dependency",
@@ -691,6 +904,159 @@
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
     },
     {
+      "rule": "nitpicker/no-unanchored-affix-replace",
+      "paths": [
+        "languages/typescript/preset/eslint-config/test-honesty/setup-files.mts",
+        "languages/typescript/preset/dependency-graph/workspace-imports.mts"
+      ],
+      "reason": "Each pattern is a regular expression anchored with ^ and held in a constant; the rule reads it as a string (#5147)."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/notices/outside-roots-notice.mts"],
+      "reason": "Every root is either empty or ends in a slash, so the check compares whole segments (#5176)."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/unused-api/references/module-loads.mts"],
+      "reason": "The prefix is the head of a template literal import and may stop inside a file name on purpose: every file that starts with it may be loaded."
+    },
+    {
+      "rule": "nitpicker/no-pattern-compiled-in-loop",
+      "paths": [
+        "languages/typescript/preset/eslint-config/test-honesty/stub-restores.mts",
+        "languages/typescript/preset/structure/workspace-tests.mts"
+      ],
+      "reason": "path.matchesGlob has no compiled form, and another matcher would change which files a project's glob selects."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/preset/head-policy.mts",
+        "languages/typescript/preset/eslint-config/react/react-scope.mts",
+        "languages/typescript/preset/structure/project-findings.mts"
+      ],
+      "reason": "Config loaders called from presets that the analyzed tool imports, with no composition root above them; the environment is a default parameter, so callers and tests pass their own."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/preset/dependency-graph/cruise.mts"],
+      "reason": "The dependency-cruiser child process must inherit the caller's environment with the run's variables added."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/preset/dependency-graph/test-support/in-process-cruise.mts"],
+      "reason": "Test support: the config under test reads its tsconfig path from the environment while it is imported."
+    },
+    {
+      "rule": "nitpicker/require-atomic-updates",
+      "paths": ["languages/typescript/preset/dependency-graph/test-support/in-process-cruise.mts"],
+      "reason": "Test support: it restores the variable it set around one awaited import, and nothing else in the test writes it."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/typescript/preset/eslint-config/policy/security-facts.mts"],
+      "reason": "git grep -l prints only the names of files that set a client default, not their lines, so the output stays far below the limit."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["languages/typescript/preset/design/types/declarations.mts"],
+      "reason": "The id is shown to users and looked up by the same text; a type name cannot hold '#', so it splits only one way (#5150)."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": ["languages/typescript/preset/architecture/test-support/strict-cruise.mts"],
+      "reason": "Without the annotation the cloned fixture rules do not type check as the argument of cruise (#5177)."
+    },
+    {
+      "rule": "nitpicker/no-tri-state-boolean",
+      "paths": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
+      "reason": "The type describes the optional field of the policy JSON that the diff run passes in; absent means the preset default."
+    },
+    {
+      "rule": "nitpicker/no-aggregate-package-for-one-member",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/naming-convention.mts",
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/no-magic-numbers.mts",
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/strict-boolean-expressions.mts"
+      ],
+      "reason": "typescript-eslint is the declared dependency that carries the wrapped rules, and the preset already loads it."
+    },
+    {
+      "rule": "nitpicker/no-copied-constant",
+      "paths": [
+        "languages/typescript/preset/project-configs/typescript/typescript-project-options.test.mts"
+      ],
+      "reason": "The preset name 'typescript' only happens to equal the tool name constant (#5144)."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["languages/typescript/preset/diff/configured-analyzers.test.mts"],
+      "reason": "A guard on a list that differs for every analyzer in the table; the next assertion compares the whole of what was loaded."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": [
+        "languages/typescript/preset/failure-messages/test-support/policy/policy-cases.mts"
+      ],
+      "reason": "The strings are source code under test that holds a template literal."
+    },
+    {
+      "rule": "slow-test",
+      "paths": ["languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"],
+      "reason": "Each test runs nitpicker on a fresh fixture project, which is the thing under test; a cold run takes longer than the 30-second limit in CI."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/preset/eslint-config/i18n/test-support/i18n-cases.mts"],
+      "reason": "Test cases need the loaded i18n config while the test file is collected."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/builds/host/client/host-client.mts"],
+      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/fix/project/project-lines.mts"],
+      "reason": "A git grep over the files a fix names, and a result past the buffer only means the fix is not offered."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/maven/parallel/concurrent-tools.mts"],
+      "reason": "The supervisor prints one outcome per task and tools write their reports to files. A failed tool adds its error text, and output past MAX_OUTCOME_BYTES fails the run with an error instead of being cut off."
+    },
+    {
+      "rule": "nitpicker/no-truncating-pair-split",
+      "paths": [
+        "languages/java/maven/guards/maven-dependencies.mts",
+        "languages/java/maven/quick/maven-build-arguments.mts",
+        "languages/java/maven/reactor/failed-modules.mts"
+      ],
+      "reason": "Maven groupId and artifactId cannot contain a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/test-support/gradle-e2e.mts"],
+      "reason": "Test support that runs git with the test process environment plus a fixed identity."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/maven/maven-command.mts"],
+      "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
+    },
+
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
+      "reason": "The engine run writes its progress to the analyzer process's own stderr."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": ["languages/java/reference/spring-config-messages.mts"],
+      "reason": "The string is a Spring property placeholder, which Spring fills."
+    },
+    {
       "rule": "nitpicker/no-real-time-random-or-network",
       "paths": ["languages/java/adapters/gradle-wrapper/gradle-process.test.mts"],
       "reason": "Times the deadline of a real child process, which fake timers cannot drive."
@@ -720,11 +1086,8 @@
     },
     {
       "rule": "nitpicker/no-filtered-positional-pairing",
-      "paths": [
-        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
-        "languages/java/adapters/reporting/sarif/processing/pmd-processing-errors.mts"
-      ],
-      "reason": "Each pairs a filtered list with the one-to-one map of that same list, so the positions match."
+      "paths": ["languages/java/adapters/near-duplicates/extract/cross/group.mts"],
+      "reason": "It pairs a filtered list with the one-to-one map of that same list, so the positions match."
     },
     {
       "rule": "nitpicker/require-tree-sitter-error-check",
@@ -735,6 +1098,11 @@
         "languages/java/adapters/near-duplicates/tree/expressions.mts"
       ],
       "reason": "A recovered tree here can only change indentation, decline a fix or change one unit shape; Kotlin units with errors are skipped, and Java annotated varargs parse as errors and are read on purpose."
+    },
+    {
+      "rule": "nitpicker/require-tree-sitter-error-check",
+      "paths": ["languages/java/adapters/near-duplicates/test-support/parse-jvm.mts"],
+      "reason": "Test support hands recovered trees to the tests on purpose: the annotated-varargs tests read them."
     },
     {
       "rule": "nitpicker/no-prefix-without-boundary",
@@ -776,6 +1144,116 @@
       "rule": "nitpicker/no-float-equality-in-tests",
       "paths": ["languages/java/adapters/metrics/java-coupling.test.mts"],
       "reason": "The metrics are rounded to four decimals by the code under test, so the exact values are its contract."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/build-once/build-once-async.mts",
+        "core/tooling/build-once/build-once.mts",
+        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
+      ],
+      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build hands the caller's whole environment to the host, as its own child process would inherit it."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["shared/rules/decided/decided-conditions.mts"],
+      "reason": "The counted key is the finding's printed identity: it numbers findings whose identity text is the same, so two that print alike must share a key, and the text cannot change without breaking baselines."
+    },
+    {
+      "rule": "no-restricted-syntax",
+      "paths": ["shared/project-files/folders/files-under.mts"],
+      "reason": "Binary search over a sorted file list: each step depends on the last comparison, which for...of cannot follow, and a linear scan would make folder lookups quadratic."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["shared/hygiene/files/repository-files.mts"],
+      "reason": "git grep -l lists only the files that hold a private key header, a handful in any repository."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/tooling/temporary-files.mts"],
+      "reason": "Deliberate per-process singleton: the temporary paths to remove and the installed exit and signal handlers belong to the process, and modules that need a path removed on exit or signal register it here."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/tooling/temporary-files.mts"],
+      "reason": "This module is the process's temporary file cleanup: it registers the exit and signal handlers when the first path is tracked, and ends the process with the signal's exit code when no other handler is left."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["core/tooling/tool-resolution.mts"],
+      "reason": "PACKAGE_ROOT is the package's own real folder, a constant that many modules use in their own module-level paths, so it is resolved once when the module loads."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["core/doctor/core-checks.mts"],
+      "reason": "The doctor lists the enabled analyzers only to choose language checks; when the config cannot produce them the peer dependencies check runs the same calls and reports the error."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": ["core/fix/dry-run/journal.mts"],
+      "reason": "The journal is the run's record that its writer fills in: applying fixes adds the originals, the written states and the events to the journal the caller created and reads afterwards."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "core/configuration/environment/misnamed-config.mts",
+        "core/command/test-support/preset-fixtures.mts"
+      ],
+      "reason": "The joined part is a fixed file name: a constant list of near-miss config names, and report file names the tests write as literals."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": [
+        "languages/python/adapters/persistence/python-persistence.mts",
+        "languages/python/adapters/size/python-size.mts"
+      ],
+      "reason": "The key is a Python dotted name (module.Class), looked up by the same text written in source; another way of joining the parts would not match (#5150)."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["core/licensing/test-support/pom-licenses.mts"],
+      "reason": "The key is a Maven group:artifact coordinate, written that way in the license table; neither part can hold a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/diff/execution/test-support/analyzer-parallelism.mts",
+        "core/diff/execution/test-support/in-process-analyzers.mts",
+        "core/diff/git/test-support/git-repository.mts",
+        "shared/test-support/environment/git-free-environment.mts"
+      ],
+      "reason": "Test support: the helpers set or remove one variable for the duration of a run and restore it, and the processes they spawn inherit the environment of the test process."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/diff/cache/test-support/test-http-server.mts"],
+      "reason": "Test support: the helper is the owner of the HTTP server worker of a test file and returns the close that ends it."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["core/diff/sharding/aggregate-shards.mts", "core/diff/git/repository/git.mts"],
+      "reason": "Both paths may lie outside the base folder on purpose: --policy-root names any folder the user chooses, and the index path is the one Git reports, which for a linked worktree is in the main repository."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["core/diff/tests/contracts/strict-fingerprints.test.mts"],
+      "reason": "The cases are every failure-message case, so the number of findings differs from case to case; the assertion only guards the comparisons after it from passing on an empty list."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/git/repository/command.mts"],
+      "reason": "Process boundary of the Git runner: every Git command inherits the environment nitpicker was started with (PATH, proxy and Git settings), plus the variables the caller adds."
+    },
+    {
+      "rule": "nitpicker/no-undefined-only-env-check",
+      "paths": ["core/diff/execution/test-support/in-process-analyzers.mts"],
+      "reason": "The check restores the variable the helper replaced, so an empty value is put back as it was."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["core/configuration/schema/config-schema.test.mts", "core/skills/skills.test.mts"],
+      "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -811,6 +1289,12 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "java-gradle-state-e2e": {
+            "language": "java",
+            "include": ["languages/java/adapters/state/untracked-tasks.gradle.e2e.test.mts"],
+            "testTimeoutMs": 400000,
+            "testDeclarationCeilingMs": 400000
           },
           "kotlin-review-e2e": {
             "language": "kotlin",

@@ -1,4 +1,4 @@
-import { blockAt, blockStartingIn } from '../typed/go-readers.mts';
+import { blockAt, blockStartingIn } from './coverage-profile.mts';
 import {
   branchCoverageFindings,
   formatAgnosticText,
@@ -18,7 +18,8 @@ const TOOL = 'coverage';
 const LABEL_LIMIT = 60;
 
 function shortLabel(label: string) {
-  return label.length > LABEL_LIMIT ? `${label.slice(0, LABEL_LIMIT)}…` : label;
+  const points = Array.from(label);
+  return points.length > LABEL_LIMIT ? `${points.slice(0, LABEL_LIMIT).join('')}…` : label;
 }
 
 type KnownArm = { label: string; count: number; fellThrough: number };

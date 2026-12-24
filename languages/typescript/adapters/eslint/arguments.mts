@@ -1,13 +1,22 @@
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { realpathSync, statSync } from 'node:fs';
 import { normalizedRelativePath, assertContainedPath } from './paths.mts';
-import { validatedWorktreeRoot as validatedSnapshotRoot } from '../static-checks/arguments.mts';
+import {
+  validatedWorktreeRoot as validatedSnapshotRoot,
+  PROJECT_ROOT_OPTION,
+  POLICY_ROOT_OPTION,
+} from '../static-checks/arguments.mts';
 import { positiveInteger as untypedPositiveInteger } from '../../../../core/diff/comparison/schema/values.mts';
 import path from 'node:path';
 import {
   analyzerDeadlineMs,
   sizeAllowanceMs,
 } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
+
+const CONFIG_OPTION = '--config';
+const TIMEOUT_OPTION = '--timeout-ms';
+const ESLINT_CLI_OPTION = '--eslint-cli';
 
 export type EslintOptions = {
   readonly analyzerName: string;
@@ -33,13 +42,13 @@ const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 
 const VALUE_ARGUMENTS = new Set([
   '--analyzer-name',
-  '--project-root',
-  '--policy-root',
+  PROJECT_ROOT_OPTION,
+  POLICY_ROOT_OPTION,
   '--tool-root',
   '--live-project-root',
-  '--config',
-  '--timeout-ms',
-  '--eslint-cli',
+  CONFIG_OPTION,
+  TIMEOUT_OPTION,
+  ESLINT_CLI_OPTION,
   '--environment',
 ]);
 
@@ -104,7 +113,7 @@ export function parseArguments(
 ): EslintOptions {
   const { values, patterns } = collectArguments(argumentList);
   const liveProjectRoot = values.get('--live-project-root');
-  const eslintCli = values.get('--eslint-cli');
+  const eslintCli = values.get(ESLINT_CLI_OPTION);
   if (patterns.length === 0) {
     throw new Error('ESLint adapter requires at least one --pattern');
   }
@@ -113,20 +122,23 @@ export function parseArguments(
   return {
     analyzerName: requiredArgument(values, '--analyzer-name'),
     projectRoot: validatedSnapshotRoot(
-      requiredArgument(values, '--project-root'),
-      '--project-root',
+      requiredArgument(values, PROJECT_ROOT_OPTION),
+      PROJECT_ROOT_OPTION,
     ),
-    policyRoot: validatedPolicyRoot(requiredArgument(values, '--policy-root')),
+    policyRoot: validatedPolicyRoot(requiredArgument(values, POLICY_ROOT_OPTION)),
     liveProjectRoot: liveProjectRoot === undefined ? PACKAGE_ROOT : realpathSync(liveProjectRoot),
     toolRoot: validatedToolRoot(requiredArgument(values, '--tool-root')),
-    configRelativePath: normalizedRelativePath(requiredArgument(values, '--config'), '--config'),
+    configRelativePath: normalizedRelativePath(
+      requiredArgument(values, CONFIG_OPTION),
+      CONFIG_OPTION,
+    ),
     timeoutMs: positiveInteger(
       Number(
-        values.get('--timeout-ms') ??
+        values.get(TIMEOUT_OPTION) ??
           analyzerDeadlineMs(processEnvironment) ??
           DEFAULT_ESLINT_TIMEOUT_MS + sizeAllowanceMs(processEnvironment),
       ),
-      '--timeout-ms',
+      TIMEOUT_OPTION,
     ),
     eslintCliPath: eslintCli === undefined ? undefined : validatedEslintCli(eslintCli),
     environment,
@@ -137,7 +149,7 @@ export function parseArguments(
 
 function validatedPolicyRoot(value: string): string {
   const root = realpathSync(path.resolve(value));
-  return root === PACKAGE_ROOT ? root : validatedSnapshotRoot(value, '--policy-root');
+  return root === PACKAGE_ROOT ? root : validatedSnapshotRoot(value, POLICY_ROOT_OPTION);
 }
 
 function validatedToolRoot(value: string): string {
@@ -150,7 +162,7 @@ function validatedToolRoot(value: string): string {
 
 function validatedEslintCli(value: string): string {
   const canonicalPath = realpathSync(path.resolve(value));
-  assertContainedPath(TRUSTED_TOOL_ROOT, canonicalPath, '--eslint-cli');
+  assertContainedPath(TRUSTED_TOOL_ROOT, canonicalPath, ESLINT_CLI_OPTION);
   if (!statSync(canonicalPath).isFile()) {
     throw new Error('--eslint-cli must be a regular file');
   }
@@ -162,7 +174,7 @@ function validatePattern(value: string): string {
   if (
     normalizedPattern.length === 0 ||
     path.posix.isAbsolute(normalizedPattern) ||
-    /^[A-Za-z]:\//.test(normalizedPattern) ||
+    DRIVE_ROOT.test(normalizedPattern) ||
     normalizedPattern.split('/').includes('..')
   ) {
     throw new Error('--pattern must stay within the analyzed snapshot');

@@ -1,3 +1,5 @@
+import { textsOf } from '../../../../../shared/values/readers.mts';
+
 const SOURCE_ROOT = /^src\//u;
 const ROOT = '.';
 
@@ -49,7 +51,7 @@ export function affectedModules({
   const dependents = dependentsOf(modules);
   const affected = new Set(dirs);
   for (const dir of affected) {
-    for (const dependent of dependents.get(dir) ?? []) {
+    for (const dependent of textsOf(dependents.get(dir))) {
       affected.add(dependent);
     }
   }

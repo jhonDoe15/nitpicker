@@ -18,7 +18,11 @@ import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths
 
 type DefaultExport =
   | { readonly kind: 'assignment'; readonly node: TypeScript.ExportAssignment }
-  | { readonly kind: 'declaration'; readonly node: NamedDefault }
+  | {
+      readonly kind: 'declaration';
+      readonly node: NamedDefault;
+      readonly modifier: TypeScript.ModifierLike;
+    }
   | {
       readonly kind: 'specifier';
       readonly node: TypeScript.ExportSpecifier;
@@ -79,24 +83,28 @@ function hasModifier(
   );
 }
 
+function defaultSpecifierIn(
+  statement: TypeScript.Statement,
+): TypeScript.ExportSpecifier | undefined {
+  const elements =
+    ts.isExportDeclaration(statement) &&
+    statement.exportClause !== undefined &&
+    ts.isNamedExports(statement.exportClause)
+      ? statement.exportClause.elements
+      : [];
+  return elements.find(({ name }) => name.text === 'default');
+}
+
 function defaultExportOf(sourceFile: TypeScript.SourceFile): DefaultExport | undefined {
   for (const statement of sourceFile.statements) {
     if (ts.isExportAssignment(statement) && statement.isExportEquals !== true) {
       return { kind: 'assignment', node: statement };
     }
-    if (
-      hasModifier(statement, ts.SyntaxKind.DefaultKeyword) !== undefined &&
-      isNamedDefault(statement)
-    ) {
-      return { kind: 'declaration', node: statement };
+    const modifier = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+    if (modifier !== undefined && isNamedDefault(statement)) {
+      return { kind: 'declaration', node: statement, modifier };
     }
-    const elements =
-      ts.isExportDeclaration(statement) &&
-      statement.exportClause !== undefined &&
-      ts.isNamedExports(statement.exportClause)
-        ? statement.exportClause.elements
-        : [];
-    const specifier = elements.find(({ name }) => name.text === 'default');
+    const specifier = defaultSpecifierIn(statement);
     if (specifier !== undefined) {
       return { kind: 'specifier', node: specifier, statement };
     }
@@ -121,28 +129,28 @@ function derivedName(
   return usable ? derived : undefined;
 }
 
+function nameOffset(sourceFile: TypeScript.SourceFile, node: NamedDefault): number {
+  const [keyword = node] = node
+    .getChildren(sourceFile)
+    .filter(
+      ({ kind }) => kind === ts.SyntaxKind.FunctionKeyword || kind === ts.SyntaxKind.ClassKeyword,
+    );
+  const asterisk = ts.isFunctionDeclaration(node) ? node.asteriskToken : undefined;
+  return asterisk === undefined ? keyword.end : asterisk.end;
+}
+
 function namedDeclaration(
   name: string,
   sourceFile: TypeScript.SourceFile,
-  node: NamedDefault,
+  { node, modifier }: Extract<DefaultExport, { kind: 'declaration' }>,
 ): Definition | undefined {
-  const modifier = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
-  if (modifier === undefined) {
-    return undefined;
-  }
   const removal = replaceEdit(name, [modifier.getStart(), modifier.end + 1], '');
   if (node.name !== undefined) {
     return { exportName: node.name.text, edits: [removal] };
   }
   const isClass = ts.isClassDeclaration(node);
   const exportName = derivedName(name, sourceFile, isClass ? 'PascalCase' : 'camelCase');
-  const keyword = node
-    .getChildren(sourceFile)
-    .find(
-      ({ kind }) => kind === ts.SyntaxKind.FunctionKeyword || kind === ts.SyntaxKind.ClassKeyword,
-    );
-  const asterisk = ts.isFunctionDeclaration(node) ? node.asteriskToken : undefined;
-  const at = asterisk === undefined ? (keyword ?? node).end : asterisk.end;
+  const at = nameOffset(sourceFile, node);
   const spaced = sourceFile.text[at] === ' ' && !isClass ? 1 : 0;
   return exportName === undefined
     ? undefined
@@ -183,7 +191,7 @@ function definitionPlan(
   found: DefaultExport,
 ): Definition | undefined {
   if (found.kind === 'declaration') {
-    return namedDeclaration(name, sourceFile, found.node);
+    return namedDeclaration(name, sourceFile, found);
   }
   if (found.kind === 'assignment') {
     return assignment(name, sourceFile, found.node);

@@ -25,11 +25,11 @@ import {
   type Annotation,
   type Names,
 } from './java-type-names.mts';
-import { isPluginStartShape } from './plugin-hooks.mts';
+import { isPluginStartShape, isStartJobShape } from './plugin-hooks.mts';
 
 /**
  * Which code of a project runs only during one-shot startup: a class's static initialisation, for
- * its own fields, and a start hook, either a Play 1 plugin's start method or a lone
+ * its own fields, and a start hook, either a Play 1 plugin's or application-start job's method or a lone
  * `@PostConstruct` on a plain Spring stereotype bean that no source calls, constructs, extends,
  * names by a class literal or lets `this` escape from, and that hands no work to another thread.
  * The Java preset docs list every condition.
@@ -80,8 +80,8 @@ const INERT = new Set(['SuppressWarnings', 'Deprecated']);
 const ESCAPING_THIS = /(?<![\w$])this(?![\w$])(?!\s*\.)/u;
 const IDENTIFIER = /[\w$]+/gu;
 
-function contains(range: { start?: number; end?: number | undefined }, offset: number): boolean {
-  return Number(range.start) <= offset && offset <= Number(range.end);
+function contains(range: { start: number; end?: number | undefined }, offset: number): boolean {
+  return range.start <= offset && offset <= Number(range.end);
 }
 
 function isAny(annotation: Annotation, names: readonly string[] | ReadonlySet<string>): boolean {
@@ -114,7 +114,7 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
     !hasSupertypes(header) &&
     onType.some((annotation) => isAny(annotation, STEREOTYPES)) &&
     onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple)) &&
-    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !ESCAPING_THIS.test(facts.clean.slice(type.start, type.end)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }
@@ -125,8 +125,9 @@ function isStartHook(project: Project, facts: FileFacts, { type, member }: HookS
     return known;
   }
   const hook =
-    (isHookShape(facts, type, member) || isPluginStartShape(facts, type, member)) &&
-    !reachedByCode(project, facts, { type, member });
+    [isHookShape, isPluginStartShape, isStartJobShape].some((shape) =>
+      shape(facts, type, member),
+    ) && !reachedByCode(project, facts, { type, member });
   project.hooks.set(member, hook);
   return hook;
 }

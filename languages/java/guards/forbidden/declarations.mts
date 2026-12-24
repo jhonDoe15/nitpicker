@@ -8,8 +8,8 @@ import {
   descriptorTypes,
   ownMember,
   parameterTypes,
-  withoutAnnotations,
 } from './java-source.mts';
+import { withoutAnnotations } from '../../source/frames/annotations.mts';
 import { statementPrefix } from '../../fix/recipes/shared/spans.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
@@ -20,6 +20,7 @@ type Candidate = { readonly index: number; readonly types: string[] };
 const escapeRegExp: (value: string) => string = untypedEscape;
 const lineOfIndex: (text: string, index: number) => number = lineAt;
 
+const FIELD_KINDS = new Set(['field', 'record component']);
 const DECLARATION_END = /^(?:\{|;|throws\b|default\b)/;
 const NOT_A_DECLARATION = /[=()]|\b(?:return|new|throw|record)\b/;
 
@@ -38,12 +39,13 @@ function methodCandidate(
   }
   const open = match.index + match[0].length - 1;
   const close = closing(text, open);
-  const parameters = close === -1 ? '' : text.slice(open + 1, close);
-  const declared =
-    close !== -1 &&
-    DECLARATION_END.test(text.slice(close + 1).trimStart()) &&
-    (naming.test(prefix) || naming.test(parameters));
-  return declared ? { index: match.index, types: parameterTypes(parameters) } : undefined;
+  if (close === -1 || !DECLARATION_END.test(text.slice(close + 1).trimStart())) {
+    return undefined;
+  }
+  const parameters = text.slice(open + 1, close);
+  return naming.test(prefix) || naming.test(parameters)
+    ? { index: match.index, types: parameterTypes(parameters) }
+    : undefined;
 }
 
 function typeScore(types: string[], descriptor: string[], constructor: boolean): number {
@@ -97,11 +99,11 @@ function fieldIndexes(
 ): number[] {
   const pattern = new RegExp(
     String.raw`\b${escapeRegExp(type)}\b[\w\s<>[\],.?]*\b(${escapeRegExp(member)})\b(?!\s*\()`,
-    'dg',
+    'g',
   );
   const inClass = ownMember(text, declaringBody(className, text));
   return [...text.matchAll(pattern)]
-    .flatMap((match) => match.indices?.[1]?.slice(0, 1) ?? [])
+    .map((match) => match.index + match[0].length - member.length)
     .filter((index) => inClass(index));
 }
 
@@ -164,10 +166,12 @@ function coveredByField(
   placed: readonly ForbiddenUse[],
   text: string | undefined,
 ): boolean {
+  const member = FIELD_KINDS.has(use.declaration.kind);
   return placed.some(
     (other) =>
       other.declaration !== undefined &&
-      ['field', 'record component'].includes(other.declaration.kind) &&
+      FIELD_KINDS.has(other.declaration.kind) &&
+      (!member || other.line !== undefined || placed.indexOf(other) < placed.indexOf(use)) &&
       other.signature === use.signature &&
       generatedFrom(use, { ...other, declaration: other.declaration }, text ?? ''),
   );

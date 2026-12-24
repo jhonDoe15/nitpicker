@@ -14,6 +14,7 @@ import {
   regexpRuleHints,
   withEslintRoute,
 } from './eslint-routes.mts';
+import { DOMAIN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
 type RewriteInput = Parameters<Rewriter>[0];
 
@@ -35,8 +36,6 @@ const JAVASCRIPT_TYPE_SOURCE =
 const JAVASCRIPT_LEGACY_ANY_HINT = `${JAVASCRIPT_TYPE_SOURCE}, or read fields of a legacy \`any\` value through one reader function whose parameter is \`{unknown}\` and that returns a typed object.`;
 
 const JAVASCRIPT_DOMAIN_LEGACY_ANY_HINT = `${JAVASCRIPT_TYPE_SOURCE}: domain/ cannot take \`{unknown}\`, so have adapters/ parse a legacy \`any\` value into a typed object and pass that in.`;
-
-const DOMAIN_PATH = /(?:^|\/)features\/[^/]+\/domain\//u;
 
 const ONLY_THROW_ERROR_TEXT = 'Expected an error object to be thrown.';
 
@@ -91,7 +90,7 @@ function immutableTypesRewrite({ text, node, sourceFile }: RewriteInput): string
 }
 
 function legacyAnyHint(relativePath: string): string {
-  const inDomain = DOMAIN_PATH.test(relativePath);
+  const inDomain = DOMAIN_FOLDER_PATH.test(relativePath);
   if (readLayout().javascript) {
     return inDomain ? JAVASCRIPT_DOMAIN_LEGACY_ANY_HINT : JAVASCRIPT_LEGACY_ANY_HINT;
   }

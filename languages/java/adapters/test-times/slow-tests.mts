@@ -64,7 +64,7 @@ function readContainers(directory: string): Map<string, string[]> {
   const entries = existsSync(file) ? listOf(parseJson(readFileSync(file, 'utf8'))) : [];
   return new Map(
     entries.map((entry): [string, string[]] => [
-      `${textOf(fieldOf(entry, 'className'))}#${textOf(fieldOf(entry, 'name'))}`,
+      JSON.stringify([textOf(fieldOf(entry, 'className')), textOf(fieldOf(entry, 'name'))]),
       textsOf(fieldOf(entry, 'containers')),
     ]),
   );
@@ -81,7 +81,7 @@ function readTestCases(reportRoot: string): TestCase[] {
       .sort()
       .flatMap((name) => testCasesOf(readFileSync(path.join(directory, name), 'utf8'), task))
       .map((testCase) => {
-        const found = containers.get(`${testCase.className}#${testCase.name}`);
+        const found = containers.get(JSON.stringify([testCase.className, testCase.name]));
         return found === undefined ? testCase : { ...testCase, containers: found };
       });
   });
@@ -132,7 +132,7 @@ function movedFrom(
   baselineRoot: string,
   { source, modulePath, testRoots, projectRoot }: SlowTest,
 ): string[] {
-  const name = path.basename(source ?? '');
+  const name = path.basename(String(source));
   return testRoots.flatMap((root) => {
     const directory = path.join(baselineRoot, inModule(modulePath, root));
     return existsSync(directory)
@@ -150,13 +150,13 @@ function inheritedChanged(
   baselineRoot: string,
 ): boolean {
   const { modulePath, testCase, text } = slow;
-  const baseText = readOptional(baselineRoot, inModule(modulePath, slow.source ?? '.'));
+  const baseText = readOptional(baselineRoot, inModule(modulePath, String(slow.source)));
   const owners = baseText === undefined ? movedFrom(baselineRoot, slow) : [baseText];
   const baseDeclaring = readOptional(baselineRoot, inModule(modulePath, declaring.source));
   return (
     !owners.some(
       (owner) =>
-        superclassOf(owner, testCase.className) === superclassOf(text ?? '', testCase.className),
+        superclassOf(owner, testCase.className) === superclassOf(String(text), testCase.className),
     ) ||
     baseDeclaring === undefined ||
     testMethod(baseDeclaring, testCase.name, declaring.className)?.text !== declaring.method.text
@@ -182,6 +182,11 @@ function isChanged(slow: SlowTest, baselineRoot: string): boolean {
   return !movedFrom(baselineRoot, slow).some((moved) => sameTest(moved, compared));
 }
 
+function slowFix(task: string, integration: boolean): string {
+  const move = integration ? '' : MOVE_ADVICE[MAVEN_TASKS.has(task) ? 'maven' : 'gradle'];
+  return renderMessage(SLOW_TEST_FIXES.java, { move });
+}
+
 function slowTestFinding({
   testCase,
   method,
@@ -191,25 +196,24 @@ function slowTestFinding({
   ...slow
 }: SlowTest): JavaFinding {
   const source = slow.declaring?.source ?? slow.source;
+  const file = source ?? '.';
   const exception = JSON.stringify({
     rule: RULE_IDS.slowTest,
-    paths: [inModule(modulePath, source ?? '.')],
+    paths: [inModule(modulePath, file)],
     reason: '...',
   });
   return {
     tool: SLOW_TEST_TOOL,
     rule: RULE_IDS.slowTest,
-    path: source ?? '.',
+    path: file,
     identity: `test:${testCase.className}#${testCase.name}`,
     ...(method === undefined ? {} : { location: { line: method.line } }),
     ...messageFields(MESSAGES.slowTest, {
-      name: `${(testCase.className.split('.').pop() ?? '').replaceAll('$', '.')} ${testCase.name}`,
+      name: `${String(testCase.className.split('.').at(-1)).replaceAll('$', '.')} ${testCase.name}`,
       seconds: shownSeconds(testCase.seconds, limit),
       kind: integration ? 'an integration' : 'a unit',
       limit,
-      fix: renderMessage(SLOW_TEST_FIXES.java, {
-        move: integration ? '' : MOVE_ADVICE[MAVEN_TASKS.has(testCase.task) ? 'maven' : 'gradle'],
-      }),
+      fix: slowFix(testCase.task, integration),
       exception,
     }),
     classification: 'enforceable',

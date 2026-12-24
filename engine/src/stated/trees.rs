@@ -1,4 +1,4 @@
-use super::facts::{Format, Listed, Stated, value_set};
+use super::facts::{Format, Import, Listed, Stated, value_set};
 use crate::engine::source::{SourceFile, named_children};
 use tree_sitter::Node;
 
@@ -99,13 +99,39 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
         }
         "import_declaration" => {
             let imported = named_children(node).first().map(|name| file.text_of(*name).to_string());
+            if let Some(module) = imported.clone() {
+                library(stated, node, module);
+            }
             stated.imports.extend(imported);
         }
         _ => {}
     }
 }
 
+fn library(stated: &mut Stated, node: Node, module: String) {
+    let (line, column) = place(node);
+    stated.libraries.push(Import { module, line, column });
+}
+
+fn used_paths(file: &SourceFile, node: Node) -> Vec<String> {
+    match node.kind() {
+        "use_list" => named_children(node).into_iter().flat_map(|child| used_paths(file, child)).collect(),
+        "use_as_clause" => node.child_by_field_name("path").map(|path| used_paths(file, path)).unwrap_or_default(),
+        _ => vec![file.text_of(node).trim_start_matches("::").to_string()],
+    }
+}
+
 fn rust_node(file: &SourceFile, node: Node, stated: &mut Stated) {
+    if node.kind() == "use_declaration" {
+        for path in node.child_by_field_name("argument").map(|argument| used_paths(file, argument)).unwrap_or_default()
+        {
+            library(stated, node, path);
+        }
+    }
+    if node.kind() == "mod_item" {
+        let name = node.child_by_field_name("name").map(|name| file.text_of(name).to_string());
+        stated.imports.extend(name);
+    }
     if node.kind() != "call_expression" {
         return;
     }

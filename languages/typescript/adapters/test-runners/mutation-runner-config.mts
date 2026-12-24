@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { objectOf, parseJson } from '../../../../shared/values/readers.mts';
+import { objectOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { mochaMutationOptions, projectMocha } from './typed/runner-tools.mts';
 import type { RunnerCommand, TestOptions } from './typed/runner-types.mts';
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
@@ -9,6 +9,9 @@ import { RESTORE_SINON_PLUGIN } from './mocha/mocha.mts';
 import { nodeTestSelection } from './node-test/node-test.mts';
 import { TEST_TIMEOUT_MS } from './test-run.mts';
 
+const CUSTOM = 'custom';
+const MOCHA = 'mocha';
+
 const RUNNER_PLUGINS = {
   vitest: '@stryker-mutator/vitest-runner',
   jest: '@stryker-mutator/jest-runner',
@@ -16,7 +19,7 @@ const RUNNER_PLUGINS = {
   node: '@stryker-mutator/tap-runner',
 };
 
-const STRYKER_RUNNER_NAMES = { vitest: 'vitest', jest: 'jest', mocha: 'mocha', node: 'tap' };
+const STRYKER_RUNNER_NAMES = { vitest: 'vitest', jest: 'jest', mocha: MOCHA, node: 'tap' };
 
 const JEST_CONFIG_OPTIONS = new Set(['--config', '-c']);
 
@@ -24,7 +27,7 @@ const JEST_TIMEOUT_FACTOR = 2;
 
 export const CRACO_JEST_CONFIG = '.nitpicker-diff-stryker.craco.jest.config.cjs';
 
-const MOCHA_MUTATION_MAX_MAJOR = 11;
+const MOCHA_MUTATION_MAX_MAJOR = 12;
 
 const CRACO_JEST_CONFIG_LINES = [
   "'use strict';",
@@ -51,16 +54,15 @@ function relativeFiles(options: TestOptions, files: readonly string[]): string[]
   );
 }
 
-function optionValue(tokens: readonly string[], index: number): string | undefined {
-  const token = tokens[index] ?? '';
-  return token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[index + 1];
+function optionValue(token: string, next: string | undefined): string | undefined {
+  return token.includes('=') ? token.slice(token.indexOf('=') + 1) : next;
 }
 
 export function unsupportedMutationRunner(
   options: TestOptions,
   runner: RunnerName,
 ): string | undefined {
-  const major = runner === 'mocha' ? projectMocha(options.projectRoot)?.major : undefined;
+  const major = runner === MOCHA ? projectMocha(options.projectRoot)?.major : undefined;
   if (major === undefined || major <= MOCHA_MUTATION_MAX_MAJOR) {
     return undefined;
   }
@@ -87,19 +89,20 @@ function jestConfigSource(command: RunnerCommand): {
     return { projectType: 'create-react-app' };
   }
   if (command.launcher === 'craco') {
-    return { projectType: 'custom', configFile: CRACO_JEST_CONFIG };
+    return { projectType: CUSTOM, configFile: CRACO_JEST_CONFIG };
   }
   const tokens = command.arguments_;
   const configIndex = tokens.findIndex((token) =>
-    JEST_CONFIG_OPTIONS.has(token.split('=')[0] ?? token),
+    JEST_CONFIG_OPTIONS.has(textOf(token.split('=')[0])),
   );
-  const value = configIndex === -1 ? undefined : optionValue(tokens, configIndex);
+  const [option, next] = configIndex === -1 ? [] : tokens.slice(configIndex);
+  const value = option === undefined ? undefined : optionValue(option, next);
   if (value === undefined) {
-    return { projectType: 'custom' };
+    return { projectType: CUSTOM };
   }
   return value.trimStart().startsWith('{')
-    ? { projectType: 'custom', config: parseJson(value) }
-    : { projectType: 'custom', configFile: value };
+    ? { projectType: CUSTOM, config: parseJson(value) }
+    : { projectType: CUSTOM, configFile: value };
 }
 
 function jestOptions(command: RunnerCommand): StrykerConfig {
@@ -148,7 +151,7 @@ function runnerOptions({ options, runner, command, testFiles }: RunnerRequest): 
       timeoutFactor: JEST_TIMEOUT_FACTOR,
     };
   }
-  if (runner === 'mocha') {
+  if (runner === MOCHA) {
     return mochaConfig(options, command, testFiles);
   }
   const selection = nodeTestSelection(options, command);

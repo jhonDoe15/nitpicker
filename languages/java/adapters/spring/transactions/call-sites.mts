@@ -17,15 +17,12 @@ function callSitesOf({ file, text }: CallSource): { name: string; site: CallSite
   return [...text.matchAll(CALL_SITE)]
     .filter((match) => !isDeclaration(text, match))
     .map((match) => ({
-      name: match[1] ?? match[2] ?? '',
+      name: String(match[1] ?? match[2]),
       site: { file, offset: match.index, reference: match[2] !== undefined },
     }));
 }
 
 export function indexCalls(sources: readonly CallSource[]): Map<string, CallSite[]> {
-  const calls = new Map<string, CallSite[]>();
-  for (const { name, site } of sources.flatMap(callSitesOf)) {
-    calls.set(name, [...(calls.get(name) ?? []), site]);
-  }
-  return calls;
+  const byName = Map.groupBy(sources.flatMap(callSitesOf), ({ name }) => name);
+  return new Map([...byName].map(([name, found]) => [name, found.map(({ site }) => site)]));
 }

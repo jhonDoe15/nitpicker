@@ -107,3 +107,34 @@ tester.run('no-unescaped-filter-value', rule, {
     flagged('export const a = (n: string) => ({ $regex: n });', 'n', '$regex'),
   ],
 });
+
+tester.run('no-unescaped-filter-value with unnamed callees and combined values', rule, {
+  valid: [
+    'export const a = (n: string) => client[method]({ where: { name: { contains: n } } });',
+    'export const a = (n: string) => tags[0]`select 1 where name like ${n}`;',
+    'export const a = (n: string) => sql`\\u = ${n}`;',
+    'export const a = (n: string) => factory()(n);',
+  ],
+  invalid: [
+    flagged(
+      'export const a = (n: string, on: boolean) => prisma.user.findMany({ where: { name: { contains: on ? n : "" } } });',
+      'n',
+      'contains',
+    ),
+    flagged(
+      'export const a = (i: { q?: string }) => prisma.user.findMany({ where: { name: { contains: i?.q } } });',
+      'i?.q',
+      'contains',
+    ),
+    flagged(
+      'export const a = (x: string, y: string, z: string) => like(table.name, `${x + y}-${z}`);',
+      'x',
+      'like',
+    ),
+    flagged(
+      'export const a = (x: string, y: string) => like(table.name, x + `-${y}`);',
+      'x',
+      'like',
+    ),
+  ],
+});

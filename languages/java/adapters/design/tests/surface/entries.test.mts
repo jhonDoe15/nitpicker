@@ -15,6 +15,7 @@ const TYPES_0 = [
   type({
     file: 'app/Controller.java',
     symbol: 'Controller',
+    adorned: true,
     line: 7,
     kind: 'class',
     fields: [{ name: 'repo', private: true }],
@@ -23,6 +24,7 @@ const TYPES_0 = [
   type({
     file: 'app/MemoryRepo.java',
     symbol: 'MemoryRepo',
+    adorned: true,
     line: 3,
     kind: 'class',
     supertypes: [ref('app/Repo.java', 'Repo')],
@@ -41,6 +43,7 @@ const TYPES_0 = [
   type({
     file: 'app/Ranked.java',
     symbol: 'Ranked',
+    adorned: true,
     line: 3,
     kind: 'class',
     fields: [{ name: 'rank', private: true }],

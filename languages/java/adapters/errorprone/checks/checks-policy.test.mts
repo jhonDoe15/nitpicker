@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPinnedTools } from '../../../catalog/java-build.mts';
 import { toolDependencies } from '../../../maven/maven-tools.mts';
 import { errorProneChecks, documentedChecks } from './checks-docs.mts';
-import type { ErrorProneChecks } from './checks-shape.mts';
+import { checksOf, type ErrorProneChecks } from './checks-shape.mts';
 
 const CHECKS = errorProneChecks();
 
@@ -86,6 +86,29 @@ describe('Error Prone check policy', () => {
     const annotationLists = Object.values(CHECKS.classExemptions);
     expect(annotationLists).toStrictEqual(
       annotationLists.map((annotations) => [...new Set(annotations)].sort()),
+    );
+  });
+});
+
+describe('a check policy file with a wrong shape', () => {
+  const valid: Record<string, unknown> = {
+    reviewed: { errorProne: '1', nullAway: '2' },
+    classExemptions: {},
+  };
+
+  it.each([
+    ['an object', 'reviewed', { ...valid, reviewed: [] }],
+    ['a string', 'errorProne', { ...valid, reviewed: {} }],
+    ['a list of strings', 'reviewedChecks', { ...valid, reviewedChecks: [1] }],
+  ])('needs %s at %s', (kind, key, value) => {
+    expect(() => checksOf(value)).toThrow(
+      `languages/java/gradle/errorprone/checks.json needs ${kind} at ${key}`,
+    );
+  });
+
+  it('names a documentation section that is missing', () => {
+    expect(() => documentedChecks('No such part')).toThrow(
+      'docs/java-preset/error-prone-and-nullaway.md has no section No such part',
     );
   });
 });

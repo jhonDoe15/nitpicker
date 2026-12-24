@@ -174,3 +174,42 @@ describe('collapseGeneratedFloods', () => {
     expect(result.map(({ path }) => path)).toEqual(['build']);
   });
 });
+
+describe('floods beside findings that are left alone', () => {
+  const files = Array.from(
+    { length: 5 },
+    (_, index) => `/abs/src/main/java/E${String(index)}.java`,
+  );
+  const lone = (file: string): TestFinding => ({
+    tool: 'pmd',
+    rule: 'ExcessivePublicCount',
+    path: file,
+    identity: file,
+    message: 'alone',
+    classification: 'enforceable',
+  });
+
+  it('keeps a finding without a module, and classifies an unclassified flood as enforceable', () => {
+    const flood = makeFindings(files, 120).map(({ classification: _, ...finding }) => finding);
+    const kept = [lone('Top.java'), lone('/rooted.java')];
+    const result = collapseGeneratedFloods<FloodFinding>([...flood, ...kept]);
+
+    expect(
+      result.map((finding) => [
+        finding.path,
+        'classification' in finding ? finding.classification : '',
+      ]),
+    ).toEqual([
+      ['/abs', 'enforceable'],
+      ['Top.java', 'enforceable'],
+      ['/rooted.java', 'enforceable'],
+    ]);
+  });
+
+  it('keeps a descriptive flood descriptive', () => {
+    const flood = makeFindings(files, 120, { classification: 'descriptive' });
+    const [summary] = collapseGeneratedFloods(flood);
+
+    expect(summary).toHaveProperty('classification', 'descriptive');
+  });
+});

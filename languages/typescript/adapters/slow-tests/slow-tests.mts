@@ -51,7 +51,7 @@ function isEdited({
     return true;
   }
   const matched = matchedCalls(run.file, head, run.name);
-  if (matched.length === 0 || matched.every((call) => call.fileLevel)) {
+  if (matched.every((call) => call.fileLevel)) {
     return head !== base;
   }
   const baseCalls = testCallsOf(run.file, base);
@@ -61,7 +61,7 @@ function isEdited({
 }
 
 function slowRuns(
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   { options, limits, exceptions, layout }: SlowTestSettings,
 ): TestRunTime[] {
   const budget = slowTestBudget(limits);
@@ -106,7 +106,7 @@ function findingsFor(run: TestRunTime, { options, limits, layout }: SlowTestSett
 
 export async function readSlowTestFindings(
   options: TestOptions,
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   retime: Retime = retimeWithoutCoverage,
 ): Promise<Finding[]> {
   if (options.snapshot === 'base') {

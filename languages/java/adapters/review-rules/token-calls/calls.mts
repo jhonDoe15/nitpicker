@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import type { BareSource, Span } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
@@ -22,30 +24,31 @@ function wordIndex(tokens: readonly Token[], index: number): boolean {
   return kind === IDENTIFIER || kind === 'string' || kind === 'number';
 }
 
-function receiverStep(source: BareSource, at: number): number | undefined {
-  const { tokens, partner } = source;
-  const text = tokens[at]?.text;
-  const pair = partner[at] ?? -1;
-  let start: number | undefined;
-  if ((text === ')' || text === ']') && pair >= 0 && pair < at) {
-    const named = text === ')' && tokens[pair - 1]?.kind === IDENTIFIER;
-    start = named ? pair - 1 : pair;
-  } else if (wordIndex(tokens, at)) {
-    start = at;
+function groupStart(source: BareSource, at: number): number | undefined {
+  const { tokens } = source;
+  const text = textAt(tokens, at);
+  const pair = partnerAt(source, at);
+  if ((text !== ')' && text !== ']') || pair < 0 || pair >= at) {
+    return undefined;
   }
-  return start;
+  const named = text === ')' && tokens[pair - 1]?.kind === IDENTIFIER;
+  return named ? pair - 1 : pair;
+}
+
+function receiverStep(source: BareSource, at: number): number | undefined {
+  return groupStart(source, at) ?? (wordIndex(source.tokens, at) ? at : undefined);
 }
 
 function receiverStart(source: BareSource, dot: number): number {
   let start = dot;
   const pending = [dot - 1];
   for (const at of pending) {
-    const found = at >= 0 ? receiverStep(source, at) : undefined;
+    const found = receiverStep(source, at);
     if (found === undefined) {
       break;
     }
     start = found;
-    if (CALL_SEPARATORS.has(source.tokens[start - 1]?.text ?? '')) {
+    if (CALL_SEPARATORS.has(textAt(source.tokens, start - 1))) {
       pending.push(start - 2);
     }
   }
@@ -53,13 +56,13 @@ function receiverStart(source: BareSource, dot: number): number {
 }
 
 export function methodCalls(source: BareSource): TokenCall[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const calls: TokenCall[] = [];
   for (const [index, { text, kind, line }] of tokens.entries()) {
     const open = index + 1;
-    const close = partner[open] ?? -1;
-    const member = CALL_SEPARATORS.has(tokens[index - 1]?.text ?? '');
-    if (kind !== IDENTIFIER || tokens[open]?.text !== '(' || close < 0) {
+    const close = partnerAt(source, open);
+    const member = CALL_SEPARATORS.has(textAt(tokens, index - 1));
+    if (kind !== IDENTIFIER || textAt(tokens, open) !== '(' || close < 0) {
       continue;
     }
     const dot = index - 1;
@@ -94,18 +97,18 @@ export function stringValue(source: BareSource, range: Span | undefined): string
 }
 
 export function lastName(source: BareSource, { from, to }: Span): string | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const pending = [to - 1];
   for (const index of pending) {
     if (index < from) {
       break;
     }
-    const { kind, text } = tokens[index] ?? { kind: '', text: '' };
-    if (kind === IDENTIFIER) {
+    const text = textAt(tokens, index);
+    if (tokens[index]?.kind === IDENTIFIER) {
       return text;
     }
     if (text === ')') {
-      pending.push((partner[index] ?? -1) - 1);
+      pending.push(partnerAt(source, index) - 1);
     } else if (text === '(') {
       pending.push(index - 1);
     } else {
@@ -123,7 +126,7 @@ export function stringNames(source: BareSource): Set<string> {
       continue;
     }
     const next = tokens[index + 1];
-    const label = tokens[index - 1]?.text === ':' ? tokens[index - 2] : undefined;
+    const label = textAt(tokens, index - 1) === ':' ? tokens[index - 2] : undefined;
     if (next?.kind === IDENTIFIER) {
       names.add(next.text);
     } else if (label?.kind === IDENTIFIER) {
@@ -135,7 +138,7 @@ export function stringNames(source: BareSource): Set<string> {
 
 export function startOfStatement(source: BareSource, from: number): number {
   const { tokens, opener } = source;
-  const level = opener[from] ?? -1;
+  const level = openerAt(source, from);
   const lower = level + 1;
   const stop = tokens
     .slice(lower, from)
@@ -148,7 +151,7 @@ export function startOfStatement(source: BareSource, from: number): number {
 
 export function endOfCondition(source: BareSource, from: number): number {
   const { tokens, opener, partner } = source;
-  const level = opener[from] ?? -1;
+  const level = openerAt(source, from);
   const found = tokens
     .slice(from)
     .findIndex(

@@ -13,7 +13,13 @@ import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/re
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
 import { pitRunTargets } from '../module/pit-scope.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, numberOr, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  messageOf,
+  numberOr,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
 
 type PitOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
@@ -120,11 +126,11 @@ function failureOutput(error: unknown): string {
   if (output !== undefined) {
     return textOf(output);
   }
-  return error instanceof Error ? error.message : String(error);
+  return messageOf(error);
 }
 
 function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): boolean {
-  const started = Date.now();
+  const started = performance.now();
   try {
     pitAttempt(options, { pitDir, limit, targets });
     return true;
@@ -138,7 +144,7 @@ function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): bool
       writePitFailure(pitDir, BASE_RETRY_STOPPED);
       return false;
     }
-    const left = Math.min(timeLeftMs(options), limit - (Date.now() - started));
+    const left = Math.min(timeLeftMs(options), limit - Math.floor(performance.now() - started));
     return retriedWithoutFailingTests(options, { pitDir, targets, limit: left }, { error, output });
   }
 }
@@ -152,13 +158,13 @@ function retriedWithoutFailingTests(
     writePitFailure(run.pitDir, first.error);
     return false;
   }
-  const started = Date.now();
+  const started = performance.now();
   try {
     pitAttempt(options, { ...run, extra: ['--skipFailingTests'] });
     writeSkippedTests(run.pitDir);
     return true;
   } catch (retryError) {
-    if (Date.now() - started >= run.limit) {
+    if (performance.now() - started >= run.limit) {
       writeRetryStopped(run.pitDir, first.output);
     }
     writePitFailure(run.pitDir, retryError);

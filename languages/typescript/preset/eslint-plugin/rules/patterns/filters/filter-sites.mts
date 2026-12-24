@@ -59,11 +59,15 @@ function prismaCallAbove(node: Node): boolean {
     }
     whereSeen = whereSeen || keyOf(holder) === 'where';
     if (holder.type === AST_NODE_TYPES.CallExpression) {
-      return whereSeen && PRISMA_METHODS.has(calleeNameOf(holder.callee) ?? '');
+      return whereSeen && isPrismaMethod(holder);
     }
     chain.push(holder);
   }
   return false;
+}
+
+function isPrismaMethod({ callee }: TSESTree.CallExpression): boolean {
+  return PRISMA_METHODS.has(String(calleeNameOf(callee)));
 }
 
 function isInsensitive(object: TSESTree.ObjectExpression): boolean {
@@ -75,19 +79,27 @@ function isInsensitive(object: TSESTree.ObjectExpression): boolean {
   );
 }
 
+function isPrismaFilter(key: string, owner: TSESTree.ObjectExpression): boolean {
+  const matches = PRISMA_OPERATORS.has(key) || (EXACT_OPERATORS.has(key) && isInsensitive(owner));
+  return matches && prismaCallAbove(owner);
+}
+
+function isLikeKey(key: string): boolean {
+  return (
+    LIKE_KEYS.has(key) ||
+    (key.startsWith('Op.') && SEQUELIZE_OPERATORS.has(key.slice('Op.'.length)))
+  );
+}
+
 function propertySite(property: TSESTree.Property): Site | undefined {
   const key = keyOf(property);
   const owner = property.parent;
   if (key === undefined || owner.type !== AST_NODE_TYPES.ObjectExpression) {
     return undefined;
   }
-  const prisma =
-    (PRISMA_OPERATORS.has(key) || (EXACT_OPERATORS.has(key) && isInsensitive(owner))) &&
-    prismaCallAbove(owner);
-  const named =
-    LIKE_KEYS.has(key) ||
-    (key.startsWith('Op.') && SEQUELIZE_OPERATORS.has(key.slice('Op.'.length)));
-  return prisma || named ? { value: property.value, operator: key } : undefined;
+  return isPrismaFilter(key, owner) || isLikeKey(key)
+    ? { value: property.value, operator: key }
+    : undefined;
 }
 
 function templateSites(node: TSESTree.TaggedTemplateExpression): Site[] {
@@ -101,25 +113,36 @@ function templateSites(node: TSESTree.TaggedTemplateExpression): Site[] {
   });
 }
 
-function callSites(node: TSESTree.CallExpression): Site[] {
-  const name = calleeNameOf(node.callee) ?? '';
-  const [first, second, third] = node.arguments;
-  const member = node.callee.type === AST_NODE_TYPES.MemberExpression;
-  if (member && WHERE_LIKE_METHODS.has(name) && second !== undefined) {
+type Arguments = TSESTree.CallExpression['arguments'];
+
+function memberSites(name: string, [, second, third]: Arguments): Site[] {
+  if (WHERE_LIKE_METHODS.has(name) && second !== undefined) {
     return [{ value: second, operator: name }];
   }
-  if (member && WHERE_METHODS.has(name) && third !== undefined) {
-    const comparator = stringValue(second)?.toLowerCase();
-    return comparator !== undefined && LIKE_COMPARATORS.has(comparator)
-      ? [{ value: third, operator: comparator.toUpperCase() }]
-      : [];
+  if (!WHERE_METHODS.has(name) || third === undefined) {
+    return [];
   }
-  if (!member && LIKE_FUNCTIONS.has(name) && node.arguments.length === 2 && second !== undefined) {
+  const comparator = stringValue(second)?.toLowerCase();
+  return comparator !== undefined && LIKE_COMPARATORS.has(comparator)
+    ? [{ value: third, operator: comparator.toUpperCase() }]
+    : [];
+}
+
+function functionSites(name: string, args: Arguments): Site[] {
+  const [first, second] = args;
+  if (LIKE_FUNCTIONS.has(name) && args.length === 2 && second !== undefined) {
     return [{ value: second, operator: name }];
   }
-  return !member && LIKE_WRAPPERS.has(name) && node.arguments.length === 1 && first !== undefined
+  return LIKE_WRAPPERS.has(name) && args.length === 1 && first !== undefined
     ? [{ value: first, operator: name }]
     : [];
+}
+
+function callSites(node: TSESTree.CallExpression): Site[] {
+  const name = calleeNameOf(node.callee) ?? '';
+  const sitesOf =
+    node.callee.type === AST_NODE_TYPES.MemberExpression ? memberSites : functionSites;
+  return sitesOf(name, node.arguments);
 }
 
 export const filterSites = { callSites, propertySite, templateSites };

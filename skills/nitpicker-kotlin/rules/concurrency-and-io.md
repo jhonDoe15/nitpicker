@@ -74,6 +74,8 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
   function or the controller (`effects/HandlerWithoutAuth`).
 - An `override` that hands the work to another object keeps the base class's state right: it also calls `super`, or
   overrides the functions that read that state (`effects/OverrideDropsBaseState`).
+- Inject what does I/O into a component through its constructor, rather than reaching it through a top-level function,
+  a `getInstance()` singleton or an `object` (`effects/StaticIoAccess`).
 - Build shareable objects once: an `ObjectMapper`, `jacksonObjectMapper()`, `Json { }`, `Gson`, a
   `Regex("...")` or `DateTimeFormatter.ofPattern("...")` goes in a property, a companion or `by lazy`, not inside
   a function that runs per call (`pmd/ReusableObjectPerCall`).

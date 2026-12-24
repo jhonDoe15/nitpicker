@@ -6,12 +6,12 @@ import {
   isCheckedFile,
   isDeclared,
   isGeneratedModule,
-} from './import-names.mts';
+  topPackage,
+} from '../../libraries/import-names.mts';
 import { createModuleFiles } from './module-files.mts';
 import type {
   ImportsByFile,
   ImportStatement,
-  JsonNull,
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
@@ -40,7 +40,7 @@ export function probedTops(imports: { readonly imports?: ImportsByFile }): strin
   const tops = Object.values(imports.imports ?? {}).flatMap((statements) =>
     statements
       .filter((statement) => isChecked(statement) && statement.level === 0)
-      .flatMap((statement) => dottedNames(statement).map((name) => name.split('.')[0] ?? '')),
+      .flatMap((statement) => dottedNames(statement).map(topPackage)),
   );
   return [...new Set(tops)].sort();
 }
@@ -82,7 +82,7 @@ function packageDirectories(
     }
   }
   for (const entry of imports.modules) {
-    add(entry.module.split('.')[0] ?? '', topDirectory(entry));
+    add(topPackage(entry.module), topDirectory(entry));
   }
   for (const { file, module } of imports.others ?? []) {
     if (file === `${module}/__init__.py` && !directories.has(module)) {
@@ -96,7 +96,7 @@ function rewiredPackages(imports: UnresolvedRequest['imports'], files: ModuleFil
   return new Set(
     imports.modules
       .filter(({ file }) => files.rewires(file))
-      .map(({ module }) => module.split('.')[0] ?? ''),
+      .map(({ module }) => topPackage(module)),
   );
 }
 
@@ -127,7 +127,7 @@ function existsInProject(
   parts: readonly string[],
 ): boolean {
   const missing = project.files.missingPart(relative, parts);
-  if (missing === -1 || isGeneratedModule(parts[missing] ?? '')) {
+  if (missing === -1 || parts.slice(missing, missing + 1).some(isGeneratedModule)) {
     return true;
   }
   return missing === parts.length - 1 && project.buildsExtensions;
@@ -143,14 +143,22 @@ type ResolverState = {
   readonly project: Parameters<typeof existsInProject>[0];
 };
 
-function resolverState({ projectRoot, imports, scan, declared }: UnresolvedRequest): ResolverState {
+type ProbedRequest = UnresolvedRequest & { readonly importable: readonly string[] };
+
+function resolverState({
+  projectRoot,
+  imports,
+  scan,
+  declared,
+  importable,
+}: ProbedRequest): ResolverState {
   const files = createModuleFiles(projectRoot);
   return {
     known: new Set([
       ...(scan.stdlib ?? []),
       ...ALWAYS_PRESENT,
       ...Object.keys(scan.modules ?? {}),
-      ...(scan.importable ?? []),
+      ...importable,
       ...projectNames(imports),
     ]),
     environmentInstalled: Object.keys(scan.modules ?? {}).length > 0,
@@ -188,19 +196,19 @@ function absoluteExists(state: ResolverState, file: string, name: string): boole
 function relativeExists(
   state: ResolverState,
   file: string,
-  { level, module }: { readonly level: number; readonly module: string | JsonNull },
+  { level, name }: { readonly level: number; readonly name: string },
 ): boolean {
   const start = relativeStart(file, level);
-  return start === undefined || existsInProject(state.project, start, (module ?? '').split('.'));
+  return start === undefined || existsInProject(state.project, start, name.split('.'));
 }
 
 function resolverOf(
-  request: UnresolvedRequest,
+  request: ProbedRequest,
 ): (file: string, statement: ImportStatement, name: string) => boolean {
   const state = resolverState(request);
   const answers = new Map<string, boolean>();
   return (file, statement, name) => {
-    const key = `${String(statement.level)}|${path.posix.dirname(file)}|${name}`;
+    const key = JSON.stringify([statement.level, path.posix.dirname(file), name]);
     const known = answers.get(key);
     if (known !== undefined) {
       return known;
@@ -208,7 +216,7 @@ function resolverOf(
     const answer =
       statement.level === 0
         ? absoluteExists(state, file, name)
-        : relativeExists(state, file, statement);
+        : relativeExists(state, file, { level: statement.level, name });
     answers.set(key, answer);
     return answer;
   };
@@ -244,10 +252,11 @@ export function unresolvedImportFindings({
   scan,
   declared,
 }: UnresolvedRequest): IngestedFinding[] {
-  if (!Array.isArray(scan.importable)) {
+  const { importable } = scan;
+  if (importable === undefined) {
     return [];
   }
-  const resolves = resolverOf({ projectRoot, imports, scan, declared });
+  const resolves = resolverOf({ projectRoot, imports, scan, declared, importable });
   return checkedFiles(imports).flatMap(({ file, kind }) => {
     const seen = new Set<string>();
     function checked(statement: ImportStatement): boolean {

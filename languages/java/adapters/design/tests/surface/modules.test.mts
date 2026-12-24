@@ -47,6 +47,7 @@ describe('design facts: sources spread over several modules', () => {
       root: CORE,
       owner: 'Ledger',
       member: 'entries',
+      generics: 'List<String>',
       line: 9,
       kind: 'accessor',
       returns: 'List',

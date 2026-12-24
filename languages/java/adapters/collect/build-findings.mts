@@ -8,16 +8,13 @@ import { readNotAffected } from '../gradle-reports/report-modules.mts';
 import { runMavenPreset } from '../../maven/maven-build.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
-import { detectJavaBuild, INIT_SCRIPT } from '../../catalog/java-build.mts';
+import { detectJavaBuild } from '../../catalog/java-build.mts';
 import { mergedRoots, readModuleReport } from '../../builds/java-modules.mts';
 import { resolveKotlinRun } from '../kotlin/kotlin-run.mts';
-import { runGradleStage } from '../red-base/gradle-stage.mts';
-import { failingTestsUnlessStopped, withRootSourceRoots } from '../red-base/tests-failed.mts';
-import { gradleBudget } from '../gradle-wrapper/gradle-budget.mts';
-import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
+import { type failingTestsUnlessStopped, withRootSourceRoots } from '../red-base/tests-failed.mts';
 import { gradleDesignFindings, mavenDesignFindings } from '../design/design-modules.mts';
 import { callUntyped, findingsOf } from '../typed/java-values.mts';
-import { type JavaReport, type JavaRunOptions, budgetOf } from '../typed/java-run-options.mts';
+import type { JavaReport, JavaRunOptions } from '../typed/java-run-options.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { stopReuseAhead } from '../../builds/reuse-ahead/reuse-ahead.mts';
 import {
@@ -27,97 +24,17 @@ import {
   startMavenReview,
 } from '../../builds/reuse-ahead/reuse-start.mts';
 import {
-  type FailedToolRecord,
   type FailedToolTasks,
   failedToolRecord,
   keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
-import {
-  commonArguments,
-  withGradleHosts,
-  withKotlinArguments,
-} from './gradle-run/gradle-arguments.mts';
-
-type PresetRun = JavaRunOptions & {
-  readonly reportBase: string;
-  readonly kotlinRun?: unknown;
-  readonly testsFailedModules?: readonly string[];
-  readonly testsSkipped: boolean;
-  readonly failedTools?: FailedToolRecord;
-  readonly reviewPlan?: string | undefined;
-};
-
-const CLOCK_SLACK_MS = 2000;
-
-function runJavaPreset(
-  projectRoot: string,
-  {
-    gradle,
-    spawn,
-    initScript = INIT_SCRIPT,
-    policy = {},
-    reportBase,
-    kotlinRun,
-    budget = budgetOf(gradleBudget()),
-    testsFailedModules = [],
-    testsSkipped,
-    environment,
-    failedTools,
-    reviewPlan,
-    warn = { write: () => undefined },
-  }: PresetRun,
-): void {
-  const since = Date.now() - CLOCK_SLACK_MS;
-  withKotlinArguments(kotlinRun, (kotlinArguments) => {
-    withGradleHosts({ timeoutMs: budget.commandTimeoutMs ?? 0, warn }, (hostArguments) => {
-      const common = commonArguments(projectRoot, { environment, reportBase, policy, reviewPlan }, [
-        hostArguments,
-        kotlinArguments,
-      ]);
-      const stages = gradleStages(common, {
-        projectRoot,
-        initScript,
-        policy,
-        directory: path.join(reportBase, 'tool-config'),
-        testsFailedModules,
-        testsSkipped,
-        budget,
-      });
-      const checkTests = testsFailedModules.length === 0 && !testsSkipped;
-      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
-      for (const stage of stages) {
-        runGradleStage({ args: stage(), checkTests, projectRoot, since, ...run });
-      }
-    });
-  });
-}
-
-function testsFailuresOrStopped(
-  projectRoot: string,
-  options: Omit<PresetRun, 'testsFailedModules' | 'testsSkipped'> & {
-    readonly failedTools: FailedToolRecord;
-  },
-): ReturnType<typeof failingTestsUnlessStopped> {
-  try {
-    return failingTestsUnlessStopped({
-      run: runJavaPreset,
-      projectRoot,
-      options,
-      stopped: (error) => options.failedTools.noteStopped(error),
-    });
-  } catch (error) {
-    if (!options.failedTools.noteStopped(error)) {
-      throw error;
-    }
-    return [];
-  }
-}
+import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
 
 function runDuplicates(
   projectRoot: string,
@@ -166,6 +83,7 @@ function reportsAfterGradleExited(
       reportBase,
       report,
       completeBuild: isWholeBuild(report, failedTools, projectRoot),
+      unseenModules: missesModules(report, failedTools, projectRoot),
       awaitEffects,
     });
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
@@ -264,6 +182,7 @@ function reportsAfterMavenExited(
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,
+    unseenModules: run.unseenModules,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   const reported = moduleDirs.map((moduleDir) => ({

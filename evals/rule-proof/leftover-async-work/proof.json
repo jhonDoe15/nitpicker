@@ -2,58 +2,38 @@
   "issue": 4967,
   "language": "java",
   "runner": "effects",
-  "engineArgs": [
-    "--debug",
-    "effects-starts"
-  ],
-  "rules": [
-    "_LeftoverWork"
-  ],
+  "fact": true,
+  "engineArgs": ["--debug", "effects-starts"],
+  "rules": ["_LeftoverWork"],
   "expect": "Reports each call that leaves work running when it returns: @Async calls, async event listeners and tasks handed to another thread, also through project calls. Nothing where the caller waits. No wrong rows. Known miss: the supplyAsync inside an @Async method (email-service, EmailService line 30).",
   "cases": [
     {
       "name": "event-publishing",
+      "processors": true,
       "kind": "sample",
       "repo": "https://github.com/ghusta/spring-boot-demo-event-publishing",
       "commit": "4f5516e868e3ee643d01747721e89d0a34beaf7c",
-      "files": [
-        "src/main/java"
-      ],
+      "files": ["src/main/java"],
       "at": [
         {
           "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
-          "lines": [
-            25,
-            25
-          ]
+          "lines": [25, 25]
         },
         {
           "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
-          "lines": [
-            31,
-            31
-          ]
+          "lines": [31, 31]
         },
         {
           "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
-          "lines": [
-            37,
-            37
-          ]
+          "lines": [37, 37]
         },
         {
           "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
-          "lines": [
-            44,
-            44
-          ]
+          "lines": [44, 44]
         },
         {
           "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
-          "lines": [
-            35,
-            37
-          ]
+          "lines": [35, 37]
         }
       ],
       "classpath": [
@@ -97,6 +77,7 @@
     },
     {
       "name": "email-service",
+      "processors": true,
       "kind": "sample",
       "repo": "https://github.com/mtumilowicz/spring-boot-async",
       "commit": "2d44f7deb1e0fc9337698cc8ba36394b82424b41",
@@ -110,10 +91,7 @@
       "at": [
         {
           "file": "email-service/src/main/java/com/example/emailservice/domain/email/service/EmailService.java",
-          "lines": [
-            30,
-            30
-          ]
+          "lines": [30, 30]
         }
       ],
       "classpath": [
@@ -168,9 +146,7 @@
       "kind": "sample",
       "repo": "https://github.com/spring-guides/gs-async-method",
       "commit": "2efb52bc693ecc443a9048438e4c52089d9a3c41",
-      "files": [
-        "complete/src/main/java/com/example/asyncmethod"
-      ],
+      "files": ["complete/src/main/java/com/example/asyncmethod"],
       "classpath": [
         {
           "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.1/spring-context-6.1.1.jar",

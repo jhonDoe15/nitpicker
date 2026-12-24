@@ -57,7 +57,8 @@ function checked(node: RawNode | undefined): CheckedNode {
 
 function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
   const arity = ARITY[node.kind];
-  if (arity !== undefined && children.length !== arity) {
+  const valuedBreak = node.kind === 'break' && children.length === 1;
+  if (arity !== undefined && children.length !== arity && !valuedBreak) {
     throw new Error(
       `near-duplicate tree: ${node.kind} needs ${String(arity)} children, got ${String(children.length)}`,
     );

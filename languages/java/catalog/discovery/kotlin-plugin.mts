@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import {
   filesUnder as untypedFilesUnder,
   pathInside as untypedPathInside,
 } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
+import { parseWithModule } from '../../../../shared/values/parse-module.mts';
 
 type Catalog = { readonly name: string; readonly file: string };
 type PluginEntry = {
@@ -71,12 +71,7 @@ function catalogPlugins(projectRoot: string, catalog: Catalog): PluginEntry[] {
     return [];
   }
   try {
-    const toml: unknown = createRequire(import.meta.url)('smol-toml');
-    const parse = fieldOf(toml, 'parse');
-    if (typeof parse !== 'function') {
-      throw new TypeError('smol-toml has no parse');
-    }
-    const parsed: unknown = Reflect.apply(parse, toml, [readFileSync(file, 'utf8')]);
+    const parsed = parseWithModule('smol-toml', readFileSync(file, 'utf8'));
     const plugins = fieldsOf(fieldOf(parsed, 'plugins'));
     return Object.entries(plugins).map(([alias, entry]) => ({
       reference: `${catalog.name}.${accessorOf(alias)}`,
@@ -150,7 +145,7 @@ export function gradleAppliesKotlin(projectRoot: string): boolean {
   );
   return [...scripts, ...conventionSources(projectRoot)].some((file) =>
     readFileSync(file, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .some((line) => appliesOnLine(line, aliases)),
   );
 }

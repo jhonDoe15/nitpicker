@@ -7,6 +7,7 @@ import {
 import type { SourceCode } from '../rules/typed/node-views.mts';
 import { RUNNER_OPTION_SCHEMA, vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { callbackOf, chainHasProperty, isCaseCall } from './test-calls.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
 const MIN_COPIES = 3;
 const LITERAL_TOKENS = new Set<string>([
@@ -50,7 +51,7 @@ function copiesIn(
       continue;
     }
     const key = shapeOf(sourceCode, callback);
-    groups.set(key, [...(groups.get(key) ?? []), statement.expression]);
+    addToGroup(groups, key, statement.expression);
   }
   return [...groups.values()].filter((calls) => calls.length >= MIN_COPIES);
 }

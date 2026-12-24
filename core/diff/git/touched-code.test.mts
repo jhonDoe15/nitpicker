@@ -19,6 +19,7 @@ import {
   parseChangedLines,
   readChangedLines,
 } from './test-support/projects/changed-lines-views.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -226,7 +227,12 @@ describe('changed line ranges', () => {
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
         cwd: root,
         encoding: 'utf8',
-        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+        timeout: 30_000,
+        env: {
+          ...environmentWithoutGit(),
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
       }).trim();
     copyGitTemplate(gitTemplateRoot, root);
     mkdirSync(path.join(root, 'src'));

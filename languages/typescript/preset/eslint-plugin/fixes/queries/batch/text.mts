@@ -3,10 +3,10 @@ import type TypeScript from 'typescript';
 import type { SourceCode } from '../../../rules/typed/node-views.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { freeName } from '../../edits/names.mts';
+import { TYPESCRIPT_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 
 export type Edit = { readonly range: TSESTree.Range; readonly text: string };
 
-const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
 const MAX_TYPE_TEXT = 160;
 
 export const CHUNK = 500;

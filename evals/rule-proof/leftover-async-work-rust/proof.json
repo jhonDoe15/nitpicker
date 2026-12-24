@@ -1,0 +1,25 @@
+{
+  "issue": 4967,
+  "language": "rust",
+  "rules": ["_LeftoverWork"],
+  "fact": true,
+  "runner": "command",
+  "command": ["rust-starts", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports each call that leaves a task or thread running when it returns: a spawn whose handle is dropped or only stored, also through project calls. Nothing where the work is awaited, joined, returned or passed on. No wrong rows.",
+  "cases": [
+    {
+      "name": "mini-redis",
+      "kind": "sample",
+      "repo": "https://github.com/tokio-rs/mini-redis",
+      "commit": "3d93b42bc363220f85af4fc9e1bebd35b588a4a3",
+      "files": ["Cargo.toml", "src", "tests"]
+    },
+    {
+      "name": "realworld-axum-sqlx",
+      "kind": "sample",
+      "repo": "https://github.com/launchbadge/realworld-axum-sqlx",
+      "commit": "f1b25654773228297e35c292f357d33b7121a101",
+      "files": ["Cargo.toml", "src"]
+    }
+  ]
+}

@@ -102,6 +102,15 @@ describe('a project config that extends a shared one', () => {
     expect(() => load(root, 'api')).toThrow('bad.json: "exceptions[0].reason"');
   });
 
+  it('names a shared file whose name reads as a replacement pattern as it is', () => {
+    const root = repository({
+      'base$&.json': '{"colour":"red"}',
+      'web/nitpicker.config.json': '{"extends":"../base$&.json"}',
+    });
+
+    expect(() => load(root)).toThrow('base$&.json: unknown key "colour"');
+  });
+
   it.each([
     ['has an unknown key', '{"colour":"red"}', 'base.json: unknown key "colour"'],
     [

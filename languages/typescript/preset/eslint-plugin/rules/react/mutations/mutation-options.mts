@@ -12,7 +12,7 @@ const NONE: Handlers = { success: false, failure: false };
 const failureHandlers = new Set(['onError', 'onSettled', 'throwOnError', 'meta']);
 
 function keyName(property: TSESTree.Property): string | undefined {
-  return property.computed ? undefined : (nameOf(property.key) ?? undefined);
+  return property.computed ? undefined : nameOf(property.key);
 }
 
 export function readOptions(node: TSESTree.Node | undefined): OptionsReading {
@@ -22,12 +22,13 @@ export function readOptions(node: TSESTree.Node | undefined): OptionsReading {
   if (node.type !== AST_NODE_TYPES.ObjectExpression) {
     return 'unknown';
   }
-  if (node.properties.some((property) => property.type !== AST_NODE_TYPES.Property)) {
+  const properties = node.properties.filter(
+    (property) => property.type === AST_NODE_TYPES.Property,
+  );
+  if (properties.length !== node.properties.length) {
     return 'unknown';
   }
-  const names = node.properties.flatMap((property) =>
-    property.type === AST_NODE_TYPES.Property ? (keyName(property) ?? []) : [],
-  );
+  const names = properties.flatMap((property) => keyName(property) ?? []);
   return {
     success: names.includes('onSuccess'),
     failure: names.some((name) => failureHandlers.has(name)),

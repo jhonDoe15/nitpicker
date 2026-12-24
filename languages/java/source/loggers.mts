@@ -51,9 +51,7 @@ const LOGGER_FACTORIES = [
   'getLogger',
 ];
 
-const FACTORY_CALL = LOGGER_FACTORIES.map((factory) =>
-  factory.replaceAll('.', String.raw`\.`),
-).join('|');
+const FACTORY_CALL = LOGGER_FACTORIES.map((factory) => factory.replaceAll('.', '\\.')).join('|');
 const DECLARATION = new RegExp(
   String.raw`\b(\w+)\s*(?::[^=\n;]+?)?=\s*(?:[\w.]+\.)?(?:${FACTORY_CALL})\b`,
   'g',
@@ -78,9 +76,7 @@ export type LogCall = {
 const CHAIN = /(?:\s*\??\.\s*\w+\s*\((?:[^()]|\([^()]*\))*\))*/y;
 
 export function loggerNames(code: string): Set<string> {
-  return new Set(
-    [...code.matchAll(DECLARATION)].flatMap((match) => (match[1] === undefined ? [] : [match[1]])),
-  );
+  return new Set(Array.from(code.matchAll(DECLARATION), (match) => String(match[1])));
 }
 
 export function isLoggerName(name: string, declared: Set<string> = new Set()): boolean {
@@ -93,7 +89,7 @@ export function topLevelArguments(text: string): string[] {
 
 function chainEnd(code: string, end: number): number {
   CHAIN.lastIndex = end + 1;
-  return end + (CHAIN.exec(code)?.[0].length ?? 0);
+  return end + String(CHAIN.exec(code)?.[0]).length;
 }
 
 function callAt(code: string, match: RegExpExecArray): LogCall | undefined {
@@ -112,8 +108,8 @@ function callAt(code: string, match: RegExpExecArray): LogCall | undefined {
       : undefined;
   return {
     index: match.index,
-    receiver: match[1] ?? '',
-    level: match[2] ?? '',
+    receiver: String(match[1]),
+    level: String(match[2]),
     open,
     close,
     lambda,
@@ -129,7 +125,7 @@ export function isFailureCall({ level, args }: Pick<LogCall, 'level' | 'args'>):
 export function logCalls(code: string): LogCall[] {
   const declared = loggerNames(code);
   return [...code.matchAll(CALL)]
-    .filter((match) => isLoggerName(match[1] ?? '', declared))
+    .filter((match) => isLoggerName(String(match[1]), declared))
     .flatMap((match) => {
       const call = callAt(code, match);
       return call === undefined ? [] : [call];

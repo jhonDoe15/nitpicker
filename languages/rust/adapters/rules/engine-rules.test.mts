@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { RUST_PRESET_RULE_IDS } from '../../reference/rule-entries.mts';
+import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -72,8 +72,9 @@ describe('rustRuleFindings', () => {
       '--files',
       path.join(folder, 'files.txt'),
       '--rules',
-      RUST_PRESET_RULE_IDS.join(','),
+      RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
       '--depth',
+      '--imports',
       '--out',
       path.join(folder, 'findings.json'),
     ]);
@@ -85,6 +86,36 @@ describe('rustRuleFindings', () => {
       'Sliced. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
     );
     expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
+  });
+
+  it('runs the rules on tests on test code that declares a test or uses the temp folder', () => {
+    const calls: string[][] = [];
+    const tests = { ...TESTS, text: 'std::env::temp_dir();\n' };
+    const found = [
+      {
+        file: tests.path,
+        rule: 'no-shared-temp-path-in-tests',
+        line: 1,
+        column: 1,
+        message: 'Shared.',
+      },
+    ];
+    const rows = rustRuleFindings(context(process.execPath), [tests], {
+      run: reporting(found, calls),
+    });
+
+    expect(calls[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
+    expect(rows.map(({ rule, path: file }) => [rule, file])).toEqual([
+      ['no-shared-temp-path-in-tests', tests.path],
+    ]);
+    const declared: string[][] = [];
+    rustRuleFindings(
+      context(process.execPath),
+      [{ ...TESTS, text: '#[tokio::test]\nasync fn t() {}\n' }],
+      { run: reporting([], declared) },
+    );
+
+    expect(declared[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
   });
 
   it('does not run without the engine, and fails the step when the engine fails', () => {
@@ -189,7 +220,8 @@ describe('rustRuleFindings', () => {
 
 describe('the rules the preset runs', () => {
   it('leaves out the query-per-item rule until it has no debatable findings', () => {
-    expect(RUST_PRESET_RULE_IDS).not.toContain('no-io-in-loop');
-    expect(RUST_PRESET_RULE_IDS).toContain('no-regex-compiled-per-call');
+    const rules = ['no-io-in-loop', 'no-regex-compiled-per-call'];
+
+    expect(rules.map((rule) => RUST_PRESET_RULE_IDS.includes(rule))).toEqual([false, true]);
   });
 });

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   REACTOR_BLOCK_WITHOUT_TIMEOUT,
   UNBOUNDED_WAIT,
@@ -6,13 +7,11 @@ import { escapeRegExp } from '../typed/typed-scan.mts';
 import { EVIDENCE_CALLS } from '../../review-rules/blocking/blocking-catalog.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Hit = { rule: string; offset: number };
 
-const REACTOR = EVIDENCE_CALLS.find(({ names }) => names.includes('block')) ?? {
-  names: [],
-  imports: [],
-};
+const REACTOR = present(EVIDENCE_CALLS.find(({ names }) => names.includes('block')));
 const REACTOR_IMPORT = new RegExp(
   String.raw`^[ \t]*import\s+(?:${REACTOR.imports.map((prefix) => prefix.replaceAll('.', String.raw`\.`)).join('|')})`,
   'm',
@@ -79,25 +78,25 @@ function addKind(found: Map<string, KindEntry[]>, name: string, entry: KindEntry
 }
 
 function startOf(match: RegExpExecArray): number {
-  return match.indices?.[1]?.[0] ?? 0;
+  return Number(match.indices?.[1]?.[0]);
 }
 
 function declaredKinds(code: string): Map<string, Kind> {
   const found = new Map<string, KindEntry[]>();
   for (const match of code.matchAll(DECLARED)) {
-    addKind(found, match[1] ?? '', { kind: kindOf(match.slice(2)), at: startOf(match) });
+    addKind(found, textOf(match[1]), { kind: kindOf(match.slice(2)), at: startOf(match) });
   }
   for (const match of code.matchAll(INITIALIZED)) {
-    addKind(found, match[1] ?? '', { kind: kindOf(match.slice(2)), at: startOf(match) });
+    addKind(found, textOf(match[1]), { kind: kindOf(match.slice(2)), at: startOf(match) });
   }
   if (CONCURRENT.test(code)) {
     for (const match of code.matchAll(SUBMITTED)) {
-      addKind(found, match[1] ?? '', { kind: KINDS.future, at: startOf(match) });
+      addKind(found, textOf(match[1]), { kind: KINDS.future, at: startOf(match) });
     }
   }
   const declared = Map.groupBy(
     [...code.matchAll(ANY_DECLARATION)].map((match) => ({
-      name: match[1] ?? '',
+      name: textOf(match[1]),
       at: startOf(match),
     })),
     ({ name }) => name,
@@ -145,7 +144,7 @@ function chainBefore(code: string, offset: number): string {
 
 function isPublisher(code: string, offset: number, publishers: Set<string>): boolean {
   const chain = chainBefore(code, offset);
-  const expression = chain.split(/(?<![=!<>])=(?!=)|\breturn\b/).at(-1) ?? '';
+  const expression = textOf(chain.split(/(?<![=!<>])=(?!=)|\breturn\b/).at(-1));
   const root = /^\s*([A-Za-z_]\w*)/.exec(expression)?.[1];
   return (root !== undefined && publishers.has(root)) || PUBLISHER_CHAIN.test(expression);
 }

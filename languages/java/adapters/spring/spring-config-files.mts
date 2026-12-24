@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isProfileKey, parseProperties, parseYaml } from './spring-config-parser.mts';
@@ -8,8 +9,19 @@ const CONFIG_FILE = /^application(?:-(.+))?\.(properties|ya?ml)$/;
 const MAIN_FILES = ['application.properties', 'application.yml', 'application.yaml'];
 const PROFILE_SEPARATORS = /[,|&!() ]/;
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
-const JPA_RUNTIME_JAR =
-  /(?:^|[\\/])(?:hibernate-core(?:-jakarta)?|hibernate-entitymanager|datanucleus-api-jpa|spring-data-jpa|eclipselink|openjpa(?:-all)?|org\.eclipse\.persistence\.jpa)[-_]\d[^\\/]*\.jar$/u;
+const JPA_ARTIFACTS = [
+  'hibernate-core(?:-jakarta)?',
+  'hibernate-entitymanager',
+  'datanucleus-api-jpa',
+  'spring-data-jpa',
+  'eclipselink',
+  'openjpa(?:-all)?',
+  String.raw`org\.eclipse\.persistence\.jpa`,
+];
+const JPA_RUNTIME_JAR = new RegExp(
+  String.raw`(?:^|[\\/])(?:${JPA_ARTIFACTS.join('|')})[-_]\d[^\\/]*\.jar$`,
+  'u',
+);
 const PERSISTENCE_IMPORT = /^\s*import\s+(?:jakarta|javax)\.persistence\./m;
 
 export function stripBracketsAndQuotes(text: string): string {
@@ -86,7 +98,9 @@ function fileDocuments(
 }
 
 function textDocuments(text: string, relativePath: string, name: string): SpringDocument[] {
-  const [, fileProfile, extension] = CONFIG_FILE.exec(name) ?? [];
+  const match = CONFIG_FILE.exec(name);
+  const fileProfile = match?.[1];
+  const extension = match?.[2];
   const parsed = extension === 'properties' ? parseProperties(text) : parseYaml(text);
   return parsed.map((document) => ({
     path: relativePath,
@@ -133,7 +147,7 @@ export function usesJpa(
   }
   return sourceRoots.some((root) =>
     sourceFiles(path.join(projectRoot, root)).some((file) =>
-      PERSISTENCE_IMPORT.test(readText(file) ?? ''),
+      PERSISTENCE_IMPORT.test(textOf(readText(file))),
     ),
   );
 }

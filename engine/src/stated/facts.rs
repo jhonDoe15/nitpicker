@@ -25,6 +25,35 @@ pub struct Listed {
     pub column: usize,
 }
 
+#[derive(Clone, Debug)]
+pub struct Import {
+    pub module: String,
+    pub line: usize,
+    pub column: usize,
+}
+
+impl Import {
+    pub fn module_root(&self) -> String {
+        self.module.split(':').next().unwrap_or(&self.module).to_string()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Namespace {
+    Property,
+    Environment,
+}
+
+#[derive(Clone, Debug)]
+pub struct Fallback {
+    pub namespace: Namespace,
+    pub key: String,
+    pub value: String,
+    pub conditional: bool,
+    pub line: usize,
+    pub column: usize,
+}
+
 #[derive(Debug)]
 pub struct Stated {
     pub file: String,
@@ -34,6 +63,9 @@ pub struct Stated {
     pub sources: Vec<Listed>,
     pub restatements: Vec<Listed>,
     pub imports: Vec<String>,
+    pub libraries: Vec<Import>,
+    pub shapes: super::shapes::Shapes,
+    pub defaults: Vec<Fallback>,
 }
 
 impl Stated {
@@ -46,6 +78,9 @@ impl Stated {
             sources: Vec::new(),
             restatements: Vec::new(),
             imports: Vec::new(),
+            libraries: Vec::new(),
+            shapes: Default::default(),
+            defaults: Vec::new(),
         }
     }
 }

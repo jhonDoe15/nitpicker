@@ -5,7 +5,7 @@ import {
   troubleshootingLinkOf,
   withoutTroubleshooting,
 } from '../../../../../shared/messages/troubleshooting.mts';
-import { textOf } from '../../../../../shared/values/readers.mts';
+import { messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaPolicy } from '../../typed/java-values.mts';
 
 type GradleLog = { readonly file: string; readonly label: string };
@@ -68,10 +68,7 @@ export function withGradleLog(
       error,
       new AggregateError(
         [error, logError],
-        withLineBeforeLink(
-          error.message,
-          `Could not save the Gradle log: ${logError instanceof Error ? logError.message : String(logError)}`,
-        ),
+        withLineBeforeLink(error.message, `Could not save the Gradle log: ${messageOf(logError)}`),
         { cause: logError },
       ),
     );

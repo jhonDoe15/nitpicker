@@ -3,7 +3,7 @@ export const PROJECT_TOOL_CONFIGS: ReadonlyMap<string, string> = new Map([
   ['checkstyle', 'config/checkstyle/checkstyle.xml'],
 ]);
 
-export const BUILD_DECLARED_TOOLS: readonly string[] = ['spotbugs', 'errorprone', 'pit', 'tests'];
+export const BUILD_DECLARED_TOOLS = ['spotbugs', 'errorprone', 'pit', 'tests'] as const;
 
 const STYLE_TOOLS = new Map([
   ['python', ['ruff', 'black', 'pyright', 'mypy', 'mutmut', 'coverage', 'tests']],

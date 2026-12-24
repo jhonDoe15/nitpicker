@@ -9,7 +9,7 @@ import { openSnapshotEnvironment } from './execution/python-environment.mts';
 import { checkRules } from './analysis/python-ast-rules.mts';
 import { pytestStyle, pytestStyleFlags } from '../rules/libraries/pytest-style.mts';
 import { runImportLinter } from './analysis/python-import-linter.mts';
-import { execute, failure, run } from './execution/python-process.mts';
+import { execute, failure, run } from './execution/processes/python-process.mts';
 import {
   detectFormatter,
   detectSourceRoots,
@@ -21,7 +21,7 @@ import { formatCommand, ruffExclusions } from './formatting/format-command.mts';
 import { ruffLintConfig } from './project-tools/ruff/ruff-lint-config.mts';
 import { lintPreviewRules } from './project-tools/ruff/preview/ruff-preview.mts';
 import { detectTestRunner } from './execution/python-test-runner.mts';
-import { test, TestRunError } from './test-runs/test-step.mts';
+import { test, TestRunError } from './execution/test-step.mts';
 import { retimeSlowTests } from './test-runs/timing/slow-retime.mts';
 
 import { typeCheck } from './python-types.mts';
@@ -39,6 +39,8 @@ import type {
   ProjectSettingsOptions,
   LauncherOptions,
 } from './typed/context/tool-context-types.mts';
+import { writeLines } from '../../../shared/filesystem.mts';
+import { processEnvironment } from './execution/process-environment.config.mts';
 
 export const RUFF_REPORT = 'ruff.sarif';
 export const FORMAT_REPORT = 'format.txt';
@@ -116,7 +118,7 @@ export function createToolContext({
 }: ToolContextOptions): ToolContext {
   const launcher = launcherFor({ projectRoot, liveRoot, settings, spawn });
   const sourceRoots = detectSourceRoots(projectRoot, settings['sourceRoots']);
-  const pythonPath = [...importRoots(projectRoot, sourceRoots), process.env['PYTHONPATH']]
+  const pythonPath = [...importRoots(projectRoot, sourceRoots), processEnvironment()['PYTHONPATH']]
     .filter((entry) => entry !== undefined && entry !== '')
     .join(path.delimiter);
   return {
@@ -252,9 +254,9 @@ export function unformattedPaths(
   { stdout, stderr }: Pick<SpawnResult, 'stdout' | 'stderr'>,
 ): string[] {
   if (formatter === BLACK) {
-    return [...stderr.matchAll(/^would reformat (.+)$/gm)].map((match) => match[1] ?? '');
+    return [...stderr.matchAll(/^would reformat (.+)$/gm)].map((match) => String(match[1]));
   }
-  return [...stdout.matchAll(/^--- (.+)\n\+\+\+ \1$/gm)].map((match) => match[1] ?? '');
+  return [...stdout.matchAll(/^--- (.+)\n\+\+\+ \1$/gm)].map((match) => String(match[1]));
 }
 
 export function onlyUnparsableFiles(
@@ -286,7 +288,7 @@ function format(context: ToolContext): void {
       { rule: 'format-failed' },
     );
   }
-  writeFileSync(path.join(context.reportRoot, FORMAT_REPORT), paths.join('\n'));
+  writeLines(path.join(context.reportRoot, FORMAT_REPORT), paths, (file) => file);
 }
 
 export { mutationVersions, toolVersions } from './versions/tool-versions.mts';

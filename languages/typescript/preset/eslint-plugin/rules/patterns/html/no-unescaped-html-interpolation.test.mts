@@ -14,6 +14,7 @@ function flagged(code: string, ...values: string[]) {
 
 tester.run('no-unescaped-html-interpolation', rule, {
   valid: [
+    `export const a = (names: string) => \`usage: [--preset <\${names}>] [--label <label>]...\`;`,
     `export const a = (p: string) => \`did you mean to visit <a href="\${escapeHtml(p)}">\${escapeHtml(p)}</a>?\`;`,
     `export const a = (t: string) => \`<img alt="\${escapeAttribute(t)}">\`;`,
     `export const a = (t: string) => \`<p>\${_.escape(t)}</p>\`;`,
@@ -53,6 +54,7 @@ tester.run('no-unescaped-html-interpolation', rule, {
     `export const a = (nonce: string) => \`<script nonce="\${nonce}">x</script>\`;`,
   ],
   invalid: [
+    flagged('export const a = (name: string) => `<label>${name}</label>`;', 'name'),
     flagged(
       `export const a = (p: string) => \`did you mean to visit <a href="\${p}">\${p}</a>?\`;`,
       'p',
@@ -100,5 +102,30 @@ typedTester.run('no-unescaped-html-interpolation with types', rule, {
     typed(`export const a = (kind: 'a"b') => \`<td class="\${kind}">x</td>\`;`, [
       { messageId: 'unescapedValue', data: { value: 'kind' } },
     ]),
+  ],
+});
+
+const page = (value: string) => `export const a = (n: string) => \`<p>\${${value}}</p>\`;`;
+
+tester.run('no-unescaped-html-interpolation with other value shapes', rule, {
+  valid: [
+    'export const a = (name: string) => raw`\\u <p>${name}</p>`;',
+    'export const a = async (t: string) => `<p>${(await getEscaper()).run(t)}</p>`;',
+    'export const a = (name: string) => { throw `<p>${name} is missing</p>`; };',
+    'export const a = (colorRows: string[]) => `<ul>${colorRows.join("")}</ul>`;',
+    page('-n'),
+  ],
+  invalid: [
+    ...[
+      'join(n)',
+      'helpers[0](n)',
+      'await load(n)',
+      'data[n]',
+      'globalName',
+      'new Date()',
+      '`hi ${n}`',
+      '"hi " + n',
+    ].map((value) => flagged(page(value), value)),
+    flagged('export const a = (t: string) => build()(`<p>${t}</p>`);', 't'),
   ],
 });

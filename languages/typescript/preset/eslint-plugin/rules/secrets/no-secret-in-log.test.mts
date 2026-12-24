@@ -33,6 +33,11 @@ tester.run('no-secret-in-log', rule, {
     'console.log(await load());',
     'getLogger().info(token);',
     'new Widget(token);',
+    'handlers[index].info(token);',
+    'registry[kind](token);',
+    'logger.info({ [field]: pw });',
+    'logger.info(make()(token));',
+    'logger.info(token === expected);',
   ].map((code) => ({ filename, code })),
   invalid: [
     { code: 'logger.info(csrfToken);', errors: [logged('csrfToken')] },
@@ -53,5 +58,9 @@ tester.run('no-secret-in-log', rule, {
     { code: `throw new Error(\`bad \${password}\`);`, errors: [logged('password')] },
     { code: 'process.stderr.write(token);', errors: [logged('token')] },
     { code: 'req.log.info(sessionToken ?? "none");', errors: [logged('sessionToken')] },
+    { code: 'logger.info({ ["password"]: pw });', errors: [logged('"password"')] },
+    { code: 'logger.info({ "password": pw });', errors: [logged('"password"')] },
+    { code: 'logger.info(ready && token);', errors: [logged('token')] },
+    { code: 'logger.info(ready ? token : "none");', errors: [logged('token')] },
   ].map((test) => ({ filename, ...test })),
 });

@@ -6,6 +6,7 @@ import {
 import { withLiteralIndex } from './literal-index.mts';
 import { valueLiterals } from './secret-values.mts';
 import type { IndexedScan, Literal, Scanned } from '../../typed/scan-shapes.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Secret = { rule: string; offset: number; subject: string };
 
@@ -57,7 +58,7 @@ function bodyStart(scanned: Scanned, match: RegExpExecArray): number | undefined
 
 function namedFindings(scanned: IndexedScan, pattern: RegExp): Secret[] {
   return [...scanned.code.matchAll(pattern)].flatMap((match) => {
-    const name = (match[1] ?? '').split('.').at(-1) ?? '';
+    const name = present(present(match[1]).split('.').at(-1));
     const from = match[2] === undefined ? match.index + match[0].length : bodyStart(scanned, match);
     return from !== undefined && isSecretName(name) ? findings(scanned, from, name) : [];
   });
@@ -110,7 +111,7 @@ function propertyDefaults(scanned: Scanned): Secret[] {
 }
 
 export function hardcodedSecrets(source: Scanned): Secret[] {
-  const scanned = withLiteralIndex(source);
+  const scanned = withLiteralIndex({ ...source, code: source.contextCode });
   const all = [
     ...namedFindings(scanned, ASSIGNED),
     ...namedFindings(scanned, DELEGATED),

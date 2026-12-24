@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { ESCAPING_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { FIXED_SLEEP_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { ClassInfo, Suite, TestNode, TestScanned } from '../typed/discovery-types.mts';
@@ -79,11 +80,7 @@ function testReports(
     suites.map((suite): [ClassInfo, SuiteContext] => [suite.klass, suiteContext(file, suite)]),
   );
   return testBodies(file.scanned, suites).flatMap((unit) => {
-    const suiteContexts = contexts.get(unit.suite.klass);
-    if (suiteContexts === undefined) {
-      return [];
-    }
-    const context = { ...suiteContexts, unit };
+    const context = { ...present(contexts.get(unit.suite.klass)), unit };
     return [
       ...escapingLaunches(context).map((entry) =>
         report(unit, entry, {

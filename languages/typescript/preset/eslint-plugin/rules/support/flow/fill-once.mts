@@ -4,7 +4,7 @@ import { ancestorsOf, contains, nameOf, type SourceCode } from '../../typed/node
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 const SETTERS = new Set(['set', 'add', 'setItem', 'put']);
-const READERS = new Set(['has', 'get', 'getItem']);
+const READERS = new Set<string | undefined>(['has', 'get', 'getItem']);
 const FILLS = new Set(['??=', '||=']);
 
 function nodesIn(root: TSESTree.Node, visitorKeys: SourceCode['visitorKeys']): TSESTree.Node[] {
@@ -15,20 +15,25 @@ function nodesIn(root: TSESTree.Node, visitorKeys: SourceCode['visitorKeys']): T
   return pending;
 }
 
+function isRead(member: TSESTree.MemberExpression): boolean {
+  const { parent } = member;
+  const isCalled = parent.type === AST_NODE_TYPES.CallExpression && parent.callee === member;
+  return isCalled && READERS.has(nameOf(member.property));
+}
+
+function isPropertyName(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return parent?.type === AST_NODE_TYPES.MemberExpression && parent.property === node;
+}
+
 function readKey(node: TSESTree.Node, sourceCode: SourceCode): string | undefined {
   const { parent } = node;
   if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === node) {
-    const method = nameOf(parent.property);
-    const isReader =
-      parent.parent.type === AST_NODE_TYPES.CallExpression && parent.parent.callee === parent;
-    return isReader && method !== undefined && READERS.has(method)
-      ? sourceCode.getText(node)
-      : undefined;
+    return isRead(parent) ? sourceCode.getText(node) : undefined;
   }
   const isChain =
     node.type === AST_NODE_TYPES.MemberExpression || node.type === AST_NODE_TYPES.Identifier;
-  const isProperty = parent?.type === AST_NODE_TYPES.MemberExpression && parent.property === node;
-  return isChain && !isProperty ? sourceCode.getText(node) : undefined;
+  return isChain && !isPropertyName(node) ? sourceCode.getText(node) : undefined;
 }
 
 function readKeys(test: TSESTree.Node, sourceCode: SourceCode): string[] {
@@ -72,13 +77,10 @@ function isEarlyReturn(
 function earlyReturns(call: TSESTree.Node, root: TSESTree.Node): TSESTree.IfStatement[] {
   return ancestorsOf(call)
     .filter(
-      (ancestor) => ancestor.type === AST_NODE_TYPES.BlockStatement && contains(root, ancestor),
+      (ancestor): ancestor is TSESTree.BlockStatement =>
+        ancestor.type === AST_NODE_TYPES.BlockStatement && contains(root, ancestor),
     )
-    .flatMap((block) =>
-      block.type === AST_NODE_TYPES.BlockStatement
-        ? block.body.filter((statement) => isEarlyReturn(statement, call))
-        : [],
-    );
+    .flatMap((block) => block.body.filter((statement) => isEarlyReturn(statement, call)));
 }
 
 function guards(call: TSESTree.Node, root: TSESTree.Node): TSESTree.IfStatement[] {

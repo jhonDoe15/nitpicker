@@ -150,7 +150,7 @@ export const pythonDependenciesRecipe = {
     const handled = new Set<string>();
     const planned = ordered(state.findings)
       .filter(({ rule, identity }) => {
-        const key = `${rule}|${identity}`;
+        const key = JSON.stringify([rule, identity]);
         const fresh = !handled.has(key);
         handled.add(key);
         return fresh;

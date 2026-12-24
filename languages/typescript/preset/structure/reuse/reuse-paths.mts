@@ -16,7 +16,7 @@ export function isNonProductionFolder(file: string): boolean {
 }
 
 export function isReuseProductionPath(file: string): boolean {
-  return !isNonProductionFolder(file) && !STORY_FILES.some((pattern) => pattern.test(file));
+  return !(isNonProductionFolder(file) || STORY_FILES.some((pattern) => pattern.test(file)));
 }
 
 function checkoutRoots(projectRoot: string): string[] {
@@ -30,6 +30,6 @@ export function projectPathOf(projectRoot: string): (absolute: string) => string
   return (absolute) =>
     roots
       .map((root) => path.relative(root, absolute))
-      .filter((relative) => !relative.startsWith('..') && !path.isAbsolute(relative))
+      .filter((relative) => !(relative.startsWith('..') || path.isAbsolute(relative)))
       .map((relative) => relative.split(path.sep).join('/'))[0];
 }

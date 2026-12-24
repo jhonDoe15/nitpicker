@@ -1,12 +1,13 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { mypyExcludeArguments, writeMypyConfig } from './configuration/mypy/mypy-config.mts';
-import { probe, run } from './execution/python-process.mts';
+import { probe, run } from './execution/processes/python-process.mts';
 import { importRoots } from '../catalog/python-project.mts';
-import { mypyLayers } from './project-tools/mypy-layers.mts';
+import { mypyLayers } from './project-tools/layers/mypy-layers.mts';
 import { pyrightConfig } from './project-tools/pyright/pyright-config.mts';
 import type { SpawnResult } from './execution/typed/process-types.mts';
 import type { ToolContext } from './typed/context/tool-context-types.mts';
+import { processEnvironment } from './execution/process-environment.config.mts';
 
 export const TYPES_REPORT = 'type-check.json';
 const TYPES_FAILED_RULE = 'types-failed';
@@ -35,7 +36,10 @@ function environmentPython(context: ToolContext): string {
 }
 
 function mypyPath(context: ToolContext): string {
-  return [...importRoots(context.projectRoot, context.project.sourceRoots), process.env['MYPYPATH']]
+  return [
+    ...importRoots(context.projectRoot, context.project.sourceRoots),
+    processEnvironment()['MYPYPATH'],
+  ]
     .filter((entry) => entry !== undefined && entry !== '')
     .join(path.delimiter);
 }

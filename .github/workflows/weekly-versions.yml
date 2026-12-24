@@ -3,6 +3,7 @@ name: weekly-versions
 # The newest releases and two mixed sets of versions on the sample projects, one change at a time from the set
 # the other workflows use, so a failing line names the release that broke. Not a required check. It runs weekly
 # and by hand (both only once this file is on the default branch), and when a push to integration changes it.
+# Releases the project has to keep working with are also held at one version in the floors job of platforms.yml.
 
 on:
   schedule:
@@ -30,9 +31,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
+      # A range takes the newest release; `latest` can resolve to an alpha, which Stryker refuses.
       - uses: actions/setup-node@v7.1.0
         with:
-          node-version: latest
+          node-version: '>=24'
+          check-latest: true
       - run: echo "NEWEST_NODE=$(command -v node)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7.1.0
         with:
@@ -93,7 +96,7 @@ jobs:
           against newest-vitest current typescript "$(command -v node)" "$current" $newest
           against newest-node current typescript "$NEWEST_NODE" "$current" $runner
           against newest-jest jest-current jest "$(command -v node)" "$current" jest@latest @jest/globals@latest
-          against newest-mocha-11 mocha-current mocha "$(command -v node)" "$current" mocha@11 $dom
+          against newest-mocha mocha-current mocha "$(command -v node)" "$current" mocha@latest $dom
           against oldest-typescript-newest-vitest current typescript "$(command -v node)" typescript@5.7.2 $newest
           against newest-typescript-older-node current typescript "$OLDER_NODE" typescript@latest $runner
           if [ "${#failed[@]}" -gt 0 ]; then echo "::error::Differs: ${failed[*]}"; exit 1; fi

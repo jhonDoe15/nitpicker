@@ -6,6 +6,8 @@ import { escapeRegExp } from '../typed/typed-scan.mts';
 import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import type { Reported, Span } from '../typed/rule-shapes.mts';
+import { derivesStableKey } from './stable/stable-key.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const ALGORITHM_CALL =
   /\b(MessageDigest|Mac|Signature|KeyGenerator)\s*\.\s*getInstance\s*\(|\bDigestUtils\s*\(/g;
@@ -85,7 +87,7 @@ function algorithmOf(scanned: Scanned, part: Span): string | undefined {
   const source = scanned.source.slice(part.start, part.end).trim();
   const constant = ALGORITHM_CONSTANT.exec(source);
   if (constant !== null) {
-    return (constant[1] ?? '').replace('_', '-').replace('HMAC-MD5', 'HmacMD5');
+    return present(constant[1]).replace('_', '-').replace('HMAC-MD5', 'HmacMD5');
   }
   return /^[A-Za-z_]\w*$/.test(source) ? constantValue(scanned, source) : undefined;
 }
@@ -112,12 +114,14 @@ function helperCalls(scanned: Scanned): { offset: number; subject: string; hmac:
 }
 
 export function weakHashes(scanned: Scanned): Reported[] {
-  return [...algorithmCalls(scanned), ...helperCalls(scanned)].map(({ offset, subject, hmac }) => ({
-    rule: WEAK_HASH,
-    offset,
-    subject,
-    ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
-  }));
+  return [...algorithmCalls(scanned), ...helperCalls(scanned)]
+    .filter(({ offset, hmac }) => hmac || !derivesStableKey(scanned, offset))
+    .map(({ offset, subject, hmac }) => ({
+      rule: WEAK_HASH,
+      offset,
+      subject,
+      ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
+    }));
 }
 
 export function disabledTlsVerification(scanned: Scanned): Ruled[] {

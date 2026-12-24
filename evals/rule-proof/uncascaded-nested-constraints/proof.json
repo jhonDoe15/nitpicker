@@ -1,0 +1,92 @@
+{
+  "issue": 5012,
+  "language": "java",
+  "rules": ["NestedConstraintsNotCascaded"],
+  "expect": "Reports a field of a validated request type that holds a class with constraints and lacks @Valid, so those constraints are never checked. Nothing for a cascaded field, an unvalidated type, a reference to a stored object, a type validated on its own or checked by hand. No wrong reports.",
+  "cases": [
+    {
+      "name": "client-address",
+      "kind": "fix",
+      "repo": "https://github.com/Viniciusiges/findserv-api-1.1",
+      "commit": "2fb97851e1e270755680885915f30190c88dd30e",
+      "fixed": "26a4fb4712daabf3b686b55fec5cd4ffe987d0f9",
+      "files": ["findserv/src/main/java/br/com/inteliset/findserv"],
+      "at": [
+        {
+          "file": "findserv/src/main/java/br/com/inteliset/findserv/dto/clientModel/ClientRequest.java",
+          "lines": [26, 26]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.1/spring-core-6.1.1.jar",
+          "sha256": "a2ef6992edc54d3380ba95c56d86d1baf64afb0eda9296518be21a483318d93f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.1/spring-beans-6.1.1.jar",
+          "sha256": "2bca4b8cdeeb81121db76cc423e4d952e251f708e9abc319c8e3f38511c43b86"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.1/spring-context-6.1.1.jar",
+          "sha256": "b46807c32546320560078dddd95f3b2e6a42b7a643830b323f45b0573bdbfaad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.1/spring-web-6.1.1.jar",
+          "sha256": "9aead203936fc3508217ca833b58c2ce65d8b8162133dfea5f3e03cbf8be3d26"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webmvc/6.1.1/spring-webmvc-6.1.1.jar",
+          "sha256": "2474c7b3ee933268afaa06220e07166bac3cc8a9303845df9aec8526a29850c8"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.1/spring-tx-6.1.1.jar",
+          "sha256": "240c59b56dd85a8c658dc27d42ae89b8a6b78450b0bb573c92a6ce62bcd6a6e5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.0/spring-data-commons-3.2.0.jar",
+          "sha256": "53705bfd09657c71c1a56334dfde8aa574166ccbcf429c7e94cd3db06a6bda53"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.2.0/spring-security-core-6.2.0.jar",
+          "sha256": "f4a810cd1f1142379f6236c5be63b1d9c477be91972381aac45c066ffd0795b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-crypto/6.2.0/spring-security-crypto-6.2.0.jar",
+          "sha256": "31d6e76aee55aaddcc677cd7da0fd57a8739ca0018f66158e31caac58b616b7a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-web/6.2.0/spring-security-web-6.2.0.jar",
+          "sha256": "c415ba925250eae5717bc0b74ab7b751497396a9e11f245a9b5aa812db93398a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-config/6.2.0/spring-security-config-6.2.0.jar",
+          "sha256": "93abf9147f78732ee10606d3a8e941004a33e3c112956f2aa00d4c34410fab9c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/javax/validation/validation-api/2.0.1.Final/validation-api-2.0.1.Final.jar",
+          "sha256": "9873b46df1833c9ee8f5bc1ff6853375115dadd8897bcb5a0dffb5848835ee6c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar",
+          "sha256": "50c0a7c760c13ae6c042acf182b28f0047413db95b4636fb8879bcffab5ba875"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/servlet/jakarta.servlet-api/6.0.0/jakarta.servlet-api-6.0.0.jar",
+          "sha256": "c034eb1afb158987dbb53a5fea0cadf611c8dae8daadd59c44d9d5ab70129cef"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar",
+          "sha256": "14151b47582d570b4de16a147ece3bdbd19ace4aee5bde3a5578c87db9ecb998"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.15.3/jackson-annotations-2.15.3.jar",
+          "sha256": "aae865c3d88256d61b11523cb1e88bd48d5b9ad5855fa1fc859504fd2204708a"
+        }
+      ]
+    }
+  ]
+}

@@ -46,7 +46,7 @@ function cpdFailure(reportRoot: string): CpdRead {
   const detail = errors.slice(0, MAX_ERROR_LINES).join('\n') || 'no error output';
   return {
     kind: 'failed',
-    reason: `PMD CPD ${failedRun(status ?? '')} and wrote no report: ${detail}`,
+    reason: `PMD CPD ${failedRun(String(status))} and wrote no report: ${detail}`,
   };
 }
 

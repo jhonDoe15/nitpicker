@@ -69,8 +69,16 @@ tester.run('no-swapped-arguments', ruleModule(rule), {
       'js',
     ),
     source('export function run(a, b) { return JSON.stringify(b, a); }', 'js'),
+    'function inside(root: string, relative: string) { return [root, relative]; }\nexport function run(projectRoot: string, root: string) { return inside(projectRoot, root); }',
+    'function isOlder(version: string, than: string) { return version < than; }\nexport function run(minimum: string, version: string) { return isOlder(minimum, version); }',
+    'function allowed(site: object, options: object, names: Set<string>) { return [site, options, names]; }\nexport function run(site: object, argument: object, OPTIONS: Set<string>) { return allowed(site, argument, OPTIONS); }',
+    'function copy(source: string, Source: string) { return [source, Source]; }\nexport function run(source: string, Source: string) { return copy(Source, source); }',
   ].map((code) => (typeof code === 'string' ? source(code) : code)),
   invalid: [
+    reported(
+      'function copy(this: object, source: string, target: string) { return [this, source, target]; }\nexport function run(host: object, source: string, target: string) { return copy.call(host, source, target) && copy.apply(host, [source, target]); }\nexport const bound = { copy, run(source: string, target: string) { return this.copy(target, source); } };',
+      ['target', 'source', 'source', 'target'],
+    ),
     reported(
       `${PIPE}export function run(docs: string[], pipe: (docs: string[]) => string[]) { return pipe_(pipe, docs, {}); }`,
       ['docs', 'proc', 'pipe', 'docs'],

@@ -45,6 +45,7 @@ const PROJECT = {
   },
 };
 
+const EMPTY_RULES = { forbidden: [], required: [] };
 const MERGED_OPTIONS = new Set(['doNotFollow', 'enhancedResolveOptions']);
 
 afterEach(() => {
@@ -152,5 +153,36 @@ describe('layered dependency-cruiser config', () => {
     ];
     expect(flags.toSorted()).toEqual(['exclude', 'includeOnly', 'outputType']);
     expect(set.filter((option) => !isDependencyCruiserOwnedOption(option))).toEqual([]);
+  });
+});
+
+describe('a layer that adds no options', () => {
+  const LAYER = { precedence: undefined, config: { allowed: [{ from: {}, to: {} }] } };
+
+  it('adds neither followed paths nor resolver options, and no severity of allowed rules', () => {
+    expect(layeredDependencyCruiserConfig({}, LAYER)).toEqual({
+      ...EMPTY_RULES,
+      allowed: [{ from: {}, to: {} }],
+      options: {},
+    });
+  });
+
+  it('keeps the dependency types that are not followed without a path', () => {
+    const policy = { options: { doNotFollow: { dependencyTypes: ['npm'] } } };
+
+    expect(layeredDependencyCruiserConfig(policy, { precedence: undefined, config: {} })).toEqual({
+      ...EMPTY_RULES,
+      options: { doNotFollow: { dependencyTypes: ['npm'] } },
+    });
+  });
+
+  it('keeps the resolver options of the project when the policy names none', () => {
+    const enhancedResolveOptions = { conditionNames: ['import'] };
+    const config = { options: { enhancedResolveOptions } };
+
+    expect(layeredDependencyCruiserConfig({}, { precedence: undefined, config })).toEqual({
+      ...EMPTY_RULES,
+      options: { enhancedResolveOptions },
+    });
   });
 });

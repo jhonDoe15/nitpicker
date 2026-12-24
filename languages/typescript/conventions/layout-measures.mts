@@ -1,14 +1,15 @@
 import { textOf } from '../../../shared/values/readers.mts';
+import { COMMENT_LINE } from '../../../shared/patterns/text-patterns.mts';
 const MODULE_SPECIFIER =
   /^\s*(?:import|export)\b[^'"`]*(['"])|^[^'"`]*\b(?:require|import)\(\s*(['"])/;
 const OPENS_BLOCK = /\{\s*(?:\/\/.*)?$/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 const PARENTHESIZED_PARAMETER = /\(\s*[A-Za-z_$][\w$]*\s*\)\s*=>/g;
 const BARE_PARAMETER =
   /(?:^|[\s,=:([{]|\?\?|&&|\|\|)(?<!\)\s*:\s*|\bis\s+)(?:async\s+)?[A-Za-z_$][\w$]*\s*=>/gm;
 const OPENING_BRACE =
   /^\s*(?:(?:import|export)\s+(?:type\s+)?|(?:const|let|var)\s+)\{(\s?)[^}\s]/gm;
 const MIN_STATEMENT_LINES = 10;
+const MIN_TERMINATED_LINES = 3;
 const MIN_TERMINATED_SHARE = 0.05;
 const QUOTES = ['"', "'", '`'];
 
@@ -23,7 +24,7 @@ export function quoteStyle(text: string): string | undefined {
 export function semicolonStyle(text: string): string | undefined {
   const lines = codeLines(text).map(codeEnding);
   const terminated = lines.filter((line) => line.endsWith(';')).length;
-  if (terminated >= 3 && terminated >= lines.length * MIN_TERMINATED_SHARE) {
+  if (terminated >= MIN_TERMINATED_LINES && terminated >= lines.length * MIN_TERMINATED_SHARE) {
     return 'always';
   }
   return terminated === 0 && lines.length >= MIN_STATEMENT_LINES ? 'never' : undefined;
@@ -111,6 +112,6 @@ export function winner(counts: Readonly<Record<string, number>>): string | undef
   return first[0];
 }
 
-function indentOf(line: string): number {
+export function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }

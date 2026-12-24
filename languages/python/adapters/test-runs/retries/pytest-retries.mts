@@ -3,9 +3,9 @@ import {
   missingProjectConfig as untypedMissing,
   precedenceLayers as untypedLayers,
 } from '../../../../../shared/conventions/tool-precedence.mts';
-import { toolLayers } from '../../project-tools/project-tool-layers.mts';
+import { toolLayers } from '../../project-tools/layers/project-tool-layers.mts';
 import { readPytestOptions, shellWords } from '../pytest-pins.mts';
-import { textOf } from '../../../../../shared/values/readers.mts';
+import { textOf, hasField } from '../../../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../../../shared/values/config-types.mts';
 import type { ToolContext } from '../../project-tools/typed/tool-types.mts';
 
@@ -55,7 +55,8 @@ function fromAddopts(options: Readonly<Record<string, unknown>>): [string, strin
   const raw = options['addopts'] ?? [];
   const words = Array.isArray(raw) ? raw.map(textOf) : shellWords(textOf(raw));
   return words.flatMap((word, index) => {
-    const [name = '', attached] = word.split('=');
+    const [name = '', ...rest] = word.split('=');
+    const attached = rest.length === 0 ? undefined : rest.join('=');
     const key = ADDOPTS_FLAGS.get(name);
     const value = attached ?? words[index + 1];
     return key === undefined || value === undefined ? [] : [[key, value]];
@@ -69,7 +70,7 @@ export function readPytestRetries(projectRoot: string): {
   const { file, options } = readPytestOptions(projectRoot);
   const found: [string, unknown][] = [
     ...[...COUNT_KEYS, ...DELAY_KEYS]
-      .filter((key) => options[key] !== undefined)
+      .filter((key) => hasField(options, key))
       .map((key): [string, unknown] => [key, options[key]]),
     ...fromAddopts(options),
   ];

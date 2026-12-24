@@ -261,3 +261,28 @@ describe('hasUnreadWarnings', () => {
     expect(hasUnreadWarnings(`${lines.join('\n')}\n`)).toBe(expected);
   });
 });
+
+describe('lintedWarnings without enough to judge a Lombok annotation', () => {
+  it('keeps a warning without a caret, and one whose source file is gone', () => {
+    const staged = stagedTree({ 'src/A.java': 'import lombok.Builder;\n' });
+    const noCaret = `${path.join(staged, 'src/A.java')}:3: warning: [rawtypes] text\n`;
+    const gone = [
+      `${path.join(staged, 'src/Gone.java')}:4: warning: [unchecked] text`,
+      '@Builder class Gone {',
+      '^',
+      '',
+    ].join('\n');
+
+    expect(lintedWarnings(`${noCaret}${gone}`, { staged, from: '', to: '' })).toBe(
+      'src/A.java:3: warning: [rawtypes] text\nsrc/Gone.java:4: warning: [unchecked] text\n@Builder class Gone {\n^\n',
+    );
+  });
+
+  it('leaves a path outside the staged folder as javac wrote it', () => {
+    const staged = path.join(tmpdir(), 'staged');
+
+    expect(relocated('/elsewhere/B.java:3: error: boom\n', { staged, from: 'app', to: '' })).toBe(
+      '/elsewhere/B.java:3: error: boom\n',
+    );
+  });
+});

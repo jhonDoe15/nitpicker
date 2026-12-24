@@ -6,6 +6,7 @@ import type { EnvironmentSpec } from './environments/typed/environment-types.mts
 import type { SpawnFunction } from './typed/process-types.mts';
 import { spawnText } from './typed/spawn-text.mts';
 import { ancestorDirectories } from '../../../../shared/filesystem.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { baseEnvironment } from './environments/base/base-environment.mts';
 import { environmentError, OVERRIDE_HINT } from './environments/environment-error.mts';
 import { INSTALL_HINTS, installHint, isMissing } from './environments/install-hints.mts';
@@ -14,6 +15,7 @@ import {
   MANAGED_ENVIRONMENTS,
   openManagedEnvironment,
 } from './environments/managed.mts';
+import { processEnvironment } from './process-environment.config.mts';
 
 const POETRY = 'poetry';
 export { environmentError };
@@ -34,7 +36,9 @@ export function detectEnvironment(projectRoot: string, setting?: string): Enviro
   if (setting !== undefined) {
     return { kind: 'venv', directory: path.resolve(projectRoot, setting) };
   }
-  const locked = LOCKFILE_ENVIRONMENTS.find(([file]) => existsSync(path.join(projectRoot, file)));
+  const locked = LOCKFILE_ENVIRONMENTS.find(([file]) =>
+    existsSync(insideFolder(projectRoot, file, 'lockfile')),
+  );
   if (locked !== undefined) {
     return { kind: locked[1] };
   }
@@ -101,10 +105,8 @@ function fallbackLauncher(environment: EnvironmentSpec, projectRoot: string): La
       `No ${environment.kind} environment found for ${projectRoot}: ${installHint(environment.kind)} or activate the environment, ${OVERRIDE_HINT}`,
     );
   }
-  const unmanaged = unmanagedEnvironment(projectRoot);
-  return unmanaged.kind === 'venv'
-    ? venvLauncher(unmanaged.directory ?? '', 'virtualenv')
-    : pathLauncher();
+  const { directory } = unmanagedEnvironment(projectRoot);
+  return directory === undefined ? pathLauncher() : venvLauncher(directory, 'virtualenv');
 }
 
 function pathLauncher(): Launcher {
@@ -127,12 +129,16 @@ function venvLauncher(directory: string, description: string): Launcher {
   }
   const env = {
     VIRTUAL_ENV: directory,
-    PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
+    PATH: `${bin}${path.delimiter}${processEnvironment()['PATH'] ?? ''}`,
   };
+  const tools = path.resolve(bin);
   return {
     description,
     launch: (tool, args) => {
-      const installed = path.join(bin, tool);
+      const installed = path.resolve(tools, tool);
+      if (!installed.startsWith(tools + path.sep)) {
+        return { command: tool, args, env };
+      }
       return { command: existsSync(installed) ? installed : tool, args, env };
     },
   };
@@ -156,7 +162,7 @@ function uvLauncher(projectRoot: string): Launcher {
 }
 
 function uvEnvironmentDirectory(workspaceRoot: string): string {
-  const configured = process.env['UV_PROJECT_ENVIRONMENT'];
+  const configured = processEnvironment()['UV_PROJECT_ENVIRONMENT'];
   return path.resolve(
     workspaceRoot,
     configured === undefined || configured === '' ? VENV_DIRECTORY : configured,

@@ -915,7 +915,9 @@ no fixture.
   non-constant expression and on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`). Also still reported:
   `new String(bytes)` on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers,
   which are unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047
-  on z/OS, the same literal encodes to other bytes, and the skip hides that difference.
+  on z/OS, the same literal encodes to other bytes, and the skip hides that difference. On the engine,
+  `spotbugs/DM_DEFAULT_ENCODING` leaves out the same calls (#5139), so the finding does not come back under SpotBugs'
+  name; `--spotbugs-exact` keeps SpotBugs' answer.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
@@ -924,8 +926,11 @@ no fixture.
   reads (`whenComplete((value, failure) -> log(failure))`, a client callback whose `failed(Exception)` reads it). A
   stage such as `thenAccept` with the same guarded lambda stays reported: its future also carries the failure of the
   stage before, which the lambda never sees. So do a narrower catch, a rethrow, a catch that does other work, work
-  outside the `try`, a callback that never reads the failure, other future types completed in the catch, and the
-  launch of a framework job whose base class catches and logs, which the call does not show.
+  outside the `try`, a callback that never reads the failure and other future types completed in the catch. Also not
+  reported: `now()` and `in(..)` as Play's `Job` declares them, since `Job.call()` hands every failure to
+  `onException`, which logs it. A launch stays reported when the job's class, or a superclass below Play's, declares
+  its own `call` or `onException`, and so does the launch of another framework's job: the call does not show that its
+  base class catches and logs.
 - `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
   body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
   `Throwable` is not reported where losing the interrupt costs nothing: the catch's first statement after logging

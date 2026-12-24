@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   isEpochName as untypedIsEpochName,
   unitOfCallName as untypedUnitOfCallName,
@@ -45,17 +46,18 @@ export function callValue(name: string): UnitValue {
 
 function unitTypeValue(receiver: UnitValue, name: string, call: boolean): UnitValue | undefined {
   const unit = call ? undefined : unitOfConstant(name);
-  return UNIT_TYPES.has(receiver.name ?? '') && unit !== undefined
-    ? { timeUnit: unit, name: `${receiver.name ?? ''}.${name}` }
+  const type = receiver.name;
+  return type !== undefined && UNIT_TYPES.has(type) && unit !== undefined
+    ? { timeUnit: unit, name: `${type}.${name}` }
     : undefined;
 }
 
 function unitTypeCall(file: UnitBase, { receiver, name, nameIndex, args }: Selector): UnitValue {
-  const [first] = args ?? [];
+  const first = args?.[0];
   if (first !== undefined && first.name === undefined) {
     reportArgument(file, {
       nameIndex,
-      callee: `${receiver.name ?? ''}.${name}`,
+      callee: `${present(receiver.name)}.${name}`,
       unit: receiver.timeUnit,
       value: first.value,
       parameter: 'duration',
@@ -76,32 +78,46 @@ function durationProperty(file: UnitBase, { receiver, name, nameIndex }: Selecto
   return {};
 }
 
-function conversion(
+function durationOf(file: UnitBase, { receiver, nameIndex }: Selector, unit: string): UnitValue {
+  reportArgument(file, {
+    nameIndex,
+    callee: '.toDuration',
+    unit,
+    value: receiver,
+    parameter: 'receiver',
+  });
+  return {};
+}
+
+function narrowed(file: UnitBase, narrowedAt: Parameters<typeof reportNarrowed>[1]): UnitValue {
+  reportNarrowed(file, narrowedAt);
+  return { unit: narrowedAt.value.unit, epoch: true };
+}
+
+function narrowing(
   file: UnitBase,
   { receiver, name, nameIndex, args }: Selector,
 ): UnitValue | undefined {
-  const call = args !== undefined;
-  const first = args?.[0]?.value;
-  if (call && name === 'toDuration' && first?.timeUnit !== undefined) {
-    const unit = first.timeUnit;
-    reportArgument(file, {
-      nameIndex,
-      callee: '.toDuration',
-      unit,
-      value: receiver,
-      parameter: 'receiver',
-    });
-    return {};
+  if (args === undefined) {
+    return undefined;
   }
-  if (call && name === 'toInt' && receiver.epoch === true) {
-    reportNarrowed(file, { index: nameIndex, value: receiver, operator: '.toInt()' });
-    return { unit: receiver.unit, epoch: true };
+  if (name === 'toInt' && receiver.epoch === true) {
+    return narrowed(file, { index: nameIndex, value: receiver, operator: '.toInt()' });
   }
-  if (call && name === 'toIntExact' && first?.epoch === true) {
-    reportNarrowed(file, { index: nameIndex, value: first, operator: 'Math.toIntExact' });
-    return { unit: first.unit, epoch: true };
+  const first = args[0]?.value;
+  return name === 'toIntExact' && first?.epoch === true
+    ? narrowed(file, { index: nameIndex, value: first, operator: 'Math.toIntExact' })
+    : undefined;
+}
+
+function conversion(file: UnitBase, selector: Selector): UnitValue | undefined {
+  const { receiver, name, args } = selector;
+  const unit = args?.[0]?.value.timeUnit;
+  if (name === 'toDuration' && unit !== undefined) {
+    return durationOf(file, selector, unit);
   }
-  return PASSING.has(name) ? { unit: receiver.unit, epoch: receiver.epoch } : undefined;
+  const passed = PASSING.has(name) ? { unit: receiver.unit, epoch: receiver.epoch } : undefined;
+  return narrowing(file, selector) ?? passed;
 }
 
 function plainSelector(file: UnitBase, selector: Selector): UnitValue {

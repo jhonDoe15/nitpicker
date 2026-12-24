@@ -1,0 +1,121 @@
+{
+  "id": "needless-public-type",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "spring-petclinic",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dddsample-core",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "e2bb16449de3",
+          "rule": "needless-public-type",
+          "file": "src/main/java/se/citerus/dddsample/domain/shared/AndSpecification.java",
+          "line": 6,
+          "message": "Public type se.citerus.dddsample.domain.shared.AndSpecification is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b77e591f051",
+          "rule": "needless-public-type",
+          "file": "src/main/java/se/citerus/dddsample/domain/shared/NotSpecification.java",
+          "line": 6,
+          "message": "Public type se.citerus.dddsample.domain.shared.NotSpecification is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        },
+        {
+          "key": "c9f1f58c8d7a",
+          "rule": "needless-public-type",
+          "file": "src/main/java/se/citerus/dddsample/domain/shared/OrSpecification.java",
+          "line": 6,
+          "message": "Public type se.citerus.dddsample.domain.shared.OrSpecification is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        },
+        {
+          "key": "8e14b2f18f06",
+          "rule": "needless-public-type",
+          "file": "src/main/java/se/citerus/dddsample/infrastructure/messaging/jms/JmsApplicationEventsImpl.java",
+          "line": 17,
+          "message": "Public type se.citerus.dddsample.infrastructure.messaging.jms.JmsApplicationEventsImpl is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        },
+        {
+          "key": "c58fcf103e66",
+          "rule": "needless-public-type",
+          "file": "src/main/java/se/citerus/dddsample/interfaces/tracking/ws/CargoTrackingDTOConverter.java",
+          "line": 16,
+          "message": "Public type se.citerus.dddsample.interfaces.tracking.ws.CargoTrackingDTOConverter is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "petclinic-helper",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2a85f75e9945",
+          "rule": "needless-public-type",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/PageSize.java",
+          "line": 3,
+          "message": "Public type org.springframework.samples.petclinic.owner.PageSize is only used in its own package. Declare it package-private. A caller outside this build is not seen.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "8cfcd51ce607",
+          "rule": "PrivateConstructorForUtilityClass",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/PageSize.java",
+          "line": 3,
+          "message": "[PrivateConstructorForUtilityClass] Classes which are not intended to be instantiated should be made non-instantiable with a private constructor. This includes utility classes (classes with only static members), and the main class.\n  Did you mean to remove this line?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5d1660cfbc24",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/PageSize.java",
+          "line": 3,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

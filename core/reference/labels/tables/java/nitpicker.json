@@ -33,6 +33,7 @@
   "effects/JobLoopWithoutItemIsolation": ["reliability"],
   "effects/LazyRelationInLoop": ["performance", "persistence"],
   "effects/OverrideDropsBaseState": ["bug"],
+  "effects/StaticIoAccess": ["maintainability", "spring"],
   "effects/ReactiveLookupPerElement": ["performance", "async"],
   "effects/RemoteCallInTransaction": ["reliability", "persistence"],
   "effects/RemoteCallUnderLock": ["reliability", "async"],

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { jvmOutsideRootsNotices } from './outside-roots-notice.mts';
 
+const TOOL_FILE = 'tools/D.java';
+
 const KOTLIN = { preset: 'kotlin' };
 
 describe('jvmOutsideRootsNotices', () => {
@@ -9,7 +11,7 @@ describe('jvmOutsideRootsNotices', () => {
       'app/src/main/java/A.java',
       'app/src/integrationTest/kotlin/B.kt',
       'libs/extra/C.java',
-      'tools/D.java',
+      TOOL_FILE,
       'scripts/E.kt',
     ];
     const notice = jvmOutsideRootsNotices(files, { ...KOTLIN, declaredRoots: ['libs/extra'] });
@@ -34,7 +36,7 @@ describe('jvmOutsideRootsNotices', () => {
   });
 
   it('follows the preset: the java preset counts Java files only', () => {
-    expect(jvmOutsideRootsNotices(['tools/D.java', 'tools/E.kt'], { preset: 'java' })).toEqual([
+    expect(jvmOutsideRootsNotices([TOOL_FILE, 'tools/E.kt'], { preset: 'java' })).toEqual([
       "1 changed Java file is outside the build's source sets, so the build does not compile or check it: " +
         'tools/D.java. Move it under src/main or src/test of a module, or declare its folder as a source ' +
         'directory in the build file; to leave it unchecked, list it in "exclude" in nitpicker.config.json.',
@@ -52,5 +54,11 @@ describe('jvmOutsideRootsNotices', () => {
     ];
 
     expect(jvmOutsideRootsNotices(files, { ...KOTLIN, exclude: ['vendor/**'] })).toEqual([]);
+  });
+});
+
+describe('jvmOutsideRootsNotices of a preset without JVM sources', () => {
+  it('says nothing', () => {
+    expect(jvmOutsideRootsNotices([TOOL_FILE], { preset: 'typescript' })).toEqual([]);
   });
 });

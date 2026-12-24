@@ -6,6 +6,7 @@ import {
   changedCodeMutants,
   hasWeakeningCandidates,
   mutationTargetsWithTestedModules,
+  stillEscapedOnHead,
   weakenedTestFindings,
 } from './weakened-mutants.mts';
 
@@ -295,5 +296,52 @@ describe('lines of the head mapped to the base', () => {
       12,
     ]);
     expect(baseLineOf([{ baseCount: 2, headStart: 0, headCount: 0 }], 1)).toBe(3);
+  });
+});
+
+describe('reports with parts left out', () => {
+  const scope = { targets: ['src/other.ts'], testedModules: ['src/classify.ts'] };
+
+  it('are read as having no files or mutants', () => {
+    const empty = { files: { 'src/classify.ts': {} } };
+
+    expect([
+      hasWeakeningCandidates({}, scope),
+      hasWeakeningCandidates(empty, scope),
+      changedCodeMutants({}, scope),
+      changedCodeMutants(empty, scope),
+      stillEscapedOnHead(
+        [{ filePath: 'src/classify.ts', mutant: mutant('Survived', 1), key: 'k' }],
+        {},
+      ),
+    ]).toEqual([
+      false,
+      false,
+      { files: {} },
+      { files: { 'src/classify.ts': { mutants: [] } } },
+      [],
+    ]);
+  });
+
+  it('skips a mutant without a location and shortens long code', () => {
+    const bare = { status: 'Survived', mutatorName: 'BlockStatement' };
+    const long = mutant('Survived', 1, {
+      original: 'x'.repeat(81),
+      location: { start: { line: 1 } },
+    });
+    const longer = { ...long, replacement: '', original: 'x'.repeat(81) };
+    const findings = weakenedTestFindings({
+      headReport: { files: { 'src/classify.ts': { mutants: [bare, longer] } } },
+      baseReport: { files: { 'src/classify.ts': { mutants: [{ ...longer, status: 'Killed' }] } } },
+      mutationScope: scope,
+      analyzerName: 'mutation',
+    });
+
+    expect(findings.map(({ location, message }) => [location, message.split(', but')[0]])).toEqual([
+      [
+        { line: 1 },
+        `This change weakened the tests of src/classify.ts: the base tests caught this ConditionalExpression mutant (\`${'x'.repeat(80)}…\` replaced with \`\`)`,
+      ],
+    ]);
   });
 });

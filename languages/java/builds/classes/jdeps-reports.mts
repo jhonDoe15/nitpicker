@@ -19,6 +19,9 @@ import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
+
+const MODULE_INFO = 'module-info.class';
 
 type Classes = { readonly mainClasses: readonly string[]; readonly testClasses: readonly string[] };
 type Edges = { readonly main: string; readonly test: string };
@@ -47,7 +50,7 @@ type JdepsReports = {
 const CHUNK_BYTES = 1024 * 1024;
 const JDEPS_OUTPUT = 'jdeps-output.txt';
 const EDGE = /^\s+(\S+)\s+->\s+\S+/u;
-const SKIPPED_CLASSES = new Set(['module-info.class', 'package-info.class']);
+const SKIPPED_CLASSES = new Set([MODULE_INFO, 'package-info.class']);
 
 export function classNamesIn(directory: unknown): string[] {
   return typeof directory === 'string' && existsSync(directory)
@@ -66,7 +69,7 @@ export function classNamesIn(directory: unknown): string[] {
 }
 
 function sourceOf(line: string): string {
-  return EDGE.exec(line)?.[1] ?? '';
+  return textOf(EDGE.exec(line)?.[1]);
 }
 
 function linesOf(selected: readonly string[]): string {
@@ -104,23 +107,17 @@ function runJdepsCommand({ command, cwd, directories, outputFile, spawn }: Jdeps
 }
 
 function runJdeps(context: JdepsCommand): void {
-  if (
-    !context.directories.some((directory) => existsSync(path.join(directory, 'module-info.class')))
-  ) {
+  if (!context.directories.some((directory) => existsSync(path.join(directory, MODULE_INFO)))) {
     runJdepsCommand(context);
     return;
   }
   const staged = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
   try {
     const directories = context.directories.map((directory, index) => {
-      const base = path.resolve(staged);
-      const target = path.resolve(base, String(index));
-      if (!target.startsWith(base + path.sep)) {
-        throw new Error('Class staging target is outside its directory');
-      }
+      const target = insideFolder(staged, String(index), 'Staged classes');
       cpSync(directory, target, {
         recursive: true,
-        filter: (file) => path.basename(file) !== 'module-info.class',
+        filter: (file) => path.basename(file) !== MODULE_INFO,
       });
       return target;
     });
@@ -150,7 +147,7 @@ function splitFile(file: string, classes: Classes, targets: Targets): void {
       const lines = (
         rest + decoder.write(buffer.subarray(0, readSync(input, buffer, 0, CHUNK_BYTES, position)))
       ).split('\n');
-      rest = lines.pop() ?? '';
+      rest = textOf(lines.pop());
       write(lines.join('\n'));
     }
     write(rest + decoder.end());

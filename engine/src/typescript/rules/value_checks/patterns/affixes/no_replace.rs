@@ -130,7 +130,7 @@ pub fn check(context: &mut Context) {
         let Some(callee) = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { continue };
         let arguments = node.list("arguments");
         let [Some(pattern), Some(replacement)] = arguments.as_slice() else { continue };
-        if name_text(callee).as_deref() != Some("replace") || pattern.is("SpreadElement") || replacement.is("SpreadElement") || is_regular_expression(*pattern) {
+        if name_text(callee).as_deref() != Some("replace") || pattern.is("SpreadElement") || replacement.is("SpreadElement") || is_regular_expression(resolve_constant(scopes, *pattern)) {
             continue;
         }
         let Some(message) = env.message_for(*pattern, *replacement) else { continue };

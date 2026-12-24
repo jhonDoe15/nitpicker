@@ -2,8 +2,13 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import path from 'node:path';
 import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { nearestManifest, packageNameOf, type Manifest } from './package-manifest.mts';
-import { isTestSupportFile } from './test-support.mts';
+import {
+  isUnpublishedScript,
+  nearestManifest,
+  packageNameOf,
+  type Manifest,
+} from './package-manifest.mts';
+import { isTestSupportFile } from './support-files.mts';
 
 type MessageIds = 'devDependency' | 'unreadableManifest';
 type Context = Readonly<TSESLint.RuleContext<MessageIds, []>>;
@@ -88,7 +93,7 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
     if (manifest.kind === 'unreadable') {
       return unreadableManifestVisitor(context, manifest);
     }
-    if (manifest.bundledApp) {
+    if (manifest.bundledApp || isUnpublishedScript(manifest, context.filename)) {
       return {};
     }
     const readable: ReadableManifest = manifest;

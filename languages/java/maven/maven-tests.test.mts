@@ -130,7 +130,7 @@ describe('pitClasspath', () => {
 });
 
 describe('collectTestResults', () => {
-  const since = Date.now() - 1000;
+  const since = new Date(2021, 0, 1).getTime();
 
   it('copies ArchUnit reports and ignores their failures and stale reports', () => {
     const reports = tree({
@@ -294,7 +294,7 @@ describe('freshExecFiles', () => {
     expect(
       freshExecFiles(
         ['unit.exec', 'it.exec', 'unit.exec', 'old.exec', 'missing.exec'].map(file),
-        Date.now() - 1000,
+        new Date(2021, 0, 1).getTime(),
       ),
     ).toEqual([file('unit.exec'), file('it.exec')]);
   });
@@ -406,5 +406,46 @@ describe('runPit', () => {
     expect(tokens[tokens.indexOf('"--historyOutputLocation"') + 1]).toBe(
       `"${path.join(root, 'target', 'nitpicker-pit-history', 'test.history')}"`,
     );
+  });
+});
+
+describe('runPit with test JVM arguments', () => {
+  it.each([
+    ['double quotes', 'plain', '"'],
+    ['single quotes in a folder whose name holds a double quote', 'a"b', "'"],
+  ])('hands them to PIT in an argument file, named between %s', (_name, folder, quote) => {
+    const root = path.join(
+      tree({
+        [`${folder}/classes/demo/A.class`]: '',
+        [`${folder}/test-classes/demo/ATest.class`]: '',
+      }),
+      folder,
+    );
+    const calls: string[][] = [];
+    runPit({
+      module: {
+        basedir: root,
+        outputDirectory: path.join(root, 'classes'),
+        testOutputDirectory: path.join(root, 'test-classes'),
+        sourceRoots: [],
+        testJvmArgs: ['-Xmx1g'],
+      },
+      reportDir: root,
+      tools: { pit: [] },
+      classpaths: { testRuntime: [] },
+      isArchunit: () => false,
+      spawn: (_command: string, [argumentFile]: readonly string[]) => {
+        calls.push(readFileSync(textOf(argumentFile).slice(1), 'utf8').split('\n'));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [tokens = []] = calls;
+    const jvmArguments = path.join(root, 'pit', 'jvm-arguments');
+
+    const argument = tokens[tokens.indexOf('"--argLine"') + 1] ?? '';
+    expect(argument.slice(1, -1).replaceAll('\\', '')).toBe(
+      `${quote}@${jvmArguments}${quote}`.replaceAll('\\', ''),
+    );
+    expect(readFileSync(jvmArguments, 'utf8')).toBe('"-Xmx1g"\n');
   });
 });

@@ -11,6 +11,12 @@ import type {
   Position,
 } from './plan/oxlint-shapes.mts';
 
+const BYTE_ORDER_MARK = Buffer.from('\uFEFF');
+const UNICODE_SEPARATORS = [Buffer.from('\u2028'), Buffer.from('\u2029')];
+const SEPARATOR_LEAD_BYTE = Buffer.from('\u2028')[0];
+const LINE_FEED = '\n'.charCodeAt(0);
+const CARRIAGE_RETURN = '\r'.charCodeAt(0);
+
 type Locate = (offset: number) => Position;
 
 type ReportedPosition = Position & { readonly endLine: number; readonly endColumn: number };
@@ -110,7 +116,9 @@ function distinctDiagnostics(diagnostics: readonly OxlintDiagnostic[]): OxlintDi
       diagnostic.code,
       diagnostic.labels?.[0]?.span.offset,
     ]);
-    if (seen.has(key)) return false;
+    if (seen.has(key)) {
+      return false;
+    }
     seen.add(key);
     return true;
   });
@@ -177,10 +185,12 @@ export function withoutSentinelHint(message: string): string {
 }
 
 export function byteLocator(bytes: Buffer): Locate {
-  const lineStarts = [hasByteOrderMark(bytes) ? 3 : 0];
+  const lineStarts = [hasByteOrderMark(bytes) ? BYTE_ORDER_MARK.length : 0];
   for (const index of bytes.keys()) {
     const breakLength = lineBreakLengthAt(bytes, index);
-    if (breakLength > 0) lineStarts.push(index + breakLength);
+    if (breakLength > 0) {
+      lineStarts.push(index + breakLength);
+    }
   }
   return (offset) => {
     const lineIndex = lastLineStartAtOrBefore(lineStarts, offset);
@@ -190,17 +200,25 @@ export function byteLocator(bytes: Buffer): Locate {
 }
 
 function hasByteOrderMark(bytes: Buffer): boolean {
-  return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  return startsAt(bytes, 0, BYTE_ORDER_MARK);
 }
 
 function lineBreakLengthAt(bytes: Buffer, index: number): number {
-  if (bytes[index] === 0x0a) return 1;
-  if (bytes[index] === 0x0d) return bytes[index + 1] === 0x0a ? 0 : 1;
-  const isSeparator =
-    bytes[index] === 0xe2 &&
-    bytes[index + 1] === 0x80 &&
-    (bytes[index + 2] === 0xa8 || bytes[index + 2] === 0xa9);
-  return isSeparator ? 3 : 0;
+  if (bytes[index] === LINE_FEED) {
+    return 1;
+  }
+  if (bytes[index] === CARRIAGE_RETURN) {
+    return bytes[index + 1] === LINE_FEED ? 0 : 1;
+  }
+  if (bytes[index] !== SEPARATOR_LEAD_BYTE) {
+    return 0;
+  }
+  const separator = UNICODE_SEPARATORS.find((encoded) => startsAt(bytes, index, encoded));
+  return separator === undefined ? 0 : separator.length;
+}
+
+function startsAt(bytes: Buffer, index: number, expected: Buffer): boolean {
+  return bytes.subarray(index, index + expected.length).equals(expected);
 }
 
 function lastLineStartAtOrBefore(lineStarts: readonly number[], offset: number): number {

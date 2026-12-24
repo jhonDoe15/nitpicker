@@ -60,7 +60,7 @@ const TYPEORM = [
   'export declare function OneToMany(type: () => Function, inverse: (value: any) => unknown): PropertyDecorator;',
 ].join('\n');
 
-const MODELS: Record<string, string> = {
+const MODELS = {
   User: '{ id: number; email: string; name: string; teamId: number }',
   Team: '{ id: string; name: string }',
   Doc: '{ id: string; title: string }',

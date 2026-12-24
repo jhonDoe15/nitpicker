@@ -52,7 +52,7 @@ async function weakenedTestsFindings(
   const scope = { ...mutationScope, lineShifts: sourceLineShifts(options) };
   const baseOptions: QualityAreaOptions = {
     ...options,
-    projectRoot: options.baselineRoot ?? options.projectRoot,
+    projectRoot: String(options.baselineRoot),
     snapshot: 'base',
   };
   const base = await mutationReport(baseOptions, baseMutationTargets(headReport, scope));

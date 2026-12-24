@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { importedBindings, type ImportedBinding } from '../security/imported-names.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
@@ -39,12 +40,13 @@ function isPolicyType(context: Context, node: TSESTree.Node): boolean {
   }
   const type = services.getTypeAtLocation(node);
   const symbol = type.aliasSymbol ?? type.getSymbol();
-  const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
+  return symbol !== undefined && isPolicySymbol(symbol);
+}
+
+function isPolicySymbol(symbol: TypeScript.Symbol): boolean {
+  const file = symbol.declarations?.[0]?.getSourceFile().fileName;
   return (
-    file !== undefined &&
-    symbol !== undefined &&
-    packageFromPath(file) === POLICY_MODULE &&
-    POLICY_TYPES.has(symbol.name)
+    file !== undefined && packageFromPath(file) === POLICY_MODULE && POLICY_TYPES.has(symbol.name)
   );
 }
 

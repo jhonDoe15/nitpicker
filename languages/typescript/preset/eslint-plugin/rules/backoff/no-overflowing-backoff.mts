@@ -14,33 +14,43 @@ function isNumber(node: TSESTree.Node, value: number): boolean {
   return node.type === AST_NODE_TYPES.Literal && node.value === value;
 }
 
+function isExponent(node: TSESTree.Node | undefined): node is TSESTree.Expression {
+  return (
+    node !== undefined &&
+    node.type !== AST_NODE_TYPES.Literal &&
+    node.type !== AST_NODE_TYPES.SpreadElement
+  );
+}
+
+function operatorGrowth(value: TSESTree.BinaryExpression): Growth | undefined {
+  if (value.right.type === AST_NODE_TYPES.Literal) {
+    return undefined;
+  }
+  if (value.operator === '**' && isNumber(value.left, 2)) {
+    return { exponent: value.right, shift: false };
+  }
+  return value.operator === '<<' && isNumber(value.left, 1)
+    ? { exponent: value.right, shift: true }
+    : undefined;
+}
+
+function powGrowth(value: TSESTree.CallExpression): Growth | undefined {
+  const [base, exponent] = value.arguments;
+  return mathMethodOf(value) === 'pow' &&
+    value.arguments.length === 2 &&
+    base !== undefined &&
+    isNumber(base, 2) &&
+    isExponent(exponent)
+    ? { exponent, shift: false }
+    : undefined;
+}
+
 function growthOf(node: TSESTree.Node): Growth | undefined {
   const value = unwrap(node);
-  if (
-    value.type === AST_NODE_TYPES.BinaryExpression &&
-    !isNumber(value.right, 0) &&
-    value.right.type !== AST_NODE_TYPES.Literal
-  ) {
-    if (value.operator === '**' && isNumber(value.left, 2)) {
-      return { exponent: value.right, shift: false };
-    }
-    if (value.operator === '<<' && isNumber(value.left, 1)) {
-      return { exponent: value.right, shift: true };
-    }
+  if (value.type === AST_NODE_TYPES.BinaryExpression) {
+    return operatorGrowth(value);
   }
-  if (
-    value.type === AST_NODE_TYPES.CallExpression &&
-    mathMethodOf(value) === 'pow' &&
-    value.arguments.length === 2 &&
-    value.arguments[0] !== undefined &&
-    isNumber(value.arguments[0], 2) &&
-    value.arguments[1] !== undefined &&
-    value.arguments[1].type !== AST_NODE_TYPES.Literal &&
-    value.arguments[1].type !== AST_NODE_TYPES.SpreadElement
-  ) {
-    return { exponent: value.arguments[1], shift: false };
-  }
-  return undefined;
+  return value.type === AST_NODE_TYPES.CallExpression ? powGrowth(value) : undefined;
 }
 
 function offsetBase(value: TSESTree.Node): TSESTree.Node | undefined {
@@ -87,12 +97,8 @@ function isBounded(context: Context, node: TSESTree.Node, exponent: TSESTree.Nod
 }
 
 function isTimerArgument(node: TSESTree.Node): boolean {
-  const chain = [node, ...ancestorsOf(node)];
-  for (const [index, current] of chain.entries()) {
-    const parent = chain[index + 1];
-    if (parent === undefined) {
-      return false;
-    }
+  let current = node;
+  for (const parent of ancestorsOf(node)) {
     if (
       parent.type === AST_NODE_TYPES.CallExpression &&
       parent.arguments.some((argument) => argument === current)
@@ -107,6 +113,7 @@ function isTimerArgument(node: TSESTree.Node): boolean {
     ) {
       return false;
     }
+    current = parent;
   }
   return false;
 }
@@ -133,6 +140,22 @@ function clamped(context: Context, product: TSESTree.Node): boolean {
   return false;
 }
 
+function delaysRetries(context: Context, node: TSESTree.Node, growth: Growth): boolean {
+  const retry = RETRY_NAME.test(nameOf(coreOf(growth.exponent)) ?? '');
+  return (retry || isTimerArgument(node)) && (growth.shift || !clamped(context, node));
+}
+
+function unboundedGrowth(context: Context, node: TSESTree.BinaryExpression): Growth | undefined {
+  if (node.operator !== '*') {
+    return undefined;
+  }
+  const growth = growthOf(node.left) ?? growthOf(node.right);
+  if (growth === undefined || isBounded(context, node, growth.exponent)) {
+    return undefined;
+  }
+  return delaysRetries(context, node, growth) ? growth : undefined;
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -157,15 +180,8 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   create(context) {
     return {
       BinaryExpression(node) {
-        if (node.operator !== '*') {
-          return;
-        }
-        const growth = growthOf(node.left) ?? growthOf(node.right);
-        if (growth === undefined || isBounded(context, node, growth.exponent)) {
-          return;
-        }
-        const retry = RETRY_NAME.test(nameOf(coreOf(growth.exponent)) ?? '');
-        if (!(retry || isTimerArgument(node)) || (!growth.shift && clamped(context, node))) {
+        const growth = unboundedGrowth(context, node);
+        if (growth === undefined) {
           return;
         }
         context.report({

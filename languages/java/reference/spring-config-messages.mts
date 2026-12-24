@@ -5,6 +5,7 @@ import { adviceOf } from './typed/entry-views.mts';
 import { readSpringConfigFindings } from '../adapters/spring/java-spring.mts';
 import { SPRING_CONFIG_RULES } from '../catalog/rules/spring-rule-names.mts';
 import { relaxKey } from '../adapters/spring/spring-config-parser.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 type SpringFinding = { rule: string; identity: string; message: string };
 export type SpringForm = { label: string; message: string };
@@ -80,7 +81,7 @@ const SAMPLE_CONTROLLER = [
 ].join('\n');
 
 const SAMPLE_KEYS = new Map(
-  SAMPLE_PROPERTIES.map((line) => line.split('=')[0] ?? '').map((key): [string, string] => [
+  SAMPLE_PROPERTIES.map((line) => String(line.split('=')[0])).map((key): [string, string] => [
     relaxedKey(key),
     key,
   ]),
@@ -123,18 +124,14 @@ function sampleFindings(): SpringFinding[] {
 }
 
 export function springConfigForms(): Map<string, SpringForm[]> {
-  const findings = sampleFindings();
+  const byRule = Map.groupBy(sampleFindings(), (finding) => finding.rule);
   return new Map(
     springRules.map((rule): [string, SpringForm[]] => {
-      const forms = findings
-        .filter((finding) => finding.rule === rule)
-        .map(({ identity, message }) => ({
-          label: labelOf(identity),
-          message: adviceOf(message),
-        }));
-      if (forms.length === 0) {
-        throw new Error(`The sample Spring project gives no finding of spring/${rule}`);
-      }
+      const found = required(byRule.get(rule), `sample Spring project finding of spring/${rule}`);
+      const forms = found.map(({ identity, message }) => ({
+        label: labelOf(identity),
+        message: adviceOf(message),
+      }));
       return [
         rule,
         forms.filter(

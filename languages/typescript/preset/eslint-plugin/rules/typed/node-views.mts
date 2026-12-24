@@ -253,3 +253,41 @@ export function blockTail(statement: TSESTree.Node): TSESTree.Node | undefined {
 export function isImport(statement: TSESTree.Node): boolean {
   return statement.type === AST_NODE_TYPES.ImportDeclaration;
 }
+
+export function identifierName(node: TSESTree.Node | undefined): string | undefined {
+  return node?.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
+}
+
+export function isUndeclared(sourceCode: SourceCode, node: TSESTree.Identifier): boolean {
+  return (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
+}
+
+export function isWrittenTo(member: TSESTree.Node): boolean {
+  const { parent } = member;
+  return (
+    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member) ||
+    parent?.type === AST_NODE_TYPES.UpdateExpression ||
+    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
+  );
+}
+
+export function isFirstArgumentOfMethod(node: TSESTree.Node, method: string): boolean {
+  const call = node.parent;
+  return (
+    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments[0] === node &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    identifierName(call.callee.property) === method
+  );
+}
+
+export function staticMethod(
+  call: TSESTree.CallExpression,
+): { readonly name: string; readonly receiver: TSESTree.Node } | undefined {
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier
+    ? { name: callee.property.name, receiver: callee.object }
+    : undefined;
+}

@@ -1,0 +1,15 @@
+diff --git a/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java b/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
+index 24d55b70..183d6e28 100644
+--- a/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
++++ b/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
+@@ -51,4 +51,10 @@ class TemperatureConverterTest {
+         assertEquals(212.0, TemperatureConverter.kelvinToFahrenheit(373.15), DELTA);
+         assertEquals(-40.0, TemperatureConverter.kelvinToFahrenheit(233.15), DELTA);
+     }
++
++    @Test
++    void readsNoReadings() {
++        java.util.List<String> readings = Mockito.mock(java.util.List.class);
++        assertEquals(0, readings.size());
++    }
+ }

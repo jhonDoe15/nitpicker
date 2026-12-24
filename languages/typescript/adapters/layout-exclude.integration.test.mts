@@ -19,6 +19,7 @@ import {
   resolveHeadPolicy,
 } from './dependency-graph/typed/head-policy-views.mts';
 import { withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync } from '../preset/head-policy.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type PresetAnalyzer = PackageAnalyzer;
 
@@ -152,9 +153,14 @@ describe('with many exclude globs', () => {
 });
 
 describe('without exclude', () => {
-  it.each(['dependency-architecture', 'typescript-typecheck', 'entry-points', 'prettier-format'])(
+  it.each([
+    ['dependency-architecture', ['lib/legacy/uses-spec.ts']],
+    ['typescript-typecheck', ['lib/legacy/assertion.ts', 'lib/legacy/types.ts']],
+    ['entry-points', ['lib/legacy/bypass.ts']],
+    ['prettier-format', ['lib/legacy/format.ts']],
+  ])(
     'reports the same %s violations from lib/legacy, so the exclusions above are what hides them',
-    async (name) => {
+    async (name, hidden) => {
       const layoutOnly = resolveHeadPolicy({ layout: customConfig.layout });
       const withoutExclude = await analyze(
         [name],
@@ -164,7 +170,7 @@ describe('without exclude', () => {
       );
 
       expect(withoutExclude.toolErrors).toEqual([]);
-      expect(findingPaths(withoutExclude, name).filter(isExcludedPath)).not.toEqual([]);
+      expect(findingPaths(withoutExclude, name).filter(isExcludedPath)).toEqual(hidden);
     },
   );
 });
@@ -474,7 +480,8 @@ function createGitProject(files: Record<string, string>, templateRoot: string): 
   const git = (...arguments_: string[]) =>
     execFileSync('git', arguments_, {
       cwd: projectRoot,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      timeout: 10_000,
+      env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     });
   copyGitTemplate(templateRoot, projectRoot);
   git('config', 'user.name', 'Layout Fixture');

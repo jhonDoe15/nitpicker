@@ -28,6 +28,9 @@ import {
   without,
   type JsonSchema,
 } from './schema-parts.mts';
+
+const PYTHON = 'python';
+const TYPESCRIPT = 'typescript';
 import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
 import { toolKeysByPreset, tools, toolsByPreset } from './tools-schema.mts';
 import { MAX_TIMER_MS, MINUTE_MS } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
@@ -150,10 +153,10 @@ const TOP_LEVEL: SchemaTable = {
 
 function unavailableKeys(preset: string): string[] {
   return [
-    ...(preset === 'typescript'
+    ...(preset === TYPESCRIPT
       ? []
       : SCOPE_KEYS.filter((key) => preset !== 'javascript' || key !== 'react')),
-    ...(preset === 'python' ? [] : ['python']),
+    ...(preset === PYTHON ? [] : [PYTHON]),
     ...(preset === 'kotlin' ? [] : ['kotlin']),
     ...(preset === 'go' ? [] : ['go']),
     ...(GRADLE_PRESETS.includes(preset) ? [] : ['spring', 'java']),
@@ -179,10 +182,10 @@ const RULE_RESTRICTIONS: SchemaTable = {
 };
 
 function exceptionsFor(preset: string): JsonSchema {
-  if (preset === 'python') {
+  if (preset === PYTHON) {
     return { items: { allOf: [pythonTopLevelRestriction, pathProblemRestriction] } };
   }
-  return ['typescript', 'javascript'].includes(preset)
+  return [TYPESCRIPT, 'javascript'].includes(preset)
     ? {
         items: {
           allOf: typescriptRestrictions,
@@ -243,7 +246,7 @@ function presetBlock(preset: string): JsonSchema {
   const layoutRules = coChangeOnlyLayout(preset);
   return {
     if:
-      preset === 'typescript'
+      preset === TYPESCRIPT
         ? { properties: { preset: { const: preset } } }
         : { properties: { preset: { const: preset } }, required: ['preset'] },
     then: {

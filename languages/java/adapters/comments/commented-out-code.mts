@@ -1,3 +1,5 @@
+import { outsideGroups } from '../../../../shared/conventions/lines.mts';
+
 type Comment = {
   readonly kind: 'line' | 'doc' | 'block';
   readonly text: string;
@@ -57,6 +59,10 @@ const CODE_SHAPES = [
   },
 ];
 const COMMENT_DELIMITER_LENGTH = 2;
+const GROUPS = {
+  openers: new Set(['(', '[', '<']),
+  closers: new Set([')', ']', '>']),
+};
 const SENTENCE = /^[A-Z][a-z]+ [a-z]+ [a-z]+/;
 const NOT_CODE = /^(?:@(?![A-Z])|https?:|TODO\b|FIXME\b|[-*>#]|\{@|noinspection\b|language\s*=)/;
 const FENCE = /^(?:```|~~~)/;
@@ -78,24 +84,9 @@ const DIRECTIVE =
   /\bCHECKSTYLE:|\bNOSONAR\b|\bnoinspection\b|@formatter:|\blanguage\s*=|\bNOPMD\b|\bTODO\b|\bFIXME\b/;
 const WORD_RUN = /\b[a-z]{2,}\s+[a-z]{2,}\b/;
 
-function withoutGroups(text: string): string {
-  let depth = 0;
-  let kept = '';
-  for (const char of text) {
-    if (char === '(' || char === '[' || char === '<') {
-      depth += 1;
-    } else if (char === ')' || char === ']' || char === '>') {
-      depth = Math.max(depth - 1, 0);
-    } else if (depth === 0) {
-      kept += char;
-    }
-  }
-  return kept;
-}
-
 function readsAsProse(text: string): boolean {
   const plain = text.replaceAll(STRING_LITERAL, '""').replaceAll(KEYWORDS, '~');
-  return PROSE_VALUE.test(plain) || WORD_RUN.test(withoutGroups(plain));
+  return PROSE_VALUE.test(plain) || WORD_RUN.test(outsideGroups(plain, GROUPS));
 }
 
 function codeShape(text: string): number {

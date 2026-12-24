@@ -1,5 +1,5 @@
 import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../../preset/eslint-plugin/index.mts';
 import type { LintMessage, Project } from '../typed/project-types.mts';
 
@@ -17,7 +17,7 @@ type LintConfig = {
 
 function offsetOf(text: string, line: number, column: number): number {
   const starts = [0, ...Array.from(text.matchAll(/\n/gu), (match) => match.index + 1)];
-  return (starts[line - 1] ?? text.length) + column - 1;
+  return Number(starts[line - 1]) + column - 1;
 }
 
 function configFor(project: Project, { ruleId, options, typed }: LintConfig): Linter.Config[] {
@@ -25,7 +25,7 @@ function configFor(project: Project, { ruleId, options, typed }: LintConfig): Li
     {
       files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
       languageOptions: {
-        parser: tseslint.parser,
+        parser: typescriptParser,
         sourceType: 'module',
         ecmaVersion: 'latest',
         parserOptions: typed ? { programs: [project.program] } : {},

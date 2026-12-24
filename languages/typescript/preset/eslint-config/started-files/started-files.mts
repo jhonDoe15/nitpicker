@@ -7,6 +7,7 @@ import { workflowCommands as untypedWorkflowCommands } from '../../../../../shar
 import { filesStartedByBuildTool } from './build-tool-commands.mts';
 import { filesStartedByCommand } from './command-files.mts';
 import { filesStartedBySource } from './source-starts.mts';
+import { PACKAGE_MANIFEST_PATH } from '../../../../../shared/patterns/file-patterns.mts';
 
 type Found = { entryPoints: string[]; defaultExports: string[] };
 type Command = { readonly command: string; readonly directory: string };
@@ -22,7 +23,6 @@ const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
 const BUILD_FILE = /(?:\.gradle(?:\.kts)?|(?:^|\/)pom\.xml)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
 const MAXIMUM_SOURCE_BYTES = 512 * 1024;
-const MANIFEST_FILE = /(?:^|\/)package\.json$/u;
 
 export function readText(projectRoot: string, file: string): string {
   const base = path.resolve(projectRoot);
@@ -82,7 +82,7 @@ export function startedFiles(projectRoot: string): Found {
   });
   const commands = [
     ...files
-      .filter((file) => MANIFEST_FILE.test(file))
+      .filter((file) => PACKAGE_MANIFEST_PATH.test(file))
       .flatMap((file) => manifestCommands(projectRoot, file)),
     ...files
       .filter((file) => WORKFLOW_FILE.test(file))

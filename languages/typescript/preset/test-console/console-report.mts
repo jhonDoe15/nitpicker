@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, closeSync, openSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { stripAnsi as untypedStripAnsi } from '../../../../shared/rules/console/ansi.mts';
+import { writeJsonList } from '../../../../shared/report-output/json-list.mts';
 import { MAX_CONTENT_LENGTH } from '../../adapters/test-runners/v8-coverage/loaded-sources.cjs';
 
 const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
@@ -66,13 +67,16 @@ function startsBlock(line: string): boolean {
 }
 
 function blocksOf(lines: string[]): string[][] {
-  return lines.reduce<string[][]>(
-    (blocks, line) =>
-      blocks.length === 0 || startsBlock(line)
-        ? [...blocks, [line]]
-        : [...blocks.slice(0, -1), [...(blocks.at(-1) ?? []), line]],
-    [],
-  );
+  const blocks: string[][] = [];
+  for (const line of lines) {
+    const block = blocks.at(-1);
+    if (block === undefined || startsBlock(line)) {
+      blocks.push([line]);
+    } else {
+      block.push(line);
+    }
+  }
+  return blocks;
 }
 
 function isMessageLine(line: string): boolean {
@@ -103,5 +107,12 @@ export function consoleEntry({
 
 export function writeReportFile(reportPath: string, entries: readonly unknown[]): void {
   mkdirSync(path.dirname(reportPath), { recursive: true });
-  writeFileSync(reportPath, `${JSON.stringify({ entries })}\n`);
+  const report = openSync(reportPath, 'w');
+  try {
+    writeSync(report, '{"entries":');
+    writeJsonList(report, entries);
+    writeSync(report, '}\n');
+  } finally {
+    closeSync(report);
+  }
 }

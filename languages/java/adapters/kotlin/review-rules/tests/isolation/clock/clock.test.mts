@@ -30,7 +30,7 @@ describe('Kotlin tests that read the real clock', () => {
         val h = Date()
         val i = kotlinx.datetime.Clock.System.now()
         val j = OffsetTime.now(ZoneOffset.UTC)
-        println("$a $b $c $d $e $f $g $h $i $j")
+        assertEquals(expected, "$a $b $c $d $e $f $g $h $i $j")
     }
 }
 `;
@@ -137,7 +137,7 @@ describe('Kotlin tests that read the real clock', () => {
 }
 `;
 
-    expect(reads(text)).toEqual(['StartTest.used@13', 'StartTest.mixed@21', 'StartTest.unused@27']);
+    expect(reads(text)).toEqual(['StartTest.used@13', 'StartTest.mixed@21']);
   });
 
   it('allows an instant that only marks presence or bases relative values', () => {
@@ -175,14 +175,7 @@ describe('Kotlin tests that read the real clock', () => {
 }
 `;
 
-    expect(reads(text)).toEqual([
-      'BoundaryTest.reaches@13',
-      'BoundaryTest.reaches@16',
-      'BoundaryTest.reaches@17',
-      'BoundaryTest.reaches@18',
-      'BoundaryTest.reaches@19',
-      'BoundaryTest.reaches@20',
-    ]);
+    expect(reads(text)).toEqual(['BoundaryTest.reaches@13', 'BoundaryTest.reaches@16']);
   });
 
   it('skips a file that fakes the time statically', () => {
@@ -192,8 +185,8 @@ class FakedTest {
     @Test
     fun faked() {
         mockkStatic(Instant::class)
-        every { Instant.now() } returns Instant.EPOCH
-        println(LocalDate.now())
+        assertEquals(Instant.EPOCH, Instant.now())
+        assertNotNull(LocalDate.now())
     }
 }
 `;
@@ -206,6 +199,90 @@ class FakedTest {
     ]);
   });
 
+  it.each([
+    [
+      'a plain test body',
+      `    @Test
+    fun fills() {
+        val stamp = Instant.now()
+        val order = Order(
+            createdAt = stamp,
+            updatedAt = Instant.now(),
+        )
+        repository.save(order)
+        users.create("a", LocalDate.now())
+        val seen = System.currentTimeMillis()
+        order.seen = seen
+        assertEquals(seen, repository.find().seen)
+        val due = LocalDate.now()
+        order.setDue(due)
+        assertThat(repository.find().due).isEqualTo(due)
+        assertEquals("open", repository.status())
+    }
+`,
+    ],
+    [
+      'a wrapped test body',
+      `    @Test
+    fun wrapped() = runTest {
+        service.create(Instant.now())
+        assertEquals("open", service.status())
+    }
+`,
+    ],
+  ])('allows a read that only fills a fixture, an argument or a property: %s', (_name, body) => {
+    expect(reads(`${HEAD}class FillTest {\n${body}}\n`)).toEqual([]);
+  });
+
+  it('reports a read an assertion compares, directly or through a local or a wrapper', () => {
+    const text = `${HEAD}class CompareTest {
+    @Test
+    fun compares() {
+        assertEquals(
+            LocalDate.now(),
+            service.today(),
+        )
+        val start = Instant.now()
+        repository.save(start)
+        assertThat(repository.find().created)
+            .isEqualTo(start)
+        repository.find().day shouldBe LocalDate.now()
+        repository.saved = Instant.now()
+    }
+
+    @Test
+    fun wrapped() = runTest {
+        val now = Instant.now()
+        service.create(now)
+        assertEquals(now, service.created())
+    }
+
+    private fun current() = Instant.now()
+
+    private fun today(): LocalDate {
+        return LocalDate.now()
+    }
+
+    @Test
+    fun destructured() {
+        val (stamp, count) = Pair(Instant.now(), 1)
+        assertEquals(stamp, order.created)
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([
+      'CompareTest.compares@14',
+      'CompareTest.compares@17',
+      'CompareTest.compares@21',
+      'CompareTest.compares@22',
+      'CompareTest.wrapped@27',
+      'CompareTest.current@32',
+      'CompareTest.today@35',
+      'CompareTest.destructured@40',
+    ]);
+  });
+
   it('reports a subtraction of a constant and a between of a user method', () => {
     const text = `${HEAD}class AgeTest {
     @Test
@@ -214,7 +291,7 @@ class FakedTest {
         val recent = Instant.now().toEpochMilli() - 1000
         val limit = System.currentTimeMillis() - TIMEOUT_MS
         val late = Instant.now() - Duration.ofMinutes(5)
-        println("$cutoff $recent $limit $late")
+        assertEquals(expected, "$cutoff $recent $limit $late")
     }
 
     @Test
@@ -233,5 +310,93 @@ class FakedTest {
       'AgeTest.constants@16',
       'AgeTest.users@22',
     ]);
+  });
+});
+
+describe('Kotlin clock reads at the edges of a measurement', () => {
+  it.each([
+    { statement: 'val waited = start - System.currentTimeMillis()', reported: false },
+    { statement: 'val waited = clock.millis() - System.currentTimeMillis()', reported: false },
+    {
+      statement: 'val waited = Instant.now().toEpochMilli() - System.currentTimeMillis()',
+      reported: false,
+    },
+    { statement: 'val waited = 1000 - System.currentTimeMillis()', reported: true },
+    { statement: 'val waited = LIMIT - System.currentTimeMillis()', reported: true },
+    { statement: 'val waited = Instant.now().epochSecond', reported: true },
+    { statement: 'val order = build { Order(Instant.now()) }.copy()', reported: false },
+  ])('judges $statement', ({ statement, reported }) => {
+    const text = `${HEAD}class EdgeTest {
+    @Test
+    fun runs() {
+        ${statement}
+        assertEquals(1, waited)
+    }
+}
+`;
+
+    expect(reads(text).length === 0).toBe(!reported);
+  });
+
+  it('reads Date from a star import of java.util', () => {
+    const text = `package demo
+
+import java.util.*
+import org.junit.jupiter.api.Test
+
+class DateTest {
+    @Test
+    fun reads() {
+        assertEquals(1, Date())
+    }
+}
+`;
+
+    expect(reads(text)).toEqual(['DateTest.reads@9']);
+  });
+
+  it('follows a measured start that a class or the file declares', () => {
+    const text = `${HEAD}val loaded = Instant.now()
+
+class SinceTest {
+    private val started = Instant.now()
+
+    @Test
+    fun measures() {
+        check(Duration.between(started, later))
+        check(Duration.between(loaded, later))
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([]);
+  });
+
+  it('leaves a value that fills a fixture inside a test lambda', () => {
+    const text = `${HEAD}class OrderSpec : StringSpec({
+    "keeps the order" {
+        val order = Order(createdAt = Instant.now())
+        repository.save(order)
+    }
+})
+`;
+
+    expect(reads(text)).toEqual([]);
+  });
+});
+
+describe('a clock read in a fixture that a wrapper fills', () => {
+  it('judges a wrapper that is followed by another call', () => {
+    const text = `${HEAD}class FixtureTest {
+    private lateinit var order: Order
+
+    @BeforeEach
+    fun fill() {
+        transactionally { order = Order(Instant.now()) }.also { flush() }
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([]);
   });
 });

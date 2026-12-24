@@ -98,6 +98,25 @@ describe('hostedToolSpawn', () => {
     expect(existsSync(trace)).toBe(false);
   });
 
+  it.each([
+    { argument: '@/missing/javac.args', missing: [] },
+    { argument: '-version', missing: ['java'] },
+  ])(
+    'leaves $argument to a plain spawn when the tool is not there or its argument file is unreadable',
+    ({ argument, missing }) => {
+      const trace = withHosts();
+      const bin = fakeJdk();
+      for (const name of missing) rmSync(path.join(bin, name));
+      const result = hostedToolSpawn(path.join(bin, 'javac'), [argument], {
+        cwd,
+        encoding: 'utf8',
+      });
+
+      expect(result.stdout).toBe(`plain ${argument}\n`);
+      expect(existsSync(trace)).toBe(false);
+    },
+  );
+
   it('does not try a host for an argument file that names a path relative to the directory', () => {
     const trace = withHosts();
     const module = temporary('nitpicker-hosttools-module-');

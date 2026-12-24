@@ -118,7 +118,7 @@ suite('packed nitpicker in a separate consumer', () => {
 
   describe.runIf(supportsRedirect())('a consumer on TypeScript 7', () => {
     const typeScript7 = '^7.0.0';
-    const jsApi = textOf(fieldAt(manifest, 'dependencies', 'typescript-js-api')).replace(
+    const jsApi = textOf(fieldAt(manifest, 'devDependencies', 'typescript-js-api')).replace(
       'npm:typescript@',
       '',
     );
@@ -227,6 +227,7 @@ suite('packed nitpicker in a separate consumer', () => {
       expect(added('native')).toEqual([
         'dependency-architecture/no-production-cycles',
         'eslint-lint/@typescript-eslint/no-unused-vars',
+        'structure/unused-result',
         'typescript-typecheck/TS2322',
       ]);
       expect(spreads('native')).toEqual([`${mergeFile}:4`]);

@@ -5,6 +5,7 @@ import {
 } from '../../../../shared/conventions/lines.mts';
 import type { Optional } from '../typed/optional.mts';
 import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
+import { COMMENT_LINE } from '../../../../shared/patterns/text-patterns.mts';
 
 type BracketGroup = { opener: string; inner: string[]; closer: string };
 export type LengthOptions = {
@@ -30,7 +31,6 @@ const GROUP_CLOSER = /^\s*\)/;
 const INNER_SKIP = /[({]\s*$|^\s*(?:\/\/|\/\*|\*)/;
 const RAW_STRING = /"""/g;
 const TRAILING_COMMA = /,$/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 
 export function withoutRawStrings(lines: string[]): string[] {
   return withoutMultilineStrings(lines, RAW_STRING, '//');
@@ -39,7 +39,7 @@ export function withoutRawStrings(lines: string[]): string[] {
 function joinLength({ opener, inner, closer }: BracketGroup): number {
   const elements = inner.map((line) => line.trim());
   const last = elements.length - 1;
-  elements[last] = (elements[last] ?? '').replace(TRAILING_COMMA, '');
+  elements[last] = String(elements[last]).replace(TRAILING_COMMA, '');
   return opener.trimEnd().length + elements.join(' ').length + closer.trim().length;
 }
 
@@ -49,7 +49,7 @@ function wrappedJoinLengths(lines: string[]): number[] {
       ({ inner }) =>
         inner.length > 0 &&
         inner.every(
-          (line) => indentOf(line) === indentOf(inner[0] ?? '') && !INNER_SKIP.test(line),
+          (line) => indentOf(line) === indentOf(String(inner[0])) && !INNER_SKIP.test(line),
         ),
     )
     .map(joinLength);

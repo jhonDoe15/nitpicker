@@ -1,4 +1,3 @@
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { CouplingFeatures } from '../../adapters/metrics/java-coupling-types.mts';
 import { readCouplingFindings, parseJdeps } from '../../adapters/metrics/java-coupling.mts';
 import { readFeatureGraph } from '../../adapters/features/feature-findings.mts';
@@ -20,7 +19,11 @@ import { readNullFallThroughFindings } from '../../adapters/review-rules/null-fa
 import { readNullableReturnFindings } from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
 import { readRoundTripFindings } from '../../adapters/review-rules/round-trips/round-trips.mts';
 import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
-import { readTestOnlyClassFindings } from '../../adapters/review-rules/test-only/test-only-classes.mts';
+import { readNeedlessPublicTypeFindings } from '../../adapters/review-rules/needless-public/needless-public-types.mts';
+import {
+  readCompleteProjects,
+  readTestOnlyClassFindings,
+} from '../../adapters/review-rules/test-only/test-only-classes.mts';
 import { readTestRuntimeFindings } from '../../adapters/test-runtime/test-runtime-findings.mts';
 import { outerClass } from '../../ingest/class-names.mts';
 import { inModule } from '../paths/module-path.mts';
@@ -110,35 +113,25 @@ export function jdepsEdges(text: string): JdeEdge[] {
 }
 export const couplingFindingsOf: (reportRoot: string, options: CouplingOptions) => JavaFinding[] =
   readCouplingFindings;
-export const kotlinMetricsOf: (reportRoot: string) => unknown = readKotlinMetrics;
-function stringMap(value: unknown): Map<string, string> {
-  const entries = value instanceof Map ? [...value] : [];
-  return new Map(
-    entries.flatMap((entry: unknown): [string, string][] => {
-      const key: unknown = Array.isArray(entry) ? entry[0] : undefined;
-      const text: unknown = Array.isArray(entry) ? entry[1] : undefined;
-      return typeof key === 'string' && typeof text === 'string' ? [[key, text]] : [];
-    }),
-  );
-}
-
-export function kotlinNodesOf(metrics: unknown): KotlinNodes {
-  const nodes = callUntyped(kotlinModules, metrics);
-  return {
-    moduleOf: stringMap(fieldOf(nodes, 'moduleOf')),
-    fileOf: stringMap(fieldOf(nodes, 'fileOf')),
-  };
-}
+type KotlinMetrics = Parameters<typeof kotlinModules>[0];
+export const kotlinMetricsOf: (reportRoot: string) => KotlinMetrics = readKotlinMetrics;
+export const kotlinNodesOf: (metrics: KotlinMetrics) => KotlinNodes = kotlinModules;
 export const fileLimitFindings: (projectRoot: string, options: FileLimits) => JavaFinding[] =
   readJavaFileLimitFindings;
 export const featureGraphOf: (
   projectRoot: string,
   options: Omit<WideOptions, 'policy'> & { readonly policy: Readonly<Record<string, unknown>> },
 ) => FeatureGraph = readFeatureGraph;
-export const testOnlyFindings: (
+export function classUseFindings(
   projectRoot: string,
-  options: { readonly projects: readonly ReportProject[] },
-) => JavaFinding[] = readTestOnlyClassFindings;
+  options: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
+): JavaFinding[] {
+  const read = readCompleteProjects(options.projects);
+  return [
+    ...readTestOnlyClassFindings(projectRoot, options, read),
+    ...readNeedlessPublicTypeFindings(projectRoot, options, read),
+  ];
+}
 export const testRuntimeFindings: (
   projectRoot: string,
   options: { readonly projects: readonly ReportProject[] },

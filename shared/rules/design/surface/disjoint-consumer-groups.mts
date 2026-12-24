@@ -2,7 +2,7 @@ import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts'
 import { quoted } from '../design-finding.mts';
 import { listSites } from '../design-index.mts';
 import { byText } from '../../../text-order/by-text.mts';
-import { appendAll, reachableFrom } from '../../../lists/lists.mts';
+import { addToGroup, appendAll, reachableFrom } from '../../../lists/lists.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCall,
@@ -24,7 +24,6 @@ const RULE = DESIGN_RULE_IDS.disjointConsumerGroups;
 const MIN_USED_MEMBERS = 4;
 const MIN_GROUP_MEMBERS = 2;
 const MAX_LISTED_FILES = 3;
-const OWNER_KINDS = new Set(['class', 'module']);
 
 function usedTargets(item: Used): string[] {
   return [...(item.calls ?? []).map(({ target }) => target), ...(item.references ?? [])];
@@ -126,11 +125,19 @@ function internalResources(member: DesignCallable, index: DesignIndex): Set<stri
   );
 }
 
+function holdsState(group: readonly string[], index: DesignIndex): boolean {
+  return group.some((id) => {
+    const member = index.callable(id);
+    const resources = member === undefined ? [] : [...internalResources(member, index)];
+    return resources.some((resource) => resource.startsWith('field:'));
+  });
+}
+
 function joinByConsumers(used: readonly string[], consumers: Consumers, sets: Linked): void {
   const byFile = new Map<string, string[]>();
   for (const id of used) {
     for (const file of consumers.get(id) ?? []) {
-      byFile.set(file, [...(byFile.get(file) ?? []), id]);
+      addToGroup(byFile, file, id);
     }
   }
   for (const ids of byFile.values()) {
@@ -143,7 +150,7 @@ function joinByResources(used: readonly string[], index: DesignIndex, sets: Link
   for (const id of used) {
     const member = index.callable(id);
     for (const resource of member === undefined ? [] : internalResources(member, index)) {
-      holders.set(resource, [...(holders.get(resource) ?? []), id]);
+      addToGroup(holders, resource, id);
     }
   }
   for (const ids of holders.values()) {
@@ -175,7 +182,8 @@ function ownerGroups(
   const sets = linkedGroups(used);
   joinByConsumers(used, consumers, sets);
   joinByResources(used, index, sets);
-  return { groups: sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS), consumers };
+  const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
+  return { groups: groups.filter((group) => holdsState(group, index)), consumers };
 }
 
 export function disjointConsumerGroupFindings(
@@ -183,7 +191,7 @@ export function disjointConsumerGroupFindings(
   finding: DesignFinding,
 ): Finding[] {
   const owners = index.types.filter(
-    (owner) => OWNER_KINDS.has(owner.kind) && owner.exported && !index.isPublished(owner),
+    (owner) => owner.kind === 'class' && owner.exported && !index.isPublished(owner),
   );
   const usingFiles = usingFilesByTarget(index);
   return owners.flatMap((owner) => {
@@ -200,7 +208,7 @@ export function disjointConsumerGroupFindings(
       line: owner.line,
       message: [
         `${owner.name} serves ${String(groups.length)} separate groups of callers`,
-        `that share no state or helper inside it: ${described.join('; ')}.`,
+        `that each use fields of their own: ${described.join('; ')}.`,
         `Each caller still depends on all of ${owner.name}; give each group its own smaller module or interface.`,
       ].join(' '),
     });

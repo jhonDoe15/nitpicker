@@ -310,3 +310,11 @@ describe('kotlinFiles in a Git checkout', () => {
     expect(kotlinFiles(root, 'src/main/missing')).toEqual([]);
   });
 });
+
+describe('an unused parameter suppression on a declaration cut short', () => {
+  it('hides no parameter when the function has no parameter list', () => {
+    const root = projectWith({ 'src/main/kotlin/A.kt': '@Suppress("UNUSED_PARAMETER")\nfun\n' });
+
+    expect(readSuppressionFindings(root, { sourceRoots: ['src/main/kotlin'] })).toEqual([]);
+  });
+});

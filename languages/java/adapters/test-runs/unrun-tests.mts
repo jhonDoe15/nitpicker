@@ -8,7 +8,7 @@ import path from 'node:path';
 import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
 import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../shared/project-files/project-files.mts';
-import { fieldOf, listOf, optionalText, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { TEST_DECLARATION } from '../test-runtime/test-markers.mts';
 import { isAbstract } from '../test-runtime/test-sources.mts';
 
@@ -140,7 +140,7 @@ function gradleFindings(context: UnrunContext): UnrunFinding[] {
       finding(
         test,
         UNRUN_TEST_ADVICE.gradle({
-          sourceSet: optionalText(fieldOf(set, 'name')) ?? '',
+          sourceSet: textOf(fieldOf(set, 'name')),
           test: test.simple,
         }),
       ),

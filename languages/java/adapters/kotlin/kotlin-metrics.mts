@@ -16,6 +16,7 @@ import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 import { existingInside } from './typed/kotlin-tool-views.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type MetricsFunction = {
   readonly file: string;
@@ -91,20 +92,16 @@ function extractNested(text: string | undefined): string | undefined {
 }
 
 function withExtractAdvice(finding: KotlinFinding): KotlinFinding {
-  const { ratchet } = finding;
+  const ratchet = present(finding.ratchet);
   return {
     ...finding,
-    message: extractNested(finding.message) ?? finding.message,
+    message: finding.message.replace(RETURN_EARLY, EXTRACT_NESTED),
     ...definedField('allowedForm', extractNested(finding.allowedForm)),
-    ...(ratchet === undefined
-      ? {}
-      : {
-          ratchet: {
-            ...ratchet,
-            ...definedField('worseMessage', extractNested(ratchet.worseMessage)),
-            ...definedField('worseAllowedForm', extractNested(ratchet.worseAllowedForm)),
-          },
-        }),
+    ratchet: {
+      ...ratchet,
+      ...definedField('worseMessage', extractNested(ratchet.worseMessage)),
+      ...definedField('worseAllowedForm', extractNested(ratchet.worseAllowedForm)),
+    },
   };
 }
 
@@ -149,7 +146,7 @@ function withoutStaticBridges(methods: CoverageUnit[]): CoverageUnit[] {
   const deepest = Map.groupBy(methods, (method) => `${method.name}:${String(method.line)}`);
   return methods.filter((method) => {
     const group = deepest.get(`${method.name}:${String(method.line)}`);
-    return !(group ?? []).some(
+    return !present(group).some(
       (other) =>
         other.className !== method.className && other.className.startsWith(`${method.className}$`),
     );

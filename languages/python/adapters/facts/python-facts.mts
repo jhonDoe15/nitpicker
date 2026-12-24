@@ -16,7 +16,7 @@ import { DESIGN_RULES } from '../../../../shared/project-rules/design/design-rul
 import { registeredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import { FEATURE_RULES } from '../imports/python-feature-facts.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { isFinding } from '../typed/report/finding-guards.mts';
+import { isFinding } from '../typed/views/finding-guards.mts';
 import { isPlainObject, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ScanContext, StdoutRun } from '../analysis/typed/coupling-types.mts';
@@ -30,6 +30,7 @@ import {
   type ImportRecord,
   type Scanned,
 } from './typed/facts-types.mts';
+import { isFile, writeLines } from '../../../../shared/filesystem.mts';
 
 const PYTHON = 'python';
 export const FACTS_REPORT = 'facts.json';
@@ -113,7 +114,7 @@ function scanFacts<Context extends ScanContext>(
   const isTest = testFileMatcher(root);
   const { modules, files, referenceFiles } = factsFiles(root, context.project.sourceRoots, isTest);
   const request = path.join(context.reportRoot, FACTS_REQUEST);
-  writeFileSync(request, JSON.stringify({ root, files, facts: true }));
+  writeLines(request, [{ root, facts: true }, ...files], (entry) => JSON.stringify(entry));
   const scanned =
     files.length === 0
       ? {}
@@ -149,7 +150,7 @@ export function collectFacts<
 }
 
 function readReport(file: string): FactsReport | undefined {
-  const report: unknown = existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
+  const report: unknown = isFile(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
   return isPlainObject(report) ? report : undefined;
 }
 

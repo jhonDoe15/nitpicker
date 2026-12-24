@@ -6,6 +6,7 @@ import { REPEATED_WORK_RULE_FILES } from './repeated-work-rule-files.mts';
 import { RECURSION_RULE_FILES } from './recursion-rule-files.mts';
 import { IDIOM_RULE_FILES } from './idioms/idiom-rule-files.mts';
 import { ERROR_RULE_FILES } from './errors/error-rule-files.mts';
+import { REPOSITORY_RULE_FILES } from './processes/repository-rule-files.mts';
 
 const TYPESCRIPT = 'languages/typescript';
 const SHARED = 'shared';
@@ -22,6 +23,7 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/typed/typescript-views.mjs`,
   `${PLUGIN}/rules/typed/jsdoc-views.mjs`,
   `${PLUGIN}/rules/typed/syntax-views.mjs`,
+  `${PLUGIN}/rules/text-truncation/clipped-text.mjs`,
   `${PLUGIN}/rules/analysis/node/subprocess-bindings.mjs`,
   `${PLUGIN}/rules/analysis/node/wrapper-calls.mjs`,
   `${PLUGIN}/rules/api-shape/forwarding-signatures.mjs`,
@@ -293,4 +295,5 @@ export const PLUGIN_RULE_FILES = [
   ...RECURSION_RULE_FILES,
   ...IDIOM_RULE_FILES,
   ...ERROR_RULE_FILES,
+  ...REPOSITORY_RULE_FILES,
 ];

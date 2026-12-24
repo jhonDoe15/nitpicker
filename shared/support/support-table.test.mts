@@ -19,7 +19,7 @@ const manifest = JSON.parse(text('package.json')) as {
 
 function lowestOfPeer(name: string): string {
   const range = manifest.peerDependencies[name] ?? '';
-  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?:\.0)+$/u, '');
+  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?<=^\d+\.\d+)(?:\.0)+$/u, '');
 }
 
 describe('the table of supported versions', () => {
@@ -61,5 +61,11 @@ describe('the table of supported versions', () => {
     expect(versionDifference(row.ci.version, row.floor)).toBeGreaterThanOrEqual(0);
     expect(`${row.ci.version}.`.startsWith(`${row.floor}.`)).toBe(true);
     expect(JSON.stringify(workflow.jobs[row.ci.job])).toContain(row.ci.version);
+  });
+});
+
+describe('versionDifference', () => {
+  it('counts a part the version does not print as zero', () => {
+    expect(versionDifference('v20', '20.1')).toBe(-1);
   });
 });

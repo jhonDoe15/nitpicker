@@ -140,9 +140,12 @@ function isNamedForm(literal: Literal, { code, mask, literalsByEnd }: NamedConte
     PAIR_KEY.test(after) ||
     (SUBSCRIPT_OPEN.test(before) && SUBSCRIPT_CLOSE.test(after)) ||
     isDiscriminantValue(before, windowStart, literalsByEnd) ||
-    COMPARED_TO_DISCRIMINANT_BEFORE.test(before) ||
-    COMPARED_TO_DISCRIMINANT_AFTER.test(after)
+    comparedToDiscriminant(before, after)
   );
+}
+
+function comparedToDiscriminant(before: string, after: string): boolean {
+  return COMPARED_TO_DISCRIMINANT_BEFORE.test(before) || COMPARED_TO_DISCRIMINANT_AFTER.test(after);
 }
 
 function isCountable({ text, template }: Literal): boolean {

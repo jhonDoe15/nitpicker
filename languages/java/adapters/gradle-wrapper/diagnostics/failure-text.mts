@@ -2,6 +2,7 @@ import { withoutSnapshotRoot } from '../../../../../core/diff/snapshot-root/snap
 import { compileErrorsIn } from '../../../builds/compile-errors/compiler-output.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { headOf } from '../../../../../shared/messages/cut/head-of.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Section = { readonly name: string; readonly lines: string[] };
 type ChainEntry = { readonly depth: number; readonly text: string };
@@ -53,7 +54,7 @@ function chainEntries(lines: readonly string[]): ChainEntry[] {
   return lines.flatMap((line) => {
     const groups = CHAIN.exec(line)?.groups;
     if (groups !== undefined) {
-      return [{ depth: (groups['indent'] ?? '').length, text: (groups['text'] ?? '').trim() }];
+      return [{ depth: present(groups['indent']).length, text: present(groups['text']).trim() }];
     }
     return /^\s/u.test(line) ? [] : [{ depth: -1, text: line.trim() }];
   });

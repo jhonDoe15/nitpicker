@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { jvmGrammars, type JvmGrammar } from '../test-support/parse-jvm.mts';
 import { switchLabelFixes } from './switch-labels.mts';
+import { shorterFixes } from './shorter-fixes.mts';
 
 const grammars: { java?: JvmGrammar; kotlin?: JvmGrammar } = {};
 
@@ -230,5 +231,60 @@ describe('switchLabelFixes on Kotlin when', () => {
     ];
 
     expect(merged(text, 'src/main/kotlin/shop/Rules.kt').lines).toEqual([]);
+  });
+});
+
+describe('switches at the edges', () => {
+  it('leaves a switch whose block holds a comment beside its rules', () => {
+    const lines = [
+      'class Rules {',
+      '  int f(int n) {',
+      '    return switch (n) {',
+      '      // low',
+      '      case 1 -> 2;',
+      '      case 3 -> 2;',
+      '      default -> 0;',
+      '    };',
+      '  }',
+      '}',
+    ];
+
+    expect(merged(lines)).toEqual({ lines: [], after: lines });
+  });
+
+  it('merges a switch that ends the source without a newline', () => {
+    const text = 'class A { void f(int n) { switch (n) { case 1 -> g(); case 2 -> g(); } } }';
+    const grammar = grammars.java;
+    const fixes = grammar === undefined ? [] : switchLabelFixes(grammar, { file: 'A.java', text });
+
+    expect(fixes.map(({ edits }) => edits.map(({ text: added }) => added))).toEqual([[', 2', '']]);
+  });
+
+  it('finds nothing when the parser returns no tree', () => {
+    const grammar = { parser: { parse: () => null }, unitsOf: () => [] };
+    const source = { file: 'A.java', text: '' };
+
+    expect(
+      [switchLabelFixes, shorterFixes].map((fixes): unknown =>
+        Reflect.apply(fixes, undefined, [grammar, source]),
+      ),
+    ).toEqual([[], []]);
+  });
+});
+
+describe('colon cases that end in a block or hold no statement', () => {
+  it('reads the jump at the end of a block, and skips a label without statements', () => {
+    const block = (label: string) => [`      case ${label}: {`, '        return "low";', '      }'];
+    const lines = [
+      ...JAVA_START,
+      ...block('1'),
+      ...block('2'),
+      '      default:',
+      '    }',
+      '  }',
+      '}',
+    ];
+
+    expect(merged(lines).lines).toEqual([7]);
   });
 });

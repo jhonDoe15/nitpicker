@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  file,
   findingFactory,
   klass,
   parameter,
+  sourceFile,
   springFindings,
   type Loose,
 } from '../../spring-test-facts.mts';
@@ -41,19 +41,7 @@ function entity(
 }
 
 function sourceOf(classes: Loose[], overrides: Loose = {}): Loose {
-  return file({
-    imports: [JPA],
-    classes,
-    scopes: [],
-    invocations: [],
-    locals: [],
-    catches: [],
-    literals: [],
-    nullReturns: [],
-    exceptionUses: [],
-    throws: [],
-    ...overrides,
-  });
+  return sourceFile({ imports: [JPA], classes, ...overrides });
 }
 
 function reported(
@@ -196,5 +184,15 @@ describe('JpaUnindexedForeignKey in Kotlin entities', () => {
     });
 
     expect(reported([sourceOf([base])])).toEqual([]);
+  });
+
+  it('ignores a positional @JoinColumn argument and reads an annotation with no written type', () => {
+    const written = entry('Entity');
+    const order = klass('Order', {
+      annotations: [{ name: written['name'], arguments: [] }],
+      primaryParameters: [column('billing', 2, [entry('JoinColumn', { '': '"billing_ref"' })])],
+    });
+
+    expect(reported([sourceOf([order])])).toEqual(['Order.billing:2']);
   });
 });

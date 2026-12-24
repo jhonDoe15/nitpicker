@@ -4,6 +4,7 @@ import {
   balancedEnd as balancedEndUntyped,
   depthChange as depthChangeUntyped,
 } from '../../../../../shared/source-text/brackets/balanced.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type Member = {
   readonly kind: 'field' | 'method';
@@ -69,9 +70,9 @@ function memberOf(header: string, range: { start: number; end: number; bodyStart
   const plain = header.replaceAll(ANNOTATION, ' ');
   const method = CALL_NAME.exec(outsideParens(plain).includes('=') ? '' : plain);
   if (method !== null) {
-    return { kind: 'method' as const, name: method[1] ?? '', header: plain, ...range };
+    return { kind: 'method' as const, name: present(method[1]), header: plain, ...range };
   }
-  const declared = outsideParens(plain).split('=')[0] ?? '';
+  const declared = outsideParens(plain).replace(/=[\s\S]*$/u, '');
   const name = IDENTIFIER_END.exec(declared)?.[1];
   return name === undefined
     ? undefined
@@ -143,7 +144,7 @@ export function parseJava(text: string): JavaSource {
     const open = match.index + match[0].length - 1;
     const end = closing(clean, open);
     return {
-      name: match[1] ?? '',
+      name: present(match[1]),
       parent: EXTENDS.exec(match[0])?.[1]?.split('.').at(-1),
       start: match.index,
       open,
@@ -169,12 +170,9 @@ export function lineText(clean: string, line: number): string {
 }
 
 export function classAt(source: JavaSource, offset: number): JavaClass | undefined {
-  return source.classes
-    .filter((candidate) => candidate.start <= offset && offset <= candidate.end)
-    .reduce<JavaClass | undefined>(
-      (best, candidate) => (best === undefined || candidate.start > best.start ? candidate : best),
-      undefined,
-    );
+  return source.classes.findLast(
+    (candidate) => candidate.start <= offset && offset <= candidate.end,
+  );
 }
 
 export function methodAt(source: JavaSource, offset: number): Member | undefined {

@@ -1,15 +1,6 @@
 import path from 'node:path';
 import { gradleStatements, quotedGroups } from './gradle-script.mts';
-import { taskFilter } from './gradle-tasks.mts';
-import { excludeCovers, includeScope } from './source-patterns.mts';
-import type {
-  FileReader,
-  FilterEntry,
-  GradleStatement,
-  RootsEntry,
-  SourceEntry,
-  TaskFilter,
-} from '../typed/narrowing-types.mts';
+import type { FileReader, GradleStatement } from '../typed/narrowing-types.mts';
 
 type DeclaredRoots = {
   readonly set: string;
@@ -18,7 +9,6 @@ type DeclaredRoots = {
   readonly replaces: boolean;
 };
 type SetState = { readonly replaced: Map<string, string[]>; readonly added: string[] };
-type FoundFilter = TaskFilter & { readonly patterns: string[] };
 
 const QUOTED = /"([^"\n]*)"|'([^'\n]*)'/gu;
 const SOURCE_SET_NAME =
@@ -94,11 +84,7 @@ function addDeclared(declared: Map<string, SetState>, found: DeclaredRoots): voi
   declared.set(found.set, state);
 }
 
-function rootsEntries(
-  module: string,
-  file: string,
-  statements: readonly GradleStatement[],
-): RootsEntry[] {
+function setRoots(module: string, statements: readonly GradleStatement[]): string[] {
   const declared = new Map<string, SetState>();
   for (const statement of statements) {
     const found = declaredRoots(statement, module);
@@ -106,68 +92,17 @@ function rootsEntries(
       addDeclared(declared, found);
     }
   }
-  const sets = [...new Set([...DEFAULT_SETS, ...declared.keys()])];
-  return sets.map((set) => {
+  return [...new Set([...DEFAULT_SETS, ...declared.keys()])].flatMap((set) => {
     const state: SetState = declared.get(set) ?? { replaced: new Map(), added: [] };
     const roots = LANGUAGES.flatMap(
       (language) => state.replaced.get(language) ?? [defaultRoot(module, set, language)],
     );
-    return {
-      type: 'roots',
-      key: `gradle:${module}:sourceSet:${set}`,
-      file,
-      label: `Gradle source set ${set} in ${file}`,
-      set,
-      roots: [...new Set([...roots, ...state.added])],
-    };
+    return [...new Set([...roots, ...state.added])];
   });
 }
 
-function filtersOf(statements: readonly GradleStatement[]): [string, FoundFilter][] {
-  const found = new Map<string, FoundFilter>();
-  for (const statement of statements) {
-    const filter = taskFilter(statement);
-    if (filter !== undefined) {
-      const key = [filter.action, filter.group, filter.kind].join(':');
-      const patterns =
-        filter.disabled === true ? ['enabled = false'] : quotedGroups(filter.text, QUOTED);
-      const known: FoundFilter = found.get(key) ?? { ...filter, patterns: [] };
-      found.set(key, { ...known, patterns: [...known.patterns, ...patterns] });
-    }
-  }
-  return [...found];
-}
-
-function filterEntries(
-  {
-    module,
-    file,
-    statements,
-  }: {
-    readonly module: string;
-    readonly file: string;
-    readonly statements: readonly GradleStatement[];
-  },
-  entries: readonly RootsEntry[],
-): FilterEntry[] {
-  return filtersOf(statements).map(([key, filter]) => ({
-    type: filter.action === 'exclude' ? 'excludes' : 'includes',
-    key: `gradle:${module}:${key}`,
-    file,
-    label: `Gradle ${filter.group} ${filter.action}s in ${file}`,
-    patterns: [...new Set(filter.patterns)],
-    covers: excludeCovers(filter.kind, entries),
-    ...(filter.action === 'include' ? includeScope(filter.kind, entries) : {}),
-  }));
-}
-
-export function readGradleSources(files: readonly string[], readFile: FileReader): SourceEntry[] {
+export function gradleSourceRoots(files: readonly string[], readFile: FileReader): string[] {
   return files
     .filter((file) => /(?:^|\/)build\.gradle(?:\.kts)?$/u.test(file))
-    .flatMap((file) => {
-      const module = path.posix.dirname(file);
-      const statements = gradleStatements(readFile(file) ?? '');
-      const roots = rootsEntries(module, file, statements);
-      return [...roots, ...filterEntries({ module, file, statements }, roots)];
-    });
+    .flatMap((file) => setRoots(path.posix.dirname(file), gradleStatements(readFile(file) ?? '')));
 }

@@ -3,7 +3,7 @@ import {
   TEST_RUNTIME_ANALYZER,
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
-import { moduleFileText } from '../typed/go-readers.mts';
+import { moduleFileText } from '../execution/go-module.mts';
 import {
   classifyTestRuntime,
   evaluateTestRuntime,
@@ -12,13 +12,14 @@ import {
 } from '../typed/shared-readers.mts';
 import type { FindingRow, GoFacts, NamedTests } from '../go-types.mts';
 import type { RuntimeReport } from '../typed/shared-readers.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 const TEST_MAIN = 'TestMain';
 
 function runtimeEdges(imports: GoFacts['imports']) {
   const edges = new Map<string, { target: string; kind: string }[]>();
   for (const { from, to } of imports.filter((edge) => edge.from !== edge.to)) {
-    edges.set(from, [...(edges.get(from) ?? []), { target: to, kind: EDGE_KINDS.RUNTIME }]);
+    addToGroup(edges, from, { target: to, kind: EDGE_KINDS.RUNTIME });
   }
   return edges;
 }

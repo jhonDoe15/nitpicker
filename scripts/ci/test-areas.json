@@ -7,7 +7,8 @@
     "nitpicker.config.json",
     ".github/workflows/**",
     "scripts/ci/**",
-    "scripts/test-shards/**"
+    "scripts/test-shards/**",
+    "scripts/test-coverage/e2e/**"
   ],
   "runAllRoots": ["vitest.config.mts"],
   "setupFiles": {
@@ -29,8 +30,8 @@
     {
       "id": "rule-proof",
       "paths": ["evals/rule-proof/**"],
-      "none": true,
-      "reason": "Pinned cases that the rule proof tool runs by hand; no test reads them."
+      "tests": ["scripts/rule-proof/**/*.test.*"],
+      "reason": "Pinned cases that the rule proof tool runs by hand; its manifest test reads every proof.json and judgements.json."
     },
     {
       "id": "maintainer-tools",
@@ -59,6 +60,12 @@
       "reason": "The old-glibc and musl jobs of the platforms workflow run this probe; no unit test imports it."
     },
     {
+      "id": "platforms-gradle-mirror",
+      "paths": [".github/maven-central-mirror.gradle"],
+      "workflow": "platforms",
+      "reason": "The oldest-versions job of the platforms workflow copies this Gradle init script; no test reads it."
+    },
+    {
       "id": "python-constraints",
       "paths": [".github/python-e2e-constraints.txt"],
       "suite": "python",
@@ -78,6 +85,12 @@
     }
   ],
   "computedImports": [
+    {
+      "file": "languages/go/adapters/near-duplicates/units.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (_ \"embed\"; . \"math\"; \"example.com/shop/v2\" )"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
     {
       "file": "core/diff/execution/processes/hosted-requests.mts",
       "kind": "repo-files",
@@ -624,7 +637,7 @@
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
       "calls": [
-        "import(pathToFileURL(opened).href)",
+        "import(pathToFileURL(referenceModuleFile(repositoryRoot, STRIPS_TYPES)).href)",
         "import(pathToFileURL(RULE_META_SOURCE).href)"
       ],
       "loads": ["core/reference/generate.m?s", "scripts/reference/rule-meta/rule-meta.mts"],
@@ -708,6 +721,18 @@
       "kind": "package",
       "calls": ["require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'))"],
       "reason": "Loads the source code fixer of the installed eslint package."
+    },
+    {
+      "file": "languages/python/adapters/project-tools/ruff/resolved/ruff-settings.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (${codes})", "import (F401)"],
+      "reason": "Ruff settings output held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
     }
   ],
   "languageGates": [

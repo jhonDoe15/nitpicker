@@ -6,6 +6,8 @@ import {
   type FileCalls,
   type FileFunction,
 } from '../graph/file-calls.mts';
+import { isCalledOnlyBy } from '../callers/only-caller.mts';
+import type { SourceContext } from '../../analysis/constant-resolution.mts';
 import { keyedUses, sharedGuards, touched } from './guard-uses.mts';
 
 type MessageIds = 'unguardedEntry';
@@ -34,7 +36,7 @@ function sharesCycle(graph: FileCalls, guarded: FileFunction, entry: FileFunctio
   });
 }
 
-function findingsIn(program: TSESTree.Program): Finding[] {
+function findingsIn(context: SourceContext, program: TSESTree.Program): Finding[] {
   const guards = sharedGuards(program);
   if (guards.size === 0) {
     return [];
@@ -48,7 +50,11 @@ function findingsIn(program: TSESTree.Program): Finding[] {
   return functions.flatMap((entry) => {
     const uses = touched(entry);
     const match = guardedOnes.find(
-      ({ fn, guard }) => fn !== entry && !uses.has(guard) && sharesCycle(graph, fn, entry),
+      ({ fn, guard }) =>
+        fn !== entry &&
+        !uses.has(guard) &&
+        sharesCycle(graph, fn, entry) &&
+        !isCalledOnlyBy(context, entry, fn),
     );
     return match === undefined ? [] : [{ entry, guarded: match.fn, guard: match.guard }];
   });
@@ -70,7 +76,7 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
   create(context) {
     return {
       'Program:exit'(program: TSESTree.Program) {
-        for (const { entry, guarded, guard } of findingsIn(program)) {
+        for (const { entry, guarded, guard } of findingsIn(context, program)) {
           context.report({
             node: entry.node,
             messageId: 'unguardedEntry',

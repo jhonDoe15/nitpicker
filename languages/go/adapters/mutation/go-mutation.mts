@@ -24,7 +24,7 @@ import {
 import { weakenedTestFindings } from './weakened-tests.mts';
 import { isRow } from '../typed/row-readers.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import type { FindingRow, GoContext, RunContext } from '../go-types.mts';
+import type { FindingRow, GoContext, ReportContext, RunContext } from '../go-types.mts';
 import type {
   Baseline,
   ChangedResult,
@@ -144,7 +144,7 @@ function neutralMutants(
   const counts = new Map<string, number>();
   return results.map((mutant) => {
     const base = `${mutant.function ?? ''}|${mutant.operator}|${mutant.original}→${mutant.replacement}`;
-    const group = `${mutant.status}\0${mutant.file}\0${base}`;
+    const group = JSON.stringify([mutant.status, mutant.file, base]);
     const occurrence = (counts.get(group) ?? 0) + 1;
     counts.set(group, occurrence);
     const text = textOf(mutant.file, mutant.line);
@@ -196,8 +196,10 @@ function cappedFinding(capped: readonly string[]): FindingRow {
 
 function addSummaries(findings: FindingRow[], results: readonly ChangedResult[]) {
   const counts = new Map<string, number>();
-  for (const { status } of results) {
-    counts.set(status, (counts.get(status) ?? 0) + 1);
+  for (const { status, changed } of results) {
+    if (changed) {
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    }
   }
   for (const [status, value] of counts) {
     appendAll(
@@ -217,7 +219,7 @@ function addSummaries(findings: FindingRow[], results: readonly ChangedResult[])
   }
 }
 
-export function readMutationFindings(context: GoContext): FindingRow[] {
+export function readMutationFindings(context: ReportContext): FindingRow[] {
   const report = parseJson(readFileSync(path.join(context.reportRoot, MUTATION_REPORT), 'utf8'));
   const results = listOf(fieldOf(report, 'results')).filter(isResult);
   const weakened = listOf(fieldOf(report, 'weakened')).filter(isRow);
@@ -234,9 +236,6 @@ export function readMutationFindings(context: GoContext): FindingRow[] {
     ...(skipped.length === 0 ? [] : [skippedFinding(skipped)]),
     ...(capped.length === 0 ? [] : [cappedFinding(capped)]),
   ];
-  addSummaries(
-    findings,
-    results.filter(({ changed }) => changed),
-  );
+  addSummaries(findings, results);
   return findings;
 }

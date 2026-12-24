@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fallbackLabels, findingLabeler, labelCounts, withLabels } from './finding-labels.mts';
-import { LABELS } from './taxonomy.mts';
+import {
+  fallbackLabels,
+  findingLabeler,
+  labelCounts,
+  perRule,
+  withLabels,
+} from './finding-labels.mts';
 import { ruleEntry } from '../../shared/reference/entry.mts';
 import { indexEntries } from '../../shared/reference/store.mts';
 import { areaOf } from '../diff/reporting/format/rule-groups/finding-areas.mts';
@@ -91,5 +96,18 @@ describe('withLabels and labelCounts', () => {
       'style',
       'async',
     ]);
+  });
+});
+
+describe('perRule', () => {
+  it('computes once per tool and rule, a missing one being empty', () => {
+    const computed: string[] = [];
+    const named = perRule((tool, rule) => {
+      computed.push(`${tool}/${rule}`);
+      return computed.length;
+    });
+
+    expect([named({}), named({ tool: '', rule: '' }), named({ tool: 't' })]).toEqual([1, 1, 2]);
+    expect(computed).toEqual(['/', 't/']);
   });
 });

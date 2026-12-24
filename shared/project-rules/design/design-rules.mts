@@ -14,6 +14,7 @@ export const DESIGN_RULE_IDS = {
   refusedMember: 'refused-member',
   unusedResult: 'unused-result',
   needlessParameter: 'needless-parameter',
+  passThroughModule: 'pass-through-module',
 };
 
 export const MODEL_DESIGN_RULES: string[] = [
@@ -78,6 +79,7 @@ const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust
 const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
+  [DESIGN_RULE_IDS.passThroughModule]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
   [DESIGN_RULE_IDS.needlessParameter]: TYPESCRIPT_ONLY,
 };
@@ -118,7 +120,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   mutableStateEscape:
     'a caller in another module changes (push, add, put, an element assignment...) the value an exported member returned, and that value is a private mutable field of the owner of that member; return a copy or add the operation to the owner',
   contextThreading:
-    'report-only: a parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read at most a third of its fields',
+    'report-only: a parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read one field of it',
   callerProtocol:
     'report-only: the same 3 or more steps on one value of a project class repeated by 3 or more callables in 2 or more modules',
   protocolContract:
@@ -126,7 +128,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   forwardingChain:
     'report-only: 2 or more forwarding hops in a row, each into another module, that pass the same parameters in order and return the result unchanged, with the same parameter and return types',
   disjointConsumerGroups:
-    'report-only: the exported members of one module or class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together and that share no field or helper',
+    'report-only: the exported members of one class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together, that share no field or helper and that each use a field',
   dataClump:
     'report-only: the same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules',
   repeatedPolicyDecision:
@@ -141,6 +143,8 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
   needlessParameter:
     'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
+  passThroughModule:
+    'report-only: a class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return its result, when it shows the whole surface of the collaborator or a caller already goes around it; classes with a supertype, a framework annotation or decorator, or wiring of their own are left alone',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

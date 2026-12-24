@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { LABELS, isKind } from '../../labels/taxonomy.mts';
-import { entryLabeler, labelProblems, labelTable } from './entry-labels.mts';
+import { broadRuleIds, entryLabeler, labelProblems, labelTable } from './entry-labels.mts';
 import { upstreamLabelResolver } from './upstream-labels.mts';
 
 const entries = readReferenceEntries().map(({ id, labels = [] }) => ({ id, labels }));
@@ -69,6 +69,16 @@ describe('upstreamLabelResolver', () => {
     expect(resolve(entry)).toEqual(labels);
   });
 
+  it.each([
+    { tool: 'checkstyle', rule: 'NoSuchCheck' },
+    { tool: 'errorprone', rule: 'NoSuchCheck' },
+    { tool: 'detekt', rule: 'detekt' },
+    { tool: 'detekt', rule: 'other.style.MagicNumber' },
+    { tool: 'spotbugs', rule: 'NO_SUCH_BUG' },
+  ])('knows no category for %o', (entry) => {
+    expect(resolve(entry)).toBeUndefined();
+  });
+
   it('knows no labels for a rule outside the snapshots', () => {
     expect(resolve({ tool: 'pmd', rule: 'NoSuchRule' })).toBeUndefined();
     expect(resolve({ tool: 'eslint', rule: 'no-var' })).toBeUndefined();
@@ -120,5 +130,23 @@ describe('labelTable', () => {
       ['a/b', ['bug']],
       ['pmd/C', ['style']],
     ]);
+  });
+});
+
+function written(content: unknown): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'label-files-'));
+  temporaryRoots.push(root);
+  const file = path.join(root, 'table.json');
+  writeFileSync(file, JSON.stringify(content));
+  return file;
+}
+
+describe('a label file of the wrong shape', () => {
+  it('gives no labels to a rule whose value is not a list, and none at all without an object', () => {
+    const rule = written({ 'a/b': 'bug' });
+
+    expect([...labelTable(path.dirname(rule))]).toEqual([['a/b', []]]);
+    expect([...labelTable(path.dirname(written(3)))]).toEqual([]);
+    expect([...broadRuleIds(written({ 'a/b': true }))]).toEqual([]);
   });
 });

@@ -109,3 +109,13 @@ describe('hints follow the runner the project uses', () => {
     });
   });
 });
+
+describe('a restricted matcher message that names no matcher', () => {
+  it('stays as the rule wrote it', () => {
+    underRunner('vitest', () => {
+      expect(hint('vitest/no-restricted-matchers', 'This matcher is disallowed')).toBe(
+        'This matcher is disallowed',
+      );
+    });
+  });
+});

@@ -10,7 +10,7 @@ export type LabeledHunk = {
   readonly group?: string;
 };
 
-const IMPORT_LINE = /^\s*import\s+(?:static\s+)?([\w.$]+?)(?:\.(\*|[\w$]+))?\s*;\s*$/u;
+const IMPORT_LINE = /^\s*import\s+(?:static\s+)?(?:[\w$]+\.)*(\*|[\w$]+)\s*;\s*$/u;
 const BLANK = /^\s*$/u;
 
 function changedTexts(hunk: Hunk): string[] {
@@ -31,8 +31,7 @@ function touches(hunk: Hunk, touched: Touched): boolean {
 }
 
 function importedName(text: string): string | undefined {
-  const match = IMPORT_LINE.exec(text);
-  return match === null ? undefined : (match[2] ?? match[1]?.split('.').at(-1));
+  return IMPORT_LINE.exec(text)?.[1];
 }
 
 function usedIn(name: string, texts: readonly string[]): boolean {
@@ -109,7 +108,8 @@ export function selectHunks(
   text?: string,
 ): LabeledHunk[] {
   const importOnly = entries.filter(({ hunk }) => isImportOnly(hunk));
-  const body = entries.filter((entry) => !importOnly.includes(entry));
+  const onImports = new Set(importOnly);
+  const body = entries.filter((entry) => !onImports.has(entry));
   const touchedGroups = new Set(
     body
       .filter(({ hunk }) => touches(hunk, touched))

@@ -1,5 +1,6 @@
 import type { IndexedScan, Literal, Scanned } from '../../typed/scan-shapes.mts';
 import type { Span } from '../../typed/rule-shapes.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 const NESTING = /[()[\]{}"]/g;
 const OPENERS = '([{';
 
@@ -35,7 +36,7 @@ function enclosingOpens(scanned: Scanned, byStart: Map<number, Literal>): Map<nu
       nest(stack, mark, index);
     } else {
       opens.set(index, stack.at(-1) ?? -1);
-      skipUntil = literal.end;
+      skipUntil = literal.template ? index + 1 : literal.end;
     }
   }
   return opens;
@@ -56,7 +57,7 @@ export function withLiteralIndex(scanned: Scanned): IndexedScan {
 
 export function literalsWithin(scanned: IndexedScan, { start, end }: Span): Literal[] {
   const { first } = scanned.index;
-  const from = first[Math.min(start, first.length - 1)] ?? 0;
-  const to = first[Math.min(end, first.length - 1)] ?? 0;
+  const from = present(first[Math.min(start, first.length - 1)]);
+  const to = present(first[Math.min(end, first.length - 1)]);
   return scanned.literals.slice(from, to).filter((literal) => literal.end <= end);
 }

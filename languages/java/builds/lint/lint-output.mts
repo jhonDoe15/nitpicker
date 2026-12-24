@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
@@ -47,7 +48,7 @@ function isLombokName(name: string, imports: Imports): boolean {
   if (name.startsWith(LOMBOK_PACKAGE)) {
     return true;
   }
-  const simple = name.split('.')[0] ?? '';
+  const simple = textOf(name.split('.')[0]);
   return imports.explicit.has(simple) || (imports.wildcard && !imports.other.has(simple));
 }
 
@@ -57,7 +58,7 @@ function lombokAnnotationAt(block: readonly string[], importsOf: ImportsOf): boo
   const annotation = column < 0 ? undefined : ANNOTATION.exec(source.slice(column));
   return (
     annotation?.[1] !== undefined &&
-    isLombokName(annotation[1], importsOf(WARNING.exec(header)?.[1] ?? ''))
+    isLombokName(annotation[1], importsOf(textOf(WARNING.exec(header)?.[1])))
   );
 }
 
@@ -68,7 +69,7 @@ function importReader(): ImportsOf {
     if (cached !== undefined) {
       return cached;
     }
-    const read = importedNames(existsSync(file) ? readFileSync(file, 'latin1') : '');
+    const read = importedNames(isFile(file) ? readFileSync(file, 'latin1') : '');
     known.set(file, read);
     return read;
   };
@@ -86,7 +87,7 @@ export function relocated(log: string, { staged, from, to }: Relocation): string
       const posix = posixPath(file);
       return posix.startsWith(fromPrefix) ? target + posix.slice(fromPrefix.length) : file;
     })
-    .replaceAll(path.join(staged, from) + path.sep, target);
+    .replaceAll(path.join(staged, from) + path.sep, () => target);
 }
 
 function keptWarnings(

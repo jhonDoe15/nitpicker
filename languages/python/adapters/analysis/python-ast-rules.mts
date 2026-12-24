@@ -1,13 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
-import { run } from '../execution/python-process.mts';
+import { run } from '../execution/processes/python-process.mts';
 import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { isFinding } from '../typed/report/finding-guards.mts';
+import { isFinding } from '../typed/views/finding-guards.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { collectionOptions } from '../configuration/pytest/collection-options.mts';
@@ -29,6 +29,7 @@ export const ALLOWANCES_REPORT = 'rules-allowances.json';
 const REGEXES_REPORT = 'rules-regexes.json';
 const RULES_FAILED_RULE = 'rules-failed';
 const GENERATED_EXEMPT_RULES = ['forwarding-method-alias'];
+const PYTHON_MAJOR = 3;
 const FILE_LIST = 'python-files.txt';
 const OPTIONS_FILE = 'rule-options.json';
 const RULES_SCRIPT = path.resolve(
@@ -36,9 +37,8 @@ const RULES_SCRIPT = path.resolve(
   '../rules/nitpicker_rules.py',
 );
 
-function minimumPython(projectRoot: string): [number, number] | undefined {
-  const [, major, minor] = /^py(\d)(\d+)$/u.exec(detectTargetVersion(projectRoot)) ?? [];
-  return major === undefined ? undefined : [Number(major), Number(minor)];
+function minimumPython(projectRoot: string): [number, number] {
+  return [PYTHON_MAJOR, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
 }
 
 export function readTestFiles(reportRoot: string): string[] {

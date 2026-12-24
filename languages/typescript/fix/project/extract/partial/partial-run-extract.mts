@@ -5,7 +5,7 @@ import { partialCandidates } from '../../../../../../shared/fix/recipes/extract/
 import { eachSide, lineSpanOf } from '../typed/extract-types.mts';
 import { partialExtraction } from './extraction.mts';
 
-const STRATEGY: Strategy<PartialCandidate, PartialInput> = {
+export const partialStrategy: Strategy<PartialCandidate, PartialInput> = {
   candidatesOf: partialCandidates,
   inputOf(candidate, found) {
     return {
@@ -25,6 +25,6 @@ export const partialRunExtractRecipe: ProjectRecipe = {
   scope: 'project',
   safety: 'review',
   plan(context) {
-    return planProject(context, STRATEGY);
+    return planProject(context, partialStrategy);
   },
 };

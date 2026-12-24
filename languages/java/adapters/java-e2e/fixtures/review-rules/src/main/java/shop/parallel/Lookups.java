@@ -116,7 +116,7 @@ public class Lookups {
   }
 
   public HttpClient built(List<String> ids) {
-    ids.parallelStream().forEach(id -> HttpClient.newHttpClient()); // violation: IoCallInLoop, HttpWithoutTimeout, BypassedCollaborator
+    ids.parallelStream().forEach(id -> HttpClient.newHttpClient()); // violation: HttpWithoutTimeout, BypassedCollaborator
     return http;
   }
 
