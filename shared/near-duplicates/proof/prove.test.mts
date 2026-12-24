@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { make, present } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
-import { proveSameLogic, proveSameLogicWith } from './prove.mts';
+import { proveSameLogic, proveSameLogicWith, readable } from './prove.mts';
 import type { Proof, ProofSide } from './prove.mts';
 
 function sidesOf(source: string): [ProofSide, ProofSide] {
@@ -211,4 +211,18 @@ describe('a local that a condition may change', () => {
 
     expect(proofOf(body('a > 1'), body('1 < a'))).toEqual(PROVED);
   });
+});
+
+describe('the text of a counterexample', () => {
+  it.each([String.raw`"it\'s"`, String.raw`"it: \'s"`, String.raw`"\x41"`])(
+    'keeps the literal %s of an identity test as it is written',
+    (written) => {
+      const [side] = sidesOf('function f(a, b) { return a; }\nfunction g(a, b) { return a; }');
+      const atom = JSON.stringify(`#value #opaque is $p0 string:${written} + $p1`);
+
+      expect(readable(`name:${atom} = NaN`, side)).toBe(
+        `(#opaque is a string:${written} + b) = NaN`,
+      );
+    },
+  );
 });

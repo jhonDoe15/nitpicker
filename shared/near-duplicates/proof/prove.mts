@@ -32,7 +32,7 @@ const LEAVES = new Set(['name', 'member', 'call', 'index']);
 const PARAMETER_ATOM = /name:"\$p(?<index>\d+)"/gu;
 const VALUE_ATOM = /name:(?<quoted>"#value (?:[^"\\]|\\.)*")/gu;
 const VALUE_MARK = '#value ';
-const TAGGED_LITERAL = /"(?:[^"\\]|\\.)*"/gu;
+const TAGGED_LITERAL = /(?<!:)"\w*:(?:[^"\\\u0000-\u001F]|\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4}))*"/gu;
 const LITERAL_TAG = /^\w*:/u;
 const PARAMETER = /\$p(?<index>\d+)/gu;
 
@@ -207,7 +207,7 @@ function valueText(quoted: string): string {
     .replaceAll(TAGGED_LITERAL, (literal) => unquoted(literal).replace(LITERAL_TAG, ''));
 }
 
-function readable(counterexample: unknown, { tree }: ProofSide): string | undefined {
+export function readable(counterexample: unknown, { tree }: ProofSide): string | undefined {
   const names = present(tree.children[1]).children.map(({ children: [, name] }) => {
     const found = present(name);
     return found.text ?? found.value;
