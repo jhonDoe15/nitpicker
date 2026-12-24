@@ -74,3 +74,51 @@ tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, 
     ),
   ].map((code) => typed(code, [{ messageId: 'ambiguousKey' }])),
 });
+
+const STEP = [
+  'type Flags = Map<string, boolean>;',
+  'type Owner = { key: string };',
+  'export function step(flags: Flags, owner: Owner, field: string) {',
+  '  const key = `${String(owner.key)}.${field}`;',
+  '  flags.set(key, true);',
+  '  return { key };',
+  '}',
+].join('\n');
+const ROOTS = [
+  'export function roots(flags: Flags) {',
+  "  return [...flags].map(([key]) => key.split('.')[0]);",
+  '}',
+].join('\n');
+
+function path(step: string, reader: string): string {
+  return `${step}\n${reader}`;
+}
+
+tester.run('no-ambiguous-lookup-key on paths that their readers split', rule, {
+  valid: [
+    path(STEP, ROOTS),
+    path(STEP, ROOTS.replace('[...flags]', '[...flags.keys()]').replace('[key]', 'key')),
+    path(STEP, ROOTS.replace('[...flags]', '[...flags.entries()]')),
+    path(
+      STEP.replace('String(owner.key)', 'owner.key').replace('{ key }', '{ key: key }'),
+      "export function roots(flags: Flags) { for (const [key] of flags) { key.split('.'); } }",
+    ),
+    path(
+      STEP.replace('flags: Flags, ', '').replace(
+        'export function step',
+        'const flags = new Map<string, boolean>();\nexport function step',
+      ),
+      "export function roots() { for (const key of flags.keys()) { key.split('.'); } }",
+    ),
+  ].map((code) => typed(code)),
+  invalid: [
+    STEP,
+    path(STEP, ROOTS.replace("split('.')", "split('/')")),
+    path(STEP, ROOTS.replace('flags: Flags', 'flags: Map<string, boolean>')),
+    path(STEP, ROOTS.replace('([key])', '([, key])').replace('key.split', 'String(key).split')),
+    path(STEP, "export function parts(text: string) { return text.split('.'); }"),
+    path(STEP.replace('return { key };', 'return { path: key };'), ROOTS),
+    path(STEP.replace('return { key };', ''), ROOTS),
+    path(STEP.replace('owner: Owner', 'owner: string').replace('owner.key', 'owner'), ROOTS),
+  ].map((code) => typed(code, ERROR)),
+});

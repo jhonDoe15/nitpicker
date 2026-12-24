@@ -2885,7 +2885,9 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `delimited-lookup-key` (Python) and `go-rules/delimited-lookup-key` (Go).
   A lookup is not reported when the collection is built in the file, is not handed to another
   function and no value stored in it is joined here (literal ids or strings read from outside).
-  NUL is a safe delimiter.
+  NUL is a safe delimiter. A path that grows by one step is not reported either: `` `${owner.key}.${field}` `` kept as
+  `key` again, in a collection whose keys the file splits on the same delimiter
+  (`[...paths].map(([key]) => key.split('.'))`). A key of two values that is split back into them is still reported.
 - `nitpicker/no-host-port-colon-split`: `host.split(':')` (with or without a limit) or
   `host.slice(0, host.indexOf(':'))` on a value named `host`, `hostname`, `authority`, `origin` or `*Host` (also
   as a property), or on a read of the `host`, `x-forwarded-host` or `:authority` header (`req.get('host')`,
