@@ -94,3 +94,30 @@ describe('buildFindings engine notices of a Maven build', () => {
     ]);
   });
 });
+
+describe('buildFindings engine setting', () => {
+  it.each([
+    ['off', { NITPICKER_ENGINE: 'off' }],
+    ['', {}],
+  ])(
+    'hands the setting %j of the run to the steps that read the policy',
+    (setting, environment) => {
+      const seen: unknown[] = [];
+
+      buildFindings(
+        project({ 'pom.xml': '<project/>\n' }),
+        { environment },
+        {
+          runMavenPreset: () => FINISHED_MAVEN_RUN,
+          runDuplicates: () => undefined,
+          readModuleReport: (_checkout, _run, options) => {
+            seen.push(options['engineSetting']);
+            return { findings: [], imports: undefined };
+          },
+        },
+      );
+
+      expect(seen).toEqual([setting]);
+    },
+  );
+});

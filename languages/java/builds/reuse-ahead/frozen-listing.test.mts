@@ -53,6 +53,7 @@ describe('the listing of a review process', () => {
     expect(parseJson(readFileSync(result, 'utf8'))).toEqual({
       stamps: {},
       part: [['src/First.java'], ['src/First.java']],
+      notices: [],
     });
   });
 });

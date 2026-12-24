@@ -4,7 +4,8 @@ import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/file
 import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
 import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
 
-export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | 'version-default';
+const VERSION_DEFAULT = 'version-default';
+export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | typeof VERSION_DEFAULT;
 type Driver = 'mongodb' | 'sql' | 'several' | 'unknown';
 
 type ReadManifest = Extract<Manifest, { kind: 'manifest' }>;
@@ -69,12 +70,12 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
   }
   const manifest = nearestManifest(fileDirectory);
   if (manifest?.kind !== 'manifest') {
-    return 'version-default';
+    return VERSION_DEFAULT;
   }
   const directory = path.dirname(manifest.file);
   const settings = CONFIGS.flatMap((name) => [...configText(directory, name).matchAll(SETTING)]);
   if (settings.length === 0) {
-    return driver === 'several' ? 'not-joined' : 'version-default';
+    return driver === 'several' ? 'not-joined' : VERSION_DEFAULT;
   }
   return settings.every(({ groups }) => JOINED.test(groups?.['value'] ?? ''))
     ? 'joined'
@@ -83,7 +84,7 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
 
 export function findJoinsByDefault(fileDirectory: string, declaringFile: string): boolean {
   const strategy = configuredStrategy(fileDirectory);
-  return strategy === 'version-default'
+  return strategy === VERSION_DEFAULT
     ? behaviourBesideDeclaration('mikro-orm/find-joins-collections', declaringFile) === 'holds'
     : strategy === 'joined';
 }

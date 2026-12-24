@@ -146,8 +146,8 @@ export function configurationFiles(): string[] {
   return [...configurationContents().keys()].sort();
 }
 
-function readPinnedVersions(initScript: string = INIT_SCRIPT): string {
-  const pinned = readPinnedTools(initScript);
+function readPinnedVersions(): string {
+  const pinned = readPinnedTools(INIT_SCRIPT);
   const versions = Object.entries(fieldsOf(pinned)).map(
     ([name, version]) => `${name}@${textOf(version)}`,
   );
