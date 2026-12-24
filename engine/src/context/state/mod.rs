@@ -101,10 +101,11 @@ fn findings(states: &[FileState]) -> Vec<Finding> {
 
 fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> Vec<Finding> {
     let java::project::Request { project, files, published, other, options } = sources;
+    let tests = files.iter().filter(|file| in_tests(file)).cloned().collect();
     let request = crate::java::calls::Request {
         project,
         files,
-        tests: Vec::new(),
+        tests,
         entries: Vec::new(),
         published,
         other,
@@ -114,7 +115,12 @@ fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> 
     let (calls, _) = crate::java::calls::facts(&request);
     let used = skipped_check::Used::new(&calls.functions);
     let owners = states.iter().flat_map(|state| state.owners.iter().map(move |owner| (&state.file, owner)));
-    owners.flat_map(|(file, owner)| skipped_check::findings(file, owner, &used)).collect()
+    let found = owners.flat_map(|(file, owner)| skipped_check::findings(file, owner, &used));
+    found.filter(|finding| !in_tests(&finding.file)).collect()
+}
+
+fn in_tests(file: &str) -> bool {
+    file.starts_with("src/test/") || file.contains("/src/test/")
 }
 
 fn usage(reason: &str) -> ! {
