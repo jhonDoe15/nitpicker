@@ -1,0 +1,22 @@
+{
+  "0d75b7083a60": {
+    "verdict": "true",
+    "reason": "Each alert row asks for its own detectors, and upstream replaced this with one batched hook for the list."
+  },
+  "ebfee5396772": {
+    "verdict": "true",
+    "reason": "Each monitor row asks for its project issue stream detector, and upstream replaced this with one request above the list."
+  },
+  "cfc1f2e311dd": {
+    "verdict": "true",
+    "reason": "Each of the 20 project rows on a page asks for its own project details from the project server."
+  },
+  "4283b43b6cfd": {
+    "verdict": "unrelated",
+    "reason": "The plain strict tsconfig of the gate copy has no JSX option."
+  },
+  "aae3fa1e9caf": {
+    "verdict": "unrelated",
+    "reason": "The plain strict tsconfig of the gate copy has no JSX option."
+  }
+}

@@ -2,7 +2,7 @@ import { ACTUATOR_EXPOSURE_RULE } from '../../../catalog/rules/spring-rule-names
 import { stripBracketsAndQuotes } from '../spring-config-files.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { isTestOrLocal, isTrue } from './profiles.mts';
-import { placeholderDefault } from '../spring-secrets.mts';
+import { placeholderDefault, resolveDefaults } from '../spring-secrets.mts';
 import type { ConfigEntry, ConfigRule } from '../typed/config-types.mts';
 
 const UNRESTRICTED = 'unrestricted';
@@ -45,7 +45,7 @@ function valueOf(entry: ConfigEntry): string {
 }
 
 function exposureProblem(entry: ConfigEntry): string | undefined {
-  const endpoints = stripBracketsAndQuotes(entry.value)
+  const endpoints = stripBracketsAndQuotes(resolveDefaults(entry.value))
     .split(',')
     .map((item) => item.trim().toLowerCase());
   if (endpoints.includes('*')) {
