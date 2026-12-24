@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseXml, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import type { CheckstyleRow } from '../checkstyle-xml.mts';
-import { propertyOf, simpleName } from './config-modules.mts';
+import { simpleName } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
+import { propertyOf } from './config-modules.mts';
 import { javaPattern } from './java-pattern.mts';
 
 export type RowTest = (row: CheckstyleRow) => boolean;
@@ -12,7 +13,7 @@ type LineRange = { readonly from: number; readonly to: number };
 const CONFIG_FOLDER = `\${config_loc}`;
 const PATTERNS = ['files', 'checks', 'message'] as const;
 const SUPPRESS_VALUES: ReadonlySet<string> = new Set([...PATTERNS, 'id', 'lines']);
-const LINES = /^\s*\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*\s*$/u;
+const LINES = /^\s*\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*\s*$/u;
 
 function lineRanges(lines: string): LineRange[] {
   return lines.split(',').map((range) => {
@@ -80,7 +81,7 @@ function excludedFiles(module: XmlElement): RowTest | undefined {
   return pattern === undefined ? undefined : ({ file }) => pattern.test(file);
 }
 
-export function rowsFilteredBy(module: XmlElement, configFolder: string): RowTest | undefined {
+function rowsFilteredBy(module: XmlElement, configFolder: string): RowTest | undefined {
   switch (simpleName(module)) {
     case 'SuppressionFilter':
       return suppressionFile(module, configFolder);

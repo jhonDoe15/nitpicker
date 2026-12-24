@@ -3,15 +3,12 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../../../shared/ingest/report-records.mts';
+import { simpleName } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 
-export const CONTAINERS: ReadonlySet<string> = new Set(['Checker', 'TreeWalker']);
+const CONTAINERS: ReadonlySet<string> = new Set(['Checker', 'TreeWalker']);
 const ENFORCED_SEVERITY = new Set(['error', 'warning']);
 const SEVERITY = 'severity';
 const CHECKSTYLE_PACKAGE = 'com.puppycrawl.tools.checkstyle.';
-
-export function simpleName({ attrs }: XmlElement): string {
-  return (attrs['name'] ?? '').replace(/^.*\./su, '').replace(/Check$/u, '');
-}
 
 export function isShippedModule({ attrs }: XmlElement): boolean {
   const name = attrs['name'] ?? '';
@@ -35,7 +32,7 @@ function isEnforcedSeverity({ name, attrs }: XmlElement): boolean {
   );
 }
 
-export function moduleText(module: XmlElement): string {
+function moduleText(module: XmlElement): string {
   const attributes =
     module.name === 'module'
       ? [['name', simpleName(module)]]
@@ -54,8 +51,19 @@ export function containersIn(root: XmlElement): XmlElement[] {
 }
 
 export function modulesIn(root: XmlElement): XmlElement[] {
-  return containersIn(root).flatMap((container) =>
-    childrenNamed(container, 'module').filter((module) => !CONTAINERS.has(simpleName(module))),
+  return [...placedTexts(root).keys()];
+}
+
+export function placedTexts(root: XmlElement): Map<XmlElement, string> {
+  return new Map(
+    containersIn(root).flatMap((container) =>
+      childrenNamed(container, 'module')
+        .filter((module) => !CONTAINERS.has(simpleName(module)))
+        .map((module): [XmlElement, string] => [
+          module,
+          JSON.stringify([simpleName(container), moduleText(module)]),
+        ]),
+    ),
   );
 }
 

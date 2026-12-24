@@ -443,6 +443,18 @@ describe('checkstyleOnEngine', () => {
       expect(namesOf(readFileSync(plan.leftConfig, 'utf8'))).toEqual(['Mine']);
     });
 
+    it('leaves the whole configuration to Checkstyle and says so when the engine fails', () => {
+      const { plan, environment } = projectSetup();
+      const written: string[] = [];
+      const run: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken\n' });
+      const log = { write: (text: string) => written.push(text) };
+      expect(checkstyleOnEngine(plan, environment, { run, log })).toBeUndefined();
+      expect(written).toEqual([
+        'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle runs them all: broken\n',
+      ]);
+      expect(noticeIn(plan)).toBeUndefined();
+    });
+
     it('leaves the whole configuration to Checkstyle without a notice when the engine is off', () => {
       const { plan } = projectSetup();
       expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toBeUndefined();

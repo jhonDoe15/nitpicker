@@ -61,6 +61,8 @@ describe('filteredByAny', () => {
     ['an XPath entry', '<suppress-xpath files="." checks="." query="//METHOD_DEF"/>'],
     ['no check, id or message', '<suppress files="."/>'],
     ['a line list it cannot read', '<suppress files="." checks="." lines="a"/>'],
+    ['a blank inside a line range', '<suppress files="." checks="." lines="9 - 12"/>'],
+    ['a line break in a pattern', '<suppress files="." message="must\nmatch"/>'],
     ['Java-only pattern syntax', '<suppress files="[a-z&&[^b]]" checks="."/>'],
     ['an invalid pattern', '<suppress files="." checks="("/>'],
   ])('does not answer a file with %s', (_label, entries) => {

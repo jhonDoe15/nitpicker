@@ -206,8 +206,7 @@ function removeOutputs(plan: CheckstyleEnginePlan): void {
   rmSync(plan.leftConfig, { force: true });
 }
 
-const NOT_RUN =
-  'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle does not run them';
+const NOT_RUN = 'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle';
 const CHECKSTYLE_STEP = {
   step: 'checkstyle',
   tool: 'checkstyle',
@@ -278,7 +277,8 @@ export function* checkstyleSteps(
   try {
     return yield* runOnShare(plan, share, { binary, environment });
   } catch (error) {
-    log?.write(`${NOT_RUN}: ${messageOf(error)}\n`);
+    const instead = share.isSuppressed === undefined ? 'does not run them' : 'runs them all';
+    log?.write(`${NOT_RUN} ${instead}: ${messageOf(error)}\n`);
     return notChecked(plan, share, { reason: engineReasonOf(error), failed: true });
   }
 }

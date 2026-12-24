@@ -63,6 +63,32 @@ describe('projectShare', () => {
     });
   });
 
+  it.each(['WriteTag', 'JavadocStyle', 'MissingDeprecated'])(
+    'counts %s as a module that reads Javadoc or not',
+    (name) => {
+      const isReader = name !== 'WriteTag';
+      expect(split([PARAGRAPH, `<module name="${name}"/>`]).engine).toEqual(
+        isReader ? [] : ['JavadocParagraph'],
+      );
+    },
+  );
+
+  it('leaves a module in a place Checkstyle does not allow to Checkstyle, which rejects it', () => {
+    const misplaced = METHOD_NAME.replace('MethodName', 'FileLength');
+    const answered = `<module name="Checker">${misplaced}</module>`;
+    const request = { answered, suppressions: '<suppressions/>', configFolder: '/work' };
+    expect(projectShare({ ...request, config: config([misplaced], '') })?.checkstyle).toContain(
+      'FileLength',
+    );
+  });
+
+  it('does not split a configuration with a suppression filter inside the TreeWalker', () => {
+    const filter = '<property name="checks" value="MethodName"/>';
+    expect(
+      shared([`<module name="SuppressionSingleFilter">${filter}</module>`, METHOD_NAME]),
+    ).toBeUndefined();
+  });
+
   it('gives Checkstyle the filters with the modules it still runs', () => {
     expect(split([HOLDER, METHOD_NAME, '<module name="Mine"/>']).checkstyle).toEqual([
       'SuppressWarningsHolder',

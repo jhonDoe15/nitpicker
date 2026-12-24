@@ -5,15 +5,17 @@ import {
   type XmlElement,
 } from '../../../../../shared/ingest/report-records.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
-import { checkstyleConfigText } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
+import {
+  checkstyleConfigText,
+  simpleName,
+} from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { withoutSuppressedChecks } from '../checkstyle-config.mts';
 import {
   containersIn,
   isShippedModule,
   moduleKey,
   modulesIn,
-  moduleText,
-  simpleName,
+  placedTexts,
   withModules,
 } from './config-modules.mts';
 import { filteredByAny, type RowTest } from './project-filters.mts';
@@ -22,18 +24,18 @@ export type ProjectLayer = {
   readonly suppressions: string;
   readonly configFolder: string;
 };
-export type ProjectConfig = ProjectLayer & {
+type ProjectConfig = ProjectLayer & {
   readonly config: string;
   readonly answered: string;
 };
-export type ProjectShare = {
+type ProjectShare = {
   readonly engine: string;
   readonly checkstyle: string | undefined;
   readonly isSuppressed: RowTest;
 };
 
 const FILTER = /(?:Filter|Holder)$/u;
-const JAVADOC = /Javadoc|Atclause|BlockTag/u;
+const JAVADOC = /Javadoc|Atclause|BlockTag|MissingDeprecated/u;
 const HARMLESS_SETTINGS: Readonly<Record<string, RegExp>> = {
   severity: /^(?:error|warning)$/u,
   haltOnException: /^(?:true|false)$/u,
@@ -67,9 +69,10 @@ function hasKnownSettings(project: XmlElement, answered: XmlElement): boolean {
 }
 
 function leftModules(project: XmlElement, answered: XmlElement): Set<XmlElement> {
-  const known = new Set(modulesIn(answered).map(moduleText));
-  const checks = modulesIn(project).filter((module) => !isFilter(module));
-  const changed = checks.filter((module) => !known.has(moduleText(module)));
+  const known = new Set(placedTexts(answered).values());
+  const placed = [...placedTexts(project)].filter(([module]) => !isFilter(module));
+  const checks = placed.map(([module]) => module);
+  const changed = placed.filter(([, text]) => !known.has(text)).map(([module]) => module);
   const keys = new Set(changed.map(moduleKey));
   const isJavadocLeft = changed.some(readsJavadoc);
   return new Set(
@@ -96,13 +99,13 @@ export function projectShare({
 }: ProjectConfig): ProjectShare | undefined {
   const project = parseXml(withoutSuppressedChecks(config, suppressions));
   const answered = parseXml(answeredText);
-  const knownFilters = new Set(modulesIn(answered).filter(isFilter).map(moduleText));
-  const isSuppressed = filteredByAny(
-    modulesIn(project).filter(
-      (module) => isFilter(module) && !knownFilters.has(moduleText(module)),
-    ),
-    configFolder,
+  const known = new Set(placedTexts(answered).values());
+  const added = [...placedTexts(project)].flatMap(([module, text]) =>
+    isFilter(module) && !known.has(text) ? [module] : [],
   );
+  const isSuppressed = added.every((module) => project.children.includes(module))
+    ? filteredByAny(added, configFolder)
+    : undefined;
   if (isSuppressed === undefined || !hasKnownSettings(project, answered)) {
     return undefined;
   }
