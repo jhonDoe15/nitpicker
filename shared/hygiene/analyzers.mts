@@ -84,6 +84,16 @@ function comparedBase({ snapshot, baselineRoot }: InvocationContext): string[] {
   return snapshot === 'head' && baselineRoot !== undefined ? ['--baseline-root', baselineRoot] : [];
 }
 
+function hygieneArguments(context: InvocationContext): string[] {
+  const { snapshot, projectRoot, liveProjectRoot = projectRoot } = context;
+  return [
+    ...comparedBase(context),
+    ...(snapshot === 'base' || !process.env[TEST_LAYERS_VARIABLE]
+      ? []
+      : ['--live-root', liveProjectRoot]),
+  ];
+}
+
 export function createHygieneAnalyzers(entryPath: string): CheckAnalyzer[] {
   return [
     createCheckAnalyzer({
@@ -91,7 +101,7 @@ export function createHygieneAnalyzers(entryPath: string): CheckAnalyzer[] {
       command: 'hygiene',
       runner: HYGIENE_RUNNER,
       entryPath,
-      extraArguments: comparedBase,
+      extraArguments: hygieneArguments,
       inputs: REPOSITORY_INPUTS,
       environmentToken: testLayersToken,
     }),

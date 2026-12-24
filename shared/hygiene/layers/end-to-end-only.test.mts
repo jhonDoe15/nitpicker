@@ -51,6 +51,7 @@ function check(root: string, baselineRoot?: string): string[] {
     check: 'repository-hygiene',
     projectRoot: root,
     testLayers: 'layers',
+    liveRoot: root,
     baselineRoot,
   })
     .filter(({ rule }) => rule === RULE)
@@ -106,7 +107,13 @@ describe(RULE, () => {
   it('says so when a layer is missing, and fails on a report it cannot read', () => {
     const partial = project(() => ({ 'unit/lcov.info': lcov('src/a.ts', []) }));
     expect(check(partial)).toHaveLength(1);
-    const broken = project(() => ({ 'unit/results.json': '{"tests": 1}' }));
+    const other = project(() => ({
+      'unit/coverage-summary.json': '{"total": {"lines": {}}}',
+      'unit/clover.xml': '<coverage/>',
+      'end-to-end/lcov.info': lcov('src/a.ts', [1]),
+    }));
+    expect(check(other)).toHaveLength(1);
+    const broken = project(() => ({ 'unit/results.json': '{' }));
     expect(() => check(broken)).toThrow('results.json cannot be read');
   });
 });

@@ -74,7 +74,8 @@ export function endToEndOnlyFindings(tool: string, context: RepositoryContext): 
   if (testLayers === undefined) {
     return [];
   }
-  const layers = readLayers(testLayers, projectRoot, files);
+  const { folder, liveRoot } = testLayers;
+  const layers = readLayers(folder, { projectRoot, liveRoot }, files);
   const endToEnd = layers.get(END_TO_END);
   const lower = LOWER_LAYERS.flatMap((layer) => layers.get(layer) ?? []);
   if (endToEnd === undefined || lower.length === 0) {
@@ -84,7 +85,7 @@ export function endToEndOnlyFindings(tool: string, context: RepositoryContext): 
         rule: RULE,
         path: '.',
         identity: 'test-layers:incomplete',
-        message: `${TEST_LAYERS_VARIABLE} needs coverage reports in end-to-end/ and in unit/ or integration/ under ${testLayers}; nothing was compared.`,
+        message: `${TEST_LAYERS_VARIABLE} needs coverage reports in end-to-end/ and in unit/ or integration/ under ${folder}; nothing was compared.`,
         classification: 'descriptive',
       },
     ];

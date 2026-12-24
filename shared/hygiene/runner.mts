@@ -54,6 +54,14 @@ function baseFilesOf(
     : withoutExcluded(trackedFiles(baselineRoot), exclude);
 }
 
+function testLayersOf(
+  liveRoot: string | undefined,
+  value: string | undefined,
+): RepositoryContext['testLayers'] {
+  const folder = liveRoot === undefined ? undefined : layersFolder(liveRoot, value);
+  return folder === undefined || liveRoot === undefined ? undefined : { folder, liveRoot };
+}
+
 export function runHygieneCheck({
   check,
   projectRoot,
@@ -61,6 +69,7 @@ export function runHygieneCheck({
   baselineRoot,
   parseYaml,
   testLayers,
+  liveRoot,
 }: HygieneCheck): Finding[] {
   const collect = check !== undefined && Object.hasOwn(CHECKS, check) ? CHECKS[check] : undefined;
   if (collect === undefined) {
@@ -76,7 +85,7 @@ export function runHygieneCheck({
       baselineRoot,
       baseFiles,
       parseYaml,
-      testLayers: layersFolder(root, testLayers),
+      testLayers: testLayersOf(liveRoot, testLayers),
     }),
     policy.exceptions,
   );

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../core/diff/git/test-support/git-repository.mts';
 import { HEAD_POLICY_ENV } from '../head-policy.mts';
 import { configurationFiles, createHygieneAnalyzers } from './analyzers.mts';
@@ -199,6 +199,22 @@ describe('createHygieneAnalyzers', () => {
 
     expect(argumentsOf('head').slice(-2)).toEqual(['--baseline-root', '/base']);
     expect(argumentsOf('base')).not.toContain('--baseline-root');
+  });
+
+  it('hands the live project root to the head run when test layers are set', () => {
+    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs');
+    const argumentsOf = (snapshot: string) =>
+      analyzer?.createInvocation({
+        projectRoot: '/side',
+        toolRoot: '/tool',
+        snapshot,
+        liveProjectRoot: '/live',
+      }).args ?? [];
+
+    vi.stubEnv('NITPICKER_TEST_LAYERS', 'layers');
+    expect(argumentsOf('head').slice(-2)).toEqual(['--live-root', '/live']);
+    expect(argumentsOf('base')).not.toContain('--live-root');
+    vi.unstubAllEnvs();
   });
 });
 

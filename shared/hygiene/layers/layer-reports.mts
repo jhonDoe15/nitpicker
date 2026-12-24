@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { isStrictlyInside } from '../../filesystem.mts';
 import { childrenNamed, parseXml, type XmlElement } from '../../ingest/report-records.mts';
 import { normalizeReportPath } from '../../ingest/paths/report-path.mts';
 import { fieldOf, isPlainObject, parseJson } from '../../values/readers.mts';
@@ -28,14 +29,11 @@ function reportFiles(folder: string): string[] {
 
 function istanbulHits(text: string): Hit[] {
   const report = parseJson(text);
-  if (!isPlainObject(report)) {
-    throw new TypeError('not an Istanbul coverage report');
-  }
-  return Object.entries(report).flatMap(([file, record]) => {
+  return Object.entries(isPlainObject(report) ? report : {}).flatMap(([file, record]) => {
     const statements = fieldOf(record, 'statementMap');
     const counts = fieldOf(record, 's');
     if (!(isPlainObject(statements) && isPlainObject(counts))) {
-      throw new TypeError('not an Istanbul coverage report');
+      return [];
     }
     return Object.entries(statements).map(([id, statement]) => ({
       file,
@@ -69,7 +67,7 @@ function jacocoPackages(element: XmlElement): XmlElement[] {
 function jacocoHits(text: string): Hit[] {
   const report = parseXml(text);
   if (report.name !== 'report') {
-    throw new TypeError('not a JaCoCo XML report');
+    return [];
   }
   return jacocoPackages(report).flatMap((pkg) =>
     childrenNamed(pkg, 'sourcefile').flatMap((source) => {
@@ -95,11 +93,19 @@ function hitsOf(report: string): Hit[] {
   }
 }
 
+type Roots = { readonly projectRoot: string; readonly liveRoot: string };
+
+function acceptsRelativePaths(folder: string, liveRoot: string): boolean {
+  return isStrictlyInside(liveRoot, folder) || existsSync(path.join(liveRoot, '.git'));
+}
+
 function trackedPathResolver(
-  projectRoot: string,
+  folder: string,
+  { projectRoot, liveRoot }: Roots,
   files: readonly string[],
 ): (reported: string) => string | undefined {
-  const roots = [...new Set([projectRoot, realpathSync(projectRoot)])];
+  const roots = [...new Set([liveRoot, realpathSync(liveRoot), projectRoot])];
+  const relativeAccepted = acceptsRelativePaths(folder, liveRoot);
   const byName = Map.groupBy(files, (file) => path.posix.basename(file));
   const resolved = new Map<string, string | undefined>();
   const resolve = (reported: string): string | undefined => {
@@ -107,7 +113,7 @@ function trackedPathResolver(
     const relative = roots
       .map((root) => normalizeReportPath(reported, root))
       .find((candidate) => candidate !== undefined);
-    if (relative === undefined) {
+    if (relative === undefined || !(absolute || relativeAccepted)) {
       return undefined;
     }
     const matches = (byName.get(path.posix.basename(relative)) ?? []).filter(
@@ -125,18 +131,18 @@ function trackedPathResolver(
 
 export function readLayers(
   folder: string,
-  projectRoot: string,
+  roots: Roots,
   files: readonly string[],
 ): ReadonlyMap<Layer, LayerCoverage> {
-  const resolve = trackedPathResolver(projectRoot, files);
+  const resolve = trackedPathResolver(folder, roots, files);
   const layers = new Map<Layer, LayerCoverage>();
   for (const layer of LAYERS) {
-    const reports = reportFiles(path.join(folder, layer));
-    if (reports.length === 0) {
+    const hits = reportFiles(path.join(folder, layer)).flatMap(hitsOf);
+    if (hits.length === 0) {
       continue;
     }
     const coverage: LayerCoverage = new Map();
-    for (const hit of reports.flatMap(hitsOf)) {
+    for (const hit of hits) {
       const file = resolve(hit.file);
       if (file === undefined || !Number.isInteger(hit.line)) {
         continue;
