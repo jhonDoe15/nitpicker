@@ -2,6 +2,12 @@ import { lineAt } from '../../../../../shared/conventions/lines.mts';
 import { blankLiterals, packageOf } from '../java-sources.mts';
 import { supertypesOf } from '../test-only/scanned-subtypes.mts';
 
+export type TypeName = {
+  readonly className: string;
+  readonly packageName: string;
+  readonly simpleName: string;
+};
+
 export type DeclaredType = {
   readonly name: string;
   readonly line: number;

@@ -33,7 +33,7 @@ export function module(
   },
 ): ModuleProject {
   const { classes, main = [], tests = [], traits = [] } = options;
-  const reportRoot = path.join(root, '.reports', qualifier || 'root');
+  const reportRoot = path.join(root, '.nitpicker', 'reports', qualifier || 'root');
   writeFiles(reportRoot, {
     'jdeps-classes.txt': classes.map((name) => `${name}\n`).join(''),
     'jdeps.txt': main.map(edge).join(''),
