@@ -16,21 +16,17 @@ const linksTo = (text: string): string[] =>
   );
 
 describe('the output blocks of the documentation', () => {
-  it.each(['README.md', 'docs/examples.md'])(
-    'match what the console renderer prints in %s',
-    (file) => {
-      const text = read(file);
-      expect(applyExamples(text), `run npm run gen:checks to update ${file}`).toBe(text);
-    },
-  );
+  it('match what the console renderer prints', () => {
+    const text = read('docs/examples.md');
+    expect(applyExamples(text), 'run npm run gen:checks to update docs/examples.md').toBe(text);
+  });
 
-  it('shows the README sample in the grouped layout, once per rule', () => {
-    const readme = read('README.md');
-    expect(markers(readme)).toEqual(['typescript-failing']);
-    expect(readme.split('\n').filter((line) => line.includes('by area:'))).toEqual([
+  it('shows the failing sample in the grouped layout, once per rule', () => {
+    const sample = EXAMPLE_BLOCKS['typescript-failing']?.text ?? '';
+    expect(sample.split('\n').filter((line) => line.includes('by area:'))).toEqual([
       '  by area: lint 3 · mutation 1',
     ]);
-    expect(readme.match(/If this is intended, add/gu)).toHaveLength(4);
+    expect(sample.match(/If this is intended, add/gu)).toHaveLength(4);
   });
 
   it('renders every marker, so none is left unmatched', () => {
@@ -46,7 +42,7 @@ describe('the output blocks of the documentation', () => {
   });
 
   it('links the examples page from the README and the usage guide', () => {
-    expect(linksTo(read('README.md'))).toEqual(['docs/examples.md', 'docs/examples.md']);
+    expect(read('README.md')).toContain('](docs/examples.md#what-it-catches)');
     expect(linksTo(read('docs/usage.md'))).toEqual(['examples.md']);
   });
 });

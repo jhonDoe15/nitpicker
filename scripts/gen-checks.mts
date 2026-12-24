@@ -17,7 +17,6 @@ export const GENERATED_FILES = [
   },
   { file: path.join(repositoryRoot, 'docs/ci.md'), generate: applyActionReference },
   { file: path.join(repositoryRoot, 'docs/compatibility.md'), generate: applySupportMatrix },
-  { file: path.join(repositoryRoot, 'README.md'), generate: applyExamples },
   { file: path.join(repositoryRoot, 'docs/examples.md'), generate: applyExamples },
   { file: path.join(repositoryRoot, 'docs/agents-snippet.md'), generate: applySnippetSections },
   ...SLOTS.map(({ preset }) => ({
