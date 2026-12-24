@@ -118,6 +118,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Add @Valid to the field, or to the element type of the list. Validation goes into a nested object only where @Valid is written, so its constraints are never checked.',
   },
   {
+    rule: 'ValidationProviderMissing',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add spring-boot-starter-validation. If a provider is there but for the other namespace (javax or jakarta), drop its pinned version. The annotations alone check nothing: Spring looks for a Bean Validation provider such as Hibernate Validator when it starts, and without one it goes on and ignores every @Valid and @Validated.',
+  },
+  {
     rule: 'ServiceConstraintsNotValidated',
     scope: MAIN_SOURCES_ONLY,
     spring: true,

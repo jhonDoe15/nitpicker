@@ -2,6 +2,7 @@
 //! class only when the class is `@Validated`, so without it the application starts with any value.
 mod methods;
 mod nested;
+mod provider;
 mod shape;
 
 use crate::engine::finding::Finding;
@@ -18,6 +19,7 @@ use tree_sitter::Node;
 
 pub use methods::ServiceConstraintsNotValidated;
 pub use nested::NestedConstraintsNotCascaded;
+pub use provider::ValidationProviderMissing;
 
 pub const ID: &str = "ConfigurationPropertiesNotValidated";
 
