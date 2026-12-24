@@ -95,6 +95,14 @@ it('recognizes method references passed through destructuring', () => {
   ).toEqual([]);
 });
 
+it.each([
+  'function run({ required, optional }: Port) { required(); optional(); } run(new Implementation());',
+  'const run = ({ inner: { required, optional } }: { inner: Port }) => { required(); optional(); }; run;',
+  'const make: (use: (port: Port) => void) => void = () => {}; make(({ required, optional }) => {});',
+])('counts a member read by a destructuring pattern: %s', (consumer) => {
+  expect(analyzeFixture(consumer)).toEqual([]);
+});
+
 it('recognizes literal element access through the public interface', () => {
   expect(
     analyzeFixture(
