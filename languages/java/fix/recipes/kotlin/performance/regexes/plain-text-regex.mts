@@ -1,7 +1,7 @@
+import { trimmed as untypedTrimmed } from '../../../../../adapters/kotlin/scan/templates/plus-operands.mts';
 import {
   literalText as untypedLiteralText,
   regexSites as untypedRegexSites,
-  trimmed as untypedTrimmed,
 } from '../../../../../adapters/kotlin/scan/regexes/regex-values.mts';
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
 import { splitArguments } from '../../shared/kotlin-scan.mts';

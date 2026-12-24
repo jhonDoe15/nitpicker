@@ -7,6 +7,7 @@ const PARTIAL_MATCHER = 'partialMatcher';
 
 export type AssertionVerdict = typeof PARTIAL_OUTPUT | typeof PARTIAL_MATCHER | undefined;
 type Argument = TSESTree.CallExpressionArgument | undefined;
+type IsArray = (node: TSESTree.Node | undefined) => boolean;
 
 const ASSERT_NAMESPACE = 'assert';
 const TRUTHY_ASSERTIONS = new Set(['ok', 'isTrue']);
@@ -86,11 +87,13 @@ function assertMethod(callee: TSESTree.Node): string {
     : '';
 }
 
-function isIncludesCall(node: Argument): boolean {
+function isIncludesCall(node: Argument, isArray: IsArray): boolean {
   return (
     node?.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression &&
     memberName(node.callee) === 'includes' &&
-    isTextArgument(node.arguments[0])
+    isTextArgument(node.arguments[0]) &&
+    !isArray(node.callee.object)
   );
 }
 
@@ -98,20 +101,25 @@ function textVerdict(node: Argument): AssertionVerdict {
   return isTextArgument(node) ? PARTIAL_OUTPUT : undefined;
 }
 
-function includedValueVerdict(expected: Argument): AssertionVerdict {
-  return expected?.type === AST_NODE_TYPES.ObjectExpression
-    ? PARTIAL_MATCHER
-    : textVerdict(expected);
+function includedValueVerdict(
+  subject: Argument,
+  expected: Argument,
+  isArray: IsArray,
+): AssertionVerdict {
+  if (expected?.type === AST_NODE_TYPES.ObjectExpression) {
+    return PARTIAL_MATCHER;
+  }
+  return isArray(subject) ? undefined : textVerdict(expected);
 }
 
-function assertVerdict(node: TSESTree.CallExpression): AssertionVerdict {
+function assertVerdict(node: TSESTree.CallExpression, isArray: IsArray): AssertionVerdict {
   const method = assertMethod(node.callee);
   const [actual, expected] = node.arguments;
-  if (TRUTHY_ASSERTIONS.has(method) && isIncludesCall(actual)) {
+  if (TRUTHY_ASSERTIONS.has(method) && isIncludesCall(actual, isArray)) {
     return PARTIAL_OUTPUT;
   }
   if (method === 'include') {
-    return includedValueVerdict(expected);
+    return includedValueVerdict(actual, expected, isArray);
   }
   if (method === 'match') {
     return isFragmentPattern(expected) ? PARTIAL_OUTPUT : undefined;
@@ -141,10 +149,13 @@ function chaiCollectionVerdict(
 function chaiMethodVerdict(
   node: TSESTree.CallExpression,
   links: readonly (string | undefined)[],
+  isCollection: boolean,
 ): AssertionVerdict {
   const method = String(memberName(node.callee));
   if (CHAI_INCLUDES.has(method)) {
-    return links.includes('deep') ? PARTIAL_OUTPUT : includedValueVerdict(node.arguments[0]);
+    return links.includes('deep')
+      ? PARTIAL_OUTPUT
+      : includedValueVerdict(undefined, node.arguments[0], () => isCollection);
   }
   if (method === 'string') {
     return textVerdict(node.arguments[0]);
@@ -158,18 +169,24 @@ function chaiMethodVerdict(
 function chaiVerdict(
   node: TSESTree.CallExpression,
   callee: TSESTree.MemberExpression,
+  isArray: IsArray,
 ): AssertionVerdict {
   const chain = chaiLinks(callee);
-  if (!isExpectCall(chain.at(-1))) {
+  const root = chain.at(-1);
+  if (!isExpectCall(root)) {
     return undefined;
   }
   const links = chain.map((link) => memberName(link));
-  return links.includes('not') ? undefined : chaiMethodVerdict(node, links);
+  const subject = root?.type === AST_NODE_TYPES.CallExpression ? root.arguments[0] : undefined;
+  return links.includes('not') ? undefined : chaiMethodVerdict(node, links, isArray(subject));
 }
 
-export function runnerAssertionVerdict(node: TSESTree.CallExpression): AssertionVerdict {
+export function runnerAssertionVerdict(
+  node: TSESTree.CallExpression,
+  isArray: IsArray,
+): AssertionVerdict {
   const { callee } = node;
   return callee.type === AST_NODE_TYPES.MemberExpression && !isAssertNamespace(callee.object)
-    ? chaiVerdict(node, callee)
-    : assertVerdict(node);
+    ? chaiVerdict(node, callee, isArray)
+    : assertVerdict(node, isArray);
 }

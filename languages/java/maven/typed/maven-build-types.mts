@@ -60,6 +60,7 @@ export type MavenPresetRun = {
 };
 export type Prepared = {
   readonly modules: MavenModule[];
+  readonly reactor: MavenModule[];
   readonly built: MavenModule[];
   readonly scope: MavenScope;
   readonly kotlin: unknown;
@@ -71,6 +72,7 @@ export type Prepared = {
 };
 export type ReadModules = {
   readonly modules: MavenModule[];
+  readonly reactor: MavenModule[];
   readonly built: MavenModule[];
   readonly scope: MavenScope;
   readonly effectivePom: unknown;

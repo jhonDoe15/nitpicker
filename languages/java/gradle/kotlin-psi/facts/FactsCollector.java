@@ -167,6 +167,8 @@ public final class FactsCollector {
       calls.call((KtCallExpression) element, frame);
       timeouts.call((KtCallExpression) element, frame);
       locking.call((KtCallExpression) element, frame);
+    } else if (element instanceof KtCallableReferenceExpression) {
+      locking.reference((KtCallableReferenceExpression) element, frame);
     } else if (element instanceof KtSuperTypeCallEntry) {
       KtSuperTypeCallEntry entry = (KtSuperTypeCallEntry) element;
       calls.delegation(element, nameOf(entry.getCalleeExpression()), entry.getValueArguments(), List.of());

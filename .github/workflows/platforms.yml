@@ -331,6 +331,14 @@ jobs:
           node scripts/platforms/smoke.mts gradle --output reports/floors/gradle-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/gradle.txt \
             reports/floors/gradle reports/floors/gradle-floor
+      # Both runs use the reference Gradle, so only the Kotlin version differs.
+      - name: Oldest Kotlin gives the findings of current Kotlin
+        run: |
+          export NITPICKER_GRADLE="$REFERENCE_GRADLE"
+          node scripts/platforms/smoke.mts kotlin --output reports/floors/kotlin
+          node scripts/platforms/smoke.mts kotlin --kotlin 1.9.25 --output reports/floors/kotlin-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/kotlin.txt \
+            reports/floors/kotlin reports/floors/kotlin-floor
       - name: Maven retry options
         run: echo "MAVEN_OPTS=$(cat .github/maven-retries.txt)" >> "$GITHUB_ENV"
       - name: Oldest Maven gives the findings of the runner's Maven
