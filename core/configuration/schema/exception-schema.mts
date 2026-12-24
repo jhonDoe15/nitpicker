@@ -152,7 +152,9 @@ export const pythonTopLevelRestriction = ruleIs({
 });
 
 export const pythonOwnRestriction = ruleIs({
-  not: { enum: ruleSpellings(PYTHON_TOP_LEVEL_EXCEPTION_RULES) },
+  not: {
+    enum: ruleSpellings([...PYTHON_TOP_LEVEL_EXCEPTION_RULES, ...rulesUnreportedBy('python')]),
+  },
 });
 
 const ownGlobChecks = GLOB_PROBLEMS.flatMap(({ pattern }) =>
