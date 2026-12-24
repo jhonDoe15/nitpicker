@@ -124,6 +124,7 @@ pub struct Store {
     loaded: Mutex<HashMap<String, Arc<Classes>>>,
     forgotten: Mutex<HashSet<String>>,
     decoded_again: AtomicUsize,
+    reads: AtomicUsize,
     headers: Cells<String, Option<Arc<ClassFile>>>,
     jdk: OnceLock<Jdk>,
 }
@@ -180,6 +181,7 @@ impl Store {
         bytes: impl FnOnce() -> Option<Vec<u8>>,
     ) -> Option<Arc<Loaded>> {
         let read = || {
+            self.reads.fetch_add(1, Ordering::Relaxed);
             if entry.again {
                 self.decoded_again.fetch_add(1, Ordering::Relaxed);
             }
@@ -201,6 +203,10 @@ impl Store {
     pub fn decoded(&self) -> usize {
         let count = |classes: &Arc<Classes>| classes.lock().expect("no thread panics while it holds the map").len();
         self.classes().values().map(count).sum()
+    }
+
+    pub fn reads(&self) -> usize {
+        self.reads.load(Ordering::Relaxed)
     }
 
     pub fn decoded_again(&self) -> usize {
