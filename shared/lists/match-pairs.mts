@@ -12,3 +12,7 @@ export function matchPairs(
     ]),
   );
 }
+
+export function firstGroups(text: string, pattern: RegExp): string[] {
+  return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
+}

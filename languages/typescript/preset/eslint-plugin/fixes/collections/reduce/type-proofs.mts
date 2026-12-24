@@ -60,7 +60,7 @@ function isPlainConcatMember(
     return true;
   }
   if (checker.isArrayType(member) || checker.isTupleType(member)) {
-    return arrays && !(itemTypesOf(checker, member) ?? [member]).some(mayBeHole);
+    return arrays && !itemTypesOf(checker, member)?.some(mayBeHole);
   }
   return (
     (member.flags & ts.TypeFlags.Object) !== 0 &&

@@ -70,7 +70,7 @@ const pathInside: (base: string, relative: string) => string = untypedPathInside
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;
 
-export function readProject(project: ReportProject): ReadProject {
+function readProject(project: ReportProject): ReadProject {
   function report(name: string): string {
     return readFileSync(pathInside(project.reportRoot, name), 'utf8');
   }

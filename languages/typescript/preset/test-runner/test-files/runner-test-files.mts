@@ -151,11 +151,11 @@ export function runnerTestFileFacts(
   } = {},
 ): TestFileFacts {
   const detected = testRunnerFor(projectRoot, configured, layout);
-  const command = runnerCommand(detected.command, detected.runner) ?? NO_COMMAND;
   const read = READERS[detected.runner];
   if (read === undefined) {
     throw new TypeError(`Unknown test runner: ${detected.runner}`);
   }
+  const command = runnerCommand(detected.command, detected.runner) ?? NO_COMMAND;
   return read({
     projectRoot,
     liveProjectRoot: liveProjectRoot ?? projectRoot,

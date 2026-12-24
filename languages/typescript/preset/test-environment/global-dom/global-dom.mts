@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -39,14 +40,18 @@ function localFile(projectRoot: string, entry: string): string | undefined {
   return existsSync(file) && statSync(file).isFile() ? file : undefined;
 }
 
+export function typeScriptFrom(loaded: unknown): typeof TypeScript {
+  if (!isTypeScriptApi(loaded)) {
+    throw new TypeError('The selected TypeScript API does not load');
+  }
+  return loaded;
+}
+
 function fileEnvironment(file: string): string | undefined {
   if (!SCRIPT_FILE.test(file)) {
     return undefined;
   }
-  const ts: unknown = createRequire(import.meta.url)(selectTypeScriptApi().file);
-  if (!isTypeScriptApi(ts)) {
-    throw new TypeError('The selected TypeScript API does not load');
-  }
+  const ts = typeScriptFrom(createRequire(import.meta.url)(selectTypeScriptApi().file));
   const { importedFiles } = ts.preProcessFile(readFileSync(file, 'utf8'), true, true);
   return importedFiles
     .map(({ fileName }) => registeredEnvironment(fileName))

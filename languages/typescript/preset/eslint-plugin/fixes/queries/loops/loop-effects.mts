@@ -4,7 +4,7 @@ import { contains } from '../../../rules/typed/node-views.mts';
 import { isFunction } from '../../../rules/typed/syntax-views.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { callEffects } from '../../../rules/support/io-effects.mts';
-import type { LoopCall } from './loop-call.mts';
+import type { LoopCall } from './call/statements.mts';
 
 function isQuiet(context: Context, node: TSESTree.Node, target: TSESTree.CallExpression): boolean {
   if (contains(target, node)) {

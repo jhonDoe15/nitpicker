@@ -22,21 +22,31 @@ const WRITE_TARGETS = new Set<string>([
   AST_NODE_TYPES.CallExpression,
 ]);
 
+function isListDeclaration(declaration: TSESTree.VariableDeclaration): boolean {
+  return (
+    declaration.kind === 'let' &&
+    !declaration.declare &&
+    declaration.declarations.length === 1 &&
+    STATEMENT_LISTS.has(declaration.parent.type)
+  );
+}
+
+function startsAsDenseArray({ id, definite, init }: TSESTree.VariableDeclarator): boolean {
+  return (
+    id.type === AST_NODE_TYPES.Identifier &&
+    !definite &&
+    init?.type === AST_NODE_TYPES.ArrayExpression &&
+    init.elements.every((element) => element !== null)
+  );
+}
+
 function declarationOf(variable: Variable): Declaration | undefined {
   const [definition] = variable.defs;
   if (definition?.type !== DefinitionType.Variable || variable.defs.length !== 1) {
     return undefined;
   }
   const { node: declarator, parent: declaration } = definition;
-  const { init } = declarator;
-  return declaration.kind === 'let' &&
-    !declaration.declare &&
-    declaration.declarations.length === 1 &&
-    STATEMENT_LISTS.has(declaration.parent.type) &&
-    declarator.id.type === AST_NODE_TYPES.Identifier &&
-    !declarator.definite &&
-    init?.type === AST_NODE_TYPES.ArrayExpression &&
-    init.elements.every((element) => element !== null)
+  return isListDeclaration(declaration) && startsAsDenseArray(declarator)
     ? { declaration, declarator }
     : undefined;
 }
@@ -51,18 +61,22 @@ function isPushCall(member: TSESTree.MemberExpression): boolean {
   );
 }
 
+function isWritten(member: TSESTree.MemberExpression): boolean {
+  const user = member.parent;
+  return (
+    WRITE_TARGETS.has(user.type) &&
+    (user.type !== AST_NODE_TYPES.AssignmentExpression || user.left === member) &&
+    (user.type !== AST_NODE_TYPES.CallExpression || user.callee === member)
+  );
+}
+
 function isSafeMemberRead(identifier: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
   const member = identifier.parent;
   if (member.type !== AST_NODE_TYPES.MemberExpression || member.object !== identifier) {
     return false;
   }
   const isLength = !member.computed && member.property.name === 'length';
-  const user = member.parent;
-  const writes =
-    WRITE_TARGETS.has(user.type) &&
-    (user.type !== AST_NODE_TYPES.AssignmentExpression || user.left === member) &&
-    (user.type !== AST_NODE_TYPES.CallExpression || user.callee === member);
-  return ((isLength || member.computed) && !writes) || isPushCall(member);
+  return ((isLength || member.computed) && !isWritten(member)) || isPushCall(member);
 }
 
 function lastEnd(loops: readonly TSESTree.Node[]): number {

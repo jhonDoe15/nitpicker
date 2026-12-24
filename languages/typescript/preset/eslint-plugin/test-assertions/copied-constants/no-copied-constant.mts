@@ -37,6 +37,16 @@ const PIN = 'expect({name}).toBe({value})';
 const MORE_TEST_FUNCTIONS = new Set(['context', 'specify', 'bench']);
 const PATH_CALLS = new Set(['mock', 'doMock', 'unmock', 'importActual', 'requireActual']);
 const STATEMENT = /(?:Statement|Declaration)$/u;
+const SKIPPED_PARENTS = new Set<string>([
+  AST_NODE_TYPES.ImportDeclaration,
+  AST_NODE_TYPES.ExportNamedDeclaration,
+  AST_NODE_TYPES.ExportAllDeclaration,
+  AST_NODE_TYPES.ImportExpression,
+  AST_NODE_TYPES.ImportAttribute,
+  AST_NODE_TYPES.TSLiteralType,
+  AST_NODE_TYPES.TSEnumMember,
+  AST_NODE_TYPES.TSExternalModuleReference,
+]);
 
 function eslintTemplate(template: string): string {
   return template.replaceAll(/\{(\w+)\}/gu, '{{$1}}');
@@ -60,7 +70,7 @@ function seenConstants(
     const only = whole ? undefined : definingModules(target, names.keys(), { root: context.cwd });
     const constants = exportedConstants(target, { root: context.cwd, only });
     for (const [name, value] of constants) {
-      const member = name.split('.').at(-1) ?? name;
+      const member = name.slice(name.lastIndexOf('.') + 1);
       const mentions = [member, ...(member === name ? (names.get(name) ?? []) : [])];
       const entry = { name, owner: specifier, mentions };
       addToGroup(seen, valueKey(value), entry);
@@ -88,18 +98,21 @@ function isTestName(node: TSESTree.Node): boolean {
   return isTestFunctionName(root) || (root !== undefined && MORE_TEST_FUNCTIONS.has(root));
 }
 
-function isPathArgument(node: TSESTree.Node): boolean {
-  const call = node.parent;
-  if (call?.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== node) {
-    return call?.type === AST_NODE_TYPES.ImportExpression;
-  }
-  const { callee } = call;
+function isPathCallee(callee: TSESTree.Node): boolean {
   return (
     (callee.type === AST_NODE_TYPES.Identifier && callee.name === 'require') ||
     (callee.type === AST_NODE_TYPES.MemberExpression &&
       callee.property.type === AST_NODE_TYPES.Identifier &&
       PATH_CALLS.has(callee.property.name))
   );
+}
+
+function isPathArgument(node: TSESTree.Node): boolean {
+  const call = node.parent;
+  if (call?.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== node) {
+    return call?.type === AST_NODE_TYPES.ImportExpression;
+  }
+  return isPathCallee(call.callee);
 }
 
 function isKeyed(node: TSESTree.Node): node is Keyed {
@@ -110,44 +123,48 @@ function isKeyed(node: TSESTree.Node): node is Keyed {
   );
 }
 
+function isKey(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return isKeyed(parent) && parent.key === node && !parent.computed;
+}
+
+function isDirective(parent: TSESTree.Node): boolean {
+  return parent.type === AST_NODE_TYPES.ExpressionStatement && parent.directive !== undefined;
+}
+
 function isSkippedPosition(node: TSESTree.Node): boolean {
   const { parent } = node;
-  if (parent === undefined) {
-    return false;
-  }
   return (
-    parent.type === AST_NODE_TYPES.ImportDeclaration ||
-    parent.type === AST_NODE_TYPES.ExportNamedDeclaration ||
-    parent.type === AST_NODE_TYPES.ExportAllDeclaration ||
-    parent.type === AST_NODE_TYPES.ImportExpression ||
-    parent.type === AST_NODE_TYPES.ImportAttribute ||
-    parent.type === AST_NODE_TYPES.TSLiteralType ||
-    parent.type === AST_NODE_TYPES.TSEnumMember ||
-    parent.type === AST_NODE_TYPES.TSExternalModuleReference ||
-    (isKeyed(parent) && parent.key === node && !parent.computed) ||
-    (parent.type === AST_NODE_TYPES.ExpressionStatement && parent.directive !== undefined) ||
-    isTestName(node) ||
-    isPathArgument(node)
+    parent !== undefined &&
+    (SKIPPED_PARENTS.has(parent.type) ||
+      isKey(parent, node) ||
+      isDirective(parent) ||
+      isTestName(node) ||
+      isPathArgument(node))
   );
+}
+
+function templateOf(node: TSESTree.TemplateLiteral): FoundLiteral | undefined {
+  return node.expressions.length === 0
+    ? { node, value: { kind: 'string', value: node.quasis[0]?.value.cooked ?? '' } }
+    : undefined;
+}
+
+function numberAt(node: TSESTree.Literal, value: number): FoundLiteral {
+  const negated =
+    node.parent.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '-';
+  return negated
+    ? { node: node.parent, value: { kind: 'number', value: -value } }
+    : { node, value: { kind: 'number', value } };
 }
 
 function literalOf(node: Candidate): FoundLiteral | undefined {
   if (node.type === AST_NODE_TYPES.TemplateLiteral) {
-    return node.expressions.length === 0
-      ? { node, value: { kind: 'string', value: node.quasis[0]?.value.cooked ?? '' } }
-      : undefined;
+    return templateOf(node);
   }
   if (typeof node.value === 'string') {
     return { node, value: { kind: 'string', value: node.value } };
   }
-  if (typeof node.value !== 'number') {
-    return undefined;
-  }
-  const negated =
-    node.parent.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '-';
-  return negated
-    ? { node: node.parent, value: { kind: 'number', value: -node.value } }
-    : { node, value: { kind: 'number', value: node.value } };
+  return typeof node.value === 'number' ? numberAt(node, node.value) : undefined;
 }
 
 function isStatement(node: TSESTree.Node): boolean {
@@ -159,7 +176,7 @@ function isStatement(node: TSESTree.Node): boolean {
 
 function statementOf(node: TSESTree.Node): TSESTree.Node {
   const chain = chainOf(node, (link) => (isStatement(link) ? undefined : link.parent));
-  return chain.at(-1) ?? node;
+  return chain.reduce((_, link) => link, node);
 }
 
 function namesConstant(

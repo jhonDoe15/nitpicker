@@ -2,12 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
-import { coverageForMethods } from './istanbul/attribution.mts';
-import {
-  CoverageReportParseError,
-  normalizePathForMatch,
-  parseCoverageReport,
-} from './istanbul/istanbul-report.mts';
+import { coverageForMethods, type AttributedCoverage } from './istanbul/attribution.mts';
+import { normalizePathForMatch, parseCoverageReport } from './istanbul/istanbul-report.mts';
 import { crapScore } from './istanbul/metrics.mts';
 import { describeFunctions } from './functions/describe.mts';
 import { selectSourceFiles, type SourceExclusionAudit } from './source-files.mts';
@@ -41,21 +37,14 @@ function loadCoverage(coverageReportPath: string, projectRoot: string): LoadedCo
       warning: `Warning: Coverage report not found at ${coverageReportPath}. Coverage will be N/A.`,
     };
   }
-  try {
-    return {
-      byFile: parseCoverageReport(coverageReportPath, projectRoot),
-      unknownReason: undefined,
-    };
-  } catch (error) {
-    if (!(error instanceof CoverageReportParseError)) {
-      throw error;
-    }
-    return {
-      byFile: new Map(),
-      unknownReason: 'unparseable_report',
-      warning: `Warning: ${error.message}. Coverage will be N/A.`,
-    };
-  }
+  const byFile = parseCoverageReport(coverageReportPath, projectRoot);
+  return byFile
+    ? { byFile, unknownReason: undefined }
+    : {
+        byFile: new Map(),
+        unknownReason: 'unparseable_report',
+        warning: `Warning: Coverage report at ${coverageReportPath} could not be parsed. Coverage will be N/A.`,
+      };
 }
 
 function suffixMatches(
@@ -87,14 +76,14 @@ function fileCoverageOf(coverage: LoadedCoverage, file: string, relativePath: st
 function methodCoverages(
   descriptors: readonly FunctionDescriptor[],
   fileCoverage: FileLookup,
-): MethodCoverage[] {
+): AttributedCoverage<FunctionDescriptor>[] {
   const withFunctionMap = coverageForMethods(
     descriptors,
     fileCoverage.entry,
     fileCoverage.unknownReason,
   );
   const conflicted = withFunctionMap.some(
-    ({ coverage }) => coverage.unknownReason === 'fnmap_conflict',
+    ({ coverage }) => coverage.coverage.unknownReason === 'fnmap_conflict',
   );
   return conflicted
     ? coverageForMethods(
@@ -107,25 +96,22 @@ function methodCoverages(
 
 function formatDiagnostic(
   sourceFile: TypeScript.SourceFile,
-  diagnostic: TypeScript.Diagnostic,
+  diagnostic: TypeScript.DiagnosticWithLocation,
 ): string {
   const text = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
-  if (diagnostic.start === undefined) {
-    return `unknown location: ${text}`;
-  }
   const position = sourceFile.getLineAndCharacterOfPosition(diagnostic.start);
   return `line ${String(position.line + 1)}, column ${String(position.character + 1)}: ${text}`;
 }
 
 type ParsedSourceFile = TypeScript.SourceFile & {
-  readonly parseDiagnostics: readonly TypeScript.Diagnostic[];
+  readonly parseDiagnostics: readonly TypeScript.DiagnosticWithLocation[];
 };
 
 function hasParseDiagnostics(sourceFile: TypeScript.SourceFile): sourceFile is ParsedSourceFile {
   return 'parseDiagnostics' in sourceFile;
 }
 
-function parseSource(file: string): TypeScript.SourceFile {
+function parseSource(file: string): TypeScript.SourceFile | string {
   const kind = file.toLowerCase().endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(
     file,
@@ -136,11 +122,11 @@ function parseSource(file: string): TypeScript.SourceFile {
   );
   const diagnostics = blockingParseDiagnostics(
     file,
-    hasParseDiagnostics(sourceFile) ? sourceFile.parseDiagnostics : [],
+    [sourceFile].filter(hasParseDiagnostics).flatMap((parsed) => parsed.parseDiagnostics),
   );
   if (diagnostics.length > 0) {
     const messages = diagnostics.map((diagnostic) => formatDiagnostic(sourceFile, diagnostic));
-    throw new SyntaxError(`Unable to parse TypeScript source ${file}: ${messages.join('; ')}`);
+    return `Unable to parse TypeScript source ${file}: ${messages.join('; ')}`;
   }
   return sourceFile;
 }
@@ -167,25 +153,19 @@ function measureFile(
   coverage: LoadedCoverage,
 ): { readonly metrics: FunctionMetric[]; readonly warnings: string[] } {
   const relativePath = path.relative(projectRoot, file).replaceAll('\\', '/');
-  let descriptors: FunctionDescriptor[];
-  try {
-    descriptors = describeFunctions(parseSource(file));
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
+  const parsed = parseSource(file);
+  if (typeof parsed === 'string') {
     return {
       metrics: [],
-      warnings: [`Warning: Could not parse ${relativePath}: ${error.message}. Skipping file.`],
+      warnings: [`Warning: Could not parse ${relativePath}: ${parsed}. Skipping file.`],
     };
   }
+  const descriptors = describeFunctions(parsed);
   const fileCoverage = fileCoverageOf(coverage, file, relativePath);
-  const coverages = methodCoverages(descriptors, fileCoverage);
   return {
-    metrics: descriptors.flatMap((descriptor, index) => {
-      const methodCoverage = coverages[index];
-      return methodCoverage ? [metricOf(descriptor, methodCoverage, relativePath)] : [];
-    }),
+    metrics: methodCoverages(descriptors, fileCoverage).map(({ method, coverage }) =>
+      metricOf(method, coverage, relativePath),
+    ),
     warnings: fileCoverage.warning ? [fileCoverage.warning] : [],
   };
 }

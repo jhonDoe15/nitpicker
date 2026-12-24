@@ -23,11 +23,11 @@ type JestRead = { readonly config?: unknown; readonly failure?: string | undefin
 const NO_COMMAND: TestCommandView = { environment: {}, nodeArguments: [], arguments_: [] };
 
 function configArgument(tokens: readonly string[]): string | undefined {
-  const index = tokens.findIndex((token) => CONFIG_OPTIONS.has(token.split('=')[0] ?? ''));
+  const index = tokens.findIndex((token) => CONFIG_OPTIONS.has(String(token.split('=')[0])));
   if (index === -1) {
     return undefined;
   }
-  const [, ...value] = (tokens[index] ?? '').split('=');
+  const [, ...value] = String(tokens[index]).split('=');
   return value.length > 0 ? value.join('=') : tokens[index + 1];
 }
 

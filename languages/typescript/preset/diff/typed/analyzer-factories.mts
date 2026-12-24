@@ -21,7 +21,7 @@ function isAnalyzerBody(value: unknown): value is AnalyzerBody {
   );
 }
 
-function analyzerBodyOf(value: unknown): AnalyzerBody {
+export function analyzerBodyOf(value: unknown): AnalyzerBody {
   if (!isAnalyzerBody(value)) {
     throw new TypeError('An analyzer factory must return an analyzer');
   }

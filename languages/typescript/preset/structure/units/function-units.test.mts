@@ -155,3 +155,25 @@ describe('functionUnits over curried functions', () => {
     ]);
   });
 });
+
+describe('functionUnits over names it takes from the surrounding syntax', () => {
+  it('reads a quoted method name, a parenthesized curried body and a default export', () => {
+    expect(
+      unitsOf(
+        [
+          "const api = { 'get item'() {} };",
+          'const wrap = (a) => ((b) => a + b);',
+          'export default (() => 1) as unknown;',
+          'register(class { run() {} });',
+          'register({ go() {} });',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      'function 1 api.get item',
+      'function 2 wrap',
+      'function 3 default',
+      'function 4 <anonymous>.run',
+      'function 5 go',
+    ]);
+  });
+});

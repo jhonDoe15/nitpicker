@@ -24,7 +24,7 @@ function project() {
   });
 }
 
-function lint(root: string, code: string) {
+function lint(root: string, code: string, library = 'joi') {
   const file = path.join(root, 'src/a.ts');
   writeFileSync(file, code);
   const linter = new linterClass({ cwd: root });
@@ -38,7 +38,7 @@ function lint(root: string, code: string) {
           sourceType: 'module',
           parserOptions: { project: path.join(root, 'tsconfig.json'), tsconfigRootDir: root },
         },
-        plugins: { p: { rules: { g: boundaryGuardRule({ validation: ['joi'], logger: [] }) } } },
+        plugins: { p: { rules: { g: boundaryGuardRule({ validation: [library], logger: [] }) } } },
         rules: { 'p/g': 'error' },
       },
     ],
@@ -61,5 +61,20 @@ describe('schema receivers with type information', () => {
       "import { other } from './shared';\nexport const a = other.validate(JSON.parse('1'));\n";
 
     expect(lint(root, code).map(({ line, ruleId }) => [line, ruleId])).toEqual([[2, 'p/g']]);
+  });
+
+  it.each([
+    [
+      'joi',
+      'a primitive value',
+      'const form: string = "";\nexport const a = form.validate(JSON.parse("1"));\n',
+    ],
+    [
+      'ajv',
+      'a called parameter',
+      'export const a = (run: (value: unknown) => unknown) => run(JSON.parse("1"));\n',
+    ],
+  ])('for %s flags %s whose type no library declares', (library, _name, code) => {
+    expect(lint(project(), code, library).map(({ ruleId }) => ruleId)).toEqual(['p/g']);
   });
 });

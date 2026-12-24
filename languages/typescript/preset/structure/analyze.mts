@@ -80,10 +80,10 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
   let maxControlNesting = 0;
 
   function opensLevel(node: TypeScript.Node, parent: TypeScript.Node): boolean {
-    return node !== functionNode && isControlNode(node) && !isElseIf(node, parent);
+    return isControlNode(node) && !isElseIf(node, parent);
   }
   function children({ node, depth, parent }: WalkStep): WalkStep[] {
-    if (node !== functionNode && isFunctionLike(node)) {
+    if (isFunctionLike(node)) {
       return [];
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
@@ -94,10 +94,10 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
   }
   const root: WalkStep = { node: functionNode.body, depth: 0, parent: functionNode };
   for (const { node, depth, parent } of depthFirst(root, children)) {
-    if (node !== functionNode && isFunctionLike(node)) {
+    if (isFunctionLike(node)) {
       continue;
     }
-    if (node !== functionNode && ts.isStatement(node) && !ts.isBlock(node)) {
+    if (ts.isStatement(node) && !ts.isBlock(node)) {
       statements += 1;
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
@@ -124,7 +124,7 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
         function: names.get(node),
         ...location(sourceFile, node),
         parameters: largest(chain.map(passedParameters)),
-        ...functionBodyMetrics(chain.at(-1) ?? node),
+        ...functionBodyMetrics(chain.reduce((_outer, link) => link, node)),
       });
     }
     if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
@@ -174,9 +174,13 @@ function productionFiles(root: string, displayRoot: string, layout: StructureLay
     .sort();
 }
 
-function analyzeParsableSource(source: string, filename: string): SourceAnalysis | UnparsedSource {
+export function analyzeParsableSource(
+  source: string,
+  filename: string,
+  analyze: (source: string, filename: string) => SourceAnalysis,
+): SourceAnalysis | UnparsedSource {
   try {
-    return analyzeSource(source, filename);
+    return analyze(source, filename);
   } catch (error) {
     if (error instanceof SyntaxError) {
       return { file: filename, reason: error.message.replace(`Unable to parse ${filename}: `, '') };
@@ -208,7 +212,7 @@ function analyzedFiles(
   for (const { path: file, display: displayPath } of files) {
     const analysis =
       engine?.analysisOf(displayPath) ??
-      analyzeParsableSource(readFileSync(file, 'utf8'), displayPath);
+      analyzeParsableSource(readFileSync(file, 'utf8'), displayPath, analyzeSource);
     if ('reason' in analysis) {
       unparsed.push(analysis);
       continue;

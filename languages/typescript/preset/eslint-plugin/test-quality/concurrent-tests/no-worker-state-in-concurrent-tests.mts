@@ -71,8 +71,8 @@ function runsConcurrently(call: TSESTree.CallExpression, byDefault: boolean): bo
     return own === CONCURRENT;
   }
   const suite = ancestorsOf(call)
-    .filter((ancestor) => isSuiteCall(ancestor))
-    .map((ancestor) => (isSuiteCall(ancestor) ? modeOf(ancestor) : INHERIT))
+    .filter(isSuiteCall)
+    .map(modeOf)
     .find((mode) => mode !== INHERIT);
   return suite === undefined ? byDefault : suite === CONCURRENT;
 }
@@ -81,10 +81,6 @@ function eachHookBody(call: TSESTree.CallExpression): TSESTree.Node | undefined 
   return call.callee.type === AST_NODE_TYPES.Identifier && EACH_HOOKS.has(call.callee.name)
     ? callbackOf(call)
     : undefined;
-}
-
-function hookContainer(call: TSESTree.CallExpression): TSESTree.Node {
-  return call.parent.parent ?? call;
 }
 
 function weightOf(owner: Owner): number {
@@ -114,12 +110,12 @@ function runsBesideOthers(owners: readonly Owner[], owner: Owner): boolean {
   if (!owner.hook) {
     return owner.concurrent && concurrentTestsBeside(owners, suiteOf(owner.call)) >= 2;
   }
-  const container = hookContainer(owner.call);
+  const containers = ancestorsOf(owner.call).slice(1, 2);
   return owners.some(
     (test) =>
       !test.hook &&
       test.concurrent &&
-      contains(container, test.call) &&
+      containers.some((container) => contains(container, test.call)) &&
       concurrentTestsBeside(owners, suiteOf(test.call)) >= 2,
   );
 }
