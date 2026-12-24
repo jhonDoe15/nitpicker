@@ -17,6 +17,7 @@ on:
       - 'languages/java/adapters/reuse/**'
       - 'languages/java/adapters/near-duplicates/tree/**'
       - 'shared/engine/**'
+      - 'shared/engine-checks/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
       - 'shared/logic/**'

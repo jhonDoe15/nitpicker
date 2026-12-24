@@ -18,7 +18,7 @@ await loadLanguages(['rust']);
 const rustE2eEnabled = process.env['NITPICKER_RUST_E2E'] === '1';
 const temporaryRoot = temporaryRootMaker('rust-reuse-');
 const UNTESTED_LOOKUP = TESTED_LOOKUP.split('#[cfg(test)]', 1).join('');
-const HOUR_MS = 60 * 60 * 1000;
+const EARLIER = new Date('2026-01-01T00:00:00Z');
 
 const WITH_DEPENDENCY = {
   ...CRATE_FILES,
@@ -36,9 +36,8 @@ function checkout(lookup: string): string {
 
 function checkedOutEarlier(lookup: string): string {
   const root = checkout(lookup);
-  const earlier = new Date(Date.now() - HOUR_MS);
   for (const file of Object.keys(WITH_DEPENDENCY).concat('src/lookup.rs')) {
-    utimesSync(path.join(root, file), earlier, earlier);
+    utimesSync(path.join(root, file), EARLIER, EARLIER);
   }
   return root;
 }
@@ -53,8 +52,12 @@ function analyze({ liveRoot, cache }: Project, projectRoot: string, part = 'rust
   return findings.map(({ tool, rule, path: file }) => `${tool}/${rule} ${file}`);
 }
 
+function ofTool(findings: readonly string[], tool: string): string[] {
+  return findings.filter((finding) => finding.startsWith(`${tool}/`));
+}
+
 function builtDependencies({ cache }: Project): Map<string, number> {
-  const pattern = '**/.fingerprint/itoa-*/*';
+  const pattern = '**/{.fingerprint/itoa-*,build/itoa/*/fingerprint}/invoked.timestamp';
   const folder = path.join(cache, 'nitpicker', 'cargo-target');
   return new Map(
     globSync(pattern, { cwd: folder }).map((file) => [
@@ -102,9 +105,9 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     const built = builtDependencies(own);
     const second = analyze(own, checkedOutEarlier(UNTESTED_LOOKUP));
 
-    expect(first).toContain('clippy/unwrap_used src/lookup.rs');
-    expect(second.filter((finding) => finding.startsWith('clippy/'))).toEqual([]);
-    expect(built.size).toBeGreaterThan(0);
+    expect(ofTool(first, 'clippy')).toEqual(['clippy/unwrap_used src/lookup.rs']);
+    expect(ofTool(second, 'clippy')).toEqual([]);
+    expect(built.size).toBe(1);
     expect(builtDependencies(own)).toEqual(built);
   });
 
@@ -118,7 +121,7 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
 
     expect(first).toEqual([]);
     expect(second).toEqual([uncovered]);
-    expect(built.size).toBeGreaterThan(0);
+    expect(built.size).toBe(1);
     expect(builtDependencies(own)).toEqual(built);
     expect(existsSync(path.join(own.liveRoot, 'target'))).toBe(false);
   });
@@ -139,6 +142,6 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     const working = withHelper('/// One.\n#[must_use]\npub fn one() -> u8 {\n    1\n}\n');
 
     expect(analyze(own, working)).toEqual([]);
-    expect(analyze(own, broken)).toContain('build/compile-error src/lookup.rs');
+    expect(ofTool(analyze(own, broken), 'build')).toEqual(['build/compile-error src/lookup.rs']);
   });
 });

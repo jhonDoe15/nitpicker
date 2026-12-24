@@ -2209,7 +2209,7 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
-- `repeated-condition` (Java): one condition on a type of the project written in several files.
+- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.

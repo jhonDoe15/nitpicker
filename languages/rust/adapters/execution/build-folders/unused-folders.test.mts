@@ -6,16 +6,15 @@ import { useProjectFolder } from './unused-folders.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-unused-');
 const DAY_MS = 24 * 60 * 60 * 1000;
-const [USED, RECENT, OLD] = ['a', 'b', 'c'].map((letter) => letter.repeat(16)) as [
-  string,
-  string,
-  string,
-];
+const NOW = new Date('2026-06-15T12:00:00Z');
+const USED = 'a'.repeat(16);
+const RECENT = 'b'.repeat(16);
+const OLD = 'c'.repeat(16);
 
 function usedDaysAgo(folder: string, days: number): void {
   mkdirSync(path.join(folder, 'head'), { recursive: true });
   writeFileSync(path.join(folder, 'head', 'artifact'), '');
-  const at = new Date(Date.now() - days * DAY_MS);
+  const at = new Date(NOW.getTime() - days * DAY_MS);
   utimesSync(folder, at, at);
 }
 
@@ -27,7 +26,7 @@ describe('useProjectFolder', () => {
     usedDaysAgo(path.join(root, `${'d'.repeat(16)}.unused`), 0);
     usedDaysAgo(path.join(root, 'debug'), 100);
 
-    useProjectFolder(path.join(root, USED), root);
+    useProjectFolder(path.join(root, USED), root, NOW);
 
     expect(readdirSync(root).toSorted()).toEqual([USED, RECENT, 'debug']);
   });
@@ -36,10 +35,10 @@ describe('useProjectFolder', () => {
     const folder = path.join(temporaryRoot(), OLD);
     usedDaysAgo(folder, 100);
 
-    useProjectFolder(folder, folder);
+    useProjectFolder(folder, folder, NOW);
 
     expect(readdirSync(path.join(folder, 'head'))).toEqual(['artifact']);
-    expect(Date.now() - statSync(folder).mtimeMs).toBeLessThan(DAY_MS);
+    expect(statSync(folder).mtime).toEqual(NOW);
   });
 
   it('removes the folder of a checkout that is gone after a day', () => {
@@ -51,7 +50,7 @@ describe('useProjectFolder', () => {
       usedDaysAgo(path.join(root, name), name === 'd'.repeat(16) ? 0 : 2);
     }
 
-    useProjectFolder(path.join(root, USED), root);
+    useProjectFolder(path.join(root, USED), root, NOW);
 
     expect(readdirSync(root).toSorted()).toEqual([USED, RECENT, 'd'.repeat(16)]);
   });
@@ -61,7 +60,7 @@ describe('useProjectFolder', () => {
     usedDaysAgo(path.join(root, OLD), 100);
     mkdirSync(path.join(root, 'folders.lock'));
 
-    useProjectFolder(path.join(root, USED), root);
+    useProjectFolder(path.join(root, USED), root, NOW);
 
     expect(readdirSync(root).toSorted()).toEqual([USED, OLD, 'folders.lock']);
   });

@@ -418,12 +418,12 @@
     },
     {
       "rule": "no-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
       "rule": "nitpicker/test-must-use-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
@@ -479,12 +479,12 @@
     {
       "rule": "stability-direction",
       "paths": ["shared/logic"],
-      "reason": "shared/processes sizes the memory of a run once, through the memoizing helper in shared/values, a folder of plain value helpers that imports only shared/lists; the rise in the instability of shared/processes is one edge to more stable code."
+      "reason": "shared/processes sizes the memory of a run once, through the memoizing helper in shared/values, a folder of plain value helpers that imports only shared/lists and shared/file-chunks; the rise in the instability of shared/processes is one edge to more stable code."
     },
     {
       "rule": "stability-direction",
       "paths": ["shared/near-duplicates"],
-      "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values, its only edge out of the folder; shared/values holds plain value helpers that import only shared/lists, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
+      "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values; shared/values holds plain value helpers that import only shared/lists and shared/file-chunks, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
     },
     {
       "rule": "unlisted-dependency",

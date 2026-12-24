@@ -26,7 +26,9 @@ import { chainOf } from '../../../shared/traversal.mts';
 import { applyDisable, readConfigFile } from '../../configuration/config.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { withLanguages } from '../../languages/language-table.mts';
+import { summaryLine } from './summary-line.mts';
 import { docsRootUrl } from '../../../shared/messages/docs-url.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
 import { analyzersOf } from '../../../shared/values/analyzers.mts';
 import type { ExitCode, TextOutput } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -49,7 +51,6 @@ type RulesProperty = 'preset' | 'tool' | 'label';
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE = `Usage: nitpicker rules [--preset <${PRESETS.join('|')}>] [--tool <name>] [--label <label>]... [--fixable]\n`;
 const DEFAULT_PRESET = 'typescript';
-const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/su;
 const INDENT = '  ';
 const CHECKS_PAGE = 'checks';
 const CHECKS_CATALOG = 'spec/checks.md';
@@ -102,7 +103,10 @@ function explained({ index, root }: Reference, name: string): string[] {
   return rules.length === 0 ? [] : [categoryText(name, rules, root)];
 }
 
-export function runExplainCommand({ commandArguments, stdout, stderr }: ReferenceCli): number {
+export function runExplainCommand(
+  { commandArguments, stdout, stderr }: ReferenceCli,
+  docsRoot: () => string | undefined = docsRootUrl,
+): number {
   if (commandArguments.includes('--help')) {
     stdout.write(EXPLAIN_USAGE);
     return 0;
@@ -114,7 +118,7 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
     stderr.write(EXPLAIN_USAGE);
     return 2;
   }
-  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRootUrl() };
+  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRoot() };
   const index = reference.index;
   const texts = new Map(commandArguments.map((name) => [name, explained(reference, name)]));
   const unknown = commandArguments.filter((name) => texts.get(name)?.length === 0);
@@ -218,11 +222,6 @@ function reportsFor(names: readonly string[] | undefined, enabled: ReadonlySet<s
   return names !== undefined && (names.length === 0 || names.some((name) => enabled.has(name)));
 }
 
-function summaryLine(entry: RuleEntry, root: string | undefined): string {
-  const sentence = FIRST_SENTENCE.exec(entry.summary)?.[0] ?? entry.summary;
-  return `${entry.id}  ${plainText(sentence.replaceAll(/\s+/gu, ' '), root)}`;
-}
-
 function listedEntries(
   preset: string,
   config: NitpickerConfig,
@@ -241,7 +240,7 @@ function listedEntries(
       (entry) => tool === undefined || [entry.tool, ...(entry.findingTools ?? [])].includes(tool),
     )
     .filter((entry) => !fixable || FIXABLE_STATUSES.has(fixStatusIn(entry, preset)))
-    .filter((entry) => filter === undefined || matchesFilter(entry.labels ?? [], filter));
+    .filter((entry) => filter === undefined || matchesFilter(textsOf(entry.labels), filter));
 }
 
 function rulesPreset(

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
 import { fieldOf, parseJson, messageOf } from '../../../../shared/values/readers.mts';
 
@@ -40,12 +41,8 @@ function untrackedFiles(repositoryRoot: string, exclusions: readonly string[]): 
 }
 
 function fingerprint(repositoryRoot: string, file: string): Fingerprint {
-  const full = path.resolve(repositoryRoot, file);
-  const relative = path.relative(repositoryRoot, full);
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
-    return { kind: 'outside', value: '' };
-  }
   try {
+    const full = insideFolder(repositoryRoot, file, 'untracked file');
     const stat = lstatSync(full);
     if (stat.isFile() && stat.size <= MAX_HASHED_BYTES) {
       return {
@@ -55,7 +52,7 @@ function fingerprint(repositoryRoot: string, file: string): Fingerprint {
     }
     return { kind: 'stat', value: `${String(stat.size)}:${String(stat.mtimeMs)}` };
   } catch (error) {
-    return { kind: 'unreadable', value: error instanceof Error ? error.name : '' };
+    return { kind: 'unreadable', value: messageOf(error) };
   }
 }
 

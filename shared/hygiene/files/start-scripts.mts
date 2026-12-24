@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { pathInside } from '../../filesystem.mts';
-import { readJson } from './known-files.mts';
+import { readJson } from '../../values/json/json-read.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { fieldOf, isPlainObject } from '../../values/readers.mts';
 

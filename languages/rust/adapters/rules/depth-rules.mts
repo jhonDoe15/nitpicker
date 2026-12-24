@@ -1,3 +1,4 @@
+import { repeatFindings } from '../../../../shared/engine-checks/stated-values/stated-values.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { DESIGN_RULE_IDS } from '../../../../shared/project-rules/design/design-rules.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
@@ -11,7 +12,7 @@ const sharedFactFindings: (
   options: Readonly<Record<string, unknown>>,
 ) => FindingRow[] = untypedSharedFactFindings;
 
-export function rustDepthFindings(
+function designFindings(
   report: unknown,
   checked: readonly RustSource[],
   policy: RustPolicy,
@@ -29,8 +30,24 @@ export function rustDepthFindings(
     {
       language: LANGUAGE,
       analyzerName: STRUCTURE_TOOL,
-      rules: [DESIGN_RULE_IDS.shallowModule, DESIGN_RULE_IDS.repeatedPolicyDecision],
+      rules: [
+        DESIGN_RULE_IDS.shallowModule,
+        DESIGN_RULE_IDS.repeatedPolicyDecision,
+        DESIGN_RULE_IDS.callerProtocol,
+      ],
       policy: { exceptions: policy.exceptions ?? [] },
     },
   );
+}
+
+export function rustDepthFindings(
+  report: unknown,
+  checked: readonly RustSource[],
+  policy: RustPolicy,
+): FindingRow[] {
+  const request = { analyzerName: STRUCTURE_TOOL, exceptions: policy.exceptions };
+  return [
+    ...designFindings(report, checked, policy),
+    ...repeatFindings(request, listOf(fieldOf(report, 'repeats'))),
+  ];
 }

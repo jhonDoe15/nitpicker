@@ -13,7 +13,7 @@ const LISTED = 'worktree ';
 type Git = (args: readonly string[]) => string;
 
 export function recordOwner(temporaryRoot: string, pid: number = process.pid): void {
-  const record = `${String(pid)}\n${processIdentity(pid) ?? ''}\n${processNamespace() ?? ''}`;
+  const record = `${String(pid)}\n${processIdentity(pid) ?? ''}\n${processNamespace()}`;
   writeFileSync(path.join(temporaryRoot, OWNER_FILE), record);
 }
 
@@ -21,7 +21,7 @@ function isAbandoned(temporaryRoot: string): boolean {
   const read = attempt(() => readFileSync(path.join(temporaryRoot, OWNER_FILE), 'utf8'));
   const [first, identity, namespace] = read.ok ? read.value.split(/\r?\n/u) : [];
   const pid = Number(first);
-  if (!Number.isInteger(pid) || pid < 1 || namespace !== (processNamespace() ?? '')) {
+  if (!Number.isInteger(pid) || pid < 1 || namespace !== processNamespace()) {
     return false;
   }
   const probes = { isAlive: isProcessAlive, identityOf: processIdentity };

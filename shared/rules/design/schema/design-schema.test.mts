@@ -36,6 +36,7 @@ describe('design facts schema', () => {
           cleanup: true,
           branch: ['0:then'],
           mutation: 'push',
+          run: '12:0',
         },
       ],
       paramUses: [

@@ -1,7 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { javaCommand } from '../../../maven/programs/java-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
@@ -132,9 +131,9 @@ describe.skipIf(!enabled)('the heap of a shared tool JVM', () => {
   it('is not collected between two jobs, and is once the host stays idle', async () => {
     const before = collections();
     const between = collections();
-    await sleep(IDLE_MS);
 
-    expect([between, collections()]).toEqual([before, before + 1]);
+    expect(between).toBe(before);
+    await expect.poll(collections, { interval: IDLE_MS, timeout: 3 * IDLE_MS }).toBe(before + 1);
   });
 
   it('is collected right after a job that left it large', () => {

@@ -1,4 +1,4 @@
-import { ingestCrapRows, spanCrapRow } from '../../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows, spanCrapRow } from '../../../../shared/function-reports/lizard-crap.mts';
 import type { CoveredFunction } from './llvm-cov-report.mts';
 import type { FindingRow } from '../rust-types.mts';
 

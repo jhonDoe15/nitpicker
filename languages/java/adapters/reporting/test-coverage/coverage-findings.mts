@@ -10,7 +10,7 @@ import { firstProjectFile } from '../../../../../shared/conventions/read-inside.
 import { archunitFindings, springArchFindings } from '../archunit/archunit-findings.mts';
 import { javaMethodText } from '../../metrics/java-structure.mts';
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
-import { structureEntriesOf } from '../../../../../shared/ingest/structure-report.mts';
+import { structureEntriesOf } from '../../../../../shared/function-reports/structure-report.mts';
 import {
   declarationUnits,
   functionLocator,
