@@ -1,0 +1,167 @@
+=== credits_taken_off_a_loaded_user @prisma
+export async function spend(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.credits < 1) throw new Error('No credits left');
+  await prisma.user.update({ where: { id: userId }, data: { «credits: user.credits - 1 } });
+}
+=== a_transaction_alone_lets_both_requests_read_the_same_number @prisma
+export const pay = (walletId: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id: walletId } });
+    await tx.wallet.update({ where: { id: wallet.id }, data: { «balance: wallet.balance - amount } });
+    await tx.entry.create({ data: { walletId, amount } });
+  });
+=== both_sides_of_a_transfer @prisma
+export const transfer = (from: string, to: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const sender = await tx.account.findUnique({ where: { id: from } });
+    const receiver = await tx.account.findUnique({ where: { id: to } });
+    if (!sender || !receiver || sender.balance < amount) throw new Error('Not possible');
+    await tx.account.update({ where: { id: from }, data: { «balance: sender.balance - amount } });
+    await tx.account.update({ where: { id: to }, data: { «balance: receiver.balance + amount } });
+  });
+=== the_set_form_writes_the_number_as_it_is @prisma
+export async function view(slug: string) {
+  const post = await prisma.post.findUnique({ where: { slug }, select: { views: true } });
+  if (post) await prisma.post.update({ where: { slug }, data: { «views: { set: post.views + 1 } } });
+}
+=== the_update_half_of_an_upsert @prisma
+export async function count(key: string) {
+  const known = await prisma.usage.findUnique({ where: { key } });
+  await prisma.usage.upsert({
+    where: { key },
+    create: { key, count: 1 },
+    update: { «count: (known?.count ?? 0) + 1 },
+  });
+}
+=== updated_when_it_exists_and_created_when_not @prisma
+export async function add(cartId: string, productId: string, quantity: number) {
+  const item = await prisma.cartItem.findFirst({ where: { cartId, productId } });
+  if (item) {
+    return prisma.cartItem.update({ where: { id: item.id }, data: { «quantity: item.quantity + quantity } });
+  }
+  return prisma.cartItem.create({ data: { cartId, productId, quantity } });
+}
+=== stock_of_every_ordered_product @prisma
+export const order = (items: { productId: string; quantity: number }[]) =>
+  prisma.$transaction(async (tx) => {
+    for (const item of items) {
+      const product = await tx.product.findUnique({ where: { id: item.productId } });
+      if (!product || product.stock < item.quantity) throw new Error('Out of stock');
+      await tx.product.update({ where: { id: product.id }, data: { «stock: product.stock - item.quantity } });
+    }
+  });
+=== a_product_looked_up_in_a_loaded_list @prisma
+export async function reserve(items: { productId: string; quantity: number }[]) {
+  const products = await prisma.product.findMany({ where: { id: { in: items.map((item) => item.productId) } } });
+  await Promise.all(
+    items.map((item) => {
+      const product = products.find((each) => each.id === item.productId)!;
+      return prisma.product.update({ where: { id: product.id }, data: { «stock: product.stock - item.quantity } });
+    }),
+  );
+}
+=== every_row_of_a_list_by_a_monthly_job @prisma
+export async function grantMonthlyCredits() {
+  const users = await prisma.user.findMany({ where: { plan: 'PRO' } });
+  for (const { id, credits } of users) {
+    await prisma.user.update({ where: { id }, data: { «credits: credits + 100 } });
+  }
+}
+=== the_queries_of_an_array_transaction @prisma
+export async function refund(id: string, amount: number) {
+  const account = await prisma.account.findUniqueOrThrow({ where: { id } });
+  await prisma.$transaction([
+    prisma.refund.create({ data: { accountId: id, amount } }),
+    prisma.account.update({ where: { id }, data: { «balance: account.balance + amount } }),
+  ]);
+}
+=== a_row_reached_through_its_relation @prisma
+export async function ship(orderId: string) {
+  const include = { lines: { include: { product: true } } };
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include });
+  for (const line of order?.lines ?? []) {
+    await prisma.product.update({
+      where: { id: line.product.id },
+      data: { «stock: line.product.stock - line.quantity, shippedAt: new Date() },
+    });
+  }
+}
+=== the_row_that_a_write_gave_back_is_old_by_the_next_write @prisma
+export async function touch(id: string) {
+  const user = await prisma.user.update({ where: { id }, data: { seenAt: new Date() } });
+  await prisma.user.update({ where: { id }, data: { «visits: user.visits + 1 } });
+}
+=== numbers_that_are_handed_out_come_out_twice @prisma
+export async function nextInvoiceNumber(organisationId: string) {
+  const counter = await prisma.counter.findUniqueOrThrow({ where: { organisationId } });
+  const next = counter.value + 1;
+  await prisma.counter.update({ where: { organisationId }, data: { «value: next } });
+  return `INV-${next}`;
+}
+=== an_amount_from_the_session_is_even_older @prisma
+import { auth } from './auth';
+export async function generate() {
+  const session = await auth();
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: { «credits: session.user.credits - 1 },
+  });
+}
+--- src/auth.ts
+import NextAuth from 'next-auth';
+export const { auth } = NextAuth({ providers: [] });
+=== several_numbers_of_one_row_are_one_mistake @prisma
+export async function sell(id: string, quantity: number, price: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({
+    where: { id },
+    data: {
+      «stock: product.stock - quantity,
+      sold: product.sold + quantity,
+      revenue: product.revenue + price * quantity,
+    },
+  });
+}
+=== failed_sign_ins_that_lock_an_account @prisma
+const MAX = 5;
+export async function failed(email: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) return;
+  const failedLoginAttempts = user.failedLoginAttempts + 1;
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { «failedLoginAttempts, lockedUntil: failedLoginAttempts >= MAX ? inOneHour() : null },
+  });
+}
+const inOneHour = () => new Date(Date.now() + 3_600_000);
+=== tries_of_a_one_time_code @prisma
+export async function verify(phone: string, code: string) {
+  const otp = await prisma.otp.findFirst({ where: { phone }, orderBy: { createdAt: 'desc' } });
+  if (!otp || otp.attempts >= 3) return false;
+  if (otp.code === code) return true;
+  await prisma.otp.update({ where: { id: otp.id }, data: { «attempts: otp.attempts + 1 } });
+  return false;
+}
+=== a_nest_service_with_an_injected_client @nest
+@Injectable()
+export class LikeService {
+  constructor(private readonly prisma: PrismaService) {}
+  async like(postId: string) {
+    const post = await this.prisma.post.findUnique({ where: { id: postId } });
+    return this.prisma.post.update({ where: { id: postId }, data: { «likes: post.likes + 1 } });
+  }
+}
+=== a_raw_statement_with_the_finished_number @prisma
+export async function charge(id: string, amount: number) {
+  const account = await prisma.account.findUniqueOrThrow({ where: { id } });
+  const balance = account.balance - amount;
+  await «prisma.$executeRaw`UPDATE "Account" SET balance = ${balance} WHERE id = ${id}`;
+}
+=== an_average_that_is_carried_on @prisma
+export async function rate(productId: string, stars: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
+  const reviews = product.reviews + 1;
+  const rating = (product.rating * product.reviews + stars) / reviews;
+  await prisma.product.update({ where: { id: productId }, data: { «rating, reviews } });
+}

@@ -1,0 +1,113 @@
+=== typeorm_entity_changed_and_saved @typeorm
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  async withdraw(userId: string, amount: number) {
+    const wallet = await this.wallets.findOne({ where: { userId } });
+    if (!wallet || wallet.balance < amount) throw new Error('Too little');
+    «wallet.balance -= amount;
+    await this.wallets.save(wallet);
+  }
+}
+=== typeorm_version_column_is_counted_but_never_compared @typeorm
+@Injectable()
+export class SeatService {
+  constructor(@InjectRepository(Flight) private readonly flights: Repository<Flight>) {}
+  async book(id: string) {
+    const flight = await this.flights.findOneByOrFail({ id });
+    «flight.seats = flight.seats - 1;
+    return this.flights.save(flight);
+  }
+}
+=== typeorm_update_by_id @typeorm
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  async deposit(id: string, amount: number) {
+    const wallet = await this.wallets.findOneBy({ id });
+    await this.wallets.update(id, { «balance: Number(wallet.balance) + Number(amount) });
+  }
+}
+=== typeorm_manager_of_a_transaction @typeorm
+export const deposit = (dataSource: DataSource, id: string, amount: number) =>
+  dataSource.transaction(async (manager) => {
+    const wallet = await manager.findOneByOrFail(Wallet, { id });
+    «wallet.balance += amount;
+    await manager.save(wallet);
+  });
+=== typeorm_copy_of_the_row_is_saved @typeorm
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  async deposit(id: string, amount: number) {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    return this.wallets.save({ ...wallet, «balance: wallet.balance + amount });
+  }
+}
+=== typeorm_query_builder @typeorm
+export async function deposit(wallets: Repository<Wallet>, id: string, amount: number) {
+  const wallet = await wallets.createQueryBuilder('wallet').where('wallet.id = :id', { id }).getOneOrFail();
+  await wallets
+    .createQueryBuilder()
+    .update(Wallet)
+    .set({ «balance: wallet.balance + amount })
+    .where('id = :id', { id })
+    .execute();
+}
+=== typeorm_decorated_transaction_with_the_default_isolation @typeorm
+import { Transactional } from 'typeorm-transactional';
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  @Transactional()
+  async deposit(id: string, amount: number) {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    «wallet.balance += amount;
+    await this.wallets.save(wallet);
+  }
+}
+=== sequelize_row_changed_and_saved @sequelize
+export async function sell(id, quantity) {
+  const product = await Product.findByPk(id);
+  «product.stock -= quantity;
+  await product.save();
+}
+=== sequelize_update_of_the_row_and_of_the_model @sequelize
+export const sell = (id, quantity) =>
+  sequelize.transaction(async (transaction) => {
+    const product = await Product.findByPk(id, { transaction });
+    await product.update({ «stock: product.stock - quantity }, { transaction });
+    const owner = await Shop.findOne({ where: { id: product.shopId }, transaction });
+    await Shop.update({ «sales: owner.sales + 1 }, { where: { id: owner.id }, transaction });
+  });
+=== sequelize_model_update_does_not_compare_the_version @sequelize
+export async function sell(id, quantity) {
+  const ticket = await Ticket.findByPk(id);
+  await Ticket.update({ «left: ticket.left - quantity }, { where: { id } });
+}
+=== mikro_orm_row_changed_and_flushed @mikro
+export async function withdraw(em: EntityManager, id: number, amount: number) {
+  const account = await em.findOneOrFail(Account, id);
+  «account.balance -= amount;
+  await em.flush();
+}
+=== mikro_orm_transactional_without_a_version @mikro
+export const withdraw = (em: EntityManager, id: number, amount: number) =>
+  em.transactional(async (tem) => {
+    const account = await tem.findOneOrFail(Account, { id });
+    «account.balance -= amount;
+  });
+=== a_change_on_one_branch_and_the_other @typeorm
+@Injectable()
+export class LedgerService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  async book(id: string, amount: number, kind: 'in' | 'out') {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    if (kind === 'in') {
+      «wallet.balance += amount;
+    } else {
+      wallet.balance -= amount;
+    }
+    await this.wallets.save(wallet);
+  }
+}
