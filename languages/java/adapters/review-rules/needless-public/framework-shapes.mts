@@ -5,7 +5,10 @@ export type Shaped = {
   readonly type: { readonly supertypes: readonly string[] };
 };
 
-const names = (text: string): ReadonlySet<string> => new Set(text.split(' '));
+function names(text: string): ReadonlySet<string> {
+  return new Set(text.split(' '));
+}
+
 const LANG = names(
   'Object Record Enum Throwable Exception RuntimeException Error IllegalArgumentException ' +
     'IllegalStateException Comparable Runnable Iterable AutoCloseable Cloneable',
@@ -19,7 +22,7 @@ const SERIALIZED = names(
     'IllegalStateException',
 );
 const JDK_PACKAGE = /^javax?(?:\.|$)/u;
-const MANAGEMENT = /M[X]?Bean$/u;
+const MANAGEMENT = /MX?Bean$/u;
 
 function isLibrary(supertype: string, imports: readonly string[]): boolean {
   const imported = imports.find((name) => name.endsWith(`.${supertype}`));
@@ -36,22 +39,35 @@ function spread<Declaration extends Shaped>(
 ): Set<string> {
   const bySimple = Map.groupBy(declarations, ({ simpleName }) => simpleName);
   const ownNames = new Set(declarations.map(({ className }) => className));
-  const found = new Set<string>();
-  function reaches(supertype: string, declaration: Declaration): boolean {
-    const { imports } = declaration.source;
-    const imported = imports.find((name) => name.endsWith(`.${supertype}`));
+  function ownTypes(supertype: string, { source }: Declaration): readonly Declaration[] {
+    const imported = source.imports.find((name) => name.endsWith(`.${supertype}`));
     const own = imported === undefined || ownNames.has(imported) ? bySimple.get(supertype) : [];
-    return own === undefined || own.length === 0
-      ? starts(supertype, declaration)
-      : own.some(({ className }) => found.has(className));
+    return own ?? [];
   }
-  let size = -1;
-  while (size < found.size) {
-    size = found.size;
-    for (const declaration of declarations) {
-      if (declaration.type.supertypes.some((name) => reaches(name, declaration))) {
-        found.add(declaration.className);
-      }
+  const links = declarations.flatMap((declaration) =>
+    declaration.type.supertypes.map((supertype) => ({
+      declaration,
+      supertype,
+      parents: ownTypes(supertype, declaration),
+    })),
+  );
+  const found = new Set(
+    links
+      .filter(
+        ({ declaration, supertype, parents }) =>
+          parents.length === 0 && starts(supertype, declaration),
+      )
+      .map(({ declaration }) => declaration.className),
+  );
+  const heirs = Map.groupBy(
+    links.flatMap(({ declaration, parents }) =>
+      parents.map((parent) => ({ parent: parent.className, heir: declaration.className })),
+    ),
+    ({ parent }) => parent,
+  );
+  for (const name of found) {
+    for (const { heir } of heirs.get(name) ?? []) {
+      found.add(heir);
     }
   }
   return found;

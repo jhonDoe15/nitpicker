@@ -106,16 +106,21 @@ function previousCall(view: SpringView, invocation: InvocationFact): InvocationF
   if (previous === undefined || receiver === undefined) {
     return undefined;
   }
-  return view.file.invocations
-    .filter(
-      (candidate): candidate is InvocationFact & { receiver: string } =>
-        candidate.name === previous.name &&
-        candidate.scope === invocation.scope &&
-        (candidate.after ?? []).includes(invocation.name) &&
-        candidate.receiver !== undefined &&
-        receiver.startsWith(candidate.receiver),
-    )
-    .toSorted((left, right) => right.receiver.length - left.receiver.length)[0];
+  const candidates = view.file.invocations.filter(
+    (candidate): candidate is InvocationFact & { receiver: string } =>
+      candidate.name === previous.name &&
+      candidate.scope === invocation.scope &&
+      (candidate.after ?? []).includes(invocation.name) &&
+      candidate.receiver !== undefined &&
+      receiver.startsWith(candidate.receiver),
+  );
+  return candidates.reduce<(InvocationFact & { receiver: string }) | undefined>(
+    (longest, candidate) =>
+      longest === undefined || candidate.receiver.length > longest.receiver.length
+        ? candidate
+        : longest,
+    undefined,
+  );
 }
 
 export function chainOf(view: SpringView, start: InvocationFact | undefined): InvocationFact[] {
