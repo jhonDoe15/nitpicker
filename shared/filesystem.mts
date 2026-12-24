@@ -12,7 +12,7 @@ import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import { depthFirst } from './traversal.mts';
 
-const ABSENT_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR']);
+const ABSENT_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
 
 export function pathInside(root: string, relative: string): string | undefined {
   const full = path.resolve(root, relative);

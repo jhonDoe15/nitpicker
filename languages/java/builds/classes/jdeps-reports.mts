@@ -1,4 +1,3 @@
-import { tmpdir } from 'node:os';
 import {
   closeSync,
   cpSync,
@@ -13,6 +12,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { classEdgesOnEngine } from './class-edges-engine.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
@@ -111,7 +111,7 @@ function runJdeps(context: JdepsCommand): void {
     runJdepsCommand(context);
     return;
   }
-  const staged = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+  const staged = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-jdeps-'));
   try {
     const directories = context.directories.map((directory, index) => {
       const target = insideFolder(staged, String(index), 'Staged classes');
