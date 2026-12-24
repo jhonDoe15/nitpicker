@@ -4621,11 +4621,13 @@ took about 70% less CPU time on 24 Backstage packages. To use it:
 
 It is not the default, because it is a release candidate (nitpicker pins its exact version) and its
 findings differ a little. It follows newer releases of tsgolint than the one nitpicker installs. On
-those packages 75 of about 11,100 findings were new and 23 were gone. Two differences are known to be
-wrong:
+those packages 75 of about 11,100 findings were new and 23 were gone. One difference is known to be
+wrong: `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
 
-- `no-deprecated` can report a key of an object literal that only another type of a union deprecates.
-- `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
+By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
+even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
+the reports. They stay where the engine does not run, where it cannot read a file, and in a project
+without a typed rule of nitpicker's own, for which the engine would have to load the types first.
 
 On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
 report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works
