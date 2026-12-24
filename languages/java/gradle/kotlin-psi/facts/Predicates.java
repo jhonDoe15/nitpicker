@@ -4,6 +4,7 @@ import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
@@ -196,7 +197,7 @@ final class Predicates {
     return plain;
   }
 
-  private Boolean constant(KtExpression expression) {
+  private @Nullable Boolean constant(@Nullable KtExpression expression) {
     if (!(expression instanceof KtConstantExpression)) {
       return null;
     }
@@ -204,14 +205,16 @@ final class Predicates {
     return "true".equals(text) ? Boolean.TRUE : "false".equals(text) ? Boolean.FALSE : null;
   }
 
-  private Boolean yielded(KtExpression expression, boolean returned) {
+  private @Nullable Boolean yielded(KtExpression expression, boolean returned) {
     KtExpression plain = expression == null ? null : single(expression);
     if (!returned) {
       return constant(plain);
     }
-    return plain instanceof KtReturnExpression && ((KtReturnExpression) plain).getLabeledExpression() == null
-        ? constant(KtPsiUtil.safeDeparenthesize(((KtReturnExpression) plain).getReturnedExpression()))
-        : null;
+    if (!(plain instanceof KtReturnExpression end) || end.getLabeledExpression() != null) {
+      return null;
+    }
+    KtExpression value = end.getReturnedExpression();
+    return value == null ? null : constant(KtPsiUtil.safeDeparenthesize(value));
   }
 
   void when(KtWhenExpression expression, Frame frame) {
