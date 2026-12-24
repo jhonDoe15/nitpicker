@@ -1,0 +1,52 @@
+plugins {
+    id 'java'
+}
+
+def initScript = file('gradle/nitpicker.init.gradle').getText('UTF-8')
+def pinned = { String name ->
+    def found = initScript =~ /(?m)^\s*${name}\s*:\s*'([^']+)'/
+    if (!found.find()) {
+        throw new GradleException("nitpicker.init.gradle pins no ${name}")
+    }
+    found.group(1)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['gradle']
+            include '**/*.java'
+        }
+        resources {
+            srcDirs = ['gradle/errorprone/fix-checks']
+            include 'META-INF/**'
+        }
+    }
+    test {
+        java {
+            srcDirs = []
+        }
+    }
+}
+
+dependencies {
+    implementation "com.google.errorprone:error_prone_core:${pinned('errorProne')}"
+    implementation "com.tngtech.archunit:archunit:1.5.1"
+    implementation "org.ow2.asm:asm-analysis:${pinned('asm')}"
+    implementation "org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned('kotlinCompiler')}"
+    implementation "net.sourceforge.pmd:pmd-core:${pinned('pmd')}"
+    implementation "net.sourceforge.pmd:pmd-java:${pinned('pmd')}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util'].each {
+        options.compilerArgs << "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
+    }
+}
