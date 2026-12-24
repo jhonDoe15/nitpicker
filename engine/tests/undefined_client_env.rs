@@ -120,7 +120,7 @@ fn a_name_handed_to_an_imported_helper_is_reported_at_the_call() {
 
 #[test]
 fn a_private_read_with_another_value_for_the_browser_is_left_alone_in_a_shared_module() {
-    let shared = "export const url = () => process.env.API_URL ?? 'http://localhost';
+    let shared = "export const url = () => process.env.API_URL ?? 'https://api.example.com';
 export const base = () => { if (process.env.HOST_URL) return process.env.HOST_URL; return ''; };
 export const config = make({ secret: process.env.SECRET_KEY });
 export const listed = { one: 1, secret: process.env.OTHER_KEY };
