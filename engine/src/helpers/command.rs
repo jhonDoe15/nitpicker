@@ -5,7 +5,11 @@ use serde::Deserialize;
 use serde_json::json;
 
 const PASS: &str = "helpers";
-const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
+const LANGUAGES: &[(&str, &[&str])] = &[
+    ("java", &["java"]),
+    ("rust", &["rs"]),
+    ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]),
+];
 
 #[derive(Deserialize)]
 struct Ask {
@@ -45,9 +49,11 @@ pub fn run(args: &[String]) {
     let project = arguments.required(project, "--project");
     let list = arguments.required(files, "--files");
     let language = arguments.required(language, "--language");
-    if !LANGUAGES.contains(&language.as_str()) {
-        usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
-    }
+    let Some((_, extensions)) = LANGUAGES.iter().find(|(known, _)| *known == language) else {
+        let known: Vec<&str> = LANGUAGES.iter().map(|(known, _)| *known).collect();
+        usage(&format!("--language must be one of {}", known.join(", ")));
+    };
+    let written = |line: &String| line.rsplit_once('.').is_some_and(|(_, end)| extensions.contains(&end));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> = listed
@@ -59,7 +65,7 @@ pub fn run(args: &[String]) {
                 .strip_prefix(&project)
                 .map_or(line.clone(), |relative| relative.to_string_lossy().replace('\\', "/"))
         })
-        .filter(|line| crate::context::command::inside(line))
+        .filter(|line| crate::context::command::inside(line) && written(line))
         .collect();
     let modules: Modules = read_json::<Option<Modules>>(modules).unwrap_or_else(|| Modules::found(&project, &names));
     let index: Index = sources(&project, &language, &names, &modules);
