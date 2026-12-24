@@ -6,6 +6,7 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
@@ -13,6 +14,7 @@ import com.sun.source.util.TreeScanner;
 
 final class StatementCounter extends TreeScanner<Void, Integer> {
   private int statements;
+  private int ownNesting;
   private int maxNesting;
 
   StatementCounter(int counted) {
@@ -21,6 +23,10 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
 
   int statements() {
     return statements;
+  }
+
+  int ownNesting() {
+    return ownNesting;
   }
 
   int maxNesting() {
@@ -36,8 +42,20 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
       statements += 1;
     }
     int next = isControl(tree) ? depth + 1 : depth;
+    ownNesting = Math.max(ownNesting, next);
     maxNesting = Math.max(maxNesting, next);
     return super.scan(tree, next);
+  }
+
+  @Override
+  public Void visitMethodInvocation(MethodInvocationTree tree, Integer depth) {
+    for (LambdaExpressionTree lambda : ListCallbacks.of(tree)) {
+      int joined = joinedNesting(lambda);
+      if (joined > 0) {
+        maxNesting = Math.max(maxNesting, depth + 1 + joined);
+      }
+    }
+    return super.visitMethodInvocation(tree, depth);
   }
 
   @Override
@@ -70,6 +88,12 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
     scan(tree.getBlock(), depth);
     scan(tree.getCatches(), depth);
     return scan(tree.getFinallyBlock(), depth);
+  }
+
+  private static int joinedNesting(LambdaExpressionTree lambda) {
+    StatementCounter counter = new StatementCounter(0);
+    counter.scan(lambda.getBody(), 0);
+    return counter.ownNesting() > ListCallbacks.NESTING_LIMIT ? 0 : counter.maxNesting();
   }
 
   private static boolean isControl(Tree tree) {

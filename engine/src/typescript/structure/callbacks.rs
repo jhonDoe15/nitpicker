@@ -1,4 +1,4 @@
-//! Whether somebody else's type fixes how many parameters a function takes, so that its author cannot lower it.
+//! What a function written in place takes from where it is written: its parameter list, or a level of nesting.
 use super::shape::{Callable, Shape, is_method_property, is_wrapper};
 use oxc_ast::AstKind;
 use oxc_ast::ast::*;
@@ -7,6 +7,9 @@ use std::collections::HashSet;
 
 const ERROR_HANDLER_PARAMETERS: u32 = 4;
 const LIST_REDUCERS: [&str; 2] = ["reduce", "reduceRight"];
+const LIST_CALLS: [&str; 12] = [
+    "forEach", "map", "flatMap", "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "reduce", "reduceRight",
+];
 
 #[derive(Default)]
 struct Names<'a> {
@@ -151,6 +154,10 @@ fn argument_of(shape: &Shape, index: u32, methods: &[&str]) -> bool {
             .as_member_expression()
             .and_then(|callee| callee.static_property_name())
             .is_some_and(|name| methods.iter().any(|method| name == *method))
+}
+
+pub fn is_list_callback(shape: &Shape, index: u32) -> bool {
+    argument_of(shape, index, &LIST_CALLS)
 }
 
 impl<'a> Signatures<'a> {

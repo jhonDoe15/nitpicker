@@ -6,6 +6,19 @@ const ts = typescriptApi();
 
 const ERROR_HANDLER_PARAMETERS = 4;
 const LIST_REDUCERS = new Set(['reduce', 'reduceRight']);
+const LIST_CALLS = new Set([
+  'forEach',
+  'map',
+  'flatMap',
+  'filter',
+  'some',
+  'every',
+  'find',
+  'findIndex',
+  'findLast',
+  'findLastIndex',
+  ...LIST_REDUCERS,
+]);
 const TYPED_FILE = /\.(?:ts|tsx|mts|cts)$/u;
 
 type Names = {
@@ -171,6 +184,10 @@ function isArgumentOf(node: FunctionLike, methods: ReadonlySet<string>): boolean
     ts.isPropertyAccessExpression(call.expression) &&
     methods.has(call.expression.name.text)
   );
+}
+
+export function isListCallback(node: FunctionLike): boolean {
+  return isArgumentOf(node, LIST_CALLS);
 }
 
 function endsInNext({ parameters }: FunctionLike, names: Names): boolean {

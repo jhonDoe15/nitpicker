@@ -1,6 +1,7 @@
 //! Per-function and per-class size figures, as `analyzeSource` of the Node analyzer reports them.
 use super::shape::Shape;
-use super::callbacks::Signatures;
+use super::callbacks::{self, Signatures};
+use crate::engine::CONTROL_NESTING_LIMIT;
 use super::{ClassEntry, FunctionEntry};
 use oxc_ast::AstKind;
 use oxc_ast::ast::*;
@@ -76,25 +77,49 @@ fn is_statement(shape: &Shape, index: u32) -> bool {
     }
 }
 
+/// `own` is the depth of the function's own control statements, `nesting` adds what its list callbacks reach.
 struct Body {
     statements: u32,
+    own: u32,
     nesting: u32,
 }
 
 fn measure(shape: &Shape, index: u32, depth: u32, body: &mut Body) {
     for child in shape.tree.children(index) {
         if shape.function_like(child) {
+            if callbacks::is_list_callback(shape, child) {
+                body.nesting = body.nesting.max(joined(shape, child, depth));
+            }
             continue;
         }
         let inside = if is_control(shape.kind(child)) && !is_else_if(shape, child) { depth + 1 } else { depth };
+        body.own = body.own.max(inside);
         body.nesting = body.nesting.max(inside);
         body.statements += u32::from(is_statement(shape, child));
         measure(shape, child, inside, body);
     }
 }
 
+/// How deep a list callback reaches from where it stands. One whose own statements are over the limit keeps its
+/// own finding, so it adds nothing here.
+fn joined(shape: &Shape, callback: u32, depth: u32) -> u32 {
+    let mut last = callback;
+    while let Some(next) = shape.curried_body(last) {
+        last = next;
+    }
+    let body = body_metrics(shape, last);
+    if body.own > CONTROL_NESTING_LIMIT || body.nesting == 0 { 0 } else { depth + 1 + body.nesting }
+}
+
+/// A list callback inside a function is judged with that function, unless its own statements are over the limit.
+fn judged_nesting(shape: &Shape, unit: u32, body: &Body) -> u32 {
+    let enclosed = || std::iter::successors(shape.tree.parent(unit), |at| shape.tree.parent(*at)).any(|at| shape.function_like(at));
+    let absorbed = body.own <= CONTROL_NESTING_LIMIT && callbacks::is_list_callback(shape, unit) && enclosed();
+    if absorbed { body.own } else { body.nesting }
+}
+
 fn body_metrics(shape: &Shape, unit: u32) -> Body {
-    let mut body = Body { statements: 0, nesting: 0 };
+    let mut body = Body { statements: 0, own: 0, nesting: 0 };
     if let Some(root) = shape.body(unit) {
         if !shape.function_like(root) {
             measure(shape, root, 0, &mut body);
@@ -191,7 +216,7 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
                     parameters,
                     fixed_by_type,
                     statements: body.statements,
-                    max_control_nesting: body.nesting,
+                    max_control_nesting: judged_nesting(shape, index, &body),
                 },
             ));
         }
