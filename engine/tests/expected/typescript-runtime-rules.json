@@ -8098,5 +8098,68 @@
   "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
   2,
   74
+ ],
+ [
+  "no-add-only-collection/open-array-of-words.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.length` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  55
+ ],
+ [
+  "no-add-only-collection/open-callbacks.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  50
+ ],
+ [
+  "no-add-only-collection/open-class-or-text.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
+ ],
+ [
+  "no-add-only-collection/open-index-signature.ts",
+  "nitpicker/no-add-only-collection",
+  6,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  6,
+  59
+ ],
+ [
+  "no-add-only-collection/open-settings-method.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: settleSession() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  54
+ ],
+ [
+  "no-add-only-collection/open-unread-import.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  52
+ ],
+ [
+  "no-add-only-collection/open-lists-as-keys.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
  ]
 ]

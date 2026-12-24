@@ -133,7 +133,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `add`, `push`, `unshift`, `[key] =`) with a non-literal key outside the constructor, it reports the collection when
   nothing in the scope removes from it (`delete`, `clear`, `splice`, `shift`, `pop`, `length = 0`, a reassignment),
   reads its `size` or `length` (a bound), or hands it to a call. Registries are skipped: adds in the constructor, in
-  `init*`, `register*` or `on*Init` functions, or with a literal key, and a `WeakMap` or `WeakSet`. Module-level
+  `init*`, `register*`, `define*`, `setup*`, `configure*`, `install*` or `on*Init` functions, or with a literal key,
+  and a `WeakMap` or `WeakSet`. So are collections whose written key type (`Map<Key, ...>`, `Set<Key>`,
+  `Record<Key, ...>`) allows only a few keys: a union of literals, an enum, `boolean`, `keyof` an object type without
+  an index signature, or a name for one of these, also imported from another file of the project (not from a
+  package); and a class or function as key (`Function`, a constructor type, `typeof X`, or a type named `Type`,
+  `Constructor`, `Class`, `EntityTarget` or `EntityClass`). Static fields are not checked. Module-level
   bindings are not checked, also in files where the module state rule is off, because a module has no close
   function to compare with, and collections that `nitpicker/settle-pending-on-close` owns are skipped. An access
   through `const { m } = this` or `this['m']` counts like `this.m`. And callbacks passed to a call (`forEach`, `on`)
