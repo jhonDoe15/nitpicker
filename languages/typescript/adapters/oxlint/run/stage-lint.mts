@@ -8,6 +8,7 @@ import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
+import { collectorSettings } from '../programs/collector-settings.mts';
 import type { ReplayHook } from './replay/replay-pass.mts';
 import { type FanOut, stepFanOut } from '../../../../../shared/processes/memory/leased-fan-out.mts';
 
@@ -197,7 +198,9 @@ async function lintStage(
   },
   spawnReport: ReportSpawner,
 ): Promise<LintResult[]> {
-  const typeAwareEnvironment = typeAware ? { OXLINT_TSGOLINT_PATH: tsgolintBinary() } : {};
+  const typeAwareEnvironment = typeAware
+    ? { OXLINT_TSGOLINT_PATH: tsgolintBinary(), ...collectorSettings(environment) }
+    : {};
   const results: LintResult[] = [];
   for (const chunk of argumentChunks(files)) {
     const report = await spawnReport(
