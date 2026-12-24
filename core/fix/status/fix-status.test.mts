@@ -118,9 +118,10 @@ describe('withFixStatus', () => {
   });
 });
 
-describe('the rustfmt rule', () => {
-  it('is automatic in the rust preset', () => {
+describe('the rustfmt and black rules', () => {
+  it('are automatic in their presets', () => {
     expect(fixStatusFor(entry('rustfmt', 'format'), 'rust')).toBe('automatic');
+    expect(fixStatusFor(entry('black', 'format'), 'python')).toBe('automatic');
   });
 });
 
