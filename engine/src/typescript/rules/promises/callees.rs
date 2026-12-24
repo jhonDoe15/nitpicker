@@ -24,8 +24,9 @@ fn implementations(types: &mut Types, callee: &str) -> Vec<String> {
         k::ELEMENT_ACCESS_EXPRESSION => {
             let written = table.child(index, "argumentExpression");
             let key = written.map(|key| skip_outer(&table, key)).filter(|key| matches!(table.kind(*key), k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL));
-            if let Some((key, object)) = key.filter(|key| Some(*key) != written).zip(table.child(index, "expression")) {
-                declarations = table.text(key).map(|name| types.property_declarations_at(&table.handle(object, path), &name));
+            if let Some((key, object)) = key.zip(table.child(index, "expression")) {
+                let found = (Some(key) == written).then(|| types.declarations_at(&table.handle(key, path))).filter(|found| !found.is_empty());
+                declarations = found.or_else(|| table.text(key).map(|name| types.property_declarations_at(&table.handle(object, path), &name)));
             }
             key
         }
