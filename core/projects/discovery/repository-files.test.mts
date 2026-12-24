@@ -2,7 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
-import { isSkippedLocation, listRepositoryFiles } from './repository-files.mts';
+import {
+  isSkippedLocation,
+  listRepositoryFiles,
+  readTextOr,
+  statInside,
+} from './repository-files.mts';
 
 const git = useGitFixtures();
 const FOLDERS = 60;
@@ -65,5 +70,16 @@ describe('isSkippedLocation', () => {
     'build-logic/src/main/kotlin',
   ])('keeps %s', (directory) => {
     expect(isSkippedLocation(directory)).toBe(false);
+  });
+});
+
+describe('reads of a path outside the root', () => {
+  it('find nothing', () => {
+    const root = git.temporaryRoot('nitpicker-outside-');
+
+    expect([statInside(root, '..'), readTextOr(root, ['..', 'x'], 'none')]).toEqual([
+      undefined,
+      'none',
+    ]);
   });
 });

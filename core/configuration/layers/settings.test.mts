@@ -101,3 +101,11 @@ describe('a folder listed twice', () => {
     );
   });
 });
+
+describe('a listed project entry', () => {
+  it('rejects an "expand" that is not true or false', () => {
+    expect(() => validateProjects([{ path: 'web', expand: 'yes' }], PRESETS)).toThrow(
+      '"projects[0].expand" must be true or false',
+    );
+  });
+});

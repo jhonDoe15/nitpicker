@@ -22,10 +22,26 @@ function project(name: string, version: string): void {
   write(`${name}/node_modules/@types/ambient/index.d.ts`, 'declare const ambientValue: string;\n');
   write(`${name}/src/read.ts`, 'export const read: string = ambientValue;\n');
   write(`${name}/tsconfig.json`, CONFIG);
+  write(`${name}/es5/a.ts`, 'function one(): number {\n  return 1;\n}\nexport = one;\n');
+  write(
+    `${name}/es5/b.ts`,
+    'import one = require("./a");\nexport class Doubled {\n  readonly doubled: number = this.base * one();\n  constructor(private readonly base: number) {}\n}\n',
+  );
+  write(
+    `${name}/node_modules/esm-only/package.json`,
+    '{"name":"esm-only","type":"module","exports":{".":{"import":"./index.js"}}}',
+  );
+  write(`${name}/node_modules/esm-only/index.d.ts`, 'export declare const one: number;\n');
+  write(`${name}/node_modules/esm-only/index.js`, 'export const one = 1;\n');
+  write(
+    `${name}/es5/c.ts`,
+    'import { one } from "esm-only";\nexport const two: number = one + one;\n',
+  );
+  write(`${name}/es5.json`, '{"compilerOptions":{"noEmit":true,"strict":true},"include":["es5"]}');
 }
 
 beforeAll(() => {
-  root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-default-types-')));
+  root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-older-defaults-')));
   project('older', '5.0.4');
   project('newer', '6.0.3');
   write(
@@ -53,7 +69,7 @@ async function check(folder: string, config: string, scoped?: string) {
   return { codes: diagnostics.map(({ code }) => code), files };
 }
 
-describe('types a project below TypeScript 6 does not set', () => {
+describe('the defaults of a project below TypeScript 6', () => {
   it('loads every @types package, in the scoped program too, and restores the config', async () => {
     const { codes, files } = await check('older', 'tsconfig.json', 'scoped.json');
     expect(codes).toEqual([]);
@@ -77,7 +93,27 @@ describe('types a project below TypeScript 6 does not set', () => {
     expect(JSON.parse(given)).toEqual({
       references: [{ path: './lib' }],
       extends: './referencing.json',
-      compilerOptions: { types: ['*'] },
+      compilerOptions: { types: ['*'], module: 'preserve', useDefineForClassFields: false },
     });
+  });
+
+  it.each(['nodenext', 'node16'])(
+    'keeps define semantics where module %s sets the target',
+    async (module) => {
+      write(
+        'older/fields/a.ts',
+        'export class A {\n  readonly b: number = this.base;\n  constructor(private readonly base: number) {}\n}\n',
+      );
+      write(
+        `older/${module}.json`,
+        `{"compilerOptions":{"noEmit":true,"module":"${module}"},"include":["fields"]}`,
+      );
+      expect((await check('older', `${module}.json`)).codes).toEqual([2729]);
+    },
+  );
+
+  it('keeps the module format and class field semantics of an unset target', async () => {
+    expect((await check('older', 'es5.json')).codes).toEqual([]);
+    expect((await check('newer', 'es5.json')).codes).toEqual([1203, 1202, 2729]);
   });
 });
