@@ -20,3 +20,14 @@ class Inner {
     @NotBlank
     private String name;
 }
+
+class Renamed {
+    void create(@Valid Profile profile) {}
+}
+
+class Base {
+    @JsonProperty("home")
+    private Address address;
+}
+
+class Profile extends Base {}

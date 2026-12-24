@@ -1,10 +1,11 @@
 //! `NestedConstraintsNotCascaded` (#5012): validation goes into a field's own type only where `@Valid` is written, so
 //! in a type that is validated, the constraints of a nested object or list element without it are never checked.
-use super::{constraint, names};
+use super::shape::{CASCADE, Class, class_of, held, marked};
+use super::{names, simple};
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, children, named_children, walk};
+use crate::engine::source::{SourceFile, parent, walk};
 use crate::engine::{FileRule, Project};
-use crate::java::helpers::{annotation_names, has_modifier, report};
+use crate::java::helpers::{annotation_names, modifiers};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, class_at};
 use crate::java::wiring::in_main;
@@ -14,43 +15,8 @@ use tree_sitter::Node;
 
 pub const ID: &str = "NestedConstraintsNotCascaded";
 
-const CASCADE: [&str; 2] = ["jakarta.validation.Valid", "javax.validation.Valid"];
 const VALIDATED: &str = "org.springframework.validation.annotation.Validated";
 const PROPERTIES: &str = "org.springframework.boot.context.properties.ConfigurationProperties";
-/// A field with one of these is not filled from the validated input, or is a relation that is meant to stay out.
-const LEFT_OUT: [&str; 11] = [
-    "JsonIgnore",
-    "JsonProperty",
-    "JsonIncludeProperties",
-    "JsonIgnoreProperties",
-    "JsonIdentityReference",
-    "Transient",
-    "ManyToOne",
-    "OneToMany",
-    "OneToOne",
-    "ManyToMany",
-    "Null",
-];
-const CONTAINERS: [&str; 6] = ["List", "Set", "Collection", "Optional", "Map", "Iterable"];
-
-struct Member {
-    /// The project classes the field holds, itself or as elements.
-    holds: Vec<String>,
-    cascaded: bool,
-    /// The finding to report when a held class has constraints.
-    open: Option<Finding>,
-    name: String,
-}
-
-#[derive(Default)]
-struct Class {
-    members: Vec<Member>,
-    constrained: bool,
-    entity: bool,
-    /// Has an `id` and constraints on other members: elsewhere it may stand for a stored object named by its id.
-    identified: bool,
-}
-
 #[derive(Default)]
 struct Seen {
     classes: HashMap<String, Class>,
@@ -62,131 +28,29 @@ struct Seen {
 #[derive(Default)]
 pub struct NestedConstraintsNotCascaded(Mutex<Seen>);
 
-fn simple(written: &str) -> &str {
-    let bare = written.split('<').next().unwrap_or(written).trim();
-    bare.rsplit('.').next().unwrap_or(bare)
+/// `@Validated(Group.class)` checks only that group, so what `@Valid` would add is not known.
+fn validated_without_group(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
+    marked(file, scope, parameter, &[VALIDATED])
+        && modifiers(parameter).is_some_and(|holder| !file.text_of(holder).contains(".class"))
 }
 
-fn marked(file: &SourceFile, scope: &FileScope, node: Node, wanted: &[&str]) -> bool {
-    annotation_names(file, node)
-        .iter()
-        .any(|written| wanted.iter().any(|full| names(scope, written, full)))
-}
-
-/// Whether `@Valid` is written on the declaration or anywhere in its type, as in `List<@Valid Line>`.
-fn cascades(file: &SourceFile, scope: &FileScope, member: Node) -> bool {
-    if marked(file, scope, member, &CASCADE) {
-        return true;
-    }
-    let mut found = false;
-    if let Some(kind) = member.child_by_field_name("type") {
-        walk(kind, |node| {
-            let written = node.child_by_field_name("name").map(|name| file.text_of(name));
-            found |= matches!(node.kind(), "marker_annotation" | "annotation")
-                && written.is_some_and(|written| CASCADE.iter().any(|full| names(scope, written, full)));
-        });
-    }
-    found
-}
-
-/// The classes a declared type holds: itself, or the arguments of a standard container.
-fn held(file: &SourceFile, resolver: &Resolver, kind: Node) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut open = vec![kind];
-    while let Some(at) = open.pop() {
-        match at.kind() {
-            "type_identifier" | "scoped_type_identifier" => found.extend(resolver.class_name(at, file.text_of(at))),
-            "generic_type" => {
-                let parts = named_children(at);
-                let raw = parts.first().map_or("", |raw| simple(file.text_of(*raw)));
-                if CONTAINERS.contains(&raw) {
-                    open.extend(parts.iter().skip(1).flat_map(|arguments| named_children(*arguments)));
-                }
-            }
-            "array_type" => open.extend(at.child_by_field_name("element")),
-            "annotated_type" => open.extend(named_children(at)),
-            _ => {}
-        }
-    }
-    found
-}
-
-/// The getter of a field may carry the annotations instead of the field.
-fn getter_of<'t>(file: &SourceFile, members: &[Node<'t>], field: &str) -> Option<Node<'t>> {
-    let mut letters = field.chars();
-    let capital = letters.next()?.to_ascii_uppercase();
-    let wanted = format!("get{capital}{}", letters.as_str());
-    members.iter().copied().find(|member| {
-        member.kind() == "method_declaration"
-            && member
-                .child_by_field_name("name")
-                .is_some_and(|name| file.text_of(name) == wanted)
-    })
-}
-
-fn name_node(member: Node<'_>) -> Option<Node<'_>> {
-    member
-        .child_by_field_name("declarator")
-        .unwrap_or(member)
-        .child_by_field_name("name")
-}
-
-fn member_name<'f>(file: &'f SourceFile, member: Node) -> Option<&'f str> {
-    name_node(member).map(|name| file.text_of(name))
-}
-
-fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node: Node) -> Class {
-    let components = node
-        .child_by_field_name("parameters")
-        .map(named_children)
+/// Whether a supertype's getter for the field carries `@Valid`.
+fn inherits_cascade(classes: &HashMap<String, Class>, name: &str, field: &str) -> bool {
+    let mut open: Vec<&String> = classes
+        .get(name)
+        .map(|class| class.supers.iter().collect())
         .unwrap_or_default();
-    let body = node.child_by_field_name("body").map(named_children).unwrap_or_default();
-    let mut class = Class {
-        entity: annotation_names(file, node)
-            .iter()
-            .any(|written| matches!(simple(written), "Entity" | "Document")),
-        ..Class::default()
-    };
-    let (mut has_id, mut constrained_beside_id) = (false, false);
-    for member in components.iter().chain(&body) {
-        let constrains = annotation_names(file, *member)
-            .into_iter()
-            .any(|written| constraint(scope, written).is_some());
-        class.constrained |= constrains;
-        constrained_beside_id |= constrains && member_name(file, *member) != Some("id");
-        has_id |= member_name(file, *member) == Some("id");
-        if !matches!(member.kind(), "formal_parameter" | "field_declaration") || has_modifier(*member, "static") {
-            continue;
+    let mut seen = 0;
+    while let Some(above) = open.pop().and_then(|name| classes.get(name)) {
+        if above.cascading_getters.iter().any(|getter| getter == field) {
+            return true;
         }
-        let Some(kind) = member.child_by_field_name("type") else {
-            continue;
-        };
-        let holder = member.child_by_field_name("declarator").unwrap_or(*member);
-        let Some(named) = holder.child_by_field_name("name") else {
-            continue;
-        };
-        let name = file.text_of(named).to_string();
-        let getter = getter_of(file, &body, &name);
-        let around = std::iter::once(*member).chain(getter);
-        let cascaded = around.clone().any(|at| cascades(file, scope, at));
-        let left_out = around
-            .flat_map(|at| annotation_names(file, at))
-            .any(|written| LEFT_OUT.contains(&simple(written)));
-        let holds = held(file, resolver, kind);
-        let open = (!cascaded && !left_out && !holds.is_empty()).then(|| {
-            let mut one = Vec::new();
-            report(&mut one, file, named, ID, String::new());
-            one.pop()
-        });
-        class.members.push(Member {
-            holds,
-            cascaded,
-            open: open.flatten(),
-            name,
-        });
+        seen += 1;
+        if seen < 32 {
+            open.extend(&above.supers);
+        }
     }
-    class.identified = has_id && constrained_beside_id;
-    class
+    false
 }
 
 impl FileRule for NestedConstraintsNotCascaded {
@@ -206,12 +70,12 @@ impl FileRule for NestedConstraintsNotCascaded {
         }
         let scope = FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, &scope);
-        let by_hand = file.text.contains(".validate") || file.text.contains("ConstraintValidator<");
+        let by_hand = file.text.contains(".validate(") || file.text.contains("ConstraintValidator<");
         let mut classes = Vec::new();
         let mut entries = Vec::new();
         let mut mentioned = Vec::new();
         walk(file.tree.root_node(), |node| match node.kind() {
-            "class_declaration" | "record_declaration" => {
+            "class_declaration" | "record_declaration" | "interface_declaration" => {
                 let Some(name) = class_at(&scope, node, node) else {
                     return;
                 };
@@ -223,12 +87,11 @@ impl FileRule for NestedConstraintsNotCascaded {
                 }
                 classes.push((name, class_of(file, &scope, &resolver, node)));
             }
-            "formal_parameter" if children(node).len() > 1 => {
-                let validated = marked(file, &scope, node, &CASCADE) || marked(file, &scope, node, &[VALIDATED]);
-                let of_method = crate::engine::source::parent(node)
-                    .and_then(crate::engine::source::parent)
+            "formal_parameter" => {
+                let of_method = parent(node)
+                    .and_then(parent)
                     .is_some_and(|owner| owner.kind() == "method_declaration");
-                if validated && of_method {
+                if of_method && (marked(file, &scope, node, &CASCADE) || validated_without_group(file, &scope, node)) {
                     entries.extend(
                         node.child_by_field_name("type")
                             .map(|kind| held(file, &resolver, kind))
@@ -240,7 +103,12 @@ impl FileRule for NestedConstraintsNotCascaded {
             _ => {}
         });
         if let Ok(mut seen) = self.0.lock() {
-            seen.classes.extend(classes);
+            for (name, class) in classes {
+                seen.classes
+                    .entry(name)
+                    .and_modify(|known| known.ambiguous = true)
+                    .or_insert(class);
+            }
             seen.entries.extend(entries);
             seen.by_hand.extend(mentioned);
         }
@@ -254,10 +122,14 @@ impl FileRule for NestedConstraintsNotCascaded {
         let mut open = std::mem::take(&mut seen.entries);
         let mut reached = HashSet::new();
         while let Some(name) = open.pop() {
-            let Some(class) = seen.classes.get(&name) else { continue };
+            let Some(class) = seen.classes.get(&name).filter(|class| !class.ambiguous) else {
+                continue;
+            };
             if !reached.insert(name.clone()) {
                 continue;
             }
+            // Inherited fields are validated with the object, so a supertype is reached with it.
+            open.extend(class.supers.iter().cloned());
             open.extend(
                 class
                     .members
@@ -275,14 +147,29 @@ impl FileRule for NestedConstraintsNotCascaded {
                 && !seen.by_hand.contains(simple(name)))
             .then(|| name.clone())
         };
-        for name in &reached {
+        let mut ordered: Vec<&String> = reached.iter().collect();
+        ordered.sort();
+        for name in ordered {
             if seen.by_hand.contains(simple(name)) {
                 continue;
             }
-            for member in seen.classes[name].members.iter() {
+            let members = &seen.classes[name].members;
+            for member in seen.classes[name]
+                .members
+                .iter()
+                .filter(|member| !inherits_cascade(&seen.classes, name, &member.name))
+            {
                 let (Some(finding), Some(nested)) = (&member.open, member.holds.iter().find_map(checked)) else {
                     continue;
                 };
+                // One value beside a checked list of the same class picks one of its elements.
+                let picked = !member.many
+                    && members
+                        .iter()
+                        .any(|list| list.many && list.cascaded && list.holds.contains(&nested));
+                if picked {
+                    continue;
+                }
                 let mut finding = finding.clone();
                 finding.message = format!(
                     "The constraints of `{}` are never checked through `{}`: `{}` is validated, and validation only \

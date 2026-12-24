@@ -1,6 +1,7 @@
 //! `ConfigurationPropertiesNotValidated` (#5012): Spring Boot checks the constraints of a `@ConfigurationProperties`
 //! class only when the class is `@Validated`, so without it the application starts with any value.
 mod nested;
+mod shape;
 
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, named_children, parent, walk};
