@@ -5,11 +5,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 const PASS: &str = "helpers";
-const LANGUAGES: &[(&str, &[&str])] = &[
-    ("java", &["java"]),
-    ("rust", &["rs"]),
-    ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]),
-];
+const LANGUAGES: &[(&str, &[&str])] =
+    &[("java", &["java"]), ("rust", &["rs"]), ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])];
 
 #[derive(Deserialize)]
 struct Ask {

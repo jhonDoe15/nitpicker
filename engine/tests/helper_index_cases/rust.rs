@@ -93,5 +93,10 @@ pub fn rust() -> Cases {
             ("src/b.rs", "pub fn u(q: &mut Vec<i64>) { if q.len() > 1 { return; } q.push(1); q.push(2); }\n"),
         ],
     );
-    Cases { copies: copies().into_iter().chain(typed()).collect(), expressions: vec![early], spelled: vec![spelled], calls: calls() }
+    Cases {
+        copies: copies().into_iter().chain(typed()).collect(),
+        expressions: vec![early],
+        spelled: vec![spelled],
+        calls: calls(),
+    }
 }

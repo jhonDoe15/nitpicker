@@ -7,7 +7,10 @@ use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
-use oxc_ast::ast::{BindingPattern, ClassElement, Expression, FormalParameters, Function, TSAccessibility, TSType, TSTypeName, TSTypeParameterDeclaration};
+use oxc_ast::ast::{
+    BindingPattern, ClassElement, Expression, FormalParameters, Function, TSAccessibility, TSType, TSTypeName,
+    TSTypeParameterDeclaration,
+};
 use oxc_span::GetSpan;
 use std::collections::HashMap;
 

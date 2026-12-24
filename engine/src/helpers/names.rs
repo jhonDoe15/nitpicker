@@ -171,7 +171,8 @@ pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String 
         let doubled = at > 1 && matches!(tokens.get(at - 2), Some(Token::Mark(":")));
         match token {
             Token::Word(name) if !after(".") && !(after(":") && doubled) && !after("'") => {
-                let globbed = source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);
+                let globbed =
+                    source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);
                 match source.origins.get(*name) {
                     Some(origin) => found.push_str(origin),
                     None => match scope.filter(|_| globbed) {
