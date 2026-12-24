@@ -21,7 +21,7 @@ function isUndefined(context: SourceContext, node: MaybeNode): boolean {
   return (
     node?.type === AST_NODE_TYPES.Identifier &&
     node.name === 'undefined' &&
-    !variableNamed(context.sourceCode, node)?.defs.length
+    (variableNamed(context.sourceCode, node)?.defs.length ?? 0) === 0
   );
 }
 

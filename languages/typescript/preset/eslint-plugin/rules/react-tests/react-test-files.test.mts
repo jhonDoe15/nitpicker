@@ -105,7 +105,7 @@ describe('the React test file detection', () => {
   });
 
   it('skips the rule when the helper chain is too long to follow', () => {
-    const chain = [1, 2, 3, 4, 5].map((step) => [
+    const chain = [1, 2, 3, 4, 5].map((step): [string, string] => [
       `src/steps/step-${String(step)}.ts`,
       `export * from './step-${String(step + 1)}';\n`,
     ]);

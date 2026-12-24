@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { chainOf, depthFirst } from '../../typed/node-views.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 const GLOBAL_OBJECT = 'Object';
@@ -33,16 +34,8 @@ function isValueWrapper(node: TSESTree.Node): node is ValueWrapper {
   );
 }
 
-function lastOf(
-  start: TSESTree.Node,
-  next: (node: TSESTree.Node) => TSESTree.Node | undefined,
-): TSESTree.Node {
-  const following = next(start);
-  return following === undefined ? start : lastOf(following, next);
-}
-
 function isStaticChain(node: TSESTree.Node): boolean {
-  const end = lastOf(node, (current) =>
+  const end = chainEnd(node, (current) =>
     current.type === AST_NODE_TYPES.MemberExpression && !current.computed
       ? current.object
       : undefined,
@@ -61,7 +54,7 @@ function isPlainKey(property: TSESTree.Property | TSESTree.MemberExpression): bo
 }
 
 function memberRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
-  const end = lastOf(node, (current) =>
+  const end = chainEnd(node, (current) =>
     current.type === AST_NODE_TYPES.MemberExpression && isPlainKey(current)
       ? current.object
       : undefined,
@@ -78,7 +71,7 @@ function assignmentChain(node: TSESTree.Node): TSESTree.Node[] {
 }
 
 function isFreshObject(init: TSESTree.Node): boolean {
-  const value = lastOf(init, assignedValue);
+  const value = chainEnd(init, assignedValue);
   if (value.type !== AST_NODE_TYPES.CallExpression) {
     return FRESH_VALUES.has(value.type);
   }
@@ -125,7 +118,7 @@ function isStaticTemplate(value: TSESTree.Node): boolean {
 }
 
 function isDefinitionLeaf(value: TSESTree.Node): boolean {
-  const inner = lastOf(value, (current) =>
+  const inner = chainEnd(value, (current) =>
     isValueWrapper(current) ? current.expression : undefined,
   );
   if (inner.type === AST_NODE_TYPES.Identifier || inner.type === AST_NODE_TYPES.MemberExpression) {
@@ -160,7 +153,7 @@ function isGlobalDescriptor(context: SourceContext, callee: TSESTree.Node): bool
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === GLOBAL_OBJECT &&
-    !findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length &&
+    (findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length ?? 0) === 0 &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
     DESCRIPTOR_CALLS.has(callee.property.name)
   );

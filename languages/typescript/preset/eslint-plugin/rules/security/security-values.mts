@@ -208,7 +208,7 @@ function constLoopOf(
   declaration: TSESTree.VariableDeclaration,
 ): TSESTree.ForOfStatement | undefined {
   const loop = declaration.parent;
-  return loop?.type === AST_NODE_TYPES.ForOfStatement &&
+  return loop.type === AST_NODE_TYPES.ForOfStatement &&
     loop.left === declaration &&
     declaration.kind === 'const'
     ? loop

@@ -73,15 +73,15 @@ function settledAround(node: TSESTree.Node, inner: TSESTree.Node): boolean {
 }
 
 function handedOn(statement: TSESTree.Statement | undefined): TSESTree.Node | undefined {
-  switch (statement?.type) {
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.ThrowStatement:
-      return statement.argument ?? undefined;
-    case AST_NODE_TYPES.VariableDeclaration:
-      return statement.declarations[0].init ?? undefined;
-    default:
-      return undefined;
+  if (
+    statement?.type === AST_NODE_TYPES.ReturnStatement ||
+    statement?.type === AST_NODE_TYPES.ThrowStatement
+  ) {
+    return statement.argument ?? undefined;
   }
+  return statement?.type === AST_NODE_TYPES.VariableDeclaration
+    ? (statement.declarations[0].init ?? undefined)
+    : undefined;
 }
 
 function firstUse(statement: TSESTree.Statement): TSESTree.Node | undefined {

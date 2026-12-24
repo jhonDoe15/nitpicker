@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 
 import { wordsOf as untypedWords } from '../../../../../../shared/naming/name-words.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 export const wordsOf: (name: string) => string[] = untypedWords;
 const PENULTIMATE = -2;
@@ -44,16 +45,15 @@ function wrappedNode(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 export function nameText(node: TSESTree.Node): string | undefined {
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return node.name;
+  const end = chainEnd(node, wrappedNode);
+  if (end.type === AST_NODE_TYPES.Identifier) {
+    return end.name;
   }
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return node.computed || node.property.type !== AST_NODE_TYPES.Identifier
-      ? undefined
-      : node.property.name;
-  }
-  const wrapped = wrappedNode(node);
-  return wrapped === undefined ? undefined : nameText(wrapped);
+  return end.type === AST_NODE_TYPES.MemberExpression &&
+    !end.computed &&
+    end.property.type === AST_NODE_TYPES.Identifier
+    ? end.property.name
+    : undefined;
 }
 
 function nameHas(node: TSESTree.Node, words: ReadonlySet<string>): boolean {

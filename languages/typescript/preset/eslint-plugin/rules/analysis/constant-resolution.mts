@@ -229,3 +229,16 @@ export function constantNumber(
   }
   return values.get(root);
 }
+
+export function isImportedFrom(
+  context: SourceContext,
+  identifier: TSESTree.Identifier,
+  source: string,
+): boolean {
+  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
+  return (
+    definition?.type === TSESLint.Scope.DefinitionType.ImportBinding &&
+    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
+    definition.parent.source.value === source
+  );
+}

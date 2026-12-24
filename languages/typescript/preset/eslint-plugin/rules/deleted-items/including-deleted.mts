@@ -2,6 +2,7 @@ import type TypeScript from 'typescript';
 import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { descendantsOf, parentOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
 const INCLUDING = new Set(['including', 'include', 'includes', 'with']);
@@ -108,9 +109,7 @@ function innerReceiver(node: TypeScript.Expression): TypeScript.Expression | und
 }
 
 function passedThrough(receiver: TypeScript.Expression): TypeScript.Expression {
-  const node = withoutParentheses(receiver);
-  const inner = innerReceiver(node);
-  return inner === undefined ? node : passedThrough(inner);
+  return chainEnd(withoutParentheses(receiver), innerReceiver);
 }
 
 export function parameterSlot(

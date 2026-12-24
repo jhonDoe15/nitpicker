@@ -3,6 +3,7 @@ import { memberName } from '../../collections/costly-forms/repeated-runs.mts';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { soleReturnedValue, unwrapped, isFunction } from '../../typed/syntax-views.mts';
 import { isFsRead } from '../early-exits/pure-work.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 
 const READS = new Set(['readFile', 'readFileSync', 'readJson', 'readJsonSync']);
 
@@ -21,8 +22,7 @@ export function isJsonParse(sourceCode: SourceCode, callee: TSESTree.Node): bool
 }
 
 function isReadCall(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
-  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : String(memberName(callee));
-  return READS.has(name) && isFsRead(sourceCode, callee);
+  return isFsRead(sourceCode, callee, READS);
 }
 
 function parsedOrAwaited(
@@ -40,15 +40,14 @@ function parsedOrAwaited(
 }
 
 export function isInputRead(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {
-  let item = node;
-  while (item !== undefined) {
-    const step = parsedOrAwaited(sourceCode, unwrapped(item));
-    if (typeof step === 'boolean') {
-      return step;
-    }
-    item = step;
+  if (node === undefined) {
+    return false;
   }
-  return false;
+  const end = chainEnd(node, (item) => {
+    const step = parsedOrAwaited(sourceCode, unwrapped(item));
+    return typeof step === 'boolean' ? undefined : step;
+  });
+  return parsedOrAwaited(sourceCode, unwrapped(end)) === true;
 }
 
 export function readsPerElement(sourceCode: SourceCode, fn: TSESTree.Node | undefined): boolean {

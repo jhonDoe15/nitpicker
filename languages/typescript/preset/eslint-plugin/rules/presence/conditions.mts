@@ -89,7 +89,7 @@ export function presenceRoot(node: TSESTree.Node): TSESTree.Node | undefined {
   return undefined;
 }
 
-function statementsOf(holder: TSESTree.Node | undefined): readonly TSESTree.Node[] {
+export function statementsOf(holder: TSESTree.Node | undefined): readonly TSESTree.Node[] {
   if (holder?.type === AST_NODE_TYPES.BlockStatement || holder?.type === AST_NODE_TYPES.Program) {
     return holder.body;
   }

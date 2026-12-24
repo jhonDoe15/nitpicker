@@ -5,7 +5,6 @@ import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../typed/node-vie
 import { moduleBindingsOf, moduleRef, typeImportsOf } from './origins/module-refs.mts';
 import { injected, madeBy, parameterOrigin, typeOrigin } from './origins/instances.mts';
 import type {
-  ClientSpec,
   CreationNode,
   Env,
   Goal,

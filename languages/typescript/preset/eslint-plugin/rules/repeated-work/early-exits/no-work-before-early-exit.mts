@@ -56,10 +56,10 @@ function isReadLater(sourceCode: SourceCode, declaration: TSESTree.VariableDecla
 
 function skipsWork(
   sourceCode: SourceCode,
-  declaration: TSESTree.VariableDeclaration,
-  init: TSESTree.Expression,
+  { declarator, init }: Binding,
   test: TSESTree.Expression,
 ): boolean {
+  const declaration = declarator.parent;
   if (isTypeQuery(init) && innermostRepeat(declaration) !== undefined) {
     return isGuardTest(test);
   }
@@ -92,12 +92,12 @@ export const rule: TSESLint.RuleModule<'workBeforeExit'> = {
         if (binding === undefined) {
           return;
         }
-        const { declarator, name, init } = binding;
+        const { declarator, name } = binding;
         const next = statementAfter(declaration);
         if (
           isReadLater(sourceCode, declaration) &&
           isEarlyExit(sourceCode, next, name) &&
-          skipsWork(sourceCode, declaration, init, next.test)
+          skipsWork(sourceCode, binding, next.test)
         ) {
           context.report({ node: declarator, messageId: 'workBeforeExit', data: { name } });
         }

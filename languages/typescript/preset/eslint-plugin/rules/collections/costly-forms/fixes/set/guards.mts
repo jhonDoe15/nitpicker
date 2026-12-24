@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../../../typed/node-views.mts';
+import { chainOf, type SourceCode } from '../../../../typed/node-views.mts';
 import { operandsOf } from '../../../../typed/syntax-views.mts';
 import { someNode, unwrapped } from '../../repeated-runs.mts';
 import { isSimpleValue } from '../simple-values.mts';
 import { membershipOf } from './membership.mts';
+import { lastOf } from '../../../../../../../../../shared/lists/lists.mts';
 
 type References = ReadonlySet<TSESTree.Node>;
 type Meaning = { readonly element: TSESTree.Node; readonly present: boolean };
@@ -22,17 +23,17 @@ function receiverOf(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return object?.type === AST_NODE_TYPES.Identifier ? object : undefined;
 }
 
-type Negated = { readonly node: TSESTree.Node; readonly negations: number };
-
-function withoutNegations(node: TSESTree.Node, negations: number): Negated {
-  const inner = unwrapped(node);
-  return inner.type === AST_NODE_TYPES.UnaryExpression && inner.operator === '!'
-    ? withoutNegations(inner.argument, negations + 1)
-    : { node: inner, negations };
+function negated(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.UnaryExpression && node.operator === '!'
+    ? unwrapped(node.argument)
+    : undefined;
 }
 
 function meaningOf(node: TSESTree.Node, references: References): Meaning | undefined {
-  const { node: current, negations } = withoutNegations(node, 0);
+  const inner = unwrapped(node);
+  const chain = chainOf<TSESTree.Node>(inner, negated);
+  const negations = chain.length - 1;
+  const current = lastOf(chain, inner);
   const receiver = receiverOf(current);
   const membership =
     receiver !== undefined && references.has(receiver) ? membershipOf(receiver) : undefined;

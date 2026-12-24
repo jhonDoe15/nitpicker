@@ -1,5 +1,7 @@
 import type TypeScript from 'typescript';
 import { innermostExpression, ts } from '../typed/typescript-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 export type Step = { readonly via: string };
 
@@ -55,19 +57,22 @@ function isParam(expression: TypeScript.Expression, scope: Scope): boolean {
   return ts.isIdentifier(inner) && scope.checker.getSymbolAtLocation(inner) === scope.param;
 }
 
+function accessed(expression: TypeScript.Expression): TypeScript.Expression | undefined {
+  return ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)
+    ? unwrap(expression.expression)
+    : undefined;
+}
+
 function accessPath(expression: TypeScript.Expression): {
   readonly root: TypeScript.Expression;
   readonly names: readonly string[];
 } {
-  const names: string[] = [];
-  let root = unwrap(expression);
-  while (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root)) {
-    if (ts.isPropertyAccessExpression(root)) {
-      names.unshift(root.name.text);
-    }
-    root = unwrap(root.expression);
-  }
-  return { root, names };
+  const start = unwrap(expression);
+  const chain = chainOf(start, accessed);
+  const names = chain.flatMap((current) =>
+    ts.isPropertyAccessExpression(current) ? [current.name.text] : [],
+  );
+  return { root: lastOf(chain, start), names: names.toReversed() };
 }
 
 function chainStep(expression: TypeScript.Expression, scope: Scope): Step | undefined {

@@ -60,7 +60,7 @@ function isMigrationEntry(root: string, directory: string, entry: Dirent): boole
   );
 }
 
-function isWalked({ directory, depth }: Frame, entry: Dirent): boolean {
+function isWalked({ depth }: Frame, entry: Dirent): boolean {
   const walked = entry.isDirectory() && depth < MAX_DEPTH && !entry.name.startsWith('.');
   return (
     walked &&

@@ -56,7 +56,11 @@ export function fieldsOf(node: Composite): readonly unknown[] {
     case AST_NODE_TYPES.CallExpression: {
       return [node.callee, ...node.arguments];
     }
-    default: {
+    case AST_NODE_TYPES.BlockStatement:
+    case AST_NODE_TYPES.IfStatement:
+    case AST_NODE_TYPES.ReturnStatement:
+    case AST_NODE_TYPES.ThrowStatement:
+    case AST_NODE_TYPES.ExpressionStatement: {
       return statementFields(node);
     }
   }

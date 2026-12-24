@@ -67,7 +67,7 @@ type NamedDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Ide
 
 function filledBy(
   sourceCode: SourceCode,
-  { id, init, parent }: NamedDeclarator,
+  { id, parent }: NamedDeclarator,
   initial: TSESTree.Node,
 ): TSESTree.ForOfStatement | undefined {
   if (initial.type !== AST_NODE_TYPES.ArrayExpression || initial.elements.length > 0) {

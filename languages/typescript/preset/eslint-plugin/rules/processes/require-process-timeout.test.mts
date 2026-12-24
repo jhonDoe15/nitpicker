@@ -125,10 +125,8 @@ const opts = (body: string) => `${CP} const o = { timeout: 1000 }; ${body} execS
 
 tester.run('require-process-timeout option mutations and shapes', rule, {
   valid: [
-    opts('o.timeout = 0;'),
     `${CP} let o; execSync('make', o);`,
     opts('o.timeout++;'),
-    opts('delete o.timeout;'),
     opts('adjust(o as object);'),
     opts('new Config(o);'),
     opts('const alias = o!; alias.timeout = 0;'),

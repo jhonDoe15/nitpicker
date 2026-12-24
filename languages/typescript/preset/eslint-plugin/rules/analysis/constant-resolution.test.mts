@@ -1,3 +1,4 @@
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import { probed } from '../../test-support/probes/probe.mts';
 import { constantNumber, resolveFunction, stringValue } from './constant-resolution.mts';
@@ -87,7 +88,7 @@ describe('module variables and static keys', () => {
 
     expect(
       probed(code, 'CallExpression > Identifier.arguments', (node, probe) =>
-        node.type === 'Identifier' ? moduleVariableKind(probe, node) : undefined,
+        node.type === AST_NODE_TYPES.Identifier ? moduleVariableKind(probe, node) : undefined,
       ),
     ).toEqual([undefined, 'let', undefined, undefined]);
   });
@@ -96,7 +97,9 @@ describe('module variables and static keys', () => {
     const code = 'const shape = { plain: 1, "quoted": 2, 3: 4, [computed]: 5 };';
 
     expect(
-      probed(code, 'Property', (node) => (node.type === 'Property' ? staticKeyName(node) : '')),
+      probed(code, 'Property', (node) =>
+        node.type === AST_NODE_TYPES.Property ? staticKeyName(node) : '',
+      ),
     ).toEqual(['plain', 'quoted', undefined, undefined]);
   });
 });

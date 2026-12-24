@@ -10,6 +10,7 @@ import {
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
+import { outermostWrapper } from '../../analysis/ancestry.mts';
 
 export { contains, memberName, unwrapped };
 
@@ -60,7 +61,7 @@ const LISTENER_METHODS = new Set([
 ]);
 
 export function outerOf(node: TSESTree.Node): TSESTree.Node {
-  return node.parent !== undefined && WRAPPERS.has(node.parent.type) ? outerOf(node.parent) : node;
+  return outermostWrapper(node, WRAPPERS);
 }
 
 export function memberChain(node: TSESTree.Node): TSESTree.Node[] {

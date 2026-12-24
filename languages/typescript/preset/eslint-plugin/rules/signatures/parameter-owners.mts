@@ -15,6 +15,7 @@ import {
   isReassignedToCopy,
 } from './parameter-copies.mts';
 import { isOffPath } from './aliases/off-path.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type CrossesProperty = (member: TSESTree.MemberExpression) => boolean;
@@ -70,12 +71,16 @@ function chainRoot(
   return root?.type === AST_NODE_TYPES.Identifier ? root : undefined;
 }
 
-function aliasSource(node: TSESTree.Node): TSESTree.Identifier | undefined {
+function fallbackSource(node: TSESTree.Node): TSESTree.Node | undefined {
   const inner = withoutAssertion(node);
-  if (inner.type === AST_NODE_TYPES.LogicalExpression && ['??', '||'].includes(inner.operator)) {
-    return aliasSource(inner.left);
-  }
-  return inner.type === AST_NODE_TYPES.Identifier ? inner : undefined;
+  return inner.type === AST_NODE_TYPES.LogicalExpression && ['??', '||'].includes(inner.operator)
+    ? inner.left
+    : undefined;
+}
+
+function aliasSource(node: TSESTree.Node): TSESTree.Identifier | undefined {
+  const source = withoutAssertion(chainEnd(node, fallbackSource));
+  return source.type === AST_NODE_TYPES.Identifier ? source : undefined;
 }
 
 function aliasedVariable(

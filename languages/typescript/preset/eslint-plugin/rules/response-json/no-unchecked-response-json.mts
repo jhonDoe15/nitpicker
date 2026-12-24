@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { unwrapAwait } from '../typed/node-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
@@ -72,13 +73,16 @@ function isGuardedBy(parent: TSESTree.Node, child: TSESTree.Node): boolean {
   );
 }
 
-function isInTryWithCatch(node: TSESTree.Node): boolean {
+function searched(node: TSESTree.Node): TSESTree.Node | undefined {
   const { parent } = node;
-  return (
-    parent !== undefined &&
-    !SEARCH_BOUNDARIES.has(parent.type) &&
-    (isGuardedBy(parent, node) || isInTryWithCatch(parent))
-  );
+  return parent !== undefined && !SEARCH_BOUNDARIES.has(parent.type) ? parent : undefined;
+}
+
+function isInTryWithCatch(node: TSESTree.Node): boolean {
+  return chainOf(node, searched).some((current) => {
+    const parent = searched(current);
+    return parent !== undefined && isGuardedBy(parent, current);
+  });
 }
 
 function isCaught(call: TSESTree.CallExpression): boolean {

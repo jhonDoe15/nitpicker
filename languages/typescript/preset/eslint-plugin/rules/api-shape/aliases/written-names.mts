@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
+import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 
 export type WrittenNames = WeakMap<TSESTree.ClassDeclaration, Set<string | undefined>>;
 
@@ -19,17 +20,8 @@ function writtenName(node: object): string | undefined {
   return left.computed ? '[]' : propertyName(left.property);
 }
 
-function namesWrittenOnThis(
-  writtenNames: WrittenNames,
-  classNode: TSESTree.ClassDeclaration,
-): Set<string | undefined> {
-  const cached = writtenNames.get(classNode);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const names = new Set([...depthFirst<object>(classNode.body, objectChildren)].map(writtenName));
-  writtenNames.set(classNode, names);
-  return names;
+function namesWrittenOnThis(classNode: TSESTree.ClassDeclaration): Set<string | undefined> {
+  return new Set([...depthFirst<object>(classNode.body, objectChildren)].map(writtenName));
 }
 
 export function isReassigned(
@@ -37,6 +29,6 @@ export function isReassigned(
   classNode: TSESTree.ClassDeclaration,
   names: readonly (string | undefined)[],
 ): boolean {
-  const written = namesWrittenOnThis(writtenNames, classNode);
+  const written = cachedValue(writtenNames, classNode, namesWrittenOnThis);
   return written.has('[]') || names.some((name) => written.has(name));
 }

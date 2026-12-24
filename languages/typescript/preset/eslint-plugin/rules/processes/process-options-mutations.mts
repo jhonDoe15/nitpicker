@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { chainOf, variableNamed } from '../typed/node-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type TypeWrapper =
   TSESTree.TSAsExpression | TSESTree.TSSatisfiesExpression | TSESTree.TSNonNullExpression;
@@ -40,18 +41,15 @@ function wraps(parent: TSESTree.Node | undefined, child: TSESTree.Node): parent 
 }
 
 function throughMembers(identifier: TSESTree.Node): TSESTree.Node {
-  let current = identifier;
-  while (wraps(current.parent, current)) {
-    current = current.parent;
-  }
-  return current;
+  return chainEnd(identifier, (current) =>
+    wraps(current.parent, current) ? current.parent : undefined,
+  );
 }
 
 function aliasOf(identifier: TSESTree.Node): TSESTree.Identifier | undefined {
-  let value = identifier;
-  while (isTypeWrapper(value.parent)) {
-    value = value.parent;
-  }
+  const value = chainEnd(identifier, (current) =>
+    isTypeWrapper(current.parent) ? current.parent : undefined,
+  );
   const parent = value.parent;
   return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === value &&

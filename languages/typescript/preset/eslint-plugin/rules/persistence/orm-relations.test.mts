@@ -125,14 +125,10 @@ tester.run('no-eager-relation', noEagerRelation, {
       `${mikro}const Order = defineEntity({ name: 'Order', properties: (p) => ({ tags: p.manyToMany(() => Tag).owner().eager(true) }) });`,
       'mikroOrmEager',
     ),
-    flagged(
+    ...[
       "import EntitySchema from 'typeorm';\nnew EntitySchema({ name: 'order', relations: { customer: { type: 'many-to-one', eager: true } } });",
-      'typeormEager',
-    ),
-    flagged(
       `${typeorm}class Order { @ManyToOne(() => Customer, { [dynamic]: 1, eager: true }) customer: Customer; }`,
-      'typeormEager',
-    ),
+    ].map((code) => flagged(code, 'typeormEager')),
     flagged(
       `let cached;\n${sequelize}Order.init({}, { sequelize, defaultScope: { include: [Customer] } });`,
       'sequelizeDefaultScope',

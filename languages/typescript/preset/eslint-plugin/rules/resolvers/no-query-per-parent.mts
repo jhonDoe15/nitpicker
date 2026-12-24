@@ -5,7 +5,6 @@ import { enclosingLoop } from '../loops/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { chainOuterCall, describePath, ioEffect, ioKind } from '../support/io-effects.mts';
 import { isListParent } from './list-parents.mts';
-import { nameOf } from '../typed/node-views.mts';
 import type { Callback } from '../typed/syntax-views.mts';
 import { resolverSite } from './resolver-sites.mts';
 

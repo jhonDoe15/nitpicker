@@ -1,6 +1,10 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { contains } from '../analysis/ancestry.mts';
-import { findVariable, type SourceContext } from '../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  isImportedFrom,
+  type SourceContext,
+} from '../analysis/constant-resolution.mts';
 import type { Walk } from './walk-contexts.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -17,18 +21,9 @@ const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const MAX_DEPTH = 3;
 const KIND_TEST = /^is[A-Z]\w*$/u;
 
-function isTypeScriptImport(context: SourceContext, identifier: TSESTree.Identifier): boolean {
-  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  return (
-    definition?.type === DefinitionType.ImportBinding &&
-    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
-    definition.parent.source.value === 'typescript'
-  );
-}
-
 function isTypeScriptKindCall(context: SourceContext, callee: TSESTree.Expression): boolean {
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    return KIND_TEST.test(callee.name) && isTypeScriptImport(context, callee);
+    return KIND_TEST.test(callee.name) && isImportedFrom(context, callee, 'typescript');
   }
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -36,7 +31,7 @@ function isTypeScriptKindCall(context: SourceContext, callee: TSESTree.Expressio
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
     KIND_TEST.test(callee.property.name) &&
-    isTypeScriptImport(context, callee.object)
+    isImportedFrom(context, callee.object, 'typescript')
   );
 }
 
@@ -101,36 +96,39 @@ function callChildren(scope: TestScope, node: TSESTree.CallExpression, depth: nu
 }
 
 function shapeChildren(node: TSESTree.Node, depth: number): Expansion {
-  switch (node.type) {
-    case AST_NODE_TYPES.Literal:
-      return [];
-    case AST_NODE_TYPES.TemplateLiteral:
-      return at(depth, node.expressions);
-    case AST_NODE_TYPES.MemberExpression:
-      return at(depth, node.computed ? [node.object, node.property] : [node.object]);
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSNonNullExpression:
-    case AST_NODE_TYPES.TSAsExpression:
-      return at(depth, [node.expression]);
-    default:
-      return undefined;
+  if (node.type === AST_NODE_TYPES.Literal) {
+    return [];
   }
+  if (node.type === AST_NODE_TYPES.TemplateLiteral) {
+    return at(depth, node.expressions);
+  }
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return at(depth, node.computed ? [node.object, node.property] : [node.object]);
+  }
+  return node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSAsExpression
+    ? at(depth, [node.expression])
+    : undefined;
+}
+
+function operandChildren(node: TSESTree.Node, depth: number): Expansion {
+  if (node.type === AST_NODE_TYPES.UnaryExpression) {
+    return node.operator === 'delete' ? undefined : at(depth, [node.argument]);
+  }
+  return node.type === AST_NODE_TYPES.BinaryExpression ||
+    node.type === AST_NODE_TYPES.LogicalExpression
+    ? at(depth, [node.left, node.right])
+    : shapeChildren(node, depth);
 }
 
 function expand(scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
-  switch (node.type) {
-    case AST_NODE_TYPES.Identifier:
-      return identifierChildren(scope, node, depth);
-    case AST_NODE_TYPES.CallExpression:
-      return callChildren(scope, node, depth);
-    case AST_NODE_TYPES.UnaryExpression:
-      return node.operator === 'delete' ? undefined : at(depth, [node.argument]);
-    case AST_NODE_TYPES.BinaryExpression:
-    case AST_NODE_TYPES.LogicalExpression:
-      return at(depth, [node.left, node.right]);
-    default:
-      return shapeChildren(node, depth);
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return identifierChildren(scope, node, depth);
   }
+  return node.type === AST_NODE_TYPES.CallExpression
+    ? callChildren(scope, node, depth)
+    : operandChildren(node, depth);
 }
 
 export function isSyntaxOnly(scope: TestScope, node: TSESTree.Node): boolean {

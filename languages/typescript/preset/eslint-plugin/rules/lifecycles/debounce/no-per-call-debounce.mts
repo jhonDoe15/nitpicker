@@ -1,11 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts';
-import { functionName, isFunctionNode, type FunctionNode } from '../scope/close-scopes.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { functionName, type FunctionNode } from '../scope/close-scopes.mts';
 import { isOneTimeName } from '../shared/per-item.mts';
 import {
   calleeProperty,
   enclosingMethod,
-  hookCallbackOf,
+  insideHookCallback,
   isConstructorFunction,
   nearestFunction,
   reactComponent,
@@ -45,20 +45,8 @@ function passedToKeeper(call: TSESTree.CallExpression): boolean {
   return parent.type === AST_NODE_TYPES.CallExpression && KEEPERS.has(calleeProperty(parent));
 }
 
-function insideKeeperCallback(call: TSESTree.CallExpression, component: FunctionNode): boolean {
-  for (const ancestor of ancestorsOf(call)) {
-    if (ancestor === component) {
-      return false;
-    }
-    if (isFunctionNode(ancestor) && KEEPERS.has(hookCallbackOf(ancestor))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function keptByHook(call: TSESTree.CallExpression, component: FunctionNode): boolean {
-  return passedToKeeper(call) || storedInRef(call) || insideKeeperCallback(call, component);
+  return passedToKeeper(call) || storedInRef(call) || insideHookCallback(call, component, KEEPERS);
 }
 
 function perCallInClass(call: TSESTree.CallExpression): boolean {

@@ -17,7 +17,7 @@ function comparesLengthToBytes(context: Context, node: TSESTree.BinaryExpression
   );
 }
 
-function comparesTextLength(context: Context, test: TSESTree.Expression | null): boolean {
+function comparesTextLength(context: Context, test: TSESTree.Expression | undefined): boolean {
   return (
     test?.type === AST_NODE_TYPES.BinaryExpression &&
     COMPARISONS.has(test.operator) &&
@@ -31,7 +31,7 @@ function stepsByBytes(context: Context, node: TSESTree.ForStatement): boolean {
     update?.type === AST_NODE_TYPES.AssignmentExpression &&
     update.operator === '+=' &&
     hasByteName(update.right) &&
-    comparesTextLength(context, test)
+    comparesTextLength(context, test ?? undefined)
   );
 }
 

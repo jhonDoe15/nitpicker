@@ -35,7 +35,7 @@ function isGlobalPromise(context: Context, node: TSESTree.Node): boolean {
   return (
     target.type === AST_NODE_TYPES.Identifier &&
     target.name === 'Promise' &&
-    !findVariable(context, target, 'Promise')?.defs.length
+    (findVariable(context, target, 'Promise')?.defs.length ?? 0) === 0
   );
 }
 

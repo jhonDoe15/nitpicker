@@ -8,17 +8,12 @@ export function endsInExit(branch: TSESTree.Node | undefined): boolean {
   return last !== undefined && EXITS.has(last.type);
 }
 
-function commonAncestor(left: TSESTree.Node, right: TSESTree.Node): TSESTree.Node | undefined {
-  const outer = new Set(ancestorsOf(left));
-  return ancestorsOf(right).find((ancestor) => outer.has(ancestor));
-}
-
-function branchesOf(node: TSESTree.Node): (TSESTree.Node | null)[] {
+function branchesOf(node: TSESTree.Node): (TSESTree.Node | undefined)[] {
   if (
     node.type === AST_NODE_TYPES.IfStatement ||
     node.type === AST_NODE_TYPES.ConditionalExpression
   ) {
-    return [node.consequent, node.alternate];
+    return [node.consequent, node.alternate ?? undefined];
   }
   return node.type === AST_NODE_TYPES.SwitchStatement ? node.cases : [];
 }
@@ -28,8 +23,8 @@ function exitsBefore(earlier: TSESTree.Node, later: Ranged): boolean {
     (node) =>
       node.type === AST_NODE_TYPES.IfStatement &&
       node.range[1] <= later.range[0] &&
-      [node.consequent, node.alternate].some(
-        (branch) => branch !== null && contains(branch, earlier) && endsInExit(branch),
+      [node.consequent, node.alternate ?? undefined].some(
+        (branch) => branch !== undefined && contains(branch, earlier) && endsInExit(branch),
       ),
   );
 }
@@ -43,7 +38,7 @@ export function inExclusiveBranches(left: TSESTree.Node, right: TSESTree.Node): 
     .filter((ancestor) => outer.has(ancestor))
     .slice(0, 1)
     .flatMap(branchesOf)
-    .filter((branch) => branch !== null);
+    .filter((branch) => branch !== undefined);
   const leftBranch = branches.find((branch) => contains(branch, left));
   const rightBranch = branches.find((branch) => contains(branch, right));
   return leftBranch !== undefined && rightBranch !== undefined && leftBranch !== rightBranch;

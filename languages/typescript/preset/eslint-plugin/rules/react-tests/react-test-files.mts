@@ -9,7 +9,7 @@ import { isBrowserEndToEndTest } from '../analysis/test-code-analysis.mts';
 import { moduleMocks } from '../runner-apis/module-mocks.mts';
 import { type RunnerApis, runnerApisOf } from '../runner-apis/runner-apis.mts';
 import { awaited } from '../effects/lazy-relations.mts';
-import { isNode, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import { readLayout } from '../typed/policy-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { childrenOf } from '../loops/loop-shapes.mts';

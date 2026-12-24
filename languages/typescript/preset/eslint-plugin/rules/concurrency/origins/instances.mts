@@ -1,5 +1,5 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable } from '../../analysis/constant-resolution.mts';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { isImportedFrom } from '../../analysis/constant-resolution.mts';
 import { memberName } from '../../security/security-values.mts';
 import { annotationOf, moduleRef, typeName } from './module-refs.mts';
 import type {
@@ -10,8 +10,6 @@ import type {
   MaybeOrigin,
   Ref,
 } from './origin-types.mts';
-
-const { DefinitionType } = TSESLint.Scope;
 
 function matchesMaker(spec: ClientSpec, name: string | undefined): boolean {
   return name !== undefined && (spec.makers.has(name) || spec.makerPattern?.test(name) === true);
@@ -97,20 +95,11 @@ export function madeBy(
     : undefined;
 }
 
-function isFromAngular(env: Env, target: TSESTree.Identifier): boolean {
-  const definition = findVariable(env.context, target, target.name)?.defs[0];
-  return (
-    definition?.type === DefinitionType.ImportBinding &&
-    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
-    definition.parent.source.value === '@angular/core'
-  );
-}
-
 export function injected(env: Env, call: CreationNode, target: TSESTree.Identifier): MaybeOrigin {
   const [token] = call.arguments;
   const found = token?.type === AST_NODE_TYPES.Identifier ? typeImport(env, token.name) : undefined;
   return found !== undefined &&
-    isFromAngular(env, target) &&
+    isImportedFrom(env.context, target, '@angular/core') &&
     matchesType(found.spec, found.ref.imported)
     ? instance(found.spec, found.ref, call)
     : undefined;

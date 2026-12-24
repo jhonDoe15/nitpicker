@@ -78,16 +78,16 @@ function typeSettles(type: TSESTree.TypeNode | undefined, named: boolean): boole
 }
 
 function typeArgumentsOf(
-  node: TSESTree.Node | null | undefined,
+  node: TSESTree.Node | undefined,
 ): TSESTree.TSTypeParameterInstantiation | undefined {
   return node && 'typeArguments' in node ? (node.typeArguments ?? undefined) : undefined;
 }
 
-function createdValue(node: BindingNode): TSESTree.Node | null | undefined {
+function createdValue(node: BindingNode): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.PropertyDefinition) {
-    return node.value;
+    return node.value ?? undefined;
   }
-  return node.type === AST_NODE_TYPES.VariableDeclarator ? node.init : node.right;
+  return node.type === AST_NODE_TYPES.VariableDeclarator ? (node.init ?? undefined) : node.right;
 }
 
 function declaredTypes(binding: Binding): TSESTree.TypeNode | undefined {

@@ -8,6 +8,7 @@ import { depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { endsWithBoundary, startsWithBoundary } from './boundaries.mts';
 import { isDirectoryName, isHostName, isLocationName, isPrefixName, nameText } from './names.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type MessageId = 'prefix' | 'suffix' | 'origin';
 type Node = TSESTree.Node;
@@ -34,11 +35,9 @@ function climbs(parent: Node | undefined, current: Node): parent is Node {
 }
 
 function conditionRoot(node: Node): Node {
-  let current = node;
-  while (climbs(current.parent, current)) {
-    current = current.parent;
-  }
-  return current;
+  return chainEnd(node, (current) =>
+    climbs(current.parent, current) ? current.parent : undefined,
+  );
 }
 
 function sameText(context: SourceContext, left: Node, right: Node): boolean {

@@ -12,6 +12,7 @@ import {
 import { ancestorsOf, chainOf } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { standInShape, type Shape } from './stand-in-shapes.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Found = { readonly node: TSESTree.Node; readonly shape: Shape };
 
@@ -46,12 +47,12 @@ function lastOfRun(code: TSESLint.SourceCode, first: TSESTree.Comment): TSESTree
       ? next
       : undefined;
   });
-  return run.reduce((_, comment) => comment, first);
+  return lastOf(run, first);
 }
 
 function emptyFunction(
   code: TSESLint.SourceCode,
-  before: ReturnType<TSESLint.SourceCode['getTokenBefore']>,
+  before: TSESTree.Token | undefined,
   after: TSESTree.Token,
 ): Found | undefined {
   if (before?.value !== '{' || after.value !== '}') {
@@ -78,7 +79,7 @@ function standInAt(
 }
 
 function standInUnder(code: TSESLint.SourceCode, comment: TSESTree.Comment): Found | undefined {
-  const before = code.getTokenBefore(comment);
+  const before = code.getTokenBefore(comment) ?? undefined;
   if (before?.loc.end.line === comment.loc.start.line && before.value !== '{') {
     return standInAt(code, before, 1);
   }

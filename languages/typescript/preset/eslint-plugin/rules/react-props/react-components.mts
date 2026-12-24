@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { isComponentName as untypedIsComponentName } from '../../../syntax/component-names.mts';
 import { nameOf } from '../typed/node-views.mts';
 import type { FunctionNode } from '../react/react-effects.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 export type ComponentFrame = {
   readonly node: FunctionNode;
@@ -55,7 +56,7 @@ function isJsxValue(expression: TSESTree.Node | undefined): boolean {
     if (node.type === AST_NODE_TYPES.JSXElement || node.type === AST_NODE_TYPES.JSXFragment) {
       return true;
     }
-    pending.push(...branchesOf(node));
+    appendAll(pending, branchesOf(node));
   }
   return false;
 }

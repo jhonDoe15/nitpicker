@@ -34,7 +34,9 @@ function isProjectFile(file: TypeScript.SourceFile): boolean {
 }
 
 function record(scan: Scan, symbol: TypeScript.Symbol | undefined): void {
-  symbol?.declarations?.forEach((declaration) => scan.sites.add(declaration));
+  for (const declaration of symbol?.declarations ?? []) {
+    scan.sites.add(declaration);
+  }
 }
 
 function propertyName(name: TypeScript.PropertyName): string | undefined {
@@ -53,11 +55,11 @@ function recordProperty(scan: Scan, node: TypeScript.PropertyAssignment): void {
 
 function recordArguments(scan: Scan, node: Call): void {
   const signature = scan.checker.getResolvedSignature(node);
-  node.arguments?.forEach((argument, index) => {
+  for (const [index, argument] of (node.arguments ?? []).entries()) {
     if (isFalsyLiteral(argument)) {
       record(scan, signature?.parameters[index]);
     }
-  });
+  }
 }
 
 function assignedMember(
@@ -176,10 +178,10 @@ export function isSetToFalsy(
   program: TypeScript.Program,
   symbol: TypeScript.Symbol | undefined,
 ): boolean {
-  if (!symbol?.declarations?.length) {
+  const declarations = symbol?.declarations ?? [];
+  if (symbol === undefined || declarations.length === 0) {
     return false;
   }
-  const { declarations } = symbol;
   const index = cachedValue(indexes, program, buildIndex);
   resolveNamed(index, symbol.name);
   if (!declarations.every(isMemberDeclaration)) {

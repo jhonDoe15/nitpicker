@@ -225,7 +225,11 @@ function composite(node: Composite, children: Term[]): Term {
     case AST_NODE_TYPES.CallExpression: {
       return term('call', undefined, children);
     }
-    default: {
+    case AST_NODE_TYPES.BlockStatement:
+    case AST_NODE_TYPES.IfStatement:
+    case AST_NODE_TYPES.ReturnStatement:
+    case AST_NODE_TYPES.ThrowStatement:
+    case AST_NODE_TYPES.ExpressionStatement: {
       return statementTerm(node, children);
     }
   }

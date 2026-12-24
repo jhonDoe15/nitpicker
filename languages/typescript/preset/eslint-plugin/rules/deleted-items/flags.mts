@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { ts } from '../typed/typescript-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 export type Flag = {
   readonly name: string;
@@ -26,7 +27,9 @@ const WRAPPING_TYPES = new Set<TypeScript.SyntaxKind>([
 ]);
 
 function unwrapped(node: TypeScript.Node): TypeScript.Node {
-  return WRAPPING_TYPES.has(node.kind) ? unwrapped(node.parent) : node;
+  return chainEnd(node, (current) =>
+    WRAPPING_TYPES.has(current.kind) ? current.parent : undefined,
+  );
 }
 
 function isAliasedLiteral(literal: TypeScript.Node): boolean {

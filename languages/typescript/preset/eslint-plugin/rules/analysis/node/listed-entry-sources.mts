@@ -37,7 +37,7 @@ function isUtf8(value: unknown): boolean {
 
 type RequireCall = TSESTree.CallExpression & { readonly callee: TSESTree.Identifier };
 
-function isRequireCall(init: TSESTree.Node | null | undefined): init is RequireCall {
+function isRequireCall(init: TSESTree.Node | undefined): init is RequireCall {
   return (
     init?.type === AST_NODE_TYPES.CallExpression &&
     init.callee.type === AST_NODE_TYPES.Identifier &&
@@ -52,10 +52,10 @@ function isGlobal(sourceCode: SourceCode, identifier: TSESTree.Identifier): bool
 
 function isRequireFrom(
   sourceCode: SourceCode,
-  init: TSESTree.Node | null | undefined,
+  init: TSESTree.Node | undefined,
   modules: ReadonlySet<string>,
 ): boolean {
-  if (!isRequireCall(init) || !isGlobal(sourceCode, init.callee)) {
+  if (!(isRequireCall(init) && isGlobal(sourceCode, init.callee))) {
     return false;
   }
   const [argument] = init.arguments;
@@ -79,7 +79,7 @@ function importedDefinition(
   }
   return (
     definition.type === DefinitionType.Variable &&
-    isRequireFrom(sourceCode, definition.node.init, modules)
+    isRequireFrom(sourceCode, definition.node.init ?? undefined, modules)
   );
 }
 

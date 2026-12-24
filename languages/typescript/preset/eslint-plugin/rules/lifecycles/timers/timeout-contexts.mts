@@ -5,8 +5,8 @@ import { isCloseName, isFunctionNode, type FunctionNode } from '../scope/close-s
 import {
   calleeProperty,
   callsIn,
-  hookCallbackOf,
   nearestClass,
+  insideHookCallback,
   reactComponent,
 } from '../shared/scopes.mts';
 
@@ -87,15 +87,7 @@ export function abandonsPromiseTimer(executor: FunctionNode, callback: TSESTree.
 }
 
 export function inEffectCallback(call: TSESTree.Node, boundary: FunctionNode): boolean {
-  for (const ancestor of ancestorsOf(call)) {
-    if (ancestor === boundary) {
-      return false;
-    }
-    if (isFunctionNode(ancestor) && EFFECT_HOOKS.has(hookCallbackOf(ancestor))) {
-      return true;
-    }
-  }
-  return false;
+  return insideHookCallback(call, boundary, EFFECT_HOOKS);
 }
 
 function setterOf(node: TSESTree.Node): string | undefined {

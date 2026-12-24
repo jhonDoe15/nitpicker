@@ -2,6 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
 import { plainName } from '../encoding/plain-names.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
+import { contains } from '../analysis/ancestry.mts';
 
 export type Taint = 'response' | 'body' | 'text';
 
@@ -27,12 +29,12 @@ type Link =
   { readonly result: Taint | undefined } | { readonly next: TSESTree.Node; readonly apply: Step };
 type Definition = { readonly name: TSESTree.Node; readonly node: TSESTree.Node };
 
+function awaitedValue(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.AwaitExpression ? unwrapped(node.argument) : undefined;
+}
+
 function peel(node: TSESTree.Node): TSESTree.Node {
-  let plain = unwrapped(node);
-  while (plain.type === AST_NODE_TYPES.AwaitExpression) {
-    plain = unwrapped(plain.argument);
-  }
-  return plain;
+  return chainEnd(unwrapped(node), awaitedValue);
 }
 
 function isMessageEvent(event: TSESTree.Node | undefined): boolean {
@@ -127,13 +129,9 @@ function firstParameter(node: TSESTree.Node): TSESTree.Parameter | undefined {
     : undefined;
 }
 
-function isWithin(inner: TSESTree.Node, outer: TSESTree.Node): boolean {
-  return inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
-}
-
 function parameterTaint(node: TSESTree.Node, name: TSESTree.Node): Taint | undefined {
   const first = firstParameter(node);
-  if (first === undefined || !isWithin(name, first) || !isSocketCallback(node)) {
+  if (first === undefined || !contains(first, name) || !isSocketCallback(node)) {
     return undefined;
   }
   return name.parent?.type === AST_NODE_TYPES.Property ? 'text' : 'body';

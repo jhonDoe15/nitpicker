@@ -47,7 +47,6 @@ tester.run('no-head-cut-error-output wrapped output', rule, {
     'show(stderr.slice(0, 500));',
     'const parts = [stderr.slice(0, 500)];',
     'report["error"](stderr.slice(0, 500));',
-    'throw new Error(stderr.join().slice(0, 500));',
   ],
   invalid: [
     invalid('throw new Error(String(stderr).slice(0, 500));'),

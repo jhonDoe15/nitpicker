@@ -86,11 +86,7 @@ function isQueryFree(context: RuleContext, base: TSESTree.Node): boolean {
   return text !== undefined && !text.includes('?');
 }
 
-function isExtensibleLink(
-  context: RuleContext,
-  template: TSESTree.TemplateLiteral,
-  base: TSESTree.Node,
-): boolean {
+function isExtensibleLink(context: RuleContext, base: TSESTree.Node): boolean {
   const names = leafNamesOf(base);
   return (
     names.some((name) => LINK_NAME.test(name)) &&
@@ -103,7 +99,7 @@ function appendedQuery(context: RuleContext, template: TSESTree.TemplateLiteral)
   const appends = quasiText(template, 0) === '' && quasiText(template, 1).startsWith('?');
   return template.expressions
     .slice(0, 1)
-    .filter((base) => appends && isExtensibleLink(context, template, base))
+    .filter((base) => appends && isExtensibleLink(context, base))
     .map(() => ({ node: template, messageId: 'appendedQuery' as const }));
 }
 

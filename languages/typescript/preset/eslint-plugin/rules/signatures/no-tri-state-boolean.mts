@@ -6,6 +6,7 @@ import {
   type JsdocOptions,
 } from '../typed/jsdoc-views.mts';
 import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type FunctionLike =
   | TSESTree.FunctionDeclaration
@@ -115,7 +116,9 @@ function unwrapped(parameter: ParameterWrapper): TSESTree.Node {
 }
 
 function bareParameter(parameter: TSESTree.Node): TSESTree.Node {
-  return isParameterWrapper(parameter) ? bareParameter(unwrapped(parameter)) : parameter;
+  return chainEnd(parameter, (current) =>
+    isParameterWrapper(current) ? unwrapped(current) : undefined,
+  );
 }
 
 export const rule: TSESLint.RuleModule<'triStateBoolean', JsdocOptions> = {

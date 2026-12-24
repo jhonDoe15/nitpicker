@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { depthFirst, nameOf, nodeChildren, nodesWithoutNested } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 const ACQUIRES = new Set<string>([
   'createQueryRunner',
@@ -44,15 +46,21 @@ const SCOPES = new Set<string>([
 
 type Unwrapped = { readonly node: TSESTree.Node; readonly awaited: boolean };
 
-function unwrapped(node: TSESTree.Node, awaited = false): Unwrapped {
+function wrappedPart(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.AwaitExpression) {
-    return unwrapped(node.argument, true);
+    return node.argument;
   }
   return node.type === AST_NODE_TYPES.TSAsExpression ||
     node.type === AST_NODE_TYPES.ChainExpression ||
     node.type === AST_NODE_TYPES.TSNonNullExpression
-    ? unwrapped(node.expression, awaited)
-    : { node, awaited };
+    ? node.expression
+    : undefined;
+}
+
+function unwrapped(node: TSESTree.Node): Unwrapped {
+  const chain = chainOf<TSESTree.Node>(node, wrappedPart);
+  const awaited = chain.some((current) => current.type === AST_NODE_TYPES.AwaitExpression);
+  return { node: lastOf(chain, node), awaited };
 }
 
 export function ownNodes(root: TSESTree.Node): TSESTree.Node[] {

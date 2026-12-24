@@ -18,7 +18,6 @@ const WRAPPERS = new Set<string>([
   AST_NODE_TYPES.TSNonNullExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,
 ]);
-const HANDING_ON = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.SpreadElement]);
 const LEAVING = new Set<string>([
   AST_NODE_TYPES.BreakStatement,
   AST_NODE_TYPES.ContinueStatement,
@@ -175,10 +174,6 @@ function readsMember(member: TSESTree.MemberExpression): boolean {
   return called ? READING_STEPS.has(name) : name === 'length';
 }
 
-function isPassedOn(user: TSESTree.Node): boolean {
-  return HANDING_ON.has(user.type) || (WRAPPERS.has(user.type) && onlyReads(user));
-}
-
 function onlyReads(node: TSESTree.Node): boolean {
   const user = node.parent;
   switch (user?.type) {
@@ -188,8 +183,11 @@ function onlyReads(node: TSESTree.Node): boolean {
       return calleeNameOf(user.callee) === 'zip';
     case AST_NODE_TYPES.ForOfStatement:
       return user.right === node;
+    case AST_NODE_TYPES.ReturnStatement:
+    case AST_NODE_TYPES.SpreadElement:
+      return true;
     default:
-      return user !== undefined && isPassedOn(user);
+      return user !== undefined && WRAPPERS.has(user.type) && onlyReads(user);
   }
 }
 

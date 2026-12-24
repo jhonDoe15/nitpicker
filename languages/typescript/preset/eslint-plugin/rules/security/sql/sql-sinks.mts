@@ -131,7 +131,7 @@ function builderSink(
     return 'raw';
   }
   const clause = CLAUSE_METHODS.has(name);
-  if (!(clause || ORDER_METHODS.has(name)) || !isQueryBuilder(context, callee.object)) {
+  if (!((clause || ORDER_METHODS.has(name)) && isQueryBuilder(context, callee.object))) {
     return undefined;
   }
   return clause ? 'clause' : 'order';

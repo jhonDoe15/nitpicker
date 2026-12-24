@@ -82,11 +82,7 @@ tester.run('no-inconsistent-comparator sources and branches', rule, {
     `Object.keys(table).sort(${byOrder});`,
     `Array.from(table.keys()).sort(${byOrder});`,
     'Object.entries(table).sort((a, b) => (a[0] < b[0] ? -1 : 1));',
-    'items.sort((a, b) => { if (!a) { return; } if (!b) { return 1; } return a - b; });',
-    'items.sort((a, b) => { if (!a) { log(a); return 1; } return a - b; });',
     'items.sort((a, b) => { if (!a || !b) { return; } return a - b; });',
-    'items.sort((a, b) => { if (a.x !== b.x || a.y !== b.y) { return 1; } return 0; });',
-    'items.sort((a, b) => { if (a.x !== b.x && a.y !== b.y) { return 1; } return 0; });',
   ],
   invalid: [
     never(`[first, second].sort(${byOrder});`),

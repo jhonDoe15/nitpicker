@@ -34,7 +34,6 @@ function constantDeclarator(
 ): TSESTree.VariableDeclarator | undefined {
   const definition = variableNamed(sourceCode, receiver)?.defs[0];
   return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.node.type === AST_NODE_TYPES.VariableDeclarator &&
     definition.parent.kind === 'const' &&
     definition.node.init !== null &&
     !isExported(definition.node)
@@ -181,8 +180,8 @@ function targetOf(context: Context, call: TSESTree.CallExpression): Target | und
 
 function isSafeRewrite(sourceCode: SourceCode, shape: LookupShape, slot: Slot): boolean {
   const collection = shape.method === 'some' ? 'Set' : 'Map';
-  return (
-    !isKeyWritten(sourceCode, shape.key) && !isDeclared(sourceCode, slot.statement, collection)
+  return !(
+    isKeyWritten(sourceCode, shape.key) || isDeclared(sourceCode, slot.statement, collection)
   );
 }
 

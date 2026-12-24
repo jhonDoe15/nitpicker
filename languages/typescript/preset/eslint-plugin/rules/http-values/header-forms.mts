@@ -4,9 +4,7 @@ import type { Context } from '../security/security-values.mts';
 import {
   type Finding,
   type Origin,
-  initOf,
   isCaseInsensitiveValue,
-  requestLike,
   isStructuredValue,
   nameOf,
   originOf,
@@ -15,25 +13,21 @@ import {
 
 type MaybeNode = TSESTree.Node | undefined;
 type HeaderOrigin = Origin & { readonly kind: 'header' };
-type Method = { readonly name: string; readonly receiver: TSESTree.Node };
-type Lookup = { readonly table: TSESTree.Node; readonly key: MaybeNode };
+export type Method = { readonly name: string; readonly receiver: TSESTree.Node };
 
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const PREFIX_METHODS = new Set(['startsWith', 'endsWith', 'includes', 'indexOf']);
 const LOOKUP_METHODS = new Set(['has', 'get', 'includes', 'indexOf']);
-const REGEX_USERS = new Set(['test', 'exec']);
+export const REGEX_USERS: ReadonlySet<string> = new Set(['test', 'exec']);
 const REGEX_ARGUMENT_USERS = new Set(['match', 'matchAll', 'search']);
-const MIME_TABLE = /mime|content.?type/i;
-const COOKIE_PREFIX = /^__(?:Host|Secure)-/;
 const HAS_LETTER = /[a-z]/i;
 const SEPARATORS = /^[\s,;]+$/;
-const LOWERING = new Set(['toLowerCase', 'toUpperCase', 'toLocaleLowerCase', 'toLocaleUpperCase']);
 
 function hasLetters(node: MaybeNode): boolean {
   return HAS_LETTER.test(stringValue(unwrap(node)) ?? '');
 }
 
-function regexOf(
+export function regexOf(
   node: MaybeNode,
 ): { readonly pattern: string; readonly flags: string } | undefined {
   const target = unwrap(node);
@@ -44,7 +38,7 @@ function isRegex(node: MaybeNode): boolean {
   return regexOf(node) !== undefined;
 }
 
-function methodCall(call: TSESTree.CallExpression): Method | undefined {
+export function methodCall(call: TSESTree.CallExpression): Method | undefined {
   const callee = unwrap(call.callee);
   return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
     ? { name: nameOf(callee) ?? '', receiver: callee.object }
@@ -239,96 +233,4 @@ export function valueComparison(context: Context, node: TSESTree.Node): Finding 
     return reportValue(context, node, node.property);
   }
   return node.type === AST_NODE_TYPES.SwitchStatement ? switchedValue(context, node) : undefined;
-}
-
-function incomingHeaders(context: Context, node: TSESTree.Node): boolean {
-  const target = unwrap(node);
-  const init = target.type === AST_NODE_TYPES.Identifier ? initOf(context, target) : target;
-  return (
-    init?.type === AST_NODE_TYPES.MemberExpression &&
-    !init.computed &&
-    nameOf(init) === 'headers' &&
-    requestLike(context, init.object)
-  );
-}
-
-function exactName(node: TSESTree.Node): {
-  readonly owner: MaybeNode;
-  readonly name: string | undefined;
-} {
-  if (node.type === AST_NODE_TYPES.MemberExpression && node.computed) {
-    return { owner: node.object, name: stringValue(node.property) };
-  }
-  if (node.type === AST_NODE_TYPES.BinaryExpression && node.operator === 'in') {
-    return { owner: node.right, name: stringValue(node.left) };
-  }
-  return { owner: undefined, name: undefined };
-}
-
-export function nameLookup(context: Context, node: TSESTree.Node): Finding | undefined {
-  const { owner, name } = exactName(node);
-  if (
-    name === undefined ||
-    owner === undefined ||
-    !/[A-Z]/.test(name) ||
-    !incomingHeaders(context, owner)
-  ) {
-    return undefined;
-  }
-  return { node, messageId: 'nameCase', data: { name, lower: name.toLowerCase() } };
-}
-
-function isLowered(receiver: MaybeNode): boolean {
-  const target = unwrap(receiver);
-  return (
-    target?.type === AST_NODE_TYPES.CallExpression && LOWERING.has(String(methodCall(target)?.name))
-  );
-}
-
-function startsWithPrefix(method: Method, argument: MaybeNode): boolean {
-  const text = stringValue(unwrap(argument));
-  return (
-    method.name === 'startsWith' &&
-    text !== undefined &&
-    COOKIE_PREFIX.test(text) &&
-    !isLowered(method.receiver)
-  );
-}
-
-function matchesPrefix(method: Method): boolean {
-  const regex = regexOf(method.receiver);
-  return (
-    REGEX_USERS.has(method.name) &&
-    regex !== undefined &&
-    !regex.flags.includes('i') &&
-    /^\^__\(?(?:\?:)?(?:Host|Secure)/.test(regex.pattern)
-  );
-}
-
-export function cookiePrefix(call: TSESTree.CallExpression): Finding | undefined {
-  const method = methodCall(call);
-  return method !== undefined &&
-    (startsWithPrefix(method, call.arguments[0]) || matchesPrefix(method))
-    ? { node: call, messageId: 'cookiePrefix' }
-    : undefined;
-}
-
-function tableLookup(node: TSESTree.Node): Lookup | undefined {
-  if (node.type === AST_NODE_TYPES.MemberExpression && node.computed) {
-    return { table: node.object, key: node.property };
-  }
-  const method = node.type === AST_NODE_TYPES.CallExpression ? methodCall(node) : undefined;
-  return node.type === AST_NODE_TYPES.CallExpression &&
-    method !== undefined &&
-    ['get', 'has'].includes(method.name)
-    ? { table: method.receiver, key: node.arguments[0] }
-    : undefined;
-}
-
-export function extensionLookup(context: Context, node: TSESTree.Node): Finding | undefined {
-  const lookup = tableLookup(node);
-  const isTable = lookup !== undefined && MIME_TABLE.test(nameOf(lookup.table) ?? '');
-  return isTable && originOf(context, lookup.key)?.kind === 'extension'
-    ? { node, messageId: 'extensionCase' }
-    : undefined;
 }

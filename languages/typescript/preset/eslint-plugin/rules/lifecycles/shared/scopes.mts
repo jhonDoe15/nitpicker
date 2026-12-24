@@ -106,7 +106,7 @@ function isComponentOrHook(fn: FunctionNode): boolean {
   );
 }
 
-export function hookCallbackOf(fn: FunctionNode): string | undefined {
+function hookCallbackOf(fn: FunctionNode): string | undefined {
   const { parent } = fn;
   return parent.type === AST_NODE_TYPES.CallExpression && parent.arguments[0] === fn
     ? calleeProperty(parent)
@@ -117,4 +117,20 @@ export function reactComponent(node: TSESTree.Node): FunctionNode | undefined {
   return ancestorsOf(node)
     .filter(isFunctionNode)
     .find((fn) => isComponentOrHook(fn));
+}
+
+export function insideHookCallback(
+  node: TSESTree.Node,
+  boundary: FunctionNode,
+  hooks: ReadonlySet<string | undefined>,
+): boolean {
+  for (const ancestor of ancestorsOf(node)) {
+    if (ancestor === boundary) {
+      return false;
+    }
+    if (isFunctionNode(ancestor) && hooks.has(hookCallbackOf(ancestor))) {
+      return true;
+    }
+  }
+  return false;
 }

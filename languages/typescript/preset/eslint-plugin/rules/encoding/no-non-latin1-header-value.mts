@@ -6,6 +6,7 @@ import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { valueKind } from './value-kinds.mts';
 import { concatOperands } from '../typed/node-views.mts';
 import { memberChain } from '../collections/costly-forms/repeated-runs.mts';
+import { outermostWrapper } from '../analysis/ancestry.mts';
 
 type MessageId = 'encodeHeader';
 
@@ -151,14 +152,8 @@ function headerName(value: TSESTree.Node): string {
   return (call && stringValue(call.arguments[0])) || '';
 }
 
-function outermostBranch(node: TSESTree.Node): TSESTree.Node {
-  return node.parent !== undefined && BRANCHES.has(node.parent.type)
-    ? outermostBranch(node.parent)
-    : node;
-}
-
 function isRequestOptions(node: TSESTree.Node): boolean {
-  const current = outermostBranch(node);
+  const current = outermostWrapper(node, BRANCHES);
   const call = current.parent;
   return (
     call?.type === AST_NODE_TYPES.NewExpression ||

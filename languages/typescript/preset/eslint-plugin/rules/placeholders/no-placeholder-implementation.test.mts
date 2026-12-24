@@ -41,7 +41,7 @@ tester.run('no-placeholder-implementation', rule, {
       'return [...defaults];',
       'return !ready;',
       'return -rate;',
-      'return `$' + '{from}`;',
+      `return \`\${from}\`;`,
     ].map((body) => rate('// In a real app this is fetched', body)),
     lines('// Mock data for now', 'const users = {};'),
     lines('// Mock data for now', 'const first = [1], second = [2];'),

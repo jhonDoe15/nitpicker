@@ -87,7 +87,7 @@ export function membershipComparisons(node: TSESTree.Node): Comparison[] | undef
   return listedElements(tested.callee)?.map((element) => ({ subject, value: element.value }));
 }
 
-function booleanReturned(statement: TSESTree.Statement | undefined): boolean | undefined {
+function booleanReturned(statement: TSESTree.Statement | undefined): Returned {
   return statement?.type === AST_NODE_TYPES.ReturnStatement &&
     statement.argument?.type === AST_NODE_TYPES.Literal &&
     typeof statement.argument.value === 'boolean'

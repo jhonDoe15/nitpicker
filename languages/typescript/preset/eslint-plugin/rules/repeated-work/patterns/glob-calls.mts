@@ -148,8 +148,7 @@ function libraryIndex(library: Namespace | undefined, method: string): number | 
 function memberConstruction(
   sourceCode: SourceCode,
   call: TSESTree.NewExpression,
-  owner: TSESTree.Expression,
-  method: string,
+  { owner, method }: { readonly owner: TSESTree.Expression; readonly method: string },
 ): PatternCall | undefined {
   return method === 'Minimatch' && namespaceOf(bindingOf(sourceCode, owner)) === MINIMATCH
     ? found(call, `new ${sourceCode.getText(owner)}.${method}`, 0)
@@ -167,7 +166,7 @@ function memberCall(
   const method = callee.property.name;
   const text = `${sourceCode.getText(callee.object)}.${method}`;
   if (call.type === AST_NODE_TYPES.NewExpression) {
-    return memberConstruction(sourceCode, call, callee.object, method);
+    return memberConstruction(sourceCode, call, { owner: callee.object, method });
   }
   if (method === 'matchesGlob' && isPathModule(sourceCode, callee.object)) {
     return found(call, text, 1);

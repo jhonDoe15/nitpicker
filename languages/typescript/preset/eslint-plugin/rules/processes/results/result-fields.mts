@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { outerValue } from '../messages/text-base.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 export type FieldUse = { readonly field: string; readonly node: TSESTree.Node };
 
@@ -42,7 +43,7 @@ function patternFields(
     if (found === undefined) {
       return undefined;
     }
-    uses.push(...found);
+    appendAll(uses, found);
   }
   return uses;
 }

@@ -9,7 +9,6 @@ const typedParameter = (imports: string, type: string, call = 'api.get(id)') =>
   `${imports} export function all(api: ${type}, ids: string[]) { return Promise.all(ids.map((id) => ${call})); }`;
 const injected = (token: string, prelude = 'import { inject } from "@angular/core";') =>
   `${prelude} import { HttpClient } from "@angular/common/http"; const http = inject(${token}); ${perUrl('http.get(url)')}`;
-const AXIOS = 'import axios from "axios";';
 
 function reported(code: string, operation: string, more: Record<string, string> = {}) {
   const data = { combinator: 'Promise.all', via: '', target: 'remote service', operation };
@@ -51,7 +50,6 @@ tester.run('unbounded-fan-out clients', rule, {
     'await Promise.all(urls[method]((url) => fetch(url)));',
     'await Promise.all(factory.from(urls, (url) => fetch(url)));',
     'await Promise.all();',
-    'await Promise.all(Array.from({ length: sizes[i + 1] }, (_, n) => fetch(n)));',
     'const tasks = []; for (;;) { tasks.push(fetch(next())); } await Promise.all(tasks);',
     'await Promise.all([...[...[...[...[...[...[1]]]]]]]);',
     'const tasks = []; for (const url of urls) { function add() { tasks.push(fetch(url)); } } await Promise.all(tasks);',

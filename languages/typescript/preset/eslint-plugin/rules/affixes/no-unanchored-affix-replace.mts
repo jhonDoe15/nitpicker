@@ -9,6 +9,7 @@ import { depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { isDirectoryName, nameText } from './names.mts';
+import { ancestorsOf, outermostWrapper } from '../analysis/ancestry.mts';
 
 type MessageId = 'suffix' | 'prefix';
 type Node = TSESTree.Node;
@@ -57,18 +58,12 @@ const STATEMENT_STEPS = new Set<string>([
 ]);
 
 function enclosingIf(node: Node): Node | undefined {
-  let current = node.parent;
-  while (current !== undefined && STATEMENT_STEPS.has(current.type)) {
-    current = current.parent;
-  }
-  return current?.type === AST_NODE_TYPES.IfStatement ? current : undefined;
+  const holder = ancestorsOf(node).find((ancestor) => !STATEMENT_STEPS.has(ancestor.type));
+  return holder?.type === AST_NODE_TYPES.IfStatement ? holder : undefined;
 }
 
 function guardRoot(node: Node): Node {
-  let current = node;
-  while (current.parent !== undefined && TRANSPARENT.has(current.parent.type)) {
-    current = current.parent;
-  }
+  const current = outermostWrapper(node, TRANSPARENT);
   return current.type === AST_NODE_TYPES.IfStatement ? current : (enclosingIf(current) ?? current);
 }
 

@@ -9,6 +9,7 @@ import {
   outerOf,
   unwrapped,
 } from './repeated-runs.mts';
+import { isWrittenTo } from '../../typed/node-views.mts';
 
 type Finding = TSESLint.ReportDescriptor<'sortForExtreme'>;
 
@@ -25,16 +26,7 @@ function isIndexZero(property: TSESTree.Node): boolean {
 }
 
 function isFirstElementRead(member: TSESTree.MemberExpression): boolean {
-  return member.computed && !isWritten(outerOf(member)) && isIndexZero(member.property);
-}
-
-function isWritten(outer: TSESTree.Node): boolean {
-  const { parent } = outer;
-  return (
-    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === outer) ||
-    parent?.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
-  );
+  return member.computed && !isWrittenTo(outerOf(member)) && isIndexZero(member.property);
 }
 
 function takesSoleElement(id: TSESTree.BindingName): boolean {

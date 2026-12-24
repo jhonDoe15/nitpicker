@@ -37,19 +37,17 @@ function pairsOf(node: TSESTree.ObjectExpression): Pair[] {
   );
 }
 
-function isExempt(
-  scope: Scope,
-  spread: TSESTree.Expression,
-  key: string,
-  value: TSESTree.Node,
-): boolean {
-  return isIntentionalSpread(spread, key) || readsFrom(scope, value, spread);
+function isExempt(scope: Scope, { spread, property, key }: Pair): boolean {
+  return (
+    isIntentionalSpread(spread.argument, key) || readsFrom(scope, property.value, spread.argument)
+  );
 }
 
-function checkPair(scope: Scope, { spread, property, key, before }: Pair): void {
+function checkPair(scope: Scope, pair: Pair): void {
+  const { spread, property, key, before } = pair;
   const found = optionalPropertyOf(scope, spread.argument, key);
   const { value } = property;
-  if (found === undefined || isExempt(scope, spread.argument, key, value)) {
+  if (found === undefined || isExempt(scope, pair)) {
     return;
   }
   const forced =

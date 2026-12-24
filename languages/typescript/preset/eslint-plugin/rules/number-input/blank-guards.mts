@@ -151,7 +151,7 @@ export function numberChecks(
   return { checked: references.some(checkedBy), bounded: references.some(excludesZero) };
 }
 
-function isSplitCall(node: TSESTree.Expression | null | undefined): boolean {
+function isSplitCall(node: TSESTree.Expression | undefined): boolean {
   return (
     node?.type === AST_NODE_TYPES.CallExpression &&
     node.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -164,7 +164,7 @@ function isSplitElement(sourceCode: SourceCode, identifier: TSESTree.Identifier)
   return (
     declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
     declarator.id.type === AST_NODE_TYPES.ArrayPattern &&
-    isSplitCall(declarator.init)
+    isSplitCall(declarator.init ?? undefined)
   );
 }
 

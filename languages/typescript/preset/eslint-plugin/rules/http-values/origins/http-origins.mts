@@ -129,7 +129,7 @@ function resolvedInit(context: Context, identifier: TSESTree.Identifier): MaybeN
   const variable = findVariable(context, identifier, identifier.name);
   const local =
     variable?.scope.variableScope === context.sourceCode.getScope(identifier).variableScope;
-  return local && variable !== undefined ? onlyInit(variable) : undefined;
+  return local ? onlyInit(variable) : undefined;
 }
 
 function onlyInit(variable: TSESLint.Scope.Variable): MaybeNode {
