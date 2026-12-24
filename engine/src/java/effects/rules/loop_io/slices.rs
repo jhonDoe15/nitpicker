@@ -3,13 +3,14 @@
 //! call counts, and only in a body the walk did not enter per item of something else; anything else is per item.
 use super::LoopIo;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{GOTO, IADD, IALOAD, ILOAD, ISTORE, JSR, SALOAD};
+use crate::java::bytecode::code::opcodes::{IALOAD, ILOAD, SALOAD};
 use crate::java::bytecode::descriptor;
-use crate::java::effects::flow::fixed::int_constant;
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
+
+mod strides;
 
 /// The calls that cut a list into slices, for an inner loop that takes the slice's elements.
 const SLICES: &[&str] = &["subList", "partition", "chunked", "windowed"];
@@ -172,90 +173,6 @@ impl Repeat<'_> {
             slot.is_some_and(|slot| self.step(slot).is_some_and(iinc))
         };
         self.origins.depends_on(value, counter)
-    }
-
-    /// Whether the node is a `subList` from a local the loop moves by more than one each pass: `from += 500`, or
-    /// `from = from + span` where `span` is the width of the slice.
-    pub(super) fn strided(&self, at: usize) -> bool {
-        let flow = self.flow;
-        if !flow.calls_one_of(at, &["subList"]) {
-            return false;
-        }
-        let width = flow.argument(at, 1);
-        let reads = |load: usize, slot: u32| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
-        let wide = |slot: u32| self.origins.depends_on(width, |load| reads(load, slot));
-        self.origins.depends_on(flow.argument(at, 0), |load| {
-            let Some(slot) = flow.var(load).filter(|_| flow.is(load, ILOAD)) else {
-                return false;
-            };
-            let Some(step) = self.step(slot) else {
-                return false;
-            };
-            match flow.insn(step).map(|insn| &insn.operand) {
-                Some(Operand::Iinc { by, .. }) => *by > 1,
-                _ => self.added(step, slot).is_some_and(|added| added.0 > 1 || added.1.is_some_and(wide)),
-            }
-        })
-    }
-
-    /// The one node in the loop that changes the local, when it is in no loop inside this one and the loop tests
-    /// the local to leave.
-    fn step(&self, slot: u32) -> Option<usize> {
-        let flow = self.flow;
-        let changes = |at: &usize| match flow.insn(*at).map(|insn| &insn.operand) {
-            Some(Operand::Iinc { var, .. }) => u32::from(*var) == slot,
-            Some(Operand::Var(var)) => flow.is(*at, ISTORE) && u32::from(*var) == slot,
-            _ => false,
-        };
-        let mut steps = (self.found.start..=self.found.end).filter(changes);
-        let step = steps.next().filter(|step| self.innermost(*step))?;
-        let tests = |at: usize| {
-            let conditional = flow.jump(at).filter(|_| !flow.is(at, GOTO) && !flow.is(at, JSR));
-            let leaves = conditional.is_some_and(|target| !self.found.contains(target) || target == self.found.start);
-            let reads = |load: usize| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
-            leaves && flow.operands(at).iter().any(|operand| self.origins.depends_on(Some(operand), reads))
-        };
-        (steps.next().is_none() && (self.found.start..=self.found.end).any(tests)).then_some(step)
-    }
-
-    /// What a store adds to the local it reads, `local = local + c`: a constant `c`, or the slot of a local the loop
-    /// does not change.
-    fn added(&self, store: usize, slot: u32) -> Option<(i32, Option<u32>)> {
-        let (flow, origins) = (self.flow, self.origins);
-        let only = |value: Option<Sources<'_>>| match origins.identity(value).terminals.items() {
-            [single] => Some(*single as usize),
-            _ => None,
-        };
-        let sum = only(flow.operands(store).first().copied()).filter(|sum| flow.is(*sum, IADD))?;
-        let operands = flow.operands(sum);
-        let [left, right] = operands.as_slice() else {
-            return None;
-        };
-        // The sum's own operands, not their origins: an origin walks a load back to the local's stores.
-        let direct = |value: &Sources<'_>| match value {
-            [single] => Some(*single as usize),
-            _ => None,
-        };
-        let reads = |value: &Sources<'_>, wanted: u32| {
-            direct(value).is_some_and(|load| flow.is(load, ILOAD) && flow.var(load) == Some(wanted))
-        };
-        let other = if reads(left, slot) { right } else if reads(right, slot) { left } else { return None };
-        let at = direct(other)?;
-        if let Some(constant) = int_constant(flow, at) {
-            return Some((constant, None));
-        }
-        let kept = flow.var(at).filter(|_| flow.is(at, ILOAD)).filter(|other| self.step_any(*other).is_none())?;
-        Some((0, Some(kept)))
-    }
-
-    /// Any node in the loop that stores into the local.
-    fn step_any(&self, slot: u32) -> Option<usize> {
-        let flow = self.flow;
-        (self.found.start..=self.found.end).find(|at| match flow.insn(*at).map(|insn| &insn.operand) {
-            Some(Operand::Iinc { var, .. }) => u32::from(*var) == slot,
-            Some(Operand::Var(var)) => flow.is(*at, ISTORE) && u32::from(*var) == slot,
-            _ => false,
-        })
     }
 
     /// Whether the smallest loop around the node is this one.

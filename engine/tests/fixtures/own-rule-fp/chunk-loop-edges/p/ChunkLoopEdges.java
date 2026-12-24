@@ -1,5 +1,6 @@
 package p;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -127,6 +128,50 @@ class QuietChunks {
         }
     }
 
+    void clearedBatch(PreparedStatement statement, List<String> ids) throws SQLException {
+        int waiting = 0;
+        for (String id : ids) {
+            statement.clearParameters();
+            statement.setString(1, id);
+            statement.addBatch();
+            if (++waiting % SIZE == 0) {
+                statement.executeBatch();
+                statement.clearBatch();
+            }
+        }
+    }
+
+    void committedPerBatch(Connection connection, PreparedStatement statement, List<String> ids) throws SQLException {
+        int waiting = 0;
+        for (String id : ids) {
+            if (id != null) {
+                statement.setString(1, id);
+                statement.addBatch();
+                if (++waiting % SIZE == 0) {
+                    int[] counts = statement.executeBatch();
+                    connection.commit();
+                }
+            }
+        }
+    }
+
+    void committedAfterAGuard(Connection connection, PreparedStatement statement, List<String> ids)
+            throws SQLException {
+        int waiting = 0;
+        for (String id : ids) {
+            if (id.isEmpty()) {
+                continue;
+            }
+            statement.setString(1, id);
+            statement.addBatch();
+            if (++waiting % SIZE != 0) {
+                continue;
+            }
+            statement.executeBatch();
+            connection.commit();
+        }
+    }
+
     void batchAfterAGuard(PreparedStatement statement, List<String> ids) throws SQLException {
         int waiting = 0;
         for (String id : ids) {
@@ -213,6 +258,44 @@ class LoudChunks {
                     statement.executeBatch(); // loud
                 }
             }
+        }
+    }
+    void batchOfOneBehindACondition(PreparedStatement statement, List<String> ids) throws SQLException {
+        for (String id : ids) {
+            if (id != null) {
+                statement.setString(1, id);
+                statement.addBatch();
+                statement.executeBatch(); // loud
+            }
+        }
+    }
+
+    void batchOfOneAfterAGuard(PreparedStatement statement, List<String> ids) throws SQLException {
+        for (String id : ids) {
+            if (id.isEmpty()) {
+                continue;
+            }
+            statement.setString(1, id);
+            statement.addBatch();
+            statement.executeBatch(); // loud
+        }
+    }
+
+    void committedPerRow(Connection connection, PreparedStatement statement, List<String> ids) throws SQLException {
+        int waiting = 0;
+        for (String id : ids) {
+            statement.setString(1, id);
+            statement.addBatch();
+            if (++waiting % SIZE == 0) {
+                statement.executeBatch();
+            }
+            connection.commit(); // loud
+        }
+        for (String id : ids) {
+            statement.setString(1, id);
+            statement.addBatch();
+            statement.executeBatch(); // loud
+            connection.commit(); // loud
         }
     }
 }

@@ -3157,15 +3157,22 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
     $taking := (for $part in $parts
       return $reached($part)[self::MethodCall][exists(ArgumentList intersect $part/ancestor::*)])
       [count(ancestor::* intersect $passes) = 1],
-    $sent := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]]
-      [@MethodName = 'addBatch'
-        or @MethodName = ('executeBatch', 'executeLargeBatch')
-          and (let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name
-            return exists((ancestor::IfStatement intersect $pass/descendant-or-self::*)
-                [exists(*[position() > 1] intersect $call/ancestor::*)]
-              | (ancestor::* intersect $pass/descendant::*)/preceding-sibling::IfStatement[*[2]/descendant-or-self::ContinueStatement]
-              | $pass//ForeachStatement[*[2] intersect $parts]
-                  //MethodCall[@MethodName = 'addBatch'][*[1]/@Name = $statement]))],
+    $statements := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]],
+    $flushes := $statements[@MethodName = ('executeBatch', 'executeLargeBatch')]
+      [let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name,
+           $adds := $pass//MethodCall[@MethodName = 'addBatch'][*[1]/@Name = $statement]
+       return exists((ancestor::IfStatement intersect $pass/descendant-or-self::*)/*[position() > 1]
+             [exists(. intersect $call/ancestor::*)]
+             [exists($adds except .//MethodCall) or empty($adds)]
+         | (ancestor::* intersect $pass/descendant::*)/preceding-sibling::IfStatement
+             [*[2]/descendant-or-self::ContinueStatement]
+             [let $guard := . return exists($adds[. << $guard]) or empty($adds)]
+         | $pass//ForeachStatement[*[2] intersect $parts]//MethodCall intersect $adds)],
+    $sent := $flushes
+      | $statements[@MethodName = ('addBatch', 'clearBatch', 'clearParameters')]
+      | //MethodCall[@MethodName = 'commit'][*[1][pmd-java:typeIs('java.sql.Connection')]]
+          [exists(parent::ExpressionStatement/preceding-sibling::*[self::ExpressionStatement
+            or self::LocalVariableDeclaration]//MethodCall intersect $flushes)],
     $windows := //ForStatement//MethodCall[@MethodName = 'setFirstResult']
       [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name]
       [let $first := .

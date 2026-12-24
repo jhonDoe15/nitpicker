@@ -1,6 +1,7 @@
 package quiet;
 
 import com.google.common.collect.Lists;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +75,53 @@ public class Parts {
 
     public void partInLambda(List<List<Long>> parts) {
         parts.forEach(part -> jdbc.queryForList(BY_IDS, Map.of("ids", part), String.class));
+    }
+
+    public void sliceToItsEnd(List<Long> ids) {
+        int from = 0;
+        while (from < ids.size()) {
+            int to = Math.min(from + 500, ids.size());
+            jdbc.queryForList(BY_IDS, Map.of("ids", ids.subList(from, to)), String.class);
+            from = to;
+        }
+    }
+
+    public void partCopiedByHand(List<Long> ids) {
+        for (List<Long> part : Lists.partition(ids, 500)) {
+            List<Long> known = new ArrayList<>();
+            for (Long id : part) {
+                known.add(id + 1);
+            }
+            jdbc.queryForList(BY_IDS, Map.of("ids", known), String.class);
+        }
+    }
+
+    public void sliceOfOneToItsEnd(List<Long> ids) {
+        int from = 0;
+        while (from < ids.size()) {
+            int to = from + 1;
+            jdbc.queryForList(BY_IDS, Map.of("ids", ids.subList(from, to)), String.class);
+            from = to;
+        }
+    }
+
+    public void overlappingSlices(List<Long> ids) {
+        int from = 0;
+        while (from < ids.size()) {
+            int to = from + 1;
+            jdbc.queryForList(BY_IDS, Map.of("ids", ids.subList(from, Math.min(from + 500, ids.size()))), String.class);
+            from = to;
+        }
+    }
+
+    public void allIdsPerOwner(List<Long> owners, List<Long> ids) {
+        for (Long owner : owners) {
+            List<Long> known = new ArrayList<>();
+            for (Long id : ids) {
+                known.add(id + owner);
+            }
+            jdbc.queryForList(BY_IDS, Map.of("ids", known), String.class);
+        }
     }
 
     public void idInMap(List<Long> ids) {

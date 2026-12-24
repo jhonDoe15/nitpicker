@@ -3,8 +3,9 @@
 use super::slices::{COPIES, Repeat};
 use super::{COLLECTIONS, LoopIo};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKESTATIC, NEW};
+use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKESTATIC, NEW, SWAP};
 use crate::java::bytecode::descriptor;
+use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use std::ops::Range;
@@ -30,6 +31,8 @@ struct Parcels<'p> {
     flow: &'p MethodFlow,
     origins: &'p Origins<'p>,
     pass: Range<usize>,
+    /// The loops of the pass, such as the one an inlined `part.map { ... }` runs.
+    inner: Vec<Loop>,
     part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
 }
 
@@ -66,6 +69,12 @@ impl LoopIo<'_> {
         !repeated && entered == Some(true) && outer == Some(false) && declared > 0
     }
 
+    /// The loops of the method that lie in the pass and are not the loop of the pass itself.
+    fn inside(&self, flow: &MethodFlow, pass: Range<usize>) -> Vec<Loop> {
+        let within = |found: &&Loop| pass.contains(&found.start) && found.end < pass.end && found.start > pass.start;
+        self.program.loops(flow).iter().filter(within).cloned().collect()
+    }
+
     fn lambda_parcel(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
         let kinds = descriptor::arguments(&flow.def().desc);
         if !self.by_element(flow, index) || !kinds.last().is_some_and(|kind| self.collection(kind)) {
@@ -73,7 +82,7 @@ impl LoopIo<'_> {
         }
         let slot = flow.parameter_slot(kinds.len() - 1);
         let part = |value: Option<Sources<'_>>| origins.identity(value).parameters.contains(slot);
-        Parcels { flow, origins, pass: 0..flow.len(), part: &part }.taken_by(index)
+        Parcels { flow, origins, inner: self.inside(flow, 0..flow.len()), pass: 0..flow.len(), part: &part }.taken_by(index)
     }
 
     /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
@@ -82,7 +91,7 @@ impl LoopIo<'_> {
         let pass = repeat.found.start..repeat.found.end + 1;
         let casts = |cast: usize, at: u32| match flow.insn(cast).map(|insn| &insn.operand) {
             Some(Operand::Type(kind)) if flow.is(cast, CHECKCAST) => {
-                flow.top(cast).is_some_and(|from| from.contains(&at))
+                origins.identity(flow.top(cast)).terminals.contains(at)
                     && self.program.index.is_subtype_of_any(kind, COLLECTIONS)
             }
             _ => false,
@@ -90,7 +99,7 @@ impl LoopIo<'_> {
         let collection = |at: u32| pass.clone().any(|cast| casts(cast, at));
         let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
         let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
-        Parcels { flow, origins, pass: pass.clone(), part: &part }.taken_by(index)
+        Parcels { flow, origins, inner: self.inside(flow, pass.clone()), pass: pass.clone(), part: &part }.taken_by(index)
     }
 }
 
@@ -124,7 +133,10 @@ impl Parcels<'_> {
     fn wraps(&self, at: usize, depth: usize) -> bool {
         let flow = self.flow;
         if flow.is(at, NEW) {
-            return self.filled(at, depth);
+            return self.filled(at, depth) || self.gathered(at, depth);
+        }
+        if flow.is(at, SWAP) {
+            return flow.operands(at).iter().any(|one| self.holds(Some(one), depth + 1));
         }
         if flow.is(at, ANEWARRAY) {
             let stores = |store: usize| flow.is(store, AASTORE) && self.same(flow.operands(store).first().copied(), at);
@@ -149,6 +161,35 @@ impl Parcels<'_> {
             self.pass.contains(&before) && (given || (self.flow.is(before, NEW) && self.filled(before, depth)))
         };
         self.origins.identity(self.flow.receiver(at)).terminals.items().iter().any(step)
+    }
+
+    /// Whether a loop over a part adds to the new object: `for (Row row : part) { ids.add(row.id()); }`, which is also
+    /// what Kotlin compiles `part.map { it.id }` to.
+    fn gathered(&self, made: usize, depth: usize) -> bool {
+        let flow = self.flow;
+        let adds = |at: usize| flow.calls_one_of(at, &["add"]) && self.receives(at, made);
+        let iterates = |test: usize| {
+            let iterators = self.origins.identity(flow.receiver(test)).terminals;
+            let over = |at: &u32| {
+                let at = *at as usize;
+                flow.calls_one_of(at, &["iterator"]) && self.holds(flow.receiver(at), depth + 1)
+            };
+            flow.calls_one_of(test, &["hasNext"]) && iterators.items().iter().any(over)
+        };
+        self.inner.iter().any(|found| {
+            let mut body = found.start..=found.end;
+            body.clone().any(adds) && body.any(iterates)
+        })
+    }
+
+    /// Whether the object is the receiver of the call, also when the code swaps the receiver and the argument first, as
+    /// Kotlin does around an inlined `map`.
+    fn receives(&self, call: usize, made: usize) -> bool {
+        let receivers = self.origins.identity(self.flow.receiver(call)).terminals;
+        receivers.items().iter().any(|at| {
+            let at = *at as usize;
+            at == made || self.flow.is(at, SWAP) && self.flow.operands(at).iter().any(|one| self.same(Some(one), made))
+        })
     }
 
     /// Whether the constructor, or a call that puts something into the new object, is given a part.
