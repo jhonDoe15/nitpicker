@@ -88,7 +88,7 @@ fn argument_of_class(lint: &Lint, node: Node) -> bool {
 
 /// Whether the node is a type in its own right: not the name inside `List<String>`, not a part of a
 /// qualified name, not the name of a type parameter, and not a place javac does not check for raw types: a cast's
-/// type and the element of an array class literal, arrays included.
+/// type, a `permits` clause and the element of an array class literal, arrays included.
 fn whole_type(node: Node) -> bool {
     let mut holder = parent(node);
     while let Some(array) = holder.filter(|holder| holder.kind() == "array_type") {
@@ -105,6 +105,7 @@ fn whole_type(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "generic_type" => holder.named_child(0) != Some(node),
+        "type_list" => parent(holder).is_none_or(|clause| clause.kind() != "permits"),
         "scoped_type_identifier" | "type_parameter" | "cast_expression" | "class_literal" | "method_reference" | "annotation" | "marker_annotation" | "import_declaration" => false,
         // `x instanceof List` is not checked; the pattern `x instanceof List l` is.
         "instanceof_expression" => holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some(),
