@@ -21,7 +21,7 @@ const WAITS = new Set(['sleep', 'delay', 'wait', 'settimeout', 'backoff', 'pause
 const DEADLINE_WORDS = new Set(['deadline', 'timeout', 'expires', 'expiry', 'elapsed']);
 const CLOCKS = new Set(['now']);
 
-function intoFunctions(): boolean {
+export function intoFunctions(): boolean {
   return false;
 }
 
@@ -52,8 +52,8 @@ function pacesItself(loop: LoopNode, visitorKeys: VisitorKeys): boolean {
   );
 }
 
-function outerNames(loop: LoopNode, context: Context): string[] {
-  const outer = chainOf<EnclosingLoop>(enclosingLoop(loop, context), (found) =>
+export function outerNames(inner: TSESTree.Node, context: Context): string[] {
+  const outer = chainOf<EnclosingLoop>(enclosingLoop(inner, context), (found) =>
     enclosingLoop(found.callback ?? found.loop, context),
   );
   return outer.flatMap((found) => [...itemNames(found, context.sourceCode.visitorKeys)]);

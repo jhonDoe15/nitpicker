@@ -157,6 +157,14 @@ describe('integer-slip on Go constants and conversions', () => {
     ).toEqual([]);
   });
 
+  it('skips a remainder of a call without a name', () => {
+    expect(
+      found(integerSlipFindings, [
+        'func f(fs []func(int) int, a int) bool { return fs[0](a)%2 == 1 }',
+      ]),
+    ).toEqual([]);
+  });
+
   it('names a length the way the code writes it', () => {
     expect(
       found(integerSlipFindings, [

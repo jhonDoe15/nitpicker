@@ -396,6 +396,15 @@
   58
  ],
  [
+  "j01/src/case-0073.ts",
+  "nitpicker/no-multiple-collection-joins",
+  5,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  5,
+  82
+ ],
+ [
   "j02/src/case-0002.ts",
   "nitpicker/no-multiple-collection-joins",
   6,
@@ -406,6 +415,42 @@
  ],
  [
   "j03/src/case-0002.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ],
+ [
+  "j04/src/case-0002.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ],
+ [
+  "j05/src/case-0001.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  61
+ ],
+ [
+  "j05/src/case-0002.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ],
+ [
+  "j06/src/case-0002.ts",
   "nitpicker/no-multiple-collection-joins",
   6,
   28,

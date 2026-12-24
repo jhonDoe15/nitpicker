@@ -13,6 +13,7 @@ let $bodies := (//ForeachStatement/*[last()] | //ForStatement/*[last()] | //Whil
           or self::LambdaExpression][1]
         [not(self::LambdaExpression) or exists(*[last()] intersect $bodies)]
         [not(self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])]]
+      [not(nitpicker:leavesLoops())]
 return
 $calls[@MethodName = ('getMethod', 'getDeclaredMethod', 'getField', 'getDeclaredField', 'getConstructor',
     'getDeclaredConstructor')]

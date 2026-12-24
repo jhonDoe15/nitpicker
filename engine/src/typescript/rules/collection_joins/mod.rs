@@ -29,11 +29,34 @@ pub struct JoinSite<'s> {
     pub joined: Joined,
 }
 
+/// What the project's MikroORM driver and config say about a find.
+#[derive(Clone, Copy, PartialEq)]
+pub enum LoadStrategy {
+    Joined,
+    /// The MongoDB driver, which loads each collection by itself whatever a find or the config asks.
+    NeverJoined,
+    /// The config names no strategy, so the MikroORM version decides.
+    VersionDefault,
+    /// The config names a strategy that loads each collection by itself, or one that cannot be read, or the project
+    /// has several drivers.
+    NotJoined,
+}
+
+impl LoadStrategy {
+    fn from_setting(setting: Option<&str>) -> Self {
+        match setting {
+            Some("joined") => Self::Joined,
+            Some("never-joined") => Self::NeverJoined,
+            Some("version-default") | None => Self::VersionDefault,
+            Some(_) => Self::NotJoined,
+        }
+    }
+}
+
 pub struct Joins<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
     pub types: &'c RefCell<Types>,
-    /// Whether a MikroORM find without a `strategy` joins: the project's MikroORM major and config decide.
-    pub joins_by_default: bool,
+    pub load_strategy: LoadStrategy,
 }
 
 fn message(orm: Orm, first: &str, second: &str) -> String {
@@ -58,8 +81,8 @@ impl<'s> Joins<'_, '_, 's> {
 
 pub fn check(context: &mut Context) {
     let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let joins_by_default = context.setting(&format!("{RULE}.joins-by-default")) != Some("false");
-    let joins = Joins { scopes, types, joins_by_default };
+    let load_strategy = LoadStrategy::from_setting(context.setting(&format!("{RULE}.load-strategy")));
+    let joins = Joins { scopes, types, load_strategy };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         for site in joins.sites(node) {

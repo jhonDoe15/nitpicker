@@ -7,6 +7,7 @@
 //! reads.
 use super::method::MethodFlow;
 use super::origins::Origins;
+use super::reach::leaving;
 use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, LOOKUPSWITCH, PUTFIELD, PUTSTATIC, RETURN, TABLESWITCH};
 use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS};
 use std::collections::BTreeMap;
@@ -23,11 +24,19 @@ pub struct Loop {
     /// (`context::lifecycle::worker_body`) and every exit of the loop tests a stop signal (a boolean field, or a
     /// call of `context::lifecycle::STOP_SIGNALS`), or the loop has no conditional exit.
     pub polling: bool,
+    /// Whether each node from `start` on is in a branch that always leaves the loop (`flow::reach::leaving`); empty
+    /// when none is.
+    leaving: Vec<bool>,
 }
 
 impl Loop {
     pub fn contains(&self, index: usize) -> bool {
         index >= self.start && index <= self.end
+    }
+
+    /// Whether the node can run once per pass: it is in the loop, and not in a branch that always leaves it (#5831).
+    pub fn repeats(&self, index: usize) -> bool {
+        self.contains(index) && !self.leaving.get(index - self.start).copied().unwrap_or(false)
     }
 
     pub fn attempt(&self, index: usize) -> bool {
@@ -173,7 +182,8 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> 
         let region = Region { flow, start: *start, end: *end };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
         let polling = worker_body(&flow.def().name, &*flow.def().desc == "()V") && flow.analyzed() && region.polls();
-        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]), polling }
+        let (fixed, leaving) = (region.fixed([element, fixed, bound]), leaving(flow, *start, *end));
+        Loop { start: *start, end: *end, paging, attempts, fixed, polling, leaving }
     };
     regions.iter().map(found).collect()
 }

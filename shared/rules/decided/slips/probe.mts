@@ -8,7 +8,7 @@ import { slipCandidates } from './candidates.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { textOf as valueText } from '../../../values/readers.mts';
 import { chainEnd } from '../../../traversal.mts';
-import { present } from '../../../near-duplicates/tree/nodes.mts';
+import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../../logic/typed/term-types.mts';
 import type {
   Fact,
@@ -209,7 +209,7 @@ function readsLocal(root: FlowNode, parameters: ReadonlySet<string>): boolean {
 function isApplicable(candidate: SlipCandidate, scan: Scan): boolean {
   const isKnown =
     candidate.kind !== 'remainder' ||
-    (scan.scope.remainders && scan.parameters.has(present(candidate.dividend.value)));
+    (scan.scope.remainders && isOneOf(scan.parameters, candidate.dividend.value));
   return isKnown && !operandsOf(candidate).some((root) => readsLocal(root, scan.parameters));
 }
 

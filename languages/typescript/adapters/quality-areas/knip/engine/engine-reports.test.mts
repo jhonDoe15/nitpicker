@@ -104,6 +104,15 @@ async function ran({
   return { outcomes, seen: existsSync(seen) ? parseJson(readFileSync(seen, 'utf8')) : undefined };
 }
 
+async function failureOf(run: Run): Promise<string> {
+  try {
+    await ran(run);
+  } catch (error) {
+    return messageOf(error);
+  }
+  return 'no failure';
+}
+
 describe("knip's reports from the engine", () => {
   it('takes one report per config and starts no knip', async () => {
     const answer = JSON.stringify({ reports: [REPORT, { issues: [] }], handBack: null });
@@ -177,10 +186,8 @@ describe("knip's reports from the engine", () => {
       expect(noticed.runNotes.map(({ message }) => withoutCommand(message))).toEqual([
         `The dead code checks ran in knip instead: ${reason}.`,
       ]);
-      const required = ran({ ...run, environment: { [SWITCH]: 'required' } }).catch(
-        (error: unknown) => withoutCommand(`${messageOf(error)}.`),
-      );
-      expect(await required).toBe(`${SWITCH}=required, but ${reason}.`);
+      const required = await failureOf({ ...run, environment: { [SWITCH]: 'required' } });
+      expect(withoutCommand(`${required}.`)).toBe(`${SWITCH}=required, but ${reason}.`);
     },
   );
 

@@ -1,4 +1,8 @@
-import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
+import {
+  FAILING_STATED_RULES,
+  STATED_RULE_IDS,
+} from '../../project-rules/families/stated-rules.mts';
+import type { FindingAnchor } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
@@ -62,11 +66,25 @@ function subjectOf(row: unknown): string {
   return textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
 }
 
+function anchorOf(rule: string, subject: string): FindingAnchor | undefined {
+  if (rule !== STATED_RULE_IDS.repeatedCondition) {
+    return undefined;
+  }
+  const [type = '', decision = ''] = subject.split(' ');
+  const parts = decision.split('|');
+  const withOneUnnamed = parts.map((unnamed, left) => {
+    const shape = unnamed.replaceAll(/[\p{L}\p{N}_$]+/gu, '_');
+    return [type, ...parts.filter((_, at) => at !== left), shape].join(' ');
+  });
+  return { key: decision, otherKeys: withOneUnnamed, moveKey: subject };
+}
+
 export function repeatFindings(
   request: Pick<StatedValuesRequest, 'analyzerName' | 'exceptions'>,
   rows: readonly unknown[],
 ): Finding[] {
-  return rowFindings(request, { ids: [STATED_RULE_IDS.repeatedCondition], subjectOf }, rows);
+  const ids = [STATED_RULE_IDS.repeatedCondition];
+  return rowFindings(request, { ids, failing: FAILING_STATED_RULES, subjectOf, anchorOf }, rows);
 }
 
 export function statedValueFindings(
@@ -76,5 +94,6 @@ export function statedValueFindings(
   const stated = { step: STEP, command: ['stated-values'], files: request.files };
   const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
   const ids = Object.values(STATED_RULE_IDS);
-  return engineRuleFindings(request, { ids, subjectOf, runs }, hooks);
+  const check = { ids, failing: FAILING_STATED_RULES, subjectOf, anchorOf, runs };
+  return engineRuleFindings(request, check, hooks);
 }

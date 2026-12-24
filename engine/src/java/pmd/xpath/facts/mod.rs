@@ -11,6 +11,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 mod bean_inits;
+mod leaving;
 mod lock_sections;
 mod locks;
 mod polling;
@@ -470,6 +471,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:writtenOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, false),
         "nitpicker:changedOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, true),
         "nitpicker:injected" if names.is_empty() => machine.injected(*node),
+        "nitpicker:leavesLoops" if names.is_empty() => machine.leaves_loops(*node),
         "nitpicker:polling" if names.is_empty() => machine.polling(*node),
         "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
         "nitpicker:supportClass" if names.is_empty() => machine.support_class(*node),

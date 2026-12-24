@@ -126,6 +126,8 @@ export const DESIGN_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> =
 const FAILING_DESIGN_RULES = new Set<string>([
   DESIGN_RULE_IDS.mutableStateEscape,
   DESIGN_RULE_IDS.protocolContract,
+  DESIGN_RULE_IDS.unreadResultField,
+  DESIGN_RULE_IDS.needlessParameter,
 ]);
 
 export const REPORT_ONLY_DESIGN_RULES: string[] = ALL_DESIGN_RULES.filter(
@@ -148,7 +150,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   dataClump:
     'report-only: the same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules',
   repeatedPolicyDecision:
-    'report-only: two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants',
+    'report-only: two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants, at least two of them asking a yes or no question',
   foreignStateDecision:
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
   shallowModule:
@@ -160,9 +162,9 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   repeatedCallerStep:
     'report-only: a function whose 3 or more callers, in 2 or more files, all do the same one thing to its result (the same fallback constant, or the same call into a function that mostly serves it), judged only when every caller is known',
   unreadResultField:
-    'report-only: a field of the object a function returns that none of its callers reads, judged only when every caller is known',
+    'a field of the object a function returns that none of its callers reads, judged only when every caller is known',
   needlessParameter:
-    'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
+    'a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
   passThroughModule:
     'report-only: a class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return its result, when it shows the whole surface of the collaborator or a caller already goes around it; classes with a supertype, a framework annotation or decorator, or wiring of their own are left alone',
 };

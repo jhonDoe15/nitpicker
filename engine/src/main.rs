@@ -1,3 +1,4 @@
+mod behaviours;
 mod cli;
 mod container_images;
 mod context;

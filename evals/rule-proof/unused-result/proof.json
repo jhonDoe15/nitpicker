@@ -32,6 +32,13 @@
       "repo": "https://github.com/documenso/documenso",
       "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
       "files": ["."]
+    },
+    {
+      "name": "actual",
+      "kind": "sample",
+      "repo": "https://github.com/actualbudget/actual",
+      "commit": "8799330ae51171ea36134f9664ff4be3cb0c5a9d",
+      "files": ["."]
     }
   ]
 }

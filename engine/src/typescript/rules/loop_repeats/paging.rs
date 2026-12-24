@@ -1,5 +1,6 @@
 //! `isPagingCall`: a call of a `for`, `while` or `do ... while` loop that reads the next page, the next cursor or
 //! the loop's own test, rather than one item each pass.
+use super::bounded::page_reads::page_offsets;
 use super::names::{descendants, is_function, name_of, pass_roots};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::{HashMap, HashSet};
@@ -23,7 +24,7 @@ fn is_named(node: Option<Node>, name: &Option<String>) -> bool {
     node.is_some_and(|node| node.is("Identifier") && name_of(Some(node)) == *name)
 }
 
-fn is_arithmetic_self_update(node: Node) -> bool {
+pub fn is_arithmetic_self_update(node: Node) -> bool {
     let op = operator(node);
     if op != "=" {
         return ARITHMETIC_OPERATORS.contains(&&op[..op.len().saturating_sub(1)]);
@@ -45,7 +46,7 @@ fn is_unit(node: Option<Node>) -> bool {
     value.is_some_and(|value| value.is("Literal") && value.get("value") == Value::Number(1.0))
 }
 
-fn is_counter_step(node: Node) -> bool {
+pub fn is_counter_step(node: Node) -> bool {
     if operator(node) != "=" {
         return is_unit(node.node("right"));
     }
@@ -67,7 +68,7 @@ fn is_paging_loop(lp: Node, nodes: &[Node]) -> bool {
     })
 }
 
-fn is_reference(node: Node) -> bool {
+pub fn is_reference(node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
     }
@@ -78,7 +79,7 @@ fn is_reference(node: Node) -> bool {
 }
 
 /// `namesIn`: the names a subtree reads, member properties and object keys left out.
-fn names_in(node: Node) -> HashSet<String> {
+pub fn names_in(node: Node) -> HashSet<String> {
     descendants(node, is_function).into_iter().filter(|each| is_reference(*each)).filter_map(|each| name_of(Some(each))).collect()
 }
 
@@ -146,7 +147,8 @@ pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
     let inputs: Vec<String> = arguments.into_iter().flat_map(names_in).collect();
     let stepped = stepped_names(lp);
     let polling = lp.node("test").is_some_and(|test| test.contains(call));
-    if polling || inputs.iter().any(|name| stepped.contains(name)) {
+    let offsets: Vec<String> = page_offsets(call).into_iter().flat_map(names_in).collect();
+    if polling || inputs.iter().chain(&offsets).any(|name| stepped.contains(name)) {
         return true;
     }
     let nodes = nodes_per_pass(call, lp);

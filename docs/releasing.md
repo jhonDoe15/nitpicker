@@ -41,8 +41,12 @@ Work from a clean checkout of `main` with full history.
    - Pull requests do not edit [CHANGELOG.md](../CHANGELOG.md); its entry for the release is written
      in step 2. Fetch the tags and enough history to reach the last one:
      `git fetch --depth=2000 origin main --tags`.
-   - The README's claims match the release, and the base image versions in the `Dockerfile` are
-     current (see [Container images](#container-images)).
+   - The README's claims match the release, and each example in its opening is still reported. Its
+     install commands and its `npx skills add` tag name this release; when the package is on npm, change them to
+     `npm install --save-dev nitpicker` and `npx nitpicker init`, and remove the sentence that says it
+     is not there yet.
+   - The base image versions in the `Dockerfile` are current (see
+     [Container images](#container-images)).
    - The npm page renders the README and resolves its relative links against the GitHub
      repository. While the repository is private, those links (docs, LICENSE, CONTRIBUTING) open
      only for people with access to it.

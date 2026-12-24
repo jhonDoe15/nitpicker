@@ -168,6 +168,29 @@ fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
     assert_eq!(lines("bean-volatile", "SpringImmutableBeans"), ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]);
 }
 
+/// A bean made anew for each use, request, session, step or job is not shared between callers, so its fields may change.
+/// `SpringBeanCollectionState` leaves the same classes alone. A scope the project defines itself is left alone too.
+/// Still reported: every way to say singleton, and a `static` field of a bean of any scope.
+#[test]
+fn spring_immutable_beans_leaves_beans_that_are_not_shared_alone() {
+    let shared = [12, 20, 28, 36, 44, 52].map(|line| format!("Shared.java:{line}"));
+    assert_eq!(lines("bean-scopes", "SpringImmutableBeans"), shared);
+}
+
+/// The application scope is one bean for the whole application, so it is shared like a singleton.
+#[test]
+fn spring_immutable_beans_reports_application_scoped_beans() {
+    let shared = [10, 18].map(|line| format!("Application.java:{line}"));
+    assert_eq!(lines("bean-scope-application", "SpringImmutableBeans"), shared);
+}
+
+/// Both rules about state in beans share one reading of the scope: naming only the proxy mode or the singleton
+/// constant still means one shared bean.
+#[test]
+fn spring_bean_collection_state_reads_the_scope_like_immutable_beans() {
+    assert_eq!(lines("bean-scope-collections", "SpringBeanCollectionState"), ["Scoped.java:14", "Scoped.java:22"]);
+}
+
 /// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
 /// set-up method runs at once, a private helper only `@PostConstruct` calls, an `ApplicationReadyEvent` listener.
 /// Still reported: a collection a public method can change after start-up, and one a lambda set-up code hands to an
@@ -331,4 +354,24 @@ fn call_kind_answers_for_jdk_and_library_callees() {
 fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
     let found = lines_with_classpath("call-kinds", "IoCallInLoop", rule("IoCallInLoop"));
     assert_eq!(found, ["Calls.java:21", "Calls.java:27", "Calls.java:33", "Calls.java:45", "Calls.java:51"]);
+}
+
+/// A query in a branch that always returns, throws or breaks out of every loop runs once (#5831). Still reported: a
+/// `continue` on the way, a `catch` or a `finally` that goes on, a `break` out of the inner loop or the `switch` only,
+/// and a loop in a callback that runs per item.
+#[test]
+fn io_call_in_loop_leaves_branches_that_leave_the_loop_alone() {
+    let source = std::fs::read_to_string(manifest().join("tests/fixtures/context-facts/leaving-loops/Leaving.java")).expect("source");
+    let first_going_on = source.lines().position(|line| line.contains("Note everyNote(")).expect("method");
+    let queries = source.lines().enumerate().filter(|(at, line)| *at > first_going_on && line.contains("notes.findById("));
+    let expected: Vec<String> = queries.map(|(at, _)| format!("Leaving.java:{}", at + 1)).collect();
+    assert_eq!(expected.len(), 15);
+    assert_eq!(lines("leaving-loops", "IoCallInLoop"), expected);
+}
+
+#[test]
+fn lookups_in_a_branch_that_leaves_the_loop_run_once() {
+    assert_eq!(lines("leaving-lookups", "ConstantLookupInLoop"), ["Lookups.java:18"]);
+    assert_eq!(lines("leaving-lookups", "RegexCompiledInLoop"), ["Lookups.java:33"]);
+    assert_eq!(lines("leaving-lookups", "LinearLookupInLoop"), ["Lookups.java:48"]);
 }

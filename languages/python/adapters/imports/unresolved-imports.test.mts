@@ -62,18 +62,26 @@ const SCAN: DistributionScan = {
 const DECLARED: DeclaredNames = {
   manifest: 'pyproject.toml',
   dependencies: [
-    { name: 'scikit-learn', normalized: 'scikit-learn', group: 'optional', file: 'pyproject.toml' },
+    {
+      name: 'scikit-learn',
+      normalized: 'scikit-learn',
+      group: 'optional',
+      file: 'pyproject.toml',
+      versions: '',
+    },
     {
       name: 'markdown-it-py',
       normalized: 'markdown-it-py',
       group: 'production',
       file: 'pyproject.toml',
+      versions: '',
     },
     {
       name: 'python-dateutil',
       normalized: 'python-dateutil',
       group: 'optional',
       file: 'pyproject.toml',
+      versions: '',
     },
   ],
 };
@@ -282,7 +290,13 @@ describe('Python unresolved imports', () => {
     const declared = {
       manifest: 'pyproject.toml',
       dependencies: ['pillow', 'opencv-python-headless', 'pywin32', 'django-environ'].map(
-        (name) => ({ name, normalized: name, group: 'optional', file: 'pyproject.toml' }),
+        (name) => ({
+          name,
+          normalized: name,
+          group: 'optional',
+          file: 'pyproject.toml',
+          versions: '',
+        }),
       ),
     };
     const files = {

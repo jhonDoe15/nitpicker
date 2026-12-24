@@ -1,7 +1,7 @@
 {
   "name": "nitpicker",
   "version": "0.1.0-rc.5",
-  "description": "A quality gate for code written by coding agents. It narrows each language to one allowed way of doing each thing and fails a change only for the problems it adds.",
+  "description": "One way to write each thing, checked on every change. A quality gate for TypeScript, React, Java, Spring, Rust and more that fails only for the problems a change adds, and says what to write instead.",
   "keywords": [
     "quality-gate",
     "code-quality",
@@ -10,8 +10,10 @@
     "typescript",
     "javascript",
     "react",
-    "python",
     "java",
+    "spring",
+    "rust",
+    "python",
     "kotlin",
     "go",
     "mutation-testing",
@@ -70,6 +72,7 @@
     "shared/**/*.mjs",
     "core/tooling/tree-sitter/grammar/*",
     "shared/reference/rules/*.json",
+    "shared/library-behaviours/*.json",
     "languages/**",
     "core/tooling/compilers/*.json",
     "compilers/**",

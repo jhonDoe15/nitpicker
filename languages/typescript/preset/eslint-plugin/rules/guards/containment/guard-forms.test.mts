@@ -101,6 +101,43 @@ tester.run('no-unsafe-path-join: a realpath used only where it is inside', rule,
   ]),
 });
 
+const LEAVES_BASE = 'real !== root && !real.startsWith(root + path.sep)';
+const HOLDS_BASE = 'real === root || real.startsWith(root + path.sep)';
+const READS = 'return fs.readFileSync(real);';
+
+tester.run('no-unsafe-path-join: a check that lets the base itself through', rule, {
+  valid: cases([
+    `${REAL}if (${LEAVES_BASE}) { return; } ${READS} }`,
+    `${REAL}if (!real.startsWith(\`\${root}/\`) && root != real) { return; } ${READS} }`,
+    `${REAL}if (!(${HOLDS_BASE})) { return; } ${READS} }`,
+    `${REAL}if (${HOLDS_BASE}) { ${READS} } }`,
+    `${REAL}if ((${HOLDS_BASE}) && fs.existsSync(real)) { ${READS} } }`,
+    `${REAL}if (!name || (${LEAVES_BASE})) { return; } ${READS} }`,
+    `${REAL}const base = root + path.sep; if (real !== root && !real.startsWith(base)) { return; } ${READS} }`,
+    `${REAL}if (real === root.dir || real.startsWith(\`\${root.dir}\${path.sep}\`)) { ${READS} } }`,
+    `${HEAD}class Files { read(name) { const real = fs.realpathSync(path.join(this.root, name)); if (real !== this.root && !real.startsWith(this.root + path.sep)) { return; } ${READS} } }`,
+    `${HEAD}export function f(name) { const real = fs.realpathSync(path.join(__dirname, name)); if (real !== __dirname && !real.startsWith(__dirname + path.sep)) { return; } ${READS} }`,
+    `${HEAD}export function f(root, name) { const full = path.join(root, name); if (full !== root && !full.startsWith(root + path.sep)) { return; } return fs.readFileSync(full); }`,
+  ]),
+  invalid: unsafe([
+    `${REAL}if (real !== name && !real.startsWith(root + path.sep)) { return; } ${READS} }`,
+    `${REAL}if (real !== "/etc" && !real.startsWith(root + path.sep)) { return; } ${READS} }`,
+    `${REAL}if (real === root && !real.startsWith(root + path.sep)) { return; } ${READS} }`,
+    `${REAL}if (name !== root && !real.startsWith(root + path.sep)) { return; } ${READS} }`,
+    `${REAL}if (${LEAVES_BASE} && name) { return; } ${READS} }`,
+    `${REAL}if (real === root || real.startsWith(root)) { ${READS} } }`,
+    `${REAL}if (real === root || real.startsWith(root + "x/")) { ${READS} } }`,
+    `${REAL}if (real === root || name) { ${READS} } }`,
+    `${REAL}if (real === root.dir || real.startsWith(name.dir + path.sep)) { ${READS} } }`,
+    `${REAL}if (real === root.dir || real.startsWith(root.home + path.sep)) { ${READS} } }`,
+    `${REAL}if (real === root[0] || real.startsWith(root[1] + path.sep)) { ${READS} } }`,
+    `${REAL}if (real === root || real.startsWith(\`\${root}\${name}/\`)) { ${READS} } }`,
+    `${REAL}if (real === root || real.startsWith(\`/\${root}/\`)) { ${READS} } }`,
+    `${REAL}if (real === root || real.startsWith("/srv/")) { ${READS} } }`,
+    `${HEAD}class Files { #root; read(name) { const real = fs.realpathSync(path.join(this.root, name)); if (real !== this.#root && !real.startsWith(this.root + path.sep)) { return; } ${READS} } }`,
+  ]),
+});
+
 tester.run('no-unsafe-path-join: names without dots', rule, {
   valid: cases([
     `${HEAD}export const f = (name) => fs.readFileSync(path.join("/srv", tag\`\\u.\${name.replaceAll(".", "")}\`));`,
