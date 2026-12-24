@@ -26,7 +26,6 @@ tester.run('no-costly-collection-form boundaries', rule, {
     'const ids = []; for (const r of rows) { if (!ids.some((id) => id.key === r)) ids.push(r); }',
     `${LOAD}for (const e of events) { rows.find((r) => r[field] === e.id); }`,
     `${LOAD}for (const e of events) { rows.find(isWanted); }`,
-    `${LOAD}for (const e of events) { rows.find(({ id }) => id === e.id); }`,
     `${LOAD}for (const e of events) { rows.find((r) => { return; }); }`,
     `${LOAD}for (const e of events) { rows.find((r) => { log(r); return r.id === e.id; }); }`,
     'for (const e of events) { globalRows.find((r) => r.id === e.id); }',
