@@ -1,0 +1,245 @@
+{
+  "id": "unused-class",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 17,
+    "false": 0,
+    "debatable": 3,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "dddsample-servlet",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b4012dd38fb3",
+          "rule": "unused-class",
+          "file": "src/main/java/se/citerus/dddsample/interfaces/booking/web/BookingDispatcherServlet.java",
+          "line": 6,
+          "message": "Class se.citerus.dddsample.interfaces.booking.web.BookingDispatcherServlet is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"src/main/java/se/citerus/dddsample/interfaces/booking/web/BookingDispatcherServlet.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "80b096e98956",
+          "rule": "MissingSerialVersionUID",
+          "file": "src/main/java/se/citerus/dddsample/interfaces/booking/web/BookingDispatcherServlet.java",
+          "line": 6,
+          "message": "Classes implementing Serializable should set a serialVersionUID",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a4a2becf7b66",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/se/citerus/dddsample/interfaces/booking/web/BookingDispatcherServlet.java",
+          "line": 6,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "spring-petclinic",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dddsample-core",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rocketmq",
+      "kind": "sample",
+      "total": 19,
+      "findings": [
+        {
+          "key": "76ac55eb7408",
+          "rule": "unused-class",
+          "file": "auth/src/main/java/org/apache/rocketmq/auth/authorization/model/RequestContext.java",
+          "line": 22,
+          "message": "Class org.apache.rocketmq.auth.authorization.model.RequestContext is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"auth/src/main/java/org/apache/rocketmq/auth/authorization/model/RequestContext.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7930c5d5efb",
+          "rule": "unused-class",
+          "file": "broker/src/main/java/org/apache/rocketmq/broker/longpolling/NotificationRequest.java",
+          "line": 25,
+          "message": "Class org.apache.rocketmq.broker.longpolling.NotificationRequest is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"broker/src/main/java/org/apache/rocketmq/broker/longpolling/NotificationRequest.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "ddd6f9ec6a08",
+          "rule": "unused-class",
+          "file": "client/src/main/java/org/apache/rocketmq/client/MQHelper.java",
+          "line": 27,
+          "message": "Class org.apache.rocketmq.client.MQHelper is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"client/src/main/java/org/apache/rocketmq/client/MQHelper.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "347cf8676e77",
+          "rule": "unused-class",
+          "file": "client/src/main/java/org/apache/rocketmq/client/trace/TraceDispatcherType.java",
+          "line": 19,
+          "message": "Class org.apache.rocketmq.client.trace.TraceDispatcherType is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"client/src/main/java/org/apache/rocketmq/client/trace/TraceDispatcherType.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "1ae6663302c6",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/filter/MessageFilter.java",
+          "line": 22,
+          "message": "Class org.apache.rocketmq.common.filter.MessageFilter is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/filter/MessageFilter.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "5fc82b8fb7ad",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/filter/impl/PolishExpr.java",
+          "line": 28,
+          "message": "Class org.apache.rocketmq.common.filter.impl.PolishExpr is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/filter/impl/PolishExpr.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "88884bef4c23",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/hook/FilterCheckHook.java",
+          "line": 22,
+          "message": "Class org.apache.rocketmq.common.hook.FilterCheckHook is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/hook/FilterCheckHook.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "23e4eaac4cf7",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/queue/ConcurrentTreeMap.java",
+          "line": 31,
+          "message": "Class org.apache.rocketmq.common.queue.ConcurrentTreeMap is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/queue/ConcurrentTreeMap.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "694b50a5e5e9",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/utils/ChannelUtil.java",
+          "line": 24,
+          "message": "Class org.apache.rocketmq.common.utils.ChannelUtil is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/utils/ChannelUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "b3b39666789d",
+          "rule": "unused-class",
+          "file": "common/src/main/java/org/apache/rocketmq/common/utils/PositiveAtomicCounter.java",
+          "line": 21,
+          "message": "Class org.apache.rocketmq.common.utils.PositiveAtomicCounter is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/utils/PositiveAtomicCounter.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "004fbb4f7252",
+          "rule": "unused-class",
+          "file": "controller/src/main/java/org/apache/rocketmq/controller/impl/event/ListEventSerializer.java",
+          "line": 28,
+          "message": "Class org.apache.rocketmq.controller.impl.event.ListEventSerializer is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"controller/src/main/java/org/apache/rocketmq/controller/impl/event/ListEventSerializer.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "68009d222702",
+          "rule": "unused-class",
+          "file": "example/src/main/java/org/apache/rocketmq/example/simple/RandomAsyncCommit.java",
+          "line": 25,
+          "message": "Class org.apache.rocketmq.example.simple.RandomAsyncCommit is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"example/src/main/java/org/apache/rocketmq/example/simple/RandomAsyncCommit.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "71743457eeb7",
+          "rule": "unused-class",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/netty/RemotingResponseCallback.java",
+          "line": 22,
+          "message": "Class org.apache.rocketmq.remoting.netty.RemotingResponseCallback is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/netty/RemotingResponseCallback.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "e358786eb924",
+          "rule": "unused-class",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/protocol/MQProtosHelper.java",
+          "line": 26,
+          "message": "Class org.apache.rocketmq.remoting.protocol.MQProtosHelper is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/protocol/MQProtosHelper.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "ce3f8a0f812d",
+          "rule": "unused-class",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/protocol/route/MessageQueueRouteState.java",
+          "line": 19,
+          "message": "Class org.apache.rocketmq.remoting.protocol.route.MessageQueueRouteState is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/protocol/route/MessageQueueRouteState.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "015f70276848",
+          "rule": "unused-class",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/rpc/RequestBuilder.java",
+          "line": 25,
+          "message": "Class org.apache.rocketmq.remoting.rpc.RequestBuilder is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/rpc/RequestBuilder.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "b9c20e5069e1",
+          "rule": "unused-class",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/DuplicateMessageInfo.java",
+          "line": 31,
+          "message": "Class org.apache.rocketmq.test.util.DuplicateMessageInfo is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/DuplicateMessageInfo.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "ff635314a585",
+          "rule": "unused-class",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/data/collect/DataFilter.java",
+          "line": 20,
+          "message": "Class org.apache.rocketmq.test.util.data.collect.DataFilter is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/data/collect/DataFilter.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "47d1b7245345",
+          "rule": "unused-class",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/parallel/ParallelTaskExecutor.java",
+          "line": 26,
+          "message": "Class org.apache.rocketmq.test.util.parallel.ParallelTaskExecutor is not used: no code, test or project file names it. Delete it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-class\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/parallel/ParallelTaskExecutor.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

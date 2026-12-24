@@ -30,15 +30,17 @@ impl FileRule for UncheckedResponseJson {
             if callee(&view, call) != Some("json") || !arguments(&view, call).is_empty() || in_test(&view, call) {
                 continue;
             }
-            let Some(response) = receiver(&view, call).filter(|node| origin::unchecked(&view, *node)) else { continue };
+            if !receiver(&view, call).is_some_and(|node| origin::unchecked(&view, node)) {
+                continue;
+            }
             let Some(target) = target::of(&view, call) else { continue };
             if !envelope::success_only(&view, target) && !loose::read_without_error(&view, target, call) {
                 continue;
             }
             let message = format!(
                 "`{}` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the \
-                 error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or \
-                 check `.status()`.",
+                 error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call \
+                 `.error_for_status()?` first, or check `.status()`.",
                 view.text(target)
             );
             report(&view, decode_name(&view, call), ID, message, out);

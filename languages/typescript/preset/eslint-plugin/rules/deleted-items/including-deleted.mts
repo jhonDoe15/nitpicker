@@ -52,9 +52,9 @@ function chainParts(node: TypeScript.Node): TypeScript.Node[] {
     return [node.name, node.expression];
   }
   if (ts.isCallExpression(node)) {
-    const from =
-      ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'from';
-    return from ? [...node.arguments] : [node.expression];
+    return isMethodCall(node, 'from') || isObjectValues(node)
+      ? [...node.arguments]
+      : [node.expression];
   }
   return isWrappedExpression(node) ? [node.expression] : [];
 }
@@ -95,16 +95,31 @@ function isMethodCall(node: TypeScript.CallExpression, name: string): boolean {
   return ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === name;
 }
 
-function innerReceiver(node: TypeScript.Expression): TypeScript.Expression | undefined {
+function isObjectValues(node: TypeScript.CallExpression): boolean {
+  return (
+    isMethodCall(node, 'values') &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === 'Object'
+  );
+}
+
+function passedArgument(node: TypeScript.CallExpression): TypeScript.Expression | undefined {
+  const passes =
+    isObjectValues(node) || (isMethodCall(node, 'from') && node.arguments.length === 1);
+  return passes ? node.arguments[0] : undefined;
+}
+
+export function innerReceiver(node: TypeScript.Expression): TypeScript.Expression | undefined {
   if (!ts.isCallExpression(node)) {
     return undefined;
   }
-  const [only] = node.arguments;
-  if (isMethodCall(node, 'values') && ts.isPropertyAccessExpression(node.expression)) {
-    return withoutParentheses(node.expression.expression);
+  const argument = passedArgument(node);
+  if (argument !== undefined) {
+    return withoutParentheses(argument);
   }
-  return isMethodCall(node, 'from') && node.arguments.length === 1 && only !== undefined
-    ? withoutParentheses(only)
+  return isMethodCall(node, 'values') && ts.isPropertyAccessExpression(node.expression)
+    ? withoutParentheses(node.expression.expression)
     : undefined;
 }
 

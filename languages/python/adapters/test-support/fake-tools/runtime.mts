@@ -27,7 +27,7 @@ function writeJunit(call: FakeCall, status: number): void {
 }
 
 function reportWithoutData(call: FakeCall): number {
-  const omitted = lines(call, 'no-coverage-data.txt');
+  const omitted = lines(call, 'coverage-omitted.txt');
   const files = call.args.filter((arg) => arg.endsWith('.py') && !omitted.includes(arg));
   if (files.length === 0) {
     out(call, 'No data to report.\n');

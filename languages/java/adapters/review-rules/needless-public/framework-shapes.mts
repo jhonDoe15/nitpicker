@@ -73,10 +73,20 @@ function spread<Declaration extends Shaped>(
   return found;
 }
 
-export function frameworkShaped(declarations: readonly Shaped[]): Set<string> {
-  const foreign = spread(declarations, (supertype, { source }) =>
-    isLibrary(supertype, source.imports),
+export function libraryShaped(
+  declarations: readonly Shaped[],
+  isKnown: (imported: string) => boolean,
+): Set<string> {
+  return spread(
+    declarations,
+    (supertype, { source: { imports } }) =>
+      isLibrary(supertype, imports) &&
+      !imports.some((name) => name.endsWith(`.${supertype}`) && isKnown(name)),
   );
+}
+
+export function frameworkShaped(declarations: readonly Shaped[]): Set<string> {
+  const foreign = libraryShaped(declarations, () => false);
   const serialized = spread(declarations, (supertype) => SERIALIZED.has(supertype));
   const unversioned = declarations.filter(
     ({ className, source }) => serialized.has(className) && !source.serialVersioned,

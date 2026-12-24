@@ -469,6 +469,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:polling" if names.is_empty() => machine.polling(*node),
         "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
         "nitpicker:supportClass" if names.is_empty() => machine.support_class(*node),
+        "nitpicker:comparesIdentity" if names.is_empty() => machine.compares_identity(*node),
         "nitpicker:reflectedInTests" if names.is_empty() => machine.reflected_in_tests(*node),
         _ => return None,
     }))

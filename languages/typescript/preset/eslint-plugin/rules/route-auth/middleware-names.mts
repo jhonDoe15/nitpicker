@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../typed/node-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { keyName } from './shapes.mts';
 
 const FASTIFY_OPTIONS = new Set([
   'preHandler',
@@ -34,8 +35,7 @@ function nestedItems(item: TSESTree.Node): TSESTree.Node[] | undefined {
     return item.properties
       .filter(
         (property): property is TSESTree.Property =>
-          property.type === AST_NODE_TYPES.Property &&
-          FASTIFY_OPTIONS.has(nameOf(property.key) ?? ''),
+          property.type === AST_NODE_TYPES.Property && FASTIFY_OPTIONS.has(keyName(property) ?? ''),
       )
       .map((property) => property.value);
   }

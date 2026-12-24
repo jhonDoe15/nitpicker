@@ -90,12 +90,20 @@ function isRouterFactory(init: MaybeNode, bindings: Bindings): boolean {
   return isFrameworkCallee(call.callee, bindings) && FACTORIES.has(String(calleeLeaf(call.callee)));
 }
 
-function isTypedReceiver(node: TSESTree.Node): node is TSESTree.Identifier {
+function frameworkTypeName(name: TSESTree.EntityName, bindings: Bindings): string | undefined {
+  if (name.type !== AST_NODE_TYPES.TSQualifiedName) {
+    return nameOf(name);
+  }
+  const module = bindings.get(nameOf(name.left) ?? '')?.module;
+  return module !== undefined && isFrameworkModule(module) ? name.right.name : undefined;
+}
+
+function isTypedReceiver(node: TSESTree.Node, bindings: Bindings): node is TSESTree.Identifier {
   const reference =
     node.type === AST_NODE_TYPES.Identifier ? node.typeAnnotation?.typeAnnotation : undefined;
   return (
     reference?.type === AST_NODE_TYPES.TSTypeReference &&
-    FRAMEWORK_TYPES.has(nameOf(reference.typeName) ?? '')
+    FRAMEWORK_TYPES.has(frameworkTypeName(reference.typeName, bindings) ?? '')
   );
 }
 
@@ -114,7 +122,7 @@ function collectSyntax(
     ) {
       receivers.add(node.id.name);
     }
-    if (isTypedReceiver(node)) {
+    if (isTypedReceiver(node, bindings)) {
       receivers.add(node.name);
     }
     if (node.type === AST_NODE_TYPES.CallExpression) {

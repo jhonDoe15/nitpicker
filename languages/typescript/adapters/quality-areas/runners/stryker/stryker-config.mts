@@ -9,6 +9,7 @@ import { policyFile } from '../../typed/tooling.mts';
 import { layoutTransformFor } from '../../typed/mutation.mts';
 import type { StrykerConfig } from '../../../../preset/project-configs/project-config-types.mts';
 import { mutationTypecheck } from '../../../mutation-checker/native-checker.mts';
+import { forOlderCompilers } from '../../../typecheck/removed-options/inherited-config.mts';
 import {
   acceptOlderOptions,
   checksWithNewerTypeScript,
@@ -139,7 +140,7 @@ function mutationCompanionText(
   const targetPath = path.join(options.projectRoot, targetName);
   const transform = layoutTransformFor(sourceRelativePath ?? '', readLayout(), transformOptions);
   const text = readFileSync(sourcePath, 'utf8');
-  return transform === undefined ? text : transform(text, targetPath);
+  return transform === undefined ? text : forOlderCompilers(transform)(text, targetPath);
 }
 
 function companionPath(

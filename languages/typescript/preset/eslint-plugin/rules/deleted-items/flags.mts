@@ -161,3 +161,8 @@ export function mentionsFlag(root: TypeScript.Node, name: string): boolean {
 export function assignsFlag(root: TypeScript.Node, name: string): boolean {
   return walkIdentifiers(root, (node) => node.text === name && isAssigned(node));
 }
+
+export function destructuresFlag(element: TypeScript.Node, name: string): boolean {
+  const pattern = ts.isParameter(element) ? element.name : element;
+  return ts.isObjectBindingPattern(pattern) && mentionsFlag(pattern, name);
+}

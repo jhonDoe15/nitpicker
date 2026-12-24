@@ -10,6 +10,7 @@ use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
 use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::loop_repeats::chains::outer_calls;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::writes::imports::imported_bindings;
@@ -93,7 +94,8 @@ impl<'v> Check<'_, 'v> {
         if effect.kind == "message" || is_batched(call) || self.is_prisma_batched(call) || enclosing_loop(call, self.types)?.is_some() {
             return Some(None);
         }
-        if let Some(outer) = chain_outer_call(call) {
+        let direct = chain_outer_call(call);
+        for outer in outer_calls(call).into_iter().filter(|outer| direct == Some(*outer) || !is_batched(*outer)) {
             if self.io_effect(outer)?.is_some_and(|outer| outer.kind == effect.kind) {
                 return Some(None);
             }

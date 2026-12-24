@@ -1921,6 +1921,7 @@ allprojects {
                     testGuava      : hasGuava(sourceSets.test),
                     testAwaitility : hasAwaitility(),
                     published      : publishesLibrary(),
+                    runtimeModules : project.ext.nitpickerRuntimeModules(),
                     unrunTestSourceSets: unrunTestSourceSets,
                     outsideSourceRoots: outsideSourceRoots(),
                     sourceJava     : project.ext.nitpickerSourceJava(),
@@ -2075,7 +2076,7 @@ allprojects {
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
         ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
-         'analysis/effects-task.gradle', 'analysis/index-task.gradle',
+         'analysis/effects-task.gradle', 'analysis/index-task.gradle', 'analysis/runtime-modules.gradle',
          'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }

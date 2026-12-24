@@ -66,7 +66,7 @@ function isPublicName(name: string | undefined): boolean {
   return bypass || words.some((word) => PUBLIC_WORDS.has(word));
 }
 
-function keyName(property: TSESTree.Node): string | undefined {
+export function keyName(property: TSESTree.Node): string | undefined {
   if (property.type !== AST_NODE_TYPES.Property) {
     return undefined;
   }
