@@ -290,6 +290,8 @@ describe('the hygiene configuration hash', () => {
       'messages/troubleshooting.mts',
       'naming/secret-words.mts',
       'paths/glob.mts',
+      'patterns/file-patterns.mts',
+      'patterns/text-patterns.mts',
       'processes/deadlines.mts',
       'processes/environment.mts',
       'project-rules/hygiene-rules.mts',

@@ -5,6 +5,7 @@ mod engine;
 mod helpers;
 mod java;
 mod migrations;
+mod persisted;
 mod near;
 mod rust;
 mod solver;
