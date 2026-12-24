@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../temporary-files.mts';
 
 type PartFailure = { readonly rule: string; readonly message: string };
@@ -22,7 +22,7 @@ export function withReportRoot<Result>(
   language: string,
   step: (reportRoot: string) => Result,
 ): Result {
-  const reportRoot = mkdtempSync(path.join(tmpdir(), `nitpicker-${language}-`));
+  const reportRoot = mkdtempSync(path.join(runTemporaryFolder(), `nitpicker-${language}-`));
   trackTemporaryPath(reportRoot);
   try {
     return step(reportRoot);

@@ -1,7 +1,7 @@
 import { mkdtemp, open, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ESLint } from 'eslint';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../../adapters/typed/tooling.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
@@ -151,7 +151,7 @@ async function runPlanned(
 ): Promise<EngineLinted> {
   const chosen = new Set(plans.flatMap(({ rules }) => Object.keys(rules)));
   const directory = trackTemporaryPath(
-    await mkdtemp(path.join(tmpdir(), 'nitpicker-coding-standards-')),
+    await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-coding-standards-')),
   );
   try {
     const list = await writtenList(request, plans, { directory, chosen });

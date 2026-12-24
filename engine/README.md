@@ -213,13 +213,18 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
 | `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
 | `<id>.index-module.json` | caller | one module for the build index (see "The build index"); written like the requests above |
+| `<id>.caller` | caller | empty; `java-module --session` creates it before its request, holds a lock on it while it waits and removes it with the answer. A lock the system released without that means the caller ended (it was killed, or its deadline passed) |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
 | `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
-The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
-leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
+The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, also with a unit
+running, so a build that dies leaves no process behind. A request whose caller ended is dropped while it waits. Once it
+runs, its unit stops before the next file it checks or writes (`src/engine/cancel.rs`), its result is not answered, and
+it holds up neither other units, whatever the budget, nor the end of the session; one that hangs inside a file ends with
+the process. While a unit still waits for another it stays six times as long, since a build can take long
 between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
-keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them, and removes the
+folder when it gives up. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
@@ -236,7 +241,7 @@ path go there also when nothing is grouped with them (SpotBugs, the javac lint s
 project, the Spring architecture rules), as a request of one family, so what the session already holds is not read
 again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
-architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
+architecture rules of a Maven run) goes to the session too: its caller is stopped at the deadline, which stops the unit. A call that is no
 `java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
@@ -345,7 +350,8 @@ be written ends the session with a non-zero exit status and leaves no earlier re
 An answer about who uses a symbol is unknown, never "nobody", in these cases:
 
 - A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
-  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  a source file without a class (unless it holds no code but `package` and `import` lines, as an empty or commented-out
+  file does), or a module sent twice. A missing module hides its own symbols and those of every
   module it needs. A module the plan does not list is hidden.
 - The symbol is a compile-time constant, because javac copies the value into its readers.
 - Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local

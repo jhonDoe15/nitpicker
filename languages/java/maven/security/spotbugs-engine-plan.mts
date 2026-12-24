@@ -20,6 +20,7 @@ import {
   buildDirectoryOf,
   generatedRoots,
 } from '../generated/generated-roots.mts';
+import { declaresNothing } from './codeless-source.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
@@ -101,7 +102,9 @@ function declinedReason(
   sources: readonly SourceFile[],
   lookup: ClassLookup,
 ): string | undefined {
-  const uncompiled = sources.find((source) => !compiledFrom(source, lookup));
+  const uncompiled = sources.find(
+    (source) => !(compiledFrom(source, lookup) || declaresNothing(source.file)),
+  );
   if (uncompiled !== undefined) {
     return `it found no class file for ${uncompiled.file}`;
   }

@@ -41,6 +41,7 @@ pub fn start() -> Result<(), String> {
 /// Runs one pass over one file. A panic in `work` becomes the reason the caller is to analyze the file itself; the
 /// pass and file are named on stderr. With `--slow-files`, a pass that took longer is named on stderr too.
 pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, String> {
+    super::cancel::before_file();
     let started = Instant::now();
     let result = catch_unwind(AssertUnwindSafe(|| {
         if test_panic().is_some_and(|marker| file.contains(marker)) {

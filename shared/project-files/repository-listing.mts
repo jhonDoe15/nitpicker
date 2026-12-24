@@ -11,6 +11,7 @@ const SUBMODULES_FILE = '.gitmodules';
 const LIST_FILES = 'ls-files';
 const SUBMODULE_PATHS = String.raw`^submodule\..*\.path$`;
 const NO_MATCH = 1;
+const FATAL = 128;
 const GIT_PATHS = ['index', 'info/exclude'];
 const CHECKED = 'checked';
 const STAGED_KINDS = new Map<string, string>([
@@ -139,20 +140,36 @@ function folderPathspecs(folders: readonly string[]): string[] {
   return folders.map((folder) => `:(literal)${folder}/`);
 }
 
-export function ignoredFolders(top: string, folders?: readonly string[]): string[] | undefined {
-  const listed = neutralGit(top, [
-    LIST_FILES,
-    '-z',
-    '--others',
-    '--ignored',
-    '--exclude-standard',
-    '--directory',
-    '--',
-    ...folderPathspecs(folders ?? []),
-  ]);
+const LIST_IGNORED = [
+  LIST_FILES,
+  '-z',
+  '--others',
+  '--ignored',
+  '--exclude-standard',
+  '--directory',
+  '--',
+];
+
+function foldersOfListing(listed: GitResult | undefined): string[] | undefined {
   return listed === undefined
     ? undefined
     : withoutListedContent(nullSeparated(listed.stdout)).map((entry) => entry.slice(0, -1));
+}
+
+function overlaps(folder: string, other: string): boolean {
+  return `${folder}/`.startsWith(`${other}/`) || other.startsWith(`${folder}/`);
+}
+
+export function ignoredFolders(top: string, folders?: readonly string[]): string[] | undefined {
+  if (folders === undefined) {
+    return foldersOfListing(neutralGit(top, LIST_IGNORED));
+  }
+  const listed = neutralGit(top, [...LIST_IGNORED, ...folderPathspecs(folders)], {
+    accepted: [0, FATAL],
+  });
+  return listed?.status === FATAL
+    ? ignoredFolders(top)?.filter((ignored) => folders.some((folder) => overlaps(ignored, folder)))
+    : foldersOfListing(listed);
 }
 
 export function listFolders(top: string, folders: readonly string[]): ListedEntry[] | undefined {
