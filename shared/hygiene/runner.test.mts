@@ -202,7 +202,9 @@ describe('createHygieneAnalyzers', () => {
   });
 
   it('hands the live project root to the head run when test layers are set', () => {
-    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs');
+    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs', {
+      NITPICKER_TEST_LAYERS: 'layers',
+    });
     const argumentsOf = (snapshot: string) =>
       analyzer?.createInvocation({
         projectRoot: '/side',
@@ -211,10 +213,8 @@ describe('createHygieneAnalyzers', () => {
         liveProjectRoot: '/live',
       }).args ?? [];
 
-    vi.stubEnv('NITPICKER_TEST_LAYERS', 'layers');
     expect(argumentsOf('head').slice(-2)).toEqual(['--live-root', '/live']);
     expect(argumentsOf('base')).not.toContain('--live-root');
-    vi.unstubAllEnvs();
   });
 });
 

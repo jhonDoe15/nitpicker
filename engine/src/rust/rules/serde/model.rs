@@ -96,7 +96,7 @@ impl Serde {
                 "struct_item" | "enum_item" => containers.push(container(view, node)),
                 "use_declaration" => {
                     let Some(path) = view.field(node, "argument") else { continue };
-                    let text = view.text(path).replace(" as ", "@");
+                    let text = without_comments(view.text(path)).replace(" as ", "@");
                     imports.extend(brought(&text.split_whitespace().collect::<String>()));
                 }
                 _ => {}
@@ -130,17 +130,41 @@ impl Serde {
     }
 }
 
-/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`:
-/// `a::{b, c@d}` brings `b` and `d`. Globs and nested lists bring nothing the reading can name.
+/// The text of a `use` path without its comments, which may hold commas and braces of their own.
+fn without_comments(text: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("//").into_iter().chain(rest.find("/*")).min() {
+        let end = if rest[at..].starts_with("//") { "\n" } else { "*/" };
+        kept.push_str(&rest[..at]);
+        kept.push(' ');
+        rest = rest[at + 2..].split_once(end).map_or("", |(_, after)| after);
+    }
+    kept + rest
+}
+
+/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`: `a::{b, c@d, e::{f}}` brings
+/// `b`, `d` and `f`. A glob brings nothing the reading can name.
 fn brought(path: &str) -> Vec<(String, String)> {
-    let Some((prefix, list)) = path.split_once("::{") else {
+    let Some((prefix, list)) = path.split_once('{') else {
         return one(path).into_iter().collect();
     };
     let list = list.strip_suffix('}').unwrap_or_default();
-    if list.contains('{') {
-        return Vec::new();
-    }
-    list.split(',').filter_map(|part| one(&format!("{prefix}::{part}"))).collect()
+    parts(list).into_iter().flat_map(|part| brought(&format!("{prefix}{part}"))).collect()
+}
+
+/// The entries of a `use` list, split at the commas outside its nested lists.
+fn parts(list: &str) -> Vec<&str> {
+    let mut depth = 0usize;
+    let split = list.split(|letter: char| {
+        match letter {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        letter == ',' && depth == 0
+    });
+    split.filter(|part| !part.is_empty()).collect()
 }
 
 fn one(path: &str) -> Option<(String, String)> {

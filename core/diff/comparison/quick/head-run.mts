@@ -12,6 +12,7 @@ import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { scopeToTouchedFiles } from './scope.mts';
 import { unlessSkipped } from '../snapshots/skips.mts';
+import { baselineOf } from '../snapshots/new-project/new-project.mts';
 import type { RunSettings, SkipPlan, SnapshotRoots } from '../snapshots/run-types.mts';
 import type { Checkpoints } from '../../execution/tasks.mts';
 import type { ComparisonRun } from '../base-red/compare-analyzers.mts';
@@ -171,7 +172,7 @@ export function runHeadAnalyzers(
         liveProjectRoot: settings.headProjectRoot,
         headPolicyFile,
         snapshot: 'head',
-        baselineRoot: roots.baseProjectRoot,
+        baselineRoot: baselineOf(roots.baseProjectRoot),
         baselineMovesFile,
         mutationScope: fieldOf(settings.scope, 'paths'),
         checkpoints,

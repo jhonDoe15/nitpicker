@@ -84,6 +84,7 @@ fn record(site: &Site, node: Node, arguments: Node) -> Call {
         uses,
         catch,
         awaited: false,
+        apart: false,
     }
 }
 

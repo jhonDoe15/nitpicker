@@ -5,6 +5,7 @@ import { isNonEmptyString } from '../../../shared/config.mts';
 import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
 import type { WorkspaceDeclaration } from '../project-types.mts';
 import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
+import { classExpander } from '../../../shared/paths/classes/class-globs.mts';
 
 type Matcher = { test(path: string): boolean };
 const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
@@ -50,17 +51,22 @@ function folderPattern(pattern: string): string {
   return pattern.replace(/^\.\//u, '').replace(/\/+$/u, '');
 }
 
-function matchersOf(patterns: readonly string[]) {
-  return patterns.map((pattern) => globMatcher(folderPattern(pattern)));
+function matchersOf(patterns: readonly string[], directories: readonly string[]) {
+  const withoutClasses = classExpander(directories);
+  return patterns.map((pattern) => globMatcher(withoutClasses(folderPattern(pattern))));
 }
 
 export function workspaceMembers(
   patterns: readonly string[],
   directories: readonly string[],
 ): string[] {
-  const included = matchersOf(patterns.filter((pattern) => !pattern.startsWith('!')));
+  const included = matchersOf(
+    patterns.filter((pattern) => !pattern.startsWith('!')),
+    directories,
+  );
   const excluded = matchersOf(
     patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => pattern.slice(1)),
+    directories,
   );
   return directories.filter(
     (directory) =>

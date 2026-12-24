@@ -7,6 +7,7 @@ import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compilerWarningRule } from './kotlin-rules.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 
 type Warning = { file: string; line: number; rule: string; text: string };
 type Kind = 'main' | 'test';
@@ -95,7 +96,7 @@ function warningFinding(
 }
 
 function inRoots(file: string, sourceRoots: readonly string[]): boolean {
-  return sourceRoots.some((root) => file.startsWith(`${root}/`));
+  return sourceRoots.some((root) => liesUnderRoot(root, file));
 }
 
 function readReport(reportRoot: string, kind: Kind, sourceRoots: readonly string[]): Finding[] {

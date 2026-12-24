@@ -9,6 +9,7 @@ import type {
   SourceProject,
   StaticImport,
 } from './review-types.mts';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 
 type DirectoryEntry = { readonly name: string };
@@ -194,7 +195,6 @@ export function sourceRootsOf(
   const java = test ? project.testSourceRoots : project.sourceRoots;
   const kotlinRoots = test ? project.kotlinTestSourceRoots : project.kotlinSourceRoots;
   return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])]
-    .filter((root) => root !== '')
     .map((root) => path.posix.normalize(root))
     .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
@@ -217,18 +217,18 @@ function projectSources<Project extends SourceProject>(
 ): [string, Project][] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
   const excluded = new Set(project.kotlinExcludedFiles ?? []);
+  const others = sourceRootsOf(project, { kotlin, test: !test });
   return [...new Set(sourceRootsOf(project, { kotlin, test }))]
     .flatMap((root) =>
       sourceFilesUnder(pathInside(projectRoot, root), extensions, {
         skipped: NOTHING_SKIPPED,
         includeIgnored: false,
-      }),
+      })
+        .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
+        .filter(ownFilesOf(projectRoot, root, others)),
     )
-    .map((full): [string, Project] => [
-      path.relative(projectRoot, full).replaceAll('\\', '/'),
-      project,
-    ])
-    .filter(([file]) => !excluded.has(file));
+    .filter((file) => !excluded.has(file))
+    .map((file): [string, Project] => [file, project]);
 }
 
 export function projectSourceFiles<Project extends SourceProject>(

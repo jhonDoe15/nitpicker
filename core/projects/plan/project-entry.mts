@@ -106,7 +106,7 @@ function overlayOf(
   entry: ProjectEntry,
   { absolute, root, excludes, companion }: OverlayInput,
 ): ProjectOverlay | undefined {
-  const preset = entry.preset === undefined ? presetToDeclare({}, absolute)?.preset : entry.preset;
+  const preset = entry.preset ?? entry.detectedPreset ?? presetToDeclare({}, absolute)?.preset;
   const declared = entry.preset !== undefined;
   const inherits =
     entry.path === '.' ? undefined : path.relative(absolute, root).split(path.sep).join('/');

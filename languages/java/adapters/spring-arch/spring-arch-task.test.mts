@@ -149,7 +149,7 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     const lint = taskBody('nitpickerLint', gradleScript('tasks/lint-tasks.gradle'));
     expect(linesWith(lint, 'onlyIf', "include '**/*.java'", "include '**/*.class'")).toEqual([
       'onlyIf {',
-      "sets.any { !it.allJava.matching { include '**/*.java' }.isEmpty() } ||",
+      "sets.any { !project.ext.nitpickerOutsideBuild(it.allJava).matching { include '**/*.java' }.isEmpty() } ||",
       "it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()",
     ]);
 
@@ -187,7 +187,7 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
 
     const errorProneScript = gradleScript('errorprone/error-prone.gradle');
     expect(linesWith(errorProneScript, 'def hasSources')).toEqual([
-      'def hasSources = { !compileTasks().values().every { it.source.isEmpty() } }',
+      'def hasSources = { !compileTasks().values().every { sourcesOf(it).isEmpty() } }',
     ]);
     const errorProneEngine = taskBody('nitpickerErrorProneEngine', errorProneScript);
     expect(linesWith(errorProneEngine, 'onlyIf')).toEqual([

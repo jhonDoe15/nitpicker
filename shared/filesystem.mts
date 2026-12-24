@@ -109,7 +109,7 @@ function skipNoDirectory(_absolute: string, _entry: Dirent): boolean {
   return false;
 }
 
-function isAbsent(error: unknown): boolean {
+export function isAbsent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code);
 }
 

@@ -36,14 +36,15 @@ inspection.
 
 Fixtures:
 
-| Fixture     | What it is                                                                                                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `consumer`  | The installed-consumer test's project (one source file) plus one real passing test. Mostly fixed per-run overhead.                                                                     |
-| `self`      | This package's own `core/`, `shared/`, `languages/` (about 110 files, 17k lines) relocated under `src/main/`, renamed `.mjs` to `.ts`. Tests that need the package layout are dropped. |
-| `generated` | 40 small type-clean TypeScript modules with branching logic, each with a unit test. Large enough for mutation testing to take measurable time.                                         |
+| Fixture     | What it is                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consumer`  | The installed-consumer test's project (one source file) plus one real passing test. Mostly fixed per-run overhead.                                                                                      |
+| `self`      | This package's own `core/`, `shared/`, `languages/` and `scripts/` relocated under `src/main/`. The tests that `EXCLUDED_FROM_SELF_FIXTURE` names are dropped, since they need the package around them. |
+| `generated` | 40 small type-clean TypeScript modules with branching logic, each with a unit test. Large enough for mutation testing to take measurable time.                                                          |
 
-Limits worth knowing: `self` is JavaScript renamed to `.ts`, so it does not type-check and Stryker
-refuses to run on it (`mutation` is therefore absent from its column and from its shares).
+Limits worth knowing: the `self` column below was measured when the sources were about 110 JavaScript
+files (17k lines) renamed to `.ts`, which did not type-check, so Stryker refused to run on them
+(`mutation` is therefore absent from its column and from its shares).
 `generated` is synthetic. Neither is a large real application, and per-analyzer fixed overhead
 (2 to 5 s here) flattens the small checks; on a bigger consumer the heavy analyzers pull further
 ahead. Re-measure on a real consumer when one is available.
@@ -96,7 +97,7 @@ Resulting plans (sum of weights per shard): 2 shards 115/115, 3 shards 90/71/69,
 
 ## Tests
 
-`languages/typescript/preset/shard-weights.test.mjs` asserts only the relative ordering (mutation above
+`languages/typescript/preset/shard-weights.test.mts` asserts only the relative ordering (mutation above
 coverage above the static checks, `crap` small relative to `coverage`, full lint above the focused
 lints, every weight a positive integer) and tests the helpers. It does not assert timings or exact
 weights, so re-measuring does not require changing it unless the shape genuinely changes.

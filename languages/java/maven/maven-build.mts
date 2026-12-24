@@ -269,13 +269,13 @@ function presetInWork(
       }),
     hosts,
   );
-  indexMavenBuild({ ...run, ...prepared, checked: modules }, environment);
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
     formatAdvice: fieldOf(fieldOf(kotlin, 'options'), 'advice'),
     notAffected: scope.notAffected,
     failedModules: failed,
+    buildIndexReport: indexMavenBuild({ ...run, ...prepared, checked: modules }, environment),
     complete: holdsWholeReactor({ reactor: prepared.built, checked: modules }),
     unseenModules: missesUsers({ reactor: prepared.built, failed: failed.length, projectRoot }),
   };

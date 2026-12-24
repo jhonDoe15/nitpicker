@@ -84,5 +84,5 @@ function resolveUri(uri: string, { roots, sourceRoots, projectRoot }: RelocateOp
     }
     return existsSync(full);
   });
-  return owner === undefined ? relative : `${owner}/${relative}`;
+  return owner === undefined ? relative : path.posix.join(owner, relative);
 }

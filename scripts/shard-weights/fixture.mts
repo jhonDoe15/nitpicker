@@ -9,7 +9,6 @@ import {
   CONSUMER_SOURCE,
   CONSUMER_TEST,
   EXCLUDED_FROM_SELF_FIXTURE,
-  convertToTypeScript,
   generatedModule,
   generatedTest,
 } from './fixture-sources.mts';
@@ -97,17 +96,16 @@ function writeGenerated(root: string): string[] {
 }
 
 function writeSelf(root: string): string[] {
-  for (const directory of ['core', 'shared', 'languages']) {
+  for (const directory of ['core', 'shared', 'languages', 'scripts']) {
     cpSync(path.join(packageRoot, directory), path.join(root, 'src/main/nitpicker', directory), {
       recursive: true,
       filter: (source) => !EXCLUDED_FROM_SELF_FIXTURE.test(source),
     });
   }
-  convertToTypeScript(path.join(root, 'src/main/nitpicker'));
   return [
-    'src/main/nitpicker/core/diff/sharding.ts',
-    'src/main/nitpicker/languages/typescript/preset/layout.ts',
-    'src/main/nitpicker/core/tooling/policy-links.ts',
+    'src/main/nitpicker/core/diff/sharding/sharding.mts',
+    'src/main/nitpicker/languages/typescript/preset/layout.mts',
+    'src/main/nitpicker/core/tooling/policy-links.mts',
   ];
 }
 
@@ -126,7 +124,7 @@ function commitBaseline(shell: Shell, root: string): void {
   shell.checked(root, 'npx', ['--yes', 'npm@11', 'install', '--no-audit', '--no-fund']);
   shell.checked(root, 'git', ['add', '.']);
   const identity = ['-c', 'user.name=Weights', '-c', 'user.email=weights@example.invalid'];
-  shell.checked(root, 'git', [...identity, 'commit', '-m', 'baseline']);
+  shell.checked(root, 'git', [...identity, 'commit', '--quiet', '-m', 'baseline']);
   shell.checked(root, 'git', ['switch', '-c', 'feature']);
 }
 

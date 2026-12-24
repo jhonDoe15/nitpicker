@@ -1,5 +1,6 @@
 //! How a callable uses its parameters, its owner's fields and the values it reads.
 use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration};
+use super::collaborators::is_asked_collaborator;
 use super::documented::{effective_type, is_script};
 use super::syntax::*;
 use super::targets::{symbol_of, target_site};
@@ -478,7 +479,9 @@ fn read_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<(Key, String, 
     let Some((key, declaration)) = value else { return Ok(None) };
     let type_node = declaration.and_then(|declaration| declared_type_of(&cx.table(declaration.file), declaration.node).map(|node| At { file: declaration.file, node }));
     let entry = entry_of_node_or_type(cx, type_node, |cx| cx.type_at(At { file: scope.file, node: base }))?;
-    Ok(entry.filter(|entry| matches!(cx.registry.entries[*entry].kind, "class" | "data")).map(|entry| (key, cx.registry.entries[entry].id.clone(), name, is_decided(t, node), line_of(t, node))))
+    let Some(entry) = entry.filter(|entry| matches!(cx.registry.entries[*entry].kind, "class" | "data")) else { return Ok(None) };
+    let decided = is_decided(t, node) && !is_asked_collaborator(cx, scope, node)?;
+    Ok(Some((key, cx.registry.entries[entry].id.clone(), name, decided, line_of(t, node))))
 }
 
 pub fn read_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {

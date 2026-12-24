@@ -55,6 +55,10 @@ const REPEATS_READ_ONLY_IN_JAVA = {
   file: 'shared/engine/stated-values/stated-values.mts',
   evidence: /file\.endsWith\('\.java'\)/u,
 };
+const HOOKS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /super::hooks::read/u,
+};
 const KOTLIN_FILES_NOT_READ = {
   file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
   evidence: /kotlin \? \[\] : facts\.modules/u,
@@ -75,6 +79,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
   },
@@ -87,6 +92,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   java: {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
     'public-alternative-bypass': {
       file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
       evidence: /kotlin \? kotlinEntryPointFindings/u,
@@ -97,6 +103,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-format': KOTLIN_FILES_NOT_READ,
     'restated-list': KOTLIN_FILES_NOT_READ,
     'restated-schema': KOTLIN_FILES_NOT_READ,
+    'repeated-hook-logic': KOTLIN_FILES_NOT_READ,
     'repeated-condition': KOTLIN_FILES_NOT_READ,
     'repeated-conversion': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,

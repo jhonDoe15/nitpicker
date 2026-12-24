@@ -4,6 +4,8 @@ use super::text::{glob_matches, relative, utf16_order};
 use std::path::Path;
 
 const REPOSITORY_MARKER: &str = ".git";
+const REPORT_FOLDER: &str = "/reports/quality";
+const MANIFEST: &str = "package.json";
 const CODE_EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 pub struct Walk<'a> {
@@ -15,10 +17,17 @@ pub fn is_code_file(file: &str) -> bool {
     CODE_EXTENSIONS.iter().any(|extension| file.ends_with(extension)) && !file.ends_with(".d.ts")
 }
 
+fn is_package_report_folder(absolute: &str) -> bool {
+    let is_owned = |owner: &str| Path::new(owner).join(MANIFEST).is_file();
+    absolute.strip_suffix(REPORT_FOLDER).is_some_and(is_owned) && !Path::new(absolute).join(MANIFEST).is_file()
+}
+
 impl Walk<'_> {
     fn is_skipped(&self, absolute: &str, name: &str) -> bool {
         let probe = format!("{}/x", relative(self.project_root, absolute));
-        name.starts_with('.') || self.excluded_globs.iter().any(|glob| glob_matches(glob, &probe))
+        name.starts_with('.')
+            || self.excluded_globs.iter().any(|glob| glob_matches(glob, &probe))
+            || is_package_report_folder(absolute)
     }
 
     /// The code files under each root in turn, each root's files in UTF-16 order of their relative path; an error

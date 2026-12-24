@@ -10,12 +10,60 @@ struct Walk {
     uses: Vec<Use>,
     catch: Option<Catch>,
     followed: Vec<SymbolId>,
+    call: NodeId,
+    home: Option<NodeId>,
+    apart: bool,
 }
 
-pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>) {
-    let mut walk = Walk { uses: Vec::new(), catch: None, followed: Vec::new() };
+/// Whether what runs in `child` runs at another time, or not always, when `above` runs.
+fn divides(site: &Site, child: NodeId, above: NodeId) -> bool {
+    let span = site.kind(child).span();
+    match site.kind(above) {
+        AstKind::Function(_)
+        | AstKind::ArrowFunctionExpression(_)
+        | AstKind::ForStatement(_)
+        | AstKind::ForOfStatement(_)
+        | AstKind::ForInStatement(_)
+        | AstKind::WhileStatement(_)
+        | AstKind::DoWhileStatement(_)
+        | AstKind::SwitchCase(_)
+        | AstKind::TryStatement(_) => true,
+        AstKind::IfStatement(it) => it.test.span() != span,
+        AstKind::ConditionalExpression(it) => it.test.span() != span,
+        AstKind::LogicalExpression(it) => it.left.span() != span,
+        _ => false,
+    }
+}
+
+/// The innermost loop, function, branch or `try` a node runs in.
+fn runs_in(site: &Site, node: NodeId) -> Option<NodeId> {
+    let mut child = node;
+    site.semantic.nodes().ancestor_ids(node).find(|above| {
+        let found = divides(site, child, *above);
+        child = *above;
+        found
+    })
+}
+
+/// Whether the function may be left between two of its nodes.
+fn leaves_between(site: &Site, from: NodeId, to: NodeId) -> bool {
+    let between = to.index().saturating_sub(from.index());
+    site.semantic.nodes().iter().skip(from.index()).take(between).any(|node| {
+        matches!(
+            node.kind(),
+            AstKind::ReturnStatement(_)
+                | AstKind::ThrowStatement(_)
+                | AstKind::BreakStatement(_)
+                | AstKind::ContinueStatement(_)
+        ) && !site.semantic.nodes().ancestor_ids(to).any(|above| above == node.id())
+    })
+}
+
+pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>, bool) {
+    let home = runs_in(site, call);
+    let mut walk = Walk { uses: Vec::new(), catch: None, followed: Vec::new(), call, home, apart: false };
     walk.value(site, call);
-    (walk.uses, walk.catch)
+    (walk.uses, walk.catch, walk.apart)
 }
 
 fn written(site: &Site, child: NodeId, parent: NodeId) -> bool {
@@ -36,7 +84,7 @@ fn written(site: &Site, child: NodeId, parent: NodeId) -> bool {
 }
 
 fn property_name(site: &Site, span: oxc_span::Span) -> String {
-    site.file.slice(span.start, span.end).trim_matches(['\'', '"']).to_string()
+    site.file.slice(span.start, span.end).trim_matches(['\'', '"', '`']).to_string()
 }
 
 fn constants<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Vec<Option<String>> {
@@ -73,7 +121,7 @@ impl Walk {
             AstKind::IfStatement(it) if it.test.span() == span => self.check(None),
             AstKind::WhileStatement(it) if it.test.span() == span => self.check(None),
             AstKind::ConditionalExpression(it) if it.test.span() == span => self.check(None),
-            AstKind::ConditionalExpression(_) => self.value(site, parent),
+            AstKind::ConditionalExpression(_) => self.branch(site, parent),
             AstKind::LogicalExpression(logical) if logical.left.span() == span => match logical.operator {
                 LogicalOperator::And => {
                     self.check(None);
@@ -84,7 +132,7 @@ impl Walk {
                     value: site.substitute(&logical.right),
                 }),
             },
-            AstKind::LogicalExpression(_) => self.value(site, parent),
+            AstKind::LogicalExpression(_) => self.branch(site, parent),
             AstKind::BinaryExpression(binary) => {
                 let other = if binary.left.span() == span { &binary.right } else { &binary.left };
                 let equality = matches!(
@@ -133,6 +181,12 @@ impl Walk {
         }
     }
 
+    /// The value of a branch: what is done with it is also done with the value of the other branch.
+    fn branch(&mut self, site: &Site, node: NodeId) {
+        self.apart = true;
+        self.value(site, node);
+    }
+
     fn check(&mut self, against: Option<String>) {
         self.uses.push(Use::Check { against });
     }
@@ -167,6 +221,8 @@ impl Walk {
             if reference.is_write() || !reference.is_value() {
                 self.uses.push(Use::Opaque);
             } else {
+                self.apart |= runs_in(site, reference.node_id()) != self.home
+                    || leaves_between(site, self.call, reference.node_id());
                 self.value(site, reference.node_id());
             }
         }
