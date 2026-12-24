@@ -89,3 +89,34 @@ configuredRuleTester({
     },
   ],
 });
+
+const constantExports = [
+  'const A = /a/u;\nconst B = 2;\nmodule.exports = { A, B };',
+  'module.exports = { NAMES: ["a", "b"], LIMIT: -1, WAIT_MS: 60 * 1000 };',
+  'module.exports = "name";',
+  'exports.LIMIT = 10;',
+  'module.exports.NAMES = ["a"];',
+  'exports = module.exports = { kind: `a` };',
+];
+
+const workingExports = [
+  'module.exports = load();',
+  'module.exports = { value: load() };',
+  'module.exports = [load()];',
+  'module.exports = [...names];',
+  'module.exports = { ...base };',
+  'module.exports = { [key()]: 1 };',
+  'module.exports = 1 + load();',
+  'module.exports += 1;',
+  'exports[key()] = 1;',
+  'other.exports = 1;',
+  'const module = registry();\nmodule.exports = { a: 1 };',
+  'const exports = registry();\nexports.a = 1;',
+];
+
+configuredRuleTester({
+  languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs' },
+}).run('report-module-load-effects for constant exports', rule, {
+  valid: constantExports.map((code) => ({ filename, code })),
+  invalid: workingExports.map((code) => ({ filename, code, errors: expression })),
+});

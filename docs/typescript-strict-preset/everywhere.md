@@ -2205,16 +2205,16 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `unknown` type predicate. Reported: an annotation `Record<string, T>`, `Record<number, T>`, `Record<PropertyKey, T>`
   or `{ [key: string]: T }` on an object literal whose keys are all written out (no spread, no computed key), unless
   the variable later gets keys written, deleted or assigned (`deps['@effect/cli'] = 'latest'`, `Object.assign(deps,
-  extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
+extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
   is exported, where the annotation is the type other modules see; an
   annotation `unknown`, `object` or `{}` on a value whose type is known (not `any`, `unknown` or `never`; without the
   type checker, an object, array, string or number literal, a function, a class or `new`); and a call of a type
   predicate declared in the same file that takes one `unknown` parameter (`(value: unknown): value is User`) with an
   argument whose type is already assignable to the predicate's type, so the check can never fail. Not reported: an
   empty `{}` or `[]` that is filled later, a `Record` over a finite key union (`Record<'a' | 'b', T>`, `Record<Kind,
-  T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
+T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
   call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
-  Handler>` instead, and call the predicate where the value arrives unparsed.
+Handler>` instead, and call the predicate where the value arrives unparsed.
   Not reported: an annotation without which a later use of the value does not type check, and a
   dictionary whose keys are read through a `??`, `||` or conditional alias.
 - Effect-TS idioms (production files), only where the nearest `package.json` with dependencies, or the root one,
@@ -2635,7 +2635,11 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `Object.defineProperty` or `Object.defineProperties` on such a member, when every value is a
   function, a class, a literal, a member of such a binding, or an object literal of those. A
   definition on an imported or global object (`Array.prototype.last = ...`) patches shared state
-  and is still reported, and so is a value that calls something.
+  and is still reported, and so is a value that calls something. An array of such values and
+  arithmetic on them are values too.
+- `nitpicker/report-module-load-effects` does not report a CommonJS export of such values
+  (`module.exports = { PATTERN, LIMIT: 60 * 1000 }`, `exports.NAMES = ['a']`). An export that
+  calls something (`module.exports = load()`) or spreads is still reported.
 - `nitpicker/report-module-load-effects` also reports work done by a module-level `const`
   initialiser (`Date.now()`, `performance.now()`, `Math.random()`, `crypto.randomUUID()`, `fetch`,
   timers, a `...Sync` call from `fs`, `child_process`, `crypto` or `zlib` such as `readFileSync`
