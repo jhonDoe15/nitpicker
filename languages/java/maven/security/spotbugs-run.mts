@@ -20,6 +20,10 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
+import {
+  leftToSpotbugs,
+  OWN_SETTINGS_REASON,
+} from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import {
   existingEntries,
@@ -36,6 +40,7 @@ type SpotbugsOptions = {
   readonly configs: unknown;
   readonly auxClasspath?: readonly string[];
   readonly engine?: SpotbugsEngineInput | undefined;
+  readonly leftBecause?: string | undefined;
 };
 
 function emptyOutput({ outputDirectory }: SourceModule): boolean {
@@ -50,13 +55,17 @@ function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined 
 }
 
 function settingsNextToEngine(
-  { module, reportDir, configs, engine }: SpotbugsOptions,
+  { module, reportDir, configs, engine, leftBecause }: SpotbugsOptions,
   auxiliary: readonly string[],
 ): { settings: readonly string[]; started: SpotbugsEngineStart | undefined } {
   const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
   const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
+  const reason = leftBecause ?? (declared === undefined ? undefined : OWN_SETTINGS_REASON);
+  if (reason !== undefined) {
+    leftToSpotbugs(reportDir, reason, { log: process.stderr });
+  }
   const started =
-    declared === undefined
+    reason === undefined
       ? startSpotbugsEngine(
           {
             module,

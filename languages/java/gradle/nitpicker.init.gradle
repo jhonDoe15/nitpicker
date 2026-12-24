@@ -1243,12 +1243,20 @@ allprojects {
                 def projectJava = projectJavaHomeOf()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
-                def processorArguments = compileTask.options.compilerArgs.any {
+                def processorArgument = compileTask.options.compilerArgs*.toString().find {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
                 }
-                if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
-                        !processorArguments &&
-                        nitpickerArgument('nitpicker.spotbugs.settings') == null) {
+                def modulePath = relativeToRoot(projectDir) ?: '.'
+                def left = kotlinPreset ? [cause: 'kotlin']
+                    : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
+                    : classDirs.toList() != [compileTask.destinationDirectory.get().asFile]
+                        ? [cause: 'classes', module: modulePath]
+                    : processorArgument != null
+                        ? [cause: 'processors', detail: processorArgument, module: modulePath] : null
+                def leftPlan = new File(directory, 'spotbugs-left-plan.json')
+                if (left != null) {
+                    leftPlan.text = groovy.json.JsonOutput.toJson([reportDir: directory.absolutePath] + left)
+                } else {
                     enginePlan = new File(directory, 'spotbugs-engine-plan.json')
                     enginePlan.text = groovy.json.JsonOutput.toJson([
                         reportDir    : directory.absolutePath,
@@ -1358,6 +1366,9 @@ allprojects {
                                 ['-exclude', exclude, '-output', sarif.absolutePath, '-sourcepath', sourcePath] +
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
+                        }
+                        if (left != null) {
+                            writeRules('spotbugs-left', leftPlan)
                         }
                         spotbugs(spotbugsArguments(engineArguments))
                         engineFinished()

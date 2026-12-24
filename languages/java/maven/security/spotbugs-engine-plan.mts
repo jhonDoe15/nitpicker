@@ -165,7 +165,7 @@ export function spotbugsEnginePlan({
   const lookup = { classes: module.outputDirectory, named };
   const reason = declinedReason(compiler, sources, lookup);
   if (reason !== undefined) {
-    leftToSpotbugs(reportDir, reason, log);
+    leftToSpotbugs(reportDir, reason, { log });
     return undefined;
   }
   return {

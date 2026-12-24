@@ -42,8 +42,11 @@ function moduleOf(reportDir: string): string | undefined {
   return build > 0 ? folders[build - 1] : undefined;
 }
 
-function noticeLeftToSpotbugs(reportDir: string, reason: string): void {
-  const module = moduleOf(reportDir);
+function noticeLeftToSpotbugs(
+  reportDir: string,
+  reason: string,
+  module = moduleOf(reportDir),
+): void {
   const where = module === undefined ? '' : `in module ${module}, `;
   writeEngineNotice(reportDir, {
     ...noticeFor(SPOTBUGS_STEP, `${where}${reason}`),
@@ -58,8 +61,19 @@ export function handedBack(reportDir: string, reason: string, log: EngineHooks['
   );
 }
 
-export function leftToSpotbugs(reportDir: string, reason: string, log: EngineHooks['log']): void {
-  noticeLeftToSpotbugs(reportDir, reason);
+export const KOTLIN_REASON =
+  'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones';
+export const OWN_SETTINGS_REASON = 'the run uses SpotBugs settings of the project';
+
+export function leftToSpotbugs(
+  reportDir: string,
+  reason: string,
+  {
+    log,
+    module,
+  }: { readonly log: EngineHooks['log'] | undefined; readonly module?: string | undefined },
+): void {
+  noticeLeftToSpotbugs(reportDir, reason, module);
   log?.write(
     `nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
   );
