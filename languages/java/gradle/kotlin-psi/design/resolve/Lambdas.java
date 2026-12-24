@@ -1,7 +1,10 @@
 package nitpicker.kotlinpsi.design.resolve;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import nitpicker.kotlinpsi.design.lookup.Arity;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import nitpicker.kotlinpsi.syntax.Nullable;
@@ -11,12 +14,10 @@ import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtFunctionType;
-import org.jetbrains.kotlin.psi.KtLambdaArgument;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtTypeReference;
-import org.jetbrains.kotlin.psi.KtValueArgument;
 
 public final class Lambdas {
   private static final Set<String> PLAIN =
@@ -189,17 +190,15 @@ public final class Lambdas {
     KtCallExpression host = Shapes.hostOf(lambda);
     if (host == null) {
       return lambda.getParent() instanceof KtProperty property
-          && property.getTypeReference() != null
-          && property.getTypeReference().getTypeElement() instanceof KtFunctionType type
-          && type.getReceiverTypeReference() != null;
+          && takesReceiver(property.getTypeReference(), false);
     }
     String name = String.valueOf(Ps.name(host));
     if (PLAIN.contains(name) || NO_RECEIVER_ESCAPING.contains(name)) {
       return false;
     }
     Fun target = RECEIVER.contains(name) ? null : ctx.calls.target(host);
-    KtParameter parameter = target == null ? null : parameterFor(lambda, host, target);
-    return parameter == null || takesReceiver(parameter.getTypeReference(), true);
+    return target == null
+        || takesReceiver(parameterFor(lambda, host, target).getTypeReference(), true);
   }
 
   private static boolean takesReceiver(@Nullable KtTypeReference declared, boolean otherwise) {
@@ -209,17 +208,14 @@ public final class Lambdas {
     return otherwise;
   }
 
-  private static @Nullable KtParameter parameterFor(
+  private static KtParameter parameterFor(
       KtLambdaExpression lambda, KtCallExpression host, Fun target) {
-    List<KtParameter> params = target.params;
-    int index = params.size() - 1;
-    List<KtValueArgument> arguments = host.getValueArguments();
-    for (int i = 0; i < arguments.size(); i++) {
-      KtValueArgument argument = arguments.get(i);
-      if (argument.getArgumentExpression() == lambda && !(argument instanceof KtLambdaArgument)) {
-        index = i;
-      }
+    List<Arity.Arg> args = Arity.args(host.getValueArguments());
+    List<Integer> mapping = Objects.requireNonNull(Arity.bind(target.params, args));
+    List<KtExpression> values = new ArrayList<>();
+    for (Arity.Arg arg : args) {
+      values.add(Ps.parens(arg.expression()));
     }
-    return index < params.size() ? params.get(index) : null;
+    return target.params.get(mapping.get(values.indexOf(lambda)));
   }
 }

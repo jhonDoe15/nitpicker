@@ -713,6 +713,7 @@
 {"target":"src/Lambdas.kt#Item.use","line":81,"receiver":"it@21","statement":"2154:0"},
 {"target":"src/Lambdas.kt#Item.use","line":93,"receiver":"it@29","statement":"2541:0"},
 {"target":"src/Lambdas.kt#Item.use","line":94,"receiver":"it@30","statement":"2572:0"},
+{"target":"src/Lambdas.kt#Item.use","line":103,"receiver":"it@35","statement":"2797:0"},
 {"target":"src/Lambdas.kt#Bag.put","line":109},
 {"target":"src/Lambdas.kt#Bag.put","line":110}],"paramUses":[{"param":0,"fields":["run","items","put","size"],"forwards":[],"opaque":true}],"reads":[{"type":"src/Lambdas.kt#Bag","fields":["items","size"],"line":69},
 {"type":"src/Lambdas.kt#Bag","fields":["items"],"line":104},

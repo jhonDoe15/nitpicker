@@ -7,7 +7,6 @@ import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCallableDeclaration;
-import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtTypeProjection;
 import org.jetbrains.kotlin.psi.KtTypeReference;
@@ -36,8 +35,7 @@ public final class Elements {
   private Elements() {}
 
   public static @Nullable KtTypeReference typeIn(@Nullable PsiElement declaration) {
-    if (!(declaration instanceof KtCallableDeclaration callable)
-        || declaration instanceof KtDestructuringDeclarationEntry) {
+    if (!(declaration instanceof KtCallableDeclaration callable)) {
       return null;
     }
     KtTypeReference declared = callable.getTypeReference();

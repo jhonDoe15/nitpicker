@@ -153,12 +153,12 @@ public final class Typer {
     if (declaration instanceof KtFunctionLiteral) {
       return lambdaValue(declaration);
     }
-    if (declaration instanceof KtDestructuringDeclarationEntry) {
-      return Ty.UNKNOWN;
-    }
     KtTypeReference declared = ((KtCallableDeclaration) declaration).getTypeReference();
     if (declared != null) {
       return ctx.names.resolve(declared, ctx.sourceOf(declaration));
+    }
+    if (declaration instanceof KtDestructuringDeclarationEntry) {
+      return Ty.UNKNOWN;
     }
     return declaration instanceof KtProperty property
         ? typeOf(property.getInitializer())
