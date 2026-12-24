@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { detectConventions } from './detect.mts';
+import { detectConventions, followedHelpers } from './detect.mts';
+import { ignoredChoiceNote, validateConventions } from './settings.mts';
 import type { Convention } from './convention-types.mts';
 
 const choice: Convention = {
@@ -58,4 +59,50 @@ it('refuses to measure conventions without a source', () => {
   expect(() => detectConventions({ definitions: [choice], source: undefined })).toThrow(
     new TypeError('detectConventions needs a source to measure conventions'),
   );
+});
+
+it('chooses no name without a minimum file count', () => {
+  const names: Convention = {
+    id: 'demo.names',
+    label: 'Names',
+    kind: 'names',
+    fallback: 'a',
+    files: ['**/*.demo'],
+    measure: () => ['f'],
+  };
+  const result = detectConventions({
+    definitions: [names],
+    source: sourceOf({ 'a.demo': 'x' }),
+  });
+
+  expect(result['demo.names']).toEqual({
+    choice: 'a',
+    source: 'default',
+    counts: { f: 1 },
+    files: 1,
+  });
+});
+
+it('follows no helper without a minimum file count', () => {
+  expect(followedHelpers({ 'use:f': 9, 'def:f': 1 }, {})).toEqual([]);
+});
+
+it('names the listed options, or none, of an ignored or refused choice', () => {
+  const sized: Convention = {
+    id: 'demo.choice',
+    label: 'Demo choice',
+    files: ['**/*.demo'],
+    options: [],
+    valuePattern: /^\d+$/u,
+  };
+
+  expect(ignoredChoiceNote(choice, { choice: 'z', from: 'here' })).toBe(
+    'Ignoring the demo choice of z from here: it must be "a", "b"',
+  );
+  expect(ignoredChoiceNote(sized, { choice: 'z', from: 'here' })).toBe(
+    'Ignoring the demo choice of z from here: it must be ',
+  );
+  expect(() => {
+    validateConventions({ 'demo.choice': 'z' }, [sized]);
+  }).toThrow('"conventions.demo.choice" must be one of: , or another number of ');
 });

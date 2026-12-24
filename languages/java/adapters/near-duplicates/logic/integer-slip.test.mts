@@ -88,3 +88,52 @@ describe('integer-slip on Kotlin', () => {
     expect(slips(text, 'src/main/kotlin/Rules.kt')).toEqual([]);
   });
 });
+
+describe('integer-slip on JVM literals and conversions', () => {
+  const NUMBERS = / = -?\d+/gu;
+  const overflows = (expression: string): string =>
+    `3: \`${expression}\` does not compare the operands: the subtraction overflows for a = N`;
+
+  function returning(type: string, expression: string): string[] {
+    const text = inClass(`  boolean f(${type}) {`, `    return ${expression};`, '  }');
+    return slips(text).map((line) => line.replaceAll(NUMBERS, ' = N'));
+  }
+
+  it.each([
+    'a - 0x7fffffff > 0',
+    'a - 0b11 > 0',
+    'a - 010 > 0',
+    'a - 1_000 > 0',
+    "a - 'a' > 0",
+    "a - '\\u0041' > 0",
+    "a - '\\n' > 0",
+  ])('reads the constant in %s', (expression) => {
+    expect(returning('int a', expression)).toEqual([overflows(expression)]);
+  });
+
+  it.each(['a - 5L > 0', 'a - Long.MAX_VALUE > 0'])('reads %s as a long', (expression) => {
+    expect(returning('long a', expression)).toEqual([overflows(expression)]);
+  });
+
+  it('does not report a number too large for an int, or a fraction', () => {
+    expect(returning('int a', 'a - 99999999999 > 0 && a - 1.5 > 0')).toEqual([]);
+  });
+
+  it('follows casts, Math.max and a comparison written with the 0 first', () => {
+    const expressions = ['(int) a - b > 0', 'Math.max(a, b) - b > 0', '0 < a - b'];
+
+    expect(expressions.map((expression) => returning('long a, int b', expression))).toEqual(
+      expressions.map((expression) => [`${overflows(expression)}, b = N`]),
+    );
+  });
+
+  it('follows a Kotlin conversion to a narrower type', () => {
+    const text = 'fun f(a: Long, b: Int): Boolean = a.toInt() - b > 0';
+
+    expect(
+      slips(text, 'src/main/kotlin/Rules.kt').map((line) => line.replaceAll(NUMBERS, ' = N')),
+    ).toEqual([
+      '1: `a.toInt() - b > 0` does not compare the operands: the subtraction overflows for a = N, b = N',
+    ]);
+  });
+});

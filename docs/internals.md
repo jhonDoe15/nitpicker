@@ -665,21 +665,21 @@ surface it is about, and says which smaller contract would remove it. Findings a
 (`descriptive`) unless the table says otherwise: these are review signals, not proofs of a design
 defect, and their thresholds are explicit here.
 
-| Rule                       | Lists it reads                  | Fires when                                                                                                                                                                                                  |
-| -------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mutable-state-escape`     | `modules`, `types`, `callables` | enforceable: a caller in another module mutates the value an exported member returned, and that value is a private mutable field of the member's owner                                                      |
-| `context-threading`        | `modules`, `types`, `callables` | a parameter of a type with 5 or more fields is passed whole through at least two callables, one in another module, and all of them together read at most a third of its fields (at least 2)                 |
-| `caller-protocol`          | `modules`, `types`, `callables` | the same ordered steps (3 or more members) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                              |
-| `protocol-contract`        | `modules`, `types`, `callables` | enforceable: a call breaks a `protocols` contract (an `open` member without a `close` member on every exit, or a listed step before `open`)                                                                 |
-| `forwarding-chain`         | `modules`, `types`, `callables` | two or more forwarding hops in a row, each into another module, pass the same parameters in order with the same parameter and return types                                                                  |
-| `disjoint-consumer-groups` | `modules`, `types`, `callables` | the exported members of one owner used from other modules split into 2 or more groups of 2 or more members that no caller module uses together and that share no field or helper inside the owner           |
-| `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                                      |
-| `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                               |
-| `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                                       |
-| `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen |
-| `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                    |
-| `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                            |
-| `needless-parameter`       | `modules`, `needless`           | TypeScript and JavaScript: the engine's `needlessParameters` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                       |
+| Rule                       | Lists it reads                  | Fires when                                                                                                                                                                                                                           |
+| -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mutable-state-escape`     | `modules`, `types`, `callables` | enforceable: a caller in another module mutates the value an exported member returned, and that value is a private mutable field of the member's owner                                                                               |
+| `context-threading`        | `modules`, `types`, `callables` | a parameter of a type with 5 or more fields is passed whole through at least two callables, one in another module, and all of them together read one field of it                                                                     |
+| `caller-protocol`          | `modules`, `types`, `callables` | the same ordered steps (3 or more members) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                                                       |
+| `protocol-contract`        | `modules`, `types`, `callables` | enforceable: a call breaks a `protocols` contract (an `open` member without a `close` member on every exit, or a listed step before `open`)                                                                                          |
+| `forwarding-chain`         | `modules`, `types`, `callables` | two or more forwarding hops in a row, each into another module, pass the same parameters in order with the same parameter and return types                                                                                           |
+| `disjoint-consumer-groups` | `modules`, `types`, `callables` | the exported members of one class used from other modules split into 2 or more groups of 2 or more members that no caller module uses together that share no field or helper inside the class, counting only groups that use a field |
+| `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                                                               |
+| `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                                                        |
+| `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                                                                |
+| `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen                          |
+| `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                             |
+| `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                                                     |
+| `needless-parameter`       | `modules`, `needless`           | TypeScript and JavaScript: the engine's `needlessParameters` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                                                |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -964,6 +964,29 @@ Java settings resolve types as in `call-sites`.
   library, class literals that are passed on; with the classes their fields hold.
 
 Not seen: a library that writes a field by reflection from a name it builds at run time.
+
+### The whole project (`--whole-project`, TypeScript)
+
+The same flag reads the public and protected class fields across `--files`. Components keep their own state: a setter
+handed to another file is already `passed-on`.
+
+- A write is listed when the receiver is the class or a subclass: `this` in a subclass, a `const` made with `new`, a
+  declared type, an injected `this.member`, or the class name. Imports resolve through relative paths only.
+- Types are structural, so any other receiver may hold the class and opens the field of that name
+  (`unknown-receiver`), or marks it `shared` when it is not a write and the value leaves. A receiver is excluded only
+  when it is an object or array literal, `this` of an unrelated class, `new` of an unrelated class, a static field of
+  an unrelated class, or a declared class with a private or protected instance member.
+- A write the walk finds but does not list, such as one outside any function, is `unrecognised`, and so is a field a
+  subclass declares again.
+- A computed write through a receiver of the class, or `Object.assign` onto it, is `reflective`, also for the classes
+  it extends and those that extend it. `Object.assign`, `Reflect.set` and `Object.defineProperty` with literal names
+  onto any other receiver count as writes of those names.
+- A class handed to a call as a value is `serialized`, with the classes it extends. A file that was not read and
+  names the field, or `--published`, keeps it `visible`. So do anonymous classes and two classes of one name in a
+  file, which are not matched across files.
+
+Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
+be the class.
 
 ## Collection sizes (`engine/src/java/effects/size/`)
 

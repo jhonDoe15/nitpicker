@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateDuplicates } from '../rules/duplicates.mts';
-import { clonePartnerPath, RENAMED_IDENTITY_PREFIX } from './matching.mts';
+import { clonePartnerPath, functionNameOf, RENAMED_IDENTITY_PREFIX } from './matching.mts';
 
 describe('clonePartnerPath', () => {
   it('names the other file of the pair for a clone and its size metrics', () => {
@@ -50,5 +50,18 @@ describe('clonePartnerPath', () => {
     expect(
       clonePartnerPath({ rule: 'duplicate-clone', path: 'a.java', identity: 'pair:a.java|b.java' }),
     ).toBeUndefined();
+  });
+});
+
+describe('functionNameOf', () => {
+  it.each([
+    ['plain', 'plain'],
+    ['a.b.Box#run', 'Box.run'],
+    ['a.b.Box#<init>()', 'Box.Box'],
+    ['a.Box$In#<init>', 'Box.In.In'],
+    ['a.Box$In#new', 'Box.In.In'],
+    ['a.Box#lambda$run$0', 'Box.run'],
+  ])('names the pit symbol %s as %s', (symbol, name) => {
+    expect(functionNameOf({ tool: 'pit', symbol })).toBe(name);
   });
 });
