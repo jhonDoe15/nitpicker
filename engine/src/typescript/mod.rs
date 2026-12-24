@@ -16,6 +16,7 @@ pub mod row_fetches;
 pub mod rules;
 pub mod sibling_files;
 pub mod stale_copy;
+pub mod stored_secrets;
 pub mod strings;
 pub mod support;
 pub mod tokens;

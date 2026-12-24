@@ -182,6 +182,8 @@ nitpicker-engine undefined-client-env --out <file> --project <folder> --files <l
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("stored-secret-in-response", "rows sent to the client with a password hash (not built yet)", "\
+nitpicker-engine stored-secret-in-response --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\

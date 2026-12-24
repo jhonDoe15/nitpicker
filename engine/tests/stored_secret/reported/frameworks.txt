@@ -1,0 +1,211 @@
+=== Express answers with the row
+--- prisma/schema.prisma < user.prisma
+--- src/routes/users.ts
+import { Router } from 'express';
+import { prisma } from '../db';
+export const router = Router();
+router.get('/users/:id', async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!user) return res.status(404).json({ error: 'Not found' });
+  return res.status(200).json(«password,resetToken|user»);
+});
+router.get('/users', async (_req, res) => {
+  res.send(await «password,resetToken|prisma.user.findMany()»);
+});
+=== an Express handler in a controller class
+--- prisma/schema.prisma < user.prisma
+--- src/controllers/user-controller.ts
+import type { Request, Response } from 'express';
+import { prisma } from '../db';
+export class UserController {
+  static show = async (req: Request, res: Response) => {
+    const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+    res.json({ success: true, data: «password,resetToken|user» });
+  };
+}
+=== a Next.js route
+--- prisma/schema.prisma < user.prisma
+--- app/api/users/route.ts
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+export async function GET() {
+  const users = await prisma.user.findMany({ orderBy: { name: 'asc' } });
+  return NextResponse.json(«password,resetToken|users»);
+}
+export async function PATCH(request: Request) {
+  const { id, name } = await request.json();
+  const user = await prisma.user.update({ where: { id }, data: { name } });
+  return Response.json({ user: «password,resetToken|user» });
+}
+export async function DELETE(request: Request) {
+  const { id } = await request.json();
+  const deleted = await prisma.user.delete({ where: { id } });
+  return new Response(JSON.stringify(«password,resetToken|deleted»), { status: 200 });
+}
+=== an older Next.js API route
+--- prisma/schema.prisma < user.prisma
+--- pages/api/me.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { getSession } from 'next-auth/react';
+import { prisma } from '../../lib/prisma';
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const session = await getSession({ req });
+  const me = await prisma.user.findUnique({ where: { email: session.user.email } });
+  res.status(200).json(«password,resetToken|me»);
+}
+=== the props of a Next.js page are written into the page
+--- prisma/schema.prisma < user.prisma
+--- pages/profile/[id].tsx
+import { prisma } from '../../lib/prisma';
+export default function Profile({ user }) {
+  return <h1>{user.name}</h1>;
+}
+export async function getServerSideProps({ params }) {
+  const user = await prisma.user.findUnique({ where: { id: params.id } });
+  return { props: { user: JSON.parse(JSON.stringify(«password,resetToken|user»)) } };
+}
+=== a server component hands the row to a client component
+--- prisma/schema.prisma < user.prisma
+--- app/profile/page.tsx
+import { prisma } from '@/lib/prisma';
+import { ProfileForm } from './profile-form';
+export default async function Page({ params }) {
+  const { id } = await params;
+  const user = await prisma.user.findUnique({ where: { id } });
+  return <ProfileForm user={«password,resetToken|user»} />;
+}
+--- app/profile/profile-form.tsx
+'use client';
+export function ProfileForm({ user }) {
+  return <input defaultValue={user.name} />;
+}
+=== a server action returns the row to the page that calls it
+--- prisma/schema.prisma < user.prisma
+--- app/actions.ts
+'use server';
+import { prisma } from '@/lib/prisma';
+export async function rename(id: string, name: string) {
+  const user = await prisma.user.update({ where: { id }, data: { name } });
+  return { ok: true, user: «password,resetToken|user» };
+}
+=== a NestJS handler returns what its service returns
+--- prisma/schema.prisma < user.prisma
+--- src/users/users.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+  findAll() {
+    return this.prisma.user.findMany();
+  }
+  async findOne(id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    return user;
+  }
+}
+--- src/users/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { UsersService } from './users.service';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+  @Get()
+  findAll() {
+    return «password,resetToken|this.usersService.findAll()»;
+  }
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    return await «password,resetToken|this.usersService.findOne(id)»;
+  }
+}
+=== a tRPC procedure
+--- prisma/schema.prisma < user.prisma
+--- src/server/routers/user.ts
+import { z } from 'zod';
+import { publicProcedure, router } from '../trpc';
+export const userRouter = router({
+  byId: publicProcedure.input(z.string()).query(({ ctx, input }) => {
+    return «password,resetToken|ctx.prisma.user.findUnique({ where: { id: input } })»;
+  }),
+  rename: publicProcedure.input(z.object({ id: z.string(), name: z.string() })).mutation(async ({ ctx, input }) => {
+    const user = await ctx.prisma.user.update({ where: { id: input.id }, data: { name: input.name } });
+    return { user: «password,resetToken|user» };
+  }),
+});
+=== Fastify sends the row or returns it
+--- prisma/schema.prisma < user.prisma
+--- src/routes/users.ts
+import type { FastifyInstance } from 'fastify';
+import { prisma } from '../db';
+export async function users(app: FastifyInstance) {
+  app.get('/users', async () => {
+    const users = await prisma.user.findMany();
+    return { users: «password,resetToken|users» };
+  });
+  app.get('/users/:id', async (request, reply) => {
+    const user = await prisma.user.findUnique({ where: { id: request.params.id } });
+    return reply.code(200).send(«password,resetToken|user»);
+  });
+}
+=== Hono
+--- src/db/schema.ts < user.drizzle
+--- src/index.ts
+import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
+import { db } from './db';
+import { users } from './db/schema';
+const app = new Hono();
+app.get('/users/:id', async (c) => {
+  const user = await db.query.users.findFirst({ where: eq(users.id, Number(c.req.param('id'))) });
+  return c.json(«passwordHash|user»);
+});
+export default app;
+=== Koa
+--- src/models/user.ts < user.mongoose
+--- src/routes.ts
+import Router from '@koa/router';
+import { User } from './models/user';
+const router = new Router();
+router.get('/users/:id', async (ctx) => {
+  const user = await User.findById(ctx.params.id);
+  ctx.body = { user: «user» };
+});
+=== a Remix or React Router loader
+--- prisma/schema.prisma < user.prisma
+--- app/routes/profile.$id.tsx
+import type { LoaderFunctionArgs } from '@remix-run/node';
+import { json, useLoaderData } from '@remix-run/react';
+import { prisma } from '../db.server';
+export async function loader({ params }: LoaderFunctionArgs) {
+  const user = await prisma.user.findUnique({ where: { id: params.id } });
+  return json({ user: «password,resetToken|user» });
+}
+export default function Profile() {
+  return <h1>{useLoaderData<typeof loader>().user.name}</h1>;
+}
+=== a SvelteKit page load
+--- prisma/schema.prisma < user.prisma
+--- src/routes/profile/[id]/+page.server.ts
+import { prisma } from '$lib/server/prisma';
+export const load = async ({ params }) => {
+  const user = await prisma.user.findUnique({ where: { id: params.id } });
+  return { user: «password,resetToken|user» };
+};
+=== a Nitro handler
+--- prisma/schema.prisma < user.prisma
+--- server/api/users/[id].get.ts
+export default defineEventHandler(async (event) => {
+  const id = getRouterParam(event, 'id');
+  const user = await prisma.user.findUnique({ where: { id } });
+  return «password,resetToken|user»;
+});
+=== a server function of TanStack Start
+--- prisma/schema.prisma < user.prisma
+--- src/routes/profile.tsx
+import { createServerFn } from '@tanstack/react-start';
+import { prisma } from '../db';
+export const getUser = createServerFn({ method: 'GET' }).handler(async ({ data }) => {
+  const user = await prisma.user.findUnique({ where: { id: data } });
+  return «password,resetToken|user»;
+});
