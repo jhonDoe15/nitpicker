@@ -1,4 +1,4 @@
-use super::{Lower, ordered};
+use super::{Lower, ordered, written};
 use crate::context::state::facts::Step;
 use crate::context::state::facts::Value;
 use crate::typescript::rules::support::view::Node;
@@ -43,23 +43,34 @@ const READING: &[&str] = &[
     "at",
     "concat",
 ];
+const ELEMENT: &[&str] = &["get", "find", "at", "values", "entries"];
 const HARMLESS: &[&str] = &["includes", "indexOf", "has", "trim", "startsWith", "endsWith", "slice", "join"];
 
 impl Lower<'_> {
-    fn escapes(&self, node: Node) -> bool {
+    pub(super) fn escapes(&self, node: Node) -> bool {
         let Some(holder) = node.parent() else { return false };
         match holder.kind() {
             "CallExpression" | "NewExpression" => holder.node("callee") != Some(node),
             "ReturnStatement" | "ArrayExpression" | "Property" | "JSXExpressionContainer" => true,
             "VariableDeclarator" => holder.node("init") == Some(node),
             "AssignmentExpression" => holder.node("right") == Some(node),
-            "TSAsExpression" | "TSNonNullExpression" | "ParenthesizedExpression" | "ConditionalExpression" => {
-                self.escapes(holder)
-            }
+            "TSAsExpression"
+            | "TSNonNullExpression"
+            | "ParenthesizedExpression"
+            | "ConditionalExpression"
+            | "TSSatisfiesExpression"
+            | "LogicalExpression" => self.escapes(holder),
+            "ArrowFunctionExpression" => holder.node("body") == Some(node),
+            "ForOfStatement" | "AssignmentPattern" => holder.node("right") == Some(node),
+            "PropertyDefinition" => holder.node("value") == Some(node),
+            "YieldExpression" => true,
             "MemberExpression" if holder.node("object") == Some(node) => {
                 let name = holder.node("property").and_then(|it| it.text("name")).unwrap_or_default();
                 let called = holder.parent().is_some_and(|call| call.is("CallExpression"));
-                called && !READING.contains(&name.as_ref()) && !MUTATING.contains(&name.as_ref())
+                let element = |call| ELEMENT.contains(&name.as_ref()) && (self.escapes(call) || written(call));
+                let kept = !READING.contains(&name.as_ref()) && !ELEMENT.contains(&name.as_ref());
+                holder.parent().filter(|_| called).is_some_and(element)
+                    || (called && kept && !MUTATING.contains(&name.as_ref()))
             }
             _ => false,
         }
@@ -148,9 +159,9 @@ impl Lower<'_> {
             self.reflective |= arguments.first().is_some_and(|it| it.is("ThisExpression"));
         }
         let arity = arguments.len();
-        let own = if object.is_some_and(|it| it.is("Super")) {
+        let own = if object.is_some_and(|it| it.is("Super")) && !self.foreign {
             property.as_ref().map(|it| format!("super.{it}/{arity}"))
-        } else if on_this {
+        } else if on_this && !self.foreign {
             property.as_ref().map(|it| format!("{it}/{arity}"))
         } else {
             name.filter(|it| self.functions.contains(it)).map(|it| format!("{it}/{arity}"))

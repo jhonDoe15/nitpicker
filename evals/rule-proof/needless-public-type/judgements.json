@@ -1,0 +1,34 @@
+{
+  "e2bb16449de3": {
+    "verdict": "true",
+    "reason": "Only AbstractSpecification.and builds it and returns it as Specification; no other package names it."
+  },
+  "7b77e591f051": {
+    "verdict": "true",
+    "reason": "Only AbstractSpecification.not builds it and returns it as Specification; no other package names it."
+  },
+  "c9f1f58c8d7a": {
+    "verdict": "true",
+    "reason": "Only AbstractSpecification.or builds it and returns it as Specification; no other package names it."
+  },
+  "8e14b2f18f06": {
+    "verdict": "true",
+    "reason": "Only the JMS configuration in the same package constructs it and hands it out as ApplicationEvents."
+  },
+  "c58fcf103e66": {
+    "verdict": "true",
+    "reason": "A static converter that only CargoTrackingRestService in the same package calls."
+  },
+  "2a85f75e9945": {
+    "verdict": "true",
+    "reason": "The seeded helper is used only by OwnerController in its own package."
+  },
+  "8cfcd51ce607": {
+    "verdict": "unrelated",
+    "reason": "Asks for a private constructor, not less visibility."
+  },
+  "5d1660cfbc24": {
+    "verdict": "unrelated",
+    "reason": "Asks for a null marking, not less visibility."
+  }
+}

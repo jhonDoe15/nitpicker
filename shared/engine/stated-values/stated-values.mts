@@ -4,23 +4,47 @@ import { fieldOf, textOf } from '../../values/readers.mts';
 import type { EngineHooks } from '../engine-run.mts';
 import {
   engineRuleFindings,
-  type ProjectCheck,
   type ProjectCheckRequest,
+  type ProjectCheckRun,
 } from '../project-checks/engine-rule-findings.mts';
 
-const CHECK: ProjectCheck = {
-  command: 'stated-values',
-  ids: Object.values(STATED_RULE_IDS),
+const STEP = {
+  step: 'stated-values',
+  tool: 'structure',
   label: 'the check for repeated formats, restated lists and second libraries',
   unchecked: 'Regexes written in several files, lists written out twice and second libraries',
-  subjectOf: (row) => textOf(fieldOf(fieldOf(row, 'data'), 'subject')),
 };
 
+const COPY_STEP = {
+  step: 'helper-copies',
+  tool: 'structure',
+  label: 'the check for helpers written again',
+  unchecked: 'Small functions written again under another name',
+};
+
+const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
+
 export type StatedValuesRequest = ProjectCheckRequest;
+
+function copyRuns(files: readonly string[]): ProjectCheckRun[] {
+  return HELPER_LANGUAGES.flatMap(([language, pattern]) => {
+    const written = files.filter((file) => pattern.test(file));
+    if (written.length === 0) {
+      return [];
+    }
+    const rule = STATED_RULE_IDS.helperCopy;
+    const command = ['helpers', '--language', language, '--findings', '--rules', rule];
+    return [{ step: COPY_STEP, command, files: written }];
+  });
+}
 
 export function statedValueFindings(
   request: StatedValuesRequest,
   hooks: EngineHooks = {},
 ): Finding[] {
-  return engineRuleFindings(CHECK, request, hooks);
+  const stated = { step: STEP, command: ['stated-values'], files: request.files };
+  const runs = [stated, ...copyRuns(request.files)];
+  const ids = Object.values(STATED_RULE_IDS);
+  const subjectOf = (row: unknown): string => textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
+  return engineRuleFindings(request, { ids, subjectOf, runs }, hooks);
 }

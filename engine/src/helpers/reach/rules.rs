@@ -2,7 +2,9 @@ use super::{Answer, Module, Reach};
 use crate::helpers::{Reexport, Row, Source, Visibility};
 
 fn written(source: &Source, to: &str) -> String {
-    let Some((stem, extension)) = to.rsplit_once('.') else { return to.to_string() };
+    let Some((stem, extension)) = to.rsplit_once('.') else {
+        return to.to_string();
+    };
     match source.suffix.as_deref() {
         Some("") => stem.to_string(),
         Some("js" | "jsx" | "mjs" | "cjs") => format!("{stem}.{}", extension.replace('t', "j")),
@@ -30,7 +32,9 @@ fn renamed(names: &Option<Vec<(String, String)>>, found: &str) -> Option<String>
 }
 
 fn provides(reach: &Reach, entry: &str, name: &str, depth: usize) -> bool {
-    let Some(source) = reach.sources.get(entry).filter(|_| depth < 8) else { return false };
+    let Some(source) = reach.sources.get(entry).filter(|_| depth < 8) else {
+        return false;
+    };
     source.exported.contains(name)
         || source.reexports.iter().any(|reexport| match &reexport.names {
             None => name != "default" && provides(reach, &reexport.target, name, depth + 1),
@@ -77,7 +81,9 @@ fn clause(helper: &Row, name: &str) -> String {
 }
 
 fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Module, &Module)) -> Answer {
-    let Some(name) = exported_name(helper) else { return Answer::No { reason: "not-exported" } };
+    let Some(name) = exported_name(helper) else {
+        return Answer::No { reason: "not-exported" };
+    };
     let (here, there) = modules;
     if here.dir == there.dir {
         if reach.imports.leads(&to.file, &from.file) {
@@ -89,9 +95,7 @@ fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: 
         let path = specifier(&from.file, &written(from, &to.file));
         return Answer::Yes { import: Some(format!("{} from '{path}'", clause(helper, &name))) };
     }
-    let returns = |file: &str| reach.modules.owner(file).is_some_and(|module| module.dir == here.dir);
-    let back = |file: &str| reach.modules.owner(file).is_some_and(|module| module.dir == there.dir);
-    if reach.modules.loops(there, &here.name) || reach.imports.crosses(&back, &returns) {
+    if reach.modules.loops(there, &here.name) || reach.crosses(there, here) {
         return Answer::No { reason: "cycle" };
     }
     let declared =
@@ -170,9 +174,15 @@ fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
     let same_crate = here.dir == there.dir && !(binary && from.file != to.file);
     let below = within(&from.space, &to.space);
     match helper.visibility {
-        Visibility::Restricted => return Answer::Unknown { reason: "restricted-visibility" },
-        Visibility::File if !below => return Answer::No { reason: "not-visible" },
-        Visibility::Package if !same_crate => return Answer::No { reason: "not-visible" },
+        Visibility::Restricted => {
+            return Answer::Unknown { reason: "restricted-visibility" };
+        }
+        Visibility::File if !below => {
+            return Answer::No { reason: "not-visible" };
+        }
+        Visibility::Package if !same_crate => {
+            return Answer::No { reason: "not-visible" };
+        }
         _ => {}
     }
     if !same_crate && here.dir != there.dir {

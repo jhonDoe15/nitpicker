@@ -76,4 +76,17 @@ public final class Built {
         holder.setViewed(body);
         return holder.viewed();
     }
+
+    public List<String> described(@RequestBody List<String> body) {
+        Described held = new Described();
+        held.set(body);
+        return held.items();
+    }
+
+    public List<String> describedThenDrained(@RequestBody List<String> body) {
+        Described held = new Described();
+        held.setDrained(new ArrayList<>(body));
+        held.drain();
+        return held.drained();
+    }
 }

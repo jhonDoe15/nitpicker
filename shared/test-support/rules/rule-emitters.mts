@@ -63,6 +63,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [STATED_RULE_IDS.repeatedFormat, 'STATED_RULE_IDS'],
   [STATED_RULE_IDS.restatedList, 'STATED_RULE_IDS'],
   [STATED_RULE_IDS.secondLibrary, 'STATED_RULE_IDS'],
+  [STATED_RULE_IDS.helperCopy, 'STATED_RULE_IDS'],
   [LIST_FETCH_RULE_IDS.listItemFetch, 'LIST_FETCH_RULE_IDS'],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],
   [RULE_IDS.sharedImportsFeature, 'shared-does-not-import-features'],

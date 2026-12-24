@@ -1,0 +1,28 @@
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+index 1d49e1f..2d295ce 100644
+--- a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
++++ b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+@@ -140,7 +140,7 @@ class OwnerController {
+ 	}
+ 
+ 	private Page<Owner> findPaginatedForOwnersLastName(int page, String lastname) {
+-		int pageSize = 5;
++		int pageSize = PageSize.of(5);
+ 		int validatedPage = Math.max(page, 1);
+ 		Pageable pageable = PageRequest.of(validatedPage - 1, pageSize);
+ 		return owners.findByLastNameStartingWith(lastname, pageable);
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/PageSize.java b/src/main/java/org/springframework/samples/petclinic/owner/PageSize.java
+new file mode 100644
+index 0000000..e49bd7f
+--- /dev/null
++++ b/src/main/java/org/springframework/samples/petclinic/owner/PageSize.java
+@@ -0,0 +1,9 @@
++package org.springframework.samples.petclinic.owner;
++
++public final class PageSize {
++
++	public static int of(int requested) {
++		return Math.min(requested, 50);
++	}
++
++}

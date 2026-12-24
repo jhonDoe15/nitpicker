@@ -148,7 +148,7 @@ Work from a clean checkout of `main` with full history.
 
 The root `Dockerfile` has one target per image variant (`typescript`, `jvm`, `python`, `all`; see
 [Container images](usage.md#container-images)). It installs the package from source with
-`npm ci --omit=dev`, so the images must be built from the same commit as the tag, and base images are
+`npm ci`, copies the compilers in and then prunes the development dependencies, so the images must be built from the same commit as the tag, and base images are
 pinned to exact versions. Bump them together, and keep Node, Bun, the JDK, Gradle, Python, uv and
 Poetry equal to the versions CI uses (`core/container-image.test.mts` fails when they drift, and when
 the `container` workflow's matrix misses a variant). The base images are tags of multi-arch indexes

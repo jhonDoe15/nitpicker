@@ -28,6 +28,17 @@ function missingPythonPeers(root: string, python: Parameters<typeof pythonPeerSt
     .map(({ requirement }) => requirement);
 }
 
+describe('an unknown Python test runner', () => {
+  it('adds no runner package of its own', () => {
+    expect(requiredPythonPeers({ testRunner: 'ward', typeChecker: 'mypy' })).toEqual([
+      'coverage',
+      'mypy',
+      'pytest',
+      MUTMUT,
+    ]);
+  });
+});
+
 describe('missing Python peers', () => {
   const python = { testRunner: 'pytest', typeChecker: 'mypy' };
 

@@ -1,0 +1,7 @@
+{
+  "preset": "python",
+  "disable": ["mutation"],
+  "exclude": ["**/fixtures/**"],
+  "python": { "sourceRoots": ["."] },
+  "tools": { "mypy": { "precedence": ["project", "nitpicker"] } }
+}

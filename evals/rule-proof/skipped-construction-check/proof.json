@@ -1,0 +1,65 @@
+{
+  "issue": 5066,
+  "language": "java",
+  "rules": ["skipped-construction-check"],
+  "expect": "Reports a used method that stores its parameter in a field without the check the constructor makes before storing it. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "state",
+    "--language",
+    "java",
+    "--whole-project",
+    "--skipped-checks",
+    "--project",
+    ".",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "jenkins-slave",
+      "kind": "sample",
+      "repo": "https://github.com/jenkinsci/jenkins",
+      "commit": "fce429893d59312a3559135b30d5034d070bc32b",
+      "files": ["core/src/main/java/hudson/model/Slave.java"]
+    },
+    {
+      "name": "camel-throttler",
+      "kind": "sample",
+      "repo": "https://github.com/apache/camel",
+      "commit": "6ccbd3bc02882b03397da0cea5da2af356b6661b",
+      "files": [
+        "core/camel-core-processor/src/main/java/org/apache/camel/processor/TotalRequestsThrottler.java",
+        "core/camel-management/src/main/java/org/apache/camel/management/mbean/ManagedThrottler.java"
+      ]
+    },
+    {
+      "name": "camel-branch-conditions",
+      "kind": "sample",
+      "repo": "https://github.com/apache/camel",
+      "commit": "6ccbd3bc02882b03397da0cea5da2af356b6661b",
+      "files": [
+        "components/camel-rest-openapi/src/main/java",
+        "components/camel-rest-postman/src/main/java"
+      ]
+    },
+    {
+      "name": "netty-bulk-header-setter",
+      "kind": "seeded",
+      "repo": "https://github.com/netty/netty",
+      "commit": "a55ec9572cf16652d382f2c64ca797534c0571d9",
+      "files": [
+        "codec-redis/src/main/java/io/netty/handler/codec/redis/BulkStringHeaderRedisMessage.java"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "codec-redis/src/main/java/io/netty/handler/codec/redis/BulkStringHeaderRedisMessage.java",
+          "lines": [56, 58]
+        }
+      ]
+    }
+  ]
+}

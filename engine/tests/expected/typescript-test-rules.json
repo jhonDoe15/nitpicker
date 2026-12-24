@@ -7072,5 +7072,59 @@
   "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
   35,
   15
- ],["no-unhandled-request-passthrough/01.ts","nitpicker/no-unhandled-request-passthrough",4,17,"This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",4,32]
+ ],
+ [
+  "no-unhandled-request-passthrough/01.ts",
+  "nitpicker/no-unhandled-request-passthrough",
+  4,
+  17,
+  "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+  4,
+  32
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  17,
+  38,
+  "`eachId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  17,
+  44
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  18,
+  38,
+  "`ownId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  18,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  23,
+  40,
+  "`outerId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  23,
+  47
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  35,
+  40,
+  "`helped` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  35,
+  46
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  48,
+  38,
+  "`caught` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  48,
+  44
+ ]
 ]

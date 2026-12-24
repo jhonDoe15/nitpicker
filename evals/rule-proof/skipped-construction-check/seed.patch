@@ -1,0 +1,24 @@
+--- a/codec-redis/src/main/java/io/netty/handler/codec/redis/BulkStringHeaderRedisMessage.java
++++ b/codec-redis/src/main/java/io/netty/handler/codec/redis/BulkStringHeaderRedisMessage.java
+@@ -23,7 +23,7 @@
+ @UnstableApi
+ public class BulkStringHeaderRedisMessage implements RedisMessage {
+ 
+-    private final int bulkStringLength;
++    private int bulkStringLength;
+ 
+     /**
+      * Creates a {@link BulkStringHeaderRedisMessage}.
+@@ -52,4 +52,12 @@
+     public boolean isNull() {
+         return bulkStringLength == RedisConstants.NULL_VALUE;
+     }
++
++    public void setBulkStringLength(int bulkStringLength) {
++        this.bulkStringLength = bulkStringLength;
++    }
++
++    static void clear(BulkStringHeaderRedisMessage header) {
++        header.setBulkStringLength(0);
++    }
+ }

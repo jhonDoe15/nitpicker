@@ -142,15 +142,17 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
   rust: [--published <list>] [--other <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
-    internal("migrations", "database migrations a change adds, edits or removes, read against the base", "\
+    internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
+nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
+    internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
-  [--modules <file>] [--ask <file>] [--findings]"),
+  [--modules <file>] [--ask <file>] [--findings] [--rules helper-copy,helper-spelled]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
-    [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
+    [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("list-item-fetch", "list rows that each fetch their own data", "\
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists and second libraries across files", "\

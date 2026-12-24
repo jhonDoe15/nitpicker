@@ -16,28 +16,32 @@ export type ProjectCheckRequest = {
   readonly exceptions: readonly unknown[] | undefined;
 };
 
-export type ProjectCheck = {
-  readonly command: string;
-  readonly ids: readonly string[];
+export type ProjectCheckStep = {
+  readonly step: string;
+  readonly tool: string;
   readonly label: string;
   readonly unchecked: string;
+};
+
+export type ProjectCheckRun = {
+  readonly step: ProjectCheckStep;
+  readonly command: readonly string[];
+  readonly files: readonly string[];
+};
+
+export type ProjectCheckRules = {
+  readonly ids: readonly string[];
   readonly subjectOf: (row: unknown) => string;
 };
 
-function reportedRows(
-  check: ProjectCheck,
-  { projectRoot, files, environment }: ProjectCheckRequest,
+function engineRows(
+  { projectRoot, environment }: ProjectCheckRequest,
+  { step, command, files }: ProjectCheckRun,
   hooks: EngineHooks,
 ): readonly unknown[] {
-  const { command, label, unchecked } = check;
-  const step = { step: command, tool: 'structure', label, unchecked };
-  if (findEngine(environment) === undefined) {
-    noteMissingEngine(step, NO_ENGINE_REASON);
-    return [];
-  }
-  const output = engineFacts([command], { projectRoot, files, environment }, hooks);
+  const output = engineFacts(command, { projectRoot, files, environment }, hooks);
   if (output === undefined) {
-    noteEngineFailure(step, `the engine failed: ${command} did not finish`);
+    noteEngineFailure(step, `the engine failed: ${command[0]} did not finish`);
     return [];
   }
   const unread = listOf(fieldOf(output, 'handBacks')).map((entry) =>
@@ -49,29 +53,44 @@ function reportedRows(
   return listOf(fieldOf(output, 'findings'));
 }
 
-export function engineRuleFindings(
-  check: ProjectCheck,
-  request: ProjectCheckRequest,
-  hooks: EngineHooks,
+function ruleFindings(
+  { analyzerName, exceptions }: ProjectCheckRequest,
+  { ids, subjectOf }: ProjectCheckRules,
+  rows: readonly unknown[],
 ): Finding[] {
-  if (request.files.length === 0) {
-    return [];
-  }
   const finding = ruleFindingFactory(
-    { analyzerName: request.analyzerName, isExcepted: exceptionMatcher(request.exceptions) },
-    (rule) => check.ids.includes(rule),
+    { analyzerName, isExcepted: exceptionMatcher(exceptions) },
+    (rule) => ids.includes(rule),
   );
-  return reportedRows(check, request, hooks).flatMap((row) => {
+  return rows.flatMap((row) => {
     const rule = textOf(fieldOf(row, 'rule'));
-    if (!check.ids.includes(rule)) {
+    if (!ids.includes(rule)) {
       return [];
     }
     return finding({
       rule,
       path: textOf(fieldOf(row, 'file')),
-      identity: `${rule}:${hash(check.subjectOf(row))}`,
+      identity: `${rule}:${hash(subjectOf(row))}`,
       line: numberOr(fieldOf(row, 'line'), 1),
       message: textOf(fieldOf(row, 'message')),
     });
   });
+}
+
+export function engineRuleFindings(
+  request: ProjectCheckRequest,
+  check: ProjectCheckRules & { readonly runs: readonly ProjectCheckRun[] },
+  hooks: EngineHooks,
+): Finding[] {
+  if (request.files.length === 0) {
+    return [];
+  }
+  if (findEngine(request.environment) === undefined) {
+    for (const { step } of check.runs) {
+      noteMissingEngine(step, NO_ENGINE_REASON);
+    }
+    return [];
+  }
+  const rows = check.runs.flatMap((run) => engineRows(request, run, hooks));
+  return ruleFindings(request, check, rows);
 }

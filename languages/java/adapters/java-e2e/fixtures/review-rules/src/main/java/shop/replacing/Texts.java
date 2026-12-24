@@ -46,7 +46,7 @@ public class Texts {
   }
 
   String variableSeparator(String text, String regex) {
-    return text.replaceAll(regex, File.separator); // violation: ReplaceWithWrongLiteralKind, UnquotedRegexValue
+    return text.replaceAll(regex, File.separator); // violation: ReplaceWithWrongLiteralKind
   }
 
   String packagePath(String pkg) {
@@ -114,7 +114,7 @@ public class Texts {
   }
 
   String lonePattern(String text, String regex) {
-    return text.replaceAll(regex, "x").replaceAll(".*", "").replaceAll("\\?", ""); // violation: UnquotedRegexValue
+    return text.replaceAll(regex, "x").replaceAll(".*", "").replaceAll("\\?", "");
   }
 
   String dotted(String text) {

@@ -1,0 +1,26 @@
+{
+  "25784e4e90e9": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  },
+  "a081ba9126e7": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  },
+  "1ab13d52ee65": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  },
+  "9d881496a02c": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  },
+  "10f4849195f0": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  },
+  "801d0fc0c32c": {
+    "verdict": "true",
+    "reason": "The id is assigned only by setup or a test, so a failed setup leaves it undefined and the teardown delete loses that condition."
+  }
+}

@@ -1,3 +1,4 @@
+use super::reading::{hashed, reads_argument};
 use super::{ADDS, holds};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{
@@ -46,6 +47,10 @@ fn view(name: &str) -> bool {
     name.starts_with("synchronized") || name.starts_with("checked") || matches!(name, "asLifoQueue" | "newSetFromMap")
 }
 
+fn concatenated(flow: &MethodFlow, at: usize) -> bool {
+    flow.dynamic(at).is_some_and(|call| &*call.bootstrap.member.owner == "java/lang/invoke/StringConcatFactory")
+}
+
 type Mine<'m> = dyn Fn(Option<Sources<'_>>) -> bool + 'm;
 
 impl Sizes<'_> {
@@ -69,6 +74,9 @@ impl Sizes<'_> {
         if [ASTORE, CHECKCAST, IFNULL, IFNONNULL, INSTANCEOF].iter().any(|opcode| flow.is(at, *opcode)) {
             return Use::Read(at);
         }
+        if hashed(flow, at) || concatenated(flow, at) {
+            return Use::Read(at);
+        }
         if flow.dynamic(at).is_some() {
             return Use::Captured(at);
         }
@@ -83,6 +91,9 @@ impl Sizes<'_> {
                 _ if READS.contains(&name) => Use::Read(at),
                 _ => Use::Other(at),
             };
+        }
+        if !receives && reads_argument(owner, name, &call.desc) {
+            return Use::Read(at);
         }
         let copies = owner.starts_with("java/util/")
             && ((owner == "java/util/Collections" && name != "addAll" && !view(name))

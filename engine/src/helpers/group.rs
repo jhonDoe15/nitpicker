@@ -1,5 +1,6 @@
 use super::row::BodyShape;
 use super::{Answer, Reach, Row};
+use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,7 +25,7 @@ fn usable(row: &Row) -> bool {
 }
 
 fn result(row: &Row) -> Option<&str> {
-    row.traits.guard.as_deref().or(row.result.as_deref())
+    row.traits.guard.as_deref().or(row.returns.as_deref())
 }
 
 fn group(members: &[&Row], reach: &Reach) -> Group {
@@ -63,12 +64,8 @@ pub fn groups(rows: &[Row], reach: &Reach) -> Vec<Group> {
     for row in rows.iter().filter(|row| usable(row)) {
         alike.entry((&row.key, row.traits.guard.as_deref())).or_default().push(row);
     }
-    let mut found: Vec<Group> = alike
-        .into_values()
-        .flat_map(by_result)
-        .filter(|members| members.len() > 1)
-        .map(|members| group(&members, reach))
-        .collect();
+    let alike: Vec<Vec<&Row>> = alike.into_values().flat_map(by_result).filter(|members| members.len() > 1).collect();
+    let mut found: Vec<Group> = alike.par_iter().map(|members| group(members, reach)).collect();
     found.sort_by(|left, right| left.members.cmp(&right.members));
     found
 }

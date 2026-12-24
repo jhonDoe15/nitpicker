@@ -64,3 +64,27 @@ describe('sqlSchema changes', () => {
     expect(changesOf(sql).map(({ table }) => table)).toEqual(['c']);
   });
 });
+
+describe('sqlSchema definitions', () => {
+  it.each([
+    [
+      'an index on an access method',
+      'CREATE INDEX ON a USING btree (b);',
+      [{ table: 'a', columns: ['b'] }],
+    ],
+    ['an index on a table without columns', 'CREATE INDEX i ON a;', [{ table: 'a', columns: [] }]],
+    [
+      'an index on an expression',
+      'CREATE INDEX ON a (lower(b), c);',
+      [{ table: 'a', columns: [undefined, 'c'] }],
+    ],
+    ['a key without columns', 'CREATE TABLE a (PRIMARY KEY);', [{ table: 'a', columns: [] }]],
+    ['a constraint with nothing after its name', 'CREATE TABLE a (CONSTRAINT c);', []],
+    ['a table made from a query', 'CREATE TABLE a AS SELECT 1;', []],
+    ['an index statement without a table', 'CREATE INDEX i;', []],
+    ['a statement that creates neither', 'CREATE VIEW v AS SELECT 1;', []],
+    ['an alteration of something else', 'ALTER VIEW v RENAME TO w;', []],
+  ])('reads %s', (_name, sql, indexes) => {
+    expect(sqlSchema(sql).indexes).toEqual(indexes);
+  });
+});
