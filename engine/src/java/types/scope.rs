@@ -331,7 +331,8 @@ impl<'a> Resolver<'a> {
             return Some(imported.clone());
         }
         // A single static import of a member type shadows the package's own types, like a single type import.
-        let nested = self.scope.static_single.get(name).into_iter().flatten().map(|owner| format!("{owner}.{name}"));
+        // The type can be one the named class inherits.
+        let nested = self.scope.static_single.get(name).into_iter().flatten().map(|owner| self.member_class(owner.clone(), &[name]));
         if let Some(found) = nested.into_iter().find(|candidate| self.index.has(candidate)) {
             return Some(found);
         }
@@ -349,7 +350,7 @@ impl<'a> Resolver<'a> {
                 hidden.get_or_insert(candidate);
             }
         }
-        let mut wide = self.scope.static_on_demand.iter().map(|owner| format!("{owner}.{name}"));
+        let mut wide = self.scope.static_on_demand.iter().map(|owner| self.member_class(owner.clone(), &[name]));
         if let Some(found) = wide.find(|candidate| self.index.has(candidate)) {
             return Some(found);
         }

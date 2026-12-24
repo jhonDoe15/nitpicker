@@ -777,7 +777,14 @@ impl TypeIndex {
             let Some(info) = self.get(ancestor).filter(|info| info.is_interface) else { continue };
             for method in &info.methods {
                 let inherited = matches!(method.name.as_str(), "equals" | "hashCode" | "toString");
-                let known = seen.iter().any(|(_, other)| other.name == method.name && other.parameters.len() == method.parameters.len());
+                let same = |other: &Method| {
+                    other.parameters.len() == method.parameters.len()
+                        && (0..method.parameters.len()).all(|at| {
+                            other.parameters[at] == method.parameters[at]
+                                || [other, method].iter().any(|one| one.generic_parameters.get(at).is_some_and(Type::mentions_variable))
+                        })
+                };
+                let known = seen.iter().any(|(from, other)| !std::ptr::eq(*from, info) && other.name == method.name && same(other));
                 if !inherited && !known {
                     seen.push((info, method));
                 }
