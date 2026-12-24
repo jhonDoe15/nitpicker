@@ -52,7 +52,8 @@ export function liftingPrefix(
     const operand = shape.kind === 'unary' ? prefixOperand(child) : undefined;
     if (operand !== undefined) {
       layers.push({ value: shape.value, operand });
-      pending.push({ child: operand, shape: present(shape.children[0]) });
+      const [inner] = shape.children;
+      pending.push({ child: operand, shape: present(inner) });
     }
   }
   const built = build(present(pending.at(-1)).shape);
