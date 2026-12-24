@@ -14,6 +14,7 @@ type Message = {
   readonly spans: readonly Span[];
   readonly kind?: string;
   readonly srcPath?: string;
+  readonly notes?: readonly string[];
 };
 
 function spanJson(span: Span): object {
@@ -45,6 +46,7 @@ export function compilerMessage({
   spans,
   kind = 'lib',
   srcPath = '/work/src/lib.rs',
+  notes = [],
 }: Message): string {
   return JSON.stringify({
     reason: 'compiler-message',
@@ -54,6 +56,7 @@ export function compilerMessage({
       code: code === undefined ? null : { code },
       message: text,
       spans: spans.map(spanJson),
+      children: notes.map((note) => ({ level: 'note', message: note })),
     },
   });
 }

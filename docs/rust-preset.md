@@ -221,6 +221,10 @@ included. It does not report in binaries or proc-macro crates: nothing outside t
 item, so there the two spellings mean the same. The preset passes it as `--force-warn`, so it never
 fails a build, and a project's own level for it (`#[allow]`, `#[deny]` or `[lints]`) does not apply
 in the preset's run: use an exception in `nitpicker.config.json`.
+A lint that the project itself denies (`#![deny(clippy::unwrap_used)]`) is reported in tests and
+entry points too, because it fails the build. A blanket `deny(warnings)` or `-D warnings` changes
+nothing here: the preset, not the project, turned the lint on.
+
 
 ## File limits
 

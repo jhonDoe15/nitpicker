@@ -138,4 +138,29 @@ describe('cargoDiagnostics', () => {
       ).map(({ file, line }) => `${file}:${String(line)}`),
     ).toEqual(['src/main.rs:4']);
   });
+
+  it('tells a lint the project denies from one that denied warnings raised', () => {
+    const denied = (...notes: string[]) =>
+      compilerMessage({
+        level: 'error',
+        code: 'clippy::unwrap_used',
+        text: 'used `unwrap()`',
+        spans: [{ file: 'src/lib.rs', line: 2 }],
+        notes,
+      });
+    const here = 'the lint level is defined here';
+    const output = [
+      denied(here),
+      denied(here, '`#[deny(clippy::unwrap_used)]` implied by `#[deny(warnings)]`'),
+      denied('`-D clippy::unwrap-used` implied by `-D warnings`'),
+      denied('`#[deny(clippy::unwrap_used)]` implied by `#[deny(clippy::restriction)]`'),
+    ].join('\n');
+
+    expect(cargoDiagnostics(output, roots).map(({ level }) => level)).toEqual([
+      'lint',
+      'warnings',
+      'warnings',
+      undefined,
+    ]);
+  });
 });

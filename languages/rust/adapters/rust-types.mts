@@ -76,6 +76,8 @@ export type RustContext = {
 export type Diagnostic = {
   readonly tool: string;
   readonly rule: string;
+export type LintLevelSource = 'lint' | 'warnings';
+
   readonly file: string;
   readonly line: number;
   readonly column?: number | undefined;
@@ -84,6 +86,7 @@ export type Diagnostic = {
   readonly target?: CargoTarget | undefined;
 };
 
+  readonly level?: LintLevelSource | undefined;
 export type RustSource = {
   readonly path: string;
   readonly text: string;
