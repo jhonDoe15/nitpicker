@@ -291,10 +291,18 @@ describe('the stage of a project', () => {
 
   it('checks the program with one type checker', () => {
     const { config } = stagedConfig({
-      'proj/tsconfig.json': JSON.stringify({ compilerOptions: { strict: true } }),
+      'proj/tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
+      }),
     });
 
-    expect(fieldOf(config, 'compilerOptions')).toMatchObject({ checkers: 1, strict: true });
+    expect(fieldOf(config, 'compilerOptions')).toEqual({
+      checkers: 1,
+      noEmit: true,
+      strict: true,
+      types: [],
+      lib: ['ES2022'],
+    });
   });
 
   it('refuses a lint config that is not valid JSON and leaves no stage behind', () => {
