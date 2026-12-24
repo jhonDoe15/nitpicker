@@ -69,6 +69,12 @@ fn a_copy_in_an_enclosing_folder_is_offered() {
 }
 
 #[test]
+fn two_names_for_one_body_in_one_file_are_left_alone() {
+    let files = [("src/a.ts", format!("{}{}", copy("readPath"), copy("writePath")))];
+    assert_eq!(reported("aliases", &files), Vec::<String>::new());
+}
+
+#[test]
 fn tests_small_bodies_and_unchecked_guards_are_left_alone() {
     let guard = |name: &str| {
         format!("export type Id = string;\nexport const {name} = (v: unknown): v is Date => typeof v === 'object';\n")

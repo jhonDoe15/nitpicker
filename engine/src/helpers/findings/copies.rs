@@ -38,7 +38,7 @@ fn choice<'r>(target: &'r Row, members: &[&'r Row], group: &Group, reach: &Reach
     let copies = members
         .iter()
         .copied()
-        .filter(|copy| copy.id != target.id && may(copy) && !covered(copy, target, reach))
+        .filter(|copy| copy.file != target.file && may(copy) && !covered(copy, target, reach))
         .filter(|copy| proper(reach, &copy.file, &target.file))
         .collect();
     Choice { target, copies }

@@ -61,7 +61,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       id: ids.helperCopy,
       check: 'structure',
       limit:
-        'report-only: a small function with the same body, parameter types and free names as another one under a different name or in another package, when it can call that one: in its own or an enclosing folder, in a package it depends on, or in a folder its own folder already imports from; tests, framework-wired and platform-specific functions, bodies with fewer than two operations and type guards for named types are left alone',
+        'report-only: a small function with the same body, parameter types and free names as one in another file, under a different name or in another package, when it can call that one: in its own or an enclosing folder, in a package it depends on, or in a folder its own folder already imports from; tests, framework-wired and platform-specific functions, bodies with fewer than two operations and type guards for named types are left alone',
       enforcedBy: {
         typescript: true,
         javascript: true,
