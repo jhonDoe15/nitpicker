@@ -6,6 +6,7 @@ use crate::engine::source::SourceFile;
 
 pub const ID: &str = "no-http-client-per-call";
 
+#[derive(Default)]
 pub struct HttpClientPerCall;
 
 impl FileRule for HttpClientPerCall {

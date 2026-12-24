@@ -8,7 +8,7 @@ const DEPENDENCIES: &str = "bincode = \"1\"\nbyteorder = \"1\"\nciborium = \"0.2
     = \"1\"\n";
 
 fn rule() -> Box<dyn FileRule> {
-    Box::new(UnbufferedFileIo)
+    Box::new(UnbufferedFileIo::default())
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn tells_right_from_wrong_in_larger_files() {
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {
-    messages(&UnbufferedFileIo, name, DEPENDENCIES, &[("src/a.rs", source)])
+    messages(&UnbufferedFileIo::default(), name, DEPENDENCIES, &[("src/a.rs", source)])
 }
 
 #[test]

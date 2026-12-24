@@ -6,6 +6,7 @@ use crate::engine::source::SourceFile;
 
 pub const ID: &str = "no-unbuffered-file-io";
 
+#[derive(Default)]
 pub struct UnbufferedFileIo;
 
 impl FileRule for UnbufferedFileIo {

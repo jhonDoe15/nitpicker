@@ -7,7 +7,7 @@ const DEPENDENCIES: &str = "actix-web = \"4\"\naxum = \"0.8\"\nclap = \"4\"\nfut
     \"0.12\"\ntokio = \"1\"\nureq = \"3\"\n";
 
 fn rule() -> Box<dyn FileRule> {
-    Box::new(HttpClientPerCall)
+    Box::new(HttpClientPerCall::default())
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn tells_right_from_wrong_in_larger_files() {
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {
-    messages(&HttpClientPerCall, name, DEPENDENCIES, &[("src/a.rs", source)])
+    messages(&HttpClientPerCall::default(), name, DEPENDENCIES, &[("src/a.rs", source)])
 }
 
 #[test]
