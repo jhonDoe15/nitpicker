@@ -3,7 +3,9 @@ package shop;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
 
+@Service
 class Shop {
     private final Mailer mailer;
     private final Executor executor;
@@ -17,12 +19,10 @@ class Shop {
         executor.execute(() -> mailer.welcome(user));
         executor.execute(() -> mailer.audit(user));
         mailer.audit(user);
-        CompletableFuture.runAsync(() -> mailer.invoice(user)).join();
     }
 
-    @Async
-    public void pay(String user) {
-        mailer.receipt(user);
+    void bill(String user) {
+        CompletableFuture.runAsync(() -> mailer.invoice(user)).join();
     }
 
     void remind(String user) {

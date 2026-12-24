@@ -23,11 +23,17 @@ const MOCKS: [&str; 4] = ["MockitoBean", "MockBean", "MockitoSpyBean", "SpyBean"
 /// Verification modes that look at what has happened so far and do not wait.
 const AT_ONCE: [&str; 6] = ["times(", "never(", "atLeast(", "atLeastOnce(", "atMost(", "only("];
 
-/// Parts of a method name that may wait for other threads.
-const WAITS: [&str; 14] = [
-    "await", "wait", "sleep", "join", "latch", "until", "eventually", "poll", "flush", "drain", "sync", "complete",
-    "terminat", "timeout",
+/// Words of a method name that may wait for other threads.
+const WAITS: [&str; 18] = [
+    "await", "wait", "waits", "sleep", "join", "latch", "until", "eventually", "poll", "flush", "drain", "sync",
+    "synchronize", "complete", "terminate", "timeout", "acquire", "take",
 ];
+
+/// Text in a test file or its base classes that shows it waits, or stubs the mock to signal when it is called.
+const SIGNALS: [&str; 8] =
+    ["Awaitility", "CountDownLatch", "Semaphore", "BlockingQueue", "doAnswer", "willAnswer", "thenAnswer", "sleep("];
+
+const TESTS: [&str; 3] = ["Test", "ParameterizedTest", "RepeatedTest"];
 
 #[derive(Default)]
 pub struct UnawaitedAsyncVerificationInTest {
@@ -43,7 +49,9 @@ struct Read {
 
 fn may_replace_executor(text: &str) -> bool {
     let declares = ["@Bean", "@MockitoBean", "@MockBean"].iter().any(|mark| text.contains(mark));
-    (declares && text.contains("Executor")) || text.contains("SyncTaskExecutor") || text.contains("AsyncConfigurer")
+    let context = text.contains("SpringBootTest") || text.contains("TestConfiguration");
+    let inline = context && calls::INLINE.iter().any(|mark| text.contains(mark));
+    (declares && text.contains("Executor")) || inline || text.contains("AsyncConfigurer")
 }
 
 fn read(project: &JavaProject, is_test: &dyn Fn(&str) -> bool) -> Read {
@@ -61,11 +69,31 @@ fn annotated(file: &SourceFile, declaration: Node, wanted: &[&str]) -> bool {
     annotation_names(file, declaration).iter().any(|name| wanted.contains(&name.rsplit('.').next().unwrap_or(name)))
 }
 
-/// Whether the node sits in a class that starts the application context.
+/// Whether the node sits in a class that starts the whole application context.
 fn in_context_test(file: &SourceFile, node: Node) -> bool {
     std::iter::successors(node.up(), |outer| outer.up())
-        .filter(|outer| outer.kind() == "class_declaration")
-        .any(|class| annotated(file, class, &["SpringBootTest"]))
+        .filter(|outer| outer.kind() == "class_declaration" && annotated(file, *outer, &["SpringBootTest"]))
+        .any(|class| !class.field("body").is_some_and(|body| {
+            file.text[class.start_byte()..body.start_byte()].contains("classes")
+        }))
+}
+
+/// Whether a base class of the test may hold a wait: a library one, or a source that shows one.
+fn base_may_wait(project: &JavaProject, resolver: &Resolver, test: Node) -> bool {
+    let Some(class) = ancestor(test, "class_declaration") else { return true };
+    let Some(written) = class.field("superclass").and_then(|parent| parent.named_child(0)) else { return false };
+    let mut parent = resolver.class_name(class, resolver.file.text_of(written));
+    while let Some(name) = parent.filter(|name| name != "java.lang.Object") {
+        let Some(path) = project.sources.get(&name) else { return true };
+        let waits = std::fs::read_to_string(path).map_or(true, |text| {
+            SIGNALS.iter().chain(&["await", ".join(", "timeout("]).any(|mark| text.contains(mark))
+        });
+        if waits {
+            return true;
+        }
+        parent = project.index.get(&name).and_then(|info| info.superclass.clone());
+    }
+    false
 }
 
 /// The fields that hold a mock bean, by name, with the class of each.
@@ -93,8 +121,22 @@ fn reads_future(resolver: &Resolver, call: Node) -> bool {
 }
 
 fn waits(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    name == "after" || WAITS.iter().any(|part| lower.contains(part))
+    let mut words: Vec<String> = vec![String::new()];
+    for letter in name.chars() {
+        if letter.is_uppercase() || letter == '_' {
+            words.push(String::new());
+        }
+        if letter != '_' {
+            words.last_mut().expect("a word").extend(letter.to_lowercase());
+        }
+    }
+    name == "after" || words.iter().any(|word| WAITS.contains(&word.as_str()))
+}
+
+/// Whether the call is the verification itself, whose method name says nothing about waiting.
+fn verifies(file: &SourceFile, call: Node) -> bool {
+    let object = call.field("object").filter(|object| object.kind() == "method_invocation");
+    object.and_then(|object| object.field("name")).is_some_and(|name| file.text_of(name) == "verify")
 }
 
 /// The methods the file declares, by name.
@@ -126,6 +168,9 @@ fn may_wait<'t>(resolver: &Resolver, methods: &HashMap<&str, Vec<Node<'t>>>, tes
                 return;
             };
             let name = file.text_of(name);
+            if verifies(file, node) {
+                return;
+            }
             found |= waits(name) || name == "get" && reads_future(resolver, node);
             pending.extend(methods.get(name).into_iter().flatten().copied());
         });
@@ -181,7 +226,8 @@ impl UnawaitedAsyncVerificationInTest {
         let is_test = |path: &str| {
             if roots.is_empty() { is_test_source(path) } else { !super::helpers::under_any(path, &roots) }
         };
-        if !is_test(&file.path) || !file.text.contains("verify(") || !file.text.contains("SpringBootTest") {
+        let signals = SIGNALS.iter().any(|mark| file.text.contains(mark));
+        if signals || !is_test(&file.path) || !file.text.contains("verify(") || !file.text.contains("SpringBootTest") {
             return;
         }
         let scope = FileScope::of(file);
@@ -198,7 +244,8 @@ impl UnawaitedAsyncVerificationInTest {
             let Some((field, method)) = verification(file, call) else { return };
             let Some(class) = mocks.get(field) else { return };
             let Some(test) = ancestor(call, "method_declaration") else { return };
-            if !in_context_test(file, call) || may_wait(&resolver, &methods, test) {
+            let runs = annotated(file, test, &TESTS) && in_context_test(file, call);
+            if !runs || may_wait(&resolver, &methods, test) || base_may_wait(project, &resolver, test) {
                 return;
             }
             let read = self.read.get_or_init(|| read(project, &is_test));
@@ -207,7 +254,10 @@ impl UnawaitedAsyncVerificationInTest {
             }
             let simple = class.rsplit(['.', '/', '$']).next().unwrap_or(class);
             let message = format!(
-                "The code under test calls {simple}.{method} only from work it hands to another thread, and this verify does not wait for it: it can run before the work does, so the test fails by timing, and never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) for never()."
+                "The code under test calls {simple}.{method} only from work it hands to another thread, and this \
+                 verify does not wait for it: it can run before the work does, so the test fails by timing, and \
+                 never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) \
+                 for never()."
             );
             report(out, file, call, ID, message);
         });
