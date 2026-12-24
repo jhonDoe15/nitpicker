@@ -12,8 +12,7 @@ import {
   vocabularyOf,
 } from '../rules/runner-apis/runner-option.mts';
 import { folderRelativePaths, isCollectedByNestedRunner } from './collected-elsewhere.mts';
-
-const TYPE_TEST_NAME = /\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
+import { TYPE_TEST_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 type CollectionContext = Parameters<typeof isCollectedByRunner>[0];
 
@@ -65,7 +64,7 @@ function runtimeImports(entries: string[], files: ReadonlySet<string>): Readonly
 export function isCollected(context: CollectionContext, followImports = true): boolean {
   return (
     collectedByRunner(context) ||
-    (runnerOf(context) === 'vitest' && TYPE_TEST_NAME.test(context.filename)) ||
+    (runnerOf(context) === 'vitest' && TYPE_TEST_FILE.test(context.filename)) ||
     (followImports &&
       existsSync(context.filename) &&
       importedTests()(context).has(path.resolve(context.filename)))

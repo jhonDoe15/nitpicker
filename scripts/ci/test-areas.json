@@ -7,7 +7,8 @@
     "nitpicker.config.json",
     ".github/workflows/**",
     "scripts/ci/**",
-    "scripts/test-shards/**"
+    "scripts/test-shards/**",
+    "scripts/test-coverage/e2e/**"
   ],
   "runAllRoots": ["vitest.config.mts"],
   "setupFiles": {
@@ -274,6 +275,12 @@
       "kind": "package",
       "calls": ["import(pathToFileURL(file).href)"],
       "reason": "Loads the import entry of an installed sinon package's manifest."
+    },
+    {
+      "file": "languages/typescript/adapters/test-runners/mocha/restore-sinon.test.mts",
+      "kind": "package",
+      "calls": ["import(path.join(root, 'node_modules/sinon/esm.mjs'))"],
+      "reason": "Imports the sinon stand-in the test writes into its temporary project."
     },
     {
       "file": "languages/typescript/adapters/typecheck/native-diagnostics.mts",

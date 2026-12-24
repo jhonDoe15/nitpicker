@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { findFunction } from '../extract/module-bindings.mts';
 import { depthFirst } from '../model/traversal.mts';
 import type { EntryFunction, RequireModule } from '../model/contract-types.mts';
+import { PLAIN_SCRIPT_FILE } from '../../../shared/patterns/file-patterns.mts';
 
 type ExportsObject = Record<string, unknown>;
 type ModuleFactory = (
@@ -92,7 +93,7 @@ export function compileEntry({
   entry: string;
 }): (requireModule: RequireModule) => EntryFunction {
   const output = ts.transpileModule(text, {
-    fileName: file.replace(/\.[cm]?[jt]s$/, '.ts'),
+    fileName: file.replace(PLAIN_SCRIPT_FILE, '.ts'),
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const wrapped = `(function (exports, require, module) {\n${output}\nexports.__flowEntry = ${entry};\n})`;

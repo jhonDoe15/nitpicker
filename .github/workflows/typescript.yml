@@ -316,7 +316,8 @@ jobs:
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.shards != '[]'
     needs: [changes, test-shard]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Includes the wait for the end-to-end suites of the commit, at most an hour.
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -343,6 +344,29 @@ jobs:
           npx vitest --merge-reports=reports/test-blobs
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/test-results
           --reporter=json --outputFile=reports/test-results/test-report.json
+      # The end-to-end suites run in their own workflows and record what they reach. Their counts are
+      # added to the entries of the test shards, so what they cover is not reported as never run.
+      - name: Wait for the end-to-end suites of this commit
+        id: suites
+        uses: actions/github-script@v8.0.0
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        with:
+          script: |
+            const { recordedSuiteRuns } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/test-coverage/e2e/suite-runs.mts`);
+            await recordedSuiteRuns({ github, context, core, headSha: process.env.HEAD_SHA });
+      - name: Download the coverage the end-to-end suites recorded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ steps.suites.outputs.runs }}
+        run: |
+          for id in $RUNS; do
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --pattern 'e2e-coverage-*' --dir "reports/e2e-coverage/$id" ||
+              echo "::warning::Run $id has no end-to-end coverage"
+          done
+      - run: >-
+          node scripts/test-coverage/e2e/add-recorded.mts
+          reports/test-results/coverage-final.json reports/e2e-coverage
       # A push run of this workflow on the base commit recorded the base test results: reading them
       # lets the gate compare coverage with the base instead of judging the base as not run. A push
       # run records the whole suite, so this is done only when the head ran the whole suite too
