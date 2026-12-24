@@ -80,9 +80,22 @@ function isCopyingUse(parent: TSESTree.Node | undefined, outer: TSESTree.Node): 
   );
 }
 
+export function isHookDependency(parent: TSESTree.Node | undefined): boolean {
+  if (parent?.type !== AST_NODE_TYPES.ArrayExpression) {
+    return false;
+  }
+  const call = parent.parent;
+  return (
+    call.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments[1] === parent &&
+    call.callee.type === AST_NODE_TYPES.Identifier &&
+    /^use[A-Z]/u.test(call.callee.name)
+  );
+}
+
 export function isReadOnlyUse(node: TSESTree.Node): boolean {
   const outer = outerOf(node);
-  if (isCopyingUse(outer.parent, outer)) {
+  if (isCopyingUse(outer.parent, outer) || isHookDependency(outer.parent)) {
     return true;
   }
   const method = methodCallOn(node);

@@ -30,7 +30,12 @@ tester.run('no-costly-collection-form boundaries', rule, {
     `${LOAD}for (const e of events) { rows.find((r) => { log(r); return r.id === e.id; }); }`,
     'for (const e of events) { globalRows.find((r) => r.id === e.id); }',
     'for (const e of events) { getRows().find((r) => r.id === e.id); }',
-    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es) { for (const e of es) { this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } async run(es) { for (const e of es) { await save(e); this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es) { for (const e of es) { this.tick(); this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es, done) { for (const e of es) { done(e); this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es, hooks) { for (const e of es) { hooks.done(e); this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es) { for (const e of es) { notify(this); this.#rows.find((r) => r.id === e); } } }',
+    'class Bus { #rows = load(); reset() { this.#rows = []; } run(es) { for (const e of es) { this.#rows.find((r) => r.id === e); this.#rows = next(e); } } }',
     'class Bus { #rows = load(); reset = () => { this.#rows = []; }; run(es) { for (const e of es) { this.#rows.find((r) => r.id === e); } } }',
     `${LOAD}queue.enqueue(function () { rows.find((r) => r.id === next); });`,
     `${LOAD}const best = rows.toSorted(byDate).at();`,
@@ -47,6 +52,14 @@ tester.run('no-costly-collection-form boundaries', rule, {
     'export function f(os: O[], rs: R[]) { const seen = rs[pick]((r) => r.id); return os.filter((o) => seen.includes(o.id)); }',
   ],
   invalid: [
+    {
+      code: `${LOAD}const failed = []; collect(failed); failed.push(1); for (const i of failed) { use(rows.find((r) => r.id === i)); }`,
+      errors: [MAP('rows', 'find', 'id')],
+    },
+    {
+      code: 'class Bus { #rows = load(); reset() { this.#rows = []; } run(es) { for (const e of es) { this.#rows.find((r) => r.id === e); } } }',
+      errors: [MAP('this.#rows', 'find', 'id')],
+    },
     {
       code: 'const ids = []; for (const r of rows) { if (-1 === ids.indexOf(r)) ids.push(r); }',
       errors: [SET('ids', 'indexOf')],

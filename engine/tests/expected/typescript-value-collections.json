@@ -447,6 +447,132 @@
   ]
  ],
  [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  10,
+  61,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  10,
+  77
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  11,
+  54,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  11,
+  70,
+  null,
+  [
+   842,
+   860,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  12,
+  54,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  12,
+  70,
+  null,
+  [
+   944,
+   962,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  13,
+  52,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  13,
+  68
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  2,
+  32,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  2,
+  48
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  3,
+  27,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  3,
+  43,
+  null,
+  [
+   106,
+   124,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  4,
+  47,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  4,
+  63
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  5,
+  80,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  5,
+  96
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  6,
+  61,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  6,
+  77
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  7,
+  55,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  7,
+  71
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  8,
+  65,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  8,
+  81
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  9,
+  67,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  9,
+  83
+ ],
+ [
   "fixes/fallback-spread-fix-on-type-parameters/0/tmp/nitpicker-fallback-spread-cbghWv/src/case-ff8c0272-51b2-4707-93c4-b41747fa513f.ts",
   "nitpicker/no-wasted-collection-step",
   1,
@@ -4047,6 +4173,330 @@
   16
  ],
  [
+  "no-costly-collection-form/forms/boundaries/104.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  91,
+  "`this.#rows.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  125
+ ],
+ [
+  "no-costly-collection-form/forms/boundaries/98.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  90,
+  "`this.#rows.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  124
+ ],
+ [
+  "no-costly-collection-form/forms/collected/53.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  19,
+  "`groups` is appended to and searched by `productId`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `productId`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  4,
+  76
+ ],
+ [
+  "no-costly-collection-form/forms/collected/54.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  19,
+  "`all` is appended to and searched by `id`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `id`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  3,
+  59
+ ],
+ [
+  "no-costly-collection-form/forms/collected/55.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  9,
+  "`buyers` is appended to and searched by `userId`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `userId`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  4,
+  56
+ ],
+ [
+  "no-costly-collection-form/forms/collected/56.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  16,
+  "`last` is appended to and searched by `key`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `key`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  4,
+  64
+ ],
+ [
+  "no-costly-collection-form/forms/collected/65.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  5,
+  "This loop walks all of `orders` for every element only to find the items whose `userId` matches. Build a `Map` keyed by `userId` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+  8,
+  6
+ ],
+ [
+  "no-costly-collection-form/forms/collected/66.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  5,
+  "This loop walks all of `users` for every element only to find the items whose `id` matches. Build a `Map` keyed by `id` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+  9,
+  6
+ ],
+ [
+  "no-costly-collection-form/forms/collected/67.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  5,
+  "This loop walks all of `users` for every element only to find the items whose `id` matches. Build a `Map` keyed by `id` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+  7,
+  6
+ ],
+ [
+  "no-costly-collection-form/forms/collected/68.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  5,
+  "This loop walks all of `edges` for every element only to find the items whose `source` matches. Build a `Map` keyed by `source` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+  6,
+  6
+ ],
+ [
+  "no-costly-collection-form/forms/collected/69.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  5,
+  "This loop walks all of `orders` for every element only to find the items whose `userId` matches. Build a `Map` keyed by `userId` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+  5,
+  7
+ ],
+ [
+  "no-costly-collection-form/forms/left-alone/29.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  48,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  94
+ ],
+ [
+  "no-costly-collection-form/forms/left-alone/30.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  32,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  78
+ ],
+ [
+  "no-costly-collection-form/forms/left-alone/47.ts",
+  "nitpicker/no-costly-collection-form",
+  14,
+  16,
+  "`input.orders.filter` compares `userId` against every item, once per iteration, item or event. Group the items by `userId` once, outside the loop (`Map.groupBy(input.orders, (item) => item.userId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  14,
+  72
+ ],
+ [
+  "no-costly-collection-form/forms/left-alone/47.ts",
+  "nitpicker/no-costly-collection-form",
+  9,
+  12,
+  "`input.stores.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  9,
+  63
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/0.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  38,
+  "`input.users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  90
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/1.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  40,
+  "`result.rows.created.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  93
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/10.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  32,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  75
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/11.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  37,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  92
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/12.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  5,
+  "`products.find` compares `sku and stock.store` against every item, once per iteration, item or event. Build a `Map` keyed by `sku and stock.store` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  86
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/13.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  33,
+  "`books.filter` compares `room and row` against every item, once per iteration, item or event. Group the items by `room and row` once, outside the loop (`Map.groupBy(books, (item) => item.room and row)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  98
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/14.ts",
+  "nitpicker/no-costly-collection-form",
+  5,
+  16,
+  "`users.find` compares `email.toLowerCase()` against every item, once per iteration, item or event. Build a `Map` keyed by `email.toLowerCase()` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  5,
+  72
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/15.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  30,
+  "`seats.some` compares `start.toISOString()` against every item, once per iteration, item or event. Build a `Map` keyed by `start.toISOString()` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  99
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/16.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  9,
+  "`lines.filter` compares `orderId` against every item, once per iteration, item or event. Group the items by `orderId` once, outside the loop (`Map.groupBy(lines, (item) => item.orderId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  4,
+  63
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/17.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  35,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  84
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/18.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  32,
+  "`users.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  65
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/19.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  30,
+  "`orders.filter` compares `userId` against every item, once per iteration, item or event. Group the items by `userId` once, outside the loop (`Map.groupBy(orders, (item) => item.userId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  3,
+  65
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/2.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  26,
+  "`data.products.filter` compares `categoryId` against every item, once per iteration, item or event. Group the items by `categoryId` once, outside the loop (`Map.groupBy(data.products, (item) => item.categoryId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  3,
+  95
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/20.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  44,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  89
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/3.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  32,
+  "`(users ?? []).find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  86
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/4.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  32,
+  "`(users || []).some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  86
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/5.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  32,
+  "`Object.values(usersByEmail).find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  100
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/6.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  16,
+  "`[...sessions.values()].find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  4,
+  79
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/7.ts",
+  "nitpicker/no-costly-collection-form",
+  9,
+  16,
+  "`this.products.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  9,
+  79
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/8.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  34,
+  "`before.map((old) => old.id).includes(user.id)` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+  2,
+  79
+ ],
+ [
+  "no-costly-collection-form/forms/lookups/9.ts",
+  "nitpicker/no-costly-collection-form",
+  4,
+  48,
+  "`pendingIds.includes(user.id)` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+  4,
+  76
+ ],
+ [
   "no-costly-collection-form/no-costly-collection-form/60.ts",
   "nitpicker/no-costly-collection-form",
   1,
@@ -4621,131 +5071,5 @@
   "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
   8,
   51
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  10,
-  61,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  10,
-  77
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  11,
-  54,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  11,
-  70,
-  null,
-  [
-   842,
-   860,
-   "Array.from(x)"
-  ]
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  12,
-  54,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  12,
-  70,
-  null,
-  [
-   944,
-   962,
-   "Array.from(x)"
-  ]
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  13,
-  52,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  13,
-  68
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  2,
-  32,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  2,
-  48
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  3,
-  27,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  3,
-  43,
-  null,
-  [
-   106,
-   124,
-   "Array.from(x)"
-  ]
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  4,
-  47,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  4,
-  63
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  5,
-  80,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  5,
-  96
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  6,
-  61,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  6,
-  77
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  7,
-  55,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  7,
-  71
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  8,
-  65,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  8,
-  81
- ],
- [
-  "fixes/catch-parameter-scope/0.ts",
-  "nitpicker/no-wasted-collection-step",
-  9,
-  67,
-  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
-  9,
-  83
  ]
 ]

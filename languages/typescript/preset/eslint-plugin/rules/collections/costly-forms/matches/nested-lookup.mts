@@ -1,0 +1,139 @@
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { isFunction } from '../../../typed/syntax-views.mts';
+import { memberName, unwrapped } from '../repeated-runs.mts';
+import { sourceOf } from '../receivers/sources.mts';
+import { isRepeated } from '../scans/repetition.mts';
+import { comparisonIn, itemNamed, itemOf, type Comparison, type Item } from './comparison.mts';
+
+type Finding = TSESLint.ReportDescriptor<'nestedLookup'>;
+
+type Inner = {
+  readonly list: TSESTree.Node;
+  readonly item: Item;
+  readonly body: TSESTree.Node;
+  readonly skip: string;
+};
+
+function forOfInner(loop: TSESTree.ForOfStatement): Inner | undefined {
+  const { left, right, body } = loop;
+  if (left.type !== AST_NODE_TYPES.VariableDeclaration) {
+    return undefined;
+  }
+  const item = itemOf(left.declarations[0]?.id);
+  return item && { list: right, item, body, skip: AST_NODE_TYPES.ContinueStatement };
+}
+
+function counterOf(loop: TSESTree.ForStatement): string | undefined {
+  const { init } = loop;
+  const declared =
+    init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
+  return declared?.id.type === AST_NODE_TYPES.Identifier &&
+    declared.init?.type === AST_NODE_TYPES.Literal &&
+    declared.init.value === 0
+    ? declared.id.name
+    : undefined;
+}
+
+function boundedList(test: TSESTree.Node | null, counter: string): TSESTree.Node | undefined {
+  if (test?.type !== AST_NODE_TYPES.BinaryExpression || test.operator !== '<') {
+    return undefined;
+  }
+  const { left, right } = test;
+  return left.type === AST_NODE_TYPES.Identifier &&
+    left.name === counter &&
+    right.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(right) === 'length'
+    ? right.object
+    : undefined;
+}
+
+function countedInner(sourceCode: SourceCode, loop: TSESTree.ForStatement): Inner | undefined {
+  const counter = counterOf(loop);
+  const list = counter === undefined ? undefined : boundedList(loop.test, counter);
+  if (counter === undefined || list === undefined) {
+    return undefined;
+  }
+  const element = `${sourceCode.getText(list)}[${counter}]`;
+  const item = itemNamed((node) => sourceCode.getText(node) === element, counter);
+  return { list, item, body: loop.body, skip: AST_NODE_TYPES.ContinueStatement };
+}
+
+function eachInner(call: TSESTree.CallExpression): Inner | undefined {
+  const callee = unwrapped(call.callee);
+  const [callback] = call.arguments;
+  if (
+    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    memberName(callee) !== 'forEach' ||
+    !callback ||
+    !isFunction(callback)
+  ) {
+    return undefined;
+  }
+  const item = itemOf(callback.params[0]);
+  return (
+    item && {
+      list: callee.object,
+      item,
+      body: callback.body,
+      skip: AST_NODE_TYPES.ReturnStatement,
+    }
+  );
+}
+
+function statementsOf(body: TSESTree.Node): readonly TSESTree.Node[] {
+  return body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
+}
+
+function skips(node: TSESTree.Node, skip: string): boolean {
+  const [only, more] = statementsOf(node);
+  return (
+    more === undefined &&
+    only?.type === skip &&
+    !(only.type === AST_NODE_TYPES.ReturnStatement && only.argument !== null)
+  );
+}
+
+function matched({ item, body, skip }: Inner): Comparison | undefined {
+  const statements = statementsOf(body);
+  const [first] = statements;
+  if (first?.type !== AST_NODE_TYPES.IfStatement || first.alternate !== null) {
+    return undefined;
+  }
+  const test = unwrapped(first.test);
+  if (
+    test.type === AST_NODE_TYPES.BinaryExpression &&
+    (test.operator === '!==' || test.operator === '!=')
+  ) {
+    return skips(first.consequent, skip)
+      ? comparisonIn(item, { ...test, operator: '===' } as TSESTree.Node)
+      : undefined;
+  }
+  return statements.length === 1 ? comparisonIn(item, test) : undefined;
+}
+
+function innerOf(sourceCode: SourceCode, node: TSESTree.Node): Inner | undefined {
+  if (node.type === AST_NODE_TYPES.ForOfStatement) {
+    return forOfInner(node);
+  }
+  if (node.type === AST_NODE_TYPES.ForStatement) {
+    return countedInner(sourceCode, node);
+  }
+  return node.type === AST_NODE_TYPES.CallExpression ? eachInner(node) : undefined;
+}
+
+export function nestedLookup(sourceCode: SourceCode, node: TSESTree.Node): Finding | undefined {
+  const inner = innerOf(sourceCode, node);
+  const comparison = inner && matched(inner);
+  if (inner === undefined || comparison === undefined) {
+    return undefined;
+  }
+  const source = sourceOf(sourceCode, unwrapped(inner.list));
+  return source && isRepeated(sourceCode, node, source.boundary)
+    ? {
+        node,
+        messageId: 'nestedLookup',
+        data: { name: source.name, key: comparison.keys.join(' and ') },
+      }
+    : undefined;
+}

@@ -1,0 +1,182 @@
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { contains, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import { isFunction } from '../../../typed/syntax-views.mts';
+import { memberName, methodCallOn, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
+import { isDedupe } from '../keyed-lookup.mts';
+import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
+import { repeats } from '../scans/fixed-repeats.mts';
+import { isRepeated } from '../scans/repetition.mts';
+import { callbackComparison, type Comparison } from './comparison.mts';
+
+type Finding = TSESLint.ReportDescriptor<'listAsMap'>;
+
+const { DefinitionType } = TSESLint.Scope;
+
+const SEARCHES = new Set(['find', 'findIndex', 'findLast', 'findLastIndex', 'some']);
+const REDUCERS = new Set(['reduce', 'reduceRight']);
+
+type Collected = {
+  readonly variable: TSESLint.Scope.Variable;
+  readonly boundary: TSESTree.Node;
+};
+
+function isEmptyArray(node: TSESTree.Node | null | undefined): boolean {
+  const value = node ? unwrapped(node) : undefined;
+  return value?.type === AST_NODE_TYPES.ArrayExpression && value.elements.length === 0;
+}
+
+function startsEmpty(fn: TSESTree.Node): boolean {
+  const call = outerOf(fn).parent;
+  if (call?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const callee = unwrapped(call.callee);
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    REDUCERS.has(memberName(callee) ?? '') &&
+    isEmptyArray(call.arguments[1])
+  );
+}
+
+function collectedList(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): Collected | undefined {
+  const variable = variableNamed(sourceCode, identifier);
+  const definition = variable?.defs[0];
+  if (variable === undefined || definition === undefined) {
+    return undefined;
+  }
+  if (definition.type === DefinitionType.Variable) {
+    return isEmptyArray(definition.node.init)
+      ? { variable, boundary: definition.parent }
+      : undefined;
+  }
+  if (definition.type !== DefinitionType.Parameter || !isFunction(definition.node)) {
+    return undefined;
+  }
+  const fn = definition.node;
+  return fn.params[0] === definition.name && startsEmpty(fn)
+    ? { variable, boundary: fn.parent }
+    : undefined;
+}
+
+function propertiesOf(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+): TSESTree.ObjectExpression | undefined {
+  const value = unwrapped(node);
+  if (value.type === AST_NODE_TYPES.ObjectExpression) {
+    return value;
+  }
+  const definition =
+    value.type === AST_NODE_TYPES.Identifier
+      ? variableNamed(sourceCode, value)?.defs[0]
+      : undefined;
+  const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
+  return init?.type === AST_NODE_TYPES.ObjectExpression ? init : undefined;
+}
+
+function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Comparison): boolean {
+  const object = propertiesOf(sourceCode, added);
+  return comparison.keys.every((key, index) => {
+    const compared = comparison.compared[index];
+    return object?.properties.some(
+      (property) =>
+        property.type === AST_NODE_TYPES.Property &&
+        property.key.type === AST_NODE_TYPES.Identifier &&
+        property.key.name === key &&
+        compared !== undefined &&
+        sourceCode.getText(property.value) === sourceCode.getText(compared),
+    );
+  });
+}
+
+type Use = 'adds' | 'keeps' | 'other';
+
+function assignedItem(member: TSESTree.MemberExpression): TSESTree.Node | undefined {
+  const { parent } = member;
+  return parent.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member
+    ? parent.right
+    : undefined;
+}
+
+function useOf(sourceCode: SourceCode, node: TSESTree.Node, comparison: Comparison): Use {
+  if (node.parent?.type === AST_NODE_TYPES.ReturnStatement) {
+    return 'keeps';
+  }
+  const method = methodCallOn(node);
+  if (method === undefined) {
+    return 'other';
+  }
+  if (method.call !== undefined) {
+    const [added] = method.call.arguments;
+    if (method.name === 'push' && added && carries(sourceCode, added, comparison)) {
+      return 'adds';
+    }
+    return SEARCHES.has(method.name ?? '') ? 'keeps' : 'other';
+  }
+  const item = assignedItem(method.member);
+  if (item !== undefined) {
+    return carries(sourceCode, item, comparison) ? 'keeps' : 'other';
+  }
+  return isAssignmentTarget(method.member) ? 'other' : 'keeps';
+}
+
+function isCollectedByKey(
+  sourceCode: SourceCode,
+  { variable, boundary }: Collected,
+  { call, comparison }: { call: TSESTree.CallExpression; comparison: Comparison },
+): boolean {
+  const repeating = sourceCode
+    .getAncestors(call)
+    .find((node) => repeats(node) && !contains(node, boundary));
+  if (repeating === undefined) {
+    return false;
+  }
+  const uses = variable.references
+    .filter((reference) => !reference.init && contains(repeating, reference.identifier))
+    .map((reference) => useOf(sourceCode, reference.identifier, comparison));
+  return uses.includes('adds') && !uses.includes('other');
+}
+
+function keyChanges(sourceCode: SourceCode, call: TSESTree.Node, keys: readonly string[]): boolean {
+  const owner = sourceCode.getAncestors(call).findLast(isFunction) ?? sourceCode.ast;
+  return someNode(owner, (node) => {
+    const name = node.type === AST_NODE_TYPES.MemberExpression ? memberName(node) : undefined;
+    return name !== undefined && keys.includes(name) && isAssignmentTarget(node);
+  });
+}
+
+export function listAsMap(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): Finding | undefined {
+  const callee = unwrapped(call.callee);
+  const [callback, more] = call.arguments;
+  if (callee.type !== AST_NODE_TYPES.MemberExpression || !callback || more !== undefined) {
+    return undefined;
+  }
+  const receiver = unwrapped(callee.object);
+  const comparison = SEARCHES.has(memberName(callee) ?? '')
+    ? callbackComparison(callback)
+    : undefined;
+  if (receiver.type !== AST_NODE_TYPES.Identifier || comparison === undefined) {
+    return undefined;
+  }
+  const collected = collectedList(sourceCode, receiver);
+  if (
+    collected === undefined ||
+    !isRepeated(sourceCode, call, collected.boundary) ||
+    isDedupe(sourceCode, call) ||
+    !isCollectedByKey(sourceCode, collected, { call, comparison }) ||
+    keyChanges(sourceCode, call, comparison.keys)
+  ) {
+    return undefined;
+  }
+  return {
+    node: call,
+    messageId: 'listAsMap',
+    data: { name: receiver.name, key: comparison.keys.join(' and ') },
+  };
+}

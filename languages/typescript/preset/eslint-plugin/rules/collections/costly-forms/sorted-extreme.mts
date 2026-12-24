@@ -47,7 +47,12 @@ function takesEnd(call: TSESTree.CallExpression): boolean {
   if (method?.member !== undefined) {
     return isFirstElementRead(method.member);
   }
-  return method?.call !== undefined && callsForEnd(method.name, method.call.arguments);
+  if (method?.call === undefined) {
+    return false;
+  }
+  const callee = calledMember(method.call);
+  const called = callee !== undefined && method.name === undefined && isFirstElementRead(callee);
+  return called || callsForEnd(method.name, method.call.arguments);
 }
 
 function callsForEnd(name: string | undefined, args: TSESTree.CallExpressionArgument[]): boolean {

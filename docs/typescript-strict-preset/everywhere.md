@@ -193,25 +193,33 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   recursive function such as a visitor; an array also used by position (`xs[i]`, `splice`, `sort`,
   `pop`, `shift`, `at`, a positional `indexOf`) is left alone. Allowed form: a `Set` (`add`, `has`;
   `[...set]` keeps insertion order). It reports `find`, `findIndex`, `findLast`,
-  `findLastIndex` or `some` whose callback only compares a property of the item with `===` or `==`
-  to a value that is not a literal (`handlers.find((h) => h.message === event.type)`), inside a
-  loop, an iteration callback (`map`, `forEach`, `filter`, `reduce` and the like) or a listener
-  (`on`, `once`, `addListener`, `prependListener`, `addEventListener`, `subscribe`), on a binding declared outside it that is never
-  reassigned or changed in place (`push`, `splice`, `sort` and the like), or a `this` field that
-  only the constructor assigns. Allowed form: a `Map` built once, before the loop or handler. It
-  reports `filter` with such a callback in a loop or iteration callback (allowed form: group once with
-  `Map.groupBy` and `get`), and `includes(value)` or `indexOf(value)` there on a binding that is an
-  array (annotated `T[]`, `readonly T[]` or `Array<T>`, or built by `map`, `filter`, `slice`, `split`,
-  `[...x]`, `Array.from` or `Object.keys` and the like, not from a literal) and never changed, when
-  `value` reads the loop variable or a callback parameter (allowed form: a `Set` of the items, or a
-  `Map` from item to position for `indexOf`). A `filter`, `includes` or `indexOf` whose loops all run
-  over an array literal or up to a literal bound (`for (let i = 0; i < 3; i++)`) is not reported. It
-  reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`, `.at(-1)`, `.pop()`, `.shift()`
-  or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
+  `findLastIndex`, `some` or `filter` that runs once per item and only compares keys of the item,
+  joined by `&&`, with values that are not literals (`handlers.find((h) => h.message === event.type)`,
+  `users.find(({ id }) => id === order.userId)`). A key may go through `toLowerCase`, `toUpperCase`,
+  `trim`, `toString`, `toISOString`, `getTime` or `valueOf`. The lodash forms of `find`, `findIndex`,
+  `filter` and `some` count too, with a callback, an object with one key or `[key, value]`. "Once per
+  item" means inside a loop or an iteration callback (`map`, `forEach`, `filter`, `reduce` and the
+  like) that the list is declared outside of; a listener such as `on` or `subscribe` alone does not
+  count. The searched list is one that stays the same: a
+  variable or a property of one that nothing reassigns, writes, changes in place or passes to a call,
+  also behind `?? []` or `|| []`, as `Object.values(x)` or `[...x.values()]`, or a private field that
+  nothing fills while the loop runs (no `await`, no call of a method of the object or of a callback
+  that was passed in). Allowed form: a `Map` built once before the loop (`Map.groupBy` when several
+  items can match). It reports `includes(value)` or `indexOf(value)` on a list built by `map`,
+  `filter`, `flatMap` or a spread, also inline (`before.map((old) => old.id).includes(user.id)`) or
+  kept by `useMemo`, when `value` changes with the loop; a list that comes in as a parameter is not
+  reported, since its size is not known. Allowed form: a `Set` of the items. It reports a list that
+  starts empty, is searched by key and gets `push` of an object holding that key (use a `Map`), and a
+  loop in a loop whose body is only an `if` without `else` that matches a key, or starts with
+  `if (a.key !== b) continue;`. None of these is reported for a list written out in the file, when
+  every loop around the search has a fixed number of turns (a written-out list, `slice(0, 3)`, a
+  literal loop bound), or when the search runs once because its branch returns, throws or breaks out
+  of the loop. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
+  `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
   again later, or on a property, keeps the sorted array and is left alone. Allowed form: one pass
   with `reduce`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that
   always stays a handful of items. The rule reads no types, so it behaves the same in the
-  JavaScript preset; it reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
+  JavaScript preset; the `Set` form reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
   `FURB192` (Python), `pmd/ListUsedAsSet`, `pmd/LinearLookupInLoop` and `pmd/SortForExtreme` (Java)
   and `kotlin-source/` rules of the same names (Kotlin). Only this rule also reads `indexOf`
   and identity `some` as membership tests and listeners as repeated runs.
@@ -1910,7 +1918,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   accepts `/srv-other`. The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
