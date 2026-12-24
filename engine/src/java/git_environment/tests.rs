@@ -90,7 +90,10 @@ class Repo {
 }
 "#;
     assert_eq!(lines(TEST, helper), vec![8]);
-    assert_eq!(lines(TEST, &helper.replace("\"init\", \"-q\"", "\"status\"").replace("\"add\", \".\"", "\"log\"")), Vec::<usize>::new());
+    assert_eq!(
+        lines(TEST, &helper.replace("\"init\", \"-q\"", "\"status\"").replace("\"add\", \".\"", "\"log\"")),
+        Vec::<usize>::new()
+    );
 }
 
 #[test]
@@ -131,4 +134,47 @@ class Repo {
 }
 "#;
     assert_eq!(lines(TEST, text), vec![4, 6, 7, 8]);
+}
+
+#[test]
+fn a_command_given_later_is_read() {
+    let text = r#"
+class Repo {
+    void run(File dir) throws Exception {
+        ProcessBuilder b = new ProcessBuilder();
+        b.command("git", "init");
+        b.directory(dir);
+        new ProcessBuilder("git", "status").command("git", "log").directory(dir).start();
+    }
+}
+"#;
+    assert_eq!(lines(TEST, text), vec![4]);
+}
+
+#[test]
+fn a_loop_is_read_from_the_list_it_goes_over() {
+    let text = r#"
+class Repo {
+    @TempDir File dir;
+    void run() throws Exception {
+        for (String read : List.of("log", "show")) git(read);
+    }
+    void git(String command) throws Exception {
+        new ProcessBuilder("git", command).directory(dir).start();
+    }
+}
+"#;
+    assert_eq!(lines(TEST, text), Vec::<usize>::new());
+    assert_eq!(lines(TEST, &text.replace("show", "init")), vec![8]);
+}
+
+#[test]
+fn removing_another_variable_does_not_handle_gits() {
+    for removed in [
+        r#"b.environment().remove("LANG");"#,
+        r#"for (String key : List.of("GIT_AUTHOR_NAME", "GIT_EDITOR")) b.environment().remove(key);"#,
+    ] {
+        let text = format!("{HELPERS}class Other {{ void x(ProcessBuilder b) {{ {removed} }} }}\n");
+        assert_eq!(lines(TEST, &text).len(), 4, "{removed}");
+    }
 }

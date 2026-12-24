@@ -54,5 +54,57 @@
   "eac2e30a0332": {
     "verdict": "true",
     "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "f91bea012bea": {
+    "verdict": "unrelated",
+    "reason": "Reports a command built from a variable, before and after the fix alike; it says nothing about the environment."
+  },
+  "ecb417ca2b90": {
+    "verdict": "unrelated",
+    "reason": "Reports a command built from a variable, before and after the fix alike; it says nothing about the environment."
+  },
+  "4f9f56c78f49": {
+    "verdict": "true",
+    "reason": "A fixture git write in another folder with the inherited environment; the fix commit takes git's variables out of this command."
+  },
+  "67abc0d66266": {
+    "verdict": "true",
+    "reason": "A fixture git write in another folder with the inherited environment; the fix commit takes git's variables out of this command."
+  },
+  "3a1de5849361": {
+    "verdict": "true",
+    "reason": "The helper is called with init, checkout, config, add and commit on a temporary folder and keeps the inherited environment."
+  },
+  "451e0f87dcf7": {
+    "verdict": "true",
+    "reason": "The helper runs the git commands its callers pass, init, config, add and commit among them, in a temporary folder with the inherited environment."
+  },
+  "94586a013a52": {
+    "verdict": "true",
+    "reason": "The helper runs init, add and commit in a temporary folder; it sets config variables only, so GIT_DIR still applies."
+  },
+  "f6c761dc5d08": {
+    "verdict": "true",
+    "reason": "The helper runs init, add and commit in a temporary folder; it sets config variables only, so GIT_DIR still applies."
+  },
+  "f495bad89dc1": {
+    "verdict": "true",
+    "reason": "The helper runs init, add and commit in a temporary folder; it sets config variables only, so GIT_DIR still applies."
+  },
+  "d84e4f22c608": {
+    "verdict": "true",
+    "reason": "The helper runs git init, remote add, checkout or commit in another folder with the inherited environment."
+  },
+  "08ca71ab620d": {
+    "verdict": "true",
+    "reason": "The helper runs git init, remote add, checkout or commit in another folder with the inherited environment."
+  },
+  "4edc46767d70": {
+    "verdict": "true",
+    "reason": "The test utility runs git init, add, commit and push in a generated folder with the inherited environment."
+  },
+  "4cdbf55604fb": {
+    "verdict": "true",
+    "reason": "The test repository class runs init, add and commit in its own folder with the inherited environment."
   }
 }

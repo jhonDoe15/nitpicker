@@ -1,7 +1,7 @@
 //! `no-inherited-git-environment`: git run in another folder with the caller's `GIT_` variables, which make it act on
 //! the caller's repository instead.
 use super::git_command::of_list;
-use crate::git_commands::{GitCommand, handles_git_variables, of_line};
+use crate::git_commands::{GitCommand, Verdict, handles_git_variables, of_line};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;
@@ -138,7 +138,12 @@ pub fn check(context: &mut Context) {
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
         let Some(method) = call.node("callee").and_then(|callee| callee_method(callee, &bindings)) else { continue };
         let Some(run) = run(env, call, &method) else { continue };
-        if run.command.writes_in(temporary) && moves_with_inherited_environment(env, &run) {
+        let changes = match run.command.verdict {
+            Verdict::Writes => true,
+            Verdict::Unknown => temporary,
+            Verdict::Reads => false,
+        };
+        if changes && moves_with_inherited_environment(env, &run) {
             found.push((call.start(), call.end()));
         }
     }

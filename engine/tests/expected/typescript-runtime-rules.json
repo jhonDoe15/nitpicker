@@ -6651,6 +6651,51 @@
   83
  ],
  [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  10,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  10,
+  57
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  11,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  11,
+  71
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  4,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  4,
+  54
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  9,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  9,
+  66
+ ],
+ [
   "no-inherited-git-environment/06.test.ts",
   "nitpicker/no-wrapper-only-timeout",
   18,

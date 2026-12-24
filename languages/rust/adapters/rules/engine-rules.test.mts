@@ -88,7 +88,7 @@ describe('rustRuleFindings', () => {
     expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
   });
 
-  it('runs the rules on tests on test code that declares a test or uses the temp folder', () => {
+  it('runs the rules on tests on test code that declares a test, uses the temp folder or runs git', () => {
     const calls: string[][] = [];
     const tests = { ...TESTS, text: 'std::env::temp_dir();\n' };
     const found = [
@@ -116,6 +116,14 @@ describe('rustRuleFindings', () => {
     );
 
     expect(declared[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
+    const helper: string[][] = [];
+    rustRuleFindings(
+      context(process.execPath),
+      [{ ...TESTS, text: 'pub fn git() -> Command {\n    Command::new("/usr/bin/git")\n}\n' }],
+      { run: reporting([], helper) },
+    );
+
+    expect(helper[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
   });
 
   it('does not run without the engine, and fails the step when the engine fails', () => {

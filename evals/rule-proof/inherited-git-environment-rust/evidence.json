@@ -4,9 +4,9 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 53,
+    "true": 108,
     "false": 0,
-    "debatable": 2,
+    "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
@@ -156,6 +156,252 @@
           "rule": "no-inherited-git-environment-in-tests",
           "file": "rust/crates/bsl-lint/tests/citation_drift.rs",
           "line": 93,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "hook-fixture-repositories",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "cc33194fb91b",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/lanekeep-cli/tests/incremental.rs",
+          "line": 44,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "1948c140439b",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/lanekeep-core/src/changed.rs",
+          "line": 153,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pane-status-tests",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4d082b68d813",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/git/status/tests_refs.rs",
+          "line": 188,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c5cbac57042",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/watcher.rs",
+          "line": 515,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "workflow-runner-tests",
+      "kind": "fix",
+      "total": 5,
+      "findings": [
+        {
+          "key": "e0f289630b54",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/arbitre-rules/src/rules/paths_filter/tests.rs",
+          "line": 279,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "1fe699482bcc",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/arbitre-runner/src/rundir.rs",
+          "line": 591,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "23ffcac9db6b",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/arbitre-runner/src/rundir.rs",
+          "line": 662,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "8773a01f65d0",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/arbitre-workflow/src/graph/tests.rs",
+          "line": 379,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b6e34b4e775",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/arbitre/tests/update.rs",
+          "line": 438,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "terminal-git-runner",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "93e32bd8f391",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "crates/vmux_git/src/runner.rs",
+          "line": 313,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "library-comparison-fixtures",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "7a19d5cd973c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "rust/slopdesk-git/tests/parity.rs",
+          "line": 83,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "aa3f0b47d492",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "rust/slopdesk-git/tests/parity.rs",
+          "line": 100,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "asserted-clean-environment",
+      "kind": "fix",
+      "total": 9,
+      "findings": [
+        {
+          "key": "b8b33082d371",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/tracked_files.rs",
+          "line": 37,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "a195f80a74b0",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/tracked_files.rs",
+          "line": 47,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "e6203952716c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/tracked_files.rs",
+          "line": 65,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "30a210fdbade",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/tracked_files.rs",
+          "line": 75,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "675d830ac25d",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/common/mod.rs",
+          "line": 78,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "06b6860a8863",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/common/mod.rs",
+          "line": 92,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "91e912af0da1",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/common/mod.rs",
+          "line": 107,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "bfb9669dceaf",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/common/mod.rs",
+          "line": 118,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "ee595c80390b",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/common/mod.rs",
+          "line": 124,
           "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
           "verdict": "true"
         }
@@ -369,8 +615,32 @@
     {
       "name": "trench",
       "kind": "sample",
-      "total": 24,
+      "total": 25,
       "findings": [
+        {
+          "key": "6e49f368f809",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/cli/commands/remove/stateless.rs",
+          "line": 2659,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "1d95af58dec8",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/cli/commands/remove/stateless.rs",
+          "line": 2874,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "8cd46255cd57",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/cli/commands/remove/stateless.rs",
+          "line": 3504,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
         {
           "key": "ece3e73d52e4",
           "rule": "no-inherited-git-environment-in-tests",
@@ -436,28 +706,12 @@
           "verdict": "true"
         },
         {
-          "key": "7fef9d01d5e4",
-          "rule": "no-inherited-git-environment-in-tests",
-          "file": "tests/create_execution.rs",
-          "line": 18,
-          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
-          "verdict": "debatable"
-        },
-        {
           "key": "31339813f0cc",
           "rule": "no-inherited-git-environment-in-tests",
           "file": "tests/create_preview.rs",
           "line": 5,
           "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
           "verdict": "true"
-        },
-        {
-          "key": "98fcb4e7e5f3",
-          "rule": "no-inherited-git-environment-in-tests",
-          "file": "tests/create_preview.rs",
-          "line": 18,
-          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
-          "verdict": "debatable"
         },
         {
           "key": "974ef4db5470",
@@ -564,6 +818,330 @@
           "verdict": "true"
         }
       ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sentry-cli",
+      "kind": "sample",
+      "total": 10,
+      "findings": [
+        {
+          "key": "eb9815f752a5",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1225,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "5321d464d06c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1233,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "eeded5b9f1ad",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1241,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "cbb8ed3edfea",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1249,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "290fec9c168c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1257,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "c3f07cb5c68d",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1270,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "b0a7fb1e1fdb",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1278,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "ebcbbd71acc6",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1294,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "b05e40213784",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1302,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "a459a237d645",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/utils/vcs.rs",
+          "line": 1328,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "esp-generate",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c93ad85603f3",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 1630,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "lintje",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "65be50dc9e15",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 302,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "26d42dd7cf56",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 327,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "8cefca5cae24",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 388,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "943766b34a0c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 408,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "7102b8eeaef4",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 428,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "croque-clears-the-environment",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "girt",
+      "kind": "sample",
+      "total": 15,
+      "findings": [
+        {
+          "key": "4cb7183ba5ce",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/fetch/boundaries.rs",
+          "line": 258,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "5f1447f2c223",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/fetch/local/tests.rs",
+          "line": 41,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "f4075c7e98d2",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/fetch/local_native/tests.rs",
+          "line": 275,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "051cec6301c3",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/fetch/local_native/tests.rs",
+          "line": 369,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "cf56a086c545",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/refs/observation_tests.rs",
+          "line": 185,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "bf58c2e29f19",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/refs/reftable/backend.rs",
+          "line": 713,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "ea094e6589c4",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/refs/reftable/decode_tests.rs",
+          "line": 13,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "ebaa7841a619",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/refs/reftable/decode_tests.rs",
+          "line": 107,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "7604ef3e811f",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/retention/prune.rs",
+          "line": 556,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "c64f3c1d7a50",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/retention/retire.rs",
+          "line": 864,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8b37211976c",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/retention/walk_tests.rs",
+          "line": 13,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "bf19cdabc56e",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/discovery.rs",
+          "line": 22,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a5179dbe0e8",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/discovery.rs",
+          "line": 64,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "bc9633ad1253",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/push_deltas.rs",
+          "line": 22,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "3051b403c468",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "tests/reftable.rs",
+          "line": 13,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "git-wrapper-production-code",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
       "after": [],
       "today": [],
       "caught": "not-asked",

@@ -3,6 +3,7 @@ const ALWAYS = new Set([
   'am',
   'apply',
   'checkout',
+  'checkout-index',
   'cherry-pick',
   'clean',
   'commit',
@@ -24,6 +25,27 @@ const ALWAYS = new Set([
   'update-index',
   'update-ref',
 ]);
+const INDEX = new Set([
+  'add',
+  'am',
+  'apply',
+  'checkout',
+  'checkout-index',
+  'cherry-pick',
+  'commit',
+  'merge',
+  'mv',
+  'pull',
+  'read-tree',
+  'rebase',
+  'reset',
+  'restore',
+  'revert',
+  'rm',
+  'switch',
+  'update-index',
+]);
+const SHORT_DRY_RUN = /^-\p{L}*n\p{L}*$/u;
 const LIST = '--list';
 const DRY_RUN_SHORT = new Set(['add', 'clean', 'mv', 'push', 'rm']);
 const APPLY_CHECKS = ['--check', '--numstat', '--stat', '--summary'];
@@ -51,7 +73,18 @@ const CONFIG_READS = [
 const CONFIG_ELSEWHERE = ['--file', '--global', '--system', '-f'];
 const CONFIG_VALUED = ['--blob', '--default', '--type'];
 
-const BRANCH_EDITS = ['--copy', '--delete', '--move', '-C', '-D', '-M', '-c', '-d', '-m'];
+const BRANCH_EDITS = [
+  '--copy',
+  '--delete',
+  '--move',
+  '--unset-upstream',
+  '-C',
+  '-D',
+  '-M',
+  '-c',
+  '-d',
+  '-m',
+];
 const BRANCH_LISTINGS = [
   '--all',
   '--contains',
@@ -99,7 +132,10 @@ function flagOf(argument: string): string {
 function operandsOf(rest: Words, valued: readonly string[]): Words {
   return rest.filter((argument, index) => {
     const before = rest[index - 1];
-    return !((before !== undefined && valued.includes(before)) || argument?.startsWith('-'));
+    return !(
+      (before !== undefined && valued.includes(before)) ||
+      (argument !== '-' && argument?.startsWith('-'))
+    );
   });
 }
 
@@ -115,10 +151,11 @@ function configWrites(rest: Words, has: Has): boolean {
   );
 }
 
-function isDry(command: string, has: Has): boolean {
+function isDry(command: string, rest: Words, has: Has): boolean {
   return (
     has(['--dry-run']) ||
-    (DRY_RUN_SHORT.has(command) && has(['-n'])) ||
+    (DRY_RUN_SHORT.has(command) &&
+      rest.some((argument) => argument !== undefined && SHORT_DRY_RUN.test(argument))) ||
     (command === 'apply' && has(APPLY_CHECKS))
   );
 }
@@ -137,6 +174,9 @@ export function writes(command: string, rest: Words): boolean {
     case 'config': {
       return configWrites(rest, has);
     }
+    case 'init': {
+      return !(has(['--bare']) && namesAFolder(command, rest));
+    }
     case 'branch': {
       return has(BRANCH_EDITS) || (!has(BRANCH_LISTINGS) && operands.length > 0);
     }
@@ -153,21 +193,28 @@ export function writes(command: string, rest: Words): boolean {
       return first !== 'list';
     }
     case 'symbolic-ref': {
-      return operands.length > 1;
+      return operands.length > 1 || has(['--delete', '-d']);
+    }
+    case 'replace': {
+      return !has([LIST, '-l']) && operands.length > 0;
     }
     case 'notes': {
-      return oneOf(first, ['add', 'append', 'copy', 'remove']);
+      return oneOf(first, ['add', 'append', 'copy', 'prune', 'remove']);
     }
     case 'reflog': {
       return oneOf(first, ['delete', 'expire']);
     }
     case 'submodule': {
-      return oneOf(first, ['add', 'update']);
+      return oneOf(first, ['add', 'deinit', 'init', 'sync', 'update']);
     }
     default: {
-      return !isDry(command, has) && ALWAYS.has(command);
+      return !isDry(command, rest, has) && ALWAYS.has(command);
     }
   }
+}
+
+export function usesIndex(command: string): boolean {
+  return INDEX.has(command);
 }
 
 export function namesAFolder(command: string, rest: Words): boolean {
