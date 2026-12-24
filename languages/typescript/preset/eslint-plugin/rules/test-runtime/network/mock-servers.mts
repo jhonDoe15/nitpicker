@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import type { Scope } from '@typescript-eslint/utils/ts-eslint';
-import ts from 'typescript';
+import type TypeScript from 'typescript';
 import { resolvedFile } from '../../../test-assertions/copied-constants/copied-constants-views.mts';
+import { ts } from '../../typed/typescript-views.mts';
 
 const PACKAGE = 'msw/node';
 const FACTORY = 'setupServer';
@@ -26,7 +27,7 @@ export function isFactoryBinding(definition: Scope.Definition | undefined): bool
   );
 }
 
-function factoryName(source: ts.SourceFile): string | undefined {
+function factoryName(source: TypeScript.SourceFile): string | undefined {
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
       continue;
@@ -42,7 +43,7 @@ function factoryName(source: ts.SourceFile): string | undefined {
   return undefined;
 }
 
-function creates(statement: ts.Statement, name: string, factory: string): boolean {
+function creates(statement: TypeScript.Statement, name: string, factory: string): boolean {
   return (
     ts.isVariableStatement(statement) &&
     statement.declarationList.declarations.some(
@@ -57,7 +58,11 @@ function creates(statement: ts.Statement, name: string, factory: string): boolea
   );
 }
 
-function isExported(source: ts.SourceFile, statement: ts.Statement, name: string): boolean {
+function isExported(
+  source: TypeScript.SourceFile,
+  statement: TypeScript.Statement,
+  name: string,
+): boolean {
   const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
   return (
     modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) === true ||
