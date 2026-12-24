@@ -177,54 +177,49 @@ function fileSlices(files: readonly string[]): string[][] {
   );
 }
 
-async function lintStage(
-  {
-    stage,
-    configPath,
-    files,
-    typeAware,
-    naming,
-    environment,
-    timeoutMs,
-  }: StageRun & {
-    readonly configPath: string;
-    readonly files: readonly string[];
-    readonly typeAware: boolean;
-  },
+type StagePass = StageRun & {
+  readonly configPath: string;
+  readonly files: readonly string[];
+  readonly typeAware: boolean;
+};
+
+async function lintChunk(
+  { stage, configPath, typeAware, naming, environment, timeoutMs }: StagePass,
   spawnReport: ReportSpawner,
+  { chunk, linter }: { readonly chunk: readonly string[]; readonly linter: Environment },
 ): Promise<LintResult[]> {
-  function lintChunk(chunk: readonly string[]): (linter: Environment) => Promise<LintResult[]> {
-    return async (linter) => {
-      const report = await spawnReport(
-        [
-          oxlintBinary(),
-          '--config',
-          configPath,
-          '--format',
-          'json',
-          '--no-ignore',
-          '--disable-nested-config',
-          '--report-unused-disable-directives',
-          ...(typeAware ? ['--type-aware'] : []),
-          ...chunk,
-        ],
-        {
-          cwd: stage,
-          env: { ...environment, ...linter },
-          context: 'oxlint',
-          timeoutMs,
-          acceptedStatuses: [0, 1],
-        },
-      );
-      return eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk });
-    };
-  }
+  const report = await spawnReport(
+    [
+      oxlintBinary(),
+      '--config',
+      configPath,
+      '--format',
+      'json',
+      '--no-ignore',
+      '--disable-nested-config',
+      '--report-unused-disable-directives',
+      ...(typeAware ? ['--type-aware'] : []),
+      ...chunk,
+    ],
+    {
+      cwd: stage,
+      env: { ...environment, ...linter },
+      context: 'oxlint',
+      timeoutMs,
+      acceptedStatuses: [0, 1],
+    },
+  );
+  return eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk });
+}
+
+async function lintStage(pass: StagePass, spawnReport: ReportSpawner): Promise<LintResult[]> {
   const results: LintResult[] = [];
-  for (const chunk of argumentChunks(files)) {
-    const lint = lintChunk(chunk);
+  for (const chunk of argumentChunks(pass.files)) {
     appendAll(
       results,
-      typeAware ? await withTypedLinter({ stage, environment }, lint) : await lint({}),
+      pass.typeAware
+        ? await withTypedLinter(pass, (linter) => lintChunk(pass, spawnReport, { chunk, linter }))
+        : await lintChunk(pass, spawnReport, { chunk, linter: {} }),
     );
   }
   return results;

@@ -93,8 +93,8 @@ describe.skipIf(process.platform === 'win32')('the linter inside tsrs', () => {
   });
 
   it('fails the pass it fails in, and says how to go back to tsgolint', async () => {
-    const cause = { code: 'ETIMEDOUT' };
-    const lint = vi.fn(() => Promise.reject(new Error('oxlint failed: no report', { cause })));
+    const cause = new Error('oxlint failed: no report');
+    const lint = vi.fn(() => Promise.reject(cause));
 
     await expect(withTypedLinter({ stage, environment }, lint)).rejects.toThrow(
       expect.objectContaining({

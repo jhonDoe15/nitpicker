@@ -3,7 +3,7 @@ import path from 'node:path';
 import { noteEngineNotice } from '../../../../../../shared/engine/notices/notice-scope.mts';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
-import { fieldOf, messageOf } from '../../../../../../shared/values/readers.mts';
+import { messageOf } from '../../../../../../shared/values/readers.mts';
 import { tsgolintBinary } from '../../oxlint-process.mts';
 import { STAGE_DIRECTORY } from '../../stage/oxlint-stage.mts';
 import { collectorSettings } from '../collector-settings.mts';
@@ -64,6 +64,6 @@ export async function withTypedLinter<Report>(
   try {
     return await lint({ [LINTER_VARIABLE]: launcher, TSRS_FAST: '0' });
   } catch (error) {
-    throw new Error(`${messageOf(error)}\n${TSGOLINT_HINT}`, { cause: fieldOf(error, 'cause') });
+    throw new Error(`${messageOf(error)}\n${TSGOLINT_HINT}`, { cause: error });
   }
 }
