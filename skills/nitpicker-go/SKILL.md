@@ -120,7 +120,7 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`duplicate-definition`), and so does editing one of two copies away from the other
   (`sibling-copy-edit`): keep one copy, exported from one package. A function proved to copy
   another in a few values or in how its logic is written fails too (`near-duplicate`): extract one
-  function with the changed values as parameters.
+  function with the changed values as parameters, generic or over an interface where types changed.
 - A condition that the guards before it already decide fails (`decided-condition`: `if n > 20` after
   `if n > 10 { return }`, or `err != nil` again after `if err != nil { return err }`): remove it, or
   fix the condition you meant. A condition with an exactly equivalent shorter form fails

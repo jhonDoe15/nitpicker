@@ -90,6 +90,41 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
   });
 });
 
+describe.skipIf(!hasEngine)('copies that differ in types', () => {
+  const engine = findEngine({}) ?? '';
+  const load = (name: string, type: string, key: string) =>
+    [
+      `fn ${name}(source: &Source) -> Vec<${type}> {`,
+      '    let mut found = Vec::new();',
+      '    for line in source.lines() {',
+      `        let item: ${type} = line.decode("${key}").unwrap_or_default();`,
+      '        found.push(item);',
+      '    }',
+      '    found.sort();',
+      '    found',
+      '}',
+      '',
+    ].join('\n');
+
+  it.each([
+    ['only types', 'one', 'supertype, and call it from both places'],
+    ['types and values', 'two', 'takes the differing values as parameters'],
+  ])('advises a generic when they differ in %s', (_, key, advice) => {
+    const root = tree({
+      'src/lib.rs': `${load('alphas', 'Alpha', 'one')}${load('betas', 'Beta', key)}`,
+    });
+    const sources = readRustSources(root);
+    const given = context(root, engine);
+    const [found] = rustUnitFindings(given, sources, {
+      policy: {},
+      functions: engineFunctions(given, sources) ?? [],
+    });
+
+    expect(found?.message).toContain('generic or over a shared trait or supertype');
+    expect(found?.message).toContain(advice);
+  });
+});
+
 describe.skipIf(!hasEngine)('test code and odd file names', () => {
   const engine = findEngine({}) ?? '';
   const first = longFunction('tfirst', '*');
