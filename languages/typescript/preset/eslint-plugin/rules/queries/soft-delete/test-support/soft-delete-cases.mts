@@ -9,13 +9,11 @@ type Cases = {
 };
 
 export function softDeleteCases(orms: readonly string[], defaults: readonly unknown[]): Cases {
-  const valid = (code: string, filters: readonly unknown[] = defaults): Case => ({
-    code,
-    options: [{ orms, filters }],
-  });
-  const invalid = (code: string, filters: readonly unknown[] = defaults): Invalid => ({
-    ...valid(code, filters),
-    errors: [{ messageId: 'unfiltered' }],
-  });
+  function valid(code: string, filters: readonly unknown[] = defaults): Case {
+    return { code, options: [{ orms, filters }] };
+  }
+  function invalid(code: string, filters: readonly unknown[] = defaults): Invalid {
+    return { ...valid(code, filters), errors: [{ messageId: 'unfiltered' }] };
+  }
   return { valid, invalid };
 }
