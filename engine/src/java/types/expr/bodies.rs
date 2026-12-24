@@ -1,7 +1,7 @@
 //! What the body of a lambda gives, where javac checks it while choosing an overload: the lambda takes no parameters
 //! or writes their types, and the returned expression has a type of its own (JLS 15.12.2.2, 15.2).
 use super::mentions;
-use super::{Binding, Resolver};
+use super::Resolver;
 use crate::engine::source::{children, named_children};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -57,21 +57,12 @@ impl Resolver<'_> {
             }
             _ => false,
         };
-        if !own_type || self.reads_shadowed_field(expression) {
+        if !own_type {
             return None;
         }
         let kind = self.type_of(expression)?;
         let known = matches!(kind, Type::Class(..) | Type::Array(_) | Type::Primitive(_));
         (known && kind != Type::Primitive("void")).then_some(kind)
-    }
-
-    /// A pattern binding named like a field: the name is typed as the field, so nothing can be concluded from it.
-    fn reads_shadowed_field(&self, node: Node) -> bool {
-        if node.kind() == "identifier" {
-            let name = self.file.text_of(node);
-            return matches!(self.binding(node, name), Some(Binding::Field(..))) && self.pattern_variable(node, name).is_some();
-        }
-        children(node).into_iter().any(|child| self.reads_shadowed_field(child))
     }
 }
 

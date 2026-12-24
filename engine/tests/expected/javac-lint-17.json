@@ -1,4 +1,10 @@
 [
+["calls/s/Shadowed.java", 15, "deprecation", "take(String) in Overloads has been deprecated"],
+["calls/s/Shadowed.java", 22, "deprecation", "take(String) in Overloads has been deprecated"],
+["calls/s/Shadowed.java", 33, "deprecation", "take(String) in Overloads has been deprecated"],
+["calls/s/Shadowed.java", 44, "deprecation", "take(String) in Overloads has been deprecated"],
+["calls/s/Shadowed.java", 52, "deprecation", "take(String) in Overloads has been deprecated"],
+["calls/s/Shadowed.java", 53, "deprecation", "take(String) in Overloads has been deprecated"],
 ["cast/p/Anon.java", 15, "cast", "redundant cast to Object"],
 ["cast/p/Anon.java", 17, "cast", "redundant cast to String"],
 ["cast/p/C.java", 13, "rawtypes", "found raw type: List"],

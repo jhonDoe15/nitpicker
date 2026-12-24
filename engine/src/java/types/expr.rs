@@ -10,6 +10,7 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 mod bodies;
 mod bounds;
+mod patterns;
 mod rejected;
 mod refusals;
 pub use refusals::{Guard, Kept};
@@ -338,8 +339,8 @@ impl<'a> Resolver<'a> {
         self.binding_from(usage, name).map(|(binding, _)| binding)
     }
 
-    /// The binding of a name with where it is declared: `catch`, `resource`, `field`, or `local` for other local
-    /// variables and parameters.
+    /// The binding of a name with where it is declared: `catch`, `resource`, `field`, `pattern` for a pattern variable
+    /// that hides a field, or `local` for other local variables and parameters.
     pub fn binding_from(&self, usage: Node, name: &str) -> Option<(Binding<'a>, &'static str)> {
         let mut inner = usage;
         let mut scope = crate::engine::source::parent(usage);
@@ -451,6 +452,9 @@ impl<'a> Resolver<'a> {
             }
             if let Some(owner) = class_at(self.scope, node, inner) {
                 if let Some((declaring, field)) = self.index.field(&owner, name) {
+                    if let Some(bound) = self.pattern_over_field(usage, name, node) {
+                        return Some((Binding::Local(bound), "pattern"));
+                    }
                     return Some((Binding::Field(self.own_type(&owner), declaring, field), "field"));
                 }
             }
