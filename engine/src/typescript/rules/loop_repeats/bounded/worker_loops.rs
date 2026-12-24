@@ -1,6 +1,6 @@
 //! `worker-loops.mts`: a loop that only an abort signal or a stop flag ends, and a call in it that takes the same
 //! input on every pass, such as the claim of the next task.
-use super::steady_names::{read_name, unsteady_names};
+use super::steady_names::{reads_changing, unsteady_names};
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::loop_repeats::chains::{chain_start, inputs_so_far, outer_calls};
 use crate::typescript::rules::loop_repeats::names::{
@@ -108,7 +108,7 @@ fn takes_something_new(types: &RefCell<Types>, call: Node, lp: Node) -> Option<b
         .chain(inputs_so_far(call))
         .chain(later)
         .flat_map(|input| descendants(input, never));
-    Some(inputs.any(|node| takes_next(node) || node.is("UpdateExpression") || changing.contains(&read_name(node))))
+    Some(inputs.any(|node| takes_next(node) || node.is("UpdateExpression") || reads_changing(node, &changing)))
 }
 
 /// `isWorkerCall`; `None` when the compiler refused.

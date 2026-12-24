@@ -129,105 +129,133 @@ export async function case24(this: any) {
 }
 
 export async function case25(this: any) {
-  const jobs = getNextBatch(); for (const job of jobs) { await repo.remove(job.id); }
+  for (let i = 0; i < users.length; i += 500) { const part = users.slice(i, i + 500).filter(Boolean); await repo.createQueryBuilder("u").where("id in (:...i)", { i: part.map((user) => user.id) }).getMany(); }
 }
 
 export async function case26(this: any) {
-  const jobs = await batchLoad(ids); for (const job of jobs) { await repo.remove(job.id); }
+  for (let i = 0; i < users.length; i += 500) { const wanted = new Set(users.slice(i, i + 500).map((user) => user.id)); await repo.createQueryBuilder("u").where("id in (:...i)", { i: [...wanted] }).getMany(); }
 }
 
 export async function case27(this: any) {
-  const all = mergeChunks(parts); for (const row of all) { await repo.remove(row.id); }
+  while (ids.length) { const some = { ids: ids.splice(0, 500).map(String) }; await repo.createQueryBuilder("u").where("id in (:...ids)", some).getMany(); }
 }
 
 export async function case28(this: any) {
-  for (const job of batch) { await repo.createQueryBuilder("u").where("id = :id", { id: job.id }).getOne(); }
+  const jobs = getNextBatch(); for (const job of jobs) { await repo.remove(job.id); }
 }
 
 export async function case29(this: any) {
-  for (const id of ids) { await repo.findOne({ where: { code: id.slice(0, 8) } }); }
+  const jobs = await batchLoad(ids); for (const job of jobs) { await repo.remove(job.id); }
 }
 
 export async function case30(this: any) {
-  for (const id of ids) { const code = id.slice(id.indexOf(":") + 1); await repo.createQueryBuilder("u").where("c = :c", { c: code }).getOne(); }
+  const all = mergeChunks(parts); for (const row of all) { await repo.remove(row.id); }
 }
 
 export async function case31(this: any) {
-  for (let i = 0; i < ids.length; i += 1) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: ids.slice(i, i + 1) }).getOne(); }
+  for (const job of batch) { await repo.createQueryBuilder("u").where("id = :id", { id: job.id }).getOne(); }
 }
 
 export async function case32(this: any) {
-  while (ids.length) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: ids.splice(0, 1) }).getOne(); }
+  for (const id of ids) { await repo.findOne({ where: { code: id.slice(0, 8) } }); }
 }
 
 export async function case33(this: any) {
-  for (const user of users) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id: user.id, t: tags.slice(0, limit) }).getOne(); }
+  for (const id of ids) { const code = id.slice(id.indexOf(":") + 1); await repo.createQueryBuilder("u").where("c = :c", { c: code }).getOne(); }
 }
 
 export async function case34(this: any) {
-  for (const part of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :id", { id: part[0] }).getOne(); }
+  for (let i = 0; i < ids.length; i += 1) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: ids.slice(i, i + 1) }).getOne(); }
 }
 
 export async function case35(this: any) {
-  for (const job of jobs) { await repo.createQueryBuilder("u").where("b = :b", { b: batchId(job) }).getOne(); }
+  while (ids.length) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: ids.splice(0, 1) }).getOne(); }
 }
 
 export async function case36(this: any) {
-  for (const some of chunk(ids, 500)) { const first = some[0]; await repo.createQueryBuilder("u").where("id = :i", { i: first }).getOne(); }
+  for (const user of users) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id: user.id, t: tags.slice(0, limit) }).getOne(); }
 }
 
 export async function case37(this: any) {
-  for (const some of chunk(ids, 500)) { const values = some.map((id) => id.trim()); for (const value of values) { await repo.createQueryBuilder("u").where("id = :i", { i: value }).getOne(); } }
+  for (const part of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :id", { id: part[0] }).getOne(); }
 }
 
 export async function case38(this: any) {
-  for (const some of chunk(ids, 500)) { const n = some.length; await repo.createQueryBuilder("u").where("id = :i", { i: n }).getOne(); }
+  for (const job of jobs) { await repo.createQueryBuilder("u").where("b = :b", { b: batchId(job) }).getOne(); }
 }
 
 export async function case39(this: any) {
-  for (const some of chunk(ids, 500)) { const n = sumOf(some); await repo.createQueryBuilder("u").where("id = :i", { i: n }).getOne(); }
+  for (const some of chunk(ids, 500)) { const first = some[0]; await repo.createQueryBuilder("u").where("id = :i", { i: first }).getOne(); }
 }
 
 export async function case40(this: any) {
-  for (const row of users) { await repo.createQueryBuilder("u").insert().values(toBatchRow(row)).execute(); }
+  for (const some of chunk(ids, 500)) { const values = some.map((id) => id.trim()); for (const value of values) { await repo.createQueryBuilder("u").where("id = :i", { i: value }).getOne(); } }
 }
 
 export async function case41(this: any) {
-  for (const id of ids) { await repo.createQueryBuilder("u").where("id = :id and b = :b", { id, b: currentBatch() }).getOne(); }
+  for (const some of chunk(ids, 500)) { const n = some.length; await repo.createQueryBuilder("u").where("id = :i", { i: n }).getOne(); }
 }
 
 export async function case42(this: any) {
-  for (const id of ids) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id, t: tags.slice(limit, limit + size) }).getOne(); }
+  for (const some of chunk(ids, 500)) { const n = sumOf(some); await repo.createQueryBuilder("u").where("id = :i", { i: n }).getOne(); }
 }
 
 export async function case43(this: any) {
-  for (const user of users) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id: user.id, t: tags.slice(limit) }).getOne(); }
+  for (const row of users) { await repo.createQueryBuilder("u").insert().values(toBatchRow(row)).execute(); }
 }
 
 export async function case44(this: any) {
-  const batches = await repo.find(); for (const batch of batches) { await repo.createQueryBuilder("u").where("id = :i", { i: batch.id }).getOne(); }
+  for (const id of ids) { await repo.createQueryBuilder("u").where("id = :id and b = :b", { id, b: currentBatch() }).getOne(); }
 }
 
 export async function case45(this: any) {
-  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.at(0) }).getOne(); }
+  for (const id of ids) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id, t: tags.slice(limit, limit + size) }).getOne(); }
 }
 
 export async function case46(this: any) {
-  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.length }).getOne(); }
+  for (const user of users) { await repo.createQueryBuilder("u").where("id = :id and tag in (:...t)", { id: user.id, t: tags.slice(limit) }).getOne(); }
 }
 
 export async function case47(this: any) {
-  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.map(String)[0] }).getOne(); }
+  const batches = await repo.find(); for (const batch of batches) { await repo.createQueryBuilder("u").where("id = :i", { i: batch.id }).getOne(); }
 }
 
 export async function case48(this: any) {
-  const runs = batchJobs(ids); for (const run of runs) { await repo.createQueryBuilder("u").where("id = :i", { i: run.id }).getOne(); }
+  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.at(0) }).getOne(); }
 }
 
 export async function case49(this: any) {
-  let list = chunk(ids, 500); list = ids; for (const some of list) { await repo.createQueryBuilder("u").where("id = :i", { i: some }).getOne(); }
+  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.length }).getOne(); }
 }
 
 export async function case50(this: any) {
+  for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.map(String)[0] }).getOne(); }
+}
+
+export async function case51(this: any) {
+  const runs = batchJobs(ids); for (const run of runs) { await repo.createQueryBuilder("u").where("id = :i", { i: run.id }).getOne(); }
+}
+
+export async function case52(this: any) {
+  for (const user of users) { const start = [...user.name].slice(0, 5).map(String); await repo.createQueryBuilder("u").where("c in (:...c)", { c: start }).getMany(); }
+}
+
+export async function case53(this: any) {
+  for (let i = 0; i < ids.length; i += 500) { const first = ids.slice(i, i + 500).map(String)[0]; await repo.createQueryBuilder("u").where("id = :i", { i: first }).getOne(); }
+}
+
+export async function case54(this: any) {
+  for (let i = 0; i < ids.length; i += 500) { const found = ids.slice(i, i + 500).find(Boolean); await repo.createQueryBuilder("u").where("id = :i", { i: found }).getOne(); }
+}
+
+export async function case55(this: any) {
+  for (let i = 0; i < ids.length; i += 1) { const one = ids.slice(i, i + 1).map(String); await repo.createQueryBuilder("u").where("id in (:...i)", { i: one }).getMany(); }
+}
+
+export async function case56(this: any) {
+  let list = chunk(ids, 500); list = ids; for (const some of list) { await repo.createQueryBuilder("u").where("id = :i", { i: some }).getOne(); }
+}
+
+export async function case57(this: any) {
   batch.forEach(async (job) => { await repo.remove(job.id); });
 }

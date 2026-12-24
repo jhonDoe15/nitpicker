@@ -3,10 +3,11 @@ import type { Context } from '../security/security-values.mts';
 import { hasArrayType } from '../support/checked-types.mts';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { contains, isNode, nameOf } from '../typed/node-views.mts';
+import { isFunction } from '../typed/syntax-views.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { holdsParts, makesParts } from './parts/part-lists.mts';
 import { isPartSlice } from './parts/part-slices.mts';
-import { isText, isWholePart, withMadeValues } from './parts/part-values.mts';
+import { isMadeFrom, isText, isWholePart, withMadeValues } from './parts/part-values.mts';
 import { passNodes } from './bounded/pass-changes.mts';
 import { inputsSoFar, type Call } from './builders/chain-execution.mts';
 import { intoFunctions } from './repeats/polling-loops.mts';
@@ -65,10 +66,26 @@ function callbackChunks(
     : [];
 }
 
+function holdsSlice(
+  { init, id }: TSESTree.VariableDeclarator,
+  found: EnclosingLoop,
+  context: Context,
+): boolean {
+  if (init === null) {
+    return false;
+  }
+  if (id.type !== AST_NODE_TYPES.Identifier) {
+    return isPartSlice(init, found, context);
+  }
+  return descendants(init, context.sourceCode.visitorKeys, isFunction).some(
+    (node) => isMadeFrom(init, node, context) && isPartSlice(node, found, context),
+  );
+}
+
 function slicedParts(context: Context, found: EnclosingLoop): readonly TSESLint.Scope.Variable[] {
   return passNodes(found, context.sourceCode.visitorKeys)
     .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
-    .filter(({ init }) => init !== null && isPartSlice(init, found, context))
+    .filter((declarator) => holdsSlice(declarator, found, context))
     .flatMap((declarator) => declaredIn(context, declarator));
 }
 

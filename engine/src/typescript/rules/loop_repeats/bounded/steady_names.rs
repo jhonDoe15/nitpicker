@@ -1,6 +1,6 @@
 //! `steady-names.mts`: the names a loop writes that still hold the same kind of value on every pass: a constant, the
 //! time, or the awaited result of a call whose own input stays the same (the task a worker claimed).
-use super::pass_changes::{pass_nodes, target_names, written_names};
+use super::pass_changes::{pass_nodes, target_names, written_target};
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::chains::inner_calls;
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_consuming_call, item_names, never};
@@ -13,8 +13,14 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 struct Write<'v> {
-    names: Vec<String>,
+    target: Node<'v>,
     value: Option<Node<'v>>,
+}
+
+/// The names whose value changes, and which names the loop writes as a property.
+pub struct Changing {
+    names: HashSet<String>,
+    properties: HashSet<String>,
 }
 
 fn is_clock(node: Node) -> bool {
@@ -55,44 +61,52 @@ fn is_work(node: Node) -> bool {
     )
 }
 
-/// `readName`: the variable or the property a node reads, empty for a key, a called method and everything else.
-pub fn read_name(node: Node) -> String {
+/// `readsChanging`: the node reads a changing variable, or a changing property that the loop writes as a property.
+pub fn reads_changing(node: Node, changing: &Changing) -> bool {
+    let name = callee_name(Some(node));
+    if !changing.names.contains(&name) {
+        return false;
+    }
     let called = node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
-    let read = if node.is("Identifier") { is_reference(node) } else { !called };
-    if read { callee_name(Some(node)) } else { String::new() }
+    if node.is("Identifier") { is_reference(node) } else { !called && changing.properties.contains(&name) }
 }
 
-fn is_steady(write: &Write, changing: &HashSet<String>) -> bool {
+fn is_steady(write: &Write, changing: &Changing) -> bool {
     let Some(value) = write.value else { return false };
     let awaited = awaited_calls(value);
     descendants(value, never).into_iter().all(|node| {
-        !changing.contains(&read_name(node)) && (!is_work(node) || awaited.contains(&node) || is_clock(node))
+        !reads_changing(node, changing) && (!is_work(node) || awaited.contains(&node) || is_clock(node))
     })
 }
 
-fn write_of(node: Node) -> Write {
+fn write_of(node: Node) -> Option<Write> {
     if node.is("VariableDeclarator") {
-        let value = node.node("init");
-        return Write { names: value.map(|_| target_names(node.node("id"))).unwrap_or_default(), value };
+        let value = node.node("init")?;
+        return Some(Write { target: node.node("id")?, value: Some(value) });
     }
     let assigns = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
-    Write { names: written_names(node), value: node.node("right").filter(|_| assigns) }
+    Some(Write { target: written_target(node)?, value: node.node("right").filter(|_| assigns) })
+}
+
+fn names_of<'w, 'v: 'w>(writes: impl Iterator<Item = &'w Write<'v>>) -> impl Iterator<Item = String> {
+    writes.flat_map(|write| target_names(Some(write.target)))
 }
 
 /// `unsteadyNames`; `None` when the compiler refused.
-pub fn unsteady_names(types: &RefCell<Types>, lp: Node) -> Option<HashSet<String>> {
+pub fn unsteady_names(types: &RefCell<Types>, lp: Node) -> Option<Changing> {
     let mut always = item_names(&Site::Loop(lp));
     always.extend(outer_names(types, lp)?);
-    let writes: Vec<Write> = pass_nodes(lp).into_iter().map(write_of).filter(|write| !write.names.is_empty()).collect();
-    let mut changing = always.clone();
-    changing.extend(writes.iter().flat_map(|write| write.names.iter().cloned()));
+    let writes: Vec<Write> = pass_nodes(lp).into_iter().filter_map(write_of).collect();
+    let mut changing = Changing {
+        names: always.iter().cloned().chain(names_of(writes.iter())).collect(),
+        properties: names_of(writes.iter().filter(|write| write.target.is("MemberExpression"))).collect(),
+    };
     loop {
-        let mut next = always.clone();
         let unsteady = writes.iter().filter(|write| !is_steady(write, &changing));
-        next.extend(unsteady.flat_map(|write| write.names.iter().cloned()));
-        if next == changing {
+        let names = always.iter().cloned().chain(names_of(unsteady)).collect();
+        if names == changing.names {
             return Some(changing);
         }
-        changing = next;
+        changing.names = names;
     }
 }

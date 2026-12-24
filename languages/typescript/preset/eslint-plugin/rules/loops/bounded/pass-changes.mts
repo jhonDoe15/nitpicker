@@ -19,20 +19,25 @@ export function targetNames(target: TSESTree.Node): string[] {
   return [...patternNames(target), calleeName(target)].filter((name) => name !== '');
 }
 
-export function writtenNames(node: TSESTree.Node): string[] {
+export function writtenTarget(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.AssignmentExpression) {
-    return targetNames(node.left);
+    return node.left;
   }
   if (node.type === AST_NODE_TYPES.UpdateExpression) {
-    return targetNames(node.argument);
+    return node.argument;
   }
   if (
     node.type !== AST_NODE_TYPES.CallExpression ||
     node.callee.type !== AST_NODE_TYPES.MemberExpression
   ) {
-    return [];
+    return undefined;
   }
-  return RESIZING_METHODS.has(calleeName(node.callee)) ? targetNames(node.callee.object) : [];
+  return RESIZING_METHODS.has(calleeName(node.callee)) ? node.callee.object : undefined;
+}
+
+function writtenNames(node: TSESTree.Node): string[] {
+  const target = writtenTarget(node);
+  return target === undefined ? [] : targetNames(target);
 }
 
 export function ownNames(found: EnclosingLoop, visitorKeys: VisitorKeys): Set<string> {

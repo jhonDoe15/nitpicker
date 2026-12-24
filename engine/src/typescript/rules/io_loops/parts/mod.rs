@@ -6,7 +6,7 @@ pub mod values;
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::pass_nodes;
 use crate::typescript::rules::loop_repeats::chains::inputs_so_far;
-use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, name_of, never, pattern_identifiers};
+use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of, never, pattern_identifiers};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -69,6 +69,19 @@ fn callback_chunks<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, callback
     Some(if is_chunk { variables_of(scopes, Some(param)) } else { Vec::new() })
 }
 
+fn holds_slice<'v>(values: Values<'_, '_, 'v>, declarator: Node<'v>, found: &Site) -> Option<bool> {
+    let Some(init) = declarator.node("init") else { return Some(false) };
+    if !declarator.node("id").is_some_and(|id| id.is("Identifier")) {
+        return is_part_slice(values.types, init, found);
+    }
+    for node in descendants(init, is_function) {
+        if is_part_slice(values.types, node, found)? && values.is_made_from(init, node)? {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 fn part_variables<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, found: &Site<'v>) -> Option<Vec<SymbolId>> {
     let mut variables = match found {
         Site::Callback(callback) => callback_chunks(types, scopes, *callback)?,
@@ -76,8 +89,7 @@ fn part_variables<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, found: &S
         Site::Loop(_) => Vec::new(),
     };
     for declarator in pass_nodes(found.node()).into_iter().filter(|node| node.is("VariableDeclarator")) {
-        let Some(init) = declarator.node("init") else { continue };
-        if is_part_slice(types, init, found)? {
+        if holds_slice(Values { types, scopes }, declarator, found)? {
             variables.extend(variables_of(scopes, declarator.node("id")));
         }
     }

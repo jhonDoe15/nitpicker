@@ -2,7 +2,6 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   descendants,
   type EnclosingLoop,
-  type LoopNode,
   type TestedLoop,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';

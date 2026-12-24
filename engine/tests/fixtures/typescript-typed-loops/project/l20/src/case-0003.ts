@@ -78,73 +78,93 @@ export async function case15(this: any) {
 }
 
 export async function case16(this: any) {
-  while (!stopped) { await repo.query("done", [ids.pop()]); }
+  while (!stopped) { const job = await claim(); const id = job.id; await repo.query("done", { id }); }
 }
 
 export async function case17(this: any) {
-  while (!stopped) { await repo.query("done", [ids[i++]]); }
+  while (!stopped) { const job = await claim(); const { id } = job; const key = { id }; await repo.query("done", [key.id]); }
 }
 
 export async function case18(this: any) {
-  while (!stopped) { await repo.query("done", [ids[0]]); ids.shift(); }
+  while (!stopped) { await repo.query("done", [ids.pop()]); }
 }
 
 export async function case19(this: any) {
-  while (!stopped) { await repo.query("done", [this.current]); this.current = follow(); }
+  while (!stopped) { await repo.query("done", [ids[i++]]); }
 }
 
 export async function case20(this: any) {
-  while (!stopped) { await repo.query("done", [nextId()]); }
+  while (!stopped) { await repo.query("done", [ids[0]]); ids.shift(); }
 }
 
 export async function case21(this: any) {
-  while (!stopped) { const repo = repos.pop(); await repo.query("claim"); }
+  while (!stopped) { await repo.query("done", [this.current]); this.current = follow(); }
 }
 
 export async function case22(this: any) {
-  while (!stopped) { await repo.createQueryBuilder("j").where("id = :id", { id: ids.pop() }).getOne(); }
+  while (!stopped) { await repo.query("done", [nextId()]); }
 }
 
 export async function case23(this: any) {
-  for (const id of ids) { while (!stopped) { await repo.query("claim", [id]); } }
+  while (!stopped) { const repo = repos.pop(); await repo.query("claim"); }
 }
 
 export async function case24(this: any) {
-  while (!stopped || queue.length > 0) { await repo.query("claim"); }
+  while (!stopped) { await repo.createQueryBuilder("j").where("id = :id", { id: ids.pop() }).getOne(); }
 }
 
 export async function case25(this: any) {
-  while (runningJobs) { await repo.query("claim"); }
+  for (const id of ids) { while (!stopped) { await repo.query("claim", [id]); } }
 }
 
 export async function case26(this: any) {
-  while (!stopped) { const jobs = await claim(); for (const job of jobs) { await repo.query("done", [job.id]); } }
+  while (!stopped || queue.length > 0) { await repo.query("claim"); }
 }
 
 export async function case27(this: any) {
-  while (!stopped) { const id = ids.pop(); await repo.query("done", [id]); }
+  while (runningJobs) { await repo.query("claim"); }
 }
 
 export async function case28(this: any) {
-  while (!stopped) { const id = ids[i++]; await repo.query("done", [id]); }
+  while (!stopped) { const jobs = await claim(); for (const job of jobs) { await repo.query("done", [job.id]); } }
 }
 
 export async function case29(this: any) {
-  while (!stopped) { const id = ids.shift(); const job = await claim(id); await repo.query("done", [job.id]); }
+  while (!stopped) { const id = ids.pop(); await repo.query("done", [id]); }
 }
 
 export async function case30(this: any) {
-  while (!stopped) { const job = await claim(ids.shift()); await repo.query("done", [job.id]); }
+  while (!stopped) { const id = ids[i++]; await repo.query("done", [id]); }
 }
 
 export async function case31(this: any) {
-  let last; while (!stopped) { last = await follow(last); await repo.query("done", [last]); }
+  while (!stopped) { const id = ids.shift(); const job = await claim(id); await repo.query("done", [job.id]); }
 }
 
 export async function case32(this: any) {
-  while (!stopped) { const id = nextId(); await repo.query("done", [id]); }
+  while (!stopped) { const job = await claim(ids.shift()); await repo.query("done", [job.id]); }
 }
 
 export async function case33(this: any) {
+  let last; while (!stopped) { last = await follow(last); await repo.query("done", [last]); }
+}
+
+export async function case34(this: any) {
+  while (!stopped) { const id = nextId(); await repo.query("done", [id]); }
+}
+
+export async function case35(this: any) {
+  while (!stopped) { const id = follow.id; await repo.query("done", [id]); follow.id = id + 1; }
+}
+
+export async function case36(this: any) {
+  while (!stopped) { const { id } = follow; await repo.query("done", [id]); follow.id += 1; }
+}
+
+export async function case37(this: any) {
+  let job = claim(); while (!stopped) { const id = job.id; await repo.query("done", [id]); job = job.next; }
+}
+
+export async function case38(this: any) {
   for (const id of ids) { while (!stopped) { const job = await claim(id); await repo.query("done", [job.id]); } }
 }

@@ -1248,7 +1248,8 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   helper named like `chunk(rows, 500)` or `_.chunk`, also when a variable of any name that is never
   assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
   `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
-  the loop makes from the whole chunk (`const values = part.map(...)`) counts as the chunk. The items
+  the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk. The items
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
@@ -1257,7 +1258,7 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
   either: it ends on an abort signal or a stop flag only,
   and the call takes the same input on every pass, or the task that such a call returned
-  (`const task = await claimNext(db)`). An item taken from a list in memory (`ids.pop()`) is reported.
+  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
   Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not

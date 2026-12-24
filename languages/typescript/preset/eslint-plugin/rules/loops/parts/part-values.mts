@@ -136,15 +136,18 @@ function holderOf(node: TSESTree.Node): Holder | undefined {
     : undefined;
 }
 
+export function isMadeFrom(value: TSESTree.Node, part: TSESTree.Node, context: Context): boolean {
+  return (
+    contains(value, part) &&
+    chainOf<TSESTree.Node>(part, (node) =>
+      node === value ? undefined : madeFrom(node, context),
+    ).at(-1) === value
+  );
+}
+
 function holdsPart({ value }: Holder, parts: ReadonlySet<Variable>, context: Context): boolean {
   return [...parts].some((variable) =>
-    variable.references.some(
-      ({ identifier }) =>
-        contains(value, identifier) &&
-        chainOf<TSESTree.Node>(identifier, (node) =>
-          node === value ? undefined : madeFrom(node, context),
-        ).at(-1) === value,
-    ),
+    variable.references.some(({ identifier }) => isMadeFrom(value, identifier, context)),
   );
 }
 

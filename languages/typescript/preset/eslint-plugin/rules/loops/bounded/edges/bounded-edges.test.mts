@@ -33,6 +33,9 @@ ruleTester.run('no-io-in-loop: parts of a list', ioInLoop, {
     'const list = await chunkAsync(ids); for (const some of list) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: some }).getMany(); }',
     'let list = chunk(ids, 500); for (const some of list) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: some }).getMany(); }',
     'for (const id of ids) { await repo.createQueryBuilder("u").where("id in (:...i)", { i: ids.slice(limit, limit + 100) }).getMany(); }',
+    'for (let i = 0; i < users.length; i += 500) { const part = users.slice(i, i + 500).filter(Boolean); await repo.createQueryBuilder("u").where("id in (:...i)", { i: part.map((user) => user.id) }).getMany(); }',
+    'for (let i = 0; i < users.length; i += 500) { const wanted = new Set(users.slice(i, i + 500).map((user) => user.id)); await repo.createQueryBuilder("u").where("id in (:...i)", { i: [...wanted] }).getMany(); }',
+    'while (ids.length) { const some = { ids: ids.splice(0, 500).map(String) }; await repo.createQueryBuilder("u").where("id in (:...ids)", some).getMany(); }',
   ]),
   invalid: [
     ...[
@@ -60,6 +63,10 @@ ruleTester.run('no-io-in-loop: parts of a list', ioInLoop, {
       'for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.length }).getOne(); }',
       'for (const some of chunk(ids, 500)) { await repo.createQueryBuilder("u").where("id = :i", { i: some.map(String)[0] }).getOne(); }',
       'const runs = batchJobs(ids); for (const run of runs) { await repo.createQueryBuilder("u").where("id = :i", { i: run.id }).getOne(); }',
+      'for (const user of users) { const start = [...user.name].slice(0, 5).map(String); await repo.createQueryBuilder("u").where("c in (:...c)", { c: start }).getMany(); }',
+      'for (let i = 0; i < ids.length; i += 500) { const first = ids.slice(i, i + 500).map(String)[0]; await repo.createQueryBuilder("u").where("id = :i", { i: first }).getOne(); }',
+      'for (let i = 0; i < ids.length; i += 500) { const found = ids.slice(i, i + 500).find(Boolean); await repo.createQueryBuilder("u").where("id = :i", { i: found }).getOne(); }',
+      'for (let i = 0; i < ids.length; i += 1) { const one = ids.slice(i, i + 1).map(String); await repo.createQueryBuilder("u").where("id in (:...i)", { i: one }).getMany(); }',
       'let list = chunk(ids, 500); list = ids; for (const some of list) { await repo.createQueryBuilder("u").where("id = :i", { i: some }).getOne(); }',
     ].map(reported()),
     ...['batch.forEach(async (job) => { await repo.remove(job.id); });'].map(reported()),
@@ -110,6 +117,8 @@ ruleTester.run('no-io-in-loop: worker loops', ioInLoop, {
     'while (!stopped) { const { id } = await queue.take(); await repo.query("done", [id]); }',
     'let job; while (!stopped) { job = await claim(limit); if (job) { await repo.query("done", [job.id]); } }',
     'while (!stopped) { this.current = await claim(); await repo.query("done", [this.current]); }',
+    'while (!stopped) { const job = await claim(); const id = job.id; await repo.query("done", { id }); }',
+    'while (!stopped) { const job = await claim(); const { id } = job; const key = { id }; await repo.query("done", [key.id]); }',
   ]),
   invalid: [
     'while (!stopped) { await repo.query("done", [ids.pop()]); }',
@@ -129,6 +138,9 @@ ruleTester.run('no-io-in-loop: worker loops', ioInLoop, {
     'while (!stopped) { const job = await claim(ids.shift()); await repo.query("done", [job.id]); }',
     'let last; while (!stopped) { last = await follow(last); await repo.query("done", [last]); }',
     'while (!stopped) { const id = nextId(); await repo.query("done", [id]); }',
+    'while (!stopped) { const id = follow.id; await repo.query("done", [id]); follow.id = id + 1; }',
+    'while (!stopped) { const { id } = follow; await repo.query("done", [id]); follow.id += 1; }',
+    'let job = claim(); while (!stopped) { const id = job.id; await repo.query("done", [id]); job = job.next; }',
     'for (const id of ids) { while (!stopped) { const job = await claim(id); await repo.query("done", [job.id]); } }',
   ].map(reported()),
 });

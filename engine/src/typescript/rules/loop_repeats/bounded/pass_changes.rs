@@ -22,17 +22,22 @@ pub fn target_names(target: Option<Node>) -> Vec<String> {
     names
 }
 
-pub fn written_names(node: Node) -> Vec<String> {
+/// `writtenTarget`: the variable, pattern or property the node assigns, counts up or resizes.
+pub fn written_target<'v>(node: Node<'v>) -> Option<Node<'v>> {
     match node.kind() {
-        "AssignmentExpression" => target_names(node.node("left")),
-        "UpdateExpression" => target_names(node.node("argument")),
+        "AssignmentExpression" => node.node("left"),
+        "UpdateExpression" => node.node("argument"),
         "CallExpression" => {
-            let callee = node.node("callee").filter(|callee| callee.is("MemberExpression"));
-            let resized = callee.filter(|callee| RESIZING_METHODS.contains(&callee_name(Some(*callee)).as_str()));
-            resized.map(|callee| target_names(callee.node("object"))).unwrap_or_default()
+            let callee = node.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+            let resizes = RESIZING_METHODS.contains(&callee_name(Some(callee)).as_str());
+            callee.node("object").filter(|_| resizes)
         }
-        _ => Vec::new(),
+        _ => None,
     }
+}
+
+fn written_names(node: Node) -> Vec<String> {
+    target_names(written_target(node))
 }
 
 pub fn own_names(found: &Site) -> HashSet<String> {

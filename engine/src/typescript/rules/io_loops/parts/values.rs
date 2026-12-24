@@ -118,15 +118,23 @@ impl<'v> Values<'_, '_, 'v> {
         Some(Some(parent).filter(|_| holds))
     }
 
+    /// `isMadeFrom`: the value is the part itself or something made from the whole of it.
+    pub fn is_made_from(&self, value: Node<'v>, part: Node<'v>) -> Option<bool> {
+        let mut reached = Some(part).filter(|part| value.contains(*part));
+        while let Some(node) = reached {
+            if node == value {
+                return Some(true);
+            }
+            reached = self.made_from(node)?;
+        }
+        Some(false)
+    }
+
     fn holds_part(&self, value: Node<'v>, parts: &[SymbolId]) -> Option<bool> {
         for part in parts {
             for reference in self.scopes.references(*part) {
-                let mut reached = Some(reference.identifier).filter(|identifier| value.contains(*identifier));
-                while let Some(node) = reached {
-                    if node == value {
-                        return Some(true);
-                    }
-                    reached = self.made_from(node)?;
+                if self.is_made_from(value, reference.identifier)? {
+                    return Some(true);
                 }
             }
         }

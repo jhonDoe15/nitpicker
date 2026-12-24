@@ -7,7 +7,7 @@ import { chainStart, inputsSoFar, outerCalls, type Call } from '../builders/chai
 import { isConsumingCall } from '../repeats/loop-names.mts';
 import { intoFunctions } from '../repeats/polling-loops.mts';
 import { descendants, isTestedLoop, type LoopNode } from '../shapes/loop-shapes.mts';
-import { readName, unsteadyNames } from './steady-names.mts';
+import { readsChanging, unsteadyNames } from './steady-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
 
@@ -100,7 +100,7 @@ function takesSomethingNew(call: Call, loop: LoopNode, context: Context): boolea
       (node) =>
         takesNext(node) ||
         node.type === AST_NODE_TYPES.UpdateExpression ||
-        changing.has(readName(node)),
+        readsChanging(node, changing),
     );
 }
 
