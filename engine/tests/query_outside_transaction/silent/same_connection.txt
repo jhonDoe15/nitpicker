@@ -1,0 +1,136 @@
+=== mikro_orm_finds_the_transaction_by_itself @mikro
+export class Orders {
+  constructor(private readonly em: EntityManager, private readonly orders: EntityRepository<Order>) {}
+  place(order: Order) {
+    return this.em.transactional(async (em) => {
+      await this.em.persistAndFlush(order);
+      await this.orders.findOne({ id: order.id });
+      await this.em.execute('SELECT 1');
+      await em.getConnection().execute('SELECT 1', [], 'all', em.getTransactionContext());
+    });
+  }
+  async byHand(order: Order) {
+    await this.em.begin();
+    this.em.persist(order);
+    await this.orders.findOne({ id: order.id });
+    await this.em.commit();
+  }
+}
+=== sequelize_with_a_cls_namespace @sequelize
+export const place = (data) =>
+  sequelize.transaction(async () => {
+    await Order.create(data);
+    await Stock.destroy({ where: { id: data.id } });
+  });
+--- src/start.js
+import cls from 'cls-hooked';
+import { Sequelize } from 'sequelize';
+Sequelize.useCLS(cls.createNamespace('shop'));
+=== sequelize_seven_passes_the_transaction_on
+import { Sequelize } from '@sequelize/core';
+import { Order } from './order';
+const sequelize = new Sequelize({ dialect: 'postgres' });
+export const place = (data) =>
+  sequelize.transaction(async () => {
+    await Order.create(data);
+    await sequelize.query('DELETE FROM cart');
+  });
+--- src/order.js
+import { Model } from '@sequelize/core';
+export class Order extends Model {}
+=== an_own_client_that_looks_the_transaction_up
+import { prisma } from './client';
+export const place = (data: any) =>
+  prisma.$transaction(async () => {
+    await prisma.order.create({ data });
+    await prisma.stock.deleteMany();
+  });
+--- src/client.ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { PrismaClient } from '@prisma/client';
+const base = new PrismaClient();
+const store = new AsyncLocalStorage<any>();
+export const prisma: any = new Proxy(base, {
+  get(target, key) {
+    if (key === '$transaction') return (run: any) => target.$transaction((tx) => store.run(tx, run));
+    return Reflect.get(store.getStore() ?? target, key);
+  },
+});
+=== a_helper_that_looks_the_transaction_up @prisma
+import { AsyncLocalStorage } from 'node:async_hooks';
+const store = new AsyncLocalStorage<any>();
+const client = () => store.getStore() ?? prisma;
+const reserve = async (id: string) => { await client().stock.delete({ where: { id } }); };
+export const place = (data: any) =>
+  prisma.$transaction((tx) =>
+    store.run(tx, async () => {
+      await reserve(data.stockId);
+      await client().order.create({ data });
+    }),
+  );
+=== a_synchronous_sqlite_client_has_one_connection
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { orders } from './schema';
+const sqlite = new Database('app.db');
+const db = drizzle(sqlite);
+export const place = (id: number) =>
+  db.transaction((tx) => {
+    tx.insert(orders).values({ id }).run();
+    return db.select().from(orders).all();
+  });
+export const direct = sqlite.transaction((id: number) => sqlite.prepare('DELETE FROM orders').run(id));
+=== drizzle_on_one_postgres_connection
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Client } from 'pg';
+import { orders } from './schema';
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+export const db = drizzle(client);
+export const place = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id });
+    await db.insert(orders).values({ id: id + 1 });
+  });
+=== drizzle_on_one_mysql_connection
+import { drizzle } from 'drizzle-orm/mysql2';
+import mysql from 'mysql2/promise';
+import { orders } from './schema';
+export const seed = async () => {
+  const connection = await mysql.createConnection(process.env.DATABASE_URL!);
+  const db = drizzle(connection);
+  await db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id: 1 });
+    await db.insert(orders).values({ id: 2 });
+  });
+};
+=== typeorm_on_sqlite_shares_its_one_connection @typeorm
+export const local = new DataSource({ type: 'better-sqlite3', database: 'app.db' });
+const users = local.getRepository(User);
+export const rename = (id: string, name: string) =>
+  local.transaction(async (manager) => {
+    await manager.update(Order, { userId: id }, { name });
+    await users.update(id, { name });
+  });
+=== a_knex_migration_already_runs_in_a_transaction
+exports.up = (knex) =>
+  knex.transaction(async (trx) => {
+    await trx('orders').update({ open: true });
+    await knex('stock').update({ open: true });
+  });
+=== typeorm_on_sqlite_set_up_in_a_nest_module @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.save(Order, dto.order);
+      await this.users.save(dto);
+    });
+  }
+}
+--- src/app.module.ts
+import { TypeOrmModule } from '@nestjs/typeorm';
+export const database = TypeOrmModule.forRoot({ type: 'better-sqlite3', database: 'app.db' });

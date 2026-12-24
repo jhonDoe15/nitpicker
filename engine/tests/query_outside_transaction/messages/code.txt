@@ -1,0 +1,74 @@
+=== message_prisma @prisma
+const reserve = async (id: string) => {
+  await prisma.stock.delete({ where: { id } });
+};
+const orderOf = async (id: string) =>
+  prisma.order.findUnique({ where: { id } });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await prisma.stock.update({ where: { id: data.stockId }, data: { count: 0 } });
+    await prisma.stock.findMany();
+    await prisma.$executeRaw`DELETE FROM cart`;
+    await prisma.$transaction([prisma.cart.deleteMany()]);
+    await reserve(data.stockId);
+    await orderOf(data.id);
+  });
+export const bare = () => prisma.$transaction(async () => { await prisma.cart.deleteMany(); await reserve('1'); });
+=== message_drizzle @drizzle
+export const place = (id: number) =>
+  db.transaction(async (trx) => {
+    await db
+      .insert(orders)
+      .values({ id });
+    await db.query.users.findMany();
+  });
+=== message_typeorm @typeorm
+export class Account extends BaseEntity {}
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.users.save(dto);
+      await this.dataSource.manager.find(User);
+      await this.dataSource.query('DELETE FROM cart');
+      await Account.update({ id: '1' }, { open: true });
+    });
+  }
+}
+=== message_sequelize @sequelize
+const reserve = async (id) => { await Stock.destroy({ where: { id } }); };
+export const place = (data) =>
+  sequelize.transaction(async (t) => {
+    await Order.create(data);
+    await Stock.findAll();
+    const order = await Order.findByPk(1, { transaction: t });
+    await order.save();
+    await reserve(1);
+  });
+export const bare = (data) =>
+  sequelize.transaction(async () => {
+    await Order.create(data);
+    await reserve(data.id);
+  });
+=== message_knex @knex
+export const place = (order: any) =>
+  knex.transaction(async (trx) => {
+    await knex('orders').insert(order);
+    await knex.raw('SELECT 1');
+  });
+=== message_kysely @kysely
+export const lock = () =>
+  db.transaction().execute(async (trx) => {
+    await db.deleteFrom('code').execute();
+    await sql`UPDATE stats SET locks = 1`.execute(db);
+  });
+=== message_mikro @mikro
+export const lock = (em: EntityManager) =>
+  em.transactional(async (tem) => {
+    await tem.getConnection().execute('DELETE FROM cart');
+  });

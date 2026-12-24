@@ -1,0 +1,188 @@
+=== a_write_on_the_imported_client @prisma
+export const setRole = (id: string, data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.permission.deleteMany({ where: { roleId: id } });
+    await «prisma.role.update({ where: { id }, data });
+  });
+=== a_read_on_the_outer_client_misses_the_rows_written_before @prisma
+export const addMember = (teamId: string, userId: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.member.create({ data: { teamId, userId } });
+    const size = await «prisma.member.count({ where: { teamId } });
+    await tx.team.update({ where: { id: teamId }, data: { size } });
+  });
+=== a_returned_query_runs_too @prisma
+export const close = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.ticket.update({ where: { id }, data: { open: false } });
+    return «prisma.ticket.findUnique({ where: { id } });
+  });
+export const list = () => prisma.$transaction((tx) => «prisma.ticket.findMany());
+=== every_query_of_a_promise_all @prisma
+export const page = (skip: number) =>
+  prisma.$transaction(async (tx) => {
+    const [rows, total] = await Promise.all([«prisma.post.findMany({ skip, take: 20 }), «prisma.post.count()]);
+    return { rows, total };
+  });
+=== a_query_with_then_or_catch_behind_it @prisma
+export const rename = (id: string, name: string) =>
+  prisma.$transaction(async (tx) => {
+    await «prisma.team.update({ where: { id }, data: { name } }).then((team) => team.id);
+    await tx.member.updateMany({ where: { teamId: id }, data: { stale: true } });
+  });
+=== a_query_held_in_a_variable_and_awaited_later @prisma
+export const pair = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    const team = «prisma.team.findUnique({ where: { id } });
+    const member = tx.member.findFirst({ where: { teamId: id } });
+    return { team: await team, member: await member };
+  });
+=== a_callback_without_a_parameter_has_every_query_outside @prisma
+export const createOrder = (data: any) =>
+  prisma.$transaction(async () => {
+    const order = await «prisma.order.create({ data });
+    await «prisma.stock.update({ where: { id: data.stockId }, data: { count: { decrement: 1 } } });
+    return order;
+  });
+=== raw_sql_on_the_outer_client @prisma
+export const purge = (id: number) =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`DELETE FROM line WHERE order_id = ${id}`;
+    await «prisma.$executeRaw`DELETE FROM orders WHERE id = ${id}`;
+    await «prisma.$executeRawUnsafe('DELETE FROM notes WHERE id = $1', id);
+    return «prisma.$queryRaw<{ n: number }[]>`SELECT count(*) AS n FROM orders`;
+  });
+=== loops_and_array_callbacks_run_inside_the_transaction @prisma
+export const importAll = (rows: any[]) =>
+  prisma.$transaction(async (tx) => {
+    for (const row of rows) {
+      await «prisma.product.create({ data: row });
+    }
+    await Promise.all(rows.map((row) => «prisma.price.create({ data: row.price })));
+    await Promise.all(rows.map(async (row) => {
+      const found = await tx.tag.findFirst({ where: { name: row.tag } });
+      if (!found) await «prisma.tag.create({ data: { name: row.tag } });
+    }));
+    rows.forEach(async (row) => { await «prisma.stock.create({ data: row }); });
+  });
+=== an_injected_client_of_a_nest_service @nest
+@Injectable()
+export class RoleService {
+  constructor(private readonly prisma: PrismaService) {}
+  async update(id: string, data: any) {
+    return await this.prisma.$transaction(async (tx) => {
+      await tx.permission.deleteMany({ where: { roleId: id } });
+      await «this.prisma.role.update({ where: { id }, data });
+    });
+  }
+}
+=== a_service_that_is_the_client_itself
+import { PrismaClient } from '@prisma/client';
+export class Database extends PrismaClient {
+  move(id: string, to: string) {
+    return this.$transaction(async (tx) => {
+      await tx.item.update({ where: { id }, data: { shelfId: to } });
+      await «this.shelf.update({ where: { id: to }, data: { used: { increment: 1 } } });
+    });
+  }
+}
+=== the_client_of_a_request_context
+export const create = async ({ ctx, input }: any) =>
+  ctx.prisma.$transaction(async (tx: any) => {
+    const post = await tx.post.create({ data: input });
+    await «ctx.prisma.feed.create({ data: { postId: post.id } });
+    return post;
+  });
+=== another_name_for_the_same_client
+export const create = async ({ ctx, input }: any) => {
+  const { prisma } = ctx;
+  const client = prisma;
+  return prisma.$transaction(async (tx: any) => {
+    const post = await tx.post.create({ data: input });
+    await «ctx.prisma.feed.create({ data: { postId: post.id } });
+    await «client.tag.create({ data: { postId: post.id } });
+  });
+};
+=== an_alias_through_paths_a_barrel_and_a_rename
+import { db } from '@/server';
+import { prisma } from '@/server/db';
+export const create = (data: any) =>
+  db.$transaction(async (tx) => {
+    await tx.post.create({ data });
+    await «prisma.feed.create({ data });
+  });
+--- src/server/index.ts
+export { prisma as db } from './db';
+--- src/server/db.ts
+import { PrismaClient } from '@prisma/client';
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }
+=== an_extended_client_is_a_client_like_any_other
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient().$extends({ result: {} });
+export const create = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.post.create({ data });
+    await «prisma.feed.create({ data });
+  });
+=== a_transaction_started_inside_another_commits_on_its_own @prisma
+export const settle = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.invoice.update({ where: { id }, data: { paid: true } });
+    await «prisma.$transaction(async (inner) => {
+      await inner.balance.update({ where: { id }, data: { due: 0 } });
+      await «prisma.receipt.create({ data: { id } });
+    });
+    await «prisma.$transaction([prisma.note.create({ data: { id } }), prisma.job.create({ data: { id } })]);
+  });
+=== a_named_function_given_to_the_transaction @prisma
+async function move(tx: any) {
+  await tx.item.deleteMany();
+  await «prisma.shelf.deleteMany();
+}
+export const run = () => prisma.$transaction(move, { timeout: 10_000 });
+=== a_query_in_a_condition_an_argument_or_a_template @prisma
+export const claim = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    if (await «prisma.claim.findFirst({ where: { id } })) return null;
+    return tx.claim.create({ data: { id, rank: (await «prisma.claim.count()) + 1 } });
+  });
+=== a_query_split_over_lines_points_at_its_start @prisma
+export const claim = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.claim.deleteMany();
+    await (
+      «prisma
+        .claim
+        .create({ data: { id } })
+    );
+  });
+=== a_name_that_only_contains_an_audit_word_is_no_audit_table @prisma
+export const publish = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.draft.deleteMany();
+    await «prisma.blog.create({ data });
+    await «prisma.catalog.create({ data });
+    await «prisma.outbox.create({ data });
+  });
+=== reading_an_audit_table_is_no_audit_write @prisma
+export const last = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.auditLog.create({ data: { id } });
+    return «prisma.auditLog.findMany({ where: { id } });
+  });
+=== nestjs_cls_follows_only_the_transactions_it_opened @nest
+@Injectable()
+export class RoleService {
+  constructor(private readonly prisma: PrismaService) {}
+  update(id: string, data: any) {
+    return this.prisma.$transaction(async () => {
+      await «this.prisma.role.update({ where: { id }, data });
+    });
+  }
+}
+--- package.json
+{ "name": "shop", "dependencies": { "@nestjs-cls/transactional": "4.0.4" } }

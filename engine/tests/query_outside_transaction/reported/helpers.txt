@@ -1,0 +1,210 @@
+=== a_function_of_the_same_file_writes_on_the_outer_client @prisma
+async function reserve(id: string) {
+  await prisma.stock.update({ where: { id }, data: { count: { decrement: 1 } } });
+}
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await «reserve(data.stockId);
+  });
+=== an_imported_function_and_a_function_it_calls @prisma
+import { reserve } from './stock';
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await «reserve(data.stockId);
+  });
+--- src/stock.ts
+import { decrement } from './decrement';
+export const reserve = async (id: string) => {
+  if (!id) return;
+  await decrement(id);
+};
+--- src/decrement.ts
+import { prisma } from './db';
+export async function decrement(id: string) {
+  return prisma.stock.update({ where: { id }, data: { count: { decrement: 1 } } });
+}
+=== a_method_of_an_injected_service @nest
+import { StockService } from './stock.service';
+@Injectable()
+export class OrderService {
+  constructor(private readonly prisma: PrismaService, private readonly stock: StockService) {}
+  place(data: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.create({ data });
+      await «this.stock.reserve(data.stockId);
+      await «this.note(order.id);
+      return order;
+    });
+  }
+  private async note(id: string) {
+    await this.prisma.note.create({ data: { id } });
+  }
+}
+--- src/stock.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+@Injectable()
+export class StockService {
+  constructor(private readonly db: PrismaService) {}
+  async reserve(id: string) {
+    return this.db.stock.update({ where: { id }, data: { count: { decrement: 1 } } });
+  }
+}
+=== a_method_inherited_from_a_base_class @nest
+import { StockRepository } from './stock.repository';
+@Injectable()
+export class OrderService {
+  constructor(private readonly prisma: PrismaService, private readonly stock: StockRepository) {}
+  place(data: any) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.order.create({ data });
+      await «this.stock.release(data.stockId);
+    });
+  }
+}
+--- src/stock.repository.ts
+import { Injectable } from '@nestjs/common';
+import { BaseRepository } from './base.repository';
+@Injectable()
+export class StockRepository extends BaseRepository {}
+--- src/base.repository.ts
+import { PrismaService } from './prisma.service';
+export abstract class BaseRepository {
+  constructor(protected readonly prisma: PrismaService) {}
+  async release(id: string) {
+    await this.prisma.reservation.delete({ where: { id } });
+  }
+}
+=== a_function_kept_on_an_object_or_a_namespace @prisma
+import * as notes from './notes';
+import { stockRepository } from './stock';
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await «stockRepository.reserve(data.stockId);
+    await «notes.add(data.id);
+  });
+--- src/stock.ts
+import { prisma } from './db';
+export const stockRepository = {
+  async reserve(id: string) {
+    await prisma.stock.delete({ where: { id } });
+  },
+};
+--- src/notes.ts
+import { prisma } from './db';
+export const add = (id: string) => prisma.note.create({ data: { id } });
+=== a_client_parameter_left_at_its_default @prisma
+async function reserve(id: string, client: any = prisma) {
+  await client.stock.delete({ where: { id } });
+}
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await «reserve(data.stockId);
+  });
+=== the_outer_client_handed_to_a_function @prisma
+async function reserve(client: any, id: string) {
+  await client.stock.delete({ where: { id } });
+}
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await reserve(tx, data.stockId);
+    await «reserve(prisma, data.otherId);
+  });
+=== a_function_that_opens_its_own_transaction @prisma
+const reserve = (id: string) =>
+  prisma.$transaction(async (inner) => {
+    await inner.stock.delete({ where: { id } });
+  });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await «reserve(data.stockId);
+  });
+=== a_method_of_a_repository_class @typeorm
+@Injectable()
+export class StockRepository {
+  constructor(@InjectRepository(Order) private readonly orders: Repository<Order>) {}
+  async clear(id: string) {
+    await this.orders.delete({ id });
+  }
+}
+@Injectable()
+export class UserRepository extends Repository<User> {
+  constructor(dataSource: DataSource) {
+    super(User, dataSource.createEntityManager());
+  }
+  async activate(id: string) {
+    await this.update(id, { active: true });
+  }
+}
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly stock: StockRepository,
+    private readonly users: UserRepository,
+    private readonly dataSource: DataSource,
+  ) {}
+  place(order: any) {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.save(Order, order);
+      await «this.stock.clear(order.id);
+      await «this.users.activate(order.userId);
+    });
+  }
+}
+=== a_helper_that_reads_back_what_the_transaction_has_written @prisma
+const withLines = (id: string) => prisma.order.findUnique({ where: { id }, include: { lines: true } });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const order = await tx.order.create({ data });
+    return «withLines(order.id);
+  });
+=== a_helper_that_reads_back_with_drizzle @drizzle
+async function ordersOf(id: number) {
+  return db.select().from(orders).where(eq(orders.userId, id));
+}
+export const place = (userId: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(orders).values({ userId });
+    const mine = await «ordersOf(userId);
+    await tx.update(users).set({ orders: mine.length });
+  });
+=== a_helper_without_the_transaction_option @sequelize
+const reserve = async (id) => {
+  await Stock.destroy({ where: { id } });
+};
+export const place = (data) =>
+  sequelize.transaction(async (t) => {
+    await Order.create(data, { transaction: t });
+    await «reserve(data.stockId);
+  });
+=== functions_that_call_each_other_end @prisma
+async function walk(id: string, depth: number): Promise<void> {
+  if (depth > 0) await step(id, depth - 1);
+}
+async function step(id: string, depth: number) {
+  await prisma.step.create({ data: { id, depth } });
+  await walk(id, depth);
+}
+export const run = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.run.create({ data: { id } });
+    await «walk(id, 3);
+  });
+=== the_helper_of_two_transactions_is_reported_at_both_calls @prisma
+const reserve = async (id: string) => {
+  await prisma.stock.delete({ where: { id } });
+};
+export const place = (id: string) => prisma.$transaction(async (tx) => {
+  await tx.order.create({ data: { id } });
+  await «reserve(id);
+});
+export const move = (id: string) => prisma.$transaction(async (tx) => {
+  await tx.shelf.create({ data: { id } });
+  await «reserve(id);
+});
