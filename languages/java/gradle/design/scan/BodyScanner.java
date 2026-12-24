@@ -146,11 +146,12 @@ public final class BodyScanner extends ScopeScanner {
 
   @Override
   public Void visitReturn(ReturnTree tree, Void unused) {
+    super.visitReturn(tree, null);
     boolean open = ctx.nesting.closures() == 0 && body.returnsField() == null;
     if (open && tree.getExpression() != null) {
       body.returns(returned(tree.getExpression()));
     }
-    return super.visitReturn(tree, null);
+    return null;
   }
 
   private @Nullable String returned(Tree expression) {
