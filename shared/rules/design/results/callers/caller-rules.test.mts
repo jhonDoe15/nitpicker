@@ -21,8 +21,8 @@ function stepMessage(step: object) {
   return messageFor('repeated-caller-step', { steps: [row] });
 }
 
-function unreadMessage(fields: readonly string[], calls: number) {
-  const row = { file: FILE, line: 4, name: 'useOrders', fields, calls };
+function unreadMessage(field: string, calls: number) {
+  const row = { file: FILE, line: 4, name: 'useOrders', fields: [field], calls };
   return messageFor('unread-result-field', { unread: [row] }, 'enforceable');
 }
 
@@ -44,16 +44,16 @@ describe('repeated-caller-step', () => {
 });
 
 describe('unread-result-field', () => {
-  it('names the fields no caller reads', () => {
-    expect(unreadMessage(['reset', 'raw'], 2)).toBe(
-      '`useOrders` returns `reset` and `raw`, but none of its 2 callers reads them. ' +
+  it('names the field no caller reads', () => {
+    expect(unreadMessage('reset', 2)).toBe(
+      '`useOrders` returns `reset`, but none of its 2 callers reads it. ' +
         'Remove what no caller reads, with the code that only fills it.' +
         exceptionHint('unread-result-field'),
     );
   });
 
   it('asks to handle a failure its only caller does not read', () => {
-    expect(unreadMessage(['error'], 1)).toBe(
+    expect(unreadMessage('error', 1)).toBe(
       '`useOrders` returns `error`, but its only caller does not read it. ' +
         'Show or handle `error` where the result is used, or remove what no caller reads.' +
         exceptionHint('unread-result-field'),

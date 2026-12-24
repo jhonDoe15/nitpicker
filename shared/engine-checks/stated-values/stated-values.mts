@@ -70,8 +70,13 @@ function anchorOf(rule: string, subject: string): FindingAnchor | undefined {
   if (rule !== STATED_RULE_IDS.repeatedCondition) {
     return undefined;
   }
-  const nameless = subject.slice(subject.indexOf(' ') + 1).replaceAll(/[\p{L}\p{N}_$]+/gu, '_');
-  return { key: nameless.split('|').toSorted().join('|'), moveKey: subject };
+  const [type = '', decision = ''] = subject.split(' ');
+  const parts = decision.split('|');
+  const withOneUnnamed = parts.map((unnamed, left) => {
+    const shape = unnamed.replaceAll(/[\p{L}\p{N}_$]+/gu, '_');
+    return [type, ...parts.filter((_, at) => at !== left), shape].join(' ');
+  });
+  return { key: decision, otherKeys: withOneUnnamed, moveKey: subject };
 }
 
 export function repeatFindings(

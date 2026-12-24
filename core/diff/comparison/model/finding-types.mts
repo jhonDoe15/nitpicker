@@ -30,6 +30,7 @@ export type Ratchet = {
 export type Anchor = {
   readonly key: string;
   readonly requireUnchangedLine?: true;
+  readonly otherKeys?: readonly string[];
   readonly moveKey?: string;
 };
 

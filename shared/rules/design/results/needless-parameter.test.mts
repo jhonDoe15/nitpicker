@@ -27,7 +27,11 @@ function reported(message: string, value: string) {
     message: `${message}${HINT}`,
     classification: 'enforceable',
     symbol: 'save.mode',
-    anchor: { key: `value:${value}`, moveKey: `save.mode:value:${value}` },
+    anchor: {
+      key: `member:mode:${value}`,
+      otherKeys: [`function:save:${value}`],
+      moveKey: `save.mode:${value}`,
+    },
     location: { line: 4 },
   };
 }

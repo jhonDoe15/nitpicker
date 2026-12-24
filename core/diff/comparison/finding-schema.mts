@@ -184,14 +184,22 @@ function parseMetric(input: unknown, context: string): Metric {
   };
 }
 
+type Writable<T> = { -readonly [Key in keyof T]: T[Key] };
+
 function parseAnchor(value: unknown, context: string): Anchor {
   if (!isRecord(value)) {
     throw new TypeError(`${context} must be an object`);
   }
-  const anchor: { key: string; requireUnchangedLine?: true; moveKey?: string } = {
+  const anchor: Writable<Anchor> = {
     key: requiredString(value['key'], `${context}.key`),
   };
-  const { requireUnchangedLine, moveKey } = value;
+  const { requireUnchangedLine, otherKeys, moveKey } = value;
+  if (otherKeys !== undefined) {
+    if (!Array.isArray(otherKeys)) {
+      throw new TypeError(`${context}.otherKeys must be an array`);
+    }
+    anchor.otherKeys = otherKeys.map((key) => requiredString(key, `${context}.otherKeys`));
+  }
   if (moveKey !== undefined) {
     anchor.moveKey = requiredString(moveKey, `${context}.moveKey`);
   }

@@ -83,7 +83,11 @@ export function occurrenceCounter(): OccurrenceCounter {
   };
 }
 
-export type FindingAnchor = { readonly key: string; readonly moveKey?: string };
+export type FindingAnchor = {
+  readonly key: string;
+  readonly otherKeys?: readonly string[];
+  readonly moveKey?: string;
+};
 
 type RuleFindingInput = {
   readonly rule: string;
