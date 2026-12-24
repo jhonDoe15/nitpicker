@@ -128,9 +128,10 @@ type LimitViolations = {
 };
 
 const FIXED_BY_API = 'parameters';
+const FIXED_SIGNATURES = ['override', 'boundParameters', 'derivedQuery'];
 
 function signatureFixedByApi(entry: Entry): boolean {
-  return entry['override'] === true || entry['boundParameters'] === true;
+  return FIXED_SIGNATURES.some((flag) => entry[flag] === true);
 }
 
 function isExcused(

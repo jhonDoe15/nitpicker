@@ -23,4 +23,11 @@ describe('the source a function locator reads', () => {
 
     expect(locate(GONE, 2)).toEqual({ name: 'Gone.f' });
   });
+  it('does not name a method without a body', () => {
+    const unit = { file: GONE, name: 'Gone.f', start: 1, end: 3, declaration: true };
+    const reportRoot = trees({ 'structure.json': JSON.stringify([unit]) });
+    const locate = functionUnitLocator({ projectRoot: trees({}), reportRoot, kotlin: false });
+
+    expect(locate(GONE, 2)).toBeUndefined();
+  });
 });
