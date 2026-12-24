@@ -143,6 +143,26 @@ describe('runTests', () => {
     expect(() => runTests(context, workspaceOf(context))).toThrow('stack overflow');
   });
 
+  it('has no coverage for a crate without a single function', () => {
+    const { context } = contextOf((args) => {
+      if (args[0] === 'nextest') {
+        return MISSING;
+      }
+      return args[1] === 'report'
+        ? {
+            status: 1,
+            stdout: '',
+            stderr: "error: failed to load coverage: 'deps/top-06': no coverage data found",
+          }
+        : OK;
+    });
+
+    const run = runTests(context, workspaceOf(context));
+
+    expect(run.built).toBe(true);
+    expect(run.coverage).toBeUndefined();
+  });
+
   it('fails when the coverage report cannot be written', () => {
     const { context } = contextOf((args) => {
       if (args[0] === 'nextest') {

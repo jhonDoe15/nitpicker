@@ -92,7 +92,11 @@ export function commitBranch(
   git(root, 'commit', '-q', '-m', name);
 }
 
-export async function gate(root: string, branch: string): Promise<GateResult> {
+export async function gate(
+  root: string,
+  branch: string,
+  environment: NodeJS.ProcessEnv = {},
+): Promise<GateResult> {
   git(root, 'checkout', '-q', branch);
   const reports = await mkdtemp(`${root}-reports-`);
   const output = { text: '' };
@@ -103,7 +107,7 @@ export async function gate(root: string, branch: string): Promise<GateResult> {
   };
   const exitCode = await runCli({
     arguments_: ['--base', 'main', '--output', reports],
-    environment: { NO_COLOR: '1' },
+    environment: { ...environment, NO_COLOR: '1' },
     currentProjectRoot: root,
     stdout: sink,
     stderr: sink,
@@ -133,9 +137,13 @@ function summary({ tool, rule, path: file }: ReportedFinding): string {
   return `${tool}/${rule} ${file}`;
 }
 
-export function newFindings(result: GateResult): string[] {
+function reportOf(name: string, project: string | undefined): string {
+  return project === undefined ? name : `${project}/${name}`;
+}
+
+export function newFindings(result: GateResult, project?: string): string[] {
   return result
-    .findings('new-findings.json')
+    .findings(reportOf('new-findings.json', project))
     .filter((finding) => finding.classification === 'enforceable')
     .map(summary)
     .sort();
@@ -148,8 +156,8 @@ export function newMessages(result: GateResult): string[] {
     .map(({ message }) => message);
 }
 
-export function toolErrors(result: GateResult): string[] {
-  return result.findings('tool-errors.json').map(summary).sort();
+export function toolErrors(result: GateResult, project?: string): string[] {
+  return result.findings(reportOf('tool-errors.json', project)).map(summary).sort();
 }
 
 export function toolErrorMessages(result: GateResult): string[] {

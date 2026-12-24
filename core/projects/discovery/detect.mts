@@ -7,6 +7,8 @@ import {
 import { CONFIG_FILE_NAME, configError as untypedConfigError } from '../../../shared/config.mts';
 import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
 import { angularWorkspace, javascriptWorkspaces, nxWorkspace } from './javascript-workspaces.mts';
+import { CARGO_MANIFEST } from './cargo/cargo-manifest.mts';
+import { cargoWorkspace } from './cargo/cargo-workspace.mts';
 import { JVM_MARKERS, gradleComposite, jvmBuilds } from './jvm-builds.mts';
 import { PYTHON_MARKERS, PYTHON_PROJECT_MARKERS, pythonWorkspace } from './python-projects.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -120,6 +122,10 @@ function workspacesOf(
     angularWorkspace(root),
     gradleComposite(root),
     pythonWorkspace(root, withSubmodules(directoriesWith(root, files, PYTHON_MARKERS))),
+    cargoWorkspace(root, {
+      packages: directoriesWith(root, files, [CARGO_MANIFEST]),
+      submodules,
+    }),
   ];
 }
 

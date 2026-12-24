@@ -21,9 +21,24 @@ choices instead of writing rules of its own.
 silently: a project without a `preset` whose source roots hold no TypeScript or JavaScript but that
 has a `Cargo.toml` stops with a config error naming the preset to set.
 
-The project root is a folder with a `Cargo.toml`: one package, or a workspace. At the root of a
-workspace the preset checks every member (`--workspace`); in a member's folder it checks that
-package only.
+The project root is a folder with a `Cargo.toml`: one package, or a workspace.
+
+### Cargo workspaces
+
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos): each
+member is a project with its own report, thresholds and exceptions, and only the members the change
+touches, and those that depend on them by path, run. Members are found the way cargo finds them:
+`members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
+root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,
+`Cargo.lock`, toolchain, rustfmt, clippy or cargo-deny file runs every member.
+
+- In a member's folder cargo checks that package only. At the root, the members that are projects of
+  their own are left out (`--workspace --exclude <member>`).
+- The tests of a member count for that member's coverage and mutation testing only.
+- `"projects": []` in `nitpicker.config.json` keeps the workspace one project, checked with
+  `--workspace`, so tests in one member count for the code of another.
+- The settings of the top `nitpicker.config.json` apply to every member. A `paths` or `exclude`
+  entry there is written from the top; in a member's own config it is written from the member.
 
 The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
 project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
@@ -83,21 +98,24 @@ full run, and a missing `cargo` is a tool error.
 For each snapshot (the merge base and head) the `rust` analyzer runs:
 
 1. `cargo metadata --no-deps` to find the workspace root and its packages.
-2. `cargo fmt --check` (with `--all` at a workspace root), which follows the project's own
-   `rustfmt.toml` or `.rustfmt.toml`.
+2. `cargo fmt --check` (with `--all` at the root of a workspace that is one project), which follows
+   the project's own `rustfmt.toml` or `.rustfmt.toml`.
 3. One build: `cargo clippy --all-targets --keep-going --message-format=json` with the preset's
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
-   run, so the code is checked once, not once for `cargo check` and again for clippy.
+   run, so the code is checked once, not once for `cargo check` and again for clippy. When a lint
+   that the project denies stops the build, clippy runs a second time with `--cap-lints warn`, so
+   the packages and targets behind it are checked too.
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
-it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
-written into the project. The merge base and head each get their own subfolder, reused from run to
-run: Cargo decides freshness by file times, and a shared folder could replay the other snapshot's
-diagnostics for workspace members.
+it, and otherwise under `~/.cache/nitpicker/cargo-target/`, with one folder per project, so nothing
+is written into the project. The members of a workspace share one folder for the clippy build, so
+what they have in common builds once. The merge base and head each get their own subfolder, reused
+from run to run: Cargo decides freshness by file times, and a shared folder could replay the other
+snapshot's diagnostics for workspace members.
 
 ## What runs
 
@@ -203,6 +221,10 @@ fine. The preset turns on the ones that pick one way of doing a thing:
 | `mem_forget`                      | `mem::forget` leaks; use `ManuallyDrop` when skipping a destructor is the point                     | everywhere           |
 | `allow_attributes_without_reason` | An `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here       | everywhere           |
 
+A lint that the project itself denies (`#![deny(clippy::unwrap_used)]`) is reported in tests and
+entry points too, because it fails the build. A blanket `deny(warnings)` or `-D warnings` changes
+nothing here: the preset, not the project, turned the lint on.
+
 "Tests" are files under `tests/` and `benches/`, files named `test.rs` or `tests.rs` or ending in
 `_test.rs` or `_tests.rs`, modules under `#[cfg(test)]` or `#[cfg(all(test, ...))]`, and functions
 under `#[test]`, `#[<path>::test(...)]` or `#[rstest]` (found by their rustfmt layout). "Entry points" are
@@ -221,10 +243,6 @@ included. It does not report in binaries or proc-macro crates: nothing outside t
 item, so there the two spellings mean the same. The preset passes it as `--force-warn`, so it never
 fails a build, and a project's own level for it (`#[allow]`, `#[deny]` or `[lints]`) does not apply
 in the preset's run: use an exception in `nitpicker.config.json`.
-A lint that the project itself denies (`#![deny(clippy::unwrap_used)]`) is reported in tests and
-entry points too, because it fails the build. A blanket `deny(warnings)` or `-D warnings` changes
-nothing here: the preset, not the project, turned the lint on.
-
 
 ## File limits
 
@@ -275,7 +293,7 @@ earlier in a function already decide.
 
 The `rust-tests` analyzer runs the tests once, under coverage:
 `cargo llvm-cov nextest --no-report --no-fail-fast` when cargo-nextest is installed, else
-`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at a workspace root), then
+`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at the root of a workspace), then
 `cargo llvm-cov report --json`. Builds go to an `llvm-cov-target` folder inside the snapshot's
 build folder, so the clippy build is not invalidated.
 
@@ -427,9 +445,6 @@ Each is a ticket of the Rust plan (#3384):
 - A test's time is found at its function by the last part of its name; two test functions of the
   same name in different files are told apart only by the first one found.
 
-- A Cargo workspace is one project. Listing its members as separate `projects` of a monorepo
-  config works only when each member folder is named on its own; a `Cargo.toml` `[workspace]` is
-  not expanded into members the way a pnpm or uv workspace is.
 - Test regions inside a file are found by their rustfmt layout: a test module or function whose
   closing brace is not at the indentation of its opening line, or that is written on one line, is
   counted as production code.

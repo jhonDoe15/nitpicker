@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { execute, failure } from '../execution/cargo-process.mts';
+import { packageArguments } from '../execution/cargo-scope.mts';
 import { projectRelative } from '../execution/project-paths.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
 import { RUST_FORMAT_TOOL } from '../../catalog/rust-config.mts';
@@ -10,10 +11,6 @@ const FORMAT_RULE = 'format';
 const UNFORMATTED = 1;
 const PARSE_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> .+\.rs:\d+/mu;
 
-function wholeWorkspace(context: RustContext, workspace: CargoWorkspace): boolean {
-  return path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
-}
-
 /**
  * The project's files that rustfmt would change, with the project's own rustfmt.toml. A file
  * that does not parse is left to the build, which reports it as a compile error.
@@ -22,7 +19,7 @@ export function unformattedFiles(context: RustContext, workspace: CargoWorkspace
   const command = [
     'cargo',
     'fmt',
-    ...(wholeWorkspace(context, workspace) ? ['--all'] : []),
+    ...packageArguments(context, workspace, { option: '--package', all: '--all' }),
     '--check',
     '--message-format',
     'short',

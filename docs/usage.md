@@ -297,7 +297,7 @@ The project is the nearest directory, up to the repository root, that holds a `p
 `nitpicker.config.json`. A Java project needs only that config file, no `package.json`. Run inside
 a package, nitpicker checks that one project. Run at the top of a repository that lists or has
 several projects (a TypeScript `web/` beside a Python `api/` and a Gradle `service/`, or npm, pnpm,
-Yarn, Bun and uv workspaces), it checks the ones your change touches and combines the result: see
+Yarn, Bun, uv and Cargo workspaces), it checks the ones your change touches and combines the result: see
 [Monorepos](#monorepos).
 
 ### The fix loop
@@ -2311,7 +2311,8 @@ A run fans out to several projects only when the repository says it holds severa
 - the `nitpicker.config.json` at the top lists `projects`, or
 - the top declares a workspace: `workspaces` in `package.json` (npm, Yarn, Bun),
   `pnpm-workspace.yaml`, or a uv workspace in `pyproject.toml` (`[tool.uv.workspace]`, or
-  `workspace = { ... }` under `[tool.uv]`), an Nx workspace (`nx.json` at the top and a
+  `workspace = { ... }` under `[tool.uv]`), a Cargo workspace (`[workspace]` in `Cargo.toml`, see
+  [Cargo workspaces](rust-preset.md#cargo-workspaces)), an Nx workspace (`nx.json` at the top and a
   `project.json` in each project folder) or an Angular CLI workspace (`angular.json` whose
   `projects` give a folder of their own in `root`), or a Gradle composite build whose top
   `settings.gradle(.kts)` has `includeBuild` folders with Java or Kotlin code (each such build is a
@@ -2365,7 +2366,7 @@ Where you start the run matters:
   config (it cannot set `preset`, `projects` or `extends`); they are part of the top config, so
   they are policy of the project like the rest of it.
 - An entry whose folder declares a workspace of its own (`workspaces` in its `package.json`,
-  `pnpm-workspace.yaml` or a uv workspace) stands for the members of that workspace, the same way a
+  `pnpm-workspace.yaml`, a uv or a Cargo workspace) stands for the members of that workspace, the same way a
   workspace at the top does: `frontend` with `frontend/pnpm-workspace.yaml` gates
   `frontend/packages/a` and `frontend/packages/b`, and the folder itself joins only when it has
   sources of its own. The plan line counts them (`3 from frontend/pnpm-workspace.yaml`), a change to
@@ -2374,7 +2375,7 @@ Where you start the run matters:
 - An entry with a `*`, `?` or `{` anywhere is a glob. It stands for every folder it matches that
   holds a `package.json`, an Nx `project.json`, a Python project file (`pyproject.toml`,
   `setup.py`, `setup.cfg`,
-  `Pipfile` or `requirements.txt`), a Gradle or Maven build file or a `nitpicker.config.json`. A
+  `Pipfile` or `requirements.txt`), a `Cargo.toml`, a Gradle or Maven build file or a `nitpicker.config.json`. A
   folder inside a match is left out, and so is a module of a Gradle or Maven build: `apps/**` keeps
   `apps/android` one project, however many modules it has. A folder with its own
   `settings.gradle(.kts)` is a build of its own, never a module (so `services/*` matches the

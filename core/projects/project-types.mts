@@ -10,11 +10,14 @@ export type ProjectEntry = {
   readonly origin?: unknown;
   readonly workspace?: string;
   readonly later?: true;
+  readonly detectedPreset?: string;
 };
 
 export type WorkspaceMember = {
   readonly path: string;
   readonly origin: string;
+  readonly detectedPreset?: string;
+  readonly workspace?: string;
 };
 
 export type WorkspaceDeclaration = {

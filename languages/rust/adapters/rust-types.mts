@@ -43,6 +43,7 @@ export type RustPolicy = {
   readonly fileLimits?: unknown;
   readonly baselineMovesFile?: string | undefined;
   readonly policyRoot?: string | undefined;
+  readonly nestedProjects?: readonly string[] | undefined;
   readonly [field: string]: unknown;
 };
 
@@ -69,24 +70,26 @@ export type RustContext = {
   readonly spawn?: Spawn | undefined;
   readonly timeoutMs: number;
   readonly targetDirectory: string;
+  readonly liveRoot?: string | undefined;
+  readonly nestedProjects?: readonly string[] | undefined;
   readonly snapshot: string;
   readonly baselineRoot?: string | undefined;
 };
 
+export type LintLevelSource = 'lint' | 'warnings';
+
 export type Diagnostic = {
   readonly tool: string;
   readonly rule: string;
-export type LintLevelSource = 'lint' | 'warnings';
-
   readonly file: string;
   readonly line: number;
   readonly column?: number | undefined;
   readonly message: string;
   readonly error: boolean;
+  readonly level?: LintLevelSource | undefined;
   readonly target?: CargoTarget | undefined;
 };
 
-  readonly level?: LintLevelSource | undefined;
 export type RustSource = {
   readonly path: string;
   readonly text: string;

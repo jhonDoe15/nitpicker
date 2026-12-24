@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execute, failure } from '../execution/cargo-process.mts';
+import { workspaceArguments } from '../execution/cargo-scope.mts';
 import { parseLibtestOutput, parseNextestJunit, type TestResult } from './test-results.mts';
 import type { CargoWorkspace, ProcessResult, RustContext } from '../rust-types.mts';
 
@@ -21,6 +22,7 @@ const JUNIT_FILE = 'nextest-junit.xml';
 const TOOL_CONFIG_FILE = 'nitpicker-nextest.toml';
 const COVERAGE_FILE = 'coverage.json';
 const COMPILE_FAILED = /error: could not compile/u;
+const NO_FUNCTIONS = /failed to load coverage: .*: no coverage data found/u;
 const NIGHTLY = /-nightly\b|\bnightly\b/u;
 
 function succeeded(result: ProcessResult): boolean {
@@ -61,14 +63,12 @@ function testCommand(
   context: RustContext,
   { workspace, nextest, branch }: { workspace: CargoWorkspace; nextest: boolean; branch: boolean },
 ): string[] {
-  const wholeWorkspace =
-    path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
   return [
     CARGO,
     'llvm-cov',
     nextest ? NEXTEST : 'test',
     '--no-report',
-    ...(wholeWorkspace ? ['--workspace'] : []),
+    ...workspaceArguments(context, workspace),
     ...(branch ? ['--branch'] : []),
     '--no-fail-fast',
     ...(nextest ? nextestArguments(context) : []),
@@ -87,12 +87,16 @@ function testsOf(
   return existsSync(report) ? parseNextestJunit(readFileSync(report, 'utf8')) : undefined;
 }
 
-function coverageReport(context: RustContext, branch: boolean): string {
+/** The coverage report, or nothing when the crate has no function to cover. */
+function coverageReport(context: RustContext, branch: boolean): string | undefined {
   const file = path.join(context.targetDirectory, COVERAGE_FILE);
   rmSync(file, { force: true });
   const base = [CARGO, 'llvm-cov', 'report', '--json', '--output-path', file];
   const command = branch ? [...base, '--branch'] : base;
   const result = execute(context, command);
+  if (!succeeded(result) && NO_FUNCTIONS.test(result.stderr)) {
+    return undefined;
+  }
   if (!(succeeded(result) && existsSync(file))) {
     throw failure(context, { command, result, rule: TEST_RULE });
   }

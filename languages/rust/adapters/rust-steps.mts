@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readWorkspace } from './execution/cargo-metadata.mts';
+import { hasPackages } from './execution/cargo-scope.mts';
+import { inWorkspaceBuild, targetDirectoryOf } from './execution/target-directory.mts';
 import { RUST_PARTS } from './rust-parts.mts';
 import { RUST_ANALYZER_NAME } from '../catalog/rust-config.mts';
 import { clippy } from './lint/clippy-run.mts';
@@ -21,7 +20,6 @@ import {
 import { rustRuleFindings } from './rules/engine-rules.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
-import { containedPath } from '../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type {
   CargoWorkspace,
@@ -33,28 +31,11 @@ import type {
   Spawn,
   ToolFailure,
 } from './rust-types.mts';
-import { privateCacheFolder } from '../../../core/tooling/cache-folder/writable-folder.mts';
 
 const TOOL_TIMEOUT_MS = 25 * 60 * 1000;
-const HASH_LENGTH = 16;
-
 type Outcome = { readonly findings: FindingRow[]; readonly failures: ToolFailure[] };
 
 const SNAPSHOT_NAME = /^[a-z]+$/u;
-
-function targetRoot(environment: Environment, { projectRoot, liveRoot }: Roots): string {
-  const configured = environment['CARGO_TARGET_DIR'];
-  if (configured !== undefined && configured !== '') {
-    return path.join(path.resolve(projectRoot, configured), 'nitpicker');
-  }
-  const cache = environment['XDG_CACHE_HOME'] ?? path.join(homedir(), '.cache');
-  const key = createHash('sha256').update(path.resolve(liveRoot)).digest('hex');
-  const preferred = path.join(cache, 'nitpicker');
-  const root = privateCacheFolder(preferred) ?? preferred;
-  return path.join(root, 'cargo-target', key.slice(0, HASH_LENGTH));
-}
-
-type Roots = { readonly projectRoot: string; readonly liveRoot: string };
 
 /**
  * The context of one snapshot run. Each snapshot (base, head) of a project has its own build
@@ -80,21 +61,16 @@ export function createRustContext({
   if (!SNAPSHOT_NAME.test(snapshot)) {
     throw new Error(`snapshot name ${snapshot} is not lower-case letters`);
   }
-  const root = targetRoot(environment, {
-    projectRoot,
-    liveRoot: policy.policyRoot ?? projectRoot,
-  });
-  const targetDirectory = containedPath(root, snapshot, {
-    outside: (name) => `snapshot name ${name} leaves ${root}`,
-  });
-  mkdirSync(targetDirectory, { recursive: true, mode: 0o700 });
+  const liveRoot = policy.policyRoot ?? projectRoot;
   return {
     projectRoot,
     environment,
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
-    targetDirectory,
+    targetDirectory: targetDirectoryOf(environment, { projectRoot, liveRoot, snapshot }),
+    liveRoot,
     snapshot,
+    ...(policy.nestedProjects === undefined ? {} : { nestedProjects: policy.nestedProjects }),
     ...(typeof policy['baselineRoot'] === 'string' ? { baselineRoot: policy['baselineRoot'] } : {}),
   };
 }
@@ -123,7 +99,8 @@ function cargoFindings(
   { sources, failures }: Steps,
 ): FindingRow[] {
   const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
-  const diagnostics: Diagnostic[] = attempt(() => clippy(context, workspace), failures) ?? [];
+  const diagnostics: Diagnostic[] =
+    attempt(() => clippy(inWorkspaceBuild(context, workspace), workspace), failures) ?? [];
   return [
     ...formatFindings(unformatted),
     ...lintFindings(diagnostics, {
@@ -200,7 +177,8 @@ export function runRustSteps(
     return sourceOnly(context, policy, part);
   }
   const failures: ToolFailure[] = [];
-  const workspace = attempt(() => readWorkspace(context), failures);
+  const loaded = attempt(() => readWorkspace(context), failures);
+  const workspace = loaded !== undefined && hasPackages(context, loaded) ? loaded : undefined;
   if (run === undefined) {
     const steps = { sources: readRustSources(context.projectRoot), policy, failures };
     return { findings: snapshotFindings(context, workspace, steps), failures };

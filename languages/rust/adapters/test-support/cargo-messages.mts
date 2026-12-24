@@ -61,7 +61,7 @@ export function compilerMessage({
   });
 }
 
-export function metadataJson(workspaceRoot: string, edition = '2021'): string {
+export function metadataJson(workspaceRoot: string, edition = '2021', folder = '.'): string {
   return JSON.stringify({
     workspace_root: workspaceRoot,
     workspace_members: ['demo 0.1.0'],
@@ -69,7 +69,7 @@ export function metadataJson(workspaceRoot: string, edition = '2021'): string {
       {
         id: 'demo 0.1.0',
         name: 'demo',
-        manifest_path: `${workspaceRoot}/Cargo.toml`,
+        manifest_path: `${workspaceRoot}/${folder === '.' ? '' : `${folder}/`}Cargo.toml`,
         edition,
         targets: [{ kind: ['lib'], src_path: `${workspaceRoot}/src/lib.rs` }],
       },
