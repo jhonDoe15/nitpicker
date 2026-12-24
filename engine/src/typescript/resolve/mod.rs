@@ -53,6 +53,13 @@ pub fn mapped_paths(config: &Path) -> Option<Vec<(String, Vec<String>)>> {
     mapping.keys().into_iter().map(|key| Some((key.to_string(), targets(key)?))).collect()
 }
 
+/// Whether the nearest `tsconfig.json` of a file, up to `root`, turns strict null checks on.
+pub fn strict_null_checks(file: &Path, root: &Path) -> Option<bool> {
+    let folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
+    let config = folders.map(|folder| folder.join(CONFIG_NAMES[0])).find(|config| config.exists())?;
+    compiler::strictness::null_checks(&compiler::paths::slashes(&config.to_string_lossy()))
+}
+
 /// How far `Modules::reaches` follows imports.
 #[derive(Clone, Copy)]
 pub struct Limits {
