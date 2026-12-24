@@ -1,1 +1,1 @@
-{"dependencies":{"typeorm":"1.0.0","mysql2":"1.0.0"}}
+{"dependencies":{"typeorm":"1.1.4","mysql2":"3.27.0"}}
