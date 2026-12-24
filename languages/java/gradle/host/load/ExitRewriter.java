@@ -1,15 +1,29 @@
-package nitpicker.host;
+package nitpicker.host.load;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 final class ExitRewriter {
-  private static final String EXIT = "nitpicker/host/Exit";
+  private static final String EXIT = Type.getInternalName(Exit.class);
+  private static final String SYSTEM = "java/lang/System";
+  private static final String SYSTEM_EXIT = "exit(I)V";
   private static final String RUNTIME = "java/lang/Runtime";
+  private static final Map<String, String> RUNTIME_CALLS =
+      Map.of(
+          SYSTEM_EXIT,
+          "exit",
+          "halt(I)V",
+          "halt",
+          "addShutdownHook(Ljava/lang/Thread;)V",
+          "addHook",
+          "removeShutdownHook(Ljava/lang/Thread;)Z",
+          "removeHook");
   private static final byte[][] MARKERS = {
     "exit".getBytes(StandardCharsets.US_ASCII),
     "halt".getBytes(StandardCharsets.US_ASCII),
@@ -63,8 +77,7 @@ final class ExitRewriter {
     @Override
     public MethodVisitor visitMethod(
         int access, String name, String descriptor, String signature, String[] exceptions) {
-      MethodVisitor next = super.visitMethod(access, name, descriptor, signature, exceptions);
-      return next == null ? null : new Calls(next);
+      return new Calls(super.visitMethod(access, name, descriptor, signature, exceptions));
     }
   }
 
@@ -76,21 +89,13 @@ final class ExitRewriter {
     @Override
     public void visitMethodInsn(
         int opcode, String owner, String name, String descriptor, boolean isInterface) {
-      if (opcode == Opcodes.INVOKESTATIC && owner.equals("java/lang/System")
-          && name.equals("exit") && descriptor.equals("(I)V")) {
-        super.visitMethodInsn(Opcodes.INVOKESTATIC, EXIT, "exit", "(I)V", false);
-      } else if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals(RUNTIME)
-          && (name.equals("exit") || name.equals("halt")) && descriptor.equals("(I)V")) {
+      if (SYSTEM.equals(owner) && SYSTEM_EXIT.equals(name + descriptor)) {
+        super.visitMethodInsn(Opcodes.INVOKESTATIC, EXIT, name, descriptor, false);
+      } else if (RUNTIME.equals(owner) && RUNTIME_CALLS.containsKey(name + descriptor)) {
+        super.visitInsn(Opcodes.SWAP);
+        super.visitInsn(Opcodes.POP);
         super.visitMethodInsn(
-            Opcodes.INVOKESTATIC, EXIT, name, "(Ljava/lang/Runtime;I)V", false);
-      } else if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals(RUNTIME)
-          && name.equals("addShutdownHook") && descriptor.equals("(Ljava/lang/Thread;)V")) {
-        super.visitMethodInsn(
-            Opcodes.INVOKESTATIC, EXIT, "addHook", "(Ljava/lang/Runtime;Ljava/lang/Thread;)V", false);
-      } else if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals(RUNTIME)
-          && name.equals("removeShutdownHook") && descriptor.equals("(Ljava/lang/Thread;)Z")) {
-        super.visitMethodInsn(
-            Opcodes.INVOKESTATIC, EXIT, "removeHook", "(Ljava/lang/Runtime;Ljava/lang/Thread;)Z", false);
+            Opcodes.INVOKESTATIC, EXIT, RUNTIME_CALLS.get(name + descriptor), descriptor, false);
       } else {
         super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
       }

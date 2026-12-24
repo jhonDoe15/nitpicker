@@ -13,9 +13,9 @@ Part of the [Java preset guide](../java-preset.md).
   function inside it is not reported for its lines again. A long one inside a function within the limit still is. This
   holds for every preset that reports through the shared structure rule (all but the TypeScript and JavaScript
   `max-lines-per-function` lint).
-- **Metric source (decision to review).** `languages/java/gradle/StructureMetrics.java` parses the main sources
-  (parse only, no compilation) with the JDK's compiler tree API (`jdk.compiler`) in single-file
-  source mode, run by the JVM that runs Gradle (task `nitpickerStructure`, report
+- **Metric source (decision to review).** `languages/java/gradle/StructureMetrics.java`, with its package in
+  `languages/java/gradle/structure/`, parses the main sources (parse only, no compilation) with the
+  JDK's compiler tree API (`jdk.compiler`), run by the JVM that runs Gradle (task `nitpickerStructure`, report
   `structure.json` in the report directory). It needs no dependency and no pin beyond the JDK. A syntax error (for
   example syntax newer than the JVM that runs Gradle) is not skipped: the program prints `file:line` and
   the compiler message of up to five errors and exits with status 1, so the task fails and the run is a
@@ -57,7 +57,7 @@ Part of the [Java preset guide](../java-preset.md).
   identity: name, occurrence among equal names in the file and a hash of the method text with
   indentation removed, no line number. A moved or re-indented method stays baselined; editing a
   method that already violates produces a new finding, as in TypeScript.
-- **Cache invalidation.** `StructureMetrics.java`, `java-structure.mts`, `structure-report.mjs` and the shared structure
+- **Cache invalidation.** `StructureMetrics.java` and its `structure/` package, `java-structure.mts`, `structure-report.mjs` and the shared structure
   rule files are in the Java analyzer's configuration hash.
 - **Tests.** `java-structure.test.mts` (fast: limits, messages, identity stability);
   the gated e2e adds a branch with a method over the parameter limit (fails) and keeps a legacy
