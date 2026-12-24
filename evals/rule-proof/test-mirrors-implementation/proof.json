@@ -2,7 +2,7 @@
   "issue": 5037,
   "language": "java",
   "rules": ["test-mirrors-implementation"],
-  "expect": "Reports a test whose expected value is computed the way the method under test computes it, which no other check compares. No wrong reports.",
+  "expect": "Reports a test whose expected value is computed the way the method under test computes it, which no other check compares. No wrong reports. Not run by the gate: no finding on real code yet (none on the Java test sources of 12 pinned projects), so the share of wrong reports is unmeasured.",
   "runner": "command",
   "command": ["mirrored-expectations", "--root", "{dir}", "--files", "{list}", "--out", "{out}"],
   "cases": [

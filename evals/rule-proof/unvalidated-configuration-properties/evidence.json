@@ -1,0 +1,111 @@
+{
+  "id": "unvalidated-configuration-properties",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "blank-jwt-secret",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bf3bc9d24726",
+          "rule": "ConfigurationPropertiesNotValidated",
+          "file": "src/main/java/com/spring/app/configs/properties/JwtProperties.java",
+          "line": 13,
+          "message": "`@NotBlank` on `secretKey` is never checked: Spring Boot validates a `@ConfigurationProperties` class only when it is `@Validated`. Add `@Validated` to `JwtProperties`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "f2c1c1e29413",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/com/spring/app/configs/properties/JwtProperties.java",
+          "line": 13,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "record-of-settings",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1e1ea98220d7",
+          "rule": "ConfigurationPropertiesNotValidated",
+          "file": "api-server/src/main/java/com/java/configuration/ApplicationConfiguration.java",
+          "line": 7,
+          "message": "`@NotBlank` on `apiToken` is never checked: Spring Boot validates a `@ConfigurationProperties` class only when it is `@Validated`. Add `@Validated` to `ApplicationConfiguration`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "page-size-record",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8a4b132b886e",
+          "rule": "ConfigurationPropertiesNotValidated",
+          "file": "catalog-service/src/main/java/com/ecommerce/catalog/ApplicationProperties.java",
+          "line": 8,
+          "message": "`@Min` on `pageSize` is never checked: Spring Boot validates a `@ConfigurationProperties` class only when it is `@Validated`. Add `@Validated` to `ApplicationProperties`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mail-settings",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "437e8e0ad49d",
+          "rule": "ConfigurationPropertiesNotValidated",
+          "file": "src/main/java/com/per/mail/config/MailProperties.java",
+          "line": 21,
+          "message": "`@NotBlank` on `from` is never checked: Spring Boot validates a `@ConfigurationProperties` class only when it is `@Validated`. Add `@Validated` to `MailProperties`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
