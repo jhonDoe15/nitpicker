@@ -1,0 +1,38 @@
+{
+  "15dafae83396": {
+    "verdict": "true",
+    "reason": "`thumbnailCache` is a private field or method of DefaultThumbnailService, so the test depends on the implementation."
+  },
+  "135b339ca996": {
+    "verdict": "true",
+    "reason": "`attachmentPermalinkIndex` is a private field or method of DefaultThumbnailService, so the test depends on the implementation."
+  },
+  "f3dd8d5e52e2": {
+    "verdict": "true",
+    "reason": "`password` is a private field or method of CustomUserDetailsServiceImpl, so the test depends on the implementation."
+  },
+  "0f7f53e17a58": {
+    "verdict": "true",
+    "reason": "`secretKey` is a private field or method of JwtTokenUtils, so the test depends on the implementation."
+  },
+  "73b529650475": {
+    "verdict": "true",
+    "reason": "`secretKey` is a private field or method of JwtTokenUtils, so the test depends on the implementation."
+  },
+  "01a9b910aebb": {
+    "verdict": "true",
+    "reason": "`secretKey` is a private field or method of JwtTokenUtils, so the test depends on the implementation."
+  },
+  "610e5801c70d": {
+    "verdict": "true",
+    "reason": "`secretKey` is a private field or method of JwtTokenUtils, so the test depends on the implementation."
+  },
+  "abb2cef2f3c3": {
+    "verdict": "true",
+    "reason": "`secretKey` is a private field or method of JwtTokenUtils, so the test depends on the implementation."
+  },
+  "afd3a1ef7e17": {
+    "verdict": "true",
+    "reason": "`inProgress` is a private field of DefaultLocalThumbnailService, read by the seeded line."
+  }
+}

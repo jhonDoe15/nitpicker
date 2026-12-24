@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import type { ModuleCaches, ModuleFiles } from './typed/import-scan-types.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const MODULE_FILE = /\.(?:py|pyi|pyw|pyx|pxd|pyc|so|pyd)$/u;
 const PACKAGE_REWIRING = /__path__|sys\.modules|declare_namespace/u;
@@ -39,7 +40,7 @@ function rewires(caches: ModuleCaches, file: string): boolean {
   return cachedValue(
     caches.rewiring,
     file,
-    () => existsSync(file) && PACKAGE_REWIRING.test(readFileSync(file, 'utf8')),
+    () => isFile(file) && PACKAGE_REWIRING.test(readFileSync(file, 'utf8')),
   );
 }
 

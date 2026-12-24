@@ -131,6 +131,8 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
+    internal("rust-starts", "which calls leave a spawned task or thread running", "\
+nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]

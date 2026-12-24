@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { listOf as itemsOf, type Fields } from '../../../../../shared/values/readers.mts';
+import { listOf as itemsOf, type Fields, hasField } from '../../../../../shared/values/readers.mts';
 import type { RuffLayer, RuffProject } from '../typed/ruff-types.mts';
 import { isTable } from '../../configuration/project-files.mts';
 
@@ -146,7 +146,7 @@ function targetVersions(table: unknown, directory: string): Fields | undefined {
 function globalsOf(layers: Layer[]): Fields {
   const globals: Record<string, unknown> = {};
   for (const { table, directory } of layers) {
-    for (const key of CARRIED_GLOBALS.filter((name) => table[name] !== undefined)) {
+    for (const key of CARRIED_GLOBALS.filter((name) => hasField(table, name))) {
       globals[key] = table[key];
     }
     for (const key of PATH_GLOBALS.filter((name) => Array.isArray(table[name]))) {

@@ -453,14 +453,17 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
-- Three engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,...` and `--main-roots`.
-  Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator` and
-  `pmd/HttpClientWithoutBootBuilder`. `ThreadLocalNeverRemoved` reads
+- `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
+  test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
+- Four engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,...` and `--main-roots`.
+  Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
+  `pmd/HttpClientWithoutBootBuilder` and `pmd/SelfBuiltClient`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
   client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
-  timeouts that a Spring Boot application builds without the auto-configured builder. When the engine does not run,
+  timeouts that a Spring Boot application builds without the auto-configured builder. `SelfBuiltClient` reports a Spring stereotype class that builds its own
+  outbound client and keeps it. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays

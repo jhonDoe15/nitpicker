@@ -373,7 +373,8 @@ Details that are decisions rather than the table:
   `create_async_engine`, `asyncpg.create_pool`, `redis.Redis`, `redis.StrictRedis`, `Redis.from_url` and
   `redis.from_url`, `httpx.Client` and `AsyncClient`, `requests.Session`, `aiohttp.ClientSession`,
   `boto3` and `aioboto3` `client` and `resource`, and `celery.Celery`, also through `from ... import`
-  and aliases. A composition root here is a file named for `branch-in-composition-root` above, or any
+  and aliases. Unlike TypeScript, a parameter default is reported too: Python builds it once, when the
+  function is defined. A composition root here is a file named for `branch-in-composition-root` above, or any
   file `process-env-access` treats as one (`app.py`, `cli.py`, a file with a main guard, a factory such
   as `create_app`). Tests are skipped. Allowed: build the resource once in the composition root and pass it
   to the code that uses it as a parameter or constructor argument. An exception fits only for a script or

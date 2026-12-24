@@ -49,13 +49,13 @@ export function diagnosticFindings(
   const seen = new Set();
   return diagnostics.flatMap(
     ({ tool, rule, file, line, column, message, classification = 'enforceable' }) => {
-      const exact = `${tool}\0${rule}\0${file}\0${String(line)}\0${String(column)}\0${message}`;
+      const exact = JSON.stringify([tool, rule, file, line, column, message]);
       if (seen.has(exact)) {
         return [];
       }
       seen.add(exact);
       const subject = hash(`${message.replace(LINE_REFERENCE, '')}\0${sourceLine(file, line)}`);
-      const occurrence = nextOccurrence(`${tool}\0${rule}\0${file}\0${subject}`);
+      const occurrence = nextOccurrence(JSON.stringify([tool, rule, file, subject]));
       return [
         {
           tool,

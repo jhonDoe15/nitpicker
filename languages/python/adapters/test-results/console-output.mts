@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { testConsoleFindings as untypedFindings } from '../../../../shared/rules/console/console-findings.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, parseNamedJson } from '../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ToolProject } from '../typed/context/tool-context-types.mts';
 import type { ConsoleManifest, ConsoleReport } from './typed/console-types.mts';
@@ -49,7 +49,7 @@ export function readConsoleReport(
 ): { report: ConsoleReport; findings: IngestedFinding[] } {
   const file = path.join(reportRoot, CONSOLE_REPORT);
   if (existsSync(file)) {
-    const report: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    const report = parseNamedJson(readFileSync(file, 'utf8'), CONSOLE_REPORT);
     if (!isConsoleReport(report)) {
       throw new TypeError(`${CONSOLE_REPORT} has no entries list`);
     }

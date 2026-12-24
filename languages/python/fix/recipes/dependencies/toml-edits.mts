@@ -32,8 +32,8 @@ function quoted(requirement: string): string {
 
 function appendToMultiline(text: string, array: TomlArray, requirement: string): TextEdit {
   const last: TomlElement = array.elements.at(-1) ?? { start: 0, end: 0, raw: '', value: '' };
-  const indent =
-    indentOf(text, last.start).trim() === '' ? indentOf(text, last.start) : FOUR_SPACES;
+  const found = indentOf(text, last.start);
+  const indent = found.trim() === '' ? found : FOUR_SPACES;
   const lineEnd = Math.min(endOfContent(text, last.end), array.close);
   const after = text.slice(last.end, lineEnd);
   const eol = lineEndingOf(text);

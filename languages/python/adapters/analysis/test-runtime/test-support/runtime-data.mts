@@ -114,9 +114,14 @@ export function analyze({
   runner = 'pytest',
   options,
 }: AnalyzeRequest): TestRuntimeReport {
-  const report: unknown = Reflect.apply(analyzePythonTestRuntime, undefined, [
-    { modules, others, imports, literals, options: options ?? OPTIONS, runner },
-  ]);
+  return runtimeReport(
+    Reflect.apply(analyzePythonTestRuntime, undefined, [
+      { modules, others, imports, literals, options: options ?? OPTIONS, runner },
+    ]),
+  );
+}
+
+function runtimeReport(report: unknown): TestRuntimeReport {
   return {
     findings: listOf(fieldOf(report, 'findings')).map(fieldsOf),
     tests: listOf(fieldOf(report, 'tests')).map(testEntryOf),

@@ -5,7 +5,7 @@ import { groupOf, requirementEntries } from './requirement-names.mts';
 
 const SETUP_PY = 'setup.py';
 const escapeRegExp: (value: string) => string = untypedEscape;
-const PAIRS: Record<string, string> = { '[': ']', '{': '}', '(': ')' };
+const PAIRS = { '[': ']', '{': '}', '(': ')' };
 const CLOSERS = Object.values(PAIRS);
 const STRING = /(["'])((?:(?!\1).)+)\1/gu;
 const EXTRA = /(["'])([^"']+)\1\s*:\s*(?=\[)/gu;
