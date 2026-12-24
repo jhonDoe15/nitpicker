@@ -45,18 +45,36 @@ const FIXES: Readonly<Record<LostUpdateFact['library'], string>> = {
   ].join(' '),
 };
 
+type DetailedReason = 'defaultLevel' | 'level' | 'ownCall' | 'joined';
+type DetailedFact = Extract<LostUpdateFact, { reason: DetailedReason }>;
+type PlainFact = Exclude<LostUpdateFact, DetailedFact>;
+const PLAIN_REASONS: Readonly<Record<PlainFact['reason'], string>> = {
+  none: '',
+  lateLock: 'The lock does not help, because the number was read before it. ',
+  lockWithoutTransaction:
+    'The lock does not help, because without a transaction it ends with its own query. ',
+  queryIgnoresVersion:
+    'The `@Version` column does not help, because an update query does not compare it. ',
+  columnIgnoresVersion:
+    'The `@Version` column does not help, because this column is excluded with `@OptimisticLock`. ',
+  readAgainOnSave:
+    '`@OptimisticLocking` does not help, because `save` reads the row again outside a transaction. ',
+  limitOnly: 'The condition only checks the limit, and the old number can pass it twice. ',
+};
+
+function isPlain(fact: LostUpdateFact): fact is PlainFact {
+  return Object.hasOwn(PLAIN_REASONS, fact.reason);
+}
+
 function reasonOf(fact: LostUpdateFact): string {
+  if (isPlain(fact)) {
+    return PLAIN_REASONS[fact.reason];
+  }
   switch (fact.reason) {
-    case 'none':
-      return '';
     case 'defaultLevel':
       return `At its default isolation level, a ${fact.database} transaction does not prevent this. `;
     case 'level':
       return `A transaction with ${code(fact.level)} does not prevent this on ${fact.database}. `;
-    case 'lateLock':
-      return 'The lock does not help, because the number was read before it. ';
-    case 'lockWithoutTransaction':
-      return 'The lock does not help, because without a transaction it ends with its own query. ';
     case 'ownCall':
       return `${code(fact.level)} has no effect, because a call from the same class skips the transaction proxy. `;
     case 'joined':
@@ -64,14 +82,6 @@ function reasonOf(fact: LostUpdateFact): string {
         `${code(fact.level)} has no effect, because the method joins the transaction of`,
         `${code(`${fact.outer}()`)}. `,
       ].join(' ');
-    case 'queryIgnoresVersion':
-      return 'The `@Version` column does not help, because an update query does not compare it. ';
-    case 'columnIgnoresVersion':
-      return 'The `@Version` column does not help, because this column is excluded with `@OptimisticLock`. ';
-    case 'readAgainOnSave':
-      return '`@OptimisticLocking` does not help, because `save` reads the row again outside a transaction. ';
-    case 'limitOnly':
-      return 'The condition only checks the limit, and the old number can pass it twice. ';
   }
 }
 
