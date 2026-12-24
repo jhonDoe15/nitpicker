@@ -184,8 +184,10 @@ pub fn as_reference(node: &Tree) -> Option<Tree> {
         && argument.value == name.value;
     let owner_name = owner.text.as_deref().or(owner.value.as_deref()).unwrap_or("undefined");
     let method = callee.value.as_deref().unwrap_or("undefined");
-    is_static
-        .then(|| Arc::new(with_value(make("expression", Vec::new()), &format!("reference:{owner_name}::{method}"))))
+    is_static.then(|| {
+        let reference = with_value(make("expression", Vec::new()), &format!("reference:{owner_name}::{method}"));
+        Arc::new(Node { text: node.text.clone(), start: node.start, end: node.end, ..reference })
+    })
 }
 
 pub fn same_reference(node: &Tree) -> Option<Tree> {

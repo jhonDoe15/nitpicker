@@ -75,7 +75,8 @@ impl Walker<'_> {
     }
 
     pub fn opaque(&self, kind: &'static str, node: Node) -> TreeNode {
-        self.valued(kind, format!("{}:{}", node.kind(), self.text(node)), node, Vec::new())
+        let tree = self.valued(kind, format!("{}:{}", node.kind(), self.text(node)), node, Vec::new());
+        if kind == "expression" { self.snippet(tree, node) } else { tree }
     }
 
     /// `tree` with the start of the source text of `node`.

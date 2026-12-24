@@ -23,6 +23,7 @@ import type {
 
 const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const SHOWN_TEXT = 40;
+const SHOWN_BEFORE = 12;
 const TYPES_ARE_NOT_VALUES = /\.(?:rs|java|kts?|go)$/u;
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 
@@ -57,6 +58,10 @@ function withoutSharedPrefix(value: string, other: string): string {
   const cut = own.slice(0, shared === -1 ? own.length : shared).search(/[^./]*$/u);
   return own.slice(cut);
 }
+function placeOf({ kind, start }: TreeNode): string {
+  return start === undefined ? `the ${kind}` : `the ${kind} on line ${String(start)}`;
+}
+
 
 function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'none') {
@@ -68,9 +73,25 @@ function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'name' && node.text === other.text) {
     return withoutSharedPrefix(node.value ?? '', other.value ?? '');
   }
-  return node.text === undefined
-    ? `the ${node.kind} on line ${String(node.start)}`
-    : shortText(node.text, SHOWN_TEXT);
+  return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
+}
+
+function textFromDifference(node: TreeNode, other: TreeNode): string {
+  const own = Array.from(node.value ?? '');
+  const theirs = Array.from(other.value ?? '');
+  const first = own.findIndex((character, index) => character !== theirs[index]);
+  const start = Math.max(0, (first === -1 ? own.length : first) - SHOWN_BEFORE);
+  return `...${shortText(own.slice(start).join(''), SHOWN_TEXT)}`;
+}
+
+function holeTexts(here: TreeNode, there: TreeNode): string {
+  const texts = [holeText(here, there), holeText(there, here)];
+  const [own, other] = texts;
+  if (own !== other) {
+    return texts.join(' / ');
+  }
+  const cut = [textFromDifference(here, there), textFromDifference(there, here)];
+  return (cut[0] === cut[1] ? [placeOf(here), placeOf(there)] : cut).join(' / ');
 }
 
 function holeList(parameters: readonly NearHole[], side: number): string {
@@ -78,7 +99,7 @@ function holeList(parameters: readonly NearHole[], side: number): string {
     parameters.map((parameter) => {
       const [here, there]: [TreeNode, TreeNode] =
         side === 0 ? [parameter.a, parameter.b] : [parameter.b, parameter.a];
-      return `${holeText(here, there)} / ${holeText(there, here)}`;
+      return holeTexts(here, there);
     }),
   );
 }

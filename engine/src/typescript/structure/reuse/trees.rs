@@ -109,7 +109,7 @@ impl<'t, 'a> Trees<'t, 'a> {
         TreeNode { binding: Some(binding), text: Some(text.to_string()), ..self.valued("name", value, span, Vec::new()) }
     }
     fn opaque(&self, kind: &'static str, syntax: &str, span: Span) -> TreeNode {
-        self.valued(kind, format!("{syntax}:{}", self.text(span)), span, Vec::new())
+        self.snippet(self.valued(kind, format!("{syntax}:{}", self.text(span)), span, Vec::new()), span)
     }
     pub fn type_of(&self, annotation: Option<&TSTypeAnnotation<'a>>) -> TreeNode {
         match annotation {
@@ -445,7 +445,7 @@ impl<'t, 'a> Trees<'t, 'a> {
             }
             Expression::ClassExpression(class) => {
                 let span = (class.decorators.first().map_or(span.0, |decorator| decorator.span.start.min(span.0)), span.1);
-                self.snippet(self.opaque("expression", "ClassExpression", span), span)
+                self.opaque("expression", "ClassExpression", span)
             }
             Expression::ObjectExpression(object) => {
                 let children = object
