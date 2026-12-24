@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 23,
+    "true": 28,
     "false": 0,
     "debatable": 5,
     "same": 0,
@@ -141,7 +141,7 @@
     {
       "name": "sql-catalog",
       "kind": "sample",
-      "total": 16,
+      "total": 17,
       "findings": [
         {
           "key": "1878136343e0",
@@ -240,6 +240,14 @@
           "verdict": "true"
         },
         {
+          "key": "1419561bb38f",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 455,
+          "message": "`table_catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
           "key": "35e99f885694",
           "rule": "no-formatted-sql-query",
           "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
@@ -282,14 +290,46 @@
     {
       "name": "rest-api",
       "kind": "sample",
-      "total": 2,
+      "total": 6,
       "findings": [
+        {
+          "key": "12288b73e4be",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/auth/login_user.rs",
+          "line": 207,
+          "message": "`&user_object.email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
         {
           "key": "a0fea5c5e468",
           "rule": "no-formatted-sql-query",
           "file": "src/requests/models/user_otp.rs",
           "line": 95,
           "message": "`token` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "86eecd492862",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/consume_user_otp.rs",
+          "line": 481,
+          "message": "`req_object.token` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "f469cc4fb702",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/create_user.rs",
+          "line": 226,
+          "message": "`user_object.email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6da30573b45",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/search_users.rs",
+          "line": 257,
+          "message": "`user_email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
           "verdict": "true"
         },
         {

@@ -110,5 +110,25 @@
   "de3ea2fdd048": {
     "verdict": "debatable",
     "reason": "Every caller passes a constant plugin name, so no quote gets in today. The function is public and takes any text."
+  },
+  "1419561bb38f": {
+    "verdict": "true",
+    "reason": "The names and metadata location of the second table of the commit go into the insert between quotes. A name with a quote breaks the statement."
+  },
+  "12288b73e4be": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "86eecd492862": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "f469cc4fb702": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "b6da30573b45": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
   }
 }
