@@ -1018,7 +1018,9 @@ it, an unresolved callee, a variadic or spread argument. A comparison with `nil`
 of a struct or interface of the project, repeated by 3 or more functions in 2 or more files. The
 value is a parameter or local (`s`), a field of the receiver (`this.session`, which is `r.session`)
 or the receiver itself (`this`); a call on the result of another call has no value to group by and
-is left out. Methods promoted from an embedded type are steps of the embedding value, and a call
+is left out. The calls directly follow each other and nothing uses their results: a call is a
+statement of its own, or `if err := s.Write(); err != nil { ... }` without an `else`. A deferred call
+is no step and does not interrupt the others, and a method named `Set...` (`SetName`) is no step, because the order of setters does not matter. Methods promoted from an embedded type are steps of the embedding value, and a call
 through an interface value is a step of the interface.
 
 **`protocol-contract`.** Fails a call that breaks a lifecycle listed in `protocols` (see

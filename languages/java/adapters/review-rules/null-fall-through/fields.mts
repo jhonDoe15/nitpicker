@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
@@ -45,20 +47,28 @@ const TYPE_WORDS = new Set(['class', 'interface', 'enum', 'record', 'object']);
 const NOT_NAMES = new Set(['instanceof', 'in', 'is', 'as']);
 const HEADER_STARTS = new Set([';', '{', '}']);
 
+function isTypeName(token: Token | undefined): boolean {
+  return token?.kind === 'identifier' && !NOT_NAMES.has(token.text);
+}
+
+function opensObjectExpression(word: string, after: Token | undefined): boolean {
+  return word === 'object' && (after?.text === ':' || after?.text === '{');
+}
+
 function declaresType({ tokens, kotlin }: SourceFile, at: number): boolean {
-  const word = tokens[at]?.text ?? '';
-  const before = tokens[at - 1]?.text ?? '';
+  const word = textAt(tokens, at);
+  const before = textAt(tokens, at - 1);
   const after = tokens[at + 1];
   if (!TYPE_WORDS.has(word) || before === '.' || before === '(') {
     return false;
   }
-  const named = after?.kind === 'identifier' && !NOT_NAMES.has(after.text);
-  return named || (kotlin && word === 'object' && (after?.text === ':' || after?.text === '{'));
+  return isTypeName(after) || (kotlin && opensObjectExpression(word, after));
 }
 
 function opensTypeBody(source: SourceFile, open: number): boolean {
   const { tokens, partner } = source;
-  const anonymous = tokens[open - 1]?.text === ')' && newBefore(tokens, partner[open - 1] ?? 0);
+  const anonymous =
+    tokens[open - 1]?.text === ')' && newBefore(tokens, partnerAt({ partner }, open - 1));
   const from = tokens.findLastIndex(({ text }, at) => at < open && HEADER_STARTS.has(text)) + 1;
   const header = tokens.slice(from, open);
   return anonymous || header.some((_, at) => declaresType(source, from + at));
@@ -74,7 +84,7 @@ function declaredInInitializer(source: SourceFile, use: { name: string; at: numb
     .some(
       (previous, index) =>
         tokens[index + 1]?.text === use.name &&
-        blocks.has(opener[index + 1] ?? -1) &&
+        blocks.has(openerAt({ opener }, index + 1)) &&
         isDeclaration(previous),
     );
 }

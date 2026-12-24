@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ModuleDiagnostic } from 'vitest/node';
+import type { CliOptions, ModuleDiagnostic } from 'vitest/node';
 import { type Durations, readDurations } from './sequencer.mts';
 import { durationFile } from './duration-profile.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
@@ -75,10 +75,22 @@ export async function recordDurations(
   await writeFile(file, `${JSON.stringify(durations, null, 2)}\n`);
 }
 
-async function runVitest(argv: readonly string[], reporter: RunReporter): Promise<boolean> {
-  const { parseCLI, startVitest } = await import('vitest/node');
-  const { filter, options } = parseCLI(['vitest', 'run', ...argv]);
-  const vitest = await startVitest('test', filter, {
+type VitestNode = Pick<typeof import('vitest/node'), 'parseCLI'> & {
+  startVitest(
+    mode: 'test',
+    filter: string[],
+    options: CliOptions & { readonly reporters: ['default', RunReporter] },
+  ): Promise<{ close(): Promise<void> }>;
+};
+
+export async function runVitest(
+  argv: readonly string[],
+  reporter: RunReporter,
+  load: () => Promise<VitestNode>,
+): Promise<boolean> {
+  const node = await load();
+  const { filter, options } = node.parseCLI(['vitest', 'run', ...argv]);
+  const vitest = await node.startVitest('test', filter, {
     ...options,
     config: path.join(repositoryRoot, 'vitest.config.mts'),
     run: true,
@@ -89,5 +101,7 @@ async function runVitest(argv: readonly string[], reporter: RunReporter): Promis
 }
 
 await whenInvoked(import.meta.url, (argv) =>
-  recordDurations(argv, durationFile(process.env), runVitest),
+  recordDurations(argv, durationFile(process.env), (args, reporter) =>
+    runVitest(args, reporter, () => import('vitest/node')),
+  ),
 );

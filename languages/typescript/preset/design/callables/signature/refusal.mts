@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../syntax/typed.mts';
+import type { SiteNode } from '../../design-types.mts';
 
 const REFUSING_MESSAGE = /not (?:yet )?(?:implemented|supported)|unsupported/iu;
 const REFUSING_ERROR = 'NotImplementedError';
@@ -23,15 +24,11 @@ function thrownRefusal(thrown: TypeScript.Expression): boolean {
   return thrown.expression.text === 'Error' && isRefusingMessage(message);
 }
 
-function blockBody(node: TypeScript.Node): TypeScript.Block | undefined {
-  return 'body' in node
-    ? ts.forEachChild(node, (child) =>
-        child === node.body && ts.isBlock(child) ? child : undefined,
-      )
-    : undefined;
+function blockBody(node: SiteNode): TypeScript.Block | undefined {
+  return ts.forEachChild(node, (child) => (ts.isBlock(child) ? child : undefined));
 }
 
-export function refuses(node: TypeScript.Node): boolean {
+export function refuses(node: SiteNode): boolean {
   const body = blockBody(node);
   if (body === undefined || body.statements.length !== 1) {
     return false;

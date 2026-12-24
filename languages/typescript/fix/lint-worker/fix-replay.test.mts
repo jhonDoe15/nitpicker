@@ -25,6 +25,7 @@ function replayIn(projectRoot: string, environment: Environment) {
       return Promise.resolve({
         environment: { [ENGINE_FINDINGS_FILE]: path.join(pass.directory, 'replay.jsonl') },
         coverage: { rules: new Set(), files: new Set() },
+        narrowedKeys: [],
       });
     },
   };
@@ -83,6 +84,7 @@ describe('fixReplay when the engine fails', () => {
         return Promise.resolve({
           environment: { [ENGINE_FINDINGS_FILE]: path.join(pass.directory, 'replay.jsonl') },
           coverage: { rules: new Set(), files: new Set() },
+          narrowedKeys: [],
         });
       },
     };

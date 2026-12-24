@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
-import { type ProjectFacts, byId, factsOfFiles, factsOfFixture } from '../test-support/project.mts';
+import {
+  type ProjectFacts,
+  byId,
+  callsOf,
+  factsOfFiles,
+  factsOfFixture,
+} from '../test-support/project.mts';
 
 let facts: ProjectFacts;
 
@@ -132,7 +138,7 @@ describe('the calls of a fixture project', () => {
       [{ target: 'src/calls/receivers.ts#Left.run', line: 58, receiver: 'this.left' }],
     ],
   ])('lists the resolved calls of %s', (id, expected) => {
-    expect(byId(facts.callables, id).calls).toEqual(expected);
+    expect(callsOf(facts, id)).toEqual(expected);
   });
 
   it('leaves out the calls of functions that call nothing the project declares', () => {
@@ -313,13 +319,13 @@ describe('the reads of an accessor', () => {
   ])('records the calls of %s as reads of the accessor', (name, expected) => {
     const facts = factsOfFiles(files);
 
-    expect(byId(facts.callables, `src/use.ts#${name}`).calls).toEqual(expected);
+    expect(callsOf(facts, `src/use.ts#${name}`)).toEqual(expected);
   });
 
   it('records a read of the accessor through this', () => {
     const facts = factsOfFiles(files);
 
-    expect(byId(facts.callables, 'src/cart.ts#Cart.size').calls).toEqual([
+    expect(callsOf(facts, 'src/cart.ts#Cart.size')).toEqual([
       { target: 'src/cart.ts#Cart.items', line: 5, receiver: 'this' },
     ]);
   });
@@ -350,7 +356,7 @@ describe('the cleanup calls of a function', () => {
     (name, cleanup) => {
       const facts = factsOfFiles(files);
 
-      expect(byId(facts.callables, `src/use.ts#${name}`).calls?.[0]?.cleanup).toBe(cleanup);
+      expect(callsOf(facts, `src/use.ts#${name}`)?.[0]?.cleanup).toBe(cleanup);
     },
   );
 });

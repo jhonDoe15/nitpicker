@@ -1,6 +1,10 @@
 import ast
 
+from design.support.astutil import body_nodes
+
 CONDITIONALS = (ast.If, ast.IfExp, ast.Match)
+TRY_TYPES = tuple(t for t in (ast.Try, getattr(ast, "TryStar", None)) if t is not None)
+WITH_TYPES = (ast.With, ast.AsyncWith)
 
 
 def arm_children(node, branch, ordinal):
@@ -49,3 +53,61 @@ def branch_of(function_node, node):
     if getattr(function_node, "branch_cache", None) is None:
         function_node.branch_cache = collect_branches(function_node)
     return function_node.branch_cache.get(id(node), ())
+
+
+def joined_lists(statement):
+    if isinstance(statement, TRY_TYPES):
+        return [statement.body, statement.orelse, statement.finalbody]
+    return [statement.body] if isinstance(statement, WITH_TYPES) else []
+
+
+def flattened(statements):
+    stack, found = list(reversed(statements)), []
+    while stack:
+        statement = stack.pop()
+        lists = joined_lists(statement)
+        if not lists:
+            found.append(statement)
+        for joined in reversed(lists):
+            stack.extend(reversed(joined))
+    return found
+
+
+def statement_lists(function_node):
+    joined = set()
+    for node in [function_node, *body_nodes(function_node)]:
+        joined.update(id(joined_list) for joined_list in joined_lists(node))
+        for _, value in ast.iter_fields(node):
+            if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
+                if id(value) not in joined:
+                    yield flattened(value)
+
+
+def is_dropped(statement):
+    if isinstance(statement, ast.Expr):
+        return True
+    targets = statement.targets if isinstance(statement, ast.Assign) else []
+    return [getattr(target, "id", None) for target in targets] == ["_"]
+
+
+def called_alone(statement):
+    if not is_dropped(statement):
+        return None
+    value = statement.value
+    call = value.value if isinstance(value, ast.Await) else value
+    return call if isinstance(call, ast.Call) else None
+
+
+def collect_places(function_node):
+    return {
+        id(call): f"{ordinal}:{index}"
+        for ordinal, statements in enumerate(statement_lists(function_node))
+        for index, statement in enumerate(statements)
+        if (call := called_alone(statement)) is not None
+    }
+
+
+def place_of(function_node, node):
+    if getattr(function_node, "place_cache", None) is None:
+        function_node.place_cache = collect_places(function_node)
+    return function_node.place_cache.get(id(node))

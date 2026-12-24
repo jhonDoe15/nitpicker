@@ -49,6 +49,7 @@ describe('the types of the arguments of a construction', () => {
     ['a call on an unimported type', 'File f = null; new A(f.length());', undefined],
     ['a call on a primitive', 'int n = 0; new A(n.length());', undefined],
     ['a call with no known result', 'new A(s.hashCode());', undefined],
+    ['a call named as an inherited member', 'new A(day.toString(), s.toString());', undefined],
     ['a call on a qualified type', 'java.sql.Time t = null; new A(t.getTime());', ['long']],
   ])('reads %s', (_name, body, expected) => {
     expect(argumentsOf(body)).toEqual(expected);

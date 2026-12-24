@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { callable, fixtureFacts, ref, type } from '../../test-support/design-facts-support.mts';
+import {
+  callable,
+  fixtureFacts,
+  fixturePlaces,
+  ref,
+  type,
+} from '../../test-support/design-facts-support.mts';
 
 const facts = fixtureFacts('lifecycle');
 
@@ -409,5 +415,17 @@ describe('design facts: cleanup and release of opened resources', () => {
 
   it.each(CALLABLES_5)('describes the session methods: $id', (expected) => {
     expect(facts.callables.find(({ id }) => id === expected.id)).toEqual(expected);
+  });
+
+  it.each([
+    [
+      'a try and its finally as part of the steps around them',
+      'guarded',
+      ['begin 0:0', 'write 0:1', 'commit 0:2', 'rollback 1:0', 'close 0:3'],
+    ],
+    ['two steps in a row', 'leaked', ['begin 0:0', 'write 0:1']],
+    ['steps in other branches', 'either', ['write 0:0', 'begin 1:0', 'write 1:1', 'close 1:2']],
+  ])('places %s', (_, member, places) => {
+    expect(fixturePlaces('lifecycle', ref('life/Client.java', `Client.${member}`))).toEqual(places);
   });
 });

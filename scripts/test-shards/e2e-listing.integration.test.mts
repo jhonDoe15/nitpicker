@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { failureText, listCases, listedCases, requestedLanguages } from './verify-e2e-shards.mts';
 import { SUITES, suiteFlag } from './e2e-gates.mts';
 
-const OWN_FILE = 'scripts/test-shards/e2e-listing.test.mts';
+const OWN_FILE = 'scripts/test-shards/e2e-listing.integration.test.mts';
 
 describe('the case listing of a suite', () => {
   it.each([
