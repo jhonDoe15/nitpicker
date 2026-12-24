@@ -33,6 +33,8 @@ pub struct Listener {
     pub method: usize,
     events: Vec<String>,
     pub deferred: bool,
+    /// Whether a SpEL condition decides which events of the type it gets.
+    pub conditional: bool,
 }
 
 pub struct Events {
@@ -63,7 +65,8 @@ fn listener(owner: &Arc<Loaded>, at: usize) -> Option<Listener> {
     }
     let phase = annotations::enum_value(Some(annotation), "phase");
     let deferred = transactional.is_some() && phase != Some("BEFORE_COMMIT");
-    Some(Listener { owner: owner.clone(), method: at, events, deferred })
+    let conditional = annotations::value(Some(annotation), "condition").is_some();
+    Some(Listener { owner: owner.clone(), method: at, events, deferred, conditional })
 }
 
 impl Events {

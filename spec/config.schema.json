@@ -3015,6 +3015,7 @@
                             "effects/OverrideDropsBaseState",
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
+                            "effects/AsyncReadBeforeCommit",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
