@@ -67,12 +67,8 @@ describe.skipIf(!enabled)('the findings of the build index', () => {
       const findings = collectJavaFindings(root, { ...tool, policy: { quick: true } });
       const unread = findings.filter(({ rule }) => rule === 'unread-setting');
 
-      expect(unread).toEqual([
-        expect.objectContaining({
-          path: SHOP,
-          symbol: 'demo.Shop#retryLimit',
-          location: { line: 6 },
-        }),
+      expect(unread.map(({ symbol, path, location }) => [symbol, path, location])).toEqual([
+        ['demo.Shop#retryLimit', SHOP, { line: 6 }],
       ]);
     },
     180_000,

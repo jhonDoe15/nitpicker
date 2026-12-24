@@ -1703,7 +1703,8 @@
                     "conflicting-default",
                     "library-copy",
                     "unread-setting",
-                    "list-item-fetch"
+                    "list-item-fetch",
+                    "undefined-client-env"
                   ]
                 }
               }
@@ -1982,7 +1983,8 @@
                     "conflicting-default",
                     "library-copy",
                     "unread-setting",
-                    "list-item-fetch"
+                    "list-item-fetch",
+                    "undefined-client-env"
                   ]
                 }
               }
@@ -2249,6 +2251,8 @@
                             "structure/unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2582,6 +2586,8 @@
                             "structure/unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3298,6 +3304,8 @@
                             "structure/unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3573,6 +3581,8 @@
                             "structure/unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
+                            "undefined-client-env",
+                            "structure/undefined-client-env",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3969,7 +3979,9 @@
         "unread-setting",
         "structure/unread-setting",
         "list-item-fetch",
-        "structure/list-item-fetch"
+        "structure/list-item-fetch",
+        "undefined-client-env",
+        "structure/undefined-client-env"
       ]
     }
   }

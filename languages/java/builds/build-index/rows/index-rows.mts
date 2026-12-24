@@ -10,23 +10,25 @@ import { STATED_RULE_IDS } from '../../../../../shared/project-rules/families/st
 const MESSAGES: ReadonlyMap<string, string> = new Map([
   [
     `structure/${STATED_RULE_IDS.unreadSetting}`,
-    `The setting {key} is bound to {symbol}, and nothing in the build reads it, so changing it does nothing. ${allowedForm('Use it where it was meant to apply, or delete it.')}`,
+    'The setting {key} is bound to {symbol}, and nothing in the build reads it, so changing it does nothing. ' +
+      allowedForm('Use it where it was meant to apply, or delete it.'),
   ],
 ]);
 
 type Place = { readonly projectRoot: string; readonly report: string };
 
-function valuesOf(row: unknown): Record<string, string> {
+function valuesOf(row: unknown): Record<string, string> | null {
   const values = fieldOf(row, 'values');
   return typeof values === 'object' && values !== null
     ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, textOf(value)]))
-    : {};
+    : null;
 }
 
 function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
   const id = textOf(fieldOf(row, 'rule'));
   const message = MESSAGES.get(id);
-  if (message === undefined) {
+  const values = valuesOf(row);
+  if (message === undefined || values === null) {
     return [];
   }
   const [tool = '', rule = ''] = id.split('/');
@@ -41,7 +43,7 @@ function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
       identity: `symbol:${symbol}`,
       symbol,
       location: { line: Number(fieldOf(row, 'line')) },
-      ...messageFields(`${message} ${exceptionHint(id, file)}`, { ...valuesOf(row), symbol }),
+      ...messageFields(`${message} ${exceptionHint(id, file)}`, { ...values, symbol }),
       classification: 'descriptive',
     },
   ];

@@ -8,6 +8,7 @@ import { projectPathOf } from './reuse-paths.mts';
 import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
+import { clientEnvFindings } from '../../../../../shared/engine/project-checks/client-env.mts';
 import { listItemFetchFindings } from '../../../../../shared/engine/project-checks/list-item-fetches.mts';
 import { statedValueFindings } from '../../../../../shared/engine/stated-values/stated-values.mts';
 import {
@@ -183,6 +184,7 @@ export function reuseFindings(
     ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
     ...statedValueFindings(sources),
     ...listItemFetchFindings(sources),
+    ...clientEnvFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),

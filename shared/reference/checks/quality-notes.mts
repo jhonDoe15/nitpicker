@@ -6,6 +6,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Folders that keep changing together usually share knowledge that has no single owner, so every change has to touch both.',
     undefined,
   ],
+  'undefined-client-env': [
+    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is destructured, looked up by a computed name or taken from `process.env` as a whole.',
+    'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
+    'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
+  ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
     'The project tests and maintains code that it already has, and each file tends to get its own copy.',

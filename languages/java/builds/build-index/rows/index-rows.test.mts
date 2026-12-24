@@ -23,13 +23,17 @@ const ROW = {
   values: { key: 'shop.retry-limit' },
 };
 
-const ADVICE =
-  /^The setting shop\.retry-limit is bound to app\.Shop#retryLimit, .* or delete it\. If this is intended, add .*structure\/unread-setting.*/u;
+const ALLOWED = 'Use it where it was meant to apply, or delete it.';
+const MESSAGE =
+  'The setting shop.retry-limit is bound to app.Shop#retryLimit, and nothing in the build reads it, ' +
+  `so changing it does nothing. ${ALLOWED} If this is intended, add ` +
+  `{"rule":"structure/unread-setting","paths":["${SOURCE}"],"reason":"..."} ` +
+  'to "exceptions" in nitpicker.config.json.';
 
 describe('buildIndexFindings', () => {
   it('turns a row of the build index into a report-only finding', () => {
     expect(findingsFor([ROW])).toEqual([
-      expect.objectContaining({
+      {
         tool: 'structure',
         rule: 'unread-setting',
         path: SOURCE,
@@ -37,15 +41,14 @@ describe('buildIndexFindings', () => {
         symbol: 'app.Shop#retryLimit',
         location: { line: 4 },
         classification: 'descriptive',
-        message: expect.stringMatching(ADVICE),
-      }),
+        message: MESSAGE,
+        allowedForm: ALLOWED,
+      },
     ]);
   });
 
-  it('keeps the place of a row that names no values', () => {
-    const [found] = findingsFor([{ ...ROW, values: undefined }]);
-
-    expect(found).toMatchObject({ path: SOURCE, symbol: 'app.Shop#retryLimit' });
+  it('leaves out a row that names no values', () => {
+    expect(findingsFor([{ ...ROW, values: undefined }])).toEqual([]);
   });
 
   it('leaves out a row of a rule this version does not know', () => {
