@@ -1635,6 +1635,11 @@ and Go rules for I/O in a loop do report them and do not share these limits.
   that one of these calls. Calls are followed one level deep, to a path or to a method of `self`.
 - **Not followed**: methods of other values, retry helpers that run a closure again, and the pools of database and
   cloud libraries.
+- **Now and then** (`idle.rs`): a loop that pauses five minutes or more on every pass, for an interval passed in, or
+  until the user types, does not repeat. A client built after an early return that answers from a map, a cache or a
+  token that has not expired is made on a miss only.
+- **Tests** (both rules): crates and folders for test tools (`testing`, `smoke-test`, names ending in `-tests` and the
+  like) and modules declared with `#[cfg(test)]` are not read.
 - **Once** (`context.rs`): a pass that a `return` or `break` follows ends its loop, and a loop that sleeps until a
   request succeeds or a time limit passes waits for one answer. Neither repeats. Command types, found by their derive
   or an `ArgMatches` parameter, are not followed into.
