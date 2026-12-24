@@ -44,6 +44,8 @@ pub(super) struct Running {
 
 type Finished = (PathBuf, Result<Served, stop::Stop>);
 
+const WAITING_PATIENCE: u64 = 6;
+
 pub fn run(rest: &[String], kinds: Kinds) {
     let mut arguments = Args::new("session", rest);
     let (mut folder, mut budget_mb, mut idle) = (None, None, 600u64);
@@ -134,7 +136,8 @@ pub fn run(rest: &[String], kinds: Kinds) {
         if !running.is_empty() {
             quiet_since = Instant::now();
         } else {
-            let over = finishing || quiet_since.elapsed() > Duration::from_secs(idle) || !folder.is_dir();
+            let patience = if waiting.is_empty() { idle } else { idle.saturating_mul(WAITING_PATIENCE) };
+            let over = finishing || quiet_since.elapsed() > Duration::from_secs(patience) || !folder.is_dir();
             if !folder.is_dir() || (over && waiting.is_empty()) {
                 break;
             }
