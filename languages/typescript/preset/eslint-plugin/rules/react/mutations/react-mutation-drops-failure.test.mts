@@ -170,3 +170,38 @@ tester.run('react-mutation-drops-failure', rule, {
     ),
   ],
 });
+
+function unhandled(code: string) {
+  return invalid(code);
+}
+
+tester.run('react-mutation-drops-failure with unusual bindings and calls', rule, {
+  valid: [
+    valid(
+      'const save = await useMutation({ mutationFn: update }); save.mutate(1, { onSuccess: onClose });',
+    ),
+    valid('const { 0: first } = useMutation({ mutationFn: update, onSuccess: onClose }); first();'),
+    {
+      filename,
+      code: `${imports}import { useGoneMutation } from './api';\nexport function P() { const save = useGoneMutation(); save.mutate(1); return <div />; }`,
+    },
+    valid(
+      'const { mutate = noop } = useMutation({ mutationFn: update, onSuccess: onClose, onError: report }); mutate(1);',
+    ),
+    valid(
+      'const save = useMutation({ mutationFn: update }); return <button onClick={save.mutate} />;',
+    ),
+    valid('const save = useMutation({ mutationFn: update }); save.mutate(1, { [key]: onClose });'),
+  ],
+  invalid: [
+    unhandled(
+      'const save = useMutation({ mutationFn: update }); void save.mutateAsync(1).valueOf; save.mutate(1, { onSuccess: onClose });',
+    ),
+    unhandled(
+      'const save = useMutation({ mutationFn: update }); const done = async () => { const r = await save.mutateAsync(1, { onSuccess: onClose }); };',
+    ),
+    unhandled(
+      'const save = useMutation({ mutationFn: update }); void save.mutateAsync(1, { onSuccess: onClose });',
+    ),
+  ],
+});

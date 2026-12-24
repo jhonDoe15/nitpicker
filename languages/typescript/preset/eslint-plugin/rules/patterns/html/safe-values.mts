@@ -86,13 +86,16 @@ function isSafeJoin(node: TSESTree.CallExpression): boolean {
   );
 }
 
+function ownerName({ callee }: TSESTree.CallExpression): string {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.Identifier
+    ? callee.object.name
+    : '';
+}
+
 function safeCall(node: TSESTree.CallExpression): boolean {
   const name = calleeNameOf(node.callee) ?? '';
-  const owner =
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    node.callee.object.type === AST_NODE_TYPES.Identifier
-      ? node.callee.object.name
-      : '';
+  const owner = ownerName(node);
   return (
     rootNames(node).some((root) => SAFE_CALL.test(root)) ||
     SAFE_CALL.test(owner) ||

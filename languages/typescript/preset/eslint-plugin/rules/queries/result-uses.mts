@@ -1,6 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, stringValue } from '../analysis/constant-resolution.mts';
-import { memberName, unwrapped, type Context } from '../security/security-values.mts';
+import {
+  memberName,
+  unwrapped,
+  type Context,
+  namespaceMember,
+} from '../security/security-values.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
 import { outermostOf, TYPE_WRAPPERS } from '../typed/syntax-views.mts';
 import { readsOnlyFields } from './row-callbacks.mts';
@@ -125,16 +130,35 @@ function isLengthRead(member: TSESTree.MemberExpression): boolean {
 function extremeOfMap(context: Context, call: TSESTree.CallExpression): MaybeNode {
   const spread = outerOf(call).parent;
   const outer = spread?.type === AST_NODE_TYPES.SpreadElement ? spread.parent : undefined;
-  const callee =
-    outer?.type === AST_NODE_TYPES.CallExpression ? unwrapped(outer.callee) : undefined;
-  const object =
-    callee?.type === AST_NODE_TYPES.MemberExpression ? unwrapped(callee.object) : undefined;
-  const isMath =
-    callee?.type === AST_NODE_TYPES.MemberExpression &&
-    object?.type === AST_NODE_TYPES.Identifier &&
-    object.name === 'Math' &&
-    EXTREMES.has(memberName(callee));
-  return isMath && readsOnlyFields(context, call.arguments[0], { rows: 1 }) ? outer : undefined;
+  const isExtreme =
+    outer?.type === AST_NODE_TYPES.CallExpression && EXTREMES.has(namespaceMember(outer, 'Math'));
+  return isExtreme && readsOnlyFields(context, call.arguments[0], { rows: 1 }) ? outer : undefined;
+}
+
+type Applied = {
+  readonly member: TSESTree.MemberExpression;
+  readonly call: TSESTree.CallExpression;
+};
+
+function isColumnFilter(context: Context, { member, call }: Applied): boolean {
+  const [callback] = call.arguments;
+  return (
+    FILTER_METHODS.has(memberName(member)) &&
+    isColumnComparison(context, callback, member.object) &&
+    readsOnlyFields(context, callback, { rows: 1 })
+  );
+}
+
+function orderOrTotalShape(context: Context, { member, call }: Applied): Shape | undefined {
+  const method = memberName(member);
+  const [callback] = call.arguments;
+  if (SORT_METHODS.has(method) && readsOnlyFields(context, callback, { rows: 2 })) {
+    return SORT;
+  }
+  const isReduction =
+    REDUCE_METHODS.has(method) &&
+    readsOnlyFields(context, callback, { rows: 1, accumulator: true });
+  return isReduction ? AGGREGATE : undefined;
 }
 
 function methodShape(context: Context, member: TSESTree.MemberExpression): Use | undefined {
@@ -142,25 +166,14 @@ function methodShape(context: Context, member: TSESTree.MemberExpression): Use |
   if (call?.type !== AST_NODE_TYPES.CallExpression || call.callee !== outerOf(member)) {
     return undefined;
   }
-  const method = memberName(member);
-  const [callback] = call.arguments;
-  if (
-    FILTER_METHODS.has(method) &&
-    isColumnComparison(context, callback, member.object) &&
-    readsOnlyFields(context, callback, { rows: 1 })
-  ) {
+  if (isColumnFilter(context, { member, call })) {
     return { node: call, shape: FILTER };
   }
-  if (SORT_METHODS.has(method) && readsOnlyFields(context, callback, { rows: 2 })) {
-    return { node: call, shape: SORT };
+  const shape = orderOrTotalShape(context, { member, call });
+  if (shape !== undefined) {
+    return { node: call, shape };
   }
-  if (
-    REDUCE_METHODS.has(method) &&
-    readsOnlyFields(context, callback, { rows: 1, accumulator: true })
-  ) {
-    return { node: call, shape: AGGREGATE };
-  }
-  const extreme = method === 'map' ? extremeOfMap(context, call) : undefined;
+  const extreme = memberName(member) === 'map' ? extremeOfMap(context, call) : undefined;
   return extreme === undefined ? undefined : { node: extreme, shape: AGGREGATE };
 }
 
@@ -211,16 +224,20 @@ function lodashShape(context: Context, call: TSESTree.CallExpression): Use | und
     : undefined;
 }
 
-function argumentShape(context: Context, call: TSESTree.CallExpression): Use | undefined {
-  const callee = unwrapped(call.callee);
-  const member = callee.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
-  const owner = member === undefined ? undefined : unwrapped(member.object);
-  const grouping =
-    member !== undefined &&
-    owner?.type === AST_NODE_TYPES.Identifier &&
+function isGrouping(callee: TSESTree.Node): boolean {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const owner = unwrapped(callee.object);
+  return (
+    owner.type === AST_NODE_TYPES.Identifier &&
     GROUP_OWNERS.has(owner.name) &&
-    memberName(member) === GROUP_METHOD;
-  if (grouping) {
+    memberName(callee) === GROUP_METHOD
+  );
+}
+
+function argumentShape(context: Context, call: TSESTree.CallExpression): Use | undefined {
+  if (isGrouping(unwrapped(call.callee))) {
     return readsOnlyFields(context, call.arguments[1], { rows: 1 })
       ? { node: call, shape: AGGREGATE }
       : undefined;

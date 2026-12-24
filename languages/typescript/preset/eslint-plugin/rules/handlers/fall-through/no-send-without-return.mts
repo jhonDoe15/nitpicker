@@ -5,6 +5,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { chainOf } from '../../typed/node-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { handoffOf, isRealWork } from './response-calls.mts';
 
 function chainRoot(node: TSESTree.IfStatement): TSESTree.IfStatement {
@@ -13,7 +14,7 @@ function chainRoot(node: TSESTree.IfStatement): TSESTree.IfStatement {
       ? link.parent
       : undefined,
   );
-  return chain.at(-1) ?? node;
+  return lastOf(chain, node);
 }
 
 function siblingsOf(parent: TSESTree.Node): readonly TSESTree.Node[] {

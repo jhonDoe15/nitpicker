@@ -121,26 +121,38 @@ function parameterNames(nodes: readonly TSESTree.Node[]): Set<string> {
   );
 }
 
+function isTimerMember(scope: Scope, node: CallLike, method: string | undefined): boolean {
+  return (
+    method === 'unref' ||
+    CHAIN_METHODS.has(method ?? '') ||
+    globalMemberCall(scope.context, node, PROMISE_REJECT)
+  );
+}
+
+function isPlainTimerCall(
+  scope: Scope,
+  node: TSESTree.CallExpression,
+  parameters: ReadonlySet<string>,
+): boolean {
+  const callee = unwrapped(node.callee);
+  const known = callee.type === AST_NODE_TYPES.Identifier && TIMER_CALLS.has(callee.name);
+  const settled = callee.type === AST_NODE_TYPES.Identifier && parameters.has(callee.name);
+  return (
+    known || settled || isGlobalTimerCall(scope.context, node) || isTimersPromisesCall(scope, node)
+  );
+}
+
 function isTimerOnlyCall(scope: Scope, node: CallLike, parameters: ReadonlySet<string>): boolean {
-  const { context } = scope;
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return (
-      isPromiseConstruction(context, node) ||
+      isPromiseConstruction(scope.context, node) ||
       (node.callee.type === AST_NODE_TYPES.Identifier && node.callee.name.endsWith('Error'))
     );
   }
   const callee = unwrapped(node.callee);
-  if (callee.type === AST_NODE_TYPES.MemberExpression) {
-    const method = memberName(callee);
-    return (
-      method === 'unref' ||
-      CHAIN_METHODS.has(method ?? '') ||
-      globalMemberCall(context, node, PROMISE_REJECT)
-    );
-  }
-  const known = callee.type === AST_NODE_TYPES.Identifier && TIMER_CALLS.has(callee.name);
-  const settled = callee.type === AST_NODE_TYPES.Identifier && parameters.has(callee.name);
-  return known || settled || isGlobalTimerCall(context, node) || isTimersPromisesCall(scope, node);
+  return callee.type === AST_NODE_TYPES.MemberExpression
+    ? isTimerMember(scope, node, memberName(callee))
+    : isPlainTimerCall(scope, node, parameters);
 }
 
 function rejectsIn(scope: Scope, fn: FunctionLike, body: TSESTree.Node): boolean {
@@ -220,10 +232,14 @@ function timerFunction(scope: Scope, fn: FunctionLike): { readonly rejects: bool
   return { rejects: rejects || rejectsIn(scope, fn, body) };
 }
 
-function importedHelperName(scope: Scope, callee: TSESTree.Identifier): string | undefined {
+function importedSpecifier(scope: Scope, callee: TSESTree.Identifier) {
   const definition = findVariable(scope.context, callee, callee.name)?.defs[0];
   const node = definition?.type === DefinitionType.ImportBinding ? definition.node : undefined;
-  const imported = node?.type === AST_NODE_TYPES.ImportSpecifier ? node.imported : undefined;
+  return node?.type === AST_NODE_TYPES.ImportSpecifier ? node.imported : undefined;
+}
+
+function importedHelperName(scope: Scope, callee: TSESTree.Identifier): string | undefined {
+  const imported = importedSpecifier(scope, callee);
   const name = imported?.type === AST_NODE_TYPES.Identifier ? imported.name : imported?.value;
   return name !== undefined && TIMEOUT_HELPERS.has(name) ? name : undefined;
 }

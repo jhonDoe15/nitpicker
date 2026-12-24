@@ -26,6 +26,12 @@ ruleTester.run('no-case-mismatched-lookup', rule, {
     'function f(a, b) { map.set(a.toLowerCase(), 1); return map.get(b); }',
     'function f(key) { return headers.get(key.toLowerCase()); }',
     "const NAMES = ['123', '-']; const ok = NAMES.includes(x.toLowerCase());",
+    "const NAMES = ['GET']; const ok = NAMES.includes(x.trim());",
+    "const NAMES = ['GET']; const ok = NAMES.includes(x[transform]());",
+    "const NAMES = ['get', , 'post']; const ok = NAMES.includes(x.toLowerCase());",
+    "const NAMES = ['GET', other]; const ok = NAMES.includes(x.toLowerCase());",
+    'const MAP = new Map([pair]); const v = MAP.get(key.toLowerCase());',
+    "const NAMES = new Index(['GET']); const ok = NAMES.has(x.toLowerCase());",
   ]),
   invalid: [
     ...failing('original', [
@@ -36,6 +42,15 @@ ruleTester.run('no-case-mismatched-lookup', rule, {
       "const NAMES = ['get', 'Post']; const ok = NAMES.includes(m.toUpperCase());",
       'function f(names, key) { const set = new Set(names); return set.has(key.toLowerCase()); }',
     ]),
+    {
+      code: "const METHODS_THAT_ARE_ALLOWED_FOR_THIS_ENDPOINT = ['GET']; METHODS_THAT_ARE_ALLOWED_FOR_THIS_ENDPOINT.includes(m.toLowerCase());",
+      errors: [
+        {
+          messageId: 'original' as const,
+          data: { casing: 'lower', collection: 'METHODS_THAT_ARE_ALLOWED_FOR_THIS_ENDPOI...' },
+        },
+      ],
+    },
     ...failing('raw', [
       'function f(name) { map.set(name.toLowerCase(), 1); return map.get(name); }',
       'function f(item) { seen.add(item.id.toLowerCase()); return seen.has(item.id); }',

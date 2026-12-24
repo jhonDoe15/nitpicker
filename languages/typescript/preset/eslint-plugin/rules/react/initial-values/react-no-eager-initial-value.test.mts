@@ -120,3 +120,15 @@ tester.run('react-no-eager-initial-value server components', rule, {
   ],
   invalid: [],
 });
+
+tester.run('react-no-eager-initial-value with unnamed callees', rule, {
+  valid: [
+    valid('const [value] = useState(factories[0]());'),
+    valid('const [value] = useState(build()());'),
+    {
+      filename,
+      code: "import { createStore } from 'redux'; export const store = createStore(reducer);",
+    },
+  ],
+  invalid: [],
+});

@@ -29,14 +29,18 @@ function methodCall(node: TSESTree.CallExpression) {
     : undefined;
 }
 
+function builtFrom(context: SourceContext, collection: TSESTree.Identifier): Node | undefined {
+  const definition = findVariable(context, collection, collection.name)?.defs[0];
+  const init =
+    definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node.init : undefined;
+  return init?.type === AST_NODE_TYPES.NewExpression ? init.arguments[0] : undefined;
+}
+
 function parameterBuilt(context: SourceContext, collection: Node): boolean {
   if (collection.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const definition = findVariable(context, collection, collection.name)?.defs[0];
-  const init =
-    definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node.init : undefined;
-  const source = init?.type === AST_NODE_TYPES.NewExpression ? init.arguments[0] : undefined;
+  const source = builtFrom(context, collection);
   if (source?.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
@@ -44,36 +48,49 @@ function parameterBuilt(context: SourceContext, collection: Node): boolean {
 }
 
 function scopeRoot(node: Node, receiver: Node): Node {
-  const ancestors = ancestorsOf(node);
   const member = receiver.type === AST_NODE_TYPES.MemberExpression;
-  const owner = ancestors.find((each) =>
-    member ? each.type === AST_NODE_TYPES.ClassBody : isFunctionNode(each),
-  );
-  return owner ?? ancestors.at(-1) ?? node;
+  let root = node;
+  for (const each of ancestorsOf(node)) {
+    root = each;
+    if (member ? each.type === AST_NODE_TYPES.ClassBody : isFunctionNode(each)) {
+      break;
+    }
+  }
+  return root;
+}
+
+type Lookup = { readonly receiver: Node; readonly key: Node };
+
+function fillCasing(sourceCode: SourceContext['sourceCode'], each: Node, call: Lookup) {
+  const fill = each.type === AST_NODE_TYPES.CallExpression ? methodCall(each) : undefined;
+  if (
+    fill === undefined ||
+    !FILLS.has(fill.method) ||
+    sourceCode.getText(fill.receiver) !== sourceCode.getText(call.receiver)
+  ) {
+    return undefined;
+  }
+  const filled = normalizedKey(fill.key);
+  return filled !== undefined && sourceCode.getText(filled.inner) === sourceCode.getText(call.key)
+    ? filled.casing
+    : undefined;
 }
 
 function filledCasing(
   context: SourceContext,
   node: TSESTree.CallExpression,
-  call: { readonly receiver: Node; readonly key: Node },
+  call: Lookup,
 ): Casing | undefined {
-  const { sourceCode } = context;
   const plain =
     call.key.type === AST_NODE_TYPES.Identifier ||
     call.key.type === AST_NODE_TYPES.MemberExpression;
-  const text = sourceCode.getText(call.key);
+  if (!plain) {
+    return undefined;
+  }
   for (const each of depthFirst<Node>(scopeRoot(node, call.receiver), nodeChildren)) {
-    const fill = each.type === AST_NODE_TYPES.CallExpression ? methodCall(each) : undefined;
-    const filled = fill === undefined ? undefined : normalizedKey(fill.key);
-    if (
-      plain &&
-      fill !== undefined &&
-      FILLS.has(fill.method) &&
-      filled !== undefined &&
-      sourceCode.getText(fill.receiver) === sourceCode.getText(call.receiver) &&
-      sourceCode.getText(filled.inner) === text
-    ) {
-      return filled.casing;
+    const casing = fillCasing(context.sourceCode, each, call);
+    if (casing !== undefined) {
+      return casing;
     }
   }
   return undefined;

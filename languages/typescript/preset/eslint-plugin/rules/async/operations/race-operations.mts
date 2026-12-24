@@ -73,7 +73,7 @@ function chainedEntries(
   target: TSESTree.CallExpression,
 ): TSESTree.Node[] | undefined {
   const chain = linksOf(target);
-  const root = chain.at(-1) ?? target;
+  const root = rootCall(target);
   if (COMBINATORS.some((name) => globalMemberCall(context, root, `Promise.${name}`))) {
     return combinedEntries(context, root);
   }
