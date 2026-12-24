@@ -120,4 +120,27 @@ describe('SpringScheduledFixedDelay with inherited @Async', () => {
       linesOf('SpringScheduledFixedDelay', own, { classes: [klass('Base')], functions: [other] }),
     ).toEqual([]);
   });
+
+  it('reports a fixed rate on a method that is @Async itself, written without its type', () => {
+    const async = { name: 'Async', arguments: [] };
+    const poll = fn('poll', {
+      owner: 'Ledger',
+      line: 7,
+      annotationEntries: [annotation('Scheduled', 'fixedRate'), async],
+    });
+    const ledger = klass('Ledger', { supers: ['Missing'] });
+
+    expect(
+      linesOf('SpringScheduledFixedDelay', { classes: [ledger], functions: [poll] }, {}),
+    ).toEqual([7]);
+  });
+
+  it('skips a fixed rate when no class above is @Async or known', () => {
+    const ledger = klass('Ledger', { supers: ['Missing', 'Base'] });
+    const base = klass('Base', { supers: ['Ledger'] });
+
+    expect(
+      linesOf('SpringScheduledFixedDelay', { classes: [ledger], functions }, { classes: [base] }),
+    ).toEqual([]);
+  });
 });
