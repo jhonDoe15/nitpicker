@@ -23,6 +23,10 @@ export function tokensOf(text: string, offset: number): Token[] {
     });
 }
 
+export function mark(token: Token | undefined): string {
+  return token === undefined || token.quoted ? '' : token.value;
+}
+
 export function isWord(token: Token | undefined, word: string): boolean {
   return token !== undefined && !token.quoted && token.word === word;
 }
@@ -46,7 +50,7 @@ export function nameAt(
   for (const [offset, token] of tokens.slice(start, start + NAME_TOKENS).entries()) {
     if (!done && start + offset === next) {
       name = token;
-      done = tokens[next + 1]?.value !== '.';
+      done = mark(tokens[next + 1]) !== '.';
       next += done ? 1 : 2;
     }
   }
@@ -56,7 +60,7 @@ export function nameAt(
 export function closing(tokens: readonly Token[], open: number): number {
   let depth = 0;
   for (const [offset, token] of tokens.slice(open).entries()) {
-    depth += PAREN[token.value] ?? 0;
+    depth += PAREN[mark(token)] ?? 0;
     if (depth === 0) {
       return open + offset;
     }
