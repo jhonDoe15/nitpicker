@@ -1,10 +1,12 @@
 export const usage = `usage: tool [--preset <${names}>] [--label <label>]... [--fixable]`;
 export const field = `<label>${name}</label>`;
 
+import { MAX_SHOWN } from './limits';
+
 export function annotate(files: string[], findings: string[], stdout: Stream) {
   const shownFiles = files.slice(0, MAX_SHOWN);
   stdout.write(shownFiles.join('\n'));
-  const lines = [...findings.slice(0, 50 - shownFiles.length).map(String), 'more'];
+  const lines = [...findings.slice(0, 50).map(String), 'more'];
   stdout.write(lines.join('\n'));
   const rows = findings.slice(1);
   stdout.write(rows.join('\n'));

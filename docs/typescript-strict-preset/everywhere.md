@@ -2854,9 +2854,9 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   in the same function already tied to the key (`arg.startsWith('--scope=')`) are not reported, and a split on
   another separator is not. The same form runs as `pmd/PairSplitDropsRest` (Java),
   `kotlin-source/PairSplitDropsRest` (Kotlin), `pair-split-drops-rest` (Python, with `partition` and `split(sep,
-  Reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported.
 1)` as the allowed forms) and `go-rules/pair-split-drops-rest` (Go, with `strings.Cut`), which skip the same
   clock-like names.
+  In TypeScript, reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported.
 - `nitpicker/no-ambiguous-lookup-key` (type-aware): a key of `Map` or `WeakMap` `set`, `get`, `has` and
   `delete`, of `Set` `add`, `has` and `delete`, or a computed key written into a `Record<string, ...>`
   (`groups[key] ??= []`), built from runtime values with a delimiter: a template with two or more
