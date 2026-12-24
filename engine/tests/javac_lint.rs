@@ -34,6 +34,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),
     ("members/m/Use.java", "unchecked"),
+    ("names/n/Branches.java", "cast"),
+    ("names/n/Branches.java", "unchecked"),
     ("names/n/Permits.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),

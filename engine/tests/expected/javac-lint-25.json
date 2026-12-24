@@ -463,6 +463,7 @@
 ["names/n/Parameters.java", 20, "cast", "redundant cast to Z"],
 ["names/n/Parameters.java", 34, "rawtypes", "found raw type: Z"],
 ["names/n/Permits.java", 9, "rawtypes", "found raw type: Base"],
+["names/n/SameBranches.java", 5, "cast", "redundant cast to String"],
 ["raw/p/Basics.java", 12, "rawtypes", "found raw type: List"],
 ["raw/p/Basics.java", 13, "rawtypes", "found raw type: Map"],
 ["raw/p/Basics.java", 14, "rawtypes", "found raw type: List"],

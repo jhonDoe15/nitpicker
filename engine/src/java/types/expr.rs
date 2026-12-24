@@ -2416,9 +2416,9 @@ impl<'a> Resolver<'a> {
         let joined = match (first, second) {
             (Some(Type::Null), Some(Type::Null)) => Some(Type::class(OBJECT)),
             (Some(Type::Null), other) | (other, Some(Type::Null)) => other,
-            (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)),
+            (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)).filter(|kind| self.shared_as_declared(&a, &b, kind)),
             (Some(a), Some(b)) if self.as_declared && a != b && [&a, &b].contains(&&Type::class(OBJECT)) => Some(Type::class(OBJECT)),
-            (Some(a), Some(b)) if a.erased() == b.erased() => Some(a),
+            (Some(a), Some(b)) if a.erased() == b.erased() => (a == b || !self.as_declared).then_some(a),
             (Some(a), Some(b)) => Some(self.shared(&a.boxed(), &b.boxed())),
             _ => None,
         };
