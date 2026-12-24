@@ -33,7 +33,7 @@ pub fn found(
     let base_list = write_tree(&root.join("base"), base);
     let head_list = write_tree(&root.join("head"), head);
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["migrations", "--root"])
+        .args(["migrations", "--stored-json", "--root"])
         .arg(root.join("head"))
         .arg("--files")
         .arg(head_list)

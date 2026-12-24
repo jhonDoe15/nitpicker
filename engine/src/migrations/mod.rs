@@ -97,6 +97,13 @@ fn moves_data(path: &str) -> bool {
             .any(|mark| lower.contains(mark))
 }
 
+fn rows(rule: &str, found: &[persisted::Finding]) -> Vec<Value> {
+    found
+        .iter()
+        .map(|one| finding(&one.file, rule, one.line, &one.message))
+        .collect()
+}
+
 fn enums(base: &Tree, head: &Tree) -> Vec<Value> {
     let texts = |tree: &'_ Tree| -> std::collections::HashSet<(String, String)> {
         tree.sources
@@ -117,10 +124,33 @@ fn enums(base: &Tree, head: &Tree) -> Vec<Value> {
         .filter(|source| !old.contains(&(source.path.clone(), source.text.clone())))
         .filter(|source| moves_data(&source.path))
         .collect();
-    persisted::findings(&base.sources, &head.sources, &changes)
+    let found = persisted::findings(&base.sources, &head.sources, &changes);
+    rows(persisted::RULE, &found)
+}
+
+fn changed_sources<'a>(base: &Tree, head: &'a Tree) -> Vec<&'a Source> {
+    let old: std::collections::HashSet<(&str, &str)> = base
+        .sources
         .iter()
-        .map(|found| finding(&found.file, persisted::RULE, found.line, &found.message))
+        .map(|source| (source.path.as_str(), source.text.as_str()))
+        .collect();
+    head.sources
+        .iter()
+        .filter(|source| !old.contains(&(source.path.as_str(), source.text.as_str())))
         .collect()
+}
+
+fn stored_json(base: &Tree, head: &Tree) -> Vec<Value> {
+    let changed = changed_sources(base, head);
+    if !changed.iter().any(|source| source.path.ends_with(".java")) {
+        return Vec::new();
+    }
+    let changes: Vec<&Source> = changed
+        .into_iter()
+        .filter(|source| moves_data(&source.path))
+        .collect();
+    let found = persisted::json::findings(&base.sources, &head.sources, &changes);
+    rows(persisted::json::RULE, &found)
 }
 
 fn uses_sqlx(configs: &[Config], path: &str) -> bool {
@@ -218,10 +248,13 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
     found
 }
 
-pub fn findings(base: (&str, &str), head: (&str, &str)) -> Vec<Value> {
+pub fn findings(base: (&str, &str), head: (&str, &str), json: bool) -> Vec<Value> {
     let (base, head) = (tree(base.0, base.1), tree(head.0, head.1));
     let mut found = not_null(&base, &head);
     found.extend(enums(&base, &head));
+    if json {
+        found.extend(stored_json(&base, &head));
+    }
     let edits = changed::changed(&base.migrations, &head.migrations);
     let tolerated = |change: &changed::Changed| {
         let flyway = base.migrations.iter().any(|old| {
@@ -244,8 +277,10 @@ pub fn findings(base: (&str, &str), head: (&str, &str)) -> Vec<Value> {
 pub fn run(rest: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, rest);
     let (mut root, mut files, mut base, mut base_files, mut out) = (None, None, None, None, None);
+    let mut json = false;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
+            "--stored-json" => json = true,
             "--root" => root = Some(arguments.value("--root")),
             "--files" => files = Some(arguments.value("--files")),
             "--base" => base = Some(arguments.value("--base")),
@@ -259,6 +294,6 @@ pub fn run(rest: &[String]) {
     let base = arguments.required(base, "--base");
     let base_files = arguments.required(base_files, "--base-files");
     let mut report = report::header(PASS);
-    report["findings"] = json!(findings((&base, &base_files), (&root, &files)));
+    report["findings"] = json!(findings((&base, &base_files), (&root, &files), json));
     args::emit(out.as_deref(), &report.to_string());
 }

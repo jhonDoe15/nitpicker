@@ -179,7 +179,7 @@ fn word(text: &str, wanted: &str) -> bool {
         .any(|found| found == wanted)
 }
 
-fn rewritten(changes: &[&Source], column: &str, constants: &[String]) -> bool {
+pub(super) fn rewritten(changes: &[&Source], column: &str, constants: &[String]) -> bool {
     let names = [column.to_lowercase(), snake(column)];
     changes.iter().any(|change| {
         let text = change.text.to_lowercase();
