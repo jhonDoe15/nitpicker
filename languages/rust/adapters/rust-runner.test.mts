@@ -78,6 +78,23 @@ describe('analyzeRustSnapshot', () => {
     );
   });
 
+  it.each([
+    ['one folder', 'registry+https://github.com/rust-lang/crates.io-index', 1],
+    ['a folder each, when a package is built by path,', null, 2],
+  ])('builds the checkouts of a project in %s', (_name, source, folders) => {
+    const [liveRoot, checkouts] = [temporaryRoot(), [project(), project()]];
+    const packages = [{ id: 'helper', source }];
+    const metadata = result(JSON.stringify({ workspace_members: [], packages }));
+
+    const built = checkouts.map((projectRoot) => {
+      const cargo = fakeCargo(liveRoot, { metadata });
+      analyzeRustSnapshot({ projectRoot, ...cargo, policy: { liveRoot } });
+      return fieldOf(cargo.calls.at(-1)?.env, 'CARGO_TARGET_DIR');
+    });
+
+    expect(new Set(built).size).toBe(folders);
+  });
+
   it('runs no cargo check when every package is a project of its own', () => {
     const root = project();
     const cargo = fakeCargo(root, { metadata: result(metadataJson(root, '2021', 'crates/a')) });
