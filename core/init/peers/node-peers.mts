@@ -207,11 +207,20 @@ function chosenVitest(name: string, choice: RequirementContext['choice']): strin
   return chosen === name ? undefined : chosen;
 }
 
+function isOutdated(
+  { name, supported, declared }: PeerStatus,
+  { vitestIsOld }: RequirementContext,
+): boolean {
+  const declaredFine = declared !== undefined && isSupported(name, { declared });
+  return !(supported || declaredFine) || (name === COVERAGE_PACKAGE && vitestIsOld);
+}
+
 function requirementOf(
   projectRoot: string,
-  { name, supported, declared }: PeerStatus,
+  status: PeerStatus,
   context: RequirementContext,
 ): string {
+  const { name } = status;
   if (name === NITPICKER) {
     return `${NITPICKER}@${textOf(packageVersion())}`;
   }
@@ -224,8 +233,7 @@ function requirementOf(
   if (chosen !== undefined) {
     return chosen;
   }
-  const declaredFine = declared !== undefined && isSupported(name, { declared });
-  const old = !(supported || declaredFine) || (name === COVERAGE_PACKAGE && context.vitestIsOld);
+  const old = isOutdated(status, context);
   const range = lowestRange(name === COVERAGE_PACKAGE ? VITEST : name);
   return old && range !== undefined ? `${name}@${range}` : pinnedToVitest(projectRoot, name);
 }

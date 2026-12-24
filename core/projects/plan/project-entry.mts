@@ -102,34 +102,32 @@ type OverlayInput = {
   readonly companion: boolean;
 };
 
-function overlayOf(
-  entry: ProjectEntry,
-  { absolute, root, excludes, companion }: OverlayInput,
-): ProjectOverlay | undefined {
+function presetFields(entry: ProjectEntry, absolute: string): ProjectOverlay {
   const preset = entry.preset ?? entry.detectedPreset ?? presetToDeclare({}, absolute)?.preset;
   const declared = entry.preset !== undefined;
-  const inherits =
-    entry.path === '.' ? undefined : path.relative(absolute, root).split(path.sep).join('/');
+  return preset === undefined ? {} : { preset, ...(declared ? { declared } : {}) };
+}
+
+function extraFields(entry: ProjectEntry, { absolute, companion }: OverlayInput): ProjectOverlay {
   const settings = companionSettings(entry, { absolute, companion });
-  const extra = {
+  return {
     ...(companion ? { companion } : {}),
     ...(entry.later === true ? { repositoryChecks: false as const } : {}),
     ...(settings === undefined ? {} : { settings }),
   };
-  if (
-    preset === undefined &&
-    excludes.length === 0 &&
-    inherits === undefined &&
-    Object.keys(extra).length === 0
-  ) {
-    return undefined;
-  }
-  return {
-    ...(preset === undefined ? {} : { preset, ...(declared ? { declared } : {}) }),
+}
+
+function overlayOf(entry: ProjectEntry, input: OverlayInput): ProjectOverlay | undefined {
+  const { absolute, root, excludes } = input;
+  const inherits =
+    entry.path === '.' ? undefined : path.relative(absolute, root).split(path.sep).join('/');
+  const overlay = {
+    ...presetFields(entry, absolute),
     ...(excludes.length === 0 ? {} : { exclude: excludes }),
     ...(inherits === undefined ? {} : { inherits }),
-    ...extra,
+    ...extraFields(entry, input),
   };
+  return Object.keys(overlay).length === 0 ? undefined : overlay;
 }
 
 function sharedFilesOf(absolute: string, repositoryRoot: string): string[] {
