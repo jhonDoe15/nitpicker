@@ -21,6 +21,7 @@ import { writeProjectFiles } from '../test-support/temporary-projects.mts';
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 const POLICY_PATHS = [
   'core/fix/tool-steps/paths/contained-path.mjs',
+  'core/tooling/compilers',
   'core/tooling/host-environment.mjs',
   'core/tooling/policy-links.mjs',
   'core/tooling/temporary-files.mjs',

@@ -48,7 +48,7 @@ function simpleName(name: string): string {
   return lastOf(name.split('.'), name);
 }
 
-function supertypesOf(header: string): string[] {
+export function supertypesOf(header: string): string[] {
   const clause = withoutNesting(withoutNesting(header, TYPE_ARGUMENTS), CONSTRUCTOR_CALL);
   const start = clause.search(SUPERTYPE_CLAUSE);
   if (start < 0) {

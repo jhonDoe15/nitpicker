@@ -1,4 +1,4 @@
-//! Lets the run's compiler go of the last project it held once no call has come for a while. The compiler keeps the
+//! Lets the idle compiler go of the last project it held once no call has come for a while. It keeps the
 //! latest snapshot between calls so the next call finds the files both programs share parsed; at the end of a package
 //! or of the run that is only memory held for nothing.
 use std::sync::{Condvar, Mutex};

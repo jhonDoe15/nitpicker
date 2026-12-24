@@ -6,7 +6,6 @@ import { assignedLocal, inPlaceCheck, isGuard, sameCallChecked } from './checks/
 import type { Assigned, Positions } from './checks/guards.mts';
 import { resolveAt, siteAt } from './calls.mts';
 import { between, splitTopLevel } from '../max-value-sums/source/source-file.mts';
-import { newBefore } from './returns.mts';
 import type { MethodInfo } from './model/methods.mts';
 import type { FileModel, Lookup, ProjectClass, Resolved, Scope, Site, Target } from './calls.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
@@ -151,11 +150,8 @@ function resultOf(scope: FrameScope, site: Site): SiteResult {
 }
 
 function isDeclared(model: FileModel, frame: Frame): boolean {
-  const { tokens } = model.source;
   const open = openerAt(model.source, frame.open - 1);
-  const anonymous =
-    tokens[open - 1]?.text === ')' && newBefore(tokens, partnerAt(model.source, open - 1));
-  return model.classes.some((cls) => cls.open === open) || anonymous;
+  return model.classes.some((cls) => cls.open === open);
 }
 
 export function sitesIn(model: FileModel, lookup: Lookup): SiteResult[] {

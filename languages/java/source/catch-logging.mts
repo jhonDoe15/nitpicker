@@ -44,7 +44,13 @@ function passesException(call: LogCall, name: string): boolean {
   return call.args.some((argument) => isException(argument, name)) || cause.test(call.text);
 }
 
+const WRAPPED_NAME = /^\s*(?:\(\s*(?:[\w.<>?]+\s*\)\s*)?)+(\w+)[\s)]*(?:;|\}|$)/;
+
 function thrownCauses(rest: string): string[] {
+  const wrapped = WRAPPED_NAME.exec(rest)?.[1];
+  if (wrapped !== undefined) {
+    return [wrapped];
+  }
   const call = /^\s*(?:new\s+)?[\w.<>?]+\s*\(/.exec(rest);
   if (call === null) {
     return [/^\s*(\w+)/.exec(rest)?.[1] ?? ''];

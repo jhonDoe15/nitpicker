@@ -7,7 +7,7 @@ const GROWS: &[&str] = &[
     "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
     "Grows.bodyGetter", "Grows.queried", "Grows.plainSql", "Grows.namedSql", "Grows.read", "LookAlikes.viaArray",
     "Traps.byFirstName", "Mapped.annotated", "Mapped.xml", "Mapped.example", "Mapped.everyId", "Built.built",
-    "Built.set",
+    "Built.set", "Built.described",
     "Traps.seeded", "Traps.readAndKept", "Traps.topLevel", "Traps.cappedLater",
 ];
 const STAYS: &[&str] = &[
@@ -17,7 +17,7 @@ const STAYS: &[&str] = &[
 const UNSURE: &[&str] = &[
     "Built.builtFixed", "Built.throughBase", "Built.resetByBase", "Built.appended", "Built.filledDefault",
     "Built.throughView",
-    "Built.builtTrimmed", "Built.setTwice", "Built.setThenCleared", "Built.setThenDrained",
+    "Built.builtTrimmed", "Built.describedThenDrained", "Built.setTwice", "Built.setThenCleared", "Built.setThenDrained",
     "LookAlikes.page", "LookAlikes.byKind", "LookAlikes.grouped", "LookAlikes.distinct", "LookAlikes.firstTen",
     "LookAlikes.counted", "LookAlikes.batched", "LookAlikes.flushed", "LookAlikes.either", "LookAlikes.reassigned",
     "Stays.limitedSql",

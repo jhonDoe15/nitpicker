@@ -138,6 +138,11 @@ function templateFinding(token: Token | undefined, numbers: Numbers): string | u
   return bad === undefined ? undefined : (bad[1] ?? bad[2]);
 }
 
+function formatText(token: Token): string {
+  const block = token.text.startsWith('"""') && (token.names?.length ?? 0) === 0;
+  return block ? token.text : (stringValue(token) ?? '');
+}
+
 type Pattern = { readonly pattern: Token; readonly list: readonly Span[] };
 
 function formatPattern(source: BareSource, call: MethodCall): Pattern | undefined {
@@ -159,7 +164,7 @@ function formatFindings(
   if (format === undefined) {
     return [];
   }
-  const verbs = [...String(stringValue(format.pattern)).matchAll(TEXT_VERBS)].filter(
+  const verbs = [...formatText(format.pattern).matchAll(TEXT_VERBS)].filter(
     ([, verb]) => verb !== '%' && verb !== 'n',
   );
   return verbs.flatMap(([, verb], position) => {

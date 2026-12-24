@@ -110,6 +110,8 @@ describe('catchLogViolations in Java', () => {
     ['a cast of the exception', 'LOG.error("failed", (Throwable) e);'],
     ['the SLF4J 2 fluent API', 'LOG.atError().setCause(e).log("failed");'],
     ['a rethrow', 'LOG.error("failed");\n      throw e;'],
+    ['a rethrow with a cast', 'LOG.error("x");\n      throw (RuntimeException) e;'],
+    ['a rethrow in parentheses', 'LOG.error("x");\n      throw ((Error) e);'],
     ['a wrapped throw', 'LOG.warn("failed");\n      throw new IllegalStateException("x", e);'],
     ['an info log', 'LOG.info("failed " + e.getMessage());'],
     ['JUL fine', 'LOG.log(Level.FINE, "failed");'],
@@ -122,6 +124,7 @@ describe('catchLogViolations in Java', () => {
     ['LOG.warn("failed");', 'warn'],
     ['LOG.atError().log("failed");', 'atError'],
     ['LOG.severe("failed");', 'severe'],
+    ['LOG.warn("x");\n      throw ((Wrapped) e).cause();', 'warn'],
   ])('flags %s', (statement, level) => {
     expect(java(inJavaCatch(statement))).toEqual([{ receiver: 'LOG', level, caught: 'e' }]);
   });

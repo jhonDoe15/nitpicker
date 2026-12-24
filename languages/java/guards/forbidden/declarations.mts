@@ -8,8 +8,8 @@ import {
   descriptorTypes,
   ownMember,
   parameterTypes,
-  withoutAnnotations,
 } from './java-source.mts';
+import { withoutAnnotations } from '../../source/frames/annotations.mts';
 import { statementPrefix } from '../../fix/recipes/shared/spans.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
@@ -20,6 +20,7 @@ type Candidate = { readonly index: number; readonly types: string[] };
 const escapeRegExp: (value: string) => string = untypedEscape;
 const lineOfIndex: (text: string, index: number) => number = lineAt;
 
+const FIELD_KINDS = new Set(['field', 'record component']);
 const DECLARATION_END = /^(?:\{|;|throws\b|default\b)/;
 const NOT_A_DECLARATION = /[=()]|\b(?:return|new|throw|record)\b/;
 
@@ -165,10 +166,12 @@ function coveredByField(
   placed: readonly ForbiddenUse[],
   text: string | undefined,
 ): boolean {
+  const member = FIELD_KINDS.has(use.declaration.kind);
   return placed.some(
     (other) =>
       other.declaration !== undefined &&
-      ['field', 'record component'].includes(other.declaration.kind) &&
+      FIELD_KINDS.has(other.declaration.kind) &&
+      (!member || other.line !== undefined || placed.indexOf(other) < placed.indexOf(use)) &&
       other.signature === use.signature &&
       generatedFrom(use, { ...other, declaration: other.declaration }, text ?? ''),
   );

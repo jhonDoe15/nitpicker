@@ -23,7 +23,8 @@ function typeToken(token: Token | undefined): boolean {
 }
 
 export function newBefore(tokens: readonly Token[], paren: number): boolean {
-  const at = walkWhile(paren - 1, -1, (step) => step >= 0 && typeToken(tokens[step]));
+  const inType = (step: number): boolean => tokens[step]?.text !== 'new' && typeToken(tokens[step]);
+  const at = walkWhile(paren - 1, -1, (step) => step >= 0 && inType(step));
   return tokens[at]?.text === 'new' && at < paren - 1;
 }
 

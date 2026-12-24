@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use super::shared::Shared;
+use super::silence::{self, Watch};
 
 const REQUEST: u8 = 1;
 const RESPONSE: u8 = 4;
@@ -25,14 +25,11 @@ pub struct MethodTotals {
     pub received: u64,
 }
 
-/// The pipe of a compiler this channel alone asks, or a compiler that other calls ask at the same time.
-enum Link {
-    Own { child: Child, input: BufWriter<ChildStdin>, output: BufReader<ChildStdout> },
-    Shared(Arc<Shared>),
-}
-
 pub struct Channel {
-    link: Link,
+    child: Arc<Mutex<Child>>,
+    input: BufWriter<ChildStdin>,
+    output: BufReader<ChildStdout>,
+    watch: Watch,
     pub requests: u64,
     /// Exchanges the engine waited on: a batch of questions written together counts once.
     pub round_trips: u64,
@@ -46,6 +43,10 @@ pub struct Channel {
 
 impl Channel {
     pub fn start(executable: &Path, directory: &Path) -> std::io::Result<Channel> {
+        Channel::start_within(silence::LIMIT, executable, directory)
+    }
+
+    pub(super) fn start_within(silence_limit: Duration, executable: &Path, directory: &Path) -> std::io::Result<Channel> {
         let mut command = Command::new(executable);
         if let Some((name, value)) = collector_setting(std::env::var_os(GOGC_NAME)) {
             command.env(name, value);
@@ -60,40 +61,9 @@ impl Channel {
             .spawn()?;
         let input = BufWriter::with_capacity(1 << 16, child.stdin.take().expect("stdin"));
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
-        Ok(Channel::on(Link::Own { child, input, output }))
-    }
-
-    /// A compiler that answers the questions of several calls at once, each on a channel of its own.
-    pub fn start_shared(executable: &Path, directory: &Path) -> std::io::Result<Channel> {
-        let shared = Shared::start(executable, directory, collector_setting(std::env::var_os(GOGC_NAME)))?;
-        Ok(Channel::on(Link::Shared(shared)))
-    }
-
-    fn on(link: Link) -> Channel {
-        Channel { link, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false }
-    }
-
-    /// Another channel to the same compiler, with counts of its own, when the compiler takes several callers.
-    pub fn another(&self) -> Option<Channel> {
-        match &self.link {
-            Link::Shared(shared) => Some(Channel::on(Link::Shared(Arc::clone(shared)))),
-            Link::Own { .. } => None,
-        }
-    }
-
-    /// The compiler's own record of the snapshots its callers use, when several calls share it.
-    pub fn shared(&self) -> Option<&Shared> {
-        match &self.link {
-            Link::Shared(shared) => Some(shared),
-            Link::Own { .. } => None,
-        }
-    }
-
-    pub fn process_id(&self) -> u32 {
-        match &self.link {
-            Link::Own { child, .. } => child.id(),
-            Link::Shared(shared) => shared.process_id(),
-        }
+        let child = Arc::new(Mutex::new(child));
+        let watch = Watch::over(Arc::clone(&child), silence_limit);
+        Ok(Channel { child, input, output, watch, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false })
     }
 
     /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
@@ -103,11 +73,7 @@ impl Channel {
 
     /// Whether the server still runs and every question so far got its answer, so it can take more.
     pub fn is_usable(&mut self) -> bool {
-        !self.broken
-            && match &mut self.link {
-                Link::Own { child, .. } => matches!(child.try_wait(), Ok(None)),
-                Link::Shared(shared) => shared.is_open(),
-            }
+        !self.broken && self.child.lock().is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
     }
 
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
@@ -136,11 +102,7 @@ impl Channel {
     /// next question. The answers come in the order of the questions.
     pub fn request_many(&mut self, method: &str, payloads: &[Vec<u8>]) -> Result<Vec<Vec<u8>>, String> {
         let started = Instant::now();
-        let answers = match &mut self.link {
-            Link::Own { child, input, output } => own_many(method, payloads, (child, input, output)),
-            Link::Shared(shared) => shared_answers(shared, method, &payloads.iter().map(Vec::as_slice).collect::<Vec<_>>()),
-        }
-        .map_err(|error| {
+        let answers = self.many(method, payloads).map_err(|error| {
             self.broken = true;
             format!("{method}: {error}")
         })?;
@@ -175,48 +137,32 @@ impl Channel {
     }
 
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
-        match &mut self.link {
-            Link::Own { input, output, .. } => {
-                write_request(input, method, payload)?;
-                input.flush()?;
-                read_answer(output)
-            }
-            Link::Shared(shared) => shared_answers(shared, method, &[payload]).map(|mut answers| answers.remove(0)),
-        }
+        self.watch.heard();
+        let answer = write_request(&mut self.input, method, payload).and_then(|()| self.input.flush()).and_then(|()| read_answer(&mut self.output));
+        self.watch.done(answer)
     }
-}
 
-type OwnPipe<'a> = (&'a mut Child, &'a mut BufWriter<ChildStdin>, &'a mut BufReader<ChildStdout>);
-
-fn own_many(method: &str, payloads: &[Vec<u8>], (child, input, output): OwnPipe) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
-    std::thread::scope(|scope| {
-        let writer = scope.spawn(move || -> std::io::Result<()> {
-            for payload in payloads {
-                write_request(input, method, payload)?;
+    fn many(&mut self, method: &str, payloads: &[Vec<u8>]) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
+        let Channel { child, input, output, watch, .. } = self;
+        watch.heard();
+        let answers = std::thread::scope(|scope| {
+            let writer = scope.spawn(move || -> std::io::Result<()> {
+                for payload in payloads {
+                    write_request(input, method, payload)?;
+                }
+                input.flush()
+            });
+            let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads.iter().map(|_| read_answer(output).inspect(|_| watch.heard())).collect();
+            if answers.is_err() {
+                if let Ok(mut child) = child.lock() {
+                    let _ = child.kill();
+                }
             }
-            input.flush()
+            let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
+            written.and(answers)
         });
-        let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads.iter().map(|_| read_answer(output)).collect();
-        if answers.is_err() {
-            let _ = child.kill();
-        }
-        let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
-        written.and(answers)
-    })
-}
-
-/// The answers of questions on a shared compiler, as the pipe of a compiler of the channel's own reads them.
-fn shared_answers(shared: &Shared, method: &str, payloads: &[&[u8]]) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
-    let receivers = shared.ask(method, payloads)?;
-    receivers
-        .into_iter()
-        .map(|receiver| {
-            shared.wait(&receiver).map(|reply| match reply {
-                Ok(body) => (RESPONSE, body),
-                Err(message) => (ERROR, message.into_bytes()),
-            })
-        })
-        .collect()
+        watch.done(answers)
+    }
 }
 
 /// One line per method, the costliest first: method, questions, milliseconds waited, bytes received.
@@ -254,7 +200,7 @@ impl Drop for Channel {
                 let _ = writeln!(error, "compiler questions\t{line}");
             }
         }
-        if let Link::Own { child, .. } = &mut self.link {
+        if let Ok(mut child) = self.child.lock() {
             let _ = child.kill();
             let _ = child.wait();
         }

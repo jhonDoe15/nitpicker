@@ -2,7 +2,7 @@ import { textAt } from '../../reuse/source/jvm-members.mts';
 import { partnerAt } from '../hidden-fields/own-regions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from './declarations.mts';
-import { eligible, newBefore } from './returns.mts';
+import { eligible } from './returns.mts';
 import type { Declared, ClassInfo, Nullable } from './declarations.mts';
 import type { MethodInfo } from './model/methods.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
@@ -77,17 +77,9 @@ function targetIn(cls: ProjectClass, name: string, count: number): Target | 'abs
   return { owner: cls.name, file: cls.file, key, method: first, nullable: found[0] };
 }
 
-function enclosingClasses(scope: Scope, index: number): ProjectClass[] | undefined {
+function enclosingClasses(scope: Scope, index: number): ProjectClass[] {
   const { source } = scope.model;
   const chain = enclosingOpeners(source.opener, index);
-  const anonymous = chain.some(
-    (open) =>
-      source.tokens[open - 1]?.text === ')' &&
-      newBefore(source.tokens, partnerAt(source, open - 1)),
-  );
-  if (anonymous) {
-    return undefined;
-  }
   const byOpen = new Map(scope.model.classes.map((cls) => [cls.open, cls]));
   return chain.flatMap((open) => byOpen.get(open) ?? []);
 }
@@ -158,7 +150,7 @@ function isCallSite(source: SourceFile, index: number): boolean {
 function callableAt(scope: Scope, index: number): Callable | undefined {
   const { source } = scope.model;
   const classes = enclosingClasses(scope, index);
-  if (!isCallSite(source, index) || classes === undefined) {
+  if (!isCallSite(source, index)) {
     return undefined;
   }
   const close = partnerAt(source, index + 1);

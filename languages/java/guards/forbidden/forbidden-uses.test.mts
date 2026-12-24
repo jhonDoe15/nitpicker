@@ -4,7 +4,7 @@ import { readForbiddenApiFindings } from '../forbidden-apis.mts';
 import { createGuardProjects } from '../test-support/guard-project.mts';
 import { placeDeclarations } from './declarations.mts';
 import type { ForbiddenUse } from './forbidden-types.mts';
-import { declaringBody, parameterTypes, withoutAnnotations } from './java-source.mts';
+import { declaringBody, parameterTypes } from './java-source.mts';
 
 const guardProjects = createGuardProjects();
 afterEach(() => {
@@ -68,10 +68,6 @@ describe('reading Java declarations', () => {
     ['a body that is never closed', 'class Audit { int x;'],
   ])('spans to the end of the text for %s', (_case, text) => {
     expect(declaringBody('demo.Audit', text)[1]).toBe(text.length);
-  });
-
-  it('keeps an annotation whose arguments are never closed', () => {
-    expect(withoutAnnotations('@Named( int x')).toBe('@Named( int x');
   });
 
   it('reads parameter types without names or generics', () => {
