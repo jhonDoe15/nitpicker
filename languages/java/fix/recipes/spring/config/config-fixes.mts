@@ -48,7 +48,7 @@ function withoutDefault(value: string): string {
   if (found.length === 0) {
     return value;
   }
-  const last = found.at(-1) ?? '';
+  const last = found.slice(-1).join('');
   const kept = found.slice(0, -1).join('');
   return `${kept}${last.slice(0, -1)}}${'}'.repeat(found.length - 1)}`;
 }
