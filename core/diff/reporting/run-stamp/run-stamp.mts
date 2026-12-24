@@ -41,10 +41,6 @@ function untrackedFiles(repositoryRoot: string, exclusions: readonly string[]): 
 
 function fingerprint(repositoryRoot: string, file: string): Fingerprint {
   const full = path.resolve(repositoryRoot, file);
-  const relative = path.relative(repositoryRoot, full);
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
-    return { kind: 'outside', value: '' };
-  }
   try {
     const stat = lstatSync(full);
     if (stat.isFile() && stat.size <= MAX_HASHED_BYTES) {
@@ -55,7 +51,7 @@ function fingerprint(repositoryRoot: string, file: string): Fingerprint {
     }
     return { kind: 'stat', value: `${String(stat.size)}:${String(stat.mtimeMs)}` };
   } catch (error) {
-    return { kind: 'unreadable', value: error instanceof Error ? error.name : '' };
+    return { kind: 'unreadable', value: messageOf(error) };
   }
 }
 

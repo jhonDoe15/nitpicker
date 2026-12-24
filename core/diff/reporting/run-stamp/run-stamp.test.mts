@@ -56,6 +56,26 @@ describe('workingTreeDigest', () => {
     expect(workingTreeDigest(root, OUTPUT)).not.toBe(edited);
   });
 
+  it('changes when an untracked file whose name starts with two dots is edited', () => {
+    const root = repository();
+    writeFiles(root, { '..draft': 'one\n' });
+    const before = workingTreeDigest(root, OUTPUT);
+
+    writeFiles(root, { '..draft': 'two\n' });
+
+    expect(workingTreeDigest(root, OUTPUT)).not.toBe(before);
+  });
+
+  it.runIf(process.platform === 'linux')('covers a file whose name is no UTF-8', () => {
+    const root = repository();
+    const before = workingTreeDigest(root, OUTPUT);
+
+    writeFileSync(Buffer.concat([Buffer.from(`${root}/`), Buffer.from([0xff])]), 'one\n');
+
+    expect(workingTreeDigest(root, OUTPUT)).toMatch(/^[0-9a-f]{64}$/u);
+    expect(workingTreeDigest(root, OUTPUT)).not.toBe(before);
+  });
+
   it('ignores the output folders of both kinds of run, and a custom output folder', () => {
     const root = repository();
     const before = workingTreeDigest(root, OUTPUT);
