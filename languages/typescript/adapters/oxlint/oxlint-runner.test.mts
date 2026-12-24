@@ -7,6 +7,7 @@ import { firstOf } from '../eslint/test-support/finding-comparison.mts';
 import { oxlintBinary } from './oxlint-process.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
 import { OXLINT_REJECTED_DEFAULT_RULES, rejectedRuleIds } from './oxlint-translation.mts';
+import { useProjectFixtures } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { SEEDED_TREE_VARIABLE } from '../../../../shared/project-files/seeded/seeded-trees.mts';
 import { createProject, lintProject, TYPED_POLICY } from './test-support/oxlint-project.mts';
 
@@ -384,6 +385,7 @@ describe('lintWithOxlint over many files', () => {
 });
 
 describe('lintWithOxlint in a repository', () => {
+  const { gitProject } = useProjectFixtures();
   const BUILT_IN_POLICY = `export default [
   { files: ['src/**/*.js'], rules: { 'no-debugger': 'error' } },
 ];
@@ -398,21 +400,14 @@ export default [
     ['lists its files for a plugin rule', PLUGIN_POLICY, [true]],
     ['does not list its files for built-in rules only', BUILT_IN_POLICY, [false]],
   ])('%s', async (_title, policy, seeded) => {
-    const repository = createProject('nitpicker-oxlint-seed-', {
+    const repository = gitProject({
       'policy.mjs': policy,
       'src/a.js': 'export const a = 1;\n',
     });
-    try {
-      spawnSync('git', ['init', '-q'], { cwd: repository });
-      vi.mocked(spawn).mockClear();
-      await lintProject({ root: repository, patterns: ['src/**/*.js'] });
-      const lints = vi.mocked(spawn).mock.calls.filter(([, args]) => args.includes('--config'));
+    vi.mocked(spawn).mockClear();
+    await lintProject({ root: repository, patterns: ['src/**/*.js'] });
+    const lints = vi.mocked(spawn).mock.calls.filter(([, args]) => args.includes('--config'));
 
-      expect(lints.map(([, , { env }]) => env?.[SEEDED_TREE_VARIABLE] !== undefined)).toEqual(
-        seeded,
-      );
-    } finally {
-      rmSync(repository, { recursive: true, force: true });
-    }
+    expect(lints.map(([, , { env }]) => env?.[SEEDED_TREE_VARIABLE] !== undefined)).toEqual(seeded);
   });
 });

@@ -23,9 +23,10 @@ export function latestOf(
   own: StampedListing | undefined,
   stored: StampedListing | undefined,
 ): StampedListing | undefined {
-  return [own, stored]
-    .filter((entry) => entry !== undefined)
-    .toSorted((left, right) => right.stampedAt - left.stampedAt)[0];
+  if (own === undefined || stored === undefined) {
+    return own ?? stored;
+  }
+  return stored.stampedAt > own.stampedAt ? stored : own;
 }
 
 export type ListingStore = {
