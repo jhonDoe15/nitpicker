@@ -4,14 +4,19 @@ import { rule as noDualWrite } from '../../../writes/no-dual-write.mts';
 import { rule as noIoInLoop } from '../../../loops/no-io-in-loop.mts';
 import { rule as noWholeRows } from '../../../queries/columns/no-whole-rows-for-one-value.mts';
 
+const HELPERS = { js: 'saveJs', old: 'saveOld', ts: 'saveTs' };
+
 const STORE = [
   "import { Producer } from 'kafkajs';",
   "import { PrismaClient as JsClient } from './generated/js';",
+  "import { PrismaClient as OldClient } from './generated/old';",
   "import { PrismaClient as TsClient } from './generated/ts/client';",
   'export declare const producer: Producer;',
   'export const js = new JsClient();',
+  'export const old = new OldClient();',
   'export const ts = new TsClient();',
   'export async function saveJs(id: string) { return js.order.create({ data: { id } }); }',
+  'export async function saveOld(id: string) { return old.order.create({ data: { id } }); }',
   'export async function saveTs(id: string) { return ts.order.create({ data: { id } }); }',
 ].join('\n');
 
@@ -43,7 +48,7 @@ const { tester, typed } = typedIoProject('generated-prisma', STORE, {
 });
 
 const HEADER = [
-  "import { js, ts, saveJs, saveTs, producer } from './store';",
+  "import { js, old, ts, saveJs, saveOld, saveTs, producer } from './store';",
   "import { labels } from './labels';",
   "import { late } from './late';",
   'declare const ids: string[];',
@@ -55,8 +60,7 @@ function run(body: string) {
 }
 
 const SEND = "await producer.send({ topic: 'o', messages: [id] });";
-const dualWrites = ['js', 'ts'].flatMap((client) => {
-  const helper = client === 'js' ? 'saveJs' : 'saveTs';
+const dualWrites = Object.entries(HELPERS).flatMap(([client, helper]) => {
   const write = `${client}.order.create()`;
   return [
     {
@@ -85,7 +89,7 @@ tester.run('no-dual-write with a client generated into the source', noDualWrite,
 
 tester.run('no-io-in-loop with a client generated into the source', noIoInLoop, {
   valid: [run('for (const each of ids) { await labels.findUnique({ where: { id: each } }); }')],
-  invalid: ['js', 'ts'].map((client) => ({
+  invalid: Object.keys(HELPERS).map((client) => ({
     ...run(
       `for (const each of ids) { await ${client}.order.findUnique({ where: { id: each } }); }`,
     ),
@@ -99,7 +103,7 @@ tester.run('no-whole-rows-for-one-value with a client generated into the source'
       'const prisma = { order: labels }; return !!(await prisma.order.findFirst({ where: { id } }));',
     ),
   ],
-  invalid: ['js', 'ts'].map((client) => ({
+  invalid: Object.keys(HELPERS).map((client) => ({
     ...run(`const prisma = ${client}; return !!(await prisma.order.findFirst({ where: { id } }));`),
     errors: 1,
   })),

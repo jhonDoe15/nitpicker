@@ -84,7 +84,13 @@ const PRISMA_CLIENT_MODEL = [
   '}',
 ].join('\n');
 
+const OLDER_CLIENT = PRISMA_CLIENT_JS.replace('./runtime', '../js/runtime').replace(
+  '= $Public.PrismaPromise<T>',
+  '= runtime.Types.Public.PrismaPromise<T>',
+);
+
 export const GENERATED_PRISMA = {
+  'generated/old/index.d.ts': OLDER_CLIENT,
   'generated/js/runtime/library.d.ts': RUNTIME,
   'generated/js/index.d.ts': PRISMA_CLIENT_JS,
   'generated/ts/client.ts': PRISMA_CLIENT_ENTRY,

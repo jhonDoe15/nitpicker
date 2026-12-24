@@ -1,4 +1,4 @@
-import { js, ts, saveJs, saveTs, producer } from './store';
+import { js, old, ts, saveJs, saveOld, saveTs, producer } from './store';
 import { labels } from './labels';
 import { late } from './late';
 declare const ids: string[];

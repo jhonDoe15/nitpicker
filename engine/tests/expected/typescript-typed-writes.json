@@ -2622,13 +2622,40 @@
   "g01/src/case-0007.ts",
   "nitpicker/no-dual-write",
   5,
+  127,
+  "This publishes `producer.send()` in the same function that writes `tx.order.create()`: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
+  5,
+  172
+ ],
+ [
+  "g01/src/case-0008.ts",
+  "nitpicker/no-dual-write",
+  5,
+  66,
+  "This publishes `producer.send()` in the same function that writes `saveOld()`, which calls `old.order.create()`: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
+  5,
+  111
+ ],
+ [
+  "g01/src/case-0009.ts",
+  "nitpicker/no-dual-write",
+  5,
+  89,
+  "This publishes `producer.send()` in the same function that writes `old.order.create()`: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
+  5,
+  134
+ ],
+ [
+  "g01/src/case-0010.ts",
+  "nitpicker/no-dual-write",
+  5,
   126,
   "This publishes `producer.send()` in the same function that writes `tx.order.create()`: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
   5,
   171
  ],
  [
-  "g01/src/case-0008.ts",
+  "g01/src/case-0011.ts",
   "nitpicker/no-dual-write",
   5,
   65,
@@ -2637,7 +2664,7 @@
   110
  ],
  [
-  "g01/src/case-0009.ts",
+  "g01/src/case-0012.ts",
   "nitpicker/no-dual-write",
   5,
   88,
