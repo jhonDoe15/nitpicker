@@ -126,15 +126,15 @@ public final class ToolHost {
         }
       }
     };
-    Runnable stop = () -> {
+    Consumer<JobRunner.Result> lastReply = result -> {
       cleanUp();
-      Runtime.getRuntime().halt(0);
+      reply.accept(result);
     };
     JobRunner.Result result;
     try {
       Files.writeString(file(".busy"), "1");
       Wire.writeStrings(out, "started");
-      result = runner.run(request, reply, stop);
+      result = runner.run(request, lastReply, () -> Runtime.getRuntime().halt(0));
     } catch (RuntimeException | LinkageError failure) {
       result = new JobRunner.Result(
           1, new byte[0], String.valueOf(failure).getBytes(StandardCharsets.UTF_8));

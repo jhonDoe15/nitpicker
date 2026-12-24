@@ -1,27 +1,18 @@
-import type * as ChildProcess from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
+import type { WorkerBridge } from '../../../../../../shared/processes/workers/worker-bridge.mts';
+import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { HOST_CONFIG_FILE, type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
 import { type HostedRun, hostedRun } from '../host-client.mts';
 import { temporaryTrees } from '../../../../test-support/temporary-trees.mts';
 
-const connect = vi.hoisted(() =>
-  vi.fn<(command: string, args: string[], options: object) => unknown>(),
-);
+const ask = vi.hoisted(() => vi.fn<WorkerBridge['ask']>());
 
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  return {
-    ...actual,
-    spawnSync: (command: string, args: string[], options: object) =>
-      command === process.execPath
-        ? connect(command, args, options)
-        : actual.spawnSync(command, args, options),
-  };
-});
+vi.mock('../../../../../../shared/processes/workers/worker-bridge.mts', () => ({
+  workerBridge: () => ({ ask, stop: () => undefined }),
+}));
 
 const ALLOWED: Readonly<Record<string, HostedTool>> = {
   'probe.Probe': PLAIN_TOOL,
@@ -42,9 +33,10 @@ function fakeJava(): string {
 }
 
 let trace = '';
+let hosts = '';
 
 beforeEach(() => {
-  connect.mockReset();
+  ask.mockReset();
   vi.unstubAllEnvs();
   vi.stubEnv('XDG_CACHE_HOME', trees.tree());
   const directory = path.join(trees.tree(), 'hosts');
@@ -54,6 +46,7 @@ beforeEach(() => {
     path.join(directory, HOST_CONFIG_FILE),
     JSON.stringify({ owner: process.pid, classpath: '/none', maxHosts: 4 }),
   );
+  hosts = directory;
   trace = path.join(directory, 'trace.log');
   vi.stubEnv('NITPICKER_TOOL_HOSTS', directory);
   vi.stubEnv('NITPICKER_TOOL_HOSTS_TRACE', trace);
@@ -63,12 +56,12 @@ function run(more: Partial<HostedRun> = {}): HostedRun {
   return { java: fakeJava(), mainClass: 'probe.Probe', args: ['echo'], cwd: tmpdir(), ...more };
 }
 
-function answers(reply: object): void {
-  connect.mockReturnValue({ status: 0, stdout: JSON.stringify(reply), stderr: '' });
+function answers(outcome: unknown): void {
+  ask.mockReturnValue({ kind: 'answer', reply: { id: 1, outcome } });
 }
 
 function sent(): unknown {
-  return parseJson(textOf(fieldOf(connect.mock.calls[0]?.[2], 'input')));
+  return fieldOf(ask.mock.calls[0]?.[0], 'job');
 }
 
 describe('the reply of a hosted run', () => {
@@ -111,24 +104,18 @@ describe('the reply of a hosted run', () => {
   });
 
   it.each([
-    [{ status: 0, stdout: JSON.stringify({ kind: 'unavailable', reason: 'busy' }), stderr: '' }],
-    [{ status: 0, stdout: 'not json', stderr: '' }],
-    [{ status: 1, stdout: '{"kind":"result"}', stderr: '' }],
-    [{ status: null, stdout: '', stderr: '', error: new Error('spawn failed') }],
-  ])('leaves the tool to the caller when the connection answers %j', (answer) => {
-    connect.mockReturnValue(answer);
+    [{ kind: 'answer', reply: { outcome: { kind: 'unavailable', reason: 'busy' } } }],
+    [{ kind: 'answer', reply: 'no outcome' }],
+    [{ kind: 'died' }],
+  ] as const)('leaves the tool to the caller when the connection answers %j', (answer) => {
+    ask.mockReturnValue(answer);
 
     expect(hostedRun(run(), 1000, ALLOWED)).toBeUndefined();
     expect(readFileSync(trace, 'utf8')).toBe('fallback probe.Probe\n');
   });
 
   it('is a timed out spawn when the connection itself times out', () => {
-    connect.mockReturnValue({
-      status: null,
-      stdout: '',
-      stderr: '',
-      error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }),
-    });
+    ask.mockReturnValue({ kind: 'timeout' });
 
     const result = hostedRun(run(), 1000, ALLOWED);
 
@@ -147,6 +134,19 @@ describe('the reply of a hosted run', () => {
 });
 
 describe('the request of a hosted run', () => {
+  it('holds a lease on the host only while it waits for the answer', () => {
+    const leases = () => readdirSync(hosts).filter((name) => name.includes('.lease-')).length;
+    const during: number[] = [];
+    ask.mockImplementation(() => {
+      during.push(leases());
+      return { kind: 'died' };
+    });
+
+    hostedRun(run(), 1000, ALLOWED);
+
+    expect([...during, leases()]).toEqual([1, 0]);
+  });
+
   it('asks for a fresh class loader and waits 15 minutes when no time limit is given', () => {
     answers({ kind: 'result', status: 0, stdout: '', stderr: '' });
 

@@ -7,7 +7,8 @@ import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { PooledReply } from '../../../builds/host/calls/call-pool.mts';
-import { type ToolCallBatch, WORKER_DIED } from './tool-call-types.mts';
+import { WORKER_DIED } from '../../../../../shared/processes/workers/worker-bridge.mts';
+import type { ToolCallBatch } from './tool-call-types.mts';
 
 const TOOLS_URL = checkoutModuleUrl(
   new URL('../test-support/marker-tools.mjs', import.meta.url),
@@ -117,7 +118,6 @@ describe('the tool call worker', () => {
     expect(fieldOf(message, 'outcomes')).toEqual([{}, { error: { message: 'tool failed' } }]);
     expect(readFileSync(file, 'utf8')).toBe('done');
     expect(Atomics.load(signal, 0)).toBe(7);
-    fake.emit('message', { stop: true });
     for (const entry of added) {
       process.off('uncaughtException', entry);
       process.off('unhandledRejection', entry);
@@ -136,7 +136,6 @@ describe('the tool call worker', () => {
     expect(fieldOf(fieldOf(fieldOf(message, 'outcomes'), '0'), 'error')).toEqual({
       message: 'Unexpected token \'o\', "not json" is not valid JSON',
     });
-    fake.emit('message', { stop: true });
     for (const entry of added) {
       process.off('uncaughtException', entry);
       process.off('unhandledRejection', entry);
@@ -154,21 +153,6 @@ describe('the tool call worker', () => {
     }
 
     expect(Atomics.load(signal, 0)).toBe(WORKER_DIED);
-    for (const entry of added) {
-      process.off('uncaughtException', entry);
-      process.off('unhandledRejection', entry);
-    }
-    port1.close();
-  });
-
-  it('stops its pool and closes its ports when told to stop', async () => {
-    const signal = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
-    const fake = parentOf();
-    const { port1, added } = await served(fake, signal);
-
-    fake.emit('message', { stop: true });
-
-    expect(fake.close).toHaveBeenCalledTimes(1);
     for (const entry of added) {
       process.off('uncaughtException', entry);
       process.off('unhandledRejection', entry);

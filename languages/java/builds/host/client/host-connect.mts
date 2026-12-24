@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
-import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
@@ -16,19 +15,16 @@ import {
   hostPid,
   isHostProcess,
   stopHost,
-  takeLease,
 } from '../config/host-files.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
-import { fieldOf, numberOr, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
-type Launch = {
+export type Launch = {
   readonly java: string;
   readonly jvmArgs: readonly string[];
   readonly classpath: string;
   readonly owner: number;
   readonly maxHosts: number;
 };
-type Output = { write(text: string): void };
 export type Job = {
   readonly dir: string;
   readonly key: string;
@@ -38,7 +34,7 @@ export type Job = {
   readonly waitWhenBusy: boolean;
   readonly endsAt: number;
 };
-type Outcome =
+export type Outcome =
   | {
       readonly kind: 'result';
       readonly status: number;
@@ -252,35 +248,4 @@ export async function exchange(job: Job): Promise<Outcome> {
   }
   stopStaleHost(job, second.pid);
   return { kind: 'unavailable', reason: 'the host did not answer' };
-}
-
-function jobOf(input: string): Job {
-  const value: unknown = JSON.parse(input);
-  const launch = fieldOf(value, 'launch');
-  const timeoutMs = numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS);
-  return {
-    dir: textOf(fieldOf(value, 'dir')),
-    key: textOf(fieldOf(value, 'key')),
-    launch: {
-      java: textOf(fieldOf(launch, 'java')),
-      jvmArgs: textsOf(fieldOf(launch, 'jvmArgs')),
-      classpath: textOf(fieldOf(launch, 'classpath')),
-      owner: numberOr(fieldOf(launch, 'owner'), 0),
-      maxHosts: numberOr(fieldOf(launch, 'maxHosts'), 1),
-    },
-    request: textsOf(fieldOf(value, 'request')),
-    timeoutMs,
-    waitWhenBusy: fieldOf(value, 'waitWhenBusy') === true,
-    endsAt: Date.now() + timeoutMs,
-  };
-}
-
-export async function main(output: Output): Promise<void> {
-  const job = jobOf(await text(process.stdin));
-  const lease = takeLease(job.dir, job.key);
-  try {
-    output.write(JSON.stringify(await exchange(job)));
-  } finally {
-    removeQuietly(lease);
-  }
 }

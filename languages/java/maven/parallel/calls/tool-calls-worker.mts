@@ -1,6 +1,11 @@
 import { MessagePort, parentPort, workerData } from 'node:worker_threads';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import {
+  signalFrom,
+  WORKER_DIED,
+  WORKER_READY,
+} from '../../../../../shared/processes/workers/worker-bridge.mts';
+import {
   fieldOf,
   listOf,
   messageOf,
@@ -9,7 +14,7 @@ import {
 } from '../../../../../shared/values/readers.mts';
 import { callPool, type PooledReply } from '../../../builds/host/calls/call-pool.mts';
 import { javaOptions } from '../slots/tool-slots.mts';
-import { type ToolCallBatch, type ToolCallOutcome, WORKER_DIED } from './tool-call-types.mts';
+import type { ToolCallBatch, ToolCallOutcome } from './tool-call-types.mts';
 
 const pool = callPool();
 
@@ -65,8 +70,7 @@ export async function runBatch(batch: ToolCallBatch): Promise<ToolCallOutcome[]>
 
 function markDied(signal: Int32Array): void {
   pool.stop();
-  Atomics.store(signal, 0, WORKER_DIED);
-  Atomics.notify(signal, 0);
+  signalFrom(signal, WORKER_DIED);
 }
 
 async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
@@ -80,8 +84,7 @@ async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
 async function answer(batch: ToolCallBatch, port: MessagePort, signal: Int32Array): Promise<void> {
   try {
     port.postMessage({ id: batch.id, outcomes: await outcomesOf(batch) });
-    Atomics.store(signal, 0, batch.id);
-    Atomics.notify(signal, 0);
+    signalFrom(signal, batch.id);
   } catch (error) {
     process.stderr.write(`the tool calls cannot be answered: ${messageOf(error)}\n`);
     markDied(signal);
@@ -94,15 +97,10 @@ function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void
   }
   process.on('uncaughtException', died);
   process.on('unhandledRejection', died);
-  parent.on('message', (message: ToolCallBatch | { readonly stop: true }) => {
-    if ('stop' in message) {
-      pool.stop();
-      parent.close();
-      port.close();
-      return;
-    }
-    void answer(message, port, signal);
+  parent.on('message', (batch: ToolCallBatch) => {
+    void answer(batch, port, signal);
   });
+  signalFrom(signal, WORKER_READY);
 }
 
 const signal: unknown = fieldOf(workerData, 'signal');

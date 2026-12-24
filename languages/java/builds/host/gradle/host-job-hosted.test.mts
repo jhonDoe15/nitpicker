@@ -1,29 +1,20 @@
-import type * as ChildProcess from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import type { WorkerBridge } from '../../../../../shared/processes/workers/worker-bridge.mts';
+import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { HOST_CONFIG_FILE } from '../config/host-config.mts';
 import { HOSTS_VARIABLE } from '../config/host-environment.config.mts';
 import { PENDING_FILE } from './gradle-hosts.mts';
 import { answer } from './host-job.mts';
 
-const connect = vi.hoisted(() =>
-  vi.fn<(command: string, args: string[], options: object) => unknown>(),
-);
+const ask = vi.hoisted(() => vi.fn<WorkerBridge['ask']>());
 
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  return {
-    ...actual,
-    spawnSync: (command: string, args: string[], options: object) =>
-      command === process.execPath
-        ? connect(command, args, options)
-        : actual.spawnSync(command, args, options),
-  };
-});
+vi.mock('../../../../../shared/processes/workers/worker-bridge.mts', () => ({
+  workerBridge: () => ({ ask, stop: () => undefined }),
+}));
 
 const roots: string[] = [];
 let directory = '';
@@ -59,10 +50,9 @@ beforeEach(() => {
   java = fakeJdk();
   vi.stubEnv(HOSTS_VARIABLE, directory);
   vi.stubEnv('XDG_CACHE_HOME', temporary('nitpicker-hostjob-cache-'));
-  connect.mockReset().mockReturnValue({
-    status: 0,
-    stdout: JSON.stringify({ kind: 'result', status: 2, stdout: 'out', stderr: 'err' }),
-    stderr: '',
+  ask.mockReset().mockReturnValue({
+    kind: 'answer',
+    reply: { outcome: { kind: 'result', status: 2, stdout: 'out', stderr: 'err' } },
   });
 });
 
@@ -88,9 +78,8 @@ function job(more: object = {}): object {
   };
 }
 
-function sentTimeout(): unknown {
-  const input = textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'));
-  return fieldOf(parseJson(input), 'timeoutMs');
+function sent(field: string): unknown {
+  return fieldOf(fieldOf(ask.mock.calls[0]?.[0], 'job'), field);
 }
 
 describe('answer in a run with hosts', () => {
@@ -104,7 +93,7 @@ describe('answer in a run with hosts', () => {
       stdout: 'out',
       stderr: 'err',
     });
-    expect(sentTimeout()).toBe(9000);
+    expect(sent('timeoutMs')).toBe(9000);
   });
 
   it('hands a tool job its output file', () => {
@@ -122,15 +111,7 @@ describe('answer in a run with hosts', () => {
       stdout: 'out',
       stderr: 'err',
     });
-    const input = textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'));
-    expect(fieldOf(parseJson(input), 'request')).toEqual([
-      'tool',
-      'warm',
-      'jdeps',
-      directory,
-      '/out.txt',
-      '-s',
-    ]);
+    expect(sent('request')).toEqual(['tool', 'warm', 'jdeps', directory, '/out.txt', '-s']);
   });
 
   it('writes the host configuration when the build asks it to prepare', () => {
