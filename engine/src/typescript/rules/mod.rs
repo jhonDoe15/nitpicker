@@ -666,8 +666,9 @@ pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::R
     findings
 }
 
-/// `typed_findings`, and whether the session can take more files. A panic can leave it half way through a request,
-/// and the files after that one get a `!types` row.
+/// `typed_findings`, and whether the session can take more files. A panic can leave it half way through a request, and
+/// a compiler that stopped answers nothing, which reads like a file without findings: that file and the ones after it
+/// get a `!types` row.
 fn typed_findings_until_failure(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> (Vec<Reported>, bool) {
     let mut findings = Vec::new();
     let mut failed: Option<String> = None;
@@ -677,7 +678,9 @@ fn typed_findings_until_failure(files: &[&Listed], rules: &Selection, types: &st
             continue;
         }
         let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(types));
-        match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
+        let linted = crate::engine::guard::file("typescript-lint types", &file.display, typed);
+        let answered = types.try_borrow_mut().is_ok_and(|mut types| types.session.server.channel.is_usable());
+        match linted.and_then(|found| if answered { Ok(found) } else { Err("the compiler stopped answering".to_string()) }) {
             Ok(found) => findings.extend(found),
             Err(reason) => {
                 findings.extend(unparsed(&file.display, "!types", &reason));

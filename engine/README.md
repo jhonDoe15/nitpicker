@@ -1280,7 +1280,8 @@ opens when no answer comes.
 A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
 (`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
 cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
-the same for any `n`. One that does not open leaves its files to the others. nitpicker asks for one per 500 files, at
+the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
+was on and the rest of its 32 get a `!types` row, and the others go on. nitpicker asks for one per 500 files, at
 most `NITPICKER_MAX_PARALLEL`, and only while the run's memory ledger has 1,536 MB free for each one after the first
 (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 

@@ -132,7 +132,11 @@ fn with_sessions(compiler: &Path, sessions: &str, name: &str) -> Vec<Row> {
     lint(&[named("--compiler"), compiler.as_os_str(), named("--typed-sessions"), named(sessions)], name)
 }
 
-/// A compiler that runs `first` on its first start and is the real one on every later start.
+fn without_types(row: &Row) -> bool {
+    row[1] == "!types"
+}
+
+/// A compiler that runs `first` for its first session and is the real one for every other start.
 #[cfg(unix)]
 fn failing_first(real: &Path, name: &str, first: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
@@ -141,7 +145,7 @@ fn failing_first(real: &Path, name: &str, first: &str) -> PathBuf {
     std::fs::create_dir_all(&folder).expect("folder");
     let script = folder.join("tsc");
     let (real, started) = (real.display(), folder.join("started").display().to_string());
-    std::fs::write(&script, format!("#!/bin/sh\nif mkdir '{started}' 2>/dev/null; then\n  real='{real}'\n  {first}\nfi\nexec '{real}' \"$@\"\n")).expect("script");
+    std::fs::write(&script, format!("#!/bin/sh\nif [ \"$1\" = --api ] && mkdir '{started}' 2>/dev/null; then\n  real='{real}'\n  {first}\nfi\nexec '{real}' \"$@\"\n")).expect("script");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("executable");
     script
 }
@@ -165,6 +169,24 @@ fn a_session_that_does_not_open_leaves_its_files_to_the_others() {
     let failing = failing_first(&compiler, "unopened", "exit 1");
     assert_eq!(with_sessions(&failing, "2", "unopened"), with_sessions(&compiler, "1", "opened"));
     std::fs::remove_dir_all(failing.parent().expect("folder")).expect("removed");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_compiler_that_stops_part_way_leaves_files_without_types_instead_of_without_findings() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; a compiler that stops is not tested");
+        return;
+    };
+    let whole = with_sessions(&compiler, "1", "whole");
+    let stopping = failing_first(&compiler, "stopping", "dd bs=65536 count=300 2>/dev/null | \"$real\" \"$@\"; exit 1");
+    let stopped = with_sessions(&stopping, "1", "stopping");
+    let unanswered: Vec<&serde_json::Value> = stopped.iter().filter(|row| without_types(row)).map(|row| &row[0]).collect();
+    let answered = |rows: &[Row]| rows.iter().filter(|row| !without_types(row) && !unanswered.contains(&&row[0])).cloned().collect::<Vec<Row>>();
+    let before = whole.iter().filter(|row| without_types(row)).count();
+    assert!(unanswered.len() > before && unanswered.len() < 35, "{} files without types", unanswered.len());
+    assert_eq!(answered(&stopped), answered(&whole));
+    std::fs::remove_dir_all(stopping.parent().expect("folder")).expect("removed");
 }
 
 #[test]
