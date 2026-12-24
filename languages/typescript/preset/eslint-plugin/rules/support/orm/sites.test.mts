@@ -75,6 +75,7 @@ typescriptRuleTester().run('ormSite for query builders', rule, {
     writes('userRepo.createQueryBuilder().delete().from(tables[key]).execute()', 'typeorm:?'),
     writes('userRepo.createQueryBuilder().delete().from(Order).execute()', 'typeorm:order'),
     writes('userRepo.createQueryBuilder().update(tables[key]).execute()', 'typeorm:?'),
+    writes('repos[name].createQueryBuilder().delete().execute()', 'typeorm:?'),
     writes('userRepo.createQueryBuilder().update(makeValues()).execute()', 'typeorm:user'),
     reads('db.select().from(tables[key])', 'drizzle:?'),
     writes(

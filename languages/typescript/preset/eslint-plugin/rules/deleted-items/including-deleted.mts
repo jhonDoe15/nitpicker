@@ -104,19 +104,22 @@ function isObjectValues(node: TypeScript.CallExpression): boolean {
   );
 }
 
+function passedArgument(node: TypeScript.CallExpression): TypeScript.Expression | undefined {
+  const passes =
+    isObjectValues(node) || (isMethodCall(node, 'from') && node.arguments.length === 1);
+  return passes ? node.arguments[0] : undefined;
+}
+
 export function innerReceiver(node: TypeScript.Expression): TypeScript.Expression | undefined {
   if (!ts.isCallExpression(node)) {
     return undefined;
   }
-  const [only] = node.arguments;
-  if (isObjectValues(node)) {
-    return only === undefined ? undefined : withoutParentheses(only);
+  const argument = passedArgument(node);
+  if (argument !== undefined) {
+    return withoutParentheses(argument);
   }
-  if (isMethodCall(node, 'values') && ts.isPropertyAccessExpression(node.expression)) {
-    return withoutParentheses(node.expression.expression);
-  }
-  return isMethodCall(node, 'from') && node.arguments.length === 1 && only !== undefined
-    ? withoutParentheses(only)
+  return isMethodCall(node, 'values') && ts.isPropertyAccessExpression(node.expression)
+    ? withoutParentheses(node.expression.expression)
     : undefined;
 }
 

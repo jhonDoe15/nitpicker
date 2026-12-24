@@ -170,7 +170,7 @@ typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
       'missingMiddleware',
     ),
     invalid(
-      "import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { 'preHandler': limiter, 'config': requireAuth }, handler);",
+      "import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { [options.key]: requireAuth, 'preHandler': limiter, 'config': requireAuth }, handler);",
       MIDDLEWARE,
       'missingMiddleware',
     ),

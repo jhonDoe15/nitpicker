@@ -170,6 +170,13 @@ function namedTable(step: ChainStep): string | undefined {
   return tableOfArgument(step.args?.[0]) ?? tableKey(firstString(step.args));
 }
 
+function namesOther(named: ChainStep | undefined): boolean {
+  return (
+    named !== undefined &&
+    (named.name !== UPDATE || named.args?.[0]?.type === AST_NODE_TYPES.MemberExpression)
+  );
+}
+
 function queryBuilderTable(
   chain: CallChain,
   index: number,
@@ -181,10 +188,7 @@ function queryBuilderTable(
     named === undefined
       ? tableOfArgument(entityArgument(steps[index]?.args?.[0]))
       : namedTable(named);
-  const namesOther =
-    named !== undefined &&
-    (named.name !== UPDATE || named.args?.[0]?.type === AST_NODE_TYPES.MemberExpression);
-  return namesOther ? table : (table ?? builderOwnerTable(chain, index));
+  return namesOther(named) ? table : (table ?? builderOwnerTable(chain, index));
 }
 
 function writesAt(steps: readonly ChainStep[]): number {

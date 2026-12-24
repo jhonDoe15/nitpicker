@@ -3,7 +3,8 @@ import type { Context } from '../security/security-values.mts';
 import { hasArrayType } from '../support/checked-types.mts';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
-import { contains, nameOf } from '../typed/node-views.mts';
+import { contains, isNode, nameOf } from '../typed/node-views.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { calleeName } from '../typed/syntax-views.mts';
 import { childrenOf, type EnclosingLoop, type LoopNode } from './loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -51,17 +52,12 @@ function forOfChunks(
   return variable === undefined ? [] : [variable];
 }
 
-function iteratedBy(callback: FunctionNode): TSESTree.Node | undefined {
-  const call = callback.parent;
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression
-  ) {
-    return undefined;
-  }
-  const { object } = call.callee;
-  const mapsFrom = calleeName(call.callee) === 'from' && nameOf(object) === 'Array';
-  return mapsFrom ? call.arguments[0] : object;
+function iteratedBy(callback: FunctionNode): TSESTree.Node[] {
+  const callee = fieldOf(callback.parent, 'callee');
+  const object = fieldOf(callee, 'object');
+  const mapsFrom = nameOf(fieldOf(callee, 'property')) === 'from' && nameOf(object) === 'Array';
+  const iterated = mapsFrom ? fieldOf(fieldOf(callback.parent, 'arguments'), '0') : object;
+  return [iterated].filter(isNode);
 }
 
 function callbackChunks(
@@ -69,10 +65,9 @@ function callbackChunks(
   callback: FunctionNode,
 ): readonly TSESLint.Scope.Variable[] {
   const [param] = callback.params;
-  const iterable = iteratedBy(callback);
   const isChunk =
     param !== undefined &&
-    ((iterable !== undefined && isChunkSource(iterable)) || isTypedChunk(context, param));
+    (iteratedBy(callback).some(isChunkSource) || isTypedChunk(context, param));
   return isChunk
     ? declaredIn(context, callback).filter((variable) =>
         variable.defs.some((def) => contains(param, def.name)),
