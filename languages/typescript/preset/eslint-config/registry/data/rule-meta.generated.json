@@ -3785,11 +3785,15 @@
           "meta": {
             "type": "problem",
             "docs": {
-              "description": "Report an if branch that sends a response or calls next or a callback without returning, so the code after it runs too"
+              "description": "Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows"
             },
             "schema": [],
             "messages": {
-              "fallsThrough": "This branch hands off the request ({{text}}) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too."
+              "fallsThrough": "This branch hands off the request ({{text}}) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+              "catchFallsThrough": "This `catch` hands off the request ({{text}}) but does not return, so the code after the `try` runs too: it can send a second response or carry on without the result that failed. Return after it (`return next(error);`, `return res.status(500).json(...)`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too.",
+              "callbackFallsThrough": "This `.catch` callback hands off the request ({{text}}), but it can only leave itself: the function that awaits it goes on, so it can send a second response or carry on without the result that failed. Use `try` and `catch` and return in the `catch`, or check the result and return. An exception fits only when the code after the call must run for this case too.",
+              "rejectionFallsThrough": "This branch rejects the promise ({{text}}) but does not return, so the code after the `if` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+              "rejectingCatchFallsThrough": "This `catch` rejects the promise ({{text}}) but does not return, so the code after the `try` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too."
             }
           }
         },

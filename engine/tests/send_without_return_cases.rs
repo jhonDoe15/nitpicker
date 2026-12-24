@@ -164,6 +164,15 @@ fn places(code: &str) -> Vec<(u64, u64, u64, u64)> {
 }
 
 #[test]
+fn a_function_with_too_many_ways_is_followed_up_to_a_limit() {
+    let refusals: Vec<String> =
+        (0..150).map(|index| format!("if (!req.body.field{index}) {{ res.status(400).json({{}}); }}")).collect();
+    let other = "function g(req, res) { if (!ok) { res.status(400).json({}); } save(); }";
+    let code = format!("function f(req, res) {{ {} save(); }} {other}", refusals.join(" "));
+    assert_eq!(findings(&code).len(), 27);
+}
+
+#[test]
 fn the_place_is_the_statement_that_answers() {
     let code = "function f(req, res) {
   if (!ok) {
@@ -212,4 +221,117 @@ fn the_place_in_a_callback_that_returns_is_the_return() {
 }
 ";
     assert_eq!(places(code), [(3, 5, 3, 32)]);
+}
+
+handler_cases! {
+    flags:
+    a_flag_remembers_that_the_callback_was_called,
+    a_flag_is_switched_in_the_branch_that_answers,
+    a_flag_from_the_awaited_catch_ends_the_function,
+    a_flag_about_something_else_is_an_ordinary_condition,
+}
+
+handler_cases! {
+    more_places:
+    a_next_step_taken_out_of_an_object,
+    an_error_made_by_a_function,
+    an_error_made_by_a_method,
+    a_result_made_by_a_function,
+    an_answer_nobody_waits_for,
+    a_method_with_a_computed_name,
+    a_status_from_a_variable,
+    a_status_without_a_value,
+    another_assignment_before_the_answer,
+    an_if_that_asks_for_the_callback,
+    a_condition_that_hands_the_response_on,
+    a_catch_callback_with_a_finally_behind_it,
+    a_finally_that_is_not_called,
+    the_assigned_result_of_an_awaited_catch_is_checked,
+    a_catch_callback_that_gives_something_else_back,
+    a_catch_that_does_not_wait_for_the_callback,
+    a_catch_at_the_top_of_a_module,
+    a_catch_at_the_top_of_a_module_gives_a_value,
+    an_answer_in_code_that_never_runs,
+    an_answer_that_another_branch_leaves,
+    a_flag_beside_an_answer_that_is_given_back,
+    a_response_that_is_handed_over_twice,
+    a_flag_beside_a_return_without_a_value,
+}
+
+handler_cases! {
+    conditions:
+    the_same_value_is_asked_for_again,
+    another_value_is_asked_for,
+    a_yes_or_no_is_compared_with_true,
+    two_values_are_compared_with_each_other,
+    a_number_that_is_too_high,
+    a_number_that_is_too_low,
+    a_number_against_a_variable,
+    a_number_that_may_be_the_limit,
+    a_list_with_at_least_one_item,
+    a_list_counted_from_the_other_side,
+    a_list_that_is_not_empty_from_the_other_side,
+    a_sum_is_no_yes_or_no,
+    a_value_turned_into_yes_or_no,
+    a_yes_or_no_without_a_value,
+    a_condition_that_always_holds,
+    a_condition_that_never_holds,
+    a_condition_that_is_too_long_to_follow,
+    a_value_that_the_branch_fills_in,
+    a_value_that_the_branch_counts_up,
+    the_condition_is_given_back,
+    a_fixed_value_is_given_back,
+    an_error_in_a_variable_of_its_own,
+    an_error_from_outside,
+    a_result_taken_apart_beside_the_error,
+    a_switch_on_what_the_branch_ruled_out,
+    a_switch_on_what_the_branch_found,
+    a_switch_that_falls_into_the_next_case,
+    many_ways_lead_to_the_answer,
+    many_ways_lead_past_the_answer,
+    a_value_that_is_compared_with_nothing,
+    the_missing_result_is_compared_with_a_value,
+    the_missing_result_is_counted,
+    the_opposite_of_the_condition_is_given_back,
+}
+
+handler_cases! {
+    statements:
+    a_loop_with_a_name,
+    the_rest_after_a_loop_with_a_name,
+    a_block_with_a_name,
+    a_loop_that_ends_only_with_a_break,
+    a_loop_that_never_ends,
+    loops_of_every_kind_after_the_answer,
+    the_answer_stands_in_a_loop_that_runs_once,
+    a_try_with_only_a_finally,
+    a_parameter_that_the_try_was_to_set,
+    a_function_declared_after_the_answer,
+    a_throw_after_the_answer,
+    the_work_stands_in_one_arm_of_a_choice,
+    the_work_stands_behind_an_and,
+    the_work_stands_behind_a_missing_value,
+    plain_values_are_no_work,
+    a_value_made_of_work,
+    an_object_made_for_the_others,
+    a_waited_for_value_is_work,
+    a_counter_outside_the_handler,
+    a_member_of_what_a_call_gives,
+    an_item_of_what_a_literal_gives,
+    a_member_of_this,
+    an_imported_counter,
+    a_log_line_that_waits,
+    clean_up_of_a_closed_connection,
+    something_else_is_destroyed,
+    the_uploaded_file_is_removed,
+    another_file_is_removed,
+    nothing_is_named_for_removal,
+    the_answer_is_closed_afterwards,
+    a_promise_that_is_settled_with_work,
+    a_callback_refuses_inside_a_promise,
+    a_loop_without_a_start,
+    the_answer_stands_in_a_finally,
+    the_work_depends_on_something_else,
+    a_query_written_as_a_template,
+    a_loop_without_an_end_after_the_answer,
 }

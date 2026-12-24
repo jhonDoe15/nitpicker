@@ -104,3 +104,41 @@ tester.run('no-send-without-return branch shapes', rule, {
   ],
   invalid: [{ code: handler('if (!ok) { res?.status(400).json({}); }'), errors: FALLS }],
 });
+
+const REFUSALS = Array.from(
+  { length: 150 },
+  (_, index) => `if (!req.body.field${String(index)}) { res.status(400).json({}); }`,
+).join(' ');
+const OPEN_REFUSAL = 'function g(req, res) { if (!ok) { res.status(400).json({}); } save(); }';
+
+const FOLLOWED_BEFORE_THE_LIMIT = 26;
+
+tester.run('no-send-without-return in a function with too many ways', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: `function f(req, res) { ${REFUSALS} save(); } ${OPEN_REFUSAL}`,
+      errors: Array.from({ length: FOLLOWED_BEFORE_THE_LIMIT + 1 }, () => ({
+        messageId: 'fallsThrough',
+      })),
+    },
+  ],
+});
+
+const markup = { parserOptions: { ecmaFeatures: { jsx: true } } };
+
+tester.run('no-send-without-return with markup in the condition', rule, {
+  valid: [
+    {
+      code: 'function f(req, res) { if (shows(<a:res />)) { res.status(400).json({}); } save(); }',
+      languageOptions: markup,
+    },
+  ],
+  invalid: [
+    {
+      code: 'function f(req, res) { if (shows(<res />)) { res.status(400).json({}); } save(); }',
+      languageOptions: markup,
+      errors: FALLS,
+    },
+  ],
+});

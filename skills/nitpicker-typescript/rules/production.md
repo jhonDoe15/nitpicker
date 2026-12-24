@@ -121,8 +121,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A caught error, rejection reason or `error`/`cause` property of type `unknown` is not tested by truthiness (`if (error)`,
   `props.error || state.error`) or by `typeof e === 'object'` without `e !== null`, because code can throw `undefined`, `0` or
   `''`: keep a presence flag, or compare with `!== undefined` or `'cause' in error` (`nitpicker/no-falsy-error-check`).
-- A guard that sends a response or calls `next`/`callback` returns right after it (`return res.status(400).json(...)`,
-  `return next()`), so the code below does not run too (`nitpicker/no-send-without-return`).
+- A guard or `catch` that sends a response, calls `next`/`callback` or rejects returns right after it
+  (`return res.status(400).json(...)`, `return next()`), so the code below does not run too. A `return` in the callback of
+  an awaited `.catch(...)` leaves only the callback: check the result, or use `try`/`catch`
+  (`nitpicker/no-send-without-return`).
 - A `catch` in a request handler that answers with `{ error }` gives the status too (`NextResponse.json({ error }, {
   status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
   write `{ status: 200 }` (`nitpicker/no-error-response-without-status`).

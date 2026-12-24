@@ -13,6 +13,10 @@ const CASE_FILES = [
   'promises',
   'everyday',
   'realistic',
+  'flags',
+  'more_places',
+  'conditions',
+  'statements',
 ];
 const MARK = ' //~ ';
 
