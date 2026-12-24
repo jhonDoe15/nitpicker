@@ -1,6 +1,9 @@
-import type { BehaviourAnswer } from '../../../../shared/library-behaviours/library-behaviours.mts';
+import {
+  isBefore,
+  type BehaviourAnswer,
+  type Release,
+} from '../../../../shared/library-behaviours/library-behaviours.mts';
 
-type Release = readonly [major: number, minor: number, patch: number];
 type Clause = {
   readonly release: Release;
   readonly parts: readonly number[];
@@ -11,7 +14,7 @@ export type VersionSpan = { readonly from: Release; readonly before?: Release };
 
 const CLAUSE = /^(~=|==|!=|<=|>=|<|>|=|\^|~|)\s*v?(\d+(?:\.\d+){0,2})(\.\*)?(\S*)$/u;
 const EXACT = new Set(['==', '=', '']);
-const BUILD = /^(?:[-_.]?(?:a|alpha|b|beta|rc|c|dev|post)[-_.]?\d*)*(?:\+[\w.]+)?$/u;
+const BUILD = /^(?:[-_.]?(?:alpha|beta|post|dev|rc|a|b|c)\d*)*(?:\+[\w.]+)?$/u;
 const START: Release = [0, 0, 0];
 
 function releaseOf([major = 0, minor = 0, patch = 0]: readonly number[]): Release {
@@ -20,11 +23,6 @@ function releaseOf([major = 0, minor = 0, patch = 0]: readonly number[]): Releas
 
 function after(parts: readonly number[], index: number): Release {
   return releaseOf([...parts.slice(0, index), (parts[index] ?? 0) + 1]);
-}
-
-function isBefore(left: Release, right: Release): boolean {
-  const index = left.findIndex((part, position) => part !== right[position]);
-  return index !== -1 && Number(left[index]) < Number(right[index]);
 }
 
 function caretIndex(parts: readonly number[]): number {

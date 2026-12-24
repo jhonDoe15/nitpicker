@@ -3,7 +3,7 @@ import BEHAVIOURS from './behaviours.json' with { type: 'json' };
 export type BehaviourId = keyof typeof BEHAVIOURS;
 export type BehaviourAnswer = 'holds' | 'differs' | 'unknown';
 
-type Release = readonly [major: number, minor: number, patch: number];
+export type Release = readonly [major: number, minor: number, patch: number];
 
 type Behaviour = {
   readonly library: string;
@@ -21,7 +21,7 @@ function releaseOf(version: string): Release | undefined {
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-function isBefore(left: Release, right: Release): boolean {
+export function isBefore(left: Release, right: Release): boolean {
   const [major, minor, patch] = right;
   if (left[0] !== major) {
     return left[0] < major;

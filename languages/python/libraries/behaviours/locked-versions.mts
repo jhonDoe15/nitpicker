@@ -4,11 +4,23 @@ import { normalizeRequirementName } from '../dependencies/requirement-names.mts'
 import { readProjectFile } from '../project-files.mts';
 
 const PACKAGE_LOCKS = ['uv.lock', 'poetry.lock', 'pdm.lock', 'pylock.toml'];
+const REQUIREMENTS = 'requirements.txt';
 const PIPFILE_LOCK = 'Pipfile.lock';
 
 function packageVersions(text: string, library: string): string[] {
-  const entry = new RegExp(`^name = "${escapeRegExp(library)}"\\r?\\nversion = "([^"]+)"`, 'gmu');
+  const entry = new RegExp(
+    `^name = "${escapeRegExp(library)}"\\r?\\n(?:[a-z-]+ = .*\\r?\\n)*?version = "([^"]+)"`,
+    'gmu',
+  );
   return [...text.matchAll(entry)].map(([, version]) => String(version));
+}
+
+function pinnedVersions(text: string, library: string): string[] {
+  const pin = new RegExp(
+    `^${escapeRegExp(library)}(?:\\[[^\\]]*\\])?\\s*==\\s*([^\\s;,\\\\]+)`,
+    'gimu',
+  );
+  return [...text.matchAll(pin)].map(([, version]) => String(version));
 }
 
 function pipfileVersions(text: string, library: string): string[] {
@@ -34,5 +46,9 @@ export function lockedVersions(projectRoot: string, library: string): string[] {
   const locks = PACKAGE_LOCKS.flatMap((file) =>
     packageVersions(readProjectFile(projectRoot, file) ?? '', library),
   );
-  return [...locks, ...pipfileVersions(readProjectFile(projectRoot, PIPFILE_LOCK) ?? '', library)];
+  return [
+    ...locks,
+    ...pinnedVersions(readProjectFile(projectRoot, REQUIREMENTS) ?? '', library),
+    ...pipfileVersions(readProjectFile(projectRoot, PIPFILE_LOCK) ?? '', library),
+  ];
 }

@@ -71,14 +71,22 @@ def is_imported(node, aliases):
     return isinstance(node, ast.Name) and (node.id in names or node.id in modules)
 
 
+def passes_pickler(options, call, where):
+    third = call.args[2] if len(call.args) > 2 else None
+    pickler, place = options.get("pickle_module") or (third, where)
+    if pickler is None or isinstance(pickler, ast.Starred) or is_none(pickler, place):
+        return False
+    is_reference = isinstance(pickler, (ast.Name, ast.Attribute))
+    return not is_reference or is_imported(pickler, place.context.aliases)
+
+
 def torch_unpickles(call, where):
     entries = keyword_entries(call.keywords, where)
     options = options_of(entries)
     weights = options.get("weights_only")
     if weights is not None and not is_none(*weights):
         return not is_true(*weights)
-    pickler, place = options.get("pickle_module") or (argument(call, 2, None), where)
-    if is_imported(pickler, place.context.aliases):
+    if passes_pickler(options, call, where):
         return True
     answer = behaviour_answer(where.context.project, TORCH_DEFAULT)
     return entries.complete and answer == "holds"

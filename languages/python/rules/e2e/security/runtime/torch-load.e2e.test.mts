@@ -8,6 +8,7 @@ const { findingsOf, describeRules } = useScripts({
 const LOADS = pythonLines(
   'import dill',
   'import torch',
+  'from settings import OPTIONS',
   '',
   'NONE = None',
   '',
@@ -22,10 +23,16 @@ const LOADS = pythonLines(
   '    torch.load(path, pickle_module=dill)',
   '    torch.load(path, "cpu", dill)',
   '    torch.load(path, **options)',
+  '    torch.load(path, **OPTIONS)',
+  '    torch.load(path, "cpu", None, **OPTIONS)',
+  '    torch.load(path, None, dill, **OPTIONS)',
+  '    torch.load(path, pickle_module=dill if flag else None)',
+  '    torch.load(path, *options)',
+  '    torch.load(path, "cpu", *options)',
   '    return torch.load(path, weights_only=True)',
 );
-const ON_EVERY_VERSION = [12, 13, 14, 15];
-const BELOW_2_6 = [8, 9, 10, 11, ...ON_EVERY_VERSION];
+const ON_EVERY_VERSION = [13, 14, 15, 16, 20, 21];
+const BELOW_2_6 = [9, 10, 11, 12, ...ON_EVERY_VERSION, 22, 23];
 const found = ruleLine('unsafe-deserialization mod.py');
 
 describeRules('unsafe-deserialization: what torch.load does by default', () => {

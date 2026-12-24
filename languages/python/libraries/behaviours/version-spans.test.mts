@@ -61,6 +61,10 @@ describe('answerWithin', () => {
     expect(answerWithin(BELOW_2_6, versions)).toBe('unknown');
   });
 
+  it('gives up at once on a long version it cannot read', () => {
+    expect(answerWithin(BELOW_2_6, `2.5.1${'.a'.repeat(5000)}!`)).toBe('unknown');
+  });
+
   it('is unknown between two ranges only when the versions touch one', () => {
     const spans = behaviourSpans('<2.0.0 || >=4.4.0 <5.0.0');
     expect(answerWithin(spans, '==3.1.0')).toBe('differs');

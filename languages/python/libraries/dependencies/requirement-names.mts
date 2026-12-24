@@ -26,7 +26,7 @@ const DEV_WORDS = [
 const DEV_NAME = new RegExp(`(?:^|[-_.])(?:${DEV_WORDS.join('|')})(?:$|[-_.])`, 'u');
 const REQUIREMENT_NAME = /^\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)/u;
 const EXTRAS = /^\s*\[[^\]]*\]/u;
-const MARKERS_OR_OPTIONS = /\s*;.*$|\s--?[a-z].*$/u;
+const MARKERS_OR_OPTIONS = /;.*$|\s--?[a-z].*$/u;
 const EGG_NAME = /[#&]egg=([A-Za-z0-9][A-Za-z0-9._-]*)/u;
 const EDITABLE = /^-e(?:\s+|(?=\S))/u;
 const URL_START = /^[a-z][a-z0-9+.-]*:\/\//iu;

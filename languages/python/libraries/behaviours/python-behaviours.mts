@@ -23,12 +23,11 @@ export function pythonBehaviours(projectRoot: string): Record<string, PythonBeha
     behavioursIn('pypi').map(({ id, library, versions }) => {
       const spans = behaviourSpans(versions);
       const locked = lockedVersions(projectRoot, library);
-      const stated =
-        locked.length > 0
-          ? locked
-          : dependencies
-              .filter(({ normalized }) => normalized === library)
-              .map((dependency) => dependency.versions);
+      const range = dependencies
+        .filter(({ normalized, versions: stated }) => normalized === library && stated !== '')
+        .map((dependency) => dependency.versions)
+        .join(',');
+      const stated = locked.length > 0 ? locked : [range];
       const declared = agreedAnswer(stated.map((version) => answerWithin(spans, version)));
       return [id, { library, spans, declared }];
     }),

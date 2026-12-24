@@ -74,6 +74,35 @@ describe('the versions a Python project states', () => {
     expect(declaredFor({ 'pdm.lock': lockOf('2.5.1').replaceAll('\n', '\r\n') })).toBe('holds');
   });
 
+  it('come from pinned requirements before looser entries', () => {
+    const loose = '[project]\nname = "a"\ndependencies = ["torch>=2.0"]\n';
+    const pinned = 'torch[opt]==2.5.1 \\\n    --hash=sha256:00\n    # via -r requirements.in\n';
+    expect(declaredFor({ 'requirements.in': 'torch\n', 'requirements.txt': pinned })).toBe('holds');
+    expect(declaredFor({ 'pyproject.toml': loose, 'requirements.txt': pinned })).toBe('holds');
+  });
+
+  it('narrow each other down, and an entry without versions changes nothing', () => {
+    const source = '[tool.poetry.dependencies]\ntorch = { source = "pytorch" }\n';
+    const project = (range: string): string =>
+      `[project]\nname = "a"\ndependencies = ["torch${range}"]\n${source}`;
+    expect(declaredFor({ 'pyproject.toml': project('>=2.5,<2.6') })).toBe('holds');
+    expect(
+      declaredFor({ 'pyproject.toml': project('>=2.0'), 'requirements-dev.txt': 'torch<2.6\n' }),
+    ).toBe('holds');
+    expect(
+      declaredFor({ 'pyproject.toml': project('>=2.6'), 'requirements-dev.txt': 'torch<2.6\n' }),
+    ).toBe('unknown');
+  });
+
+  it('come from an older poetry.lock with fields between name and version', () => {
+    const lock =
+      '[[package]]\ncategory = "main"\nname = "torch"\noptional = false\n' +
+      'python-versions = ">=3.7"\nversion = "1.4.0"\n';
+    expect(declaredFor({ 'poetry.lock': lock })).toBe('holds');
+    const other = '[[package]]\nname = "torch"\n\n[[package]]\nname = "a"\nversion = "2.5.1"\n';
+    expect(declaredFor({ 'poetry.lock': other })).toBe('unknown');
+  });
+
   it('come from Pipfile.lock, and an unreadable one says nothing', () => {
     const lock = { _meta: { requires: {} }, default: { torch: { version: '==2.5.1' } } };
     expect(declaredFor({ 'Pipfile.lock': JSON.stringify(lock) })).toBe('holds');
