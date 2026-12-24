@@ -13,8 +13,9 @@ fn tests() -> PathBuf {
 fn judged(file: &str) -> (Vec<u64>, Vec<u64>) {
     let folder = tests().join("fixtures").join("weak-guards");
     let out = std::env::temp_dir().join(format!(
-        "nitpicker-weak-guards-{}-{file}.json",
-        std::process::id()
+        "nitpicker-weak-guards-{}-{}.json",
+        std::process::id(),
+        file.replace('/', "-")
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
@@ -79,6 +80,21 @@ fn a_read_that_nothing_pins_is_reported() {
 #[test]
 fn helpers_and_arguments_are_followed_no_further_than_they_prove() {
     check("HelpersAndArguments.java");
+}
+
+#[test]
+fn a_call_counts_as_acting_by_the_verb_it_is_and_not_by_the_noun_it_starts_like() {
+    check("review/Names.java");
+}
+
+#[test]
+fn equal_arguments_and_receivers_are_one_read_however_they_are_spelled() {
+    check("review/Arguments.java");
+}
+
+#[test]
+fn a_later_check_counts_wherever_it_runs_after_the_guard() {
+    check("review/Places.java");
 }
 
 #[test]
