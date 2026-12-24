@@ -41,18 +41,18 @@ function project(files: Readonly<Record<string, unknown>>) {
   return root;
 }
 
-function unusedFiles(
+async function unusedFiles(
   root: string,
   layout: { sourceRoots: string[] } = { sourceRoots: ['src'] },
   rules: readonly string[] = ['files'],
-) {
+): Promise<string[]> {
   const policyFile = path.join(root, '.nitpicker-test-policy.json');
   writeFileSync(
     policyFile,
     JSON.stringify({ exclude: [], layout, exceptions: [], thresholds: {} }),
   );
   vi.stubEnv('NITPICKER_POLICY', policyFile);
-  return runDeadCode({
+  const findings = await runDeadCode({
     projectRoot: root,
     projectPolicyRoot: packageRoot,
     policyRoot: packageRoot,
@@ -67,7 +67,8 @@ function unusedFiles(
     baselineMovesFile: undefined,
     mutationScope: undefined,
     environment: {},
-  })
+  });
+  return findings
     .filter(({ rule }) => rules.includes(rule))
     .map(({ rule, path: file }) => (rules.length === 1 ? file : `${rule} ${file}`))
     .toSorted(compareText);
@@ -99,8 +100,8 @@ describe('published package entry points', () => {
     ]);
   });
 
-  it('are not reported as unused files, while a file nothing uses still is', () => {
-    expect(unusedFiles(project(LIBRARY))).toEqual(['src/dead.ts']);
+  it('are not reported as unused files, while a file nothing uses still is', async () => {
+    expect(await unusedFiles(project(LIBRARY))).toEqual(['src/dead.ts']);
   });
 });
 
@@ -147,8 +148,8 @@ describe('a nested package with its own package.json', () => {
     expect(nestedPackageFolders(project(NESTED), ['src', 'test'])).toEqual(['website']);
   });
 
-  it('leaves its files out of the root dead-code check, and still reports the root ones', () => {
-    expect(unusedFiles(project(NESTED))).toEqual(['src/dead.ts']);
+  it('leaves its files out of the root dead-code check, and still reports the root ones', async () => {
+    expect(await unusedFiles(project(NESTED))).toEqual(['src/dead.ts']);
   });
 
   it('keeps a package folder inside a source root in the check', () => {
@@ -170,11 +171,11 @@ describe('a nested package that holds analyzed code', () => {
     'packages/core/src/dead.ts': "export const dead = 'dead';\n",
   };
 
-  it('is not left out when a source root is inside it', () => {
+  it('is not left out when a source root is inside it', async () => {
     const root = project(PACKAGE);
 
     expect(nestedPackageFolders(root, ['packages/core/src'])).toEqual([]);
-    expect(unusedFiles(root, { sourceRoots: ['packages/core/src'] })).toEqual([
+    expect(await unusedFiles(root, { sourceRoots: ['packages/core/src'] })).toEqual([
       'packages/core/src/dead.ts',
     ]);
   });
@@ -241,7 +242,7 @@ describe('published entries built where the tsconfig cannot say the source', () 
 });
 
 describe('tests, stories, mocks and fixtures', () => {
-  it('are entries or skipped, so only code nothing reaches is reported', () => {
+  it('are entries or skipped, so only code nothing reaches is reported', async () => {
     const root = project({
       'package.json': { name: 'app', type: 'module', private: true },
       'src/main.ts': "export const main = 'main';\n",
@@ -254,12 +255,12 @@ describe('tests, stories, mocks and fixtures', () => {
       'src/old.ts': "export const old = 'old';\n",
     });
 
-    expect(unusedFiles(root)).toEqual(['src/old.ts']);
+    expect(await unusedFiles(root)).toEqual(['src/old.ts']);
   });
 });
 
 describe('application entries', () => {
-  it('come from a bundler config and the conventional entry names', () => {
+  it('come from a bundler config and the conventional entry names', async () => {
     const root = project({
       'package.json': { name: 'web', type: 'module', private: true },
       'webpack.config.js': [
@@ -278,13 +279,12 @@ describe('application entries', () => {
       'src/unused.ts': "export const unused = 'unused';\n",
     });
 
-    expect(unusedFiles(root, { sourceRoots: ['src'] }, ['files', 'test-only-export'])).toEqual([
-      'files src/unused.ts',
-      'test-only-export src/Orphan.tsx',
-    ]);
+    expect(
+      await unusedFiles(root, { sourceRoots: ['src'] }, ['files', 'test-only-export']),
+    ).toEqual(['files src/unused.ts', 'test-only-export src/Orphan.tsx']);
   });
 
-  it('take a conventional src/index file when no bundler config names it', () => {
+  it('take a conventional src/index file when no bundler config names it', async () => {
     const root = project({
       'package.json': { name: 'web', type: 'module', private: true },
       'src/index.tsx': "import { App } from './App';\nexport default App;\n",
@@ -292,7 +292,7 @@ describe('application entries', () => {
       'src/unused.ts': "export const unused = 'unused';\n",
     });
 
-    expect(unusedFiles(root)).toEqual(['src/unused.ts']);
+    expect(await unusedFiles(root)).toEqual(['src/unused.ts']);
   });
 });
 
@@ -340,16 +340,16 @@ describe('a workspace package that siblings import by subpath', () => {
     rmSync(tracked, { recursive: true, force: true });
   });
 
-  it('counts the files they import as used without git', () => {
+  it('counts the files they import as used without git', async () => {
     const root = project(SUBPATH_WORKSPACE);
 
-    expect(unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
+    expect(await unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
       EXPECTED_UNUSED,
     );
   });
 
-  it('counts the files they import as used in a git repository', () => {
-    expect(unusedFiles(path.join(tracked, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
+  it('counts the files they import as used in a git repository', async () => {
+    expect(await unusedFiles(path.join(tracked, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
       EXPECTED_UNUSED,
     );
   });
@@ -382,15 +382,15 @@ describe('exports that point at TypeScript sources', () => {
     ]);
   });
 
-  it('keep their exports out of the test-only report, and still report a helper only tests use', () => {
+  it('keep their exports out of the test-only report, and still report a helper only tests use', async () => {
     expect(
-      unusedFiles(project(CORE), { sourceRoots: ['src'] }, ['files', 'test-only-export']),
+      await unusedFiles(project(CORE), { sourceRoots: ['src'] }, ['files', 'test-only-export']),
     ).toEqual(['test-only-export src/helper.ts']);
   });
 });
 
 describe('a package tool config whose plugins the workspace root lists', () => {
-  it('does not report plugins the root package.json lists, and still reports source imports', () => {
+  it('does not report plugins the root package.json lists, and still reports source imports', async () => {
     const root = project({
       'package.json': {
         name: 'repo',
@@ -413,7 +413,7 @@ describe('a package tool config whose plugins the workspace root lists', () => {
     });
 
     expect(
-      unusedFiles(path.join(root, 'packages/ui'), { sourceRoots: ['src'] }, [
+      await unusedFiles(path.join(root, 'packages/ui'), { sourceRoots: ['src'] }, [
         'unlisted-dependency',
       ]),
     ).toEqual(['src/config.ts', 'src/main.ts']);

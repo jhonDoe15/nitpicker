@@ -6,7 +6,7 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { listNativeRules } from './plan/rule-listing.mts';
 import { readLayout } from '../../preset/head-policy.mts';
 import { END_TO_END_ROOT } from '../../preset/layout/end-to-end.mts';
-import { isInvokedModule } from '../typed/output/adapter-output.mts';
+import { isInvokedModule } from '../typed/output/invoked-module.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { omitted } from '../../../../shared/config.mts';
