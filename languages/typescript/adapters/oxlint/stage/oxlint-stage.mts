@@ -158,6 +158,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       ...compilerOptions,
       ...Object.fromEntries(unset.map((option) => [option, null])),
       noEmit: true,
+      checkers: 1,
     },
   });
 }

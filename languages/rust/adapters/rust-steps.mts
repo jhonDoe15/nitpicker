@@ -162,6 +162,14 @@ function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Out
   return { findings: [buildSkipped(part), ...findings], failures };
 }
 
+function workspaceToCheck(
+  context: RustContext,
+  failures: ToolFailure[],
+): CargoWorkspace | undefined {
+  const workspace = attempt(() => readWorkspace(context), failures);
+  return workspace !== undefined && hasPackages(context, workspace) ? workspace : undefined;
+}
+
 /**
  * Runs one part of the Rust analysis on one snapshot: the build, format, lint and file-limit steps
  * (`rust`), or one of the test, mutation and dependency parts. A failed step is a tool error; the
@@ -181,8 +189,7 @@ export function runRustSteps(
     return sourceOnly(context, policy, part);
   }
   const failures: ToolFailure[] = [];
-  const loaded = attempt(() => readWorkspace(context), failures);
-  const workspace = loaded !== undefined && hasPackages(context, loaded) ? loaded : undefined;
+  const workspace = workspaceToCheck(context, failures);
   if (run === undefined) {
     const steps = {
       sources: readRustSources(context.projectRoot, context.environment),

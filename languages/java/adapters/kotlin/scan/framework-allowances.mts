@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathInside } from '../../../../../shared/filesystem.mts';
 import { cachedSources } from '../../../../../shared/values/caching/cached-sources.mts';
 import { listEntriesOf, MERGED_LISTS } from '../detekt/detekt-lists.mts';
-import { ONE_WAY_RULES } from '../rules/kotlin-rules.mts';
+import { ONE_WAY_RULES } from './one-way/one-way-rules.mts';
 import { lineText, scanKotlinSource } from './kotlin-source.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
 import { isConfigurationRoot } from './configuration/configuration-roots.mts';

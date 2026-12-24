@@ -101,6 +101,5 @@ function slicedConfig(original: string, roots: readonly string[]): string {
     ...config,
     include: [],
     files: [...new Set([...listOf(config['files']), ...roots])],
-    compilerOptions: { ...fieldsOf(config['compilerOptions']), checkers: 1 },
   });
 }

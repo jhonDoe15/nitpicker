@@ -41,7 +41,6 @@ describe('a Cargo workspace', () => {
     ['python', 'pyproject.toml'],
     ['java', 'pom.xml'],
     ['go', 'go.mod'],
-    ['rust', 'readme.md'],
   ])('leaves a %s project at the top in place', (preset, marker) => {
     const root = repository({
       'Cargo.toml': VIRTUAL,
@@ -51,9 +50,34 @@ describe('a Cargo workspace', () => {
 
     const { entries } = detectProjects({ root, rootConfig: { preset } });
 
-    expect(entries.map(({ path: folder }) => folder)).toEqual(
-      preset === 'rust' ? ['crates/core'] : ['.', 'crates/core'],
-    );
+    expect(entries.map(({ path: folder }) => folder)).toEqual(['.', 'crates/core']);
+  });
+
+  it.each(['rust', 'typescript'])(
+    'adds no top project to a virtual manifest under the %s preset',
+    (preset) => {
+      const root = repository({
+        'Cargo.toml': VIRTUAL,
+        'package.json': '{}',
+        'crates/core/Cargo.toml': crate('core'),
+      });
+
+      const { entries } = detectProjects({ root, rootConfig: { preset } });
+
+      expect(entries.map(({ path: folder }) => folder)).toEqual(['crates/core']);
+    },
+  );
+
+  it('lists the root once when a member depends on it, and nothing for a shared registry version', () => {
+    const files = {
+      'Cargo.toml': `${crate('top')}[workspace]\nmembers = ["app"]\n[workspace.dependencies]\nserde = "1"\n`,
+      'app/Cargo.toml': crate(
+        'app',
+        '[dependencies]\ntop = { path = ".." }\nserde.workspace = true\n',
+      ),
+    };
+
+    expect(detected(files)).toEqual(['.', 'app']);
   });
 
   it('stands for its members, without the root of a virtual manifest', () => {

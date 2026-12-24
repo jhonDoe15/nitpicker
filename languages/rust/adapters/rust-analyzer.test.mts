@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
+import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { entry } from '../entry.mts';
 import { createRustAnalyzers } from './rust-analyzer.mts';
 
@@ -64,17 +65,20 @@ describe('createRustAnalyzers', () => {
   });
 
   it('is told which projects inside this one have a run of their own', () => {
-    const args = createRustAnalyzers()
-      .slice(0, 1)
-      .map((analyzer) =>
-        entry.configureAnalyzer(analyzer, { preset: 'rust', nestedProjects: ['crates/a'] }),
-      )
-      .filter(isProfiled)
-      .flatMap(
-        (analyzer) => analyzer.createInvocation({ projectRoot: '/work', toolRoot: '/tool' }).args,
-      );
+    function argumentsFor(config: NitpickerConfig) {
+      return createRustAnalyzers()
+        .slice(0, 1)
+        .map((analyzer) => entry.configureAnalyzer(analyzer, config))
+        .filter(isProfiled)
+        .flatMap(
+          (analyzer) => analyzer.createInvocation({ projectRoot: '/work', toolRoot: '/tool' }).args,
+        );
+    }
+
+    const args = argumentsFor({ preset: 'rust', nestedProjects: ['crates/a'] });
 
     expect(args[args.indexOf('--nested-projects') + 1]).toBe('["crates/a"]');
+    expect(argumentsFor({ preset: 'rust' })).not.toContain('--nested-projects');
   });
 
   it('also probes the tools its own part needs', () => {

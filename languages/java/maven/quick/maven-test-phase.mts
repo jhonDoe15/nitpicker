@@ -12,7 +12,7 @@ import { isTestsTimeout, timedOutTests } from '../../adapters/red-base/tests-fai
 import { copyTestResults, requireTestngRun } from '../results/maven-test-results.mts';
 import { lifecycleArgs } from '../maven-project.mts';
 import { jacocoPlugin } from '../maven-tools.mts';
-import { relativeTo } from '../module/module-paths.mts';
+import { relativeTo } from '../paths/module-paths.mts';
 import { moduleName } from '../../builds/test-failures.mts';
 import { type JavaPolicy, callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';

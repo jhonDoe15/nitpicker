@@ -2,8 +2,6 @@ import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 
 const endingWith: (directories: readonly string[], extension: string) => string[] = filesEndingWith;
 
-export const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
-
 export function kotlinFiles(roots: readonly string[]): string[] {
   return endingWith(roots, '.kt');
 }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { javaCommand, runJava } from '../../programs/java-command.mts';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { kotlinFiles, lintedRoots } from './kotlin-files.mts';
-import { relativeRoots } from '../../module/module-paths.mts';
+import { relativeRoots } from '../../paths/module-paths.mts';
 import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
 import { succeeded } from '../../../adapters/design/producer/design-program.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';

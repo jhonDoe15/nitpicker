@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { hash as untypedHash } from '../../../../../../../shared/rules/finding-parts.mts';
-import { file, fn, importOf, type Loose } from '../../spring/spring-test-facts.mts';
-import { fanOutFindings } from '../fan-out/fan-out.mts';
+import { hash as untypedHash } from '../../../../../../../../shared/rules/finding-parts.mts';
+import { file, fn, importOf, type Loose } from '../../../spring/spring-test-facts.mts';
+import { fanOutFindings } from '../fan-out.mts';
 import { reactiveFanOutMessage } from './reactive-fan-out.mts';
-import type { SourceFile } from '../../spring/typed/spring-shapes.mts';
+import type { SourceFile } from '../../../spring/typed/spring-shapes.mts';
 
 const hash: (text: string) => string = untypedHash;
 const CLIENT = 'client';

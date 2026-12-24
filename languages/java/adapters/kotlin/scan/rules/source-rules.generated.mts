@@ -1,10 +1,10 @@
 import { kotlinSourceRules as rulesResourceLifetime } from '../../review-rules/coroutines/resource-lifetime.mts';
 import { kotlinSourceRules as rulesSuspendCleanup } from '../../review-rules/coroutines/suspend-cleanup.mts';
-import { kotlinSourceRules as rulesFanOut } from '../../review-rules/main/fan-out/fan-out.mts';
 import { kotlinSourceRules as rulesUnsafeCasts } from '../casts/unsafe-casts.mts';
 import { kotlinSourceRules as rulesCostlyCollections } from '../collections/costly-collections.mts';
 import { kotlinSourceRules as rulesNullMapValues } from '../collectors/null-map-values.mts';
 import { kotlinSourceRules as rulesConfigurationReads } from '../configuration/configuration-reads.mts';
+import { kotlinSourceRules as rulesFanOutMessages } from '../fan-out/fan-out-messages.mts';
 import { kotlinSourceRules as rulesFutureCompletions } from '../futures/future-completions.mts';
 import { kotlinSourceRules as rulesRootScopeLaunches } from '../futures/root-scope-launches.mts';
 import { kotlinSourceRules as rulesUnboundedWaits } from '../futures/unbounded-waits.mts';
@@ -50,11 +50,11 @@ import { kotlinSourceRules as rulesUriParsing } from '../uris/uri-parsing.mts';
 export const directoryRules = [
   rulesResourceLifetime,
   rulesSuspendCleanup,
-  rulesFanOut,
   rulesUnsafeCasts,
   rulesCostlyCollections,
   rulesNullMapValues,
   rulesConfigurationReads,
+  rulesFanOutMessages,
   rulesFutureCompletions,
   rulesRootScopeLaunches,
   rulesUnboundedWaits,

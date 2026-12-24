@@ -58,6 +58,22 @@ describe('a root entry replaced by another kind of entry with the same name', ()
 
     expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.ts', 'x']);
   });
+
+  it('lists a file that took the place of a folder with tracked files further down', () => {
+    const root = gitProject({ ...SOURCES, 'x/y/a.ts': '' }, { tracked: ['x/y/a.ts'] });
+    rmSync(path.join(root, 'x'), { recursive: true });
+    writeFiles(root, { x: '' });
+
+    expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.ts', 'x']);
+  });
+
+  it('fails instead of leaving out tracked files whose folder cannot be read', () => {
+    const root = gitProject({ ...SOURCES, 'x/a.ts': '' }, { tracked: ['x/a.ts'] });
+    rmSync(path.join(root, 'x'), { recursive: true });
+    symlinkSync('x', path.join(root, 'x'));
+
+    expect(() => projectFilePaths(root)).toThrow('ELOOP');
+  });
 });
 
 it('keeps the listing when Git wrote a listed link as a plain file', () => {

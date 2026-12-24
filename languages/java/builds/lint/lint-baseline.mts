@@ -14,7 +14,7 @@ import { lombokPath } from './lint-arguments.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
-import { inheritedLombokConfigs, lombokConfigs } from './lint-staging.mts';
+import { inheritedLombokConfigs, lombokConfigs } from '../javac/lint-staging.mts';
 import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const DIGEST = 'sha256';

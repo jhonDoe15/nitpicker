@@ -145,7 +145,7 @@ by field. Per snapshot:
   are prefixed with the module path (`core/src/main/java/...`). Coupling is computed once over all
   modules, so a dependency from one module to another counts, and file limits are evaluated once
   over every module's roots, so `exceptions` and `exclude` globs are relative to the project root
-  (`languages/java/builds/java-modules.mjs`; both builds share `builds/project-wide.mjs`). Duplicate
+  (`languages/java/adapters/collect/module-report.mts`; both builds share `builds/project-wide.mts`). Duplicate
   detection scans one source root at a time, so a clone between two modules is not found, as a clone
   between two source roots is not; on Maven the scan runs once from the project root over the roots of
   all modules, as on Gradle, and its clone findings carry the module-prefixed paths.
