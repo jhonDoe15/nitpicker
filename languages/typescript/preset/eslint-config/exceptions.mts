@@ -64,11 +64,12 @@ export function applyRuleExceptions(
   allExceptions: readonly ExceptionRule[] = [],
   { projectRules }: { readonly projectRules?: true } = {},
 ): Linter.Config[] {
+  const nonEslintRules = new Set<string>(NON_ESLINT_EXCEPTION_RULES);
   const exceptions = allExceptions.filter(
     ({ rule }) =>
       !(
         isAddedRule(rule) ||
-        NON_ESLINT_EXCEPTION_RULES.includes(canonicalRule(rule)) ||
+        nonEslintRules.has(canonicalRule(rule)) ||
         boundaryRuleNames.includes(rule)
       ),
   );

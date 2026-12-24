@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 
@@ -36,7 +37,7 @@ function topLevel(code: string): string {
   const pieces: string[] = [];
   let cursor = 0;
   for (const { index } of code.matchAll(/[([{]/g)) {
-    if (index >= cursor && OPENERS.has(code[index] ?? '')) {
+    if (index >= cursor && OPENERS.has(code.charAt(index))) {
       const close = closingIndex(code, index);
       pieces.push(code.slice(cursor, index + 1), '_'.repeat(Math.max(0, close - index - 1)));
       cursor = close;
@@ -97,7 +98,7 @@ export function flippedComparison(piece: Piece): string | undefined {
   const { index, 0: operator } = first;
   const left = printed(cut(whole, 0, index));
   const right = printed(cut(whole, index + operator.length, whole.code.length));
-  return `${left} ${FLIPPED.get(operator) ?? ''} ${right}`;
+  return `${left} ${textOf(FLIPPED.get(operator))} ${right}`;
 }
 
 export function chainOperator(piece: Piece): '&&' | '||' | undefined {

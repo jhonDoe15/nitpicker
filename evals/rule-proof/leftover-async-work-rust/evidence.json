@@ -1,0 +1,155 @@
+{
+  "id": "leftover-async-work-rust",
+  "comparedWith": "nothing: a fact is checked for wrong rows, not for what it adds",
+  "status": "fact-holds",
+  "reasons": [],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "mini-redis",
+      "kind": "sample",
+      "total": 14,
+      "findings": [
+        {
+          "key": "87fca3503698",
+          "rule": "_LeftoverWork",
+          "file": "src/bin/server.rs",
+          "line": 41,
+          "message": "Leaves work running (task): `server::run()`, which calls `DbDropGuard::new()`, which calls `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8b7147a8ffff",
+          "rule": "_LeftoverWork",
+          "file": "src/clients/buffered_client.rs",
+          "line": 73,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0fbf3cdac545",
+          "rule": "_LeftoverWork",
+          "file": "src/db.rs",
+          "line": 103,
+          "message": "Leaves work running (task): `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1c56406afeb1",
+          "rule": "_LeftoverWork",
+          "file": "src/db.rs",
+          "line": 135,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f68e9d5197c1",
+          "rule": "_LeftoverWork",
+          "file": "src/server.rs",
+          "line": 135,
+          "message": "Leaves work running (task): `DbDropGuard::new()`, which calls `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "37e48acf07f9",
+          "rule": "_LeftoverWork",
+          "file": "src/server.rs",
+          "line": 259,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "44e7eb6cf129",
+          "rule": "_LeftoverWork",
+          "file": "tests/buffered_client.rs",
+          "line": 18,
+          "message": "Leaves work running (task): `BufferedClient::buffer()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c4f33b464b0b",
+          "rule": "_LeftoverWork",
+          "file": "tests/buffered_client.rs",
+          "line": 30,
+          "message": "Leaves work running (task): `server::run()`, which calls `DbDropGuard::new()`, which calls `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4633dfebf7dc",
+          "rule": "_LeftoverWork",
+          "file": "tests/client.rs",
+          "line": 51,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5bb2ddb37573",
+          "rule": "_LeftoverWork",
+          "file": "tests/client.rs",
+          "line": 72,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "28c2a4ed6a18",
+          "rule": "_LeftoverWork",
+          "file": "tests/client.rs",
+          "line": 81,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "fb1d6a53a4d5",
+          "rule": "_LeftoverWork",
+          "file": "tests/client.rs",
+          "line": 111,
+          "message": "Leaves work running (task): `server::run()`, which calls `DbDropGuard::new()`, which calls `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "46fc1d396957",
+          "rule": "_LeftoverWork",
+          "file": "tests/server.rs",
+          "line": 443,
+          "message": "Leaves work running (task): `tokio::spawn()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e53897e98fd7",
+          "rule": "_LeftoverWork",
+          "file": "tests/server.rs",
+          "line": 443,
+          "message": "Leaves work running (task): `server::run()`, which calls `DbDropGuard::new()`, which calls `Db::new()`, which calls `tokio::spawn()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "realworld-axum-sqlx",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -20,7 +20,7 @@ import {
   KOTLIN_TRAILING_COMMAS,
   KOTLIN_WILDCARD_IMPORTS,
 } from '../catalog/conventions/kotlin-conventions.mts';
-import { assertionEvidence } from './measures/assertion-helpers.mts';
+import { assertionEvidence } from './measures/assertion-evidence.mts';
 import {
   formatterProfile,
   indentationStep,

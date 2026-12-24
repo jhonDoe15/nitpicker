@@ -12,6 +12,7 @@ import type {
   DesignEntry,
 } from '../typed/design-fact-types.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
+import { writeLines } from '../../../../../shared/filesystem.mts';
 
 const RUN_SCRIPT = path.resolve(import.meta.dirname, '../run.py');
 const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
@@ -40,7 +41,7 @@ function runDesignScript(
   try {
     const list = path.join(work, 'files.txt');
     const options = path.join(work, 'options.json');
-    writeFileSync(list, files.join('\n'));
+    writeLines(list, files, (file) => file);
     const isTest = matcherOf(projectRoot);
     writeFileSync(
       options,

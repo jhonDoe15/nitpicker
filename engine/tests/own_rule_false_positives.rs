@@ -146,11 +146,11 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
 }
 
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
-/// parameter and a value after an escaped backslash pair still are, and so is a whole pattern held in a variable named
-/// `regex`, which the message sends to `Pattern.compile`.
+/// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
+/// on purpose and is not reported.
 #[test]
 fn a_manually_escaped_value_is_not_reported() {
-    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [13, 13, 21, 25]);
+    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [21, 25]);
 }
 
 /// A class that only stores, compares or hands on a context or bean factory is not a service locator; a class that
@@ -172,13 +172,13 @@ fn every_method_level_request_mapping_is_reported() {
 /// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
 /// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
 /// of a filter that is not unique (also on the id together with another column), a query that is also read in another
-/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
-/// runs on every path), a `limit` inside a subquery and offset paging still are.
+/// way, `anyMatch` or `findFirst().orElse` over the rows, a `size() > 1` check on two rows that does not throw right
+/// after the query (it may not run on every path), a `limit` inside a subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
     assert_eq!(
         lines_of("UnorderedQuery", "queries"),
-        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+        [30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
     );
 }
 

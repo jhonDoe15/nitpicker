@@ -70,7 +70,7 @@ export const UNTYPED_JAVASCRIPT_RULES = [
 const JAVASCRIPT_FILES = ['**/*.{js,mjs,cjs,jsx}'];
 const JAVASCRIPT_FILE = /\.(?:jsx?|[cm]js)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
-const GLOB_CHARACTER = /[!*?{}[\]()+@]/gu;
+const GLOB_CHARACTER = /[!*?{}[\]()+@\\]/gu;
 
 function selectedConfigs(file: string): string[] {
   const found = new Set([file]);

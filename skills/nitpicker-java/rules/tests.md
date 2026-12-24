@@ -75,6 +75,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   setter of a project class. Set it through junit-pioneer (`@SetSystemProperty`, `@RestoreSystemProperties`,
   `@DefaultLocale`, `@DefaultTimeZone`) or system-stubs, or save the old value and restore it in `finally` or
   `@AfterEach`/`@AfterAll`.
+- Test through the interface: never read a private field or call a private method with `ReflectionTestUtils`
+  (`ReflectionOnPrivateMemberInTest`).
 - No real clock, unseeded randomness or network in tests (`RealClockInTest`, `RandomInTest`, `NetworkInTest`): pass the
   subject a `Clock.fixed(...)` or a fixed `Instant` instead of `Instant.now()`/`LocalDate.now()`/
   `System.currentTimeMillis()`; use `new Random(42)` and fixed values instead of `new Random()`, `Math.random()` or

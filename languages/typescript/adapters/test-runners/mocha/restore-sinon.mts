@@ -60,7 +60,7 @@ async function importedSinon(manifestFile: string): Promise<unknown> {
     return undefined;
   }
   const loaded: unknown = await import(pathToFileURL(file).href);
-  return (isRecord(loaded) ? loaded['default'] : undefined) ?? loaded;
+  return isRecord(loaded) ? loaded['default'] : undefined;
 }
 
 const REPLACERS = ['replace', 'define', 'replaceGetter', 'replaceSetter'];

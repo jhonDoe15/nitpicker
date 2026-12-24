@@ -19,7 +19,7 @@ const manifest = JSON.parse(text('package.json')) as {
 
 function lowestOfPeer(name: string): string {
   const range = manifest.peerDependencies[name] ?? '';
-  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?:\.0)+$/u, '');
+  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?<=^\d+\.\d+)(?:\.0)+$/u, '');
 }
 
 describe('the table of supported versions', () => {

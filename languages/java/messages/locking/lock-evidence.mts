@@ -30,11 +30,9 @@ function reversed(
   sites: readonly MemberSite[],
   { outer, inner }: { outer: MemberSite; inner: MemberSite },
 ): MemberSite | undefined {
+  const byMember = Map.groupBy(sites, (site) => site.member);
   return sites.find((site) => {
-    const held = holding(
-      sites.filter((other) => other.member === site.member),
-      site.at,
-    ).map(({ key }) => key);
+    const held = holding(byMember.get(site.member) ?? [], site.at).map(({ key }) => key);
     return site.key === outer.key && !held.includes(site.key) && held.includes(inner.key);
   });
 }

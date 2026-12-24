@@ -8,6 +8,7 @@ import {
   analyzedProjectRoot,
   applyJavascriptDialect,
   applyRuleExceptions,
+  booleanCastScopeConfigFor,
   assertionFunctionNames,
   carriedPolicyConfigFor,
   detachedWorkRunnerNames,
@@ -50,6 +51,7 @@ import {
   testEnvironmentsFromVariables,
   testHonestyConfigFor,
   testRunnerLintConfig,
+  usesBrowserAppTool,
   typeImportFixStyle,
   readableSpacingLevel,
   untypedJavascriptConfig,
@@ -79,6 +81,9 @@ const testEnvironments = testEnvironmentsFromVariables(process.env);
 const security = securityFactsFor(analyzedProjectRoot(), (file) => layout.isSourceFile(file));
 const server = isServerProject(analyzedProjectRoot());
 const nest = isNestProject(analyzedProjectRoot());
+const browser = react || security.browser;
+const browserApp = browser || usesBrowserAppTool(readDependencyNames(analyzedProjectRoot()));
+const booleanCasts = server ? browser : browserApp;
 const { sourceGlobs, testGlobs, unitTestGlobs } = layout;
 const parserOptions: ParserOptions = {
   project: './tsconfig.quality.json',
@@ -184,7 +189,8 @@ const presetConfig = defineConfig(
   ...endToEndEntries,
   ...(react ? await reactScopeConfigFor(layout, policy.react) : []),
   ...(i18n ? await i18nScopeConfigFor(layout, policy.i18n) : []),
-  ...(server ? serverScopeConfigFor(layout, { browser: react || security.browser }) : []),
+  ...(server ? serverScopeConfigFor(layout, { browser }) : []),
+  ...(booleanCasts ? booleanCastScopeConfigFor(layout, { componentsOnly: server }) : []),
   ...(nest ? nestScopeConfigFor(selectedFiles) : []),
   {
     files: productionFiles,
@@ -258,11 +264,14 @@ const presetConfig = defineConfig(
 const inactiveRuleIds = [
   ...(react ? [] : [...reactRuleIds, ...reactTestRuleIds]),
   ...(i18n ? [] : i18nRuleIds),
-  ...(server ? [] : serverRuleIds),
+  ...(server
+    ? []
+    : serverRuleIds.filter(
+        (id) => !(booleanCasts && id === 'nitpicker/no-uncoerced-request-input'),
+      )),
 ];
-const applicableExceptions = policy.exceptions.filter(
-  ({ rule }) => !inactiveRuleIds.includes(rule),
-);
+const inactive = new Set(inactiveRuleIds);
+const applicableExceptions = policy.exceptions.filter(({ rule }) => !inactive.has(rule));
 
 export default applyRuleExceptions(
   applyJavascriptDialect([...presetConfig, ...scriptRuleEntries(selectedFiles)], policy),

@@ -200,7 +200,7 @@ function resolverOf(
   const state = resolverState(request);
   const answers = new Map<string, boolean>();
   return (file, statement, name) => {
-    const key = `${String(statement.level)}|${path.posix.dirname(file)}|${name}`;
+    const key = JSON.stringify([statement.level, path.posix.dirname(file), name]);
     const known = answers.get(key);
     if (known !== undefined) {
       return known;

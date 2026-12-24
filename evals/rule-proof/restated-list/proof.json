@@ -1,6 +1,14 @@
 {
   "issue": 5034,
   "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
   "rules": ["restated-list"],
   "runner": "command",
   "command": [

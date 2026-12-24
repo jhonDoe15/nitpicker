@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   LOG_FORMAT_ARGUMENTS,
   LOG_EXCEPTION_FIRST,
@@ -105,7 +106,7 @@ function formatValue(scanned: Scanned, part: Span): FormatValue {
   }
   return values.some(({ unknown }) => unknown === true)
     ? { unknown: true }
-    : { text: values.map(({ text }) => text ?? '').join('') };
+    : { text: values.map(({ text }) => textOf(text)).join('') };
 }
 
 function argumentKind(code: string, text: string): string | undefined {
@@ -127,7 +128,7 @@ function julValues(scanned: Scanned, call: FormatCall): string[] | undefined {
     return [];
   }
   if (ARRAY_OF.test(parameter)) {
-    const open = scanned.code.indexOf('(', call.restParts[0]?.start ?? 0);
+    const open = scanned.code.indexOf('(', Number(call.restParts[0]?.start));
     return splitArguments(scanned.code, open).parts.map(({ start, end }) =>
       scanned.source.slice(start, end).trim(),
     );
@@ -158,7 +159,7 @@ function countMismatch({ code, call, values }: Checked, parsed: ParsedFormat): b
   const trailing =
     call.api === 'log4j' &&
     values.length === required + 1 &&
-    isThrowable(code, values.at(-1) ?? '');
+    isThrowable(code, textOf(values.at(-1)));
   const plain = call.api === JBOSS ? values.filter((text) => !isThrowable(code, text)) : values;
   return values.length !== required && plain.length !== required && !trailing;
 }
@@ -174,7 +175,7 @@ function mismatched(checked: Checked, text: string): boolean {
     parsed.conversions.some(
       ({ argument, conversion }) =>
         values[argument - 1] !== undefined &&
-        wrongConversion(conversion, argumentKind(code, values[argument - 1] ?? '')),
+        wrongConversion(conversion, argumentKind(code, textOf(values[argument - 1]))),
     )
   );
 }

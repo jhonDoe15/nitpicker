@@ -66,7 +66,9 @@ const EMPTY_STRING_FORMS = new Set(['', "''", '""', '``']);
 
 function inlineCode(value: unknown): string {
   const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const shown = text.length > REPLACEMENT_LIMIT ? `${text.slice(0, REPLACEMENT_LIMIT)}…` : text;
+  const points = Array.from(text);
+  const shown =
+    points.length > REPLACEMENT_LIMIT ? `${points.slice(0, REPLACEMENT_LIMIT).join('')}…` : text;
   if (EMPTY_STRING_FORMS.has(shown)) {
     return "`''` (an empty string)";
   }

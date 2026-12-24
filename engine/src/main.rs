@@ -4,6 +4,7 @@ mod custom;
 mod engine;
 mod helpers;
 mod java;
+mod migrations;
 mod near;
 mod rust;
 mod solver;
@@ -57,6 +58,7 @@ fn run(command: &str, rest: &[String]) {
         "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
+        "rust-starts" => rust::starts::command::run(rest),
         "stated-values" => stated::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
@@ -81,6 +83,7 @@ fn run(command: &str, rest: &[String]) {
         "java-design-facts" => java::design_facts::run(rest),
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
+        "migrations" => migrations::run(rest),
         "helpers" => helpers::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),

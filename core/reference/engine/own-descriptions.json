@@ -2,7 +2,11 @@
   "java": {
     "Checkstyle": "The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.",
     "PlainTextRegexLocal": "String.replaceAll with a pattern that has no regex metacharacters, found with file-local type lookup (a sample of the local-rule API).",
+    "ReflectionOnPrivateMemberInTest": "Spring's ReflectionTestUtils reading a private field or calling a private method of a project class from a test source.",
     "BypassedCollaborator": "A class that is given a clock, random source, executor, HTTP client or JSON mapper and still uses the ambient one, so a fake or a configured one passed in does not apply to that call.",
+    "HandBuiltBean": "new on a Spring component of this build that has injected fields, lifecycle callbacks or proxy annotations, outside bean methods, configurations and factories.",
+    "SelfBuiltClient": "A Spring stereotype class that builds its own outbound client (OkHttp, JDK or Apache HTTP, Kafka, a pool, a cloud SDK) and keeps it, with no way to pass one in.",
+    "HttpClientWithoutBootBuilder": "Set-up code of a Boot application with Actuator or tracing that gives a RestClient, WebClient or RestTemplate its own timeouts without the auto-configured builder, so the client is not instrumented.",
     "ThreadLocalNeverRemoved": "A private or package-private ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field that main code sets and never removes, read across every main file of the module.",
     "RequireExplicitNullMarking": "A top-level class with neither @NullMarked nor @NullUnmarked on it, its package or its module (NullAway).",
     "JSpecifyUnrecognizedAnnotationLocation": "A JSpecify @Nullable or @NonNull in a place where JSpecify gives it no meaning (NullAway).",

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../../metrics/python-helpers.mts';
+import { pythonUsable } from '../../../metrics/test-support/metrics-project.mts';
 import { UNITTEST_SCRIPT } from '../../execution/python-test-runner.mts';
 import { JUNIT_REPORT, RERUN_REPORT } from '../junit-results.mts';
 import { readJunit } from '../../test-support/views/test-views.mts';

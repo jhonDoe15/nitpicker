@@ -35,7 +35,8 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
   const [read] = file.split('\\t');
   if (!/\\.(java|rs|ts|sql)$/.test(read)) continue;
   fs.readFileSync(read, 'utf8').split('\\n').forEach((text, index) => {
-    if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types' });
+    if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types', rules: ['*'] });
+    if (text.includes('UNTYPED') && rules.includes('todo')) handBacks.push({ file, reason: 'no-types', rules: ['todo'] });
     for (const rule of rules) {
       if (text.includes(rule.toUpperCase())) {
         findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });
@@ -44,6 +45,27 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
   });
 }
 fs.writeFileSync(after('--out'), JSON.stringify({ findings, handBacks }));
+`;
+
+const GATE = `
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const args = process.argv.slice(2);
+const out = args[args.indexOf('--output') + 1];
+mkdirSync(out, { recursive: true });
+const file = 'src/p/A.java';
+const found = (existsSync(file) ? readFileSync(file, 'utf8') : '').split('\\n').flatMap((text, index) =>
+  text.includes('BUG')
+    ? [
+        { tool: 'outside', rule: 'seen', path: file, message: 'seen in ' + process.cwd() + '/' + file, location: { line: index + 1 } },
+        { tool: 'engine', rule: 'bug', path: file, message: 'the proven rule', location: { line: index + 1 } },
+      ]
+    : [],
+);
+const broken = existsSync('BROKEN');
+writeFileSync(path.join(out, 'findings.json'), JSON.stringify(found));
+writeFileSync(path.join(out, 'tool-errors.json'), JSON.stringify(broken ? [{ tool: 'outside' }] : []));
+process.exit(broken ? 2 : 1);
 `;
 
 const EXECUTABLE = 0o755;
@@ -90,6 +112,7 @@ export function repository(): Repository {
   git('config', 'uploadpack.allowAnySHA1InWant', 'true');
   writeFileSync(path.join(root, ENGINE_NAME), ENGINE);
   chmodSync(path.join(root, ENGINE_NAME), EXECUTABLE);
+  writeFiles(root, { 'core/cli.mts': GATE });
   return {
     root,
     url: `file://${repo}`,

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openSnapshotEnvironment } from '../../execution/python-environment.mts';
 import { writeFiles as write } from '../../../../../core/diff/git/test-support/fixture-files.mts';
+import { PROBE_TIMEOUT_MS, TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 
@@ -19,7 +20,11 @@ function temporaryRoot() {
 function lock(root: string, program: string, args: readonly string[], lockFile: string) {
   const scratch = temporaryRoot();
   copyFileSync(path.join(root, 'pyproject.toml'), path.join(scratch, 'pyproject.toml'));
-  const result = spawnSync(program, args, { cwd: scratch, encoding: 'utf8' });
+  const result = spawnSync(program, args, {
+    cwd: scratch,
+    encoding: 'utf8',
+    timeout: TOOL_TIMEOUT_MS,
+  });
   expect(`${program} ${args.join(' ')} -> ${String(result.status)} ${result.stderr}`).toBe(
     `${program} ${args.join(' ')} -> 0 ${result.stderr}`,
   );
@@ -49,6 +54,7 @@ function environmentOf(projectRoot: string, liveRoot: string) {
   const result = spawnSync(launch.command, launch.args, {
     encoding: 'utf8',
     env: { ...process.env, ...launch.env },
+    timeout: PROBE_TIMEOUT_MS,
   });
   const [prefix, imports] = result.stdout.trim().split('\n');
   return { description: launcher.description, prefix, imports: imports === 'True' };

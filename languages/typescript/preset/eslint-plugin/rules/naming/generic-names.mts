@@ -3,6 +3,7 @@ import {
   CONTAINER_NAME_WORDS,
   GENERIC_NAME_WORDS,
 } from '../../../../../../shared/naming/smell-words.mts';
+import { ACRONYM_TO_WORD } from '../../../../../../shared/patterns/text-patterns.mts';
 
 function inSet(set: ReadonlySet<string>, word: string | undefined): boolean {
   return word !== undefined && set.has(word);
@@ -12,7 +13,7 @@ const GENERIC_WORDS = new Set(GENERIC_NAME_WORDS);
 const CONTAINER_WORDS = new Set(CONTAINER_NAME_WORDS);
 const MANAGER_ROLES = new Set(ACCEPTED_MANAGER_ROLES);
 const MANAGER_WORDS = new Set(['manager', 'managers']);
-const WORD_BOUNDARIES = [/([a-z0-9])([A-Z])/g, /([A-Z]+)([A-Z][a-z])/g];
+const WORD_BOUNDARIES = [/([a-z0-9])([A-Z])/g, ACRONYM_TO_WORD];
 const VERSION_WORD = /^v?$/;
 const IMPLEMENTATION_WORDS = new Set(['impl']);
 const SECOND_TO_LAST = -2;

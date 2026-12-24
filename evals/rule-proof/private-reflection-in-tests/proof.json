@@ -1,0 +1,42 @@
+{
+  "issue": 5007,
+  "language": "java",
+  "rules": ["ReflectionOnPrivateMemberInTest"],
+  "expect": "Reports a test that reads a private field or calls a private method with ReflectionTestUtils. No wrong reports.",
+  "cases": [
+    {
+      "name": "halo-thumbnail-cache",
+      "kind": "sample",
+      "repo": "https://github.com/halo-dev/halo",
+      "commit": "3fd965b50396d1f1cef4fb344e100da579c5f18c",
+      "files": [
+        "application/src/main/java/run/halo/app/core/attachment/thumbnail",
+        "application/src/test/java/run/halo/app/core/attachment/thumbnail"
+      ]
+    },
+    {
+      "name": "seata-console",
+      "kind": "sample",
+      "repo": "https://github.com/apache/incubator-seata",
+      "commit": "4804660f567961ac5727a2f8e652f450ec73604f",
+      "files": ["console/src/main/java", "console/src/test/java"]
+    },
+    {
+      "name": "halo-thumbnail-seeded",
+      "kind": "seeded",
+      "repo": "https://github.com/halo-dev/halo",
+      "commit": "3fd965b50396d1f1cef4fb344e100da579c5f18c",
+      "files": [
+        "application/src/main/java/run/halo/app/core/attachment/thumbnail",
+        "application/src/test/java/run/halo/app/core/attachment/thumbnail"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java",
+          "lines": [69, 69]
+        }
+      ]
+    }
+  ]
+}

@@ -25,21 +25,11 @@ export function whenStarts(
   file: string,
   found: Found,
   args: readonly string[] = ['--version'],
-  options: { readonly shell?: boolean } = {},
 ): Found {
-  const probe = probeBinary(file, args, options);
+  const probe = probeBinary(file, args);
   return probe.usable
     ? found
     : { status: 'problem', found: `${file} cannot start: ${probe.reason}` };
-}
-
-export function startedTool(
-  name: string,
-  file: string,
-  args?: readonly string[],
-  options?: { readonly shell?: boolean },
-): DoctorCheck {
-  return checked(name, undefined, () => whenStarts(file, ok(`${file} starts`), args, options));
 }
 
 export type Detected = { readonly version: string | undefined; readonly at: string };

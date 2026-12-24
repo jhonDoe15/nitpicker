@@ -1,14 +1,10 @@
 {
   "issue": 4967,
   "language": "java",
+  "fact": true,
   "runner": "effects",
-  "engineArgs": [
-    "--debug",
-    "effects-starts"
-  ],
-  "rules": [
-    "_BoundedStart"
-  ],
+  "engineArgs": ["--debug", "effects-starts"],
+  "rules": ["_BoundedStart"],
   "expect": "Reports each started work that runs on a pool of a size the code shows, with that size. Nothing where the size is not shown. No wrong rows.",
   "cases": [
     {
@@ -16,30 +12,19 @@
       "kind": "sample",
       "repo": "https://github.com/spring-guides/gs-async-method",
       "commit": "2efb52bc693ecc443a9048438e4c52089d9a3c41",
-      "files": [
-        "complete/src/main/java/com/example/asyncmethod"
-      ],
+      "files": ["complete/src/main/java/com/example/asyncmethod"],
       "at": [
         {
           "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
-          "lines": [
-            27,
-            27
-          ]
+          "lines": [27, 27]
         },
         {
           "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
-          "lines": [
-            28,
-            28
-          ]
+          "lines": [28, 28]
         },
         {
           "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
-          "lines": [
-            29,
-            29
-          ]
+          "lines": [29, 29]
         }
       ],
       "classpath": [

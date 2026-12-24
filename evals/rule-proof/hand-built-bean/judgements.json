@@ -1,0 +1,6 @@
+{
+  "53b234323823": {
+    "verdict": "true",
+    "reason": "main builds the component with new, so its @Autowired model service is null and the first query fails; the fix commit injects it."
+  }
+}

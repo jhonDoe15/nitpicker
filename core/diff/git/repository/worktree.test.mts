@@ -15,6 +15,7 @@ import { useGitFixtures } from '../test-support/git-repository.mts';
 import {
   addTemporaryWorktree,
   isSparseWorktree,
+  TEMPORARY_WORKTREE_PREFIX,
   withNamedTemporaryWorktree as withNamedWorktreeJs,
   withNamedTemporaryWorktreeAsync,
   withTemporaryWorktree as withWorktreeJs,
@@ -59,7 +60,7 @@ afterEach(() => {
 function failTemporaryRootRemoval() {
   vi.mocked(rmSync).mockImplementation((target, options) => {
     const targetPath = String(target);
-    if (!path.basename(targetPath).startsWith('nitpicker-diff-')) {
+    if (!path.basename(targetPath).startsWith(TEMPORARY_WORKTREE_PREFIX)) {
       actualRmSync(target, options);
       return;
     }
@@ -94,7 +95,9 @@ describe('withTemporaryWorktree', () => {
 
     expect(path.basename(base)).toBe('base');
     expect(path.basename(head)).toBe('head');
-    expect(path.basename(path.dirname(head))).toMatch(/^nitpicker-diff-/u);
+    expect(path.basename(path.dirname(head)).slice(0, TEMPORARY_WORKTREE_PREFIX.length)).toBe(
+      TEMPORARY_WORKTREE_PREFIX,
+    );
     expect(warn).not.toHaveBeenCalled();
   });
 

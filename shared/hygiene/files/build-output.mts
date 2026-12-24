@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { escapeRegExp } from '../../paths/glob.mts';
 import { readJson, trackedText } from './known-files.mts';
@@ -40,7 +41,7 @@ export function buildOutputFolders(projectRoot: string, files: readonly string[]
   for (const file of files) {
     const folder = outputFolderOf(file, projectDirectories);
     if (folder !== undefined) {
-      filesByFolder.set(folder, [...(filesByFolder.get(folder) ?? []), file]);
+      addToGroup(filesByFolder, folder, file);
     }
   }
   const context = { projectRoot, tracked, manifests };

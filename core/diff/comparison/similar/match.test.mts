@@ -120,9 +120,6 @@ describe('findings that match the base by tokens', () => {
           `${prefix}${String(index)} ${String(index)}${prefix} one two three`,
         ),
       );
-    const started = Date.now();
-
     expect(compare(many('base'), many('head')).added).toHaveLength(4000);
-    expect(Date.now() - started).toBeLessThan(2000);
-  });
+  }, 2000);
 });

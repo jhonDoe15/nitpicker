@@ -9,6 +9,8 @@ import type { JdkRequirements, ToolchainContext } from '../../typed/toolchain-ty
 import { executionsOf, pluginsOf } from '../pom-elements.mts';
 import { existingFile, globalToolchainsFile, userToolchainsFile } from './toolchain-files.mts';
 
+const CONFIGURATION = 'configuration';
+
 const TOOLCHAINS_PLUGIN = 'org.apache.maven.plugins:maven-toolchains-plugin';
 const COMPILER_PLUGIN = 'org.apache.maven.plugins:maven-compiler-plugin';
 
@@ -27,11 +29,11 @@ export function jdkRequirements(project: XmlElement): JdkRequirements | undefine
     toolchains === undefined
       ? undefined
       : [toolchains, ...executionsOf(toolchains)]
-          .map((element) => childAt(element, 'configuration', 'toolchains', 'jdk'))
+          .map((element) => childAt(element, CONFIGURATION, 'toolchains', 'jdk'))
           .find((jdk) => jdk !== undefined);
   const compiler = plugins.get(COMPILER_PLUGIN);
   const fromCompiler =
-    compiler === undefined ? undefined : childAt(compiler, 'configuration', 'jdkToolchain');
+    compiler === undefined ? undefined : childAt(compiler, CONFIGURATION, 'jdkToolchain');
   const found = valuesOf(fromToolchains ?? fromCompiler);
   return Object.keys(found).length === 0 ? undefined : found;
 }
@@ -93,7 +95,7 @@ function jdkHomeIn(
     (entry) => childAt(entry, 'type')?.text === 'jdk' && provides(entry, required),
   );
   const found = entries
-    .map((entry) => childAt(entry, 'configuration', 'jdkHome')?.text)
+    .map((entry) => childAt(entry, CONFIGURATION, 'jdkHome')?.text)
     .find((candidate) => candidate !== undefined);
   return found === undefined ? undefined : interpolated(found.trim(), context);
 }

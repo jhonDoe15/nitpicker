@@ -3,6 +3,7 @@
 use super::formats::Splat;
 use super::origins::{Library, Logger, Origins};
 use super::{each_log_call, is_object_argument, is_primitive_argument, message_text};
+use crate::typescript::rules::support::clipped_points;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 
@@ -34,8 +35,7 @@ fn values_text(text: &str, values: &[Node]) -> String {
         .iter()
         .map(|value| {
             let source = &text[value.start() as usize..value.end() as usize];
-            let units: Vec<u16> = source.encode_utf16().collect();
-            if units.len() > MAX_VALUE_TEXT { format!("`{}...`", String::from_utf16_lossy(&units[..MAX_VALUE_TEXT])) } else { format!("`{source}`") }
+            format!("`{}`", clipped_points(source, MAX_VALUE_TEXT))
         })
         .collect();
     shown.join(", ")

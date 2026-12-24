@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 
 static SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:_[a-z]|[0-9]+)$").expect("pattern"));
 const PAIRS: &[(&str, &str)] = &[("left", "right"), ("lhs", "rhs")];
+static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]+$").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Swap {
@@ -38,7 +39,7 @@ fn interchangeable(first: &str, second: &str) -> bool {
 }
 
 struct SwapCall<'c> {
-    parameters: &'c [String],
+    parameters: &'c [(String, String)],
     names: Vec<String>,
     given: &'c [Option<String>],
     count: usize,
@@ -53,15 +54,20 @@ fn swap_at(call: &SwapCall, index: usize) -> Option<Swap> {
     }
     let slot = plain_name(call.given.get(other)?.as_deref()?);
     let exchange = call.names.get(index) == Some(&slot);
-    let moved = other < index && !call.names.contains(&slot) && !call.recursive;
-    let parameter = |at: usize| call.parameters.get(at).map_or("", String::as_str);
+    let parameter = |at: usize| call.parameters.get(at).map_or("", |parameter| parameter.0.as_str());
+    let annotation = |at: usize| call.parameters.get(at).map_or("", |parameter| parameter.1.as_str());
+    let moved = other < index
+        && !call.names.contains(&slot)
+        && !call.recursive
+        && !CONSTANT_NAME.is_match(name)
+        && annotation(index) != annotation(other);
     let swapped = call.names.get(other) != Some(&slot) && (exchange || moved) && !interchangeable(parameter(index), parameter(other));
     swapped.then_some(Swap { index, other })
 }
 
-pub fn find_swaps(parameters: &[String], given: &[Option<String>], recursive: bool) -> Vec<Swap> {
+pub fn find_swaps(parameters: &[(String, String)], given: &[Option<String>], recursive: bool) -> Vec<Swap> {
     let count = parameters.len().min(given.len());
-    let names: Vec<String> = parameters.iter().map(|parameter| plain_name(parameter)).collect();
+    let names: Vec<String> = parameters.iter().map(|parameter| plain_name(&parameter.0)).collect();
     if names[..count].iter().collect::<HashSet<_>>().len() != count {
         return Vec::new();
     }

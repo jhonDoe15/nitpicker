@@ -144,7 +144,7 @@ describe('ingestPythonCrap', () => {
   });
 
   it('puts no line number in the identity', () => {
-    expect(ingest({ limit: 4 })).not.toHaveLength(0);
+    expect(ingest({ limit: 4 })).toHaveLength(2);
     expect(ingest({ limit: 4 }).filter((finding) => /\d{2,}/.test(finding.identity))).toEqual([]);
   });
 
@@ -346,7 +346,9 @@ describe('ingestPythonCrap', () => {
     const findings = ingestPythonCrap(functions, coverage, { limit: 9 }).findings;
 
     expect(findings.map(({ symbol, location }) => [symbol, location?.line])).toEqual([['A.x', 6]]);
-    expect(findings[0]?.message).toMatch(/CRAP 30\.00/);
+    expect(findings[0]?.message).toBe(
+      'A.x has CRAP 30.00; score must be below 9. Test its uncovered branches, or split a branchy part into its own function. If this is intended, add {"rule":"crap-score-limit","paths":["m.py"],"function":"A.x","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('does not score a function whose body starts on its def line', () => {

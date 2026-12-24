@@ -31,6 +31,7 @@ import { codeFixStep } from './code-fixes/code-fix-step.mts';
 import { eslintFixStep } from './eslint-fix.mts';
 import { prettierFixStep } from './prettier-fix.mts';
 import type { Layout } from './typed/fix-views.mts';
+import { PACKAGE_MANIFEST_PATH } from '../../../shared/patterns/file-patterns.mts';
 
 type HeadPolicy = HeadPolicyFile;
 type PolicySettings = Omit<KnipFixSettings, 'headPolicy' | 'layout'> & {
@@ -58,7 +59,7 @@ const withHeadPolicyFile: (
 const typescriptRecipes: readonly unknown[] = TYPESCRIPT_RECIPES;
 const sharedRecipes: readonly unknown[] = SHARED_RECIPES;
 function isManifest(name: string): boolean {
-  return /(?:^|\/)package\.json$/u.test(name);
+  return PACKAGE_MANIFEST_PATH.test(name);
 }
 
 function findingsField(steps: readonly FixStep[]): { readonly fixedFindings?: readonly string[] } {

@@ -2,13 +2,12 @@ import type TypeScript from 'typescript';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { CODE_FILE, DECLARATION_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const ES2018 = 5;
 const ES_NEXT = 99;
 const MODERN_LIB = /^lib\.(?:es20(?:1[89]|[2-9]\d)|esnext)(?:\.full)?\.d\.ts$/u;
 const DISPOSABLE_LIB = /^lib\.esnext(?:\.full|\.disposable)?\.d\.ts$/u;
-const SOURCE = /\.[cm]?[jt]sx?$/u;
-const DECLARATION = /\.d\.[cm]?ts$/u;
 const UTF16_LE_MARK = Buffer.from([0xff, 0xfe]);
 const UTF16_BE_MARK = Buffer.from([0xfe, 0xff]);
 
@@ -20,7 +19,9 @@ function libraryMatches(lib: unknown, pattern: RegExp, unlisted: boolean): boole
 }
 
 function holdsSource(fileName: string): boolean {
-  return !fileName.startsWith('bundled:') && SOURCE.test(fileName) && !DECLARATION.test(fileName);
+  return (
+    !fileName.startsWith('bundled:') && CODE_FILE.test(fileName) && !DECLARATION_FILE.test(fileName)
+  );
 }
 
 function decoded(bytes: Buffer): string {

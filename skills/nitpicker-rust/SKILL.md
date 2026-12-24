@@ -97,6 +97,8 @@ To learn why a rule is on and what form it allows before you write or change cod
 - `structure/shallow-module` (report-only) names a module whose `pub` items mostly hand their
   arguments on to another layer. Do not add such a forwarding module.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
+- `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
+  `reqwest`. Use the one the crate already uses.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
   build.
 - Test what you change: a function no test runs, or a line of it no test reaches, is a

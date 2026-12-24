@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -33,9 +34,7 @@ function isScript(value: unknown): value is Script {
 
 function merged(coverages: readonly ProcessCoverage[]): ProcessCoverage {
   const merge = fieldOf(library, 'mergeProcessCovs');
-  if (!isMerge(merge)) {
-    throw new TypeError('@bcoe/v8-coverage has no mergeProcessCovs');
-  }
+  assert.ok(isMerge(merge), '@bcoe/v8-coverage has no mergeProcessCovs');
   return merge(coverages);
 }
 

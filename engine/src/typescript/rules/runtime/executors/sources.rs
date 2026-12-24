@@ -1,4 +1,6 @@
 //! `executor-sources.mts`: the event sources, pipes and callbacks a `new Promise` executor settles from.
+pub mod child_close;
+
 use super::nodes::{any_inside, is_function_expression, is_promise_construction, nodes_inside};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::variable_references;

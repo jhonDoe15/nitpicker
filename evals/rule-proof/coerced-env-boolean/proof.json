@@ -1,6 +1,14 @@
 {
   "issue": 5015,
   "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
   "rules": ["no-uncoerced-request-input"],
   "expect": "Reports z.coerce.boolean() on a field parsed from the environment or from URL search parameters. No wrong reports.",
   "cases": [

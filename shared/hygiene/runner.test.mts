@@ -206,6 +206,9 @@ describe('the hygiene configuration hash', () => {
   it('covers every module the runner loads', () => {
     expect(configurationFiles()).toEqual([
       'conventions/lines.mts',
+      'engine/engine-binary.mts',
+      'engine/engine-environment.config.mts',
+      'engine/engine-run.mts',
       'filesystem.mts',
       'head-policy.mts',
       'hygiene/bundles/minified-bundles.mts',
@@ -247,6 +250,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/limits/validators/bounds.mts',
       'hygiene/limits/validators/schema-objects.mts',
       'hygiene/limits/validators/spring-validator.mts',
+      'hygiene/migrations/engine/engine-migrations.mts',
       'hygiene/migrations/hardcoded-names.mts',
       'hygiene/migrations/migration-files.mts',
       'hygiene/migrations/migration-order.mts',
@@ -290,6 +294,8 @@ describe('the hygiene configuration hash', () => {
       'processes/environment.mts',
       'project-rules/hygiene-rules.mts',
       'project-rules/typed/rule-types.mts',
+      'report-output/pieces/json-pieces.mts',
+      'report-output/pieces/piece-frames.mts',
       'text-order/by-text.mts',
       'traversal.mts',
       'values/config-types.mts',

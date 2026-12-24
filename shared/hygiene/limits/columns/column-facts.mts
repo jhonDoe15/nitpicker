@@ -1,9 +1,11 @@
+import { addToGroup } from '../../../lists/lists.mts';
 import path from 'node:path';
 import { isMigrationFile } from '../../migrations/migration-files.mts';
 import { makeFact } from '../scanning/facts.mts';
 import { alembicColumns, xmlColumns } from './changelog-columns.mts';
 import { naturalOrder, sqlColumnDeclarations } from './sql-columns.mts';
 import type { ColumnDeclaration, Fact, ReadText } from '../fact-types.mts';
+import { DEPENDENCY_FOLDER_PATH } from '../../../patterns/file-patterns.mts';
 
 const DOWN_FILE = /(?:^|[/._-])down\.sql$/iu;
 
@@ -11,7 +13,7 @@ function folderGroups(files: readonly string[]): string[][] {
   const groups = new Map<string, string[]>();
   for (const file of naturalOrder(files)) {
     const folder = path.posix.dirname(file);
-    groups.set(folder, [...(groups.get(folder) ?? []), file]);
+    addToGroup(groups, folder, file);
   }
   return [...groups.values()];
 }
@@ -64,7 +66,7 @@ export function sqlColumnFacts(files: readonly string[], readText: ReadText): Fa
   const candidates = files.filter(
     (file) =>
       (file.endsWith('.sql') || file.endsWith('.xml') || file.endsWith('.py')) &&
-      !/(?:^|\/)node_modules\//u.test(file),
+      !DEPENDENCY_FOLDER_PATH.test(file),
   );
   const alembic = candidates.filter((file) => file.endsWith('.py') && isMigrationFile(file));
   const rest = candidates.filter((file) => !file.endsWith('.py'));

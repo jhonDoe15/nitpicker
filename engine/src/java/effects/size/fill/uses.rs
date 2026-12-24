@@ -13,7 +13,7 @@ const READS: &[&str] = &[
 ];
 const DEPTH: usize = 3;
 
-pub(super) enum Use {
+pub(in crate::java::effects::size) enum Use {
     Constructed(usize),
     Read(usize),
     Added(usize),
@@ -42,10 +42,14 @@ fn only_steps(flow: &MethodFlow, made: usize) -> bool {
     })
 }
 
+fn view(name: &str) -> bool {
+    name.starts_with("synchronized") || name.starts_with("checked") || matches!(name, "asLifoQueue" | "newSetFromMap")
+}
+
 type Mine<'m> = dyn Fn(Option<Sources<'_>>) -> bool + 'm;
 
 impl Sizes<'_> {
-    pub(super) fn uses(&self, flow: &MethodFlow, mine: &Mine<'_>) -> Vec<Use> {
+    pub(in crate::java::effects::size) fn uses(&self, flow: &MethodFlow, mine: &Mine<'_>) -> Vec<Use> {
         let mut found = Vec::new();
         for at in 0..flow.len() {
             let operands = flow.operands(at);
@@ -81,7 +85,7 @@ impl Sizes<'_> {
             };
         }
         let copies = owner.starts_with("java/util/")
-            && ((owner == "java/util/Collections" && name != "addAll")
+            && ((owner == "java/util/Collections" && name != "addAll" && !view(name))
                 || matches!(name, "copyOf" | "<init>" | "addAll" | "containsAll"));
         let joins = owner == "java/lang/String" && name == "join";
         let written = || {
@@ -134,7 +138,12 @@ impl Sizes<'_> {
         })
     }
 
-    fn captured_only_read(&self, flow: &MethodFlow, at: usize, mine: &Mine<'_>) -> bool {
+    pub(in crate::java::effects::size) fn captured_only_read(
+        &self,
+        flow: &MethodFlow,
+        at: usize,
+        mine: &Mine<'_>,
+    ) -> bool {
         let captured = flow.operands(at);
         let lambdas = self.program.lambdas(flow);
         let Some(lambda) = lambdas.iter().find(|lambda| lambda.index == at) else { return false };
@@ -154,7 +163,7 @@ impl Sizes<'_> {
         let captured = flow.operands(at);
         let mut grown = None;
         for body in &lambda.bodies {
-            let body_frame = Frame::root(body.clone());
+            let body_frame = Frame { flow: body.clone(), caller: None, writing: frame.writing };
             let receiver = usize::from(body.def().access & ACC_STATIC == 0);
             let held = captured.iter().skip(receiver).enumerate().filter(|(_, value)| holds(flow, Some(value), made));
             for (position, _) in held {

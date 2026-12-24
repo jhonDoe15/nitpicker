@@ -10,7 +10,13 @@ const done = (id: number, conclusion = 'success'): Run => ({
 });
 const running = (id: number): Run => ({ id, status: 'in_progress', conclusion: null });
 
-function scriptWith(answer: (workflow: string, call: number) => readonly Run[]) {
+function scriptWith(
+  answer: (workflow: string, call: number) => readonly Run[],
+  timing: { readonly pollMs?: number; readonly deadlineMs?: number } = {
+    pollMs: 1,
+    deadlineMs: 1000,
+  },
+) {
   const calls = new Map<string, number>();
   const warnings: string[] = [];
   const outputs: Record<string, string> = {};
@@ -30,8 +36,7 @@ function scriptWith(answer: (workflow: string, call: number) => readonly Run[]) 
       },
     },
     headSha: 'abc',
-    pollMs: 1,
-    deadlineMs: 1000,
+    ...timing,
   };
   return { script, warnings, outputs };
 }
@@ -65,5 +70,13 @@ describe('the end-to-end runs of a commit', () => {
 
     expect(warnings).toEqual(['Not waiting longer for rust-e2e.yml']);
     expect(outputs['runs']?.split(' ')).toHaveLength(SUITE_WORKFLOWS.length - 1);
+  });
+
+  it('asks once, with its own timing, when every suite has finished', async () => {
+    const { script, outputs } = scriptWith(() => [done(7)], {});
+
+    await recordedSuiteRuns(script);
+
+    expect(outputs['runs']?.split(' ')).toEqual(SUITE_WORKFLOWS.map(() => '7'));
   });
 });

@@ -1,0 +1,94 @@
+{
+  "add7537e267a": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "39dee1d2e855": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "19e3f4f6517f": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "3c32f049f4b6": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "cab45e83cb3d": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "e86ef4316213": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "3d853a9d028f": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "dcc44205a15b": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "988af003f05d": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "76ea3c7dbf1b": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "d9aa5bc1d152": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "70955a113d54": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "65b29f2d293d": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "121e7ce1624a": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "b5ada3c2f42d": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "d7b336a28424": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "05473b14e9f8": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "9009cad944d1": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "09a2c1534bda": {
+    "verdict": "true",
+    "reason": "The file formats or compares dates with Day.js in a project that uses date-fns, and upstream ported it."
+  },
+  "f276fc492df6": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "080eabcd4128": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "23ecc03a4a84": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "de22445d96c7": {
+    "verdict": "unrelated",
+    "reason": "a module that the copy cannot resolve"
+  }
+}

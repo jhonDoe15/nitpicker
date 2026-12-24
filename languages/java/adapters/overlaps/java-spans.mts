@@ -54,7 +54,7 @@ function memberName(header: string): string {
   const initialized = INITIALIZED.exec(plain);
   const callable = CALLABLE.exec(plain);
   if (initialized !== null && (callable === null || initialized.index < callable.index)) {
-    return initialized[1] ?? '<init>';
+    return String(initialized[1]);
   }
   return callable?.[1] ?? '<init>';
 }
@@ -62,7 +62,7 @@ function memberName(header: string): string {
 function frameFor(header: string, parent: Frame | undefined, line: number): Frame {
   const named = /\bnew\s/u.test(header) ? undefined : (CLASS_HEADER.exec(header) ?? undefined);
   if (named !== undefined) {
-    const name = parent?.kind === 'class' ? `${parent.name ?? ''}$${named[1] ?? ''}` : named[1];
+    const name = parent?.kind === 'class' ? `${String(parent.name)}$${String(named[1])}` : named[1];
     return { kind: 'class', name, start: line };
   }
   if (CATCH.test(header)) {
@@ -71,7 +71,7 @@ function frameFor(header: string, parent: Frame | undefined, line: number): Fram
   if (parent?.kind === 'class') {
     return {
       kind: 'member',
-      name: `${parent.name ?? ''}#${memberName(header)}@${String(line)}`,
+      name: `${String(parent.name)}#${memberName(header)}@${String(line)}`,
       start: line,
     };
   }

@@ -33,6 +33,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/request-inputs/no-uncoerced-request-input.mts'),
   'no-uncollected-tests': () => import('../../test-isolation/no-uncollected-tests.mts'),
   'no-undefined-only-env-check': () => import('../../rules/config/no-undefined-only-env-check.mts'),
+  'no-undefined-orm-filter': () =>
+    import('../../test-quality/teardown-filters/no-undefined-orm-filter.mts'),
   'no-unencoded-url-part': () => import('../../rules/urls/construction/no-unencoded-url-part.mts'),
   'no-unescaped-css-selector': () => import('../../rules/selectors/no-unescaped-css-selector.mts'),
   'no-unescaped-filter-value': () =>
@@ -54,6 +56,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/recursion/guards/no-unguarded-recursion-entry.mts'),
   'no-unguarded-registry-delete': () =>
     import('../../rules/lifecycles/registry/no-unguarded-registry-delete.mts'),
+  'no-unhandled-request-passthrough': () =>
+    import('../../rules/test-runtime/network/no-unhandled-request-passthrough.mts'),
   'no-unhandled-url-parse': () => import('../../rules/parsing/no-unhandled-url-parse.mts'),
   'no-unhandled-void-promise': () => import('../../rules/promises/no-unhandled-void-promise.mts'),
   'no-unindexed-foreign-key': () => import('../../rules/foreign-keys/no-unindexed-foreign-key.mts'),
@@ -147,6 +151,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/state/react-no-stale-state-update.mts'),
   'react-no-uncached-use-promise': () =>
     import('../../rules/react/purity/react-no-uncached-use-promise.mts'),
+  'react-no-unstable-hook-dependency': () =>
+    import('../../rules/react/hook-values/react-no-unstable-hook-dependency.mts'),
   'react-no-unstable-memo-props': () =>
     import('../../rules/react/memo-props/react-no-unstable-memo-props.mts'),
   'react-no-unstable-selector-result': () =>
@@ -154,10 +160,4 @@ export const partLoaders: RuleLoaders = {
   'react-no-unstable-store-subscribe': () =>
     import('../../rules/react/stores/react-no-unstable-store-subscribe.mts'),
   'react-pure-state-updater': () => import('../../rules/react/state/react-pure-state-updater.mts'),
-  'react-single-styling-approach': () =>
-    import('../../rules/react/react-single-styling-approach.mts'),
-  'react-test-no-implementation-details': () =>
-    import('../../rules/react-tests/react-test-no-implementation-details.mts'),
-  'release-listeners-on-close': () =>
-    import('../../rules/lifecycles/handles/release-listeners-on-close.mts'),
 };

@@ -8,8 +8,8 @@ import { goProjectUnits } from './project-units.mts';
 const fileRequest: (value: unknown) => { root: string; files: string[] } = untypedFileRequest;
 
 function sourceOf(root: string, file: string): { file: string; text: string } {
-  const full: unknown = pathInside(root, file);
-  if (typeof full !== 'string') {
+  const full = pathInside(root, file);
+  if (full === undefined) {
     throw new Error(`${file} is outside ${root}`);
   }
   return { file, text: readFileSync(full, 'utf8') };

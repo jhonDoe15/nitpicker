@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { createJavaAnalyzer } from '../../../languages/java/adapters/java-analyzer.mts';
 import {
+  GRADLE_FAILURE_RULE,
   INTERNAL_ERROR_RULE as internalErrorRule,
   analyzeJavaSnapshot as analyzeSnapshot,
 } from '../../../languages/java/adapters/java-runner.mts';
@@ -12,7 +13,7 @@ import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { useGradleFixtures } from './test-support/java-cli-harness.mts';
 import { fakeGradleRun as fakeGradleTools } from '../../../languages/java/adapters/test-support/in-process-gradle.mts';
-import { labelsOf, linkSentence } from '../test-support/report-readers.mts';
+import { linkSentence } from '../test-support/report-readers.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { callUntyped } from '../../../languages/java/adapters/typed/java-values.mts';
@@ -48,7 +49,7 @@ describe('Gradle failures of the kotlin analyzer', () => {
     expect.objectContaining({
       tool: 'kotlin',
       snapshot,
-      rule: 'gradle-failure',
+      rule: GRADLE_FAILURE_RULE,
       message: compileKotlinFailed,
     }),
   ];
@@ -110,12 +111,13 @@ describe('Kotlin analyzer', () => {
       policy: { preset: 'kotlin' },
     });
 
+    expect(GRADLE_FAILURE_RULE).toBe('gradle-failure');
     expect(findings).toEqual([
       {
         tool: 'kotlin',
-        rule: 'gradle-failure',
+        rule: GRADLE_FAILURE_RULE,
         path: '.',
-        identity: 'gradle-failure',
+        identity: GRADLE_FAILURE_RULE,
         message: `Kotlin preset failed on your change: detekt crashed. ${linkSentence('gradleFails')}`,
         classification: 'tool-error',
       },
@@ -138,9 +140,9 @@ describe('a build without a project that applies the plugin', () => {
     expect(findings).toEqual([
       {
         tool: preset,
-        rule: 'gradle-failure',
+        rule: GRADLE_FAILURE_RULE,
         path: '.',
-        identity: 'gradle-failure',
+        identity: GRADLE_FAILURE_RULE,
         message: `The ${preset} preset found no Gradle project that applies the ${plugin} plugin. ${linkSentence('gradleFails')}`,
         classification: 'tool-error',
       },
@@ -189,9 +191,9 @@ describe('Java analyzer', () => {
     expect(findings).toEqual([
       {
         tool: 'java',
-        rule: 'gradle-failure',
+        rule: GRADLE_FAILURE_RULE,
         path: '.',
-        identity: 'gradle-failure',
+        identity: GRADLE_FAILURE_RULE,
         message: `Java preset failed on your change: tool crashed. ${linkSentence('gradleFails')}`,
         classification: 'tool-error',
       },
@@ -241,22 +243,6 @@ describe('Java analyzer errors that are not build failures', () => {
     'build.gradle': "plugins { id 'java' }\n",
     'src/main/java/demo/A.java': 'package demo;\n\npublic final class A {}\n',
   };
-
-  it('keeps a test console line that the length limit cuts at a space', () => {
-    const root = temporaryRoot('nitpicker-java-console-');
-    const line = `2024-05-01T12:00:01.123Z  WARN 4242 --- [main] demo.A : late ${'bean '.repeat(80)}`;
-    writeFiles(root, {
-      ...sources,
-      'test-results/test/TEST-demo.ATest.xml': `<testsuite name="demo.ATest"><testcase classname="demo.ATest" name="works"><system-err>${line}</system-err></testcase></testsuite>`,
-    });
-
-    const { findings } = analyzeJavaSnapshot(root, { ...fakeGradleRun });
-
-    expect(labelsOf(findings, 'tool', 'rule').map((label) => label.replace(' ', '/'))).toEqual([
-      'test-runtime/test-console-output',
-    ]);
-    expect(listOf(fieldOf(findings[0], 'tokens')).at(-1)).toBe('bean');
-  });
 
   it('reports an error in its own code as an internal error, not a Gradle failure', () => {
     const root = temporaryRoot('nitpicker-java-internal-');

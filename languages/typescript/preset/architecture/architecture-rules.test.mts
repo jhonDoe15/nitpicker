@@ -30,7 +30,7 @@ function cruiseFixture(name: string) {
 
 describe('dependency architecture rules', () => {
   it('runs the fixtures against every rule of the shipped dependency-cruiser config', () => {
-    expect(productionConfig.forbidden.length).toBeGreaterThan(0);
+    expect(productionConfig.forbidden.map(({ name }) => name)).toContain('no-production-to-test');
     expect(config.forbidden).toEqual([
       {
         name: 'no-production-to-test',

@@ -2,6 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checked, ok, versionFound } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
+import {
+  MINIMUM_NODE,
+  OLDEST_DRIVEN_TYPESCRIPT,
+  supportsRedirect,
+} from '../typescript-api/api-redirect.mts';
+import { versionDifference } from '../../../shared/support/versions.mts';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { SUPPORT, type SupportId } from '../../../shared/support/support-table.mts';
 import { fieldOf, optionalText, parseJson, textOf } from '../../../shared/values/readers.mts';
@@ -11,6 +17,10 @@ import { testRunnerFor } from '../preset/test-runner/detect-runner.mts';
 type CheckedPackage = SupportId & ('typescript' | 'vitest' | 'jest' | 'mocha');
 
 const RUNNERS = ['vitest', 'jest', 'mocha'] satisfies CheckedPackage[];
+
+function needsNewerNode(version: string): boolean {
+  return !supportsRedirect() && versionDifference(version, OLDEST_DRIVEN_TYPESCRIPT) < 0;
+}
 
 function packageCheck(projectRoot: string, name: CheckedPackage): readonly DoctorCheck[] {
   const manifest = ancestorDirectories(projectRoot)
@@ -22,7 +32,13 @@ function packageCheck(projectRoot: string, name: CheckedPackage): readonly Docto
   return [
     checked(SUPPORT[name].name, undefined, () => {
       const version = textOf(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version'));
-      return versionFound(name, { version, at: path.dirname(manifest) });
+      const detected = { version, at: path.dirname(manifest) };
+      return name === 'typescript' && needsNewerNode(version)
+        ? {
+            status: 'problem',
+            found: `${version} (${detected.at}); below ${OLDEST_DRIVEN_TYPESCRIPT} nitpicker needs Node.js ${MINIMUM_NODE.join('.')} or newer`,
+          }
+        : versionFound(name, detected);
     }),
   ];
 }

@@ -6,6 +6,7 @@ type Tracked = string | (() => void);
 const trackedPaths = new Set();
 const handledSignals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const handlerState = { installed: false };
+const SIGNAL_EXIT_BASE = 128;
 
 export function realTemporaryDirectory(): string {
   return realpathSync.native(tmpdir());
@@ -53,7 +54,7 @@ function installHandlers(): void {
     process.on(signal, () => {
       if (process.listenerCount(signal) === 1) {
         removeTrackedTemporaryPaths();
-        process.exit(128 + nodeConstants.signals[signal]);
+        process.exit(SIGNAL_EXIT_BASE + nodeConstants.signals[signal]);
       }
     });
   }

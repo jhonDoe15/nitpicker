@@ -28,6 +28,8 @@ import {
   type ImportedTop,
   type State,
 } from './typed/scan-types.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { floorOf } from '../../../../shared/support/versions.mts';
 
 const DEPENDENCIES_TOOL = 'dependencies';
@@ -68,7 +70,8 @@ export function scanDependencies<Active extends Context>(
   const imports = readImportsReport(reportRoot);
   const request = path.join(reportRoot, SCAN_REQUEST);
   const files = [...imports.modules, ...(imports.others ?? [])].map(({ file }) => file);
-  writeFileSync(request, JSON.stringify({ root: projectRoot, files, tops: probedTops(imports) }));
+  const header = { root: projectRoot, tops: probedTops(imports) };
+  writeLines(request, [header, ...files], (entry) => JSON.stringify(entry));
   const result = run(context, ['python', '-I', SCAN_SCRIPT, request], {
     rule: 'dependencies-failed',
   });
@@ -104,7 +107,7 @@ function installedModules(scan: DistributionScan): Map<string, string[]> {
   for (const [module, distributions] of Object.entries(scan.modules ?? {})) {
     for (const distribution of distributions) {
       const name = normalizeRequirementName(distribution);
-      byDistribution.set(name, [...(byDistribution.get(name) ?? []), module]);
+      addToGroup(byDistribution, name, module);
     }
   }
   return byDistribution;

@@ -112,21 +112,21 @@ describe('the install lines of the init report', () => {
 
 describe('the install lines for peers that are installed but too old', () => {
   const peers = {
-    missing: ['nitpicker@1.0.0', 'typescript@>=5.7 <6.1.0', 'vitest'],
+    missing: ['nitpicker@1.0.0', 'typescript@>=5.0 <6.1.0', 'vitest'],
     absent: ['nitpicker@1.0.0'],
     outdated: [
-      'typescript too old (have 5.4.5, need >=5.7)',
+      'typescript too old (have 4.7.4, need >=5.0)',
       'vitest too old (have 2.1.4, need ^4.1.11 || ^5.0.0)',
     ],
     uninstalled: [],
-    command: "yarn add --dev nitpicker@1.0.0 'typescript@>=5.7 <6.1.0' vitest",
+    command: "yarn add --dev nitpicker@1.0.0 'typescript@>=5.0 <6.1.0' vitest",
   };
 
   it('says why a peer is asked for again instead of calling it missing', () => {
     expect(peerSection(peers)).toBe(
       [
-        'Install what nitpicker needs from your project (missing: nitpicker@1.0.0; typescript too old (have 5.4.5, need >=5.7); vitest too old (have 2.1.4, need ^4.1.11 || ^5.0.0)):',
-        "  yarn add --dev nitpicker@1.0.0 'typescript@>=5.7 <6.1.0' vitest",
+        'Install what nitpicker needs from your project (missing: nitpicker@1.0.0; typescript too old (have 4.7.4, need >=5.0); vitest too old (have 2.1.4, need ^4.1.11 || ^5.0.0)):',
+        "  yarn add --dev nitpicker@1.0.0 'typescript@>=5.0 <6.1.0' vitest",
       ].join('\n'),
     );
   });
