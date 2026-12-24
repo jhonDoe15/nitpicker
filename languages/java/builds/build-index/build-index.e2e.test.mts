@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../adapters/java-diff.mts';
@@ -10,7 +9,6 @@ import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { indexGradleBuild } from './gradle-index.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
-const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'];
 const projectWith = useTempProjects('nitpicker-build-index-e2e-');
@@ -86,7 +84,7 @@ function mavenProject(modules: readonly string[]) {
   };
 }
 
-describe.skipIf(!(enabled && engineOn))('the build index of a Gradle build', () => {
+describe.skipIf(!enabled)('the build index of a Gradle build', () => {
   it.each([
     ['every module whole', [], []],
     [
@@ -117,7 +115,7 @@ describe.skipIf(!(enabled && engineOn))('the build index of a Gradle build', () 
   );
 });
 
-describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run', () => {
+describe.skipIf(!enabled)('the build index of a whole Gradle run', () => {
   const settings = "include 'lib', 'app'\n";
   const build = (app: string) =>
     "subprojects { apply plugin: 'java'; repositories { mavenCentral() } }\n" +
@@ -188,7 +186,7 @@ describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run',
   }, 180_000);
 });
 
-describe.skipIf(!(enabled && engineOn))('the build index of a Maven build', () => {
+describe.skipIf(!enabled)('the build index of a Maven build', () => {
   it.each([
     ['every module whole', [], null],
     [
