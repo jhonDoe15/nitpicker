@@ -270,6 +270,13 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
 
 - `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
   declaration file the compiler resolved, which also finds hoisted and pnpm installs.
+- `npm`, for rules without types: `behaviours::for_source` in the engine and `behaviourForSource` in TypeScript start
+  from the source file. The package Node would load decides. When none is installed, the lockfile answers (npm, pnpm,
+  Yarn or `bun.lock`), then the range in the nearest `package.json` that lists the library. Lockfile and `package.json`
+  are looked for up to the repository's root. Copies that disagree, a locked version outside the declared range that
+  gives another answer, and another package installed under the name (`npm:other@1`) are unknown.
+  `for_dependency_of` and `behaviourForDependencyOf` ask about a package that only a dependency of the project uses.
+  `fixtures/npm-source-cases.json` and `npm-range-cases.json` hold the cases both sides are tested with.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for

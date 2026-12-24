@@ -1,4 +1,10 @@
-//! The version of an installed npm package, found next to the declaration file the compiler resolved.
+//! The version of an npm package: found next to the declaration file the compiler resolved, or for a source file.
+#[cfg(test)]
+mod cases;
+mod lockfiles;
+mod ranges;
+pub mod source;
+
 use std::path::{Component, Path, PathBuf};
 
 const NODE_MODULES: &str = "/node_modules/";

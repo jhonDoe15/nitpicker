@@ -1,0 +1,832 @@
+[
+  {
+    "name": "nothing names the library",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app"
+      }
+    }
+  },
+  {
+    "name": "the installed version wins over the lockfile and the range",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^6.0.0"
+        }
+      },
+      "node_modules/lib/package.json": {
+        "name": "lib",
+        "version": "5.2.0"
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "version": "6.1.0"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "installed in a parent folder",
+    "library": "lib",
+    "source": "packages/api/src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "root"
+      },
+      "node_modules/lib/package.json": {
+        "name": "lib",
+        "version": "6.0.0"
+      },
+      "packages/api/package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "*"
+        }
+      }
+    }
+  },
+  {
+    "name": "the nearest installed copy counts",
+    "library": "lib",
+    "source": "packages/api/src/a.ts",
+    "answer": "holds",
+    "files": {
+      "node_modules/lib/package.json": {
+        "name": "lib",
+        "version": "6.0.0"
+      },
+      "packages/api/package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "*"
+        }
+      },
+      "packages/api/node_modules/lib/package.json": {
+        "name": "lib",
+        "version": "5.0.0"
+      }
+    }
+  },
+  {
+    "name": "another package installed under the name",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "npm:other@^5.0.0"
+        }
+      },
+      "node_modules/lib/package.json": {
+        "name": "other",
+        "version": "5.2.0"
+      }
+    }
+  },
+  {
+    "name": "another package declared under the name",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "npm:other@^5.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "name": "other",
+            "version": "5.2.0"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "the same package declared with npm:",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "npm:lib@^5.0.0"
+        }
+      }
+    }
+  },
+  {
+    "name": "an installed package without a version",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.0.0"
+        }
+      },
+      "node_modules/lib/package.json": {
+        "name": "lib"
+      }
+    }
+  },
+  {
+    "name": "only a range inside",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.1.0"
+        }
+      }
+    }
+  },
+  {
+    "name": "only a range that crosses a bound",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5.1.0"
+        }
+      }
+    }
+  },
+  {
+    "name": "a development dependency",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "devDependencies": {
+          "lib": "~6.1.0"
+        }
+      }
+    }
+  },
+  {
+    "name": "a peer range beside the development version",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "devDependencies": {
+          "lib": "5.1.0"
+        },
+        "peerDependencies": {
+          "lib": ">=5"
+        }
+      }
+    }
+  },
+  {
+    "name": "a range declared at the workspace root",
+    "library": "lib",
+    "source": "packages/api/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.1.0"
+        }
+      },
+      "packages/api/package.json": {
+        "name": "api"
+      }
+    }
+  },
+  {
+    "name": "an unreadable manifest on the way",
+    "library": "lib",
+    "source": "packages/api/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.1.0"
+        }
+      },
+      "packages/api/package.json": "{ not json"
+    }
+  },
+  {
+    "name": "nothing past the repository",
+    "library": "lib",
+    "source": "repo/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.1.0"
+        }
+      },
+      "repo/.git/HEAD": "ref: refs/heads/main\n",
+      "repo/package.json": {
+        "name": "app"
+      }
+    }
+  },
+  {
+    "name": "package-lock.json",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "": {
+            "dependencies": {
+              "lib": ">=5"
+            }
+          },
+          "node_modules/lib": {
+            "version": "5.3.1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "package-lock.json of version 1",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 1,
+        "dependencies": {
+          "lib": {
+            "version": "6.3.1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "npm-shrinkwrap.json",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "npm-shrinkwrap.json": {
+        "lockfileVersion": 2,
+        "packages": {
+          "node_modules/lib": {
+            "version": "5.3.1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "the copy of the workspace package in package-lock.json",
+    "library": "lib",
+    "source": "packages/api/src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "root"
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "version": "6.0.0"
+          },
+          "packages/api/node_modules/lib": {
+            "version": "5.3.1"
+          },
+          "node_modules/other/node_modules/lib": {
+            "version": "4.0.0"
+          }
+        }
+      },
+      "packages/api/package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      }
+    }
+  },
+  {
+    "name": "the hoisted copy in package-lock.json",
+    "library": "lib",
+    "source": "packages/web/src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "root"
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "version": "6.0.0"
+          },
+          "packages/api/node_modules/lib": {
+            "version": "5.3.1"
+          },
+          "node_modules/other/node_modules/lib": {
+            "version": "4.0.0"
+          }
+        }
+      },
+      "packages/web/package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      }
+    }
+  },
+  {
+    "name": "a locked version outside the declared range",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^6.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "version": "5.3.1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a locked version outside the declared range with the same answer",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^7.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/lib": {
+            "version": "6.3.1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a broken lockfile leaves the range",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.0.0"
+        }
+      },
+      "package-lock.json": "{ not json"
+    }
+  },
+  {
+    "name": "a lockfile without the library leaves the range",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^5.0.0"
+        }
+      },
+      "yarn.lock": "left-pad@^1.0.0:\n  version \"1.3.0\"\n"
+    }
+  },
+  {
+    "name": "pnpm-lock.yaml",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      lib:\n        specifier: '>=5'\n        version: 5.4.0(peer@1.0.0)\n\n  packages/web:\n    devDependencies:\n      'lib':\n        specifier: '>=6'\n        version: 6.1.0\n\npackages:\n\n  lib@5.4.0:\n    resolution: {integrity: sha512-x}\n\n  lib@6.1.0:\n    resolution: {integrity: sha512-y}\n"
+    }
+  },
+  {
+    "name": "the importer of a workspace package in pnpm-lock.yaml",
+    "library": "lib",
+    "source": "packages/web/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "root"
+      },
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      lib:\n        specifier: '>=5'\n        version: 5.4.0(peer@1.0.0)\n\n  packages/web:\n    devDependencies:\n      'lib':\n        specifier: '>=6'\n        version: 6.1.0\n\npackages:\n\n  lib@5.4.0:\n    resolution: {integrity: sha512-x}\n\n  lib@6.1.0:\n    resolution: {integrity: sha512-y}\n",
+      "packages/web/package.json": {
+        "name": "web",
+        "devDependencies": {
+          "lib": ">=6"
+        }
+      }
+    }
+  },
+  {
+    "name": "a catalog entry in pnpm-lock.yaml",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "catalog:"
+        }
+      },
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      lib:\n        specifier: '>=5'\n        version: 5.4.0(peer@1.0.0)\n\n  packages/web:\n    devDependencies:\n      'lib':\n        specifier: '>=6'\n        version: 6.1.0\n\npackages:\n\n  lib@5.4.0:\n    resolution: {integrity: sha512-x}\n\n  lib@6.1.0:\n    resolution: {integrity: sha512-y}\n"
+    }
+  },
+  {
+    "name": "pnpm-lock.yaml without importers",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "pnpm-lock.yaml": "lockfileVersion: 5.4\n\nspecifiers:\n  lib: '>=5'\n\ndependencies:\n  lib: 5.0.2_peer@1.0.0\n\npackages:\n\n  /lib/5.0.2_peer@1.0.0:\n    resolution: {integrity: sha512-x}\n"
+    }
+  },
+  {
+    "name": "yarn.lock",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "yarn.lock": "# yarn lockfile v1\n\n\nlib@>=5, lib@^5.1.0:\n  version \"5.2.0\"\n  resolved \"https://registry.yarnpkg.com/lib/-/lib-5.2.0.tgz\"\n\nlib@^6.0.0:\n  version \"6.0.2\"\n"
+    }
+  },
+  {
+    "name": "the other entry of yarn.lock",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": "^6.0.0"
+        }
+      },
+      "yarn.lock": "# yarn lockfile v1\n\n\nlib@>=5, lib@^5.1.0:\n  version \"5.2.0\"\n  resolved \"https://registry.yarnpkg.com/lib/-/lib-5.2.0.tgz\"\n\nlib@^6.0.0:\n  version \"6.0.2\"\n"
+    }
+  },
+  {
+    "name": "no matching entry in a yarn.lock with two versions",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5.0.1"
+        }
+      },
+      "yarn.lock": "# yarn lockfile v1\n\n\nlib@>=5, lib@^5.1.0:\n  version \"5.2.0\"\n  resolved \"https://registry.yarnpkg.com/lib/-/lib-5.2.0.tgz\"\n\nlib@^6.0.0:\n  version \"6.0.2\"\n"
+    }
+  },
+  {
+    "name": "yarn.lock of Yarn 2 and later",
+    "library": "@org/lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/lib": ">=5"
+        }
+      },
+      "yarn.lock": "__metadata:\n  version: 8\n\n\"@org/lib@npm:>=5\":\n  version: 5.4.0\n  resolution: \"@org/lib@npm:5.4.0\"\n"
+    }
+  },
+  {
+    "name": "bun.lock",
+    "library": "lib",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "lib": ">=5"
+        }
+      },
+      "bun.lock": "{\n  \"lockfileVersion\": 1,\n  \"workspaces\": { \"\": { \"dependencies\": { \"lib\": \">=5\" } } },\n  \"packages\": {\n    \"lib\": [\"lib@5.4.0\", \"\", {}, \"sha512-x\"],\n  }\n}\n"
+    }
+  },
+  {
+    "name": "a dependency of an installed package",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "node_modules/@org/client/package.json": {
+        "name": "@org/client",
+        "version": "3.0.0"
+      },
+      "node_modules/@org/handler/package.json": {
+        "name": "@org/handler",
+        "version": "6.0.0"
+      },
+      "node_modules/@org/client/node_modules/@org/handler/package.json": {
+        "name": "@org/handler",
+        "version": "5.0.0"
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "a hoisted dependency of an installed package",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "node_modules/@org/client/package.json": {
+        "name": "@org/client",
+        "version": "3.0.0"
+      },
+      "node_modules/@org/handler/package.json": {
+        "name": "@org/handler",
+        "version": "6.0.0"
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "an installed package without the dependency",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "node_modules/@org/client/package.json": {
+        "name": "@org/client",
+        "version": "3.0.0"
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/@org/handler": {
+            "version": "5.0.0"
+          }
+        }
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "the locked copies of a dependency agree",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/@org/handler": {
+            "version": "5.0.0"
+          },
+          "node_modules/x/node_modules/@org/handler": {
+            "version": "5.2.0"
+          }
+        }
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "the locked copies of a dependency disagree",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 3,
+        "packages": {
+          "node_modules/@org/handler": {
+            "version": "5.0.0"
+          },
+          "node_modules/x/node_modules/@org/handler": {
+            "version": "6.2.0"
+          }
+        }
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "nested copies in package-lock.json of version 1",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "package-lock.json": {
+        "lockfileVersion": 1,
+        "dependencies": {
+          "@org/handler": {
+            "version": "5.0.0"
+          },
+          "@org/client": {
+            "version": "3.0.0",
+            "dependencies": {
+              "@org/handler": {
+                "version": "6.0.0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "a dependency in pnpm-lock.yaml",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n\npackages:\n\n  '@org/handler@5.0.1':\n    resolution: {integrity: sha512-x}\n\nsnapshots:\n\n  '@org/handler@5.0.1(peer@1.0.0)':\n    dependencies:\n      tslib: 2.0.0\n"
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "a dependency in pnpm-lock.yaml of version 6",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "differs",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "pnpm-lock.yaml": "lockfileVersion: '6.0'\n\npackages:\n\n  /@org/handler@6.0.1(peer@1.0.0):\n    resolution: {integrity: sha512-x}\n"
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "a dependency in yarn.lock",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "holds",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0"
+        }
+      },
+      "yarn.lock": "\"@org/handler@^5.0.0\":\n  version \"5.0.1\"\n"
+    },
+    "through": "@org/client"
+  },
+  {
+    "name": "the range of the client does not count for its dependency",
+    "library": "@org/handler",
+    "source": "src/a.ts",
+    "answer": "unknown",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@org/client": "^3.0.0",
+          "@org/handler": "^5.0.0"
+        }
+      }
+    },
+    "through": "@org/client"
+  }
+]

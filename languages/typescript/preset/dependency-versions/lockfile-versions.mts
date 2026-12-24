@@ -22,7 +22,7 @@ type Request = {
 type Reader = { readonly file: string; readonly read: (text: string, request: Request) => unknown };
 
 const VERSION = /^\d+\.\d+\.\d\S*$/u;
-const PEER_SUFFIX = /\(.*$/u;
+const PEER_SUFFIX = /[(_].*$/u;
 const QUOTES = /^["']|["']$/gu;
 
 function importerKey({ lockRoot, projectRoot }: Request): string {
@@ -105,7 +105,7 @@ function yamlValue(lines: readonly string[], keys: readonly string[]): string | 
 }
 
 function pnpmDependency(lines: readonly string[], prefix: readonly string[], name: string) {
-  return ['dependencies', 'devDependencies']
+  return ['dependencies', 'devDependencies', 'optionalDependencies']
     .flatMap((section) => {
       const keys = [...prefix, section, name];
       return [yamlValue(lines, [...keys, 'version']), yamlValue(lines, keys)];

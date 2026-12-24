@@ -60,8 +60,12 @@ export function libraryIn(ecosystem: string, id: BehaviourId): string {
   return behaviour.library;
 }
 
+export function versionsOf(id: BehaviourId): string {
+  return BEHAVIOURS[id].versions;
+}
+
 export function behaviourAnswer(id: BehaviourId, version: string | undefined): BehaviourAnswer {
-  return rangeAnswer(BEHAVIOURS[id].versions, version);
+  return rangeAnswer(versionsOf(id), version);
 }
 
 export function behavioursOfRule(ruleId: string): Behaviour[] {
