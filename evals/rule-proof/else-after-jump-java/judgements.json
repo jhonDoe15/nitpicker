@@ -1,0 +1,122 @@
+{
+  "65d76afb7eed": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "54201c407fe2": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "813c1531bab6": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "04a1612026ba": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "927a8f107ee1": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "634cce40f3e1": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "1cf879c0865d": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "4a4848d8421a": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "4321476e7e55": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "5e2d5f4347cd": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "0ab1da96a2d2": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "76c1e94f2c97": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "353b0f72038e": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "738265356905": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "849d54209306": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "47376f444e0a": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "0546b0c64375": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "8dad5a10f1e7": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "4ab9a48f6455": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "1ec586f426d8": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "0855d9e7ba6b": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "44abd2e21513": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "092d09a2933f": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "8c3fae4648c2": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "31c849f61944": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "99b7b587e772": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "4b02803f81a1": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "8f3870b40b8d": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "2b6da4ad90bc": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  },
+  "87cbba8d57ee": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  }
+}

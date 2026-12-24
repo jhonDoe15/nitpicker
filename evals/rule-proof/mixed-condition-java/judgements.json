@@ -1,0 +1,86 @@
+{
+  "62e151d0de4f": {
+    "verdict": "debatable",
+    "reason": "An and-list with two short or-groups, one per line."
+  },
+  "cc719b7a57ae": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "fd4e450be729": {
+    "verdict": "debatable",
+    "reason": "One case-insensitive letter pair per line, each in parentheses: readable as written."
+  },
+  "1c52d25470d1": {
+    "verdict": "debatable",
+    "reason": "One case-insensitive letter pair per line, each in parentheses: readable as written."
+  },
+  "98552c4383ad": {
+    "verdict": "debatable",
+    "reason": "One case-insensitive letter pair per line, each in parentheses: readable as written."
+  },
+  "c154e96a560d": {
+    "verdict": "debatable",
+    "reason": "One case-insensitive letter pair per line, each in parentheses: readable as written."
+  },
+  "aa3e09d2cdda": {
+    "verdict": "debatable",
+    "reason": "A familiar hex digit check: a helper call and two ranges."
+  },
+  "621ff25fa377": {
+    "verdict": "debatable",
+    "reason": "A familiar hex digit check: a helper call and two ranges."
+  },
+  "52721be1bd35": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "7d281b528c6d": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "375dd6d470f4": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "42163baf8256": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "163f515098ac": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "6f37a015ca62": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "ac3df74e48a4": {
+    "verdict": "debatable",
+    "reason": "An and-list with one parenthesized or-group."
+  },
+  "6f644a5dc74f": {
+    "verdict": "debatable",
+    "reason": "Three parenthesized groups on a line each."
+  },
+  "03e4ddda35cb": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "4622cbed6e2d": {
+    "verdict": "debatable",
+    "reason": "An and-list with one null-or-empty group."
+  },
+  "3243f37a0ac9": {
+    "verdict": "debatable",
+    "reason": "The result is already given a name; the or-group is short."
+  },
+  "3d6911ff8b07": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  },
+  "10d2a42a382d": {
+    "verdict": "true",
+    "reason": "Several checks mixed with both operators; a name per group would show the intent."
+  }
+}
