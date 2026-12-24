@@ -34,16 +34,36 @@ function cyclesOf(imports: readonly Import[], exceptions: readonly unknown[] = [
 }
 
 describe('folder cycles', () => {
-  it('reports each folder of a cycle between folders that no module cycle explains', () => {
-    expect(
-      cyclesOf([
+  it.each<[string, Import[], string[]]>([
+    [
+      'reports each folder of a cycle between folders that no module cycle explains',
+      [
         ['orders/a.ts', 'billing/b.ts'],
         ['billing/c.ts', 'orders/d.ts'],
-      ]),
-    ).toEqual([
-      `${ROOT}/billing/b.ts cycle:${ROOT}/billing`,
-      `${ROOT}/orders/a.ts cycle:${ROOT}/orders`,
-    ]);
+      ],
+      [`${ROOT}/billing/b.ts cycle:${ROOT}/billing`, `${ROOT}/orders/a.ts cycle:${ROOT}/orders`],
+    ],
+    [
+      'reports a module cycle between two folders once for the folders, as the module rule does for the modules',
+      [
+        ['orders/a.ts', 'billing/b.ts'],
+        ['billing/b.ts', 'orders/a.ts'],
+      ],
+      [`${ROOT}/billing/b.ts cycle:${ROOT}/billing`, `${ROOT}/orders/a.ts cycle:${ROOT}/orders`],
+    ],
+    [
+      'reports two features that depend on each other when no module cycle shows it',
+      [
+        ['features/orders/a.ts', 'features/billing/b.ts'],
+        ['features/billing/c.ts', 'features/orders/d.ts'],
+      ],
+      [
+        `${ROOT}/features/billing/b.ts cycle:${ROOT}/features/billing`,
+        `${ROOT}/features/orders/a.ts cycle:${ROOT}/features/orders`,
+      ],
+    ],
+  ])('%s', (_name, imports, expected) => {
+    expect(cyclesOf(imports)).toEqual(expected);
   });
 
   it('names the other folders of the cycle and the exception route in the message', () => {
@@ -64,18 +84,6 @@ describe('folder cycles', () => {
         'Move the shared types down into one of them, or invert one dependency behind an interface. ' +
         `If this is intended, add {"rule":"package-cycle","paths":["${ROOT}/billing/b.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.`,
     );
-  });
-
-  it('reports a module cycle between two folders once for the folders, as the module rule does for the modules', () => {
-    expect(
-      cyclesOf([
-        ['orders/a.ts', 'billing/b.ts'],
-        ['billing/b.ts', 'orders/a.ts'],
-      ]),
-    ).toEqual([
-      `${ROOT}/billing/b.ts cycle:${ROOT}/billing`,
-      `${ROOT}/orders/a.ts cycle:${ROOT}/orders`,
-    ]);
   });
 
   it('does not report a back edge that is only a type import', () => {
@@ -109,18 +117,6 @@ describe('folder cycles', () => {
 
     expect(explained).toEqual([]);
     expect(unexplained).toHaveLength(2);
-  });
-
-  it('reports two features that depend on each other when no module cycle shows it', () => {
-    expect(
-      cyclesOf([
-        ['features/orders/a.ts', 'features/billing/b.ts'],
-        ['features/billing/c.ts', 'features/orders/d.ts'],
-      ]),
-    ).toEqual([
-      `${ROOT}/features/billing/b.ts cycle:${ROOT}/features/billing`,
-      `${ROOT}/features/orders/a.ts cycle:${ROOT}/features/orders`,
-    ]);
   });
 
   it('reports a ring of three features, also through their sub-folders', () => {
