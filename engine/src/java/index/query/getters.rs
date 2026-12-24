@@ -1,5 +1,5 @@
 use super::{Answer, User, View};
-use crate::java::index::summary::Symbol;
+use crate::java::index::summary::{Symbol, Type};
 
 const DECLARES_NO_GETTER: [&str; 9] = [
     "java/lang/Object",
@@ -13,7 +13,15 @@ const DECLARES_NO_GETTER: [&str; 9] = [
     "org/springframework/context/EnvironmentAware",
 ];
 
-impl View<'_> {
+impl<'a> View<'a> {
+    pub fn module_of(&self, symbol: Symbol) -> Option<&'a str> {
+        self.types.get(&self.owner_of(symbol)?).copied().flatten().map(|(module, _)| module)
+    }
+
+    pub fn type_around(&self, symbol: Symbol) -> Option<&'a Type> {
+        self.type_of(self.owner_of(symbol)?)
+    }
+
     pub fn whole(&self) -> bool {
         self.blind.is_empty()
     }

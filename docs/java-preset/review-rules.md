@@ -887,18 +887,25 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and
   says when tests call it. An unused interface method is one finding, at the interface. It is silent when:
   - the index does not know every module, or the module of the method is published;
+  - only tests of other modules call it and no main code outside its module uses the module (test helpers), or it is
+    marked `@VisibleForTesting` or `@TestOnly`;
   - the method implements or overrides one, or may do so: a supertype from a library counts as declaring any
     method, except common JDK and Spring types whose methods are known;
   - the method, its class or an implementation has an annotation, except well-known ones that call nothing
-    (`@Deprecated`, nullness annotations, Spring stereotypes, `@Transactional`);
-  - it can be called by name: getters, setters and methods named like a field, `main`, `close`, `shutdown`, static
-    factories such as `of` and `valueOf`, JAXB callbacks, and methods whose name a string or a resource holds;
-  - reflection may reach the class: another class passes on its class literal, it is an MBean interface, or it is
+    (`@Deprecated`, nullness annotations, Spring stereotypes, `@Transactional`), or `@SuppressWarnings("unused")`;
+  - it can be called by name: getters, setters, `with` methods and methods named like a field, `main`, `close`, `shutdown`,
+    `handleMessage`, static factories such as `of` and `valueOf`, JAXB callbacks, and methods whose name a string or
+    a resource holds;
+  - reflection may reach the class: another class passes on its class literal, its file looks up methods
+    (`getMethod`, `getDeclaredMethods`), it is an MBean interface, or it is
     used next to a bridge to another language or to JMX (py4j, FXML, script engines, Groovy bindings);
-  - the file is generated, or calls the name on its own object, such as behind a constant that the compiler removed;
-  - a code file other than its own names the class and calls the name, a template names the method, or another
-    project file names both (`adapters/review-rules/unused-method/`);
-  - nothing uses the class at all: that is `unused-class`.
+  - the file is generated, or calls the name in a way that the class files do not show, such as behind a constant
+    that the compiler removed;
+  - a code file other than its own names the class and calls the name, also for another overload, a template names
+    the method, or another project file names both (`adapters/review-rules/unused-method/`). For a method that only
+    tests call, the files of test source sets do not count;
+  - the class has no annotation and no main code outside its own top-level class uses it: that is for
+    `unused-class` and `test-only-export`.
 - `duplicate-class` (`adapters/review-rules/duplicate-class/`, Java and Kotlin sources) reads the
   `runtimeModules` of every module's manifest: the modules of the build on its runtime class path, in class path
   order, from Gradle's `runtimeClasspath` or Maven's resolved dependencies. It reports a class that two of them

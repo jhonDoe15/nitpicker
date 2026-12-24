@@ -3,7 +3,15 @@ use serde_json::{Value, json};
 mod index_support;
 use index_support::{build, compile, scratch, set};
 
-const LIBRARY: [(&str, &str); 5] = [
+const LIBRARY: [(&str, &str); 7] = [
+    (
+        "com/google/errorprone/annotations/Keep.java",
+        "package com.google.errorprone.annotations; public @interface Keep {}",
+    ),
+    (
+        "com/google/common/annotations/VisibleForTesting.java",
+        "package com.google.common.annotations; public @interface VisibleForTesting {}",
+    ),
     (
         "org/springframework/stereotype/Service.java",
         "package org.springframework.stereotype; import java.lang.annotation.*; @Retention(RetentionPolicy.RUNTIME) \
@@ -17,6 +25,8 @@ const LIBRARY: [(&str, &str); 5] = [
     ("py4j/Gateway.java", "package py4j; public class Gateway { public Gateway(Object entry) {} }"),
     ("lib/Bus.java", "package lib; public class Bus { public static void add(Object found) {} }"),
 ];
+const IMPORTS: &str = "import lib.*; import org.springframework.stereotype.*; import com.google.common.annotations.*; \
+    import com.google.errorprone.annotations.*;";
 const SHOP: &str = "public class Shop {\n\
     public int price() { return 1; }\n\
     public int stale(int count, String[] names) { return count; }\n\
@@ -38,7 +48,7 @@ impl<'a> Case<'a> {
 
     fn run(&self, name: &str) -> Vec<Value> {
         let root = scratch(name);
-        let inside = |code: &str| format!("package app; import lib.*; import org.springframework.stereotype.*; {code}");
+        let inside = |code: &str| format!("package app; {IMPORTS} {code}");
         compile(&root, "library", &LIBRARY, &[]);
         compile(&root, "core", &[("app/Shop.java", &inside(self.shop))], &["library"]);
         compile(&root, "web", &[("app/User.java", &inside(self.user))], &["library", "core"]);
@@ -84,6 +94,22 @@ fn a_method_only_tests_call_says_so() {
 }
 
 #[test]
+fn a_helper_made_for_the_tests_of_other_modules_is_left_alone() {
+    let shop = "public class Shop { public int paid() { return 1; } } class Till { Shop shop; }";
+    let test = "class ShopTest { int go() { return new Shop().paid(); } }";
+    let helper = |shop| Case { test, ..Case::new(shop, "class Prices {}") };
+    assert!(helper(shop).run("support").is_empty());
+    let marked = "public class Shop { @VisibleForTesting public int paid() { return 1; } }";
+    assert!(Case { test, ..Case::new(marked, "class Prices { Shop shop; }") }.run("visible").is_empty());
+}
+
+#[test]
+fn a_call_of_the_same_name_on_another_type_hides_nothing() {
+    let shop = "class Till { void sell() {} } class Shop { Till till; void sell() { till.sell(); } }";
+    reported("delegate", shop, "class Prices { Shop shop; }", &["app.Shop#sell()"]);
+}
+
+#[test]
 fn a_name_in_a_text_a_published_module_and_an_unused_class_are_left_alone() {
     let named = Case { resource: "<p>${shop.stale(1)}</p>", ..Case::new(SHOP, USER) };
     assert!(named.run("template").is_empty());
@@ -114,27 +140,47 @@ fn an_unused_interface_method_is_one_finding_at_the_interface() {
 #[test]
 fn a_method_a_framework_can_call_is_left_alone() {
     let user = "class Prices { Shop shop; }";
+    let members = [
+        "@Handled public void pay() {}",
+        "public int getSize() { return 1; }",
+        "public boolean isOpen() { return true; }",
+        "public void setSize(int size) {}",
+        "int weight; public Shop withWeight(int weight) { return this; }",
+        "public static Shop of(String text) { return null; }",
+        "public void shutdown() {}",
+        "public void handleMessage(String text) {}",
+        "int jRaft; public void setjRaft(int jRaft) {} public int jRaft() { return jRaft; }",
+        "private void hide() {}",
+        "static final boolean LOG = false; Shop() { if (LOG) { log(); } } void log() {}",
+        "{ if (LOG) { Shop.trace(); } } static void trace() {}",
+        "{ if (LOG) { Runnable late = Shop::debug; } } static void debug() {}",
+        "@SuppressWarnings(\"unused\") public void later() {}",
+        "@Keep public void keep() {}",
+    ];
+    reported("members", &format!("class Shop {{ {} }}", members.join("\n")), user, &[]);
     for (name, shop) in [
-        ("annotated method", "class Shop { @Handled public void pay() {} }"),
         ("annotated type", "@Handled class Shop { public void pay() {} }"),
-        ("annotated implementation", "interface Shop { void pay(); } @Handled class Corner implements Shop { public void pay() {} }"),
-        ("accessors", "class Shop { public int getSize() { return 1; } public boolean isOpen() { return true; } public void setSize(int size) {} }"),
+        (
+            "annotated implementation",
+            "interface Shop { void pay(); } @Handled class Corner implements Shop { public void pay() {} }",
+        ),
         ("record accessor", "record Shop(int size) {}"),
         ("enum", "enum Shop { SMALL; @Override public String toString() { return \"small\"; } }"),
-        ("conversion", "class Shop { public static Shop of(String text) { return null; } }"),
-        ("shutdown", "class Shop { public void shutdown() {} }"),
-        ("managed bean", "interface ShopMBean { void reset(); } class Shop implements ShopMBean { public void reset() {} }"),
+        (
+            "managed bean",
+            "interface ShopMBean { void reset(); } class Shop implements ShopMBean { public void reset() {} }",
+        ),
         ("comparison", "class Shop implements Comparable<Shop> { public int compareTo(Shop other) { return 0; } }"),
-        ("odd accessors", "class Shop { int jRaft; public void setjRaft(int jRaft) {} public int jRaft() { return jRaft; } }"),
+        ("replaced", "class Shop extends RuntimeException { Object readResolve() { return this; } }"),
+        ("own reflection", "class Shop { { var all = getClass().getMethods(); } public void pay() {} }"),
         ("generated", "/* Generated By:JavaCC */ class Shop { public void pay() {} }"),
-        ("private", "class Shop { private void pay() {} }"),
-        ("own call", "class Shop { static final boolean LOG = false; Shop() { if (LOG) { pay(); } } void pay() {} }"),
     ] {
         reported(name, shop, user, &[]);
     }
     let bridged = "class Prices { Shop shop; Object gateway() { return new py4j.Gateway(shop); } }";
     reported("bridge", "class Shop { public void pay() {} }", bridged, &[]);
-    reported("handed on", "class Shop { public void pay() {} }", "class Prices { Shop shop; { Bus.add(Shop.class); } }", &[]);
+    let handed = "class Prices { Shop shop; { Bus.add(Shop.class); } }";
+    reported("handed on", "class Shop { public void pay() {} }", handed, &[]);
 }
 
 #[test]
@@ -148,8 +194,13 @@ fn overloads_and_nested_types_are_told_apart() {
     let shop = "class Shop { static class Till {\n\
         void add(java.util.List<String> all) {}\n\
         void add(int one) {}\n\
-        <T extends Number> void put(T one, int... more) {} } }";
-    let rows = Case::new(shop, "class Prices { void go(Shop.Till till) { till.add(1); } }").run("overloads");
-    assert_eq!(symbols(&rows), ["app.Shop$Till#add(List)", "app.Shop$Till#put(Number, int[])"]);
-    assert_eq!([&rows[0]["line"], &rows[1]["line"]], [2, 4]);
+        <T extends Number> void put(T one, int... more) {}\n\
+        void put(String one, int... more) {}\n\
+        void sort(int all[]) {}\n\
+        void sort(int one) {} } }";
+    let user = "class Prices { void go(Shop.Till till) { till.add(1); till.put(\"\"); till.sort(1); } }";
+    let rows = Case::new(shop, user).run("overloads");
+    let expected = ["app.Shop$Till#add(List)", "app.Shop$Till#put(Number, int[])", "app.Shop$Till#sort(int[])"];
+    assert_eq!(symbols(&rows), expected);
+    assert_eq!([&rows[0]["line"], &rows[1]["line"], &rows[2]["line"]], [2, 4, 6]);
 }

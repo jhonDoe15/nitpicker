@@ -1,14 +1,16 @@
 use super::query::{Answer, View};
-use super::summary::{Kind, Member, Role, Symbol, Type};
-use framework::{called_by_name, calls_by_reflection, harmless_on_method, harmless_on_type, is_management_interface, may_declare};
+use super::summary::{Member, Role, Symbol, Type};
+use framework::{called_by_name, harmless_on_method, harmless_on_type, is_management_interface, may_declare};
 use serde_json::{Value, json};
 use signature::Signature;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use uses::{Calls, handed_on, modules_in_use, outermost};
 
 mod framework;
 mod place;
 mod signature;
+mod uses;
 
 const RULE: &str = "coupling/unused-method";
 const EVERY_PARENT: &str = "java/lang/Object";
@@ -20,7 +22,7 @@ const ANNOTATION: u32 = 0x2000;
 struct Candidate<'a> {
     owner: &'a Type,
     signature: Signature<'a>,
-    tested: bool,
+    tested_from: HashSet<&'a str>,
 }
 
 pub fn unused_methods(view: &View) -> Vec<Value> {
@@ -28,32 +30,38 @@ pub fn unused_methods(view: &View) -> Vec<Value> {
         return Vec::new();
     }
     let handed = handed_on(view);
+    let in_use = modules_in_use(view);
     let mut files: HashMap<&Path, Vec<Candidate>> = HashMap::new();
-    for module in view.index.modules.values() {
+    for (id, module) in &view.index.modules {
         for owner in module.types.iter().filter(|owner| owner.role == Role::Main) {
             let Some(source) = owner.source.as_deref() else { continue };
             if !is_open_to_judgement(view, owner, &handed) {
                 continue;
             }
+            let is_support = !in_use.contains(id.as_str());
             let unused = owner.members.iter().filter_map(|member| candidate(view, owner, member));
+            let unused = unused.filter(|found| !(is_support && found.tested_from.iter().any(|from| from != id)));
             files.entry(source).or_default().extend(unused);
         }
     }
+    files.retain(|_, candidates| !candidates.is_empty());
+    let calls = Calls::of(view, files.values().flatten().map(|candidate| candidate.signature.name).collect());
     let mut rows: Vec<Value> = files
         .into_iter()
-        .filter(|(_, candidates)| !candidates.is_empty())
-        .flat_map(|(source, candidates)| rows(view, source, &candidates))
+        .flat_map(|(source, candidates)| rows(view, &calls, source, &candidates))
         .collect();
     rows.sort_by_cached_key(Value::to_string);
     rows
 }
 
-fn rows(view: &View, source: &Path, candidates: &[Candidate]) -> Vec<Value> {
+fn rows(view: &View, calls: &Calls, source: &Path, candidates: &[Candidate]) -> Vec<Value> {
     let Some(places) = place::Places::read(source) else { return Vec::new() };
     let row = |candidate: &Candidate| {
         let owner = view.index.names.text(candidate.owner.name);
-        let line = places.line(owner, &candidate.signature)?;
-        let callers = if candidate.tested { "only tests call it" } else { "nothing in the build calls it" };
+        let tested = !candidate.tested_from.is_empty();
+        let elsewhere = calls.to_another_type(outermost(owner), candidate.signature.name);
+        let line = places.line(owner, &candidate.signature, elsewhere, tested)?;
+        let callers = if tested { "only tests call it" } else { "nothing in the build calls it" };
         Some(json!({
             "rule": RULE,
             "source": source,
@@ -63,29 +71,6 @@ fn rows(view: &View, source: &Path, candidates: &[Candidate]) -> Vec<Value> {
         }))
     };
     candidates.iter().filter_map(row).collect()
-}
-
-fn outermost(name: &str) -> &str {
-    name.split(['#', '$']).next().unwrap_or(name)
-}
-
-fn handed_on(view: &View) -> HashSet<Symbol> {
-    let names = &view.index.names;
-    let owner = |from: Symbol| outermost(names.text(from));
-    let references = || view.index.modules.values().flat_map(|module| &module.references);
-    let bridged: HashSet<&str> = references()
-        .filter(|reference| calls_by_reflection(names.text(reference.target)))
-        .map(|reference| owner(reference.from))
-        .collect();
-    let mut found: HashSet<Symbol> = bridged.iter().filter_map(|name| names.find(name)).collect();
-    for reference in references() {
-        let from = owner(reference.from);
-        let is_literal = reference.kind == Kind::Literal && from != outermost(names.text(reference.target));
-        if is_literal || bridged.contains(from) {
-            found.insert(reference.target);
-        }
-    }
-    found
 }
 
 fn family<'a>(view: &View<'a>, owner: &'a Type) -> Option<Vec<&'a Type>> {
@@ -134,21 +119,21 @@ fn candidate<'a>(view: &View<'a>, owner: &'a Type, member: &'a Member) -> Option
     }
     let Answer::Known(mut methods) = view.overriders(member.name) else { return None };
     methods.push(member.name);
-    let mut tested = false;
+    let mut tested_from = HashSet::new();
     for method in methods {
         let Answer::Known(users) = view.direct_users(method) else { return None };
         if users.iter().any(|user| user.role != Role::Test) {
             return None;
         }
-        tested |= !users.is_empty();
+        tested_from.extend(users.iter().filter_map(|user| view.module_of(user.from)));
     }
-    Some(Candidate { owner, signature, tested })
+    Some(Candidate { owner, signature, tested_from })
 }
 
 fn has_field(view: &View, owner: &Type, field: &str) -> bool {
     owner.members.iter().any(|member| {
-        let declared = view.index.names.text(member.name).split_once('#').and_then(|(_, member)| member.split_once(':'));
-        declared.is_some_and(|(name, _)| name == field)
+        let declared = view.index.names.text(member.name).split_once('#');
+        declared.and_then(|(_, member)| member.split_once(':')).is_some_and(|(name, _)| name == field)
     })
 }
 

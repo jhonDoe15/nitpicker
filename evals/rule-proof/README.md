@@ -80,8 +80,8 @@ and `seeded` case without the problem, no `false` finding, nothing unjudged and 
 `supported-seeded-only` has only seeded cases that show a new problem. A fact is `fact-holds` when a row is judged
 `true`, none `false`, nothing is unjudged and every file was read: the rows are right on these samples, which says
 nothing about what a rule built on them finds. The comparison skips TypeScript rules that need types, so a file they
-alone could not check does not count against a proof. Neither does a file without the problem that a single other
-rule gave no answer for. Everything else is `not-supported`, with the
+alone could not check does not count against a proof. Neither does a file outside `at` that some, but
+not all, other rules gave no answer for. Everything else is `not-supported`, with the
 reasons. A problem that is not reported does not block support; `missed` names it.
 
 ## Limits

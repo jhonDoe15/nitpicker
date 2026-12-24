@@ -17,27 +17,44 @@ const TEMPLATE =
   /\.(?:jspx?|jspf|tagx?|tld|ftlh?|vm|mustache|hbs|peb|jte|xhtml|zul)$|\/(?:webapp|templates|WEB-INF)\//iu;
 const DOCUMENT = /\.(?:md|markdown|adoc|rst|html?)$/iu;
 const TESTS = /\/src\/[^/]*test[^/]*\//iu;
-const CALLED = /([\w$]+)\s*(?:<[^<>;(){}]*>\s*)?\(/gu;
+const CALLED = /(?<![\w$])([\w$]+)\s*(?:<[^<>;(){}]*>\s*)?\(/gu;
+const DECLARED_AFTER: ReadonlyMap<string, RegExp> = new Map([
+  ['.java', /(?:(?<![\w$])(?!(?:return|else|do|yield|assert)\s)[\w$]+|[\w$>\]?]>|\])\s+$/u],
+  ['.kt', /(?<![\w$])fun\s+$/u],
+  ['.kts', /(?<![\w$])fun\s+$/u],
+]);
+const NEAR = 80;
 const REFERRED = /::\s*([\w$]+)/gu;
 
 function isRead(file: string): boolean {
-  return CODE.test(file) || TEMPLATE.test(file) || !DOCUMENT.test(file);
+  return TEMPLATE.test(file) || !DOCUMENT.test(file);
 }
 
-function namedInCode(raw: string, words: ReadonlySet<string>): (method: UnusedMethod) => boolean {
+function callsIn(code: string, extension: string): string[] {
+  const declaredAfter = DECLARED_AFTER.get(extension);
+  return [...code.matchAll(CALLED)]
+    .filter(({ index }) => !declaredAfter?.test(code.slice(Math.max(0, index - NEAR), index)))
+    .map((match) => match[1] ?? '');
+}
+
+function namedInCode(
+  raw: string,
+  extension: string,
+  words: ReadonlySet<string>,
+): (method: UnusedMethod) => boolean {
   const code = blankComments(raw);
-  const called = new Set([...firstGroups(code, CALLED), ...firstGroups(code, REFERRED)]);
+  const called = new Set([...callsIn(code, extension), ...firstGroups(code, REFERRED)]);
   return ({ owner, method }) => words.has(owner) && called.has(method);
 }
 
-function namedIn(file: string): (method: UnusedMethod) => boolean {
-  const raw = readFileSync(file, 'utf8');
+function namedIn(projectRoot: string, file: string): (method: UnusedMethod) => boolean {
+  const raw = readFileSync(path.join(projectRoot, file), 'utf8');
   const words = new Set(wordsIn(raw));
   if (CODE.test(file)) {
-    const isNamed = namedInCode(raw, words);
-    return (method) => !(method.isTested && TESTS.test(file)) && isNamed(method);
+    const isNamed = namedInCode(raw, path.extname(file), words);
+    return (method) => !(method.isTested && TESTS.test(`/${file}`)) && isNamed(method);
   }
-  const isTemplate = TEMPLATE.test(file);
+  const isTemplate = TEMPLATE.test(`/${file}`);
   return ({ owner, method }) => words.has(method) && (isTemplate || words.has(owner));
 }
 
@@ -46,9 +63,13 @@ export function unnamedMethods<Method extends UnusedMethod>(
   methods: readonly Method[],
 ): Method[] {
   let left = [...methods];
-  for (const file of left.length === 0 ? [] : textFilesUnder(projectRoot, isRead)) {
-    const isNamed = namedIn(file);
+  const files = left.length === 0 ? [] : textFilesUnder(projectRoot, isRead);
+  for (const file of files) {
+    if (left.length === 0) {
+      break;
+    }
     const relative = path.relative(projectRoot, file).replaceAll('\\', '/');
+    const isNamed = namedIn(projectRoot, relative);
     left = left.filter((method) => method.file === relative || !isNamed(method));
   }
   return left;

@@ -1,11 +1,12 @@
+const THROWABLE: [&str; 5] = ["fillInStackTrace", "initCause", "printStackTrace", "readResolve", "writeReplace"];
 const PARENTS: [(&str, &[&str]); 21] = [
     ("java/lang/Object", &["equals", "hashCode", "toString", "clone", "finalize"]),
     ("java/lang/Record", &[]),
     ("java/lang/Enum", &[]),
     ("java/lang/Cloneable", &[]),
     ("java/io/Serializable", &["readObject", "writeObject", "readObjectNoData", "readResolve", "writeReplace"]),
-    ("java/lang/Exception", &["fillInStackTrace", "initCause", "printStackTrace"]),
-    ("java/lang/RuntimeException", &["fillInStackTrace", "initCause", "printStackTrace"]),
+    ("java/lang/Exception", &THROWABLE),
+    ("java/lang/RuntimeException", &THROWABLE),
     ("java/lang/Comparable", &["compareTo"]),
     ("java/util/Comparator", &["compare", "reversed", "thenComparing"]),
     ("java/lang/Runnable", &["run"]),
@@ -21,7 +22,7 @@ const PARENTS: [(&str, &[&str]); 21] = [
     ("org/springframework/context/ApplicationContextAware", &["setApplicationContext"]),
     ("org/springframework/context/EnvironmentAware", &["setEnvironment"]),
 ];
-const CALLED_BY_NAME: [&str; 15] = [
+const CALLED_BY_NAME: [&str; 16] = [
     "main",
     "premain",
     "agentmain",
@@ -33,6 +34,7 @@ const CALLED_BY_NAME: [&str; 15] = [
     "from",
     "fromString",
     "provider",
+    "handleMessage",
     "beforeMarshal",
     "afterMarshal",
     "beforeUnmarshal",
@@ -80,11 +82,13 @@ const BRIDGES: [&str; 7] = [
     "org/mozilla/javascript/",
     "groovy/lang/Binding",
 ];
+const KEEPS: [&str; 5] = ["Keep", "DoNotCall", "UsedImplicitly", "UsedByReflection", "ForOverride"];
 const NULLNESS: [&str; 5] = ["Nullable", "Nonnull", "NonNull", "NotNull", "CheckForNull"];
 
 fn documents(annotation: &str) -> bool {
     let simple = annotation.rsplit(['/', '$']).next().unwrap_or(annotation);
-    NULLNESS.contains(&simple) || DOCUMENTING.iter().any(|package| annotation.starts_with(package))
+    let is_documenting = DOCUMENTING.iter().any(|package| annotation.starts_with(package));
+    !KEEPS.contains(&simple) && (NULLNESS.contains(&simple) || is_documenting)
 }
 
 pub fn harmless_on_type(annotation: &str) -> bool {
@@ -112,8 +116,12 @@ pub fn called_by_name(method: &str, parameters: usize, has_field: impl Fn(&str) 
         let rest = method.strip_prefix(prefix);
         rest.is_some_and(|rest| has_field(rest) || rest.starts_with(|letter: char| !letter.is_lowercase()))
     };
+    let copies = |rest: &str| {
+        let mut letters = rest.chars();
+        letters.next().is_some_and(|first| has_field(&format!("{}{}", first.to_lowercase(), letters.as_str())))
+    };
     CALLED_BY_NAME.contains(&method)
         || (parameters == 0 && (property("get") || property("is")))
-        || (parameters == 1 && property("set"))
+        || (parameters == 1 && (property("set") || method.strip_prefix("with").is_some_and(copies)))
         || (parameters == 0 && has_field(method))
 }
