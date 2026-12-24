@@ -1,0 +1,182 @@
+{
+  "id": "shadowed-security-matcher",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "catch-all-before-home",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d5de33c569d3",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "webapp/src/main/java/ar/edu/itba/paw/webapp/config/WebAuthConfig.java",
+          "line": 41,
+          "message": "The `permitAll()` rule for `/` never applies: the earlier `antMatchers(\"/**\").authenticated()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "same-paths-two-roles",
+      "kind": "sample",
+      "total": 8,
+      "findings": [
+        {
+          "key": "4c98e999efc8",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 66,
+          "message": "The `hasRole(\"Administrador\")` rule for `/vendedor/listar/**` never applies: the earlier `requestMatchers(\"/vendedor/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "b57f5fb9dc77",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 67,
+          "message": "The `hasRole(\"Administrador\")` rule for `/cliente/listar/**` never applies: the earlier `requestMatchers(\"/cliente/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "cf0ad792691e",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 68,
+          "message": "The `hasRole(\"Administrador\")` rule for `/utilitario/listar/**` never applies: the earlier `requestMatchers(\"/utilitario/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "51736af13e34",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 69,
+          "message": "The `hasRole(\"Administrador\")` rule for `/deportivo/listar/**` never applies: the earlier `requestMatchers(\"/deportivo/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "3ea72083bf9b",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 70,
+          "message": "The `hasRole(\"Administrador\")` rule for `/compra/listar/**` never applies: the earlier `requestMatchers(\"/compra/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "d375eace0f47",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 71,
+          "message": "The `hasRole(\"Administrador\")` rule for `/medio/listar/**` never applies: the earlier `requestMatchers(\"/medio/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "5dd0f8f147fe",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 76,
+          "message": "The `hasRole(\"Administrador\")` rule for `/cliente/listar/**` never applies: the earlier `requestMatchers(\"/cliente/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "8fd0c0a69e39",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "SpringSecurityConfig.java",
+          "line": 80,
+          "message": "The `hasRole(\"Administrador\")` rule for `/compra/listar/**` never applies: the earlier `requestMatchers(\"/compra/listar/**\").hasRole(\"USER\")` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "wildcard-before-subpath",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "57e6a640ae3b",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "src/main/java/edu/miu/waa/project/backend/config/SpringSecurityConfig.java",
+          "line": 89,
+          "message": "The `hasAnyAuthority(RoleType.CUSTOMER.name(), RoleType.OWNER.name())` rule for `/api/v1/properties/*/inquiry` never applies: the earlier `requestMatchers(\"/api/v1/properties/**\").permitAll()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "d356d3c6e5b1",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "src/main/java/edu/miu/waa/project/backend/config/SpringSecurityConfig.java",
+          "line": 96,
+          "message": "The `hasAnyAuthority(RoleType.CUSTOMER.name(), RoleType.OWNER.name())` rule for `/api/v1/properties/*/offer` never applies: the earlier `requestMatchers(\"/api/v1/properties/**\").permitAll()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "catch-all-first",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "9d77382840b5",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "TALENTTAP_BACKEND/src/main/java/com/talenttap/security/SecurityConfig.java",
+          "line": 39,
+          "message": "The `hasAnyAuthority(\"JOBSEEKER\", \"ADMIN\")` rule for `/jobseeker/**` never applies: the earlier `requestMatchers(\"/**\").permitAll()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "9155320628b7",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "TALENTTAP_BACKEND/src/main/java/com/talenttap/security/SecurityConfig.java",
+          "line": 40,
+          "message": "The `hasAnyAuthority(\"EMPLOYER\", \"ADMIN\")` rule for `/employer/**` never applies: the earlier `requestMatchers(\"/**\").permitAll()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        },
+        {
+          "key": "0d4a12c3f9db",
+          "rule": "SpringSecurityShadowedMatcher",
+          "file": "TALENTTAP_BACKEND/src/main/java/com/talenttap/security/SecurityConfig.java",
+          "line": 41,
+          "message": "The `hasAuthority(\"ADMIN\")` rule for `/admin/**` never applies: the earlier `requestMatchers(\"/**\").permitAll()` already matches that path, and the first match wins. Put the narrower rule first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

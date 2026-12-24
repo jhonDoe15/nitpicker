@@ -15,6 +15,7 @@ import type { Finding } from '../../../values/findings.mts';
 const FORWARDED = new Set<string>([
   HYGIENE_RULE_IDS.migrationChanged,
   HYGIENE_RULE_IDS.migrationNotNull,
+  HYGIENE_RULE_IDS.persistedEnumChanged,
 ]);
 
 type Trees = Required<
@@ -62,7 +63,7 @@ export function engineMigrationFindings(
     binary === undefined ||
     baselineRoot === undefined ||
     baseFiles === undefined ||
-    !baseFiles.some(isMigrationFile)
+    !baseFiles.some((file) => isMigrationFile(file) || file.endsWith('.java'))
   ) {
     return [];
   }

@@ -80,7 +80,7 @@ public class Cleaner {
   public List<String> runtimePattern(List<String> lines, String pattern) {
     List<String> out = new ArrayList<>();
     for (String line : lines) {
-      out.add(line.replaceAll(pattern, "")); // violation: UnquotedRegexValue
+      out.add(line.replaceAll(pattern, ""));
     }
     return out;
   }

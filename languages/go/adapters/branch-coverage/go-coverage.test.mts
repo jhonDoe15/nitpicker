@@ -88,6 +88,14 @@ describe('Go coverage', () => {
     });
   });
 
+  it('keeps no file of a profile whose module path is unknown, and reads set mode as uncounted', () => {
+    const uncounted = parseCoverProfile(
+      'mode: set\nexample.com/shop/a.go:1.1,2.2 1 1\n',
+      undefined,
+    );
+    expect(uncounted).toEqual({ counted: false, files: new Map() });
+  });
+
   it('measures each branch outcome from its block, and implicit outcomes from the evaluations', () => {
     const findings = goBranchFindings({ branches: BRANCHES, profile, sourceLines: () => SOURCE });
     expect(branchSummary(findings)).toEqual([

@@ -155,6 +155,20 @@ describe('TypeScript and JavaScript detection', () => {
     });
   });
 
+  it('counts the files left at the folder top', () => {
+    const root = project({
+      'package.json': '{}',
+      'a.ts': TYPED_SOURCE,
+      'b.ts': TYPED_SOURCE,
+      'components/App.tsx': TYPED_SOURCE,
+    });
+
+    expect(detectProject(root).notes).toEqual([
+      'Its code is under components, not src, so init sets "layout.sourceRoots" to ["components"]. ' +
+        'The code at the folder top (2 files) stays out of the checks.',
+    ]);
+  });
+
   it('sets the project root for TypeScript files that sit only at the folder top', () => {
     const root = project({
       'package.json': '{}',

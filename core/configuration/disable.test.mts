@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDisable, describeDisableCascade } from './config.mts';
+import { validateConfig } from './validate.mts';
 
 describe('disable', () => {
   it('turns off the analyzers that depend on a disabled one', () => {
@@ -25,6 +26,12 @@ describe('disable', () => {
       'coverage',
       'lint',
     ]);
+  });
+
+  it('keeps the first cause of a dependent that is disabled itself', () => {
+    const analyzers = [{ name: 'coverage' }, { name: 'crap', dependencies: ['coverage'] }];
+
+    expect(describeDisableCascade(analyzers, { disable: ['coverage', 'crap'] })).toEqual([]);
   });
 
   it('does not change the analyzers it is given', () => {
@@ -55,5 +62,13 @@ describe('disable', () => {
     ]);
     expect(describeDisableCascade(analyzers, { disable: ['lint'] })).toEqual([]);
     expect(describeDisableCascade(analyzers, {})).toEqual([]);
+  });
+});
+
+describe('custom analyzers', () => {
+  it('rejects an entry that is not an object', () => {
+    expect(() => validateConfig({ analyzers: ['lint'] })).toThrow(
+      'nitpicker.config.json: "analyzers[0]" must be an object',
+    );
   });
 });
