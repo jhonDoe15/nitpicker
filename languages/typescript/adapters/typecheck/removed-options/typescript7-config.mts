@@ -112,11 +112,11 @@ export function withTypescript7Config<T>(configPath: string, run: (project: stri
     path.dirname(configPath),
     `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
   );
-  const { config } = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
+  const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const written = writeTranslated(
     translated,
     JSON.stringify({
-      references: fieldOf(config, 'references'),
+      references: fieldOf(fieldOf(read, 'config'), 'references'),
       extends: `./${path.basename(configPath)}`,
       compilerOptions: {
         ...overrides.set,
