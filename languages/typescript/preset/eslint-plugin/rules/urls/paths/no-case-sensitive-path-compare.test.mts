@@ -13,6 +13,7 @@ function authority(code: string) {
 
 tester.run('no-case-sensitive-path-compare', rule, {
   valid: [
+    'export const a = (projects: { path: string }[], owner?: { path: string }) => projects.filter((project) => project.path !== owner?.path);',
     'if (path.relative(a, b) === "") {}',
     'if (msg.workspaceRoot === "") {}',
     'if (workspaceRoot === undefined) {}',

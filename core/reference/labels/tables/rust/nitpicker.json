@@ -13,6 +13,7 @@
   "rust-rules/no-shadowed-untagged-variant": ["bug"],
   "rust-rules/no-unreadable-skipped-field": ["bug"],
   "rust-rules/no-bypassed-collaborator": ["bug", "maintainability"],
+  "rust-rules/no-boolean-flag-parameter": ["simplification"],
   "rust-rules/no-handwritten-derive": ["simplification"],
   "rust-rules/no-io-in-loop": ["performance", "persistence"],
   "rust-rules/no-regex-compiled-per-call": ["performance"],

@@ -97,6 +97,11 @@ describe('go mod tidy findings', () => {
     ]);
   });
 
+  it('reports no unused requirement when go.mod cannot be read', () => {
+    const missing = path.join(root, 'absent');
+    expect(tidyFindings(missing, DIFF).map(({ rule }) => rule)).not.toContain('unused-dependency');
+  });
+
   it('reports nothing for a tidy module', () => {
     expect(tidyFindings(root, '')).toEqual([]);
   });

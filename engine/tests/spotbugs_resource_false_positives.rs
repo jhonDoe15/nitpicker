@@ -238,3 +238,72 @@ fn a_documented_tri_state_boolean_is_reported_at_low_priority() {
     found.sort_unstable();
     assert_eq!(found, [(4, 3), (5, 3), (7, 2), (9, 2), (10, 2), (12, 2), (14, 2), (16, 2), (18, 2)]);
 }
+
+const HELPERS: &str = "package e;
+import java.sql.*;
+import javax.sql.DataSource;
+class T {
+  DataSource pool;
+  void closedByHelper() throws SQLException {
+    Connection conn = null;
+    Statement st = null;
+    try {
+      conn = pool.getConnection();
+      st = conn.createStatement();
+      st.execute(\"x\");
+    } finally {
+      close(st);
+      close(conn);
+    }
+  }
+  void onlyLooked() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      look(st);
+    } finally {
+      close(conn);
+    }
+  }
+  void closedSometimes() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      maybe(st, false);
+    } finally {
+      close(conn);
+    }
+  }
+  void closedOnlyIfNull() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      inverted(st);
+    } finally {
+      close(conn);
+    }
+  }
+  void closedUnlessSkipped() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      skipping(st, true);
+    } finally {
+      close(conn);
+    }
+  }
+  static void close(AutoCloseable c) { try { if (c != null) c.close(); } catch (Exception e) { } }
+  static void inverted(AutoCloseable c) throws SQLException { try { if (c == null) c.close(); } catch (Exception e) { } }
+  static void skipping(AutoCloseable c, boolean skip) { if (skip) return; try { c.close(); } catch (Exception e) { } }
+  static void look(AutoCloseable c) { }
+  static void maybe(AutoCloseable c, boolean now) { try { if (now) c.close(); } catch (Exception e) { } }
+}
+";
+
+/// A static helper of the file that closes the `AutoCloseable` it is given settles the obligation (#5084), which
+/// SpotBugs does not follow. Still reported: a helper that does not close it, or may leave before it does.
+#[test]
+fn a_statement_closed_through_a_helper_is_not_reported() {
+    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &[]), vec![21, 30, 39, 48]);
+    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &["--spotbugs-exact"]), vec![11, 21, 30, 39, 48]);
+}

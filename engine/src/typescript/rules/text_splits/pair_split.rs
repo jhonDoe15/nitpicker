@@ -15,12 +15,23 @@ const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 static CLOCK_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:h|m|s|hh|mm|ss|hours?|minutes?|mins?|seconds?|secs?|hrs?)$").expect("pattern"));
 static CLOCK_SOURCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)time|clock|duration|hhmm|ratio|aspect").expect("pattern"));
+static COORDINATE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)coordinates?$|^gav$").expect("pattern"));
 static KEY_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([:=])["'`]$"#).expect("pattern"));
 
 fn message(separator: &str) -> String {
     format!(
         "This reads two parts of a split on `{separator}`, so a value that contains `{separator}` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"{separator}\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"{separator}\")` with `rest.join(\"{separator}\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception."
     )
+}
+
+fn is_coordinate_read(split: &SplitCall) -> bool {
+    let receiver = split.receiver;
+    let name = match receiver.kind() {
+        "Identifier" => receiver.name(),
+        "MemberExpression" => receiver.node("property").and_then(|property| property.name()),
+        _ => None,
+    };
+    split.separator == ":" && name.is_some_and(|name| COORDINATE_NAME.is_match(&name))
 }
 
 fn pattern_name(element: Option<Node>) -> String {
@@ -96,7 +107,8 @@ pub fn check(context: &mut Context) {
             }
             "MemberExpression" if node.flag("computed") && is_number(node.node("property"), 1.0) && !is_compared_to_text(node) => {
                 if let Some(object) = node.node("object") {
-                    queue(context, scopes, &mut pending, split_call_of(scopes, object));
+                    let split = split_call_of(scopes, object).filter(|split| !is_coordinate_read(split));
+                    queue(context, scopes, &mut pending, split);
                 }
             }
             _ => {}

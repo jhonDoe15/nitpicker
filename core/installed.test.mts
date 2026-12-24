@@ -118,7 +118,7 @@ suite('packed nitpicker in a separate consumer', () => {
 
   describe.runIf(supportsRedirect())('a consumer on TypeScript 7', () => {
     const typeScript7 = '^7.0.0';
-    const jsApi = textOf(fieldAt(manifest, 'dependencies', 'typescript-js-api')).replace(
+    const jsApi = textOf(fieldAt(manifest, 'devDependencies', 'typescript-js-api')).replace(
       'npm:typescript@',
       '',
     );

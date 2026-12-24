@@ -48,6 +48,7 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
     }
     Method {
         name: body.name.clone(),
+        file: body.file.clone(),
         line: body.line,
         construction: body.construction,
         deferred: body.deferred,
