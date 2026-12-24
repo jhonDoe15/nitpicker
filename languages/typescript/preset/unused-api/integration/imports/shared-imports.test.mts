@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
-import { analyzeFiles, summarize } from '../test-support/project.mts';
+import { withJavascriptOracle } from '../../../../../../shared/engine/notices/javascript-oracle.mts';
+import { analyzeFiles, summarize } from '../../test-support/project.mts';
 
 const API = `export function run(options: { a?: number; b?: number; c?: number; d?: number }) {
   return [options.a, options.b, options.c, options.d];
