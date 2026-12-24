@@ -5,6 +5,7 @@ import {
   isBound,
   isJump,
   make,
+  negationOf,
   pairOf,
   placed,
   present,
@@ -14,7 +15,6 @@ import {
 } from '../tree/nodes.mts';
 import type { TreeFields, TreeNode } from '../tree/tree-types.mts';
 import { accessesOf, continuesLoop, isPure } from './effects.mts';
-import { negationOf } from './expressions.mts';
 import { loopMatch } from './library.mts';
 
 const TRUE: TreeNode = Object.freeze({
@@ -158,6 +158,15 @@ function mergedGuard(
   return withChildren(previous, [either, present(previous.children[1]), NONE]);
 }
 
+function assignedInitialValue(declaration: TreeNode, statement: TreeNode): TreeNode | undefined {
+  const [target, value] = plainAssignment([statement])?.children ?? [];
+  const joinable =
+    isBound(target) &&
+    target.value === declaration.children[1]?.value &&
+    !accessesOf(present(value)).reads.has(target.value);
+  return joinable ? value : undefined;
+}
+
 function mergedDeclaration(
   previous: TreeNode | undefined,
   statement: TreeNode,
@@ -165,17 +174,12 @@ function mergedDeclaration(
   if (previous?.kind !== 'declare' || present(previous.children[2]).kind !== 'none') {
     return undefined;
   }
-  const assignment = plainAssignment([statement]);
-  const target = assignment?.children[0];
-  const joinable =
-    isBound(target) &&
-    target.value === previous.children[1]?.value &&
-    !accessesOf(present(assignment?.children[1])).reads.has(target.value);
-  if (!joinable) {
+  const value = assignedInitialValue(previous, statement);
+  if (value === undefined) {
     return undefined;
   }
   const [type, name] = pairOf(previous);
-  return withChildren(previous, [type, name, present(assignment?.children[1])]);
+  return withChildren(previous, [type, name, value]);
 }
 
 function merged(previous: TreeNode | undefined, statement: TreeNode): TreeNode | undefined {

@@ -101,11 +101,17 @@ function applyQuantifier(frame: Frame, token: string): void {
   frame.pending = frame.pending && [product(frame.pending[0], min), product(frame.pending[1], max)];
 }
 
-function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
-  if (token === ')' && stack.length > 1) {
+function closeGroup(stack: Frame[]): void {
+  if (stack.length > 1) {
     for (const closed of stack.splice(-1)) {
       attach(stack, closed);
     }
+  }
+}
+
+function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
+  if (token === ')') {
+    closeGroup(stack);
   } else if (token === '|') {
     frame.branches.push([0, 0]);
   } else if (ZERO_WIDTH.test(token)) {
@@ -115,7 +121,7 @@ function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
     frame.unknown = true;
   } else if (token.startsWith('(')) {
     stack.push(newFrame(LOOKAROUND.test(token)));
-  } else if (token !== ')') {
+  } else {
     frame.pending = ONE;
   }
 }

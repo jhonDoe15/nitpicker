@@ -1,6 +1,6 @@
 import { listNames } from '../../../shared/messages/messages.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { type PeerNeeds, nodePeerNeeds, runnerPeers } from '../peers/node-peers.mts';
 import { installCommand } from '../peers/peer-plan.mts';
 import { fieldOf, optionalText, textOf } from '../../../shared/values/readers.mts';

@@ -192,15 +192,22 @@ function validateAnalyzerName(analyzerName: unknown): asserts analyzerName is st
   }
 }
 
+function namedRules(rules: unknown): readonly string[] | undefined {
+  if (rules === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(rules) || rules.length === 0) {
+    throw new TypeError('"rules" must name at least one registered fact rule, or be left out');
+  }
+  return textsOf(rules);
+}
+
 function selectedRules(language: string, rules: unknown): readonly string[] {
   const registered = registeredFactRules(language);
   if (rules === undefined && registered.length === 0) {
     throw new Error(`No fact rule is registered for language "${language}" in ${REGISTRY}`);
   }
-  if (rules !== undefined && (!Array.isArray(rules) || rules.length === 0)) {
-    throw new TypeError('"rules" must name at least one registered fact rule, or be left out');
-  }
-  const requested = rules === undefined ? undefined : textsOf(rules);
+  const requested = namedRules(rules);
   const unregistered = (requested ?? []).filter((rule) => !registered.includes(rule));
   if (unregistered.length > 0) {
     throw new Error(`${unregistered.join(', ')} is not registered for ${language} in ${REGISTRY}`);

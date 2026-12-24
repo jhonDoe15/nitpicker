@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readBoundedText } from '../../filesystem.mts';
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { parseWithModule } from '../../values/parse-module.mts';
 import { fieldsOf, hasField, isText, listOf } from '../../values/readers.mts';
 
@@ -173,22 +173,25 @@ function rootFilesOf(folder: string, manifest: TomlTable, fileSet: ReadonlySet<s
   return [...new Set([...declared, `${prefix}src/main.rs`])].filter((file) => fileSet.has(file));
 }
 
+function binCrateFolder(file: string): string | undefined {
+  const parts = file.split('/');
+  const index = parts.lastIndexOf('bin');
+  if (index < 1 || parts[index - 1] !== 'src' || !file.endsWith('.rs')) {
+    return undefined;
+  }
+  const rest = parts.slice(index + 1);
+  if (rest.length !== 1 && !(rest.length === 2 && rest[1] === 'main.rs')) {
+    return undefined;
+  }
+  return index === 1 ? '.' : parts.slice(0, index - 1).join('/');
+}
+
 function binFilesByCrate(files: readonly string[]): Map<string, string[]> {
   const found = new Map<string, string[]>();
   for (const file of files) {
-    const parts = file.split('/');
-    const index = parts.lastIndexOf('bin');
-    const rest = index === -1 ? [] : parts.slice(index + 1);
-    const isBin =
-      index >= 1 &&
-      parts[index - 1] === 'src' &&
-      file.endsWith('.rs') &&
-      (rest.length === 1 || (rest.length === 2 && rest[1] === 'main.rs'));
-    if (isBin) {
-      const folder = index === 1 ? '.' : parts.slice(0, index - 1).join('/');
-      const list = found.get(folder) ?? [];
-      list.push(file);
-      found.set(folder, list);
+    const folder = binCrateFolder(file);
+    if (folder !== undefined) {
+      addToGroup(found, folder, file);
     }
   }
   return found;

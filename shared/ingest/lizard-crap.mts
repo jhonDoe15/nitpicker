@@ -68,34 +68,53 @@ export function ingestCrapRows<Row extends CrapRow>(
   };
 }
 
-function crapRow<Row extends CrapRow>(
+function sourceHashOf(coverage: number | undefined, text: string | undefined): string | undefined {
+  return coverage === undefined || text === undefined ? undefined : hash(text);
+}
+
+function textKeys(
+  fn: CrapRow,
+  name: string,
+  text: string | undefined,
+): { anchor?: string; declarationKey?: string } {
+  return text === undefined || text === ''
+    ? {}
+    : {
+        anchor: `function:crap:text:${nameFreeHash(text, name)}`,
+        declarationKey: `function:${name}:declaration:${hash(fn.signature ?? declarationLine(text))}:crap`,
+      };
+}
+
+type RowSource = SameSourceKey & { readonly filePath: string };
+
+function rowKey<Row extends CrapRow>(
   fn: Row,
-  filePath: string,
-  { options, limit, resolve, counters, sameSourceByFile }: CrapState<Row>,
-) {
+  { filePath, name, sourceHash, over }: RowSource,
+  { counters, sameSourceByFile }: CrapState<Row>,
+): string {
+  return fn.numberedAmongSameSource === true
+    ? keyAmongSameSource(cachedValue(sameSourceByFile, filePath, occurrenceCounter), {
+        name,
+        sourceHash,
+        over,
+      })
+    : cachedValue(counters, filePath, createIdentityCounter)(`function:${name}`);
+}
+
+function crapRow<Row extends CrapRow>(fn: Row, filePath: string, state: CrapState<Row>) {
+  const { options, limit, resolve } = state;
   const { coverage, name = fn.longName ?? '' } = resolve(fn, filePath);
   const crap = coverage === undefined ? undefined : calculateCrap(fn.ccn, coverage);
   const text = options.sourceText?.({ file: filePath, start: fn.start, end: fn.end });
-  const sourceHash = coverage === undefined || text === undefined ? undefined : hash(text);
-  const key =
-    fn.numberedAmongSameSource === true
-      ? keyAmongSameSource(cachedValue(sameSourceByFile, filePath, occurrenceCounter), {
-          name,
-          sourceHash,
-          over: crap === undefined || crap >= limit,
-        })
-      : cachedValue(counters, filePath, createIdentityCounter)(`function:${name}`);
+  const sourceHash = sourceHashOf(coverage, text);
+  const over = crap === undefined || crap >= limit;
+  const key = rowKey(fn, { filePath, name, sourceHash, over }, state);
   return {
     path: filePath,
     name,
     identity: sourceHash === undefined ? key : `${key}:source:${sourceHash}`,
     ratchetKey: `${key}:crap`,
-    ...(text === undefined || text === ''
-      ? {}
-      : {
-          anchor: `function:crap:text:${nameFreeHash(text, name)}`,
-          declarationKey: `function:${name}:declaration:${hash(fn.signature ?? declarationLine(text))}:crap`,
-        }),
+    ...textKeys(fn, name, text),
     line: fn.start,
     endLine: fn.end,
     crap,

@@ -24,6 +24,12 @@ describe('the widths of a Java or Kotlin tree', () => {
     expect(typedTree(tree, { types, kotlin: true }).bits).toBeUndefined();
   });
 
+  it('leaves a conversion of a value without a width', () => {
+    const converted = node('call', {}, member(local('y'), 'toLong'));
+
+    expect(typedTree(converted, { types, kotlin: true }).bits).toBeUndefined();
+  });
+
   it('writes a limit that has no source text as its number', () => {
     const limit: FlowNode = { kind: 'member', value: 'MAX_VALUE', children: [free('Integer')] };
     const typed = typedTree(limit, java);

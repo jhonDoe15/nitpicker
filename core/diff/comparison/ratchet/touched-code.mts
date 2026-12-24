@@ -1,32 +1,39 @@
-import type { ChangedLines, MatchedCode, TrackedFinding } from '../model/finding-types.mts';
+import type {
+  ChangedLines,
+  MatchedCode,
+  TouchedEntry,
+  TrackedFinding,
+} from '../model/finding-types.mts';
+import { overlapsRanges } from './line-spans.mts';
 
 function isInTouchedCode(finding: TrackedFinding, touchedCode: MatchedCode | undefined): boolean {
-  if (touchedCode === undefined || finding.classification !== 'enforceable') {
-    return false;
-  }
-  if (!touchedCode.isStrictRule(finding.rule, finding)) {
+  if (touchedCode === undefined || !isStrictEnforceable(finding, touchedCode)) {
     return false;
   }
   const changed = touchedCode.changedLines.get(finding.path);
-  if (changed === undefined) {
-    return false;
-  }
-  if (changed.added) {
-    return true;
-  }
-  if (
-    finding.ratchet?.existingCodeOnly === true &&
-    touchedCode.mustMeetOnEditedLines?.(finding.rule, finding) !== true
-  ) {
-    return false;
-  }
-  const line = finding.location?.line;
-  const endLine = finding.location?.endLine ?? line;
   return (
-    line !== undefined &&
-    endLine !== undefined &&
-    changed.ranges.some(([start, end]) => start <= endLine && line <= end)
+    changed !== undefined &&
+    (changed.added ||
+      (appliesToEditedLines(finding, touchedCode) && isOnEditedLines(finding, changed.ranges)))
   );
+}
+
+function isStrictEnforceable(finding: TrackedFinding, touchedCode: MatchedCode): boolean {
+  return (
+    finding.classification === 'enforceable' && touchedCode.isStrictRule(finding.rule, finding)
+  );
+}
+
+function appliesToEditedLines(finding: TrackedFinding, touchedCode: MatchedCode): boolean {
+  return (
+    finding.ratchet?.existingCodeOnly !== true ||
+    touchedCode.mustMeetOnEditedLines?.(finding.rule, finding) === true
+  );
+}
+
+function isOnEditedLines(finding: TrackedFinding, ranges: TouchedEntry['ranges']): boolean {
+  const line = finding.location?.line;
+  return line !== undefined && overlapsRanges(ranges, [line, finding.location?.endLine ?? line]);
 }
 
 function isOnAddedLine(finding: TrackedFinding, touchedCode: ChangedLines | undefined): boolean {

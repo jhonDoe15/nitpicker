@@ -137,7 +137,8 @@ fn fixed_call<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Step<'s> {
         return Step::Next(vec![first]);
     }
     if owner_name.as_deref() == Some(ARRAY) && name == "from" {
-        return Step::Done(sized_by_length(scopes, first));
+        let sized = skipped(first).is_some_and(|source| source.is("ObjectExpression"));
+        return if sized { Step::Done(sized_by_length(scopes, first)) } else { Step::Next(vec![first]) };
     }
     if name == ARRAY && arguments.len() == 1 {
         return Step::Done(is_size_text(scopes, first));

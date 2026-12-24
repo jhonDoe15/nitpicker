@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { createStage } from './oxlint-stage.mts';
-import { withTreeFile } from './tree-file.mts';
+import { stageTreeSeed, withTreeFile } from './tree-file.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-run-folders-test-')));
 const project = path.join(root, 'project');
@@ -32,5 +32,25 @@ describe('the temporary folders of a lint run', () => {
     expect(path.dirname(stage.root)).toBe(run);
     expect(path.dirname(tree)).toBe(run);
     expect(existsSync(tree)).toBe(false);
+  });
+});
+
+describe('the repository listing of a lint stage', () => {
+  function seededWith(loadsPlugins: readonly boolean[]) {
+    const seed = vi.fn((_directory: string, file: string) => ({ LISTED: file }));
+    const configs = loadsPlugins.map((loads) => ({ loadsPlugins: loads }));
+    const environment = stageTreeSeed({ stage: project, configs, treeFile: 'tree.json' }, seed);
+    return { environment, calls: seed.mock.calls };
+  }
+
+  it('is written when any pass loads a JavaScript plugin that reads it', () => {
+    expect(seededWith([false, true])).toEqual({
+      environment: { LISTED: 'tree.json' },
+      calls: [[project, 'tree.json']],
+    });
+  });
+
+  it('is not made when no pass loads one', () => {
+    expect(seededWith([false, false])).toEqual({ environment: {}, calls: [] });
   });
 });

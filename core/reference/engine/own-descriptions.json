@@ -2,6 +2,7 @@
   "java": {
     "Checkstyle": "The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.",
     "PlainTextRegexLocal": "String.replaceAll with a pattern that has no regex metacharacters, found with file-local type lookup (a sample of the local-rule API).",
+    "GitWithInheritedEnvironmentInTest": "Test code that runs a writing git command in another folder with the parent environment.",
     "ReflectionOnPrivateMemberInTest": "Spring's ReflectionTestUtils reading a private field or calling a private method of a project class from a test source.",
     "UnawaitedAsyncVerificationInTest": "A @SpringBootTest verifying at once a mock method that the code calls only from work handed to another thread.",
     "BypassedCollaborator": "A class that is given a clock, random source, executor, HTTP client or JSON mapper and still uses the ambient one, so a fake or a configured one passed in does not apply to that call.",

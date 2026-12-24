@@ -1,4 +1,4 @@
-export { isCount } from '../../config.mts';
+export { isCount } from '../../../config.mts';
 
 export type Check = (value: unknown) => boolean;
 

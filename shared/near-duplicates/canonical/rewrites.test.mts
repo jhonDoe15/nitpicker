@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { javascriptUnits } from '../test-support/javascript.mts';
 import { verdictOf } from '../test-support/prove.mts';
-import { NONE, make } from '../tree/nodes.mts';
+import { NONE, make, present } from '../tree/nodes.mts';
 import { KEY_MODES } from '../tree/keys.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import {
@@ -11,15 +12,12 @@ import {
   memberOf,
   outline,
 } from '../test-support/trees.mts';
-import {
-  asReference,
-  collapsedNegation,
-  libraryMatch,
-  loopMatch,
-  sameReference,
-} from './library.mts';
+import { MAX_ROUNDS, canonicalTree } from './canonical.mts';
+import { collapsedNegation, libraryMatch, loopMatch } from './library.mts';
+import { EXPRESSION_KIND, asReference, sameReference } from './library/references.mts';
 import { rewriteExpression } from './expressions.mts';
 import { rewriteStatements } from './statements.mts';
+import { accessesOf } from './effects.mts';
 
 const TAIL = `
   const report = format(total, 'summary', options.width);
@@ -173,7 +171,7 @@ function lambdaOutline(body: string, parameter = 'x'): string {
 }
 
 function reference(value: string | undefined): TreeNode {
-  return make('expression', [], value === undefined ? {} : { value });
+  return make(EXPRESSION_KIND, [], value === undefined ? {} : { value });
 }
 
 function matchOutline(iterable: string, body: string): string {
@@ -378,7 +376,7 @@ describe('a loop that searches and then returns a flag', () => {
 
 describe('a negation of a negated any', () => {
   it('collapses to the any', () => {
-    const any = make('expression', [ITEMS], { value: 'any' });
+    const any = make(EXPRESSION_KIND, [ITEMS], { value: 'any' });
     const twice = make('unary', [make('unary', [any], { value: '!' })], { value: '!' });
 
     expect([collapsedNegation(twice), collapsedNegation(any)]).toEqual([any, undefined]);
@@ -416,5 +414,44 @@ describe('canonical order of bitwise operands', () => {
     const body = (value: string) => `\n  const flags = ${value};`;
 
     expect(verdictOf(pair(body('limit | options'), body('options | limit')))).toBe('same');
+  });
+});
+
+describe('a tree that keeps changing', () => {
+  it('stops after the most rounds, each of which drops one negation of a branch', () => {
+    const source = `function f(a) { if (${'!'.repeat(MAX_ROUNDS + 2)}a) { x(); } else { y(); } }`;
+    const [unit] = javascriptUnits(source);
+
+    expect(outline(canonicalTree(present(unit).tree).tree)).toBe(
+      'function(none,parameters(parameter(none,name:a)),block(if(unary:!(unary:!(name:a)),' +
+        'block(evaluate(call(name:x))),block(evaluate(call(name:y))))))',
+    );
+  });
+});
+
+describe('what a rewrite reads about its operands', () => {
+  it('counts the target of a compound assignment as read and written', () => {
+    const total = identifier('total', 'bound');
+    const added = make('assign', [total, identifier('step', 'bound')], { value: '+=' });
+
+    expect(accessesOf(added)).toEqual({
+      reads: new Set(['total', 'step']),
+      writes: new Set(['total']),
+    });
+  });
+
+  it.each([
+    [
+      'a lambda body that does not just return',
+      make('lambda', [
+        make('parameters', []),
+        make('block', [make('evaluate', [identifier('ok')])]),
+      ]),
+    ],
+    ['an expression that is no method reference', make(EXPRESSION_KIND, [], { value: 'other' })],
+  ])('reads no predicate from %s', (_case, predicate) => {
+    const call = callOf(memberOf(identifier('items'), 'some'), predicate);
+
+    expect(libraryMatch(call)).toBeUndefined();
   });
 });

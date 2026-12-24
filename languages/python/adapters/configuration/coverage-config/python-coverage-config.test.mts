@@ -5,6 +5,7 @@ import {
   readProjectCoverage,
   UNTESTABLE_LINES,
   writeCoverageConfig,
+  writeUnmeasuredConfig,
 } from './python-coverage-config.mts';
 import { javascriptPattern } from '../../../ingest/coverage-reports/exhaustive-match.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
@@ -364,6 +365,34 @@ describe('the project coverage config under tools.coverage', () => {
     );
     expect(() => written(['project'], { files: { 'pyproject.toml': '[tool.coverage\n' } })).toThrow(
       /^The coverage config pyproject\.toml could not be parsed/,
+    );
+  });
+});
+
+describe('the config of the report on files the tests did not measure', () => {
+  it('omits in the report what the test run and the opted-in project omit', () => {
+    const projectRoot = project({
+      '.coveragerc': '[run]\nomit = src/skipped.py\n[report]\nomit = */migrations/*\n',
+    });
+    const config = writeUnmeasuredConfig(
+      { projectRoot, reportRoot: projectRoot, toolPrecedence: { coverage: ['project'] } },
+      ['src'],
+    );
+    const [, report] = readFileSync(config, 'utf8').split('[report]\n');
+
+    expect(report?.split('exclude_lines')[0]).toBe(
+      [
+        'omit =',
+        '    */test_*.py',
+        '    */*_test.py',
+        '    */conftest.py',
+        '    */tests/*',
+        '    */test/*',
+        `    ${path.join(projectRoot, 'testing/*')}`,
+        `    ${path.join(projectRoot, 'src/skipped.py')}`,
+        '    */migrations/*',
+        '',
+      ].join('\n'),
     );
   });
 });

@@ -1,15 +1,15 @@
 import { literal, logical, term } from '../../logic/terms.mts';
 import { conditionTerm, isBooleanConversion } from './facts.mts';
+import { isChain } from './flow/sites.mts';
 import { factsAt, type Place, type Step } from './coercions/guard-facts.mts';
 import { appendAll } from '../../lists/lists.mts';
-import { isOneOf, present } from '../../near-duplicates/tree/nodes.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import type { Fact, Flow, FlowNode, FlowScope } from './typed/decided-types.mts';
 
 type Guarded = { readonly child: FlowNode; readonly step?: Step };
 type CoercionSite = { readonly node: FlowNode; readonly query: Term; readonly facts: Fact[] };
 
-const CHAINS = new Set(['&&', '||']);
 const REFERENCES = new Set(['name', 'member', 'index']);
 const ARMS = 3;
 
@@ -21,12 +21,13 @@ function isTrueLiteral(node: FlowNode | undefined): boolean {
   return node?.kind === 'literal' && node.literal === 'boolean' && node.value === 'true';
 }
 
+function ownerOfMember(node: FlowNode | undefined, name: string): FlowNode | undefined {
+  return node?.kind === 'member' && node.value === name ? node.children[0] : undefined;
+}
+
 function isTrueConstantEquals(call: FlowNode): boolean {
   const [callee, subject] = call.children;
-  const owner =
-    callee?.kind === 'member' && callee.value === 'equals' ? callee.children[0] : undefined;
-  const constant =
-    owner?.kind === 'member' && owner.value === 'TRUE' ? owner.children[0] : undefined;
+  const constant = ownerOfMember(ownerOfMember(callee, 'equals'), 'TRUE');
   return call.children.length === 2 && constant?.value === 'Boolean' && isReference(subject);
 }
 
@@ -62,26 +63,39 @@ function coercedTerm(node: FlowNode, scope: FlowScope): Term | undefined {
   return node.kind === 'binary' && isEqualsTrue(node) ? conditionTerm(node, scope) : undefined;
 }
 
-function guarded(node: FlowNode): Guarded[] {
+function isThreeWay(node: FlowNode): boolean {
+  return (node.kind === 'conditional' || node.kind === 'if') && node.children.length === ARMS;
+}
+
+function branchGuards(node: FlowNode): Guarded[] {
   const [first, second, third] = node.children;
-  if ((node.kind === 'conditional' || node.kind === 'if') && node.children.length === ARMS) {
-    if (present(third).kind === 'block' || present(second).kind === 'block') {
-      return [];
-    }
-    return [
-      { child: present(first) },
-      { child: present(second), step: { siblings: node.children, ran: 1, outcome: 'holds' } },
-      { child: present(third), step: { siblings: node.children, ran: 1, outcome: 'fails' } },
-    ];
+  if (present(third).kind === 'block' || present(second).kind === 'block') {
+    return [];
   }
-  if (node.kind === 'binary' && isOneOf(CHAINS, node.value) && node.children.length === 2) {
-    return [
-      { child: present(first) },
-      {
-        child: present(second),
-        step: { siblings: node.children, ran: 1, outcome: node.value === '&&' ? 'holds' : 'fails' },
-      },
-    ];
+  return [
+    { child: present(first) },
+    { child: present(second), step: { siblings: node.children, ran: 1, outcome: 'holds' } },
+    { child: present(third), step: { siblings: node.children, ran: 1, outcome: 'fails' } },
+  ];
+}
+
+function chainGuards(node: FlowNode): Guarded[] {
+  const [first, second] = node.children;
+  return [
+    { child: present(first) },
+    {
+      child: present(second),
+      step: { siblings: node.children, ran: 1, outcome: node.value === '&&' ? 'holds' : 'fails' },
+    },
+  ];
+}
+
+function guarded(node: FlowNode): Guarded[] {
+  if (isThreeWay(node)) {
+    return branchGuards(node);
+  }
+  if (isChain(node) && node.children.length === 2) {
+    return chainGuards(node);
   }
   const parts = node.children.filter(({ kind }) => kind !== 'block' && kind !== 'lambda');
   return parts.map((child, index) => ({

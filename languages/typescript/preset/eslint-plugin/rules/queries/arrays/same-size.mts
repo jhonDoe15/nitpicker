@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, unwrapped } from '../../security/security-values.mts';
+import { nameOf } from '../../typed/node-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
@@ -17,6 +18,17 @@ function keptSource(node: TSESTree.CallExpression): MaybeNode {
   const callee = unwrapped(node.callee);
   return callee.type === AST_NODE_TYPES.MemberExpression && SIZE_KEEPING.has(memberName(callee))
     ? unwrapped(callee.object)
+    : undefined;
+}
+
+export function copiedSource(node: TSESTree.CallExpression): MaybeNode {
+  const callee = unwrapped(node.callee);
+  const source = unwrapped(node.arguments[0]);
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(callee) === 'from' &&
+    nameOf(unwrapped(callee.object)) === 'Array' &&
+    source?.type !== AST_NODE_TYPES.ObjectExpression
+    ? source
     : undefined;
 }
 
@@ -40,7 +52,7 @@ function setSource(node: MaybeNode): MaybeNode {
 
 export function sameSizeSource(node: MaybeNode): MaybeNode {
   if (node?.type === AST_NODE_TYPES.CallExpression) {
-    return keptSource(node);
+    return keptSource(node) ?? copiedSource(node);
   }
   return spreadSource(node) ?? setSource(node);
 }

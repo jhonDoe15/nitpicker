@@ -64,6 +64,13 @@ function placeOf({ kind, start }: TreeNode): string {
   return start === undefined ? `the ${kind}` : `the ${kind} on line ${String(start)}`;
 }
 
+function nodeText(node: TreeNode, other: TreeNode): string {
+  if (node.kind === 'name' && node.text === other.text) {
+    return withoutSharedPrefix(node.value ?? '', other.value ?? '');
+  }
+  return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
+}
+
 function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'none') {
     return 'nothing';
@@ -71,10 +78,7 @@ function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'literal' || node.kind === 'type') {
     return shortText(node.value ?? '', SHOWN_TEXT);
   }
-  if (node.kind === 'name' && node.text === other.text) {
-    return withoutSharedPrefix(node.value ?? '', other.value ?? '');
-  }
-  return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
+  return nodeText(node, other);
 }
 
 function textFromDifference(node: TreeNode, other: TreeNode): string {

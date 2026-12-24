@@ -11,6 +11,7 @@ const express = (body: string) =>
 
 tester.run('no-error-response-without-status', rule, {
   valid: [
+    'try { await save(); } catch (e) { res.json({ error: e.message }); }',
     route('return NextResponse.json({ error: "failed" }, { status: 500 });'),
     route('return NextResponse.json({ error: true }, { status: 200 });'),
     route('return NextResponse.json({ error: "failed" }, { status });'),
@@ -48,6 +49,7 @@ tester.run('no-error-response-without-status', rule, {
     route('return NextResponse.json({ error: undefined });'),
     route('return NextResponse.json({ error: "failed" }, { ["status"]: 500 });'),
     express('fail(res, error); res.json({ error: error.message });'),
+    `${NEXT} try { run(); } catch { res.status(500); res.json({ error: "failed" }); }`,
     `import { graphql } from 'graphql'; ${route('return NextResponse.json({ errors: [{ message: "failed" }] }, { headers });')}`,
     'async function f(req, res) { res.status(207); try { await save(); } catch (e) { res.json({ error: e.message }); } }',
     'async function f(req) { const res = await fetch(url); try { await save(); } catch (e) { res.json({ error: e.message }); } }',

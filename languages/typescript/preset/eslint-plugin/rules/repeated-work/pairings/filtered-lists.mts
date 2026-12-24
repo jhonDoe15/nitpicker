@@ -4,8 +4,16 @@ import {
   memberName,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
-import { calleeNameOf, isFunction, unwrapped } from '../../typed/syntax-views.mts';
+import { isWrittenMember } from '../../analysis/mutations/changed-uses.mts';
+import { endsByLeaving } from '../../support/flow/guard-forms.mts';
+import {
+  ancestorsOf,
+  depthFirst,
+  outermostWrapper,
+  variableNamed,
+  type SourceCode,
+} from '../../typed/node-views.mts';
+import { calleeNameOf, enclosingFunction, unwrapped } from '../../typed/syntax-views.mts';
 
 const KEEPING_STEPS = new Set(['map', 'slice', 'toReversed', 'toSorted']);
 const READING_STEPS = new Set(
@@ -18,13 +26,6 @@ const WRAPPERS = new Set<string>([
   AST_NODE_TYPES.TSNonNullExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,
 ]);
-const LEAVING = new Set<string>([
-  AST_NODE_TYPES.BreakStatement,
-  AST_NODE_TYPES.ContinueStatement,
-  AST_NODE_TYPES.ReturnStatement,
-  AST_NODE_TYPES.ThrowStatement,
-]);
-
 function sourceOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node {
   const value = unwrapped(node);
   if (value.type !== AST_NODE_TYPES.Identifier) {
@@ -92,11 +93,6 @@ function filterText(sourceCode: SourceCode, call: TSESTree.CallExpression): stri
     .join();
 }
 
-export function leaves(statement: TSESTree.Statement): boolean {
-  const last = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(-1) : statement;
-  return last !== undefined && LEAVING.has(last.type);
-}
-
 export type Lists = readonly [Variable, Variable];
 type Variable = NonNullable<ReturnType<typeof variableNamed>>;
 
@@ -119,48 +115,52 @@ function measuresBoth(
   return (left === first && right === second) || (left === second && right === first);
 }
 
+function alternatives(node: TSESTree.Node): TSESTree.Node[] {
+  return node.type === AST_NODE_TYPES.LogicalExpression && node.operator === '||'
+    ? [node.left, node.right]
+    : [];
+}
+
 function lengthsDiffer(sourceCode: SourceCode, test: TSESTree.Node, lists: Lists): boolean {
-  if (test.type === AST_NODE_TYPES.LogicalExpression) {
-    return (
-      test.operator === '||' &&
-      (lengthsDiffer(sourceCode, test.left, lists) || lengthsDiffer(sourceCode, test.right, lists))
-    );
-  }
-  return (
-    test.type === AST_NODE_TYPES.BinaryExpression &&
-    ['!=', '!=='].includes(test.operator) &&
-    measuresBoth(sourceCode, test, lists)
+  return [...depthFirst(test, alternatives)].some(
+    (part) =>
+      part.type === AST_NODE_TYPES.BinaryExpression &&
+      ['!=', '!=='].includes(part.operator) &&
+      measuresBoth(sourceCode, part, lists),
   );
 }
 
-export function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
-  const { parent } = node;
-  if (!parent) {
-    return [];
-  }
-  const siblings: readonly TSESTree.Node[] =
-    parent.type === AST_NODE_TYPES.BlockStatement ||
-    parent.type === AST_NODE_TYPES.Program ||
-    parent.type === AST_NODE_TYPES.StaticBlock ||
-    parent.type === AST_NODE_TYPES.TSModuleBlock
-      ? parent.body
-      : parent.type === AST_NODE_TYPES.SwitchCase
-        ? parent.consequent
-        : [];
-  return [...siblings.slice(0, Math.max(siblings.indexOf(node), 0)), ...statementsBefore(parent)];
+type StatementList =
+  TSESTree.BlockStatement | TSESTree.Program | TSESTree.StaticBlock | TSESTree.TSModuleBlock;
+
+const STATEMENT_LISTS = new Set<string>([
+  AST_NODE_TYPES.BlockStatement,
+  AST_NODE_TYPES.Program,
+  AST_NODE_TYPES.StaticBlock,
+  AST_NODE_TYPES.TSModuleBlock,
+]);
+
+function isStatementList(node: TSESTree.Node | undefined): node is StatementList {
+  return STATEMENT_LISTS.has(node?.type ?? '');
 }
 
-function written(member: TSESTree.MemberExpression): boolean {
-  const user = member.parent;
-  return (
-    (user.type === AST_NODE_TYPES.AssignmentExpression && user.left === member) ||
-    user.type === AST_NODE_TYPES.UpdateExpression ||
-    (user.type === AST_NODE_TYPES.UnaryExpression && user.operator === 'delete')
-  );
+function statementsOf(parent: TSESTree.Node | undefined): readonly TSESTree.Statement[] {
+  if (parent?.type === AST_NODE_TYPES.SwitchCase) {
+    return parent.consequent;
+  }
+  return isStatementList(parent) ? parent.body : [];
+}
+
+export function statementsBefore(node: TSESTree.Node): readonly TSESTree.Statement[] {
+  return [node, ...ancestorsOf(node)].flatMap((step) => {
+    const siblings = statementsOf(step.parent);
+    const at = siblings.findIndex((sibling) => sibling === step);
+    return siblings.slice(0, Math.max(at, 0));
+  });
 }
 
 function readsMember(member: TSESTree.MemberExpression): boolean {
-  if (written(member)) {
+  if (isWrittenMember(member)) {
     return false;
   }
   const byKey =
@@ -174,62 +174,54 @@ function readsMember(member: TSESTree.MemberExpression): boolean {
   return called ? READING_STEPS.has(name) : name === 'length';
 }
 
-function onlyReads(node: TSESTree.Node): boolean {
-  const user = node.parent;
-  switch (user?.type) {
-    case AST_NODE_TYPES.MemberExpression:
-      return user.object === node && readsMember(user);
-    case AST_NODE_TYPES.CallExpression:
-      return calleeNameOf(user.callee) === 'zip';
-    case AST_NODE_TYPES.ForOfStatement:
-      return user.right === node;
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.SpreadElement:
-      return true;
-    default:
-      return user !== undefined && WRAPPERS.has(user.type) && onlyReads(user);
-  }
+const HANDING_ON = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.SpreadElement]);
+
+function isWalkedOrHandedOn(value: TSESTree.Node): boolean {
+  const user = value.parent;
+  return user?.type === AST_NODE_TYPES.ForOfStatement
+    ? user.right === value
+    : user !== undefined && HANDING_ON.has(user.type);
 }
 
-function functionAround(node: TSESTree.Node): TSESTree.Node | undefined {
-  const { parent } = node;
-  if (!parent) {
-    return undefined;
+function onlyReads(node: TSESTree.Node): boolean {
+  const value = outermostWrapper(node, WRAPPERS);
+  const user = value.parent;
+  if (user?.type === AST_NODE_TYPES.MemberExpression) {
+    return user.object === value && readsMember(user);
   }
-  return isFunction(parent) ? parent : functionAround(parent);
+  if (user?.type === AST_NODE_TYPES.CallExpression) {
+    return calleeNameOf(user.callee) === 'zip';
+  }
+  return isWalkedOrHandedOn(value);
 }
 
 export function mayChange(lists: Lists, check: TSESTree.Node): boolean {
-  const home = functionAround(check);
+  const home = enclosingFunction(check);
   return lists
     .flatMap((list) => list.references)
     .some((reference) => {
       const { identifier } = reference;
       const later = identifier.range[0] >= check.range[1];
-      const elsewhere = functionAround(identifier as TSESTree.Node) !== home;
-      return (
-        (later || elsewhere) && (reference.isWrite() || !onlyReads(identifier as TSESTree.Node))
-      );
+      const elsewhere = enclosingFunction(identifier) !== home;
+      return (later || elsewhere) && (reference.isWrite() || !onlyReads(identifier));
     });
 }
 
-function lengthsChecked(
-  sourceCode: SourceCode,
-  first: TSESTree.Node,
-  second: TSESTree.Node,
-  at: TSESTree.Node,
-): boolean {
-  const names = [unwrapped(first), unwrapped(second)];
-  const [left, right] = names.map((name) =>
-    name.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, name) : undefined,
-  );
+type Pair = readonly [TSESTree.Node, TSESTree.Node];
+
+function lengthsChecked(sourceCode: SourceCode, pair: Pair, at: TSESTree.Node): boolean {
+  const [left, right] = pair
+    .map((side) => unwrapped(side))
+    .map((name) =>
+      name.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, name) : undefined,
+    );
   if (left === undefined || right === undefined) {
     return false;
   }
   return statementsBefore(at).some(
     (statement) =>
       statement.type === AST_NODE_TYPES.IfStatement &&
-      leaves(statement.consequent) &&
+      endsByLeaving(statement.consequent) &&
       lengthsDiffer(sourceCode, statement.test, [left, right]) &&
       !mayChange([left, right], statement),
   );
@@ -237,8 +229,7 @@ function lengthsChecked(
 
 export function filteredOneSide(
   sourceCode: SourceCode,
-  first: TSESTree.Node,
-  second: TSESTree.Node,
+  [first, second]: Pair,
   at: TSESTree.Node,
 ): TSESTree.Node | undefined {
   if (derivedFrom(sourceCode, first, second)) {
@@ -250,7 +241,7 @@ export function filteredOneSide(
     const same = filterText(sourceCode, firstFilter) === filterText(sourceCode, secondFilter);
     return same ? undefined : first;
   }
-  if (lengthsChecked(sourceCode, first, second, at)) {
+  if (lengthsChecked(sourceCode, [first, second], at)) {
     return undefined;
   }
   if (firstFilter !== undefined) {

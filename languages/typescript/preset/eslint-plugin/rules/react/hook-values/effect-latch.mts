@@ -31,7 +31,7 @@ function besideSetter(sourceCode: SourceCode, callee: TSESTree.Identifier): stri
   return beside ? [value] : [];
 }
 
-const FILLING = new Set(['add', 'set', 'push']);
+const FILLING: ReadonlySet<string | undefined> = new Set(['add', 'set', 'push']);
 
 function currentOf(node: TSESTree.Node): string[] {
   return node.type === AST_NODE_TYPES.MemberExpression && nameOf(node.property) === 'current'
@@ -50,8 +50,7 @@ function writtenBy(sourceCode: SourceCode, node: TSESTree.Node): string[] {
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return [...writtenValue(sourceCode, callee), ...besideSetter(sourceCode, callee)];
   }
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    FILLING.has(nameOf(callee.property) ?? '')
+  return callee.type === AST_NODE_TYPES.MemberExpression && FILLING.has(nameOf(callee.property))
     ? currentOf(callee.object)
     : [];
 }
@@ -72,10 +71,11 @@ export function isLatched(
   within: (node: TSESTree.Node) => readonly TSESTree.Node[],
 ): boolean {
   const names = new Set(inside.flatMap((node) => writtenBy(sourceCode, node)));
-  const reads = (node: TSESTree.Node): boolean =>
-    [node, ...within(node)].some(
+  function reads(node: TSESTree.Node): boolean {
+    return [node, ...within(node)].some(
       (part) => part.type === AST_NODE_TYPES.Identifier && names.has(part.name),
     );
+  }
   if (names.size === 0) {
     return false;
   }

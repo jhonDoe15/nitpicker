@@ -33,16 +33,25 @@ function matchesSecondary(
   );
 }
 
+type LinePosition = { readonly key: string; readonly column: number };
+
+function linePosition(finding: CrossFinding): LinePosition | undefined {
+  const key = lineKey(finding);
+  const column = finding.location?.column;
+  return key !== undefined && column !== undefined && Number.isInteger(column)
+    ? { key, column }
+    : undefined;
+}
+
 function primaryStarts(
   reports: ReadonlyMap<string, Report>,
   { tool, rule }: Start,
 ): Map<string, number[]> {
   const starts = new Map<string, number[]>();
   for (const finding of reports.get(tool)?.findings ?? []) {
-    const key = finding.rule === rule ? lineKey(finding) : undefined;
-    const column = finding.location?.column;
-    if (key !== undefined && column !== undefined && Number.isInteger(column)) {
-      addToGroup(starts, key, column);
+    const position = finding.rule === rule ? linePosition(finding) : undefined;
+    if (position !== undefined) {
+      addToGroup(starts, position.key, position.column);
     }
   }
   return starts;
@@ -50,16 +59,13 @@ function primaryStarts(
 
 function coveredBy(overlaps: readonly Covering[]): (finding: CrossFinding) => boolean {
   return (finding: CrossFinding) => {
-    const key = lineKey(finding);
-    const column = finding.location?.column;
+    const position = linePosition(finding);
     return (
-      key !== undefined &&
-      column !== undefined &&
-      Number.isInteger(column) &&
+      position !== undefined &&
       overlaps.some(
         ({ secondary, starts }) =>
           matchesSecondary(finding, secondary) &&
-          (starts.get(key) ?? []).some((start) => start <= column),
+          (starts.get(position.key) ?? []).some((start) => start <= position.column),
       )
     );
   };
