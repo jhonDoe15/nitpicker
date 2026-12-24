@@ -1,12 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
-import { DJANGO_TEST_FILES } from '../configuration/pytest/collection-options.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { DJANGO_TEST_FILES } from './collection-options.mts';
 import {
   ROOT_TEST_DIRECTORIES,
   TEST_DIRECTORIES,
   TOP_LEVEL_TEST_DIRECTORIES,
-} from '../../catalog/python-project.mts';
+} from '../../../catalog/python-project.mts';
 
 const STANDARD_TEST_FILES = ['test_*.py', '*_test.py', 'conftest.py'];
 

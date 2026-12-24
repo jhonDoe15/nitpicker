@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, type Dirent } from 'node:fs';
 import path from 'node:path';
-import { importRoots } from '../../catalog/python-project.mts';
-import { textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { importRoots } from '../../../catalog/python-project.mts';
+import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { toolLayers } from './project-tool-layers.mts';
-import type { ToolContext, ToolLayers } from './typed/tool-types.mts';
+import type { ToolContext, ToolLayers } from '../typed/tool-types.mts';
 
 export const MYPY_TOOL = 'mypy';
 export const MYPY_LOOKED =

@@ -40,11 +40,11 @@ export type RetargetItem = Retarget & {
   readonly graph: ProjectGraph;
 };
 
-function specifierFor(from: string, entry: string, style: string | undefined): string {
+function specifierFor(from: string, entry: string, style: string): string {
   const base = entry.replace(CODE_FILE, '');
   const relative = path.posix.relative(path.posix.dirname(from), base);
   const bare = relative.startsWith('.') ? relative : `./${relative}`;
-  const styleExtension = style === undefined ? undefined : CODE_FILE.exec(style)?.[0];
+  const styleExtension = CODE_FILE.exec(style)?.[0];
   if (styleExtension === undefined) {
     return bare;
   }
@@ -54,25 +54,40 @@ function specifierFor(from: string, entry: string, style: string | undefined): s
   return `${bare}${extension}`;
 }
 
-function importedNames(node: TypeScript.Node): ImportedName[] | undefined {
-  if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node))) {
+type Bindings = {
+  readonly elements: TypeScript.NodeArray<TypeScript.ImportSpecifier | TypeScript.ExportSpecifier>;
+  readonly typeOnly: boolean;
+};
+
+function importBindings(clause: TypeScript.ImportClause | undefined): Bindings | undefined {
+  if (clause === undefined || clause.name !== undefined) {
     return undefined;
   }
-  const clause = ts.isImportDeclaration(node) ? node.importClause : node.exportClause;
-  const bindings =
-    clause !== undefined && ts.isImportClause(clause) ? clause.namedBindings : clause;
-  if (clause === undefined || (ts.isImportClause(clause) && clause.name !== undefined)) {
-    return undefined;
+  const { namedBindings } = clause;
+  return namedBindings !== undefined && ts.isNamedImports(namedBindings)
+    ? { elements: namedBindings.elements, typeOnly: fieldOf(clause, 'isTypeOnly') === true }
+    : undefined;
+}
+
+function exportBindings(node: TypeScript.ExportDeclaration): Bindings | undefined {
+  const clause = node.exportClause;
+  return clause !== undefined && ts.isNamedExports(clause)
+    ? { elements: clause.elements, typeOnly: node.isTypeOnly }
+    : undefined;
+}
+
+function bindingsOf(node: TypeScript.Node): Bindings | undefined {
+  if (ts.isImportDeclaration(node)) {
+    return importBindings(node.importClause);
   }
-  if (bindings === undefined || !(ts.isNamedImports(bindings) || ts.isNamedExports(bindings))) {
-    return undefined;
-  }
-  const typeOnly =
-    (ts.isImportClause(clause) && fieldOf(clause, 'isTypeOnly') === true) ||
-    (ts.isExportDeclaration(node) && node.isTypeOnly);
-  return bindings.elements.map((element) => ({
+  return ts.isExportDeclaration(node) ? exportBindings(node) : undefined;
+}
+
+export function importedNames(node: TypeScript.Node): ImportedName[] | undefined {
+  const bindings = bindingsOf(node);
+  return bindings?.elements.map((element) => ({
     name: (element.propertyName ?? element.name).text,
-    typeOnly: typeOnly || element.isTypeOnly,
+    typeOnly: bindings.typeOnly || element.isTypeOnly,
   }));
 }
 
@@ -140,21 +155,20 @@ function rewrittenEdits(
     readonly missing: readonly ImportedName[];
   },
 ): ReplaceEdit[] {
-  const specifier = references[0]?.specifier;
-  const edits = references.flatMap(({ literal }) =>
-    literal === undefined
-      ? []
-      : [
-          replaceEdit(
-            from,
-            [literal.getStart() + 1, literal.end - 1],
-            specifierFor(from, entry, specifier),
-          ),
-        ],
-  );
+  const style = String(references[0]?.specifier);
+  const edits = references
+    .map(({ literal }) => literal)
+    .filter((literal) => literal !== undefined)
+    .map((literal) =>
+      replaceEdit(
+        from,
+        [literal.getStart() + 1, literal.end - 1],
+        specifierFor(from, entry, style),
+      ),
+    );
   return missing.length === 0
     ? edits
-    : [...edits, entryAppend(project, { entry, target, missing, style: specifier ?? '' })];
+    : [...edits, entryAppend(project, { entry, target, missing, style })];
 }
 
 function addsCycle(
@@ -164,17 +178,33 @@ function addsCycle(
   return reachable(graph, entry, from) || (adds && reachable(graph, target, entry));
 }
 
-export function retargetEdits(
-  context: FixContext,
-  project: Project,
-  { from, target, entry, touched, graph }: RetargetItem,
-): Retargeted {
-  const references = moduleReferences(project.sourceFile(from)).filter(
+function referencesInto(project: Project, from: string, target: string): ModuleReference[] {
+  return moduleReferences(project.sourceFile(from)).filter(
     ({ kind, specifier }) =>
       (kind === 'import' || kind === 'export') &&
       specifier !== undefined &&
       project.resolve(specifier, from) === target,
   );
+}
+
+function entryUnavailable(
+  context: FixContext,
+  { entry, touched }: Pick<RetargetItem, 'entry' | 'touched'>,
+): Retargeted | undefined {
+  if (touched.has(entry)) {
+    return { later: true };
+  }
+  return context.accepts(entry)
+    ? undefined
+    : declined(`${entry} is outside the files --fix covers`);
+}
+
+export function retargetEdits(
+  context: FixContext,
+  project: Project,
+  { from, target, entry, touched, graph }: RetargetItem,
+): Retargeted {
+  const references = referencesInto(project, from, target);
   const found = references.map(({ node }) => importedNames(node));
   const names = found.flatMap((each) => each ?? []);
   if (references.length === 0 || found.includes(undefined)) {
@@ -186,10 +216,10 @@ export function retargetEdits(
   if (addsCycle(graph, { from, target, entry, adds: missing.length > 0 })) {
     return declined(`pointing ${from} at ${entry} would add an import cycle`);
   }
-  if (missing.length > 0 && (touched.has(entry) || !context.accepts(entry))) {
-    return touched.has(entry)
-      ? { later: true }
-      : declined(`${entry} is outside the files --fix covers`);
+  const unavailable =
+    missing.length > 0 ? entryUnavailable(context, { entry, touched }) : undefined;
+  if (unavailable !== undefined) {
+    return unavailable;
   }
   const all = rewrittenEdits(project, { from, target, entry, references, missing });
   const unsafe = verifyEdits(context, project, all);
@@ -198,12 +228,7 @@ export function retargetEdits(
 }
 
 export function importLine(project: Project, from: string, target: string): number {
-  const reference = moduleReferences(project.sourceFile(from)).find(
-    ({ kind, specifier }) =>
-      (kind === 'import' || kind === 'export') &&
-      specifier !== undefined &&
-      project.resolve(specifier, from) === target,
-  );
+  const [reference] = referencesInto(project, from, target);
   return reference === undefined ? 1 : project.lineOf(from, reference.node.getStart());
 }
 

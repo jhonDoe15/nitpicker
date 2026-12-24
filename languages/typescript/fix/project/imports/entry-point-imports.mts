@@ -77,12 +77,7 @@ export const publicAlternativeBypassRecipe: ProjectRecipe = {
 };
 
 function featureEntry(project: Project, target: string): string | undefined {
-  const feature = new RegExp(`${layoutFeatures().feature}/`, 'u').exec(target);
-  const directory =
-    feature === null ? undefined : target.slice(0, feature.index + feature[0].length);
-  if (directory === undefined) {
-    return undefined;
-  }
+  const directory = target.replace(new RegExp(`(${layoutFeatures().feature}/).*$`, 'u'), '$1');
   return ENTRY_EXTENSIONS.map((extension) => `${directory}index.${extension}`).find((name) =>
     project.has(name),
   );
@@ -101,9 +96,7 @@ function internalItems(context: FixContext, project: Project): Item[] {
     }
     const targets = moduleReferences(project.sourceFile(from))
       .filter(({ kind }) => kind === 'import' || kind === 'export')
-      .map(({ specifier }) =>
-        specifier === undefined ? undefined : project.resolve(specifier, from),
-      )
+      .map(({ specifier }) => project.resolve(String(specifier), from))
       .flatMap((target) => (target !== undefined && internal.test(target) ? [target] : []));
     return [...new Set(targets)].flatMap((target) => {
       const entry = featureEntry(project, target);

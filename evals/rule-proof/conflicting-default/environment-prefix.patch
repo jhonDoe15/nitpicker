@@ -1,0 +1,14 @@
+diff --git a/core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java b/core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java
+index 1917566..850cf38 100644
+--- a/core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java
++++ b/core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java
+@@ -26,6 +26,9 @@ import lombok.extern.slf4j.Slf4j;
+ @Component
+ public class MetricsCollector {
+ 
++    @org.springframework.beans.factory.annotation.Value("${conductor.environment.env.prefix:CONDUCTOR_}")
++    private String environmentPrefix;
++
+     public MetricsCollector(MeterRegistry... registries) {
+         log.info("=========");
+         log.info("Conductor configured with {} metrics registries", registries.length);

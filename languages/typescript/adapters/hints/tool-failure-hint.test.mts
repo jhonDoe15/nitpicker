@@ -61,3 +61,11 @@ describe('withTypeScriptHint', () => {
     expect(withTypeScriptHint(failure).cause).toBe(failure);
   });
 });
+
+describe('a failure that is not an error', () => {
+  it('keeps its text', () => {
+    expect(hinted('boom')).toBe(
+      `boom. See ${textOf(troubleshootingUrl('a-typescript-or-javascript-tool-fails'))}`,
+    );
+  });
+});

@@ -30,7 +30,10 @@ function loadedEstree(): Estree {
   const parserPath = createRequire(load.resolve('typescript-eslint')).resolve(
     '@typescript-eslint/parser',
   );
-  const fromParser = createRequire(parserPath);
+  return estreeFrom(createRequire(parserPath));
+}
+
+export function estreeFrom(fromParser: (id: string) => unknown): Estree {
   const parser: unknown = fromParser('@typescript-eslint/typescript-estree');
   if (!isParser(parser)) {
     throw new TypeError('@typescript-eslint/typescript-estree does not export a parser');
@@ -63,22 +66,26 @@ export function parseProgram(text: string, file: string): ProgramResult {
 function parsedProgram(text: string, file: string): ProgramResult {
   try {
     const estree = cachedValue(loaded, 'estree', loadedEstree);
-    const ast = estree.parser.parse(text, {
-      jsx: false,
-      sourceType: 'module',
-      range: true,
-      loc: true,
-      comment: true,
-      filePath: file,
-    });
-    const { visitorKeys } = estree;
-    if (!(isProgram(ast) && isVisitorKeys(visitorKeys))) {
-      throw new TypeError('the parser returned no program');
-    }
-    return { ast, visitorKeys };
+    return programOf(estree, { text, file });
   } catch {
     return { kind: 'unparsable' };
   }
+}
+
+export function programOf(estree: Estree, { text, file }: ParseInput): ParsedProgram {
+  const ast = estree.parser.parse(text, {
+    jsx: false,
+    sourceType: 'module',
+    range: true,
+    loc: true,
+    comment: true,
+    filePath: file,
+  });
+  const { visitorKeys } = estree;
+  if (!(isProgram(ast) && isVisitorKeys(visitorKeys))) {
+    throw new TypeError('the parser returned no program');
+  }
+  return { ast, visitorKeys };
 }
 
 export function withParents({ ast, visitorKeys }: ParsedProgram): TSESTree.Node[] {

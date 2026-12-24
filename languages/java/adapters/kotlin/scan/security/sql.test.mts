@@ -240,3 +240,27 @@ describe('sqlStringBuilding on a file without a final newline', () => {
     expect(sqlStringBuilding(scanKotlinSource(source), { declarations })).toEqual([]);
   });
 });
+
+describe('constants joined from literals', () => {
+  it.each([
+    ['a joined constant', ['const val sorting = "id" + "name"']],
+    ['a typed constant over two lines', ['const val sorting: String = "id" +', '  "name"']],
+    ['a constant built from another', ['const val sorting = PREFIX + "name"']],
+  ])('takes %s as fixed', (_name, declaration) => {
+    const query = 'val sql = "SELECT * FROM users ORDER BY $sorting"';
+
+    expect(found([...declaration, query])).toEqual([]);
+  });
+
+  it('still reports a parameter that shares the name of a constant', () => {
+    expect(
+      found(
+        [
+          'const val sorting = "id" + "name"',
+          'fun f(sorting: String) = db.query("SELECT * FROM users ORDER BY $sorting")',
+        ],
+        'class Repo {',
+      ),
+    ).toEqual([3]);
+  });
+});

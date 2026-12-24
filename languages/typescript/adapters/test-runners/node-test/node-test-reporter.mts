@@ -116,6 +116,37 @@ function isFileItself(data: ResultData): boolean {
   );
 }
 
+function liftedChildren(state: FileState, data: ResultData): PendingEntry[] {
+  const firstChild = state.pending.findIndex(({ nesting }) => nesting > data.nesting);
+  const children = firstChild === -1 ? [] : prefixed(data.name, state.pending.splice(firstChild));
+  return withHookFailure(children, data.details?.error).map((child) => ({
+    ...child,
+    nesting: data.nesting,
+  }));
+}
+
+function failureTypeOf(data: ResultData): unknown {
+  return data.details?.error?.failureType;
+}
+
+function ownEntries(
+  type: ResultEvent['type'],
+  data: ResultData,
+  hasChildren: boolean,
+): PendingEntry[] {
+  const isSuite = data.details?.type === 'suite';
+  const subtestsOnly = failureTypeOf(data) === 'subtestsFailed';
+  return isSuite || (hasChildren && (type === 'test:pass' || subtestsOnly))
+    ? []
+    : [
+        {
+          nesting: data.nesting,
+          entry: entryFor(type, data),
+          cancelled: failureTypeOf(data) === CANCELLED_BY_PARENT,
+        },
+      ];
+}
+
 function record(state: FileState, type: ResultEvent['type'], data: ResultData): void {
   if (isFileItself(data)) {
     if (type === TEST_FAIL) {
@@ -123,25 +154,8 @@ function record(state: FileState, type: ResultEvent['type'], data: ResultData): 
     }
     return;
   }
-  const firstChild = state.pending.findIndex(({ nesting }) => nesting > data.nesting);
-  const children = firstChild === -1 ? [] : prefixed(data.name, state.pending.splice(firstChild));
-  const lifted = withHookFailure(children, data.details?.error).map((child) => ({
-    ...child,
-    nesting: data.nesting,
-  }));
-  const isSuite = data.details?.type === 'suite';
-  const subtestsOnly = data.details?.error?.failureType === 'subtestsFailed';
-  const own =
-    isSuite || (children.length > 0 && (type === 'test:pass' || subtestsOnly))
-      ? []
-      : [
-          {
-            nesting: data.nesting,
-            entry: entryFor(type, data),
-            cancelled: data.details?.error?.failureType === CANCELLED_BY_PARENT,
-          },
-        ];
-  appendAll(state.pending, [...lifted, ...own]);
+  const lifted = liftedChildren(state, data);
+  appendAll(state.pending, [...lifted, ...ownEntries(type, data, lifted.length > 0)]);
 }
 
 const ERROR_LINE = /^\w*Error\b/u;

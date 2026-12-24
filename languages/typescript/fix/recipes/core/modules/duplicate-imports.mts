@@ -62,12 +62,20 @@ function hasImportComment(sourceCode: SourceCode, first: Import, later: Import):
   );
 }
 
-function merged({ text, sourceCode, node }: CoreRequest): CorePlan {
-  const later = node.type === AST_NODE_TYPES.ImportDeclaration ? node : undefined;
-  const first = later === undefined ? undefined : firstImport(later);
-  if (later === undefined || first === undefined) {
+function importPair(node: TSESTree.Node): { first: Import; later: Import } | undefined {
+  if (node.type !== AST_NODE_TYPES.ImportDeclaration) {
+    return undefined;
+  }
+  const first = firstImport(node);
+  return first === undefined ? undefined : { first, later: node };
+}
+
+export function merged({ text, sourceCode, node }: CoreRequest): CorePlan {
+  const pair = importPair(node);
+  if (pair === undefined) {
     return { declined: 'the earlier import of the module was not found' };
   }
+  const { first, later } = pair;
   const firstParts = partsOf(text, first);
   const laterParts = partsOf(text, later);
   if (firstParts === undefined || laterParts === undefined) {

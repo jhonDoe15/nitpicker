@@ -59,7 +59,7 @@ function isIntegrationTest(file: string, testRoots: readonly string[]): boolean 
       return false;
     }
     const [folder] = file.slice(root.length + 1).split('/');
-    return [path.posix.basename(root), folder ?? ''].some((name) =>
+    return [path.posix.basename(root), String(folder)].some((name) =>
       INTEGRATION_FOLDERS.includes(name),
     );
   });

@@ -1,10 +1,10 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { attempt } from '../project-tools/project-tool-layers.mts';
-import { readProjectFile, toml } from '../../libraries/project-files.mts';
-import { normalizeRequirementName } from '../../libraries/python-dependencies.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { DeclaredNames } from './typed/import-scan-types.mts';
+import { attempt } from '../adapters/project-tools/layers/project-tool-layers.mts';
+import { readProjectFile, toml } from './project-files.mts';
+import { normalizeRequirementName } from './python-dependencies.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import type { DeclaredNames } from '../adapters/imports/typed/import-scan-types.mts';
 
 const ROOT_TOOL_FILES = new Set([
   'setup.py',

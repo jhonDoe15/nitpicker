@@ -25,8 +25,8 @@ function expectedName(
   if (name === undefined || formats === undefined) {
     return undefined;
   }
-  const [format = ''] = formats.split(', ');
-  const [prefix = ''] = UNDERSCORES.exec(name) ?? [];
+  const format = String(formats.split(', ')[0]);
+  const prefix = String(UNDERSCORES.exec(name)?.[0]);
   const converted = inCasing(name.slice(prefix.length), format);
   return converted === undefined || converted === ''
     ? undefined
@@ -41,7 +41,7 @@ function optionsFor(context: FixContext): readonly unknown[] {
   }).slice(1);
 }
 
-function planMessage({ context, project, name, message }: PlanRequest): Planned | undefined {
+export function planMessage({ context, project, name, message }: PlanRequest): Planned | undefined {
   const wanted = expectedName(message.message);
   if (message.messageId !== 'doesNotMatchFormat' || wanted === undefined) {
     return undefined;

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { listProductionModules } from '../../../adapters/analysis/python-sources.mts';
 import type { ToolContext } from '../../../adapters/typed/context/tool-context-types.mts';
 import type { DocComment, NamedFile } from '../../typed/fix-types.mts';
-import { run } from '../../../adapters/execution/python-process.mts';
+import { run } from '../../../adapters/execution/processes/python-process.mts';
 import { writeLines } from '../../../../../shared/filesystem.mts';
 
 const SCAN_SCRIPT = path.join(

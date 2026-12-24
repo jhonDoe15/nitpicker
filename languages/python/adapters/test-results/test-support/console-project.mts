@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from '../../test-runs/test-step.mts';
+import { test } from '../../execution/test-step.mts';
 import { createToolContext } from '../../test-support/typed/tool-context.mts';
 import {
   type ConsoleEntry as Entry,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected } from '../typed/typed-scan.mts';
+import { type Check, type Subjected, scanKotlinSource } from '../typed/typed-scan.mts';
 import { foundRuleSubjectLines as found } from '../typed/scan-found.mts';
 import {
   testClassesWithoutTests as untypedTestClassesWithoutTests,
@@ -92,5 +92,16 @@ describe('testHelpersInSource', () => {
         'package demo\n\nimport kotlin.math.max\n// import org.junit.Test\n',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('a detached test with brackets and quotes in its name', () => {
+  it('is named as written', () => {
+    const name = '`adds (two) {items} / it\'s "all"`';
+    const source = `class CartTest {\n  @Test\n  fun a() {}\n\n  fun ${name}() {\n  }\n}\n`;
+
+    expect(testClassesWithoutTests(scanKotlinSource(source)).map(({ subject }) => subject)).toEqual(
+      [name],
+    );
   });
 });

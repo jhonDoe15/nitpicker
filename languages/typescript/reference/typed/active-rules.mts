@@ -1,4 +1,4 @@
-import type { ESLint, Linter } from 'eslint';
+import type { Linter } from 'eslint';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { RuleFacts, RuleForm } from './inventory-types.mts';
 
@@ -78,12 +78,18 @@ export type ActiveRule = {
   readonly forms: readonly RuleForm[];
 };
 
+type ConfigReader = new (options: {
+  readonly cwd: string;
+  readonly overrideConfigFile: true;
+  readonly overrideConfig: Linter.Config;
+}) => { calculateConfigForFile: (file: string) => Promise<unknown> };
+
 export async function activeRules(
   {
     ESLint: eslintClass,
     cwd,
     files,
-  }: { ESLint: typeof ESLint; cwd: string; files: readonly string[] },
+  }: { ESLint: ConfigReader; cwd: string; files: readonly string[] },
   [tool, config]: ConfigEntry,
 ): Promise<ActiveRule[]> {
   const eslint = new eslintClass({ cwd, overrideConfigFile: true, overrideConfig: config });
