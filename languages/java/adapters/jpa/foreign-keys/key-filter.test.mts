@@ -163,3 +163,18 @@ describe('foreignKeyGate', () => {
     ]);
   });
 });
+
+describe('findings whose entity cannot be read', () => {
+  const unread = [
+    { ...finding(), path: '../Outside.java' },
+    { ...finding(), path: 'src/main/java/shop/Gone.java' },
+    { tool: 'pmd', rule: FOREIGN_KEY_RULE, path: ORDER_FILE },
+  ];
+
+  it('keeps them', () => {
+    const root = project({ [ORDER_FILE]: ORDER });
+    const options = { projectRoot: root, sourceRoots: SOURCE_ROOTS, checks: () => true };
+
+    expect(withUnindexedForeignKeys(unread, options)).toEqual(unread);
+  });
+});

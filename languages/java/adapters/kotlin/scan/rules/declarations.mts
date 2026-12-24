@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   MUTABLE_MODULE_STATE,
   GENERIC_TYPE_NAME,
@@ -219,8 +220,8 @@ function fileFindings(file: string | undefined, declaredNames: string[]): Flagge
 
 function declaredTypes(code: string): DeclaredType[] {
   return [...code.matchAll(TYPE_DECLARATION)].map((match) => ({
-    name: match[1] ?? '',
-    header: match[2] ?? '',
+    name: textOf(match[1]),
+    header: textOf(match[2]),
     offset: match.index,
   }));
 }

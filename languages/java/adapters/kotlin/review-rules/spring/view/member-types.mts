@@ -52,7 +52,7 @@ const COMPONENTS = new Map([
 const PAGES = new Set(['Page', 'Slice']);
 
 export function simpleName(type: string | undefined): string {
-  return lastSegment(typeName(type)) ?? '';
+  return lastSegment(typeName(type));
 }
 
 export function isCollectionType(type: string | undefined): boolean {

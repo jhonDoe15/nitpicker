@@ -39,13 +39,13 @@ function argumentsOf(text: string, open: number): Span[] {
   return [];
 }
 
-function lambdaNames(argument: string): (string | undefined)[] {
+function lambdaNames(argument: string): string[] {
   const header = LAMBDA_PARAMETERS.exec(argument);
   const listed = header?.[1] ?? header?.[2] ?? '';
   return listed
     .split(',')
-    .map((part) => part.trim().split(/\s+/u).at(-1))
-    .filter((name) => /^[A-Za-z_$][\w$]*$/u.test(name ?? ''));
+    .map((part) => String(part.trim().split(/\s+/u).at(-1)))
+    .filter((name) => /^[A-Za-z_$][\w$]*$/u.test(name));
 }
 
 function closes(argument: string): boolean {
@@ -53,7 +53,7 @@ function closes(argument: string): boolean {
     TYPE_METHOD_REFERENCE.test(argument) ||
     lambdaNames(argument).some((name) =>
       new RegExp(
-        String.raw`(?<![\w$.])${escapeRegExp(name ?? '')}\s*(?:\.\s*close\s*\(\s*\)|::\s*close\b)`,
+        String.raw`(?<![\w$.])${escapeRegExp(name)}\s*(?:\.\s*close\s*\(\s*\)|::\s*close\b)`,
         'u',
       ).test(argument),
     )

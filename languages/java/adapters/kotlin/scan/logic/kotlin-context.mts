@@ -22,7 +22,7 @@ function openingIndex(code: string, close: number): number {
   let depth = 0;
   const indexes = Array.from({ length: close + 1 }, (_, step) => close - step);
   for (const index of indexes) {
-    depth += PAREN_STEPS[code[index] ?? ''] ?? 0;
+    depth += PAREN_STEPS[code.charAt(index)] ?? 0;
     if (depth === 0) {
       return index;
     }
