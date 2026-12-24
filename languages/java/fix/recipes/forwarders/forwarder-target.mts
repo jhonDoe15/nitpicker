@@ -106,9 +106,9 @@ function isBodiless(source: Source, target: string): boolean {
     String.raw`([\w>\]]+)\s+${escapeRegExp(target)}\s*\([^()]*\)\s*(?:throws[^;{]*)?;`,
     'gu',
   );
-  return [...source.code.matchAll(declaration)].some(
-    (found) => !STATEMENT_WORDS.has(found[1] ?? ''),
-  );
+  return [...source.code.matchAll(declaration)]
+    .flatMap((found) => found.slice(1, 2))
+    .some((word) => !STATEMENT_WORDS.has(word));
 }
 
 function typeOf(forwarder: Forwarder, sources: readonly Source[], fqn: string) {

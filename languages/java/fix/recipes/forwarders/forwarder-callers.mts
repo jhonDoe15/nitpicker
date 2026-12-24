@@ -23,10 +23,6 @@ function isDeclined(scan: Scan): scan is { readonly declined: string } {
   return 'declined' in scan;
 }
 
-function typeNameOf(forwarder: Forwarder, resolved: Resolved): string {
-  return forwarder.qualifier ?? resolved.type.name;
-}
-
 function editOf(forwarder: Forwarder, resolved: Resolved, { at, qualifierAt }: Call): SpanEdit {
   const end = at + forwarder.method.name.length;
   if (forwarder.kind === 'shim') {
@@ -35,7 +31,7 @@ function editOf(forwarder: Forwarder, resolved: Resolved, { at, qualifierAt }: C
   return {
     start: qualifierAt ?? at,
     end,
-    text: `${typeNameOf(forwarder, resolved)}.${forwarder.target}`,
+    text: `${resolved.type.name}.${forwarder.target}`,
   };
 }
 
@@ -43,7 +39,7 @@ function importNeed(forwarder: Forwarder, resolved: Resolved, source: Source): s
   if (forwarder.kind === 'shim' || source.path === forwarder.source.path) {
     return 'none';
   }
-  const standing = standingOf(source, typeNameOf(forwarder, resolved), resolved.fqn);
+  const standing = standingOf(source, resolved.type.name, resolved.fqn);
   const samePackage = source.packageName === resolved.source.packageName;
   if (standing === 'same' || (standing === 'free' && samePackage)) {
     return 'none';

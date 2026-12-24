@@ -44,7 +44,7 @@ function declaredType(code: string, name: string): string | undefined {
     'gu',
   );
   return [...code.matchAll(declaration)]
-    .map((found) => found[1] ?? '')
+    .flatMap((found) => found.slice(1, 2))
     .find((type) => !STATEMENT_WORDS.has(type));
 }
 
