@@ -93,8 +93,10 @@ function stricterThresholds(
 ): Record<string, number> {
   return Object.fromEntries(
     union(Object.keys(base), Object.keys(head)).map((key) => {
-      const limits = [base[key] ?? defaults[key], head[key] ?? defaults[key]];
-      return [key, Math.min(...limits.filter((limit) => limit !== undefined))];
+      const limits = [base[key] ?? defaults[key], head[key] ?? defaults[key]].filter(
+        (limit) => limit !== undefined,
+      );
+      return [key, limits.reduce((lowest, limit) => Math.min(lowest, limit))];
     }),
   );
 }

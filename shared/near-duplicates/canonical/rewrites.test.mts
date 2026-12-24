@@ -14,7 +14,7 @@ import {
 } from '../test-support/trees.mts';
 import { MAX_ROUNDS, canonicalTree } from './canonical.mts';
 import { collapsedNegation, libraryMatch, loopMatch } from './library.mts';
-import { asReference, sameReference } from './library/references.mts';
+import { EXPRESSION_KIND, asReference, sameReference } from './library/references.mts';
 import { rewriteExpression } from './expressions.mts';
 import { rewriteStatements } from './statements.mts';
 import { accessesOf } from './effects.mts';
@@ -171,7 +171,7 @@ function lambdaOutline(body: string, parameter = 'x'): string {
 }
 
 function reference(value: string | undefined): TreeNode {
-  return make('expression', [], value === undefined ? {} : { value });
+  return make(EXPRESSION_KIND, [], value === undefined ? {} : { value });
 }
 
 function matchOutline(iterable: string, body: string): string {
@@ -376,7 +376,7 @@ describe('a loop that searches and then returns a flag', () => {
 
 describe('a negation of a negated any', () => {
   it('collapses to the any', () => {
-    const any = make('expression', [ITEMS], { value: 'any' });
+    const any = make(EXPRESSION_KIND, [ITEMS], { value: 'any' });
     const twice = make('unary', [make('unary', [any], { value: '!' })], { value: '!' });
 
     expect([collapsedNegation(twice), collapsedNegation(any)]).toEqual([any, undefined]);
@@ -448,7 +448,7 @@ describe('what a rewrite reads about its operands', () => {
         make('block', [make('evaluate', [identifier('ok')])]),
       ]),
     ],
-    ['an expression that is no method reference', make('expression', [], { value: 'other' })],
+    ['an expression that is no method reference', make(EXPRESSION_KIND, [], { value: 'other' })],
   ])('reads no predicate from %s', (_case, predicate) => {
     const call = callOf(memberOf(identifier('items'), 'some'), predicate);
 

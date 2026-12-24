@@ -149,10 +149,10 @@ export function alignHunks(
   sources: LineSource['sources'],
 ): Alignment | undefined {
   const language = languageOfPath(filePath);
-  if (language === undefined || sources === undefined || hunks.some((hunk) => !hunk.complete)) {
+  if (language === undefined || hunks.some((hunk) => !hunk.complete)) {
     return undefined;
   }
-  if (sources.base === undefined || sources.head === undefined) {
+  if (sources?.base === undefined || sources.head === undefined) {
     return undefined;
   }
   const base = describedLinesOf(sources.base, language);

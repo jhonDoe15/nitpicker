@@ -1,5 +1,6 @@
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { analyzerNameOf } from '../../../../shared/values/analyzers.mts';
 
 export type SplitReport = {
   readonly own: unknown;
@@ -17,10 +18,6 @@ export type CarriedOutcome = {
   readonly toolErrors: ReportEntry[];
   readonly skipped: Map<string, unknown>;
 };
-
-function nameOf(analyzer: unknown): string {
-  return textOf(fieldOf(analyzer, 'name'));
-}
 
 function carries(analyzer: unknown): boolean {
   return fieldOf(analyzer, 'carries') === true;
@@ -53,7 +50,7 @@ function carrierOf(analyzer: unknown, carriers: ReadonlyMap<string, unknown>): u
 
 export function planCarried(analyzers: readonly unknown[]): CarryPlan {
   const carriers = new Map(
-    analyzers.filter(carries).map((analyzer) => [nameOf(analyzer), analyzer] as const),
+    analyzers.filter(carries).map((analyzer) => [analyzerNameOf(analyzer), analyzer] as const),
   );
   const carriedBy = Map.groupBy(
     analyzers.filter((analyzer) => carrierOf(analyzer, carriers) !== undefined),
@@ -66,7 +63,7 @@ export function planCarried(analyzers: readonly unknown[]): CarryPlan {
 }
 
 export function carriedNames(plan: CarryPlan, analyzer: unknown): string[] {
-  return (plan.carriedBy.get(analyzer) ?? []).map(nameOf);
+  return (plan.carriedBy.get(analyzer) ?? []).map(analyzerNameOf);
 }
 
 function carrierFailure(
@@ -115,8 +112,8 @@ function recordCarried(
   carrier: unknown,
   carried: readonly unknown[],
 ): void {
-  const carrierName = nameOf(carrier);
-  const names = carried.map(nameOf);
+  const carrierName = analyzerNameOf(carrier);
+  const names = carried.map(analyzerNameOf);
   const report = outcome.reports.get(carrierName);
   if (report === undefined) {
     recordMissing(outcome, carrierName, names);

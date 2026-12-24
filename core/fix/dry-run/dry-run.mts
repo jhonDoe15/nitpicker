@@ -11,15 +11,12 @@ import {
   type Journal,
 } from './journal-types.mts';
 import type { DryRunPlan } from '../typed/fix-types.mts';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 
 function differs(before: FileState | undefined, after: FileState | undefined) {
   return before === undefined || after === undefined
     ? before !== after
     : !before.bytes.equals(after.bytes);
-}
-
-function repositoryName(repositoryRoot: string, file: string) {
-  return path.relative(repositoryRoot, file).split(path.sep).join('/');
 }
 
 type DryRunRequest<Result> = {
@@ -31,7 +28,7 @@ type DryRunRequest<Result> = {
 function changesOf(journal: Journal, repositoryRoot: string): Change[] {
   return [...journal.originals]
     .map(([file, original]) => ({
-      name: repositoryName(repositoryRoot, file),
+      name: posixRelative(repositoryRoot, file),
       before: savedOf(original),
       after: currentOf(file),
     }))
@@ -46,7 +43,7 @@ function restore(journal: Journal) {
 }
 
 function fixesOf(journal: Journal, repositoryRoot: string): DryRunPlan['fixes'] {
-  const prefix = repositoryName(repositoryRoot, realpathSync(journal.projectRoot));
+  const prefix = posixRelative(repositoryRoot, realpathSync(journal.projectRoot));
   return journal.events.map(({ files, scope: _scope, lines: _lines, ...event }) => ({
     ...event,
     files: files.map((name) => (prefix === '' ? name : `${prefix}/${name}`)),

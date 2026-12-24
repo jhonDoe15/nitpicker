@@ -161,29 +161,26 @@ function violationOccurrence(
     : numbering.occurrence;
 }
 
-export function addLimitViolations(
-  findings: Finding[],
-  {
-    analyzerName,
-    entry,
-    numbering,
-    messageOptions: { hints },
-    linesReportedOutside,
-  }: LimitViolations,
-): void {
+export function limitViolations({
+  analyzerName,
+  entry,
+  numbering,
+  messageOptions: { hints },
+  linesReportedOutside,
+}: LimitViolations): Finding[] {
   const sourceHash = textOf(
     entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
   );
-  for (const [metricName, { limit, ruleId }] of Object.entries(FUNCTION_STRUCTURE_LIMITS)) {
+  return Object.entries(FUNCTION_STRUCTURE_LIMITS).flatMap(([metricName, { limit, ruleId }]) => {
     const metricValue = entry[metricName];
     if (
       typeof metricValue !== 'number' ||
       metricValue <= limit ||
       isExcused(metricName, { entry, linesReportedOutside })
     ) {
-      continue;
+      return [];
     }
-    findings.push(
+    return [
       limitFinding({
         analyzerName,
         entry,
@@ -194,6 +191,6 @@ export function addLimitViolations(
         sourceHash,
         hint: hints[metricName],
       }),
-    );
-  }
+    ];
+  });
 }

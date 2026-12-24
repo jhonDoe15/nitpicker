@@ -26,7 +26,7 @@ const BEYOND_SIGN = new Map<string, (number: number) => boolean>([
   ['>', (number) => number >= 1],
   ['>=', (number) => number >= 2],
   ['<', (number) => number <= -1],
-  ['<=', (number) => number <= -2],
+  ['<=', (number) => -number >= 2],
 ]);
 const SIGN_ONLY: Readonly<Partial<Record<Language, ReadonlySet<string>>>> = {
   kotlin: new Set(['compareTo', COMPARE, 'compareValues']),

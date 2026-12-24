@@ -3,8 +3,11 @@ import { normalizeReportPath } from '../paths/report-path.mts';
 export function decodeOrKeepRawUri(uri: string): string {
   try {
     return decodeURIComponent(uri);
-  } catch {
-    return uri;
+  } catch (error) {
+    if (error instanceof URIError) {
+      return uri;
+    }
+    throw error;
   }
 }
 

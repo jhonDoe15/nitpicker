@@ -26,6 +26,7 @@ import { BOUNDARY_NOTES } from './boundary-notes.mts';
 import { QUALITY_NOTES } from './quality-notes.mts';
 import { SIZE_NOTES } from './size-notes.mts';
 import { STRUCTURE_NOTES } from './structure-notes.mts';
+import { DESIGN_NOTES } from './design/design-notes.mts';
 
 type CatalogRule = {
   readonly id: string;
@@ -40,6 +41,7 @@ const NOTES: Readonly<Record<string, RuleNote>> = {
   ...SIZE_NOTES,
   ...QUALITY_NOTES,
   ...STRUCTURE_NOTES,
+  ...DESIGN_NOTES,
   ...BOUNDARY_NOTES,
 };
 const PYTHON_TOP_LEVEL = [
@@ -177,9 +179,9 @@ function exceptionOf({ id, enforcedBy }: CatalogRule): ExceptionRoute {
     return { note: NO_EXCEPTION_NOTE };
   }
   return {
+    ...routeFlags(id),
     key: 'exceptions',
     rule: id,
-    ...routeFlags(id),
     ...(enforcedBy[PYTHON] !== false && !PYTHON_TOP_LEVEL.includes(id)
       ? { presetKeys: { python: 'python.exceptions' } }
       : {}),

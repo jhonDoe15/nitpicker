@@ -24,7 +24,7 @@ describe('prepareSarif', () => {
         identityKey: () => 'subject',
       },
     );
-    expect(prepared).toMatchObject({
+    expect(prepared).toEqual({
       runs: [
         {
           results: [{ locations: [{ physicalLocation: { artifactLocation: { uri: file } } }] }],

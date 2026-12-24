@@ -1,4 +1,3 @@
-import type { SolverBudget } from '../../logic/typed/solver-types.mts';
 import { memo } from './typed/memo.mts';
 import { relevantFacts } from '../../logic/sync/solve-facts.mts';
 import { solverBudget } from '../../logic/sync/budget.mts';

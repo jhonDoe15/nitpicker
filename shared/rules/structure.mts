@@ -3,7 +3,7 @@ import { FUNCTION_STRUCTURE_LIMITS } from '../policy.mts';
 import { metricFindings, occurrenceCounter, summaryMetrics } from './finding-parts.mts';
 import { insideLongFunction } from './size/nested-lines.mts';
 import {
-  addLimitViolations,
+  limitViolations,
   type Entry,
   type Hints,
   type MessageOptions,
@@ -112,13 +112,16 @@ function addEntries(
   for (const entry of read) {
     const occurrence = nextOccurrence(`${textOf(entry.file)}\0${textOf(entry.name)}`);
     if (kind === 'function') {
-      addLimitViolations(findings, {
-        analyzerName,
-        entry,
-        linesReportedOutside: isInsideLong(entry),
-        numbering: { occurrence, nextViolation },
-        messageOptions,
-      });
+      appendAll(
+        findings,
+        limitViolations({
+          analyzerName,
+          entry,
+          linesReportedOutside: isInsideLong(entry),
+          numbering: { occurrence, nextViolation },
+          messageOptions,
+        }),
+      );
     }
     addEntryMetrics(findings, { analyzerName, kind, entry, occurrence });
   }

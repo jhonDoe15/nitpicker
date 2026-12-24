@@ -8,6 +8,7 @@ type Range = { readonly low: FlowNode; readonly high: FlowNode; readonly shape: 
 type LoopRange = Range & { readonly target: FlowNode; readonly iter: FlowNode };
 
 const EXCLUSIVE = 'exclusive';
+const INCLUSIVE = 'inclusive';
 const NUMBER = 'number';
 
 const KOTLIN_RANGES = new Map([
@@ -15,8 +16,8 @@ const KOTLIN_RANGES = new Map([
   ['downTo', 'down'],
 ]);
 const KOTLIN_BINARY = new Map([
-  ['..', 'inclusive'],
-  ['..=', 'inclusive'],
+  ['..', INCLUSIVE],
+  ['..=', INCLUSIVE],
   ['..<', EXCLUSIVE],
 ]);
 const BOUND_LITERALS = new Set([NUMBER]);
@@ -81,7 +82,7 @@ function methodRange(iter: FlowNode): Range | undefined {
   const receiver = present(callee.children[0]);
   const other = present(iter.children[1]);
   return shape === 'down'
-    ? { low: other, high: receiver, shape: 'inclusive' }
+    ? { low: other, high: receiver, shape: INCLUSIVE }
     : { low: receiver, high: other, shape };
 }
 

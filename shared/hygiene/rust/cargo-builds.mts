@@ -102,7 +102,7 @@ function isBuildFile(file: string): boolean {
 
 function fileBuilds(projectRoot: string, file: string): MuslBuild[] {
   const workflow = WORKFLOW.test(file);
-  if (!workflow && !isBuildFile(file)) {
+  if (!(workflow || isBuildFile(file))) {
     return [];
   }
   const text = readSmallText(projectRoot, file);

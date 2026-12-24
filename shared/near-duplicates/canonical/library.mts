@@ -1,20 +1,6 @@
-import {
-  NONE,
-  categoryOf,
-  isOneOf,
-  make,
-  negationOf,
-  placed,
-  present,
-  rebuild,
-} from '../tree/nodes.mts';
+import { NONE, isOneOf, make, negationOf, placed, present, rebuild } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
-import {
-  EXPRESSION_KIND,
-  freeCallName,
-  implicitParameter,
-  predicateOf,
-} from './library/references.mts';
+import { EXPRESSION_KIND, freeCallName, predicateOf } from './library/references.mts';
 import type { Predicate } from './library/references.mts';
 
 type LoopPredicate = {
