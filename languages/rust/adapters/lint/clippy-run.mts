@@ -21,12 +21,6 @@ type Build = {
   readonly stoppedByLint: boolean;
 };
 
-/**
- * Cargo takes a member for fresh by file times, so a run that waited for another checkout of the
- * project to build would get the diagnostics of that one. Clippy's arguments are part of what cargo
- * compares, for the workspace members only, so naming the checkout in them builds the members again
- * and keeps the dependencies.
- */
 function checkoutFlags({ workspaceRoot }: CargoWorkspace): string[] {
   const name = createHash('sha256').update(workspaceRoot).digest('hex');
   return ['--cfg', `nitpicker_checkout="${name}"`];
