@@ -11,6 +11,7 @@ import { collectorSettings } from '../collector-settings.mts';
 import { typedLinterOf } from './typed-linter-choice.mts';
 
 const LINTER_VARIABLE = 'OXLINT_TSGOLINT_PATH';
+const TSGOLINT = 'tsgolint';
 const LAUNCHER = 'tsrs-lint';
 const OWNER_EXECUTABLE = 0o700;
 const TSGOLINT_HINT =
@@ -41,7 +42,7 @@ function noteTsgolintRan(reason: string): void {
   noteEngineNotice({
     step: 'typed-linter',
     tool: 'eslint-lint',
-    label: 'tsgolint',
+    label: TSGOLINT,
     unchecked: 'The type-aware lint rules',
     reason,
     failed: false,
@@ -60,8 +61,8 @@ export async function withTypedLinter<Report>(
   lint: Lint<Report>,
 ): Promise<Report> {
   const linter = typedLinterOf(readHeadPolicyFile(environment), environment);
-  if (linter.name === 'tsgolint' || (linter.byDefault && unfilteredKeys)) {
-    if (linter.name === 'tsgolint' && linter.insteadOfTsrs !== undefined) {
+  if (linter.name === TSGOLINT || (linter.byDefault && unfilteredKeys)) {
+    if (linter.name === TSGOLINT && linter.insteadOfTsrs !== undefined) {
       noteTsgolintRan(linter.insteadOfTsrs);
     }
     return lint({ [LINTER_VARIABLE]: tsgolintBinary(), ...collectorSettings(environment) });
