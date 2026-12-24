@@ -165,3 +165,25 @@ fn read_answer(answer: &Path) -> Option<Result<(), String>> {
         _ => Err(format!("the session could not serve it: {}", answer["reason"].as_str().unwrap_or("no reason given"))),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_are_taken_by_kind_and_then_by_age() {
+        let folder = std::env::temp_dir().join(format!("np-inbox-take-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("folder");
+        let inbox = Inbox { folder: folder.clone(), beating: Arc::new(AtomicBool::new(false)) };
+        for (age, name) in ["x.two.json", "b.one.json", "a.one.json", "a.answer.json", "c.one.json.part"].iter().enumerate() {
+            let file = std::fs::File::create(folder.join(name)).expect("file");
+            file.set_modified(UNIX_EPOCH + Duration::from_secs(1000 + age as u64)).expect("time");
+        }
+        let suffixes = ["one.json", "two.json"];
+        let taken: Vec<(usize, String)> = inbox.take(&suffixes).into_iter().map(|(kind, id, _)| (kind, id)).collect();
+        assert_eq!(taken, [(0, "b".into()), (0, "a".into()), (1, "x".into())]);
+        assert!(inbox.take(&suffixes).is_empty());
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}

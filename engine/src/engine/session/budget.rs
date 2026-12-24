@@ -138,6 +138,20 @@ mod tests {
     }
 
     #[test]
+    fn the_named_entries_are_only_collected_when_some_must_go() {
+        let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
+        assert_eq!(roomy.relieve(&[], None, &[], || panic!("collected")), (0, 0));
+        let asked = std::cell::Cell::new(false);
+        let tight = Budget { limit: 1, scales: vec![1.0] };
+        let named = || {
+            asked.set(true);
+            HashSet::new()
+        };
+        assert_eq!(tight.relieve(&[], Some((0, &Estimate::default())), &[], named), (0, 0));
+        assert!(asked.get());
+    }
+
+    #[test]
     fn the_scale_follows_units_that_ran_alone() {
         let mut budget = Budget { limit: 1 << 40, scales: vec![1.0] };
         let mut unit = running(BASE);

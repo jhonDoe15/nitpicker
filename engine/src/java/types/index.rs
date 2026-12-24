@@ -72,6 +72,7 @@ pub struct TypeIndex {
     /// placed. See `wildcard_names`. Set by `project::build`.
     pub source_wildcard_names: Option<WildcardNames>,
     settled: bool,
+    /// The classes of the class path and of the JDK; a name in both counts twice.
     pub binary_classes: usize,
     pub source_classes: usize,
     /// Packages whose methods must have their result used, each with its subpackages: the outermost source packages.
@@ -314,56 +315,28 @@ fn anonymous(name: &str) -> bool {
     name.rsplit('.').next().is_some_and(|last| last.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
+fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
+    let listed = |entry: &PathBuf| match () {
+        _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived { classes: folder_classes(entry), ..Archived::default() }),
+        _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => entries::listed(entry, Kind::Image, jdk, || image_classes(entry)),
+        _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
+    };
+    entries.par_iter().map(listed).collect()
+}
+
 impl TypeIndex {
     /// Entries are jars, jmods or class folders. Earlier entries win, like a class path.
     pub fn load_binaries(&mut self, entries: &[PathBuf]) {
-        self.load_entries(entries, false);
-    }
-
-    /// The JDK's own modules: like `load_binaries`, with their classes known as the JDK's.
-    pub fn load_jdk(&mut self, entries: &[PathBuf]) {
-        self.load_entries(entries, true);
-    }
-
-    /// Sets the entries SpotBugs can load; call before `load_binaries`. Entries given to `load_binaries` that are not
-    /// among them hide the classes they win. Matching is by canonical path, with the literal path as fallback.
-    pub fn set_view(&mut self, entries: &[PathBuf]) {
-        self.view = Some(entries.iter().map(|entry| canonical_or_literal(entry)).collect());
-    }
-
-    fn in_view(&self, entry: &Path) -> bool {
-        self.view.as_ref().is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
-    }
-
-    fn load_entries(&mut self, entries: &[PathBuf], jdk: bool) {
-        let loaded: Vec<Arc<Archived>> = entries
-            .par_iter()
-            .map(|entry| match () {
-                _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived { classes: folder_classes(entry), ..Archived::default() }),
-                _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => entries::listed(entry, Kind::Image, jdk, || image_classes(entry)),
-                _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
-            })
-            .collect();
-        if jdk {
-            self.jdk_archives.extend(loaded.iter().filter_map(|archived| archive_key(&archived.classes.first()?.1.origin)));
-            if let [archived] = loaded.as_slice()
-                && self.classes.jdk.is_none()
-            {
-                self.under(archived.clone());
-                return;
-            }
-        }
+        let loaded = listings(entries, false);
         self.classes.own.reserve(loaded.iter().map(|archived| archived.classes.len()).sum());
         for (archived, entry) in loaded.iter().zip(entries) {
-            let visible = jdk || self.in_view(entry);
-            if !jdk {
-                self.versioned.extend(archived.versioned.iter().cloned());
-                self.manifest_paths |= archived.manifest_path;
-            }
+            let visible = self.in_view(entry);
+            self.versioned.extend(archived.versioned.iter().cloned());
+            self.manifest_paths |= archived.manifest_path;
             for (name, stored) in archived.classes.iter().filter(|(name, _)| !anonymous(name)) {
                 if self.classes.contains_key(name) {
-                    // SpotBugs loads the name from the first entry it can see (or the JDK), so that declaration
-                    // replaces a hidden one that won on the compile class path.
+                    // SpotBugs loads the name from the first entry it can see, so that declaration replaces a hidden
+                    // one that won on the compile class path.
                     if visible && self.hidden.remove(&**name) {
                         self.classes.own.insert(name.clone(), Slot::Later(stored.clone()));
                     }
@@ -376,6 +349,23 @@ impl TypeIndex {
                 }
             }
         }
+    }
+
+    /// The JDK's own modules, loaded after the class path: a name of the class path wins, unless it is hidden.
+    pub fn load_jdk(&mut self, entries: &[PathBuf]) {
+        let loaded = listings(entries, true);
+        self.jdk_archives.extend(loaded.iter().filter_map(|archived| archive_key(&archived.classes.first()?.1.origin)));
+        self.under(class_names::merged(loaded));
+    }
+
+    /// Sets the entries SpotBugs can load; call before `load_binaries`. Entries given to `load_binaries` that are not
+    /// among them hide the classes they win. Matching is by canonical path, with the literal path as fallback.
+    pub fn set_view(&mut self, entries: &[PathBuf]) {
+        self.view = Some(entries.iter().map(|entry| canonical_or_literal(entry)).collect());
+    }
+
+    fn in_view(&self, entry: &Path) -> bool {
+        self.view.as_ref().is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
     }
 
     /// Puts the JDK's classes, whose names every request shares, under the ones loaded so far. A hidden entry's

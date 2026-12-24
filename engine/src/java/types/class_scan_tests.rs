@@ -2,7 +2,7 @@
 //! jar's versioned entries, a class folder and the JDK (#4381).
 use super::super::project::build;
 use super::super::super_wildcards;
-use super::{ClassInfo, Marked, Known, TypeIndex, archive_key, classfile, jdk_class, mentions_guard, mentions_marks, read_bytes};
+use super::{ClassInfo, Known, Marked, TypeIndex, archive_key, classfile, jdk_class, mentions_guard, mentions_marks, read_bytes};
 use crate::engine::source::SourceFile;
 use std::collections::HashSet;
 use std::io::Write;

@@ -5,7 +5,7 @@ use super::super::model::ClassInfo;
 use super::super::super_wildcards::{self, Placed};
 use super::super::wildcard_names::ClassFileNames;
 use super::entries::Stored;
-use super::{Marked, Origin, Known, TypeIndex, archive_key, jdk_class, mentions_guard, mentions_marks, read_bytes};
+use super::{Known, Marked, Origin, TypeIndex, archive_key, jdk_class, mentions_guard, mentions_marks, read_bytes};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
