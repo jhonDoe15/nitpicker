@@ -43,4 +43,18 @@ class PsiTest {
         "[{\"name\":\"Marked\",\"arguments\":[{\"name\":\"name\"}],\"type\":\"Marked\"}]",
         Json.of(Psi.annotationTexts(broken)));
   }
+
+  @Test
+  void leavesTheCommentsAroundAnElementOut() {
+    KtClass documented = firstClass("/** Before. */ class A\n/* after */\n");
+    assertEquals(15, Psi.significantRange(documented).getStartOffset());
+    assertEquals(22, Psi.significantRange(documented.getContainingFile()).getEndOffset());
+  }
+
+  @Test
+  void takesTheWholeOfAnElementWithoutParts() {
+    KtClass type = firstClass("class Leaf");
+    assertEquals(6, Psi.significantRange(type.getNameIdentifier()).getStartOffset());
+    assertEquals(10, Psi.significantRange(type.getNameIdentifier()).getEndOffset());
+  }
 }
