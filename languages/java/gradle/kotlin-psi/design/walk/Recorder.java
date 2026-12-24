@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.design.walk;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.ArrayList;
 import java.util.List;

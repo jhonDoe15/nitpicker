@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import java.util.function.IntUnaryOperator;
@@ -46,7 +46,7 @@ final class UseBlocks {
       return;
     }
     KtExpression receiver = Hosts.receiverOf(call);
-    String opened = receiver == null ? "this" : clip(receiver);
+    String opened = receiver == null ? "this" : textOf(receiver);
     scan(body.getBodyExpression(), new Use(names, implicitScope(call), opened, body, function), false);
   }
 

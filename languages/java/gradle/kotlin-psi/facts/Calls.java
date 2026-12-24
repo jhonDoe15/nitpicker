@@ -1,10 +1,11 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
-import nitpicker.kotlinpsi.common.Json;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.json.Json;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -114,7 +115,8 @@ final class Calls {
                 "lambda", lambda)));
   }
 
-  void delegation(PsiElement element, String name, List<? extends ValueArgument> arguments, List<String> extra) {
+  void delegation(
+      PsiElement element, @Nullable String name, List<? extends ValueArgument> arguments, List<String> extra) {
     if (name == null) {
       return;
     }
@@ -137,11 +139,13 @@ final class Calls {
     if (owner == null || call.isImplicit()) {
       return;
     }
-    String name = call.isCallToThis() ? (String) owner.data.get("name") : null;
-    if (!call.isCallToThis() && !((List<?>) owner.data.get("supers")).isEmpty()) {
-      name = (String) ((List<?>) owner.data.get("supers")).get(0);
-    }
+    String name = call.isCallToThis() ? (String) owner.data().get("name") : firstSuper(owner);
     delegation(call, name, call.getValueArguments(), List.of());
+  }
+
+  private static @Nullable String firstSuper(Frame owner) {
+    List<?> supers = Objects.requireNonNull((List<?>) owner.data().get("supers"));
+    return supers.isEmpty() ? null : (String) supers.get(0);
   }
 
   private void wait(

@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import java.util.regex.Pattern;

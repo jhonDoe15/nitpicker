@@ -3732,7 +3732,10 @@ own tools do:
   `declare module '...'` or `export as namespace` statement, and other files with a top-level
   `declare global` or `declare module` block, such as a test setup file that declares a global mock;
   a `.d.ts` that only imports and exports declares nothing global and is left out) are added as root files, as the
-  repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
+  repository's own `tsc` sees them; diagnostics inside those files are not reported. A run that
+  checks several projects at once leaves out those that cannot change the package's errors, when nitpicker's engine
+  answers its type checks, such as a file that only augments a
+  module the package does not load. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the

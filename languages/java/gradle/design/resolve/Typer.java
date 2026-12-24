@@ -1,10 +1,25 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import com.sun.source.tree.ArrayTypeTree;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.PrimitiveTypeTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TypeCastTree;
+import java.util.List;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.scope.Local;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Typer {
   public final Project project;

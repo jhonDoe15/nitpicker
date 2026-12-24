@@ -7,6 +7,7 @@ pub mod replay;
 pub mod report_types;
 pub mod serve;
 pub mod sources;
+mod ambient;
 mod global_types;
 pub mod typecheck;
 pub mod unused_api;

@@ -10,7 +10,7 @@ import {
   readLayout,
   typecheckEngine,
 } from '../typed/head-policy.mts';
-import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
+import type { TypecheckOptions } from './arguments.mts';
 import { type Finding, projectFile, policyFile } from './shared.mts';
 import {
   type DiagnosticFilter,
@@ -237,11 +237,14 @@ export function normalizeTypeScriptDiagnostics({
   });
 }
 
-function installTypeScriptConfig(options: StaticCheckOptions): LinkedPolicyFile {
+function installTypeScriptConfig(options: TypecheckOptions): LinkedPolicyFile {
   return linkPolicyFile(
     policyFile(options, options.configRelativePath),
     path.join(options.projectRoot, '.nitpicker-diff-typecheck.json'),
-    layoutTransformFor(options.configRelativePath, readLayout(), { projectRootFiles: true }),
+    layoutTransformFor(options.configRelativePath, readLayout(), {
+      projectRootFiles: true,
+      environment: options.environment,
+    }),
   );
 }
 
