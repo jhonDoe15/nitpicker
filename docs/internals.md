@@ -1279,6 +1279,34 @@ Known limits:
 - Unreachable code is read like any other, and `off` does not remove a listener.
 - A path longer than 8 calls keeps its first 7 and its last.
 
+## Query per item, Rust (`engine/src/rust/rules/per_item/`)
+
+`no-io-in-loop` (`io.rs`, `batch/`) reports a sqlx, diesel, tokio-postgres or postgres query run once per item of a
+`for` loop or iterator closure, only when one statement could do the same for all items. The query is in the loop or
+in a project function whose only work is that query and that gets the item.
+
+- **Statements** (`batch/sql.rs`, `batch/table.rs`): a lookup or a delete whose condition compares a column with `=`,
+  an insert of one row, and an update by key that writes constants. Not a condition with a range, `LIKE`, `!=`, `NOT`,
+  a list or a text search, an update with a value per item or that adds to a column, any diesel update or
+  `do_update`, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
+  checkpoint, watermark, offset or progress, an insert into a roles table, and SQL that differs per item, such as its
+  table.
+- **The list** (`batch/around/data.rs`) must be data: a parameter or a field of one, an awaited or queried value, or a
+  list of `self` in a method that takes `self` or inserts a field of `self`. A constant, a fixed or capped list, a
+  number range, chunks, split text and a call of unknown size are left, as are `while` and `loop`.
+- **The pass** (`batch/around/`): left when it awaits work that is not a query, hands the same connection to a project
+  function that does more than query, sleeps, prints, opens a transaction or runs a script; when the query runs only
+  after a lookup missed, in a branch that then leaves the pass, or beside a branch that does something else; when a
+  pass uses what the previous one fetched, reads a table the loop writes, or changes one table twice; when a failed
+  write is handled per item; and when a write records what was just sent. A write under any other condition is
+  reported.
+- **Names.** A path, function or list named after set-up work (`migrate`, `seed`, `config`, `schema`, `table`, `args`,
+  `lock` and others in `ONE_OFF`), a function named as a per-row fallback, and lists of owners, admins or roles are
+  left. So is every file that mentions SQLite, where a query is no round trip, and a function declared twice.
+
+HTTP requests are not reported: the code cannot show whether the service has a batch endpoint. The TypeScript
+and Go rules for I/O in a loop do report them and do not share these limits.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

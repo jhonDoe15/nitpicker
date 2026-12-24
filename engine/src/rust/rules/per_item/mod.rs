@@ -1,3 +1,4 @@
+pub mod batch;
 pub mod graph;
 pub mod io;
 pub mod queries;
