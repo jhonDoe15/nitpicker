@@ -1,18 +1,20 @@
 //! `arrays/sources/limited-lists.mts`: whether the list gets its limit where it comes from: a query with a limit,
 //! a schema with a maximum or callers that pass one chunk.
 use super::super::bounds::same_size_source;
+use super::super::grown::growths_of;
 use super::chunk_callers::{only_gets_chunks, sole_definition};
+use super::chunks::is_limit;
 use super::fixed_lists::is_imported_constant;
 use super::parsed_lists::parses_limited_list;
 use crate::typescript::rules::queries::chains::{Step, chain_steps};
 use crate::typescript::rules::queries::libraries::QueryScope;
-use crate::typescript::rules::security_values::{is_function_node, member_name, resolve_constant, static_key, unwrapped};
+use crate::typescript::rules::security_values::{member_name, resolve_constant, static_key, unwrapped};
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
 const LIMITS: [&str; 2] = ["limit", "take"];
-const SIZES: [&str; 2] = ["length", "size"];
+const ROWS: [&str; 2] = ["0", "rows"];
 const FIND: &str = "find";
 const GROWING: &str = "flatMap";
 const MAX_ORIGINS: usize = 12;
@@ -24,12 +26,6 @@ struct Origin<'s> {
 
 fn named(name: Option<&str>, names: &[&str]) -> bool {
     name.is_some_and(|name| names.contains(&name))
-}
-
-fn is_limit(node: Option<Node>) -> bool {
-    let Some(target) = node.map(unwrapped).filter(|target| !is_function_node(*target)) else { return false };
-    let nothing = is_identifier(Some(target), "undefined") || (target.is("Literal") && target.text("raw").as_deref() == Some("null"));
-    !nothing && !target.descendants().into_iter().any(|child| child.is("MemberExpression") && named(member_name(child).as_deref(), &SIZES))
 }
 
 fn limits_options<'s>(scope: &QueryScope<'_, '_, 's>, step: &Step<'s>) -> bool {
@@ -127,6 +123,18 @@ fn origin_of<'s>(scope: &QueryScope<'_, '_, 's>, Origin { node, path }: Origin<'
     }
 }
 
+/// `holdsRows`: the call gives the rows, or the path leads to them in what a call such as `findAndCount` gives.
+fn holds_rows(call: Node, path: &[String]) -> bool {
+    match path {
+        [] => true,
+        [field] => {
+            let name = chain_steps(call).steps.pop().and_then(|step| step.name).unwrap_or_default();
+            ROWS.contains(&field.as_str()) && (name.ends_with("AndCount") || name.ends_with("AndCountAll"))
+        }
+        _ => false,
+    }
+}
+
 fn is_limited_origin<'s>(scope: &QueryScope<'_, '_, 's>, Origin { node, path }: &Origin<'s>) -> bool {
     if path.is_empty() && is_imported_constant(scope.module.scopes, *node) {
         return true;
@@ -134,18 +142,39 @@ fn is_limited_origin<'s>(scope: &QueryScope<'_, '_, 's>, Origin { node, path }: 
     if node.is("Identifier") {
         return path.is_empty() && only_gets_chunks(scope.module.scopes, *node);
     }
-    node.is("CallExpression") && ((path.is_empty() && is_limited_query(scope, *node)) || parses_limited_list(scope, *node, path))
+    node.is("CallExpression") && ((holds_rows(*node, path) && is_limited_query(scope, *node)) || parses_limited_list(scope, *node, path))
 }
 
-/// `isLimitedList`.
-pub fn is_limited_list<'s>(scope: &QueryScope<'_, '_, 's>, array: Node<'s>) -> bool {
+/// `spreadParts`: the lists spread into an array beside other items or lists.
+fn spread_parts(array: Node) -> Option<Vec<Node>> {
+    let elements = array.list("elements");
+    let spreads: Vec<Node> = elements.iter().flatten().filter(|element| element.is("SpreadElement")).filter_map(|spread| spread.node("argument")).collect();
+    let copy = elements.len() == 1 && spreads.len() == 1;
+    (!copy && !elements.is_empty()).then_some(spreads)
+}
+
+/// `limitedParts`: the other lists that decide the size of the array, when it gets its own limit where it comes from.
+pub fn limited_parts<'s>(scope: &QueryScope<'_, '_, 's>, array: Node<'s>) -> Option<Vec<Node<'s>>> {
     let mut origin = Origin { node: unwrapped(array), path: Vec::new() };
+    let mut parts = Vec::new();
     for _ in 0..MAX_ORIGINS {
-        if is_limited_origin(scope, &origin) {
-            return true;
+        if origin.node.is("Identifier") {
+            for growth in growths_of(scope.module.scopes, origin.node) {
+                if growth.unlimited {
+                    return None;
+                }
+                parts.extend(growth.added);
+            }
         }
-        let Some(next) = origin_of(scope, origin) else { return false };
+        if is_limited_origin(scope, &origin) {
+            return Some(parts);
+        }
+        if let Some(spreads) = Some(origin.node).filter(|node| origin.path.is_empty() && node.is("ArrayExpression")).and_then(spread_parts) {
+            parts.extend(spreads);
+            return Some(parts);
+        }
+        let next = origin_of(scope, origin)?;
         origin = Origin { node: unwrapped(next.node), path: next.path };
     }
-    false
+    None
 }

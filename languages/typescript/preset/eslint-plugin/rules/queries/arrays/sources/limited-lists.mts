@@ -4,7 +4,7 @@ import {
   resolveConstant,
   soleDefinition,
 } from '../../../analysis/constant-resolution.mts';
-import { descendants } from '../../../concurrency/io-origin.mts';
+import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
 import { matches } from '../../../lifecycles/shared/scopes.mts';
 import {
   memberName,
@@ -12,40 +12,28 @@ import {
   staticKey,
   unwrapped,
 } from '../../../security/security-values.mts';
-import { ancestorsOf, isNode } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../typed/node-views.mts';
 import type { ChainScope } from '../../chains/chain-libraries.mts';
 import { chainSteps, type Step } from '../../query-chains.mts';
+import { growthsOf } from '../grown-lists.mts';
 import { sameSizeSource } from '../same-size.mts';
 import { onlyGetsChunks } from './chunk-callers.mts';
+import { isLimit } from './chunks.mts';
 import { isImportedConstant } from './fixed-lists.mts';
 import { parsesLimitedList } from './parsed-lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
+type Parts = readonly TSESTree.Node[] | undefined;
 type Path = readonly string[];
 type Origin = { readonly node: TSESTree.Node; readonly path: Path };
 
 const { DefinitionType } = TSESLint.Scope;
 const LIMITS = new Set<string | undefined>(['limit', 'take']);
-const SIZES = new Set<string | undefined>(['length', 'size']);
 const FIND = /^find/u;
+const PAIR = /AndCount(?:All)?$/u;
+const ROWS = new Set(['0', 'rows']);
 const GROWING = 'flatMap';
 const MAX_ORIGINS = 12;
-
-function isLimit(node: MaybeNode): boolean {
-  const target = unwrapped(node);
-  if (target === undefined || isFunctionNode(target)) {
-    return false;
-  }
-  const isNothing =
-    (target.type === AST_NODE_TYPES.Identifier && target.name === 'undefined') ||
-    (target.type === AST_NODE_TYPES.Literal && target.value === null);
-  const readsSize = [target, ...descendants(target)]
-    .filter(isNode)
-    .some(
-      (child) => child.type === AST_NODE_TYPES.MemberExpression && SIZES.has(memberName(child)),
-    );
-  return !(isNothing || readsSize);
-}
 
 function limitsOptions(scope: ChainScope, step: Step): boolean {
   return step.call.arguments.some((argument) => {
@@ -149,6 +137,11 @@ function originOf(scope: ChainScope, { node, path }: Origin): Origin | undefined
   return chosen === undefined ? parallelOrigin(node, path) : { node: chosen, path };
 }
 
+function holdsRows(call: TSESTree.CallExpression, [field, ...others]: Path): boolean {
+  const name = chainSteps(call).steps.at(-1)?.name;
+  return others.length === 0 && (field === undefined || (matches(PAIR, name) && ROWS.has(field)));
+}
+
 function isLimitedOrigin(scope: ChainScope, { node, path }: Origin): boolean {
   if (path.length === 0 && isImportedConstant(scope.context, node)) {
     return true;
@@ -158,21 +151,49 @@ function isLimitedOrigin(scope: ChainScope, { node, path }: Origin): boolean {
   }
   return (
     node.type === AST_NODE_TYPES.CallExpression &&
-    ((path.length === 0 && isLimitedQuery(scope, node)) || parsesLimitedList(scope, node, path))
+    ((holdsRows(node, path) && isLimitedQuery(scope, node)) || parsesLimitedList(scope, node, path))
   );
 }
 
-/** Whether the list gets its limit where it comes from: a query, a schema or the callers. */
-export function isLimitedList(scope: ChainScope, array: TSESTree.Node): boolean {
+function spreadParts({ elements }: TSESTree.ArrayExpression): Parts {
+  const spreads = elements.filter((element) => element?.type === AST_NODE_TYPES.SpreadElement);
+  const isCopy = elements.length === 1 && spreads.length === 1;
+  return isCopy || elements.length === 0 ? undefined : spreads.map(({ argument }) => argument);
+}
+
+function grownParts(scope: ChainScope, name: TSESTree.Identifier): Parts {
+  const growths = growthsOf(scope.context, name);
+  return growths.some(({ isUnlimited }) => isUnlimited)
+    ? undefined
+    : growths.flatMap(({ added }) => added);
+}
+
+/**
+ * The other lists that decide the size of `array`, when it gets its own limit where it comes from: a query, a
+ * schema or the callers. `undefined` when nothing limits it.
+ */
+export function limitedParts(scope: ChainScope, array: TSESTree.Node): Parts {
   const origins: Origin[] = [{ node: unwrapped(array), path: [] }];
+  const parts: TSESTree.Node[] = [];
   for (const origin of origins) {
+    const { node } = origin;
+    const grown = node.type === AST_NODE_TYPES.Identifier ? grownParts(scope, node) : [];
+    if (grown === undefined) {
+      return undefined;
+    }
+    appendAll(parts, grown);
     if (isLimitedOrigin(scope, origin)) {
-      return true;
+      return parts;
+    }
+    const isList = node.type === AST_NODE_TYPES.ArrayExpression && origin.path.length === 0;
+    const spread = isList ? spreadParts(node) : undefined;
+    if (spread !== undefined) {
+      return [...parts, ...spread];
     }
     const next = originOf(scope, origin);
     if (next !== undefined && origins.length < MAX_ORIGINS) {
       origins.push({ ...next, node: unwrapped(next.node) });
     }
   }
-  return false;
+  return undefined;
 }

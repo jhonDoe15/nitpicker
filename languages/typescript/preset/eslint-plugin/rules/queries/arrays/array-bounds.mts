@@ -11,11 +11,19 @@ import {
 } from '../../security/security-values.mts';
 import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../typed/node-views.mts';
 import { chainSteps } from '../query-chains.mts';
+import { growthsOf } from './grown-lists.mts';
 import { copiedSource, sameSizeSource } from './same-size.mts';
-import { chunkedCallback, chunkedLoop, constInit, decorated } from './sources/chunks.mts';
+import {
+  chunkedCallback,
+  chunkedLoop,
+  constInit,
+  decorated,
+  isLimitedLoader,
+} from './sources/chunks.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
-type RuntimeOptions = { readonly needsEvidence: boolean };
+/** What shows that a value is a list: nothing for a spread one, its form for a query value, its type for rows. */
+export type Evidence = 'spread' | 'value' | 'rows';
 
 const FLAT_MAP = 'flatMap';
 const ARRAY_MAKERS = new Set<string | undefined>([
@@ -126,11 +134,7 @@ function isSubquery(context: Context, node: TSESTree.Node): boolean {
 }
 
 /** Whether `node` holds an array whose length is only known at run time (not a literal or a fixed window). */
-export function isRuntimeArray(
-  context: Context,
-  node: TSESTree.Node,
-  { needsEvidence }: RuntimeOptions,
-): boolean {
+export function isRuntimeArray(context: Context, node: TSESTree.Node, evidence: Evidence): boolean {
   const target = unwrapped(node);
   if (isSubquery(context, target) || isFixedList(context, target)) {
     return false;
@@ -142,10 +146,10 @@ export function isRuntimeArray(
   if (kind !== undefined) {
     return kind === 'array';
   }
-  if (!needsEvidence) {
-    return EVIDENT_TYPES.includes(target.type);
+  if (evidence === 'rows') {
+    return hasArrayEvidence(context, target);
   }
-  return hasArrayEvidence(context, target);
+  return evidence === 'spread' || EVIDENT_TYPES.includes(target.type);
 }
 
 function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
@@ -155,12 +159,16 @@ function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
   return isArrayMaking(target);
 }
 
+function ungrownInit(context: Context, name: TSESTree.Identifier): MaybeNode {
+  return growthsOf(context, name).length > 0 ? undefined : constInit(context, name);
+}
+
 function sourcesOf(context: Context, node: TSESTree.Node): Set<string> {
   const pending: TSESTree.Node[] = [unwrapped(node)];
   for (const current of pending) {
     const next =
       current.type === AST_NODE_TYPES.Identifier
-        ? constInit(context, current)
+        ? ungrownInit(context, current)
         : sameSizeSource(current);
     if (next !== undefined && pending.length < MAX_SOURCES) {
       pending.push(next);
@@ -197,9 +205,13 @@ export function isBounded(
   const texts = sourcesOf(context, array);
   const functions = enclosingFunctions(call);
   return (
-    chunkedLoop(call) ||
+    chunkedLoop(context, call) ||
     functions.some(
-      (fn) => checksSize(context, fn, texts) || chunkedCallback(context, fn) || decorated(fn),
+      (fn) =>
+        checksSize(context, fn, texts) ||
+        chunkedCallback(context, fn) ||
+        isLimitedLoader(context, fn) ||
+        decorated(fn),
     )
   );
 }

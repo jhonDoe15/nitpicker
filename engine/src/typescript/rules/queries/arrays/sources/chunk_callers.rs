@@ -1,5 +1,5 @@
 //! `arrays/sources/chunk-callers.mts`: a function of the file whose every call passes one chunk of a list.
-use super::chunks::{chunked_callback, is_chunk_call};
+use super::chunks::{chunked_callback, is_chunk_loop, is_limited_loader};
 use super::fixed_lists::is_fixed_list;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::security_values::{defs, is_function_node, unwrapped};
@@ -36,7 +36,7 @@ fn is_chunk_name<'s>(scopes: &Scopes<'_, 's>, name: Node<'s>) -> bool {
         return is_function_node(function) && function.nodes("params").first() == Some(&definition.name) && chunked_callback(scopes, function);
     }
     let statement = definition.node.parent().filter(|_| definition.kind == DefKind::Variable).and_then(|declaration| declaration.parent());
-    statement.is_some_and(|statement| statement.is("ForOfStatement") && is_chunk_call(statement.node("right")))
+    statement.is_some_and(|statement| is_chunk_loop(scopes, statement))
 }
 
 fn is_chunk_part<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> bool {
@@ -46,6 +46,9 @@ fn is_chunk_part<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> bool {
 
 fn passes_chunk<'s>(scopes: &Scopes<'_, 's>, used: Node<'s>, index: usize) -> bool {
     let callee = outer_of(used);
+    if is_limited_loader(scopes, callee) {
+        return index == 0;
+    }
     let Some(call) = callee.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(callee)) else { return false };
     let arguments = call.nodes("arguments");
     let given = arguments.get(..=index);

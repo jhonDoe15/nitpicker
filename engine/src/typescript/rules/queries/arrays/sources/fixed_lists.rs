@@ -1,5 +1,6 @@
 //! `arrays/sources/fixed-lists.mts`: lists whose size the code fixes, in this file or as a constant of another one.
 use super::super::fixed::is_fixed_collection;
+use super::super::grown::growths_of;
 use super::chunk_callers::sole_definition;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -16,7 +17,11 @@ pub fn is_fixed_list<'s>(scopes: &Scopes<'_, 's>, list: Node<'s>) -> bool {
     let mut choices = vec![list];
     let mut at = 0;
     while at < choices.len() {
-        let Some(value) = resolve_constant(scopes, Some(unwrapped(choices[at]))).map(unwrapped) else { return false };
+        let name = unwrapped(choices[at]);
+        if name.is("Identifier") && !growths_of(scopes, name).is_empty() {
+            return false;
+        }
+        let Some(value) = resolve_constant(scopes, Some(name)).map(unwrapped) else { return false };
         at += 1;
         if value.is("ConditionalExpression") && choices.len() < MAX_CHOICES {
             choices.extend([value.node("consequent"), value.node("alternate")].into_iter().flatten());

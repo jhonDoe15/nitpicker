@@ -1380,7 +1380,8 @@ whose key (template, `+`, `join` or `JSON.stringify`) omits a parameter that the
 Loggers, abort signals, context objects, tokens and credentials, called functions and module-level values are not
 inputs, and a memo cache that the same file clears is not reported. When `get(namespace, key)` and
 `set(namespace, key, value)` share their first two arguments, both are the key. A stored value that is built from the
-entry that was read (`{ ...known, data }`) is a changed item, not a cached result, and is not reported.
+entry that was read (`{ ...known, data }`) is a changed item, not a cached result, and is not reported, unless a newly
+computed value stands beside the old part.
 
 Local servers on every interface: `nitpicker/no-listen-on-all-interfaces` (production source, in `eslint-lint`) reports
 `listen(port)`, `listen(port, callback)` and `listen({ port })` without a host on an `http`, `https`, `net`, `http2`,
@@ -1630,7 +1631,7 @@ page of rows (`limit`, `offset`, `take`, `skip`, a cursor, or SQL `LIMIT`, `OFFS
 `array_agg`/`json_agg` list with no ORDER BY, so which rows come back can change between runs. It reads Kysely,
 Knex, TypeORM, Drizzle and Mongoose builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. It
 stays silent when the order cannot change the result: one row by its `id`, rows that are only counted, and a batch
-that the same function deletes or updates. The same
+that the same function deletes, or updates in a column that the filter reads (a single row only inside a loop). The same
 rule runs as `unordered-query` in the Python preset (SQLAlchemy, Django querysets, SQL text),
 `pmd/UnorderedQuery` in the Java preset (JPQL and SQL text, `setMaxResults`/`setFirstResult`, criteria queries,
 unsorted `PageRequest`) and `kotlin-source/UnorderedQuery` in the Kotlin preset. The text analysis is shared:
@@ -1665,7 +1666,8 @@ Query arrays: `nitpicker/no-unbounded-query-array` reports a runtime array expan
 multi-row insert with no empty check, size check or chunking: an empty array renders `in ()`, and PostgreSQL
 takes at most 65,535 bound parameters. Placeholders built with `ids.map(() => '?')` and TypeORM's `:...ids`
 count too. One array parameter (`= any($1::uuid[])`) passes, and so does a list that gets its limit where it
-comes from: a query with a `limit`, a zod schema with a `.max(...)`, or callers that pass chunks. The same rule runs as
+comes from: a query with a `limit`, a zod schema with a `.max(...)`, an enum or union of literals as its elements, or
+callers that pass chunks. A list put together from parts passes only when every part does. The same rule runs as
 `unbounded-query-array` in the Python preset, `pmd/UnboundedQueryArray` in the Java preset and
 `kotlin-source/UnboundedQueryArray` in the Kotlin preset. Go has no counterpart: the Go preset runs the Go
 toolchain's own checks and has no rule engine of its own.

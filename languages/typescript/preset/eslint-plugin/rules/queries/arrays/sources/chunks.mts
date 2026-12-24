@@ -1,17 +1,32 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable } from '../../../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  isFunctionNode,
+  resolveConstant,
+} from '../../../analysis/constant-resolution.mts';
 import {
   callName,
   memberName,
+  staticKey,
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { ancestorsOf, nameOf, type FunctionNode } from '../../../typed/node-views.mts';
+import { descendants } from '../../../concurrency/io-origin.mts';
+import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../../typed/node-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
 const { DefinitionType } = TSESLint.Scope;
 const CHUNK_NAME = /chunk|batch|partition|paginat/iu;
+const NO_LIMITS = new Set<string | undefined>([
+  'undefined',
+  'length',
+  'size',
+  'Infinity',
+  'MAX_SAFE_INTEGER',
+  'MAX_VALUE',
+  'POSITIVE_INFINITY',
+]);
 const ITERATING = new Set<string | undefined>([
   'map',
   'forEach',
@@ -48,6 +63,55 @@ export function isChunkCall(node: MaybeNode): boolean {
   );
 }
 
+function isChunkList(context: Context, node: TSESTree.Node): boolean {
+  const target = unwrapped(node);
+  return (
+    isChunkCall(target) ||
+    (target.type === AST_NODE_TYPES.Identifier && isChunkCall(constInit(context, target)))
+  );
+}
+
+export function isChunkLoop(context: Context, node: MaybeNode): boolean {
+  return node?.type === AST_NODE_TYPES.ForOfStatement && isChunkList(context, node.right);
+}
+
+/** Whether `limit` is a number that keeps a list small, not `undefined`, `Infinity` or the size of a list. */
+export function isLimit(limit: MaybeNode): boolean {
+  const target = unwrapped(limit);
+  if (target === undefined || isFunctionNode(target)) {
+    return false;
+  }
+  const isNothing =
+    NO_LIMITS.has(nameOf(target)) ||
+    (target.type === AST_NODE_TYPES.Literal && target.value === null);
+  const readsSize = [target, ...descendants(target)]
+    .filter(isNode)
+    .some(
+      (child) => child.type === AST_NODE_TYPES.MemberExpression && NO_LIMITS.has(memberName(child)),
+    );
+  return !(isNothing || readsSize);
+}
+
+/** Whether `batch` is the batch function of a data loader with a `maxBatchSize`. */
+export function isLimitedLoader(context: Context, batch: TSESTree.Node): boolean {
+  const loader = batch.parent;
+  if (
+    loader?.type !== AST_NODE_TYPES.NewExpression ||
+    loader.arguments[0] !== batch ||
+    callName(loader)?.endsWith('DataLoader') !== true
+  ) {
+    return false;
+  }
+  const options = unwrapped(resolveConstant(context, loader.arguments[1]));
+  const properties = options?.type === AST_NODE_TYPES.ObjectExpression ? options.properties : [];
+  return properties.some(
+    (property) =>
+      property.type === AST_NODE_TYPES.Property &&
+      staticKey(property) === 'maxBatchSize' &&
+      isLimit(property.value),
+  );
+}
+
 export function chunkedCallback(context: Context, fn: FunctionNode): boolean {
   const call = fn.parent;
   if (
@@ -63,17 +127,11 @@ export function chunkedCallback(context: Context, fn: FunctionNode): boolean {
   if (callee.type !== AST_NODE_TYPES.MemberExpression || !ITERATING.has(memberName(callee))) {
     return false;
   }
-  const owner = unwrapped(callee.object);
-  return (
-    isChunkCall(owner) ||
-    (owner.type === AST_NODE_TYPES.Identifier && isChunkCall(constInit(context, owner)))
-  );
+  return isChunkList(context, callee.object);
 }
 
-export function chunkedLoop(node: TSESTree.Node): boolean {
-  return ancestorsOf(node).some(
-    (ancestor) => ancestor.type === AST_NODE_TYPES.ForOfStatement && isChunkCall(ancestor.right),
-  );
+export function chunkedLoop(context: Context, node: TSESTree.Node): boolean {
+  return ancestorsOf(node).some((ancestor) => isChunkLoop(context, ancestor));
 }
 
 export function decorated(fn: FunctionNode): boolean {

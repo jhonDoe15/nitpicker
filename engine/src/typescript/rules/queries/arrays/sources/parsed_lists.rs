@@ -1,7 +1,9 @@
 //! `arrays/sources/parsed-lists.mts`: a value parsed with a zod schema of the file that limits its array.
+use super::super::bounds::same_size_source;
 use crate::typescript::rules::queries::chains::{Step, chain_steps};
+use crate::typescript::rules::queries::in_memory::rows::returned_expression;
 use crate::typescript::rules::queries::libraries::QueryScope;
-use crate::typescript::rules::security_values::{resolve_constant, static_key, unwrapped};
+use crate::typescript::rules::security_values::{call_name, is_function_node, resolve_constant, static_key, unwrapped};
 use crate::typescript::rules::support::view::Node;
 
 const PARSERS: [&str; 2] = ["parse", "parseAsync"];
@@ -27,6 +29,22 @@ fn own_field<'s>(object: Option<Node<'s>>, name: &str) -> Option<Node<'s>> {
     found.node("value")
 }
 
+/// `keepsSize`: a `transform` whose callback gives as many items as it got, or fewer.
+fn keeps_size(step: &Step) -> bool {
+    let callback = step.call.nodes("arguments").first().copied().filter(|callback| named(step, &["transform"]) && is_function_node(*callback));
+    let Some(callback) = callback else { return false };
+    let given = callback.nodes("params").first().and_then(|given| given.name());
+    let Some(mut value) = returned_expression(callback).map(unwrapped) else { return false };
+    for _ in 1..MAX_PARTS {
+        let flattened = value.is("CallExpression") && call_name(value).as_deref() == Some("flatMap");
+        match same_size_source(value).filter(|_| !flattened) {
+            Some(source) => value = source,
+            None => break,
+        }
+    }
+    given.is_some() && value.name() == given
+}
+
 /// `schemaSteps`: the steps that build a schema, also those of the constants it starts from.
 fn schema_steps<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>) -> Vec<Step<'s>> {
     let mut steps: Vec<Step> = Vec::new();
@@ -36,7 +54,7 @@ fn schema_steps<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>) -> Vec<Ste
         let shape = chain_steps(target);
         steps.splice(0..0, shape.steps);
         if is_zod(scope, shape.root) {
-            return if steps.iter().any(|step| named(step, &NEW_VALUE_STEPS)) { Vec::new() } else { steps };
+            return if steps.iter().any(|step| named(step, &NEW_VALUE_STEPS) && !keeps_size(step)) { Vec::new() } else { steps };
         }
         if !shape.root.is("Identifier") {
             break;

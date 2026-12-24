@@ -1,9 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { resolveConstant } from '../../../analysis/constant-resolution.mts';
-import { staticKey, unwrapped } from '../../../security/security-values.mts';
+import { isFunctionNode, resolveConstant } from '../../../analysis/constant-resolution.mts';
+import { callName, staticKey, unwrapped } from '../../../security/security-values.mts';
 import { nameOf } from '../../../typed/node-views.mts';
+import { soleReturnedValue } from '../../../typed/syntax-views.mts';
 import type { ChainScope } from '../../chains/chain-libraries.mts';
 import { chainSteps, type Step } from '../../query-chains.mts';
+import { sameSizeSource } from '../same-size.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
@@ -17,7 +19,8 @@ const OBJECT_STEPS = new Set<string | undefined>([
   'safeExtend',
 ]);
 const LIMIT_STEPS = new Set<string | undefined>(['max', 'length']);
-const NEW_VALUE_STEPS = new Set<string | undefined>(['transform', 'pipe', 'preprocess']);
+const TRANSFORM = 'transform';
+const NEW_VALUE_STEPS = new Set<string | undefined>([TRANSFORM, 'pipe', 'preprocess']);
 const ARRAY = 'array';
 const MAX_PARTS = 5;
 
@@ -33,6 +36,28 @@ function ownField(object: MaybeNode, name: string): MaybeNode {
   return found?.type === AST_NODE_TYPES.Property ? found.value : undefined;
 }
 
+function isFlattened(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.CallExpression && callName(node) === 'flatMap';
+}
+
+function keepsSize({ name, call }: Step): boolean {
+  const [callback] = call.arguments;
+  if (name !== TRANSFORM || !isFunctionNode(callback)) {
+    return false;
+  }
+  const [parameter] = callback.params;
+  const returned = unwrapped(soleReturnedValue(callback));
+  const values = returned === undefined ? [] : [returned];
+  for (const value of values) {
+    const source = isFlattened(value) ? undefined : sameSizeSource(value);
+    if (source !== undefined && values.length < MAX_PARTS) {
+      values.push(source);
+    }
+  }
+  const given = nameOf(parameter);
+  return given !== undefined && nameOf(values.at(-1)) === given;
+}
+
 function schemaSteps(scope: ChainScope, schema: TSESTree.Node): readonly Step[] {
   const parts = [schema];
   const groups: (readonly Step[])[] = [];
@@ -41,7 +66,7 @@ function schemaSteps(scope: ChainScope, schema: TSESTree.Node): readonly Step[] 
     groups.push(own);
     if (isZod(scope, root)) {
       const steps = groups.toReversed().flat();
-      return steps.some((step) => NEW_VALUE_STEPS.has(step.name)) ? [] : steps;
+      return steps.some((step) => NEW_VALUE_STEPS.has(step.name) && !keepsSize(step)) ? [] : steps;
     }
     if (root?.type === AST_NODE_TYPES.Identifier && parts.length < MAX_PARTS) {
       parts.push(root);

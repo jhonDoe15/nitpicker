@@ -9,7 +9,7 @@ import { unwrapped, type Context } from '../../../security/security-values.mts';
 import { functionBinding, type FunctionNode } from '../../../typed/node-views.mts';
 import { isExport } from '../../../typed/syntax-views.mts';
 import { outerOf } from '../../result-uses.mts';
-import { chunkedCallback, isChunkCall } from './chunks.mts';
+import { chunkedCallback, isChunkLoop, isLimitedLoader } from './chunks.mts';
 import { isFixedList } from './fixed-lists.mts';
 
 type Parameter = { readonly fn: FunctionNode; readonly index: number };
@@ -38,7 +38,7 @@ function isChunkName(context: Context, name: TSESTree.Identifier): boolean {
   }
   const definition = soleDefinition(context, name);
   const loop = definition?.type === DefinitionType.Variable ? definition.parent.parent : undefined;
-  return loop?.type === AST_NODE_TYPES.ForOfStatement && isChunkCall(loop.right);
+  return isChunkLoop(context, loop);
 }
 
 function isChunkPart(context: Context, argument: TSESTree.Node | undefined): boolean {
@@ -52,6 +52,9 @@ function isChunkPart(context: Context, argument: TSESTree.Node | undefined): boo
 
 function passesChunk(context: Context, use: TSESTree.Node, index: number): boolean {
   const callee = outerOf(use);
+  if (isLimitedLoader(context, callee)) {
+    return index === 0;
+  }
   const call = callee.parent;
   if (call?.type !== AST_NODE_TYPES.CallExpression || call.callee !== callee) {
     return false;

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { resolveConstant, soleDefinition } from '../../../analysis/constant-resolution.mts';
 import { isFixedCollection } from '../../../concurrency/collections/fixed-collections.mts';
 import { memberName, unwrapped, type Context } from '../../../security/security-values.mts';
+import { growthsOf } from '../grown-lists.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 const CONSTANT = /^[A-Z][A-Z\d]*(?:_[A-Z\d]+)*$/u;
@@ -11,7 +12,11 @@ const MAX_CHOICES = 8;
 export function isFixedList(context: Context, list: TSESTree.Node): boolean {
   const choices = [list];
   for (const choice of choices) {
-    const value = unwrapped(resolveConstant(context, unwrapped(choice)));
+    const name = unwrapped(choice);
+    if (name.type === AST_NODE_TYPES.Identifier && growthsOf(context, name).length > 0) {
+      return false;
+    }
+    const value = unwrapped(resolveConstant(context, name));
     if (value.type === AST_NODE_TYPES.ConditionalExpression && choices.length < MAX_CHOICES) {
       choices.push(value.consequent, value.alternate);
     } else if (!isFixedCollection(context, value)) {
