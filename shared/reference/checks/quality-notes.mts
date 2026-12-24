@@ -32,7 +32,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
   ],
   'skipped-request-validation': [
-    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
+    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
   ],

@@ -158,6 +158,9 @@ npm install --save-dev nitpicker typescript @types/node
 deno run -A node_modules/nitpicker/core/cli.mjs
 ```
 
+Until the package is on npm, put the URL of the release tarball in place of `nitpicker`: see
+[From a GitHub release](usage.md#from-a-github-release).
+
 The `runtimes` job of the `platforms` workflow runs the TypeScript sample under the Deno version in
 the table and compares the findings with Node.js, and they match. Under Deno the TypeScript 7
 type-check engine talks to `tsgo` through TypeScript's asynchronous API (#476). If a `tsgo` process

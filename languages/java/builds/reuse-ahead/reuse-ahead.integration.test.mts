@@ -1,7 +1,8 @@
 import { ChildProcess } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import {
   computeReusePart,
   jvmReuseAhead,
@@ -138,6 +139,49 @@ describe('reuse facts computed ahead in a child process', () => {
       killed: 0,
       folder: false,
     });
+  });
+});
+
+describe('the engine notices of reuse facts computed ahead', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['is off', 'off', { notes: 2, failures: 0 }],
+    ['fails', process.execPath, { notes: 0, failures: 2 }],
+  ])('reach the run as in-process when the engine %s', (_case, engine, counts) => {
+    vi.stubEnv('NITPICKER_ENGINE', engine);
+    const request = requestFor(reuseProject());
+    const inProcess = withEngineNoticesSync(() => computeReusePart(request));
+
+    const ahead = withEngineNoticesSync(() => {
+      startReuseAhead(request);
+      return takeReuseAhead(request);
+    });
+
+    expect(ahead).toEqual(inProcess);
+    expect({ notes: ahead.runNotes.length, failures: ahead.failures.length }).toEqual(counts);
+  });
+
+  it('follow the engine setting of the run, not of the process', () => {
+    vi.stubEnv('NITPICKER_ENGINE', process.execPath);
+    const policy = { engineSetting: 'off' };
+    const request = reuseRequest(reuseProject(), {
+      projects: SINGLE_PROJECT,
+      kotlin: false,
+      policy,
+    });
+
+    const inProcess = withEngineNoticesSync(() => computeReusePart(request));
+    const ahead = withEngineNoticesSync(() => {
+      startReuseAhead(request);
+      return takeReuseAhead(request);
+    });
+
+    expect(ahead).toEqual(inProcess);
+    expect(ahead.runNotes.map(({ tool }) => tool)).toEqual(['structure', 'structure']);
+    expect(ahead.failures).toEqual([]);
   });
 });
 

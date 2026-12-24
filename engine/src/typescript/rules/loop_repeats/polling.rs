@@ -30,9 +30,9 @@ fn paces_itself(lp: Node) -> bool {
 }
 
 /// `outerNames`: the item names of every loop around this one; `None` when the compiler refused.
-fn outer_names(types: &RefCell<Types>, lp: Node) -> Option<Vec<String>> {
+pub fn outer_names(types: &RefCell<Types>, inner: Node) -> Option<Vec<String>> {
     let mut names = Vec::new();
-    let mut found = enclosing_loop(lp, types)?;
+    let mut found = enclosing_loop(inner, types)?;
     while let Some(site) = found {
         names.extend(item_names(&site));
         found = enclosing_loop(site.node(), types)?;
