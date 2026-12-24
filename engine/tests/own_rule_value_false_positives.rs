@@ -105,3 +105,8 @@ fn a_wait_on_an_http_client_with_a_default_timeout_is_bounded() {
 fn a_key_lookup_or_an_ambiguity_check_needs_no_order() {
     assert_reports_marked("UnorderedQuery", "Pages.java", "// reported");
 }
+
+#[test]
+fn a_self_call_that_runs_the_plain_overload_skips_no_proxy() {
+    assert_reports_marked("SpringProxySelfCall", "Overloads.java", "// reported");
+}
