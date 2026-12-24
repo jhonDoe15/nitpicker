@@ -59,6 +59,16 @@ impl<'a> Site<'_, 'a> {
         }
     }
 
+    /// What a `const` that the expression names was given.
+    pub fn given(&self, expression: &Expression<'a>) -> Option<&Expression<'a>> {
+        let declaration = self.semantic.scoping().symbol_declaration(self.symbol(expression)?);
+        let AstKind::VariableDeclarator(declarator) = self.kind(declaration) else { return None };
+        let parent = self.kind(self.semantic.nodes().parent_id(declaration));
+        let AstKind::VariableDeclaration(variables) = parent else { return None };
+        let fixed = variables.kind.is_const() && matches!(declarator.id, BindingPattern::BindingIdentifier(_));
+        declarator.init.as_ref().filter(|_| fixed)
+    }
+
     fn named(&self, expression: &Expression<'a>, name: &str, depth: usize) -> Option<String> {
         let Some(symbol) = self.symbol(expression) else {
             return (name == "undefined").then(|| name.to_string());
@@ -66,11 +76,6 @@ impl<'a> Site<'_, 'a> {
         if let Some((source, imported)) = self.imported(symbol) {
             return Some(format!("{IMPORTED}{source}{IMPORTED}{imported}"));
         }
-        let declaration = self.semantic.scoping().symbol_declaration(symbol);
-        let AstKind::VariableDeclarator(declarator) = self.kind(declaration) else { return None };
-        let parent = self.kind(self.semantic.nodes().parent_id(declaration));
-        let AstKind::VariableDeclaration(variables) = parent else { return None };
-        let fixed = variables.kind.is_const() && matches!(declarator.id, BindingPattern::BindingIdentifier(_));
-        fixed.then(|| declarator.init.as_ref().and_then(|value| self.constant_within(value, depth + 1)))?
+        self.constant_within(self.given(expression)?, depth + 1)
     }
 }

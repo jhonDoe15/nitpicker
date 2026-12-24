@@ -47,33 +47,78 @@ fn a_borrowed_function_is_used_as_a_value() {
 }
 
 fn loads(path: &str) -> bool {
-    let caller = format!("export const e = async (name: string) => (await import({path})).useX(9).b;\n");
+    let caller = format!("const PATH = '../use-x.js';\nexport const e = async (name: string) => (await import({path})).useX(9).b;\n");
     !reported(&[], &[("src/pages/e.ts", &caller)])
 }
 
 #[test]
 fn a_path_built_at_run_time_reaches_what_its_fixed_part_allows() {
     let reaching = ["`../${name}.js`", "'../' + name", "`../use-${name}`", "`@/${name}`", "`~/src/${name}.ts`"];
+    let queries = ["'../use-x.js?raw'", "`../use-x.js?t=${Date.now()}`", "`../${name}.js?raw`"];
+    let chosen = ["name ? '../use-x.js' : '../c.js'", "PATH", "`${name}/use-x.js`", "`/${name}/use-x`"];
+    let built = ["new URL('../use-x.js', import.meta.url).href", "path.join(import.meta.dirname, '..', 'use-x.js')"];
+    let reaching = [&reaching[..], &queries, &chosen, &built].concat();
     for path in reaching {
         assert!(loads(path), "{path}");
     }
-    for path in ["`./${name}.js`", "`../${name}.json`", "`../use-y${name}`", "`../${name}-y.js`", "`node:${name}`"] {
+    for path in ["`./${name}.js`", "`../${name}.json`", "`../use-y${name}`", "`../${name}-y.js`", "`node:${name}`", "`file://${name}`", "`/${name}`", "`@scope/${name}`", "name"] {
         assert!(!loads(path), "{path}");
     }
 }
 
 #[test]
-fn a_caller_outside_the_listed_files_keeps_the_list_open() {
-    let deep = "import { useX } from '@x/lib/src/use-x';\nexport const e = useX(4).b;\n";
-    assert!(!reported(&["../app/src/n.ts"], &[("../app/src/n.ts", deep)]));
-    assert!(reported(&["../app/src/n.ts"], &[("../app/src/n.ts", "export const useXy = 1;\n")]));
+fn a_glob_reaches_what_it_matches() {
+    let globs = [
+        ("import.meta.glob(['./c.ts', '../use-*.ts'])", true),
+        ("import.meta.glob('../{use-x,c}.ts')", true),
+        ("require.context('..', true, /use/)", true),
+        ("import.meta.glob(['../c*.ts', '!../use-x.ts'])", false),
+    ];
+    for (glob, open) in globs {
+        let caller = format!("export const e = {glob};\n");
+        assert_eq!(!reported(&[], &[("src/pages/e.ts", &caller)]), open, "{glob}");
+    }
+}
+
+#[test]
+fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
+    let own = ("package.json", "{\"name\": \"@x/lib\"}");
+    let barrel = ("src/barrel.ts", "export { useX as z } from './use-x';\n");
+    let taking = [
+        "import { useX } from '@x/lib/src/use-x';\nexport const e = useX(4).b;\n",
+        "import { z } from '../../lib/src/barrel.js';\nexport const e = z(4).b;\n",
+        "import * as all from '../../lib/src/use-x.js';\nregister(all);\n",
+        "export * from '../../lib/src/use-x.js';\n",
+        "export { useX } from '../../lib/src/use-x.js';\n",
+        "import('../../lib/src/use-x.js').then(register);\n",
+        "export const e = (name: string) => import(`../../lib/src/${name}.js`);\n",
+        "import { useX } from '../../lib/src/use-x.js';\nconst broken = ;\n",
+    ];
+    for text in taking {
+        assert!(!reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]), "{text}");
+    }
+    let other = [
+        "// useX\nimport { c } from '../../lib/src/c.js';\nexport const useX = c;\n",
+        "import { useX } from './use-x.js';\nexport const e = useX(4).b;\n",
+        "export const e = (name: string) => import(`./${name}.js`);\n",
+    ];
+    for text in other {
+        assert!(reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]), "{text}");
+    }
     assert!(reported(&["gone.ts"], &[]));
 }
 
 #[test]
-fn an_inline_module_script_is_a_caller() {
-    let script = "<body><script type=\"module\">\nimport { useX } from './src/use-x.js';\nuseX(4).b;\n</script></body>";
-    assert!(!reported(&["index.html"], &[("index.html", script)]));
-    let prose = "<p>useX</p><script type=\"module\" src=\"./src/c.ts\"></script>";
+fn an_inline_script_is_a_caller() {
+    let calls = [
+        "<body><script type=\"module\">\nimport { useX } from './src/use-x.js';\nuseX(4).b;\n</script></body>",
+        "<script>import('/src/use-x.js').then((all) => all.useX(4).b)</script>",
+    ];
+    for page in calls {
+        assert!(!reported(&["index.html"], &[("index.html", page)]), "{page}");
+    }
+    let template = "<?php ?><script type=\"module\">import { useX } from './src/use-x.js';\nuseX(<?= $n ?>).b;</script>";
+    assert!(!reported(&["index.php"], &[("index.php", template)]));
+    let prose = "<p>useX</p><script type=\"module\" src=\"./src/c.ts\">// useX</script>";
     assert!(reported(&["index.html"], &[("index.html", prose)]));
 }

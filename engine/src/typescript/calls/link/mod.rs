@@ -1,4 +1,5 @@
 pub(in crate::typescript) mod exports;
+mod outside;
 mod patterns;
 mod settle;
 
@@ -113,11 +114,13 @@ fn import(
     }
 }
 
-fn mentions(text: &str, name: &str) -> bool {
-    let word = |found: char| found.is_alphanumeric() || found == '_' || found == '$';
-    text.match_indices(name).any(|(at, _)| {
-        !text[..at].ends_with(word) && !text[at + name.len()..].starts_with(word)
-    })
+/// The words of the files that could not be parsed: names, and file names with their dashes.
+fn words(lost: &[(String, String)]) -> HashSet<&str> {
+    let name = |found: char| found.is_alphanumeric() || found == '_' || found == '$';
+    let texts = || lost.iter().map(|(_, text)| text.as_str());
+    let names = texts().flat_map(|text| text.split(move |found| !name(found)));
+    let dashed = texts().flat_map(|text| text.split(move |found| !name(found) && found != '-'));
+    names.chain(dashed).filter(|word| !word.is_empty()).collect()
 }
 
 fn stem(path: &str) -> &str {
@@ -151,7 +154,7 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
     for (from, file) in project.files.iter().enumerate() {
         for source in &file.loaded {
             let targets = match project.target(from, source) {
-                _ if source.contains('*') => project.under(from, source),
+                _ if source.contains('*') => project.under(&request.project.join(&file.file), source),
                 Target::Project(targets) => targets,
                 _ => Vec::new(),
             };
@@ -170,7 +173,8 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
     unresolved(project, verdicts);
 }
 
-pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) -> Facts {
+pub fn facts(request: &Request, files: Vec<Scanned>, scripts: &[Scanned], lost: &[(String, String)]) -> Facts {
+    let lost = words(lost);
     let project = Project::new(request, &files);
     let mut verdicts = Verdicts { reasons: HashMap::new(), names: HashSet::new() };
     let mut calls: HashMap<(usize, usize), Vec<Call>> = HashMap::new();
@@ -180,6 +184,7 @@ pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) 
             import(&project, from, found, &mut verdicts, &mut calls, &mut library);
         }
     }
+    outside::refuse(&project, scripts, &mut verdicts);
     refusals(&project, request, &mut verdicts);
     let exported: HashSet<(usize, usize)> = (0..files.len()).flat_map(|file| project.all_shown(file)).collect();
     let mut functions = Vec::new();
@@ -198,11 +203,9 @@ pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) 
             let open = verdicts.reasons.get(&key).copied().or_else(|| {
                 if top && file.script {
                     Some("declared in a file that is not a module")
-                } else if function.exported && lost.iter().any(|(_, text)| mentions(text, &function.name)) {
+                } else if function.exported && lost.contains(function.name.as_str()) {
                     Some("named by a file that was not read")
-                } else if project.function(from, "default") == Some(key)
-                    && lost.iter().any(|(_, text)| mentions(text, stem(&file.file)))
-                {
+                } else if project.function(from, "default") == Some(key) && lost.contains(stem(&file.file)) {
                     Some("named by a file that was not read")
                 } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
                     Some("only tests call it")

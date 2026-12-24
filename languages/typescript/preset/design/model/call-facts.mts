@@ -7,6 +7,7 @@ import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-vi
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { DesignFacts } from '../design-types.mts';
 import type { DesignLayout, Frameworks } from '../typed/views.mts';
+import { PAGE_FILE } from './outside-importers.mts';
 import { modelPackages } from './model-facts.mts';
 
 type Request = {
@@ -18,7 +19,6 @@ type Request = {
   readonly importers: readonly string[];
 };
 
-const PAGE = /\.html?$/u;
 const SOURCE = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro|mdx)$/u;
 const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module', 'main'];
 
@@ -63,7 +63,7 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     tests: files.filter((file) => layout.isTestPath(file) || layout.isTestFile(file)),
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
-    callers: [...all.filter((file) => PAGE.test(file)), ...importers],
+    callers: [...all.filter((file) => PAGE_FILE.test(file)), ...importers],
   });
   const filter = { judged, published };
   return {

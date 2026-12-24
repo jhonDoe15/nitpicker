@@ -20,8 +20,15 @@ pub struct Request<'r> {
     pub packages: Vec<Package>,
     pub tests: Vec<String>,
     pub entries: Vec<String>,
-    /// Files that may call the functions and are only searched for their names.
+    /// Files outside the list that may import the functions.
     pub callers: Vec<String>,
+}
+
+fn parsed(file: &super::ParsedFile) -> Result<(), String> {
+    if file.panicked || !file.errors.is_empty() {
+        return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
+    }
+    Ok(())
 }
 
 type Read = Result<scan::Scanned, (Value, String, String)>;
@@ -37,15 +44,12 @@ fn read(project: &Path, relative: &str, test: bool) -> Read {
     if !inside || !path.is_file() {
         return lost("cannot read", text);
     }
-    let parsed = crate::engine::guard::file(PASS, relative, || {
+    let scanned = crate::engine::guard::file(PASS, relative, || {
         super::with_parsed(&path.to_string_lossy(), &text, |file| {
-            if file.panicked || !file.errors.is_empty() {
-                return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
-            }
-            Ok(scan::file(file, relative, test))
+            parsed(file).map(|()| scan::file(file, relative, test))
         })
     });
-    match parsed.and_then(|scanned| scanned) {
+    match scanned.and_then(|scanned| scanned) {
         Ok(scanned) => Ok(scanned),
         Err(reason) => lost(&reason, text),
     }
@@ -68,6 +72,12 @@ pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
             }
         }
     }
-    lost.extend(request.callers.par_iter().filter_map(|file| callers::searched(request.project, file)).collect::<Vec<_>>());
-    (link::facts(request, scanned, &lost), hand_backs)
+    let outside: Vec<callers::Outside> =
+        request.callers.par_iter().map(|file| callers::read(request.project, file)).collect();
+    let mut scripts = Vec::new();
+    for file in outside {
+        scripts.extend(file.scripts);
+        lost.extend(file.lost);
+    }
+    (link::facts(request, scanned, &scripts, &lost), hand_backs)
 }

@@ -19,6 +19,11 @@ beforeAll(() => {
       'packages/app/package.json': { ...PRIVATE, name: '@x/app' },
       'packages/app/src/named.ts': "import { deep } from '@x/lib/src/deep';\ndeep(4);\n",
       'packages/app/src/relative.ts': "import { deep } from '../../lib/src/deep.js';\ndeep(4);\n",
+      'packages/app/src/page.vue':
+        "<script setup>\nimport { deep } from '../../lib/src/deep.js';\ndeep(4);\n</script>\n",
+      'packages/app/index.html': '<script type="module">import "../lib/src/deep.js";</script>\n',
+      'scripts/build.ts': "import { deep } from '../packages/lib/src/deep.js';\ndeep(4);\n",
+      'scripts/other.ts': 'export const other = 1;\n',
       'packages/app/src/other.ts': "import { join } from 'node:path';\njoin('a');\n",
     },
   });
@@ -29,7 +34,7 @@ afterAll(() => {
 });
 
 describe('outsideImporters', () => {
-  it('lists the files of other packages that import this one by any path', () => {
+  it('lists the scripts, components and pages outside the package that import it by any path', () => {
     const projectRoot = path.join(workspace, 'packages/lib');
     const layout = readLayout({});
     const found = outsideImporters({
@@ -40,8 +45,11 @@ describe('outsideImporters', () => {
       environment: process.env,
     });
     expect(found.map((file) => path.relative(workspace, file)).toSorted()).toEqual([
+      'packages/app/index.html',
       'packages/app/src/named.ts',
+      'packages/app/src/page.vue',
       'packages/app/src/relative.ts',
+      'scripts/build.ts',
     ]);
   });
 });
