@@ -88,6 +88,8 @@ pub struct Grammar {
     pub functions: Functions,
     /// Kinds a unit does not read: comments, attributes.
     pub skipped: &'static [&'static str],
+    /// The unnamed kind that a unit reads as a child, such as a wildcard pattern.
+    pub wildcard: Option<&'static str>,
     /// What each kind becomes where an expression is read.
     pub expressions: &'static [(&'static str, Shape)],
     /// Kinds read as types where no other shape is listed.
