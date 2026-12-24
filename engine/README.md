@@ -295,7 +295,9 @@ The report's `findings` are the rows of rules that ask the whole build, each wit
 line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
-that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
+finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:
