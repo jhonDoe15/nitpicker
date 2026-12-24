@@ -30,7 +30,7 @@ public final class Reads {
   private final List<Read> order = new ArrayList<>();
 
   public void record(Object value, Owner type, Access access) {
-    if (type == null || !type.listed || !Kinds.valueLike(type)) {
+    if (type == null || !type.listed() || !Kinds.valueLike(type)) {
       return;
     }
     Read read = byValue.get(value);
@@ -50,7 +50,7 @@ public final class Reads {
     for (Read read : order) {
       facts.add(
           m(
-              "type", read.type.id, "fields", new ArrayList<Object>(read.fields),
+              "type", read.type.id(), "fields", new ArrayList<Object>(read.fields),
               "decided", read.decided.isEmpty() ? null : new ArrayList<Object>(read.decided), "line", read.line));
     }
     return facts;

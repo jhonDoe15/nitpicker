@@ -3,9 +3,8 @@ package nitpicker.kotlinpsi.design.walk;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -101,8 +100,7 @@ public final class Mutations {
     if (!local.getName().equals(ref.getReferencedName()) || !plainReference(ref)) {
       return false;
     }
-    Binding binding = ctx.bindings.bind(ref);
-    return binding.kind == Binding.Kind.LOCAL && binding.declaration == local;
+    return ctx.bindings.bind(ref).local() == local;
   }
 
   private boolean plainReference(KtNameReferenceExpression ref) {
