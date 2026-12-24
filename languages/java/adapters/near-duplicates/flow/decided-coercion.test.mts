@@ -50,6 +50,44 @@ describe('decided-condition on a coercion of the tested value', () => {
     ]);
   });
 
+  it.each([
+    'o.on != null && o.on && reset() && Boolean.TRUE.equals(o.on)',
+    'o.on == null || !o.on || reset() || Boolean.TRUE.equals(o.on)',
+    'o.on != null && o.on ? show(reset(), Boolean.TRUE.equals(o.on)) : null',
+    'on != null && on && reset() && Boolean.TRUE.equals(on)',
+    'x != null && x ? show(x = other(), Boolean.TRUE.equals(x)) : null',
+    'x != null && x && (x = other()) != null && Boolean.TRUE.equals(x)',
+  ])('leaves the coercion alone after a change to the value: %s', (value) => {
+    expect(java(`  Object on(Rules o, Boolean x) { return ${value}; }`)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'reset() && o.on != null && o.on && Boolean.TRUE.equals(o.on)',
+      'o.on',
+      'the conditions before it decide it together',
+    ],
+    [
+      'o.on != null && o.on ? show(Boolean.TRUE.equals(o.on), reset()) : null',
+      'o.on',
+      'it is only reached when `o.on != null && o.on` is true',
+    ],
+    [
+      'o.on != null && o.on ? show(() -> reset(), Boolean.TRUE.equals(o.on)) : null',
+      'o.on',
+      'it is only reached when `o.on != null && o.on` is true',
+    ],
+    [
+      'x != null && x && reset() && Boolean.TRUE.equals(x)',
+      'x',
+      'the conditions before it decide it together',
+    ],
+  ])('reports the coercion when nothing before it changes the value: %s', (value, name, reason) => {
+    expect(java(`  Object on(Rules o, Boolean x) { return ${value}; }`)).toEqual([
+      `2: \`Boolean.TRUE.equals(${name})\` is always true here: ${reason}`,
+    ]);
+  });
+
   it('leaves the coercion alone when the test leaves the value open', () => {
     expect(
       java(

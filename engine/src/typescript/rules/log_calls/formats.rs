@@ -4,6 +4,7 @@ use super::origins::Origins;
 use crate::typescript::rules::security_values::{defs, unwrapped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::urls::values::string_value;
 use std::collections::HashSet;
 
 const MAX_NODES: usize = 400;
@@ -32,11 +33,11 @@ fn callee_name(callee: Node) -> Option<String> {
 }
 
 fn key_name(property: Node) -> Option<String> {
-    if property.flag("computed") {
-        return None;
+    let key = property.node("key")?;
+    if !property.flag("computed") && key.is("Identifier") {
+        return key.name().map(|name| name.into_owned());
     }
-    let key = property.node("key").filter(|key| key.is("Identifier"))?;
-    key.name().map(|name| name.into_owned())
+    string_value(Some(key))
 }
 
 fn initializer_of<'s>(origins: &Origins<'_, '_, 's>, node: Node<'s>) -> Option<Node<'s>> {

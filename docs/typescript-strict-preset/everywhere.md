@@ -2673,8 +2673,8 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   ```
 
   `process`, `require`, `module` and `undefined` must be the globals (an import of `node:process`
-  counts) and `pathToFileURL` and `realpathSync` the imports from `node:url` and `node:fs`, not a
-  local binding of the same name. Any other condition, such as `import.meta.env.DEV`, a bare
+  counts) and `pathToFileURL` and `realpathSync` the imports from `node:url` and `node:fs`, by name
+  or through the module (`url.pathToFileURL`), not a local binding of the same name. Any other condition, such as `import.meta.env.DEV`, a bare
   `import.meta.url`, a call or a comma expression inside the comparison, is still reported.
 
 - `nitpicker/no-production-console` reports every reference to `console`, not only calls:
