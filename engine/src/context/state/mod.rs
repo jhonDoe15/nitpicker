@@ -89,9 +89,9 @@ fn findings(states: &[FileState]) -> Vec<Finding> {
         for owner in &state.owners {
             let closed = |name: &str| owner.fields.iter().any(|field| field.name == name && field.open.is_none());
             for write in owner.writes.iter().filter(|write| closed(&write.field)) {
-                let method = &owner.methods[write.method].name;
-                let message = format!("{}.{} is written in {method}", owner.name, write.field);
-                found.push(finding(&state.file, write.line, message));
+                let method = &owner.methods[write.method];
+                let message = format!("{}.{} is written in {}", owner.name, write.field, method.name);
+                found.push(finding(method.file.as_deref().unwrap_or(&state.file), write.line, message));
             }
         }
     }
@@ -102,17 +102,54 @@ fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
+fn listed_in(file: &str) -> Vec<String> {
+    let text = crate::cli::args::read(file);
+    text.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect()
+}
+
+fn whole_project(request: &java::project::Request) -> (Vec<FileState>, Vec<Value>) {
+    let (files, hand_backs) = java::project::read(request);
+    let states = files
+        .into_iter()
+        .map(|(file, declared)| FileState { file, owners: declared.into_iter().map(paths::owner).collect() })
+        .collect();
+    (states, hand_backs)
+}
+
+fn per_file(project: &Path, language: &str, names: &[String]) -> (Vec<FileState>, Vec<Value>) {
+    let reader = match language {
+        "java" => read_java,
+        "rust" => read_rust,
+        _ => read_typescript,
+    };
+    let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| reader(project, name)).collect();
+    let (mut states, mut hand_backs) = (Vec::new(), Vec::new());
+    for result in read {
+        match result {
+            Ok(state) => states.push(state),
+            Err(hand_back) => hand_backs.push(hand_back),
+        }
+    }
+    (states, hand_backs)
+}
+
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
     let (mut out, mut project, mut files, mut language) = (None, None, None, None);
-    let mut probed = false;
+    let (mut probed, mut whole) = (false, false);
+    let (mut published, mut other) = (Vec::new(), Vec::new());
+    let mut options = crate::engine::Options::default();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
             "--project" => project = Some(arguments.value("--project")),
             "--files" => files = Some(arguments.value("--files")),
             "--findings" => probed = true,
+            "--whole-project" => whole = true,
+            "--published" => published = listed_in(&arguments.value("--published")),
+            "--other" => other = listed_in(&arguments.value("--other")),
             "--language" => language = Some(arguments.value("--language")),
+            _ if crate::java::settings::argument(&mut arguments, &argument, &mut options) => {}
             _ => arguments.unknown(&argument),
         }
     }
@@ -124,22 +161,19 @@ pub fn run(args: &[String]) {
         usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
     }
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
-    let listed = crate::cli::args::read(&list);
-    let names: Vec<String> =
-        listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
-    let reader = match language.as_str() {
-        "java" => read_java,
-        "rust" => read_rust,
-        _ => read_typescript,
-    };
-    let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| reader(&project, name)).collect();
-    let (mut states, mut hand_backs) = (Vec::new(), Vec::new());
-    for result in read {
-        match result {
-            Ok(state) => states.push(state),
-            Err(hand_back) => hand_backs.push(hand_back),
-        }
+    let names = listed_in(&list);
+    if !whole && !(published.is_empty() && other.is_empty()) {
+        usage("--other and --published need --whole-project");
     }
+    if whole && language != "java" {
+        usage("--whole-project needs --language java");
+    }
+    let (states, hand_backs) = if whole {
+        let request = java::project::Request { project: &project, files: names, published, other, options };
+        whole_project(&request)
+    } else {
+        per_file(&project, &language, &names)
+    };
     let body = if probed {
         json!({ "findings": findings(&states) })
     } else {

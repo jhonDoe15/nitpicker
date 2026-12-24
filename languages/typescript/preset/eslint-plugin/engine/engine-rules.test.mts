@@ -92,6 +92,7 @@ describe('facts the engine rules get from the project', () => {
       'no-unatomic-writes.orms=[]',
       'no-unatomic-writes.opens-transactions=[]',
       'no-unsafe-deserialization.yaml-major=',
+      'no-uncoerced-request-input.casts-only=',
       'no-untrimmed-request-text.global-trimmer=false',
       'no-route-without-auth.entries=[]',
       'no-sql-string-building.sql-library=',

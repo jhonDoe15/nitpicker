@@ -111,6 +111,15 @@ describe('facts of the module and naming rules', () => {
     expect(settingsOf(DEV, root, 'src/a.stories.tsx')).toEqual([]);
   });
 
+  it('gives no names for a script the published package leaves out', () => {
+    const root = projectWith({
+      'package.json': JSON.stringify({ files: ['dist'], devDependencies: { vitest: '1' } }),
+      'scripts/seed.ts': '',
+    });
+
+    expect(settingsOf(DEV, root, 'scripts/seed.ts')).toEqual([]);
+  });
+
   it('names a manifest that is not a JSON object and skips bundled apps', () => {
     const broken = projectWith({ 'package.json': '[1]', 'src/a.ts': '' });
     const bundled = projectWith({

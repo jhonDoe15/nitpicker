@@ -26,11 +26,11 @@ const ROW = { rule: 'list-item-fetch', file: 'src/list.tsx', line: 6, message: '
 describe('listItemFetchFindings', () => {
   it('reports each row the engine names', () => {
     const found = listItemFetchFindings(REQUEST, answering({ findings: [ROW] }));
-    expect(found).toMatchObject([{ path: 'src/list.tsx', line: 6, message: 'rows fetch' }]);
+    expect(found).toMatchObject([{ path: 'src/list.tsx', location: { line: 6 } }]);
   });
 
   it('keeps an excepted file quiet', () => {
-    const exceptions = [{ path: 'src/list.tsx', rule: 'list-item-fetch', reason: 'one row' }];
+    const exceptions = [{ paths: ['src/list.tsx'], rule: 'list-item-fetch', reason: 'one row' }];
     const found = listItemFetchFindings({ ...REQUEST, exceptions }, answering({ findings: [ROW] }));
     expect(found).toEqual([]);
   });

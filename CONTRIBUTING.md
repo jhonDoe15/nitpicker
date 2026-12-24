@@ -310,7 +310,9 @@ The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
 (`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
 resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
 limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
-the server takes precedence), instead of failing the build. The Java, Kotlin and `platforms` workflows keep
+the server takes precedence), instead of failing the build. The
+oldest-Gradle run of the `platforms` workflow fetches Maven Central through the mirror of
+`.github/maven-central-mirror.gradle` instead: it starts with a cold cache, and Gradle has no such retry. The Java, Kotlin and `platforms` workflows keep
 `~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
 workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is
@@ -356,7 +358,11 @@ roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
-finding fails only on a line the change adds or edits. The required `self-gate` check also fails
+finding fails only on a line the change adds or edits. The job first waits, at most an hour, for the
+end-to-end suites of the same commit and adds what they reached to the merged coverage
+([scripts/test-coverage](scripts/test-coverage/README.md#end-to-end-suites)). A suite that did not run
+or finish adds nothing, and a local `npm run check` has none of these counts, so it can report
+branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
 ### Which tests a pull request runs
@@ -380,7 +386,7 @@ Everything runs, with no selection, in these cases:
 - the changed files cannot be listed completely;
 - a changed file configures how every test runs (`package.json`, `package-lock.json`,
   `tsconfig.json`, `.npmrc`, `nitpicker.config.json`, `.github/workflows/**`, `scripts/ci/**`,
-  `scripts/test-shards/**`, or anything the Vitest configuration, its global setup or its
+  `scripts/test-shards/**`, `scripts/test-coverage/e2e/**`, or anything the Vitest configuration, its global setup or its
   coverage provider imports);
 - a changed file is read by no test and matches no rule in `test-areas.json`, or a deleted file is
   not named by any import or path literal;
