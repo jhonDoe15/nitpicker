@@ -1,4 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { formatterFindings } from './kotlin-format-reports.mts';
+import { readKotlinNotes } from './kotlin-notes/kotlin-notes.mts';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { createGeneratedFilter } from '../../ingest/kotlin-mutants/generated-filter.mts';
@@ -6,7 +8,7 @@ import { KOTLIN_REPORTS } from '../kotlin/report-names/kotlin-report-names.mts';
 import { readKotlinClassLimitFindings } from '../kotlin/kotlin-class-limits.mts';
 import { withDetektCountRatchets } from '../kotlin/detekt/detekt-counts.mts';
 import { functionUnitLocator } from './function-locator.mts';
-import { detektFindings, formatterFindings } from './kotlin-format-reports.mts';
+import { detektFindings } from './kotlin-format-reports.mts';
 import { kotlinFormatAdvice } from '../kotlin/style/kotlin-format-advice.mts';
 import {
   readKotlinCrapFindings,
@@ -28,7 +30,7 @@ import {
   readKotlinReviewFindings,
 } from '../kotlin/review-rules/review-findings.mts';
 import { withoutCoveredFindings } from '../kotlin/review-rules/finding/review-finding.mts';
-import { readKotlinNotes } from './kotlin-notes/kotlin-notes.mts';
+
 import { withoutTransactionAwareCacheWrites } from '../spring/transactions/transaction-aware.mts';
 import { springRoots } from '../spring/transactions/transaction-filters.mts';
 import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';
@@ -46,14 +48,11 @@ type KotlinContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
   readonly projectRoot: string;
 };
-type Locate = (packageDirectory: string, fileName: string) => string | undefined;
 type GeneratedFilter = (
   mutants: readonly object[],
 ) => (mutant: object, filePath: string | undefined) => unknown;
-type KotlinFile = { readonly path: string; readonly packageName: string };
 
 const DEFAULT_ADVICE: unknown = callUntyped(kotlinFormatAdvice, { ktfmtStyle: 'meta' }, {});
-const PACKAGE_DECLARATION = /^\s*package\s+([\w.`]+)/m;
 
 export function requireKotlinManifest(manifest: unknown): void {
   if (fieldOf(manifest, 'kotlin') !== true) {
@@ -77,62 +76,6 @@ export function jacocoSourceRoots({
     : sourceRoots;
 }
 
-export function sourceLocator(projectRoot: string, sourceRoots: readonly string[]): Locate {
-  let kotlinFiles: KotlinFile[] | undefined;
-  return (packageDirectory, fileName) => {
-    const direct = sourceRoots
-      .map((sourceRoot) => [sourceRoot, packageDirectory, fileName].filter(Boolean).join('/'))
-      .find((candidate) => {
-        const full = resolveInside(projectRoot, candidate);
-        return full !== undefined && existsSync(full);
-      });
-    if (direct !== undefined || !fileName.endsWith('.kt')) {
-      return direct;
-    }
-    kotlinFiles ??= declaredKotlinFiles(projectRoot, sourceRoots);
-    const packageName = packageDirectory.replaceAll('/', '.');
-    return kotlinFiles.find(
-      (file) => file.packageName === packageName && file.path.endsWith(`/${fileName}`),
-    )?.path;
-  };
-}
-
-export function sourceFileOf(
-  locate: Locate,
-  className: string,
-  fileName: string | undefined,
-): string | undefined {
-  const parts = className.split('.');
-  const directory = parts.slice(0, -1).join('/');
-  const simple = className.slice(className.lastIndexOf('.') + 1).replace(/\$[\s\S]*$/u, '');
-  return fileName === undefined
-    ? (locate(directory, `${simple}.java`) ?? locate(directory, `${simple}.kt`))
-    : locate(directory, fileName);
-}
-
-function declaredKotlinFiles(projectRoot: string, sourceRoots: readonly string[]): KotlinFile[] {
-  return sourceRoots.flatMap((sourceRoot) => {
-    const directory = resolveInside(projectRoot, sourceRoot);
-    if (directory === undefined || !existsSync(directory)) {
-      return [];
-    }
-    return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-      .filter((entry) => entry.endsWith('.kt'))
-      .map((entry) => {
-        const relative = `${sourceRoot}/${entry.replaceAll('\\', '/')}`;
-        return {
-          path: relative,
-          packageName: declaredPackage(readFileSync(path.join(directory, entry), 'utf8')),
-        };
-      });
-  });
-}
-
-export function declaredPackage(text: string): string {
-  return PACKAGE_DECLARATION.exec(text)?.[1]?.replaceAll('`', '') ?? '';
-}
-
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 const generatedFilter: (facts: unknown) => GeneratedFilter = createGeneratedFilter;
 
 export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): GeneratedFilter {

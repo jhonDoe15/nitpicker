@@ -6,7 +6,7 @@ import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { closingIndex } from '../scan/kotlin-source.mts';
-import { LITERAL_MARK, maskKotlinSource } from './kotlin-literals.mts';
+import { LITERAL_MARK, maskKotlinSource } from '../../../source/kotlin/kotlin-literals.mts';
 import {
   compilerWarningRule,
   isBannedSuppression,

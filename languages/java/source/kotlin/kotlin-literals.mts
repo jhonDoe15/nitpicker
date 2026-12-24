@@ -1,4 +1,4 @@
-import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type CodeFrame = { mode: 'code'; template: boolean; depth: number };
 type BlockFrame = { mode: 'block'; depth: number };

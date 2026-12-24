@@ -10,7 +10,11 @@ import { withoutRouteFields } from '../../../core/exceptions/test-support/route-
 import type { TrackedFinding } from '../../../core/diff/comparison/model/finding-types.mts';
 import { findingsOf, trackedFindingsOf, type JavaFinding } from '../adapters/typed/java-values.mts';
 import { defined } from './test-support/defined.mts';
-import { prefixedFinding, readModuleFindings, readModuleReport } from './java-modules.mts';
+import {
+  prefixedFinding,
+  readModuleFindings,
+  readModuleReport,
+} from '../adapters/collect/module-report.mts';
 import { registerTemporaryRoots } from '../../../core/test-support/temporary-roots.mts';
 
 const ROUTE =

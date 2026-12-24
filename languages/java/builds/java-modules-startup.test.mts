@@ -5,7 +5,7 @@ import { useGitFixtures } from '../../../core/diff/git/test-support/git-reposito
 import { readJavaFindings } from '../adapters/reporting/java-reports.mts';
 import { findingsOf } from '../adapters/typed/java-values.mts';
 import { readingFrom, reportBaseOf, writeModules } from '../adapters/test-support/report-base.mts';
-import { readModuleFindings } from './java-modules.mts';
+import { readModuleFindings } from '../adapters/collect/module-report.mts';
 
 /**
  * The startup fact through the report pipeline: it drops a startup-only collection only for a run

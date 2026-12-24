@@ -1,7 +1,7 @@
 import type { InheritedMethod } from '../inherited-tests.mts';
 import type { Locate } from './locate-type.mts';
 import { inModule as inModuleUntyped } from '../../../builds/paths/module-path.mts';
-import { sourceLocator as sourceLocatorUntyped } from '../../reporting/kotlin-reports.mts';
+import { sourceLocator as sourceLocatorUntyped } from '../../source-locator/source-locator.mts';
 import {
   MESSAGES as MESSAGES_UNTYPED,
   RULE_IDS as RULE_IDS_UNTYPED,
