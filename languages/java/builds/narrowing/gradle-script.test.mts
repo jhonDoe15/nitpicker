@@ -94,6 +94,11 @@ describe('withoutGradleComments', () => {
     ["a / 2 // half\nb = 'x // y' /* c */ + 1", "a / 2  \nb = 'x // y'   + 1"],
     ['a/* b */c', 'a c'],
     ["match /it's/ // note\nb", "match /it's/  \nb"],
+    [
+      `uri("${DOLLAR}{property("h")\n  .orElse('x').map { it }}//m2") // c`,
+      `uri("${DOLLAR}{property("h")\n  .orElse('x').map { it }}//m2")  `,
+    ],
+    [`a = "${DOLLAR}b ${DOLLAR}{c" // d`, `a = "${DOLLAR}b ${DOLLAR}{c"  `],
   ])('reads %j', (script, code) => {
     expect(withoutGradleComments(script)).toBe(code);
   });

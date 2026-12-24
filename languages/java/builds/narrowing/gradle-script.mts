@@ -14,11 +14,12 @@ type LastCode = { readonly before: string; readonly spaced: boolean };
 const OPENERS = new Set(['(', '[']);
 const CLOSERS = new Set([')', ']']);
 const CONTINUES = /[,=+.]\s*$/u;
+const LINES_INTERPOLATED = String.raw`\$\{(?:[^{}"']|"[^"\n]*"|'[^'\n]*'|\{[^{}]*\})*\}`;
 const TOKEN = new RegExp(
   [
     String.raw`"""[\s\S]*?(?:"""|$)`,
     String.raw`'''[\s\S]*?(?:'''|$)`,
-    String.raw`"(?:\\[\s\S]|[^"\\\n])*"`,
+    String.raw`"(?:\\[\s\S]|${LINES_INTERPOLATED}|\$(?!${LINES_INTERPOLATED.slice(2)})|[^"\\$\n])*"`,
     String.raw`'(?:\\[\s\S]|[^'\\\n])*'`,
     String.raw`//[^\n]*`,
     String.raw`/\*[\s\S]*?(?:\*/|$)`,
