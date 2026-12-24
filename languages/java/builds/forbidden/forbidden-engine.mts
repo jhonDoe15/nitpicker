@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
@@ -55,7 +55,7 @@ function* engineCall(
   plan: ForbiddenApisEnginePlan,
   { binary, environment }: { binary: string; environment: EngineEnvironment },
 ): EngineSteps<EngineRun> {
-  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-forbidden-apis-'));
+  const scratch = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-forbidden-apis-'));
   const libraries = path.join(scratch, 'classpath.txt');
   writeFileSync(libraries, plan.libraries.map((entry) => `${entry}\n`).join(''));
   try {

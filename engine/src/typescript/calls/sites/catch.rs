@@ -1,5 +1,5 @@
 use super::Site;
-use crate::context::calls::Catch;
+use crate::context::calls::{Catch, Constant};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, Statement, TryStatement};
 use oxc_semantic::NodeId;
@@ -43,10 +43,10 @@ impl<'a> Site<'_, 'a> {
         Some(caught)
     }
 
-    pub fn substitute(&self, value: &Expression<'a>) -> Option<String> {
+    pub fn substitute(&self, value: &Expression<'a>) -> Option<Constant> {
         match value.get_inner_expression() {
-            Expression::ArrayExpression(list) if list.elements.is_empty() => Some("[]".to_string()),
-            Expression::ObjectExpression(object) if object.properties.is_empty() => Some("{}".to_string()),
+            Expression::ArrayExpression(list) if list.elements.is_empty() => Some("[]".to_string().into()),
+            Expression::ObjectExpression(object) if object.properties.is_empty() => Some("{}".to_string().into()),
             other => self.constant(other),
         }
     }

@@ -13,10 +13,17 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::kinds::summaries::{self, Call, Sum, Summaries};
+use crate::java::effects::writes::events::Events;
 use std::rc::Rc;
 
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 const ENABLE: &str = "Lorg/springframework/scheduling/annotation/EnableAsync;";
+
+/// Calls that ask Spring for a bean, which gives its proxy.
+const BEANS: handles::Calls = &[
+    ("org/springframework/beans/factory/BeanFactory", &["getBean"]),
+    ("org/springframework/beans/factory/ObjectFactory", &["getObject", "getIfAvailable", "getIfUnique"]),
+];
 
 pub fn async_enabled(program: &Program) -> bool {
     program.index.project_classes().iter().any(|node| node.class.annotation(ENABLE).is_some())
@@ -88,6 +95,9 @@ fn proxied(program: &Program, call: &Call) -> bool {
     let injected = |at: &u32| {
         let at = *at as usize;
         let named = |name: &str| !name.starts_with("this$") && !name.starts_with("val$");
+        if flow.call(at).is_some_and(|call| handles::listed(program, BEANS, call)) {
+            return true;
+        }
         flow.is(at, GETFIELD) && flow.field(at).is_some_and(|field| named(&field.name))
     };
     !(related || body) || matches!(receiver.terminals.items(), [one] if injected(one))
@@ -107,6 +117,22 @@ pub fn detached(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Sta
     };
     let apart: Vec<Start> = bodies.into_iter().map(start).filter(|start| start.pool.size != Size::Inline).collect();
     (!apart.is_empty()).then_some(apart)
+}
+
+/// The `@Async` listeners that surely get the published event and do not wait for the commit.
+pub(super) fn listening(program: &Program, pools: &Pools, events: &Events, call: &Call) -> Vec<Start> {
+    if !async_enabled(program) || program.index.is_project(&call.target.owner) {
+        return Vec::new();
+    }
+    let at_once = events.receiving(program, call).filter(|listener| !listener.deferred && !listener.conditional);
+    let apart = at_once.filter_map(|listener| {
+        let (owner, method) = (&listener.owner.class.name, listener.owner.method(listener.method));
+        let executor = asynchronous(program, &listener.owner, method)?;
+        let pool = pools.asynchronous(&executor);
+        let task = program::key(owner, &method.name, &method.desc);
+        (pool.size != Size::Inline).then(|| Start { pool, ..Start::new("listener", executor, task) })
+    });
+    apart.collect()
 }
 
 /// What publishing the event starts: its `@Async` listeners, and what its other listeners start.

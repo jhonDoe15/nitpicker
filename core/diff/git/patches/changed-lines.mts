@@ -37,6 +37,7 @@ export function readChangedLines({
     'core.quotePath=false',
     '-c',
     RENAME_LIMIT_SETTING,
+    '--literal-pathspecs',
     'diff',
     '--unified=0',
     DIFF_ALGORITHM,

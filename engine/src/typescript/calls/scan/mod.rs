@@ -4,7 +4,7 @@ mod result;
 mod tested;
 
 use super::sites::Site;
-use crate::context::calls::{Call, Function};
+use crate::context::calls::{Call, Constant, Function};
 use crate::typescript::ParsedFile;
 use crate::typescript::context::module::{self, Export};
 use declarations::{declared, function};
@@ -31,7 +31,7 @@ pub struct Scanned {
     pub script: bool,
     pub functions: Vec<Function>,
     pub top: HashMap<String, usize>,
-    pub constants: HashMap<String, String>,
+    pub constants: HashMap<String, Constant>,
     pub enums: Vec<String>,
     pub exports: Vec<Export>,
     pub imports: Vec<Import>,

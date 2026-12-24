@@ -1,3 +1,4 @@
+use super::codeless::declares_nothing;
 use super::text::{class_names, declaring};
 use super::{Kind, Member, Reference, Role, SourceSet, Summary, Symbol, Type, extension, files, has_class, source_of};
 use crate::java::bytecode::annotations::{Annotation, Element};
@@ -36,7 +37,7 @@ impl Summary {
         }
         for root in &roots {
             for source in files(root, &mut self.problems) {
-                if !has_class(&source, &compiled, &file_names) {
+                if !has_class(&source, &compiled, &file_names) && !declares_nothing(&source) {
                     self.problems.push(format!("no class of {}", source.display()));
                 }
                 self.source(&source);

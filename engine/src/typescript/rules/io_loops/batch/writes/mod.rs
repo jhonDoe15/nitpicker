@@ -80,9 +80,12 @@ impl<'v> Ask<'_, '_, 'v> {
         });
         let imported = self.importing_name(&[site.orm.package.as_str()], "In", &[site.call]);
         let (block, imported) = (block?, imported?);
-        let ImportEdit::Added(import) = imported else { return None };
         let replace = Edit::replace(site.statement.start(), site.statement.end(), block);
-        Some(Batch { message_id: "batchWrite", edits: vec![import, replace] })
+        let edits = match imported {
+            ImportEdit::Present => vec![replace],
+            ImportEdit::Added(import) => vec![import, replace],
+        };
+        Some(Batch { message_id: "batchWrite", edits })
     }
 
     /// `writeSuggestion`; `None` too when the compiler refused.

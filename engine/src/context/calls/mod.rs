@@ -1,15 +1,17 @@
 pub mod callers;
 pub mod command;
+mod constant;
 pub mod needless;
 pub mod skipped_check;
 pub mod unused;
 
+pub use constant::Constant;
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Argument {
-    Constant { value: String },
+    Constant { value: Constant },
     Derived { from: usize, path: Vec<String> },
     Spread,
     Opaque,
@@ -20,10 +22,10 @@ pub enum Argument {
 pub enum Use {
     Returned,
     Field { name: String },
-    Method { name: String, constants: Vec<Option<String>> },
-    Default { operator: String, value: Option<String> },
-    Check { against: Option<String> },
-    Passed { into: String, file: Option<String>, position: usize, others: Vec<Option<String>> },
+    Method { name: String, constants: Vec<Option<Constant>> },
+    Default { operator: String, value: Option<Constant> },
+    Check { against: Option<Constant> },
+    Passed { into: String, file: Option<String>, position: usize, others: Vec<Option<Constant>> },
     Opaque,
 }
 
@@ -31,7 +33,7 @@ pub enum Use {
 #[serde(rename_all = "camelCase")]
 pub struct Catch {
     pub only: bool,
-    pub substitute: Option<String>,
+    pub substitute: Option<Constant>,
     pub rethrows: bool,
     pub other: bool,
 }

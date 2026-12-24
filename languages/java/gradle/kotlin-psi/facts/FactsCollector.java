@@ -25,7 +25,7 @@ public final class FactsCollector {
   private final ParsedSource source;
   private final FileContext context;
   private final Collected collected = new Collected();
-  private final Throwing throwing;
+  private final Catches catches;
   private final Bodies bodies;
   private final Cleanups cleanups;
   private final ElementFacts elements;
@@ -35,10 +35,14 @@ public final class FactsCollector {
   public FactsCollector(ParsedSource source, Set<String> nothing) {
     this.source = source;
     this.context = new FileContext(source);
-    this.throwing = new Throwing(nothing, source.file());
+    Throwing throwing = new Throwing(nothing, source.file());
+    this.catches = new Catches(context::lineOf, throwing);
     Reads reads = new Reads(!source.test());
     this.bodies =
-        new Bodies(source.text(), source.test(), throwing, context.namesOf(HANDLER), reads);
+        new Bodies(
+            new Bodies.Source(source.text(), source.test(), context.namesOf(HANDLER)),
+            throwing,
+            reads);
     this.cleanups = new Cleanups(context);
     this.elements = new ElementFacts(context, collected, reads);
     this.scopes = new ScopeFrames(context, collected, bodies);
@@ -78,9 +82,7 @@ public final class FactsCollector {
       cleanups.tryExpression(attempt, frame);
       collected
           .of(Kind.HANDLERS)
-          .addAll(
-              Catches.completing(
-                  attempt, context::lineOf, EnclosingName.of(frame, attempt), throwing));
+          .addAll(catches.completing(attempt, EnclosingName.of(frame, attempt)));
     }
   }
 }

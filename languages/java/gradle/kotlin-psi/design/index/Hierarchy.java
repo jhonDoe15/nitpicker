@@ -1,22 +1,26 @@
 package nitpicker.kotlinpsi.design.index;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Ty;
-import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtClass;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
 
 public final class Hierarchy {
   private final TypeNames names;
-  private final Map<Owner, List<Owner>> supers = new IdentityHashMap<>();
-  private final Map<Owner, Boolean> external = new IdentityHashMap<>();
-  private final Map<Owner, List<Owner>> chains = new HashMap<>();
+  private final Map<Owner, Supertypes> supertypes = new HashMap<>();
+  private final Map<Owner, Set<Owner>> chains = new HashMap<>();
+
+  private record Supertypes(List<Owner> project, boolean external) {}
 
   public Hierarchy(TypeNames names, Index index) {
     this.names = names;
@@ -24,87 +28,75 @@ public final class Hierarchy {
   }
 
   public List<Owner> supers(Owner owner) {
-    List<Owner> found = supers.get(owner);
-    if (found == null) {
-      resolve(owner);
-      found = supers.get(owner);
-    }
-    return found;
+    return supertypesOf(owner).project();
   }
 
   public boolean external(Owner owner) {
-    supers(owner);
-    return external.get(owner);
+    return supertypesOf(owner).external();
   }
 
-  public List<Owner> ancestors(Owner owner) {
-    List<Owner> cached = chains.get(owner);
-    if (cached != null) {
-      return cached;
-    }
+  private Supertypes supertypesOf(Owner owner) {
+    return supertypes.computeIfAbsent(owner, this::resolve);
+  }
+
+  public Set<Owner> ancestors(Owner owner) {
+    return chains.computeIfAbsent(owner, this::chain);
+  }
+
+  private Set<Owner> chain(Owner owner) {
     Set<Owner> seen = new LinkedHashSet<>();
-    List<Owner> queue = new ArrayList<>(List.of(owner));
-    for (int i = 0; i < queue.size(); i++) {
-      if (seen.add(queue.get(i))) {
-        queue.addAll(supers(queue.get(i)));
+    Deque<Owner> queue = new ArrayDeque<>(List.of(owner));
+    while (!queue.isEmpty()) {
+      Owner next = queue.remove();
+      if (seen.add(next)) {
+        queue.addAll(supers(next));
       }
     }
-    List<Owner> result = new ArrayList<>(seen);
-    chains.put(owner, result);
-    return result;
+    return seen;
   }
 
   public boolean subtype(Owner sub, Owner sup) {
     return ancestors(sub).contains(sup);
   }
 
-  private void resolve(Owner owner) {
+  private Supertypes resolve(Owner owner) {
     List<Owner> project = new ArrayList<>();
     boolean outside = false;
-    supers.put(owner, project);
-    List<KtSuperTypeListEntry> entries = owner.psi == null ? List.of() : owner.psi.getSuperTypeListEntries();
+    List<KtSuperTypeListEntry> entries =
+        owner.psi == null ? List.of() : owner.psi.getSuperTypeListEntries();
     for (KtSuperTypeListEntry entry : entries) {
       Ty type = names.resolve(entry.getTypeReference(), owner.source);
-      if (type.project()) {
+      if (type.owner == null) {
+        outside = true;
+      } else {
         project.add(type.owner);
       }
-      outside |= !type.project();
     }
-    external.put(owner, outside);
+    return new Supertypes(project, outside);
   }
 
   private void link(Index index) {
-    Map<Owner, List<Owner>> subs = new IdentityHashMap<>();
+    Map<Owner, List<Owner>> subtypes = new LinkedHashMap<>();
     for (Owner owner : index.owners) {
       for (Owner parent : supers(owner)) {
-        subs.computeIfAbsent(parent, key -> new ArrayList<>()).add(owner);
+        subtypes.computeIfAbsent(parent, key -> new ArrayList<>()).add(owner);
       }
     }
-    for (Map.Entry<Owner, List<Owner>> entry : subs.entrySet()) {
-      Owner sealed = entry.getKey();
-      if (sealed.psi != null && sealed.psi.hasModifier(KtTokens.SEALED_KEYWORD) && allCases(entry.getValue())) {
-        markCases(sealed, entry.getValue());
-      }
-    }
+    subtypes.forEach(
+        (parent, children) -> {
+          if (sealed(parent) && children.stream().allMatch(Hierarchy::plainObject)) {
+            parent.listCases(children);
+          }
+        });
   }
 
-  private void markCases(Owner sealed, List<Owner> subs) {
-    List<String> cases = new ArrayList<>();
-    for (Owner sub : subs) {
-      cases.add(sub.name);
-      sub.caseOf = sealed;
-      sub.listed = false;
-    }
-    sealed.cases = cases;
+  private static boolean sealed(Owner owner) {
+    return owner.psi instanceof KtClass type && type.isSealed();
   }
 
-  private boolean allCases(List<Owner> subs) {
-    for (Owner sub : subs) {
-      boolean object = sub.psi instanceof KtObjectDeclaration && !((KtObjectDeclaration) sub.psi).isCompanion();
-      if (!object || !sub.psi.getDeclarations().isEmpty() || sub.psi.getPrimaryConstructor() != null) {
-        return false;
-      }
-    }
-    return true;
+  private static boolean plainObject(Owner owner) {
+    return owner.psi instanceof KtObjectDeclaration object
+        && !object.isCompanion()
+        && object.getDeclarations().isEmpty();
   }
 }

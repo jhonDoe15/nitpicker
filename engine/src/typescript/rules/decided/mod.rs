@@ -81,6 +81,16 @@ fn joined(first: &[Fact], second: &[Fact]) -> Vec<Fact> {
     first.iter().chain(second).cloned().collect()
 }
 
+/// A property read by name (`a.b`, `a["b"]`) that is not called.
+fn is_read_of_property(node: Node) -> bool {
+    if !node.is("MemberExpression") {
+        return false;
+    }
+    let named = !node.flag("computed") || node.node("property").is_some_and(|property| property.is("Literal"));
+    let callee = node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
+    named && !callee
+}
+
 impl<'s> Scan<'s, '_> {
     pub fn report(&self, node: Node, id: &str, condition: &str, reason: &str) {
         self.found.borrow_mut().push((node.start(), node.end(), message(id, condition, reason)));
@@ -101,6 +111,9 @@ impl<'s> Scan<'s, '_> {
 
     /// `check`: reports the condition when the facts decide it.
     fn check(&self, node: Node<'s>, facts: &[Fact]) -> bool {
+        if self.reported.borrow().contains(&node.index) {
+            return true;
+        }
         if is_narrowing_test(node) {
             return false;
         }
@@ -110,6 +123,7 @@ impl<'s> Scan<'s, '_> {
         if !self.is_narrowed(node) {
             return false;
         }
+        self.reported.borrow_mut().insert(node.index);
         let reason = self.reason_for(&known, &query, verdict);
         self.report(node, if verdict { "alwaysTrue" } else { "alwaysFalse" }, self.text(node), &reason);
         true
@@ -192,7 +206,7 @@ pub fn check(context: &mut Context) {
     if types.borrow().refused.is_some() {
         return;
     }
-    let scan = Scan::new(view, scopes, context.semantic, context.file, types);
+    let scan = Scan::new(view, scopes, context.semantic, context.file, Some(types));
     for node in view.nodes() {
         if node.is("Program") {
             scan.analyze(node.nodes("body"), &[]);

@@ -1,0 +1,30 @@
+{
+  "4473abdc8860": {
+    "verdict": "true",
+    "reason": "createJob saves the job and calls the @Async worker inside its transaction; the worker throws 'Job not found' when it looks before the commit. The maintainers fixed exactly this."
+  },
+  "19935904894b": {
+    "verdict": "true",
+    "reason": "submit saves a new or found lead and publishes the event inside its transaction; the async listener looks the lead up and skips it without a word when it is not committed. The maintainers fixed exactly this."
+  },
+  "ffe85316e0c2": {
+    "verdict": "true",
+    "reason": "createTeam saves the team and calls the @Async audit log inside its transaction; the log row takes a reference to the team, whose foreign key fails while the team is not committed."
+  },
+  "17bfaad45156": {
+    "verdict": "true",
+    "reason": "The same for each member added in the loop: the audit row refers to the team that the open transaction has just saved."
+  },
+  "dfe1ce8ddf00": {
+    "verdict": "true",
+    "reason": "registerAnimal saves the animal and publishes the event inside its transaction; the @Async @EventListener looks the animal up and throws when it is not there, so it is never butchered."
+  },
+  "0c01ce57ad76": {
+    "verdict": "true",
+    "reason": "The job is saved and reconcileAsync is called through the proxy inside the transaction; its first step throws 'Job not found' when it runs before the commit."
+  },
+  "424ec541cbe8": {
+    "verdict": "true",
+    "reason": "start saves the task and submits the run to a thread pool inside its transaction; run loads the task first and throws when it is not committed, so the task stays queued."
+  }
+}

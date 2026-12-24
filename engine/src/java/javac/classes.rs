@@ -1,6 +1,9 @@
 //! Numbers for local and anonymous classes (`Outer$1`, `Outer$1Local`), in the order the compiler gives them.
-use crate::engine::source::{SourceFile, children};
+mod callee;
+
+use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::types::scope::TYPE_DECLARATIONS;
+use callee::Callee;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -28,10 +31,28 @@ pub(crate) fn diamond(file: &SourceFile, creation: Node) -> bool {
     written.is_some_and(|written| children(written).into_iter().any(|part| part.kind() == "type_arguments" && part.named_child_count() == 0 && file.text_of(part).starts_with('<')))
 }
 
+fn unwrapped(argument: Node) -> Node {
+    let mut inner = argument;
+    while inner.kind() == "parenthesized_expression" {
+        let Some(held) = named_children(inner).into_iter().find(|part| !part.kind().ends_with("comment")) else { return inner };
+        inner = held;
+    }
+    inner
+}
+
+/// An anonymous class written with `<>`.
+fn inferred_class(file: &SourceFile, written: Node) -> bool {
+    written.kind() == "object_creation_expression" && children(written).iter().any(|part| part.kind() == "class_body") && diamond(file, written)
+}
+
+fn arguments_of(list: Node) -> Vec<Node> {
+    named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+}
+
 /// Numbers local and anonymous classes in the order the compiler meets them, which decides `Outer$1`, `Outer$2`.
 /// That is source order, except inside a call: its plain arguments, then its receiver, then the arguments in
 /// `decided_late`. An anonymous class gets its number between the two argument groups, or after both when it is
-/// written with `<>`.
+/// written with `<>`. `callee` tells which of the late arguments wait for the type arguments of the called method.
 struct ClassNamer<'f, 'n> {
     file: &'f SourceFile,
     counters: HashMap<(String, String), u32>,
@@ -51,41 +72,66 @@ impl ClassNamer<'_, '_> {
         }
     }
 
-    /// An anonymous class written with `<>` as an argument gets its number last: its type is only known once
-    /// the whole call is.
-    fn arguments(&mut self, list: Node, late: bool, enclosing: &str, top: bool) {
-        let mut last = Vec::new();
-        for argument in children(list) {
+    /// An argument that waits for the type arguments of the called method is numbered after the others: first the
+    /// lambdas without parameter types, each after the `<>` classes that settle the same type variables, then the
+    /// remaining `<>` classes.
+    fn arguments(&mut self, list: Node, late: bool, callee: &Callee, enclosing: &str, top: bool) {
+        let mut inferred = Vec::new();
+        let mut waiting = Vec::new();
+        for (position, argument) in arguments_of(list).into_iter().enumerate() {
             if decided_late(self.file, argument) != late {
                 continue;
             }
-            let parts = children(argument);
-            if late && argument.kind() == "object_creation_expression" && parts.iter().any(|part| part.kind() == "class_body") {
-                for part in parts.iter().filter(|part| part.kind() != "class_body") {
-                    self.visit(argument, *part, enclosing, top);
+            let written = unwrapped(argument);
+            let parts = children(written);
+            if let Some(awaited) = callee.awaited(position, argument).filter(|_| late) {
+                waiting.push((awaited, argument));
+            } else if late && inferred_class(self.file, written) {
+                self.creation_arguments(written, &parts, enclosing, top);
+                if callee.infers {
+                    inferred.push((position, written, parts));
+                } else {
+                    self.anonymous(written, &parts, enclosing);
                 }
-                last.push((argument, parts));
             } else {
                 self.visit(list, argument, enclosing, top);
             }
         }
-        for (creation, parts) in last {
+        for (awaited, lambda) in waiting {
+            for (_, creation, parts) in inferred.extract_if(.., |(position, ..)| callee.shares(*position, awaited)) {
+                self.anonymous(creation, &parts, enclosing);
+            }
+            self.visit(list, lambda, enclosing, top);
+        }
+        for (_, creation, parts) in inferred {
             self.anonymous(creation, &parts, enclosing);
+        }
+    }
+
+    fn creation_arguments(&mut self, creation: Node, parts: &[Node], enclosing: &str, top: bool) {
+        let callee = Callee::of(self.file, creation);
+        for part in parts.iter().filter(|part| !matches!(part.kind(), "argument_list" | "class_body")) {
+            self.visit(creation, *part, enclosing, top);
+        }
+        if let Some(list) = parts.iter().find(|part| part.kind() == "argument_list") {
+            self.arguments(*list, false, &callee, enclosing, top);
+            self.arguments(*list, true, &callee, enclosing, top);
         }
     }
 
     /// The plain arguments of a call are looked at before its receiver, so in `a.f(x).f(y)` the classes in `y`
     /// come before those in `x`. The arguments in `decided_late` wait until the method is chosen.
     fn invocation(&mut self, call: Node, enclosing: &str, top: bool) {
+        let callee = Callee::of(self.file, call);
         let list = call.child_by_field_name("arguments");
         if let Some(list) = list {
-            self.arguments(list, false, enclosing, top);
+            self.arguments(list, false, &callee, enclosing, top);
         }
         for part in children(call).into_iter().filter(|part| list.is_none_or(|list| list.id() != part.id())) {
             self.visit(call, part, enclosing, top);
         }
         if let Some(list) = list {
-            self.arguments(list, true, enclosing, top);
+            self.arguments(list, true, &callee, enclosing, top);
         }
     }
 
@@ -110,31 +156,30 @@ impl ClassNamer<'_, '_> {
             };
             self.names.insert(child.id(), name.clone());
             self.inside(child, &name, false);
+        } else if inferred_class(self.file, child) {
+            let parts = children(child);
+            self.creation_arguments(child, &parts, enclosing, top);
+            self.anonymous(child, &parts, enclosing);
         } else if matches!(kind, "object_creation_expression" | "enum_constant")
             && children(child).iter().any(|part| part.kind() == "class_body")
         {
             let parts = children(child);
+            let callee = Callee::of(self.file, child);
             let list = parts.iter().copied().find(|part| part.kind() == "argument_list");
             for part in parts.iter().filter(|part| !matches!(part.kind(), "argument_list" | "class_body")) {
                 self.visit(child, *part, enclosing, top);
             }
-            let inferred = kind == "object_creation_expression" && diamond(self.file, child);
-            for late in [false, true] {
-                if late && !inferred {
-                    self.anonymous(child, &parts, enclosing);
-                }
-                if let Some(list) = list {
-                    self.arguments(list, late, enclosing, top);
-                }
+            if let Some(list) = list {
+                self.arguments(list, false, &callee, enclosing, top);
             }
-            if inferred {
-                self.anonymous(child, &parts, enclosing);
+            self.anonymous(child, &parts, enclosing);
+            if let Some(list) = list {
+                self.arguments(list, true, &callee, enclosing, top);
             }
-        } else if kind == "method_invocation" {
+        } else if matches!(kind, "object_creation_expression" | "enum_constant") {
+            self.creation_arguments(child, &children(child), enclosing, top);
+        } else if matches!(kind, "method_invocation" | "explicit_constructor_invocation") {
             self.invocation(child, enclosing, top);
-        } else if kind == "argument_list" {
-            self.arguments(child, false, enclosing, top);
-            self.arguments(child, true, enclosing, top);
         } else {
             self.inside(child, enclosing, top);
         }

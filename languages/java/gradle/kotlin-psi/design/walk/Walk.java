@@ -5,19 +5,19 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.collect.Branches;
 import nitpicker.kotlinpsi.design.collect.Collaborators;
 import nitpicker.kotlinpsi.design.collect.Reads;
 import nitpicker.kotlinpsi.design.collect.Uses;
+import nitpicker.kotlinpsi.design.lookup.Arity;
+import nitpicker.kotlinpsi.design.lookup.Binding;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.model.Source;
 import nitpicker.kotlinpsi.design.model.Ty;
-import nitpicker.kotlinpsi.design.resolve.Arity;
-import nitpicker.kotlinpsi.design.resolve.Binding;
 import nitpicker.kotlinpsi.design.resolve.CallResolver;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
@@ -71,7 +71,7 @@ public final class Walk {
       }
     }
     for (Prop prop : function.owner.props.values()) {
-      if (prop.field && !prop.constructorParameter && (prop.init != null || prop.delegated)) {
+      if (prop.field && !prop.constructorParameter() && (prop.init != null || prop.delegate() != null)) {
         own.add(prop.name);
       }
     }
@@ -127,8 +127,8 @@ public final class Walk {
 
   private void reference(KtCallableReferenceExpression expression) {
     Fun target = ctx.references.function(expression);
-    if (target != null && target.owner.listed && target != function) {
-      references.add(target.id);
+    if (target != null && target != function) {
+      references.add(target.id());
     }
     visit(expression.getReceiverExpression());
   }
@@ -136,7 +136,7 @@ public final class Walk {
   private void table(Prop prop) {
     for (Fun target : ctx.references.table(prop)) {
       if (target != function) {
-        references.add(target.id);
+        references.add(target.id());
       }
     }
   }
@@ -154,8 +154,8 @@ public final class Walk {
   }
 
   private void delegation(Ty type, List<? extends ValueArgument> values) {
-    List<Arity.Arg> args = Arguments.args(values);
-    Fun target = type.project() ? ctx.calls.constructor(type.owner, args).target : null;
+    List<Arity.Arg> args = Arity.args(values);
+    Fun target = type.project() ? ctx.calls.constructor(type.owner, args).target() : null;
     arguments.forward(values, args, target);
   }
 
@@ -166,7 +166,7 @@ public final class Walk {
   private void qualified(KtQualifiedExpression q) {
     KtExpression receiver = q.getReceiverExpression();
     KtExpression selector = q.getSelectorExpression();
-    if (ctx.typer.staticOwner(receiver) == null) {
+    if (ctx.bindings.staticOwner(receiver) == null) {
       receiver(receiver);
     }
     if (selector instanceof KtCallExpression) {
@@ -188,10 +188,10 @@ public final class Walk {
   }
 
   private void staticMember(KtQualifiedExpression q, Owner staticOwner, String name) {
-    Owner holder = ctx.typer.objectOwner(staticOwner);
+    Owner holder = staticOwner.instance();
     Prop prop = holder == null ? null : ctx.members.prop(holder, name);
-    if (prop != null && prop.getter != null && holder != function.owner) {
-      recorder.accessor(prop.getter, null, q);
+    if (prop != null && prop.getter() != null && holder != function.owner) {
+      recorder.accessor(prop.getter(), null, q);
     }
     if (prop != null) {
       table(prop);
@@ -200,7 +200,7 @@ public final class Walk {
 
   private void member(KtQualifiedExpression q, KtExpression receiver, KtNameReferenceExpression selector) {
     String name = selector.getReferencedName();
-    Owner staticOwner = ctx.typer.staticOwner(receiver);
+    Owner staticOwner = ctx.bindings.staticOwner(receiver);
     if (staticOwner != null) {
       staticMember(q, staticOwner, name);
       return;
@@ -241,33 +241,33 @@ public final class Walk {
     }
     if (scope.thisField(receiver) != null && prop.owner == function.owner) {
       own.add(prop.name);
-    } else if (prop.getter != null) {
-      recorder.accessor(prop.getter, receiver, q);
+    } else if (prop.getter() != null) {
+      recorder.accessor(prop.getter(), receiver, q);
     }
   }
 
   private void bare(KtNameReferenceExpression ref, boolean asReceiver) {
     Binding binding = ctx.bindings.bind(ref);
-    if (binding.kind == Binding.Kind.LOCAL) {
-      int index = scope.paramIndex(binding.declaration);
+    if (binding instanceof Binding.Local local) {
+      int index = scope.paramIndex(local.declaration());
       if (!asReceiver && index >= 0 && uses.tracked(index) && (scope.escapes(ref) || !scope.neutral(ref))) {
         uses.opaque(index);
       }
-    } else if (binding.kind == Binding.Kind.FIELD) {
-      field(ref, binding);
+    } else if (binding instanceof Binding.Field field) {
+      field(ref, field.prop(), field.ofReceiver());
     }
   }
 
-  private void field(KtNameReferenceExpression ref, Binding binding) {
-    if (!binding.receiver) {
-      table(binding.prop);
+  private void field(KtNameReferenceExpression ref, Prop prop, boolean ofReceiver) {
+    if (!ofReceiver) {
+      table(prop);
     }
-    if (binding.receiver && function.receiver != null) {
+    if (ofReceiver && function.receiver != null) {
       Ty receiver = ctx.names.resolve(function.receiver, source);
-      boolean decided = collaborators.decides(binding.prop, ref);
-      reads.record(function, receiver.owner, new Reads.Access(binding.prop.name, decided, source.line(ref)));
-    } else if (binding.prop.owner == function.owner) {
-      own.add(binding.prop.name);
+      boolean decided = collaborators.decides(prop, ref);
+      reads.record(function, receiver.owner, new Reads.Access(prop.name, decided, source.line(ref)));
+    } else if (prop.owner == function.owner) {
+      own.add(prop.name);
     }
   }
 
@@ -278,9 +278,9 @@ public final class Walk {
       return;
     }
     CallResolver.Resolved resolved = ctx.calls.resolve(call);
-    boolean typed = receiver != null && ctx.typer.staticOwner(receiver) == null;
+    boolean typed = receiver != null && ctx.bindings.staticOwner(receiver) == null;
     track(call, name, typed ? receiver : null);
-    arguments.forward(call.getValueArguments(), Arity.args(call), resolved.target);
+    arguments.forward(call.getValueArguments(), Arity.args(call.getValueArguments()), resolved.target());
     if ("use".equals(name) && typed) {
       recorder.closeAfterUse(receiver, call);
     }
@@ -288,7 +288,7 @@ public final class Walk {
     if (hidden != null) {
       opaque.add(hidden);
     }
-    if (resolved.target != null) {
+    if (resolved.target() != null) {
       recorder.call(call, resolved, recorder.keyOf(receiver, typed, resolved));
     }
   }

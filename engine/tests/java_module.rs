@@ -190,14 +190,14 @@ fn request_flags_belong_to_their_family() {
     let _ = std::fs::remove_dir_all(out);
 }
 
-/// A file the structure facts cannot describe stops the structure family in the middle of the shared visit; it is
+/// A file the structure facts cannot describe stops the structure family after the shared visit; it is
 /// handed back alone with its own command's status, and the lens on the same file keeps its report.
 #[test]
-fn a_stop_inside_the_shared_visit_ends_that_family_alone() {
-    let out = scratch("visit-stop");
+fn a_file_the_structure_facts_cannot_describe_ends_that_family_alone() {
+    let out = scratch("undescribed");
     let sources = out.join("src");
     std::fs::create_dir_all(&sources).expect("folder");
-    let source = "import java.lang.annotation.*;\n@Target(ElementType.TYPE_USE) @interface N { int value(); }\nclass A { void f(java.util.List<@N(1) String> p) { } }\n";
+    let source = "class A { void f( { } }\n";
     std::fs::write(sources.join("A.java"), source).expect("source");
     let structure = ["--structure", "s.json", "--classes", "c.json", "--project", &text(&out), "src"].map(|item| item.replace("s.json", &text(&out.join("s.json"))).replace("c.json", &text(&out.join("c.json"))));
     let alone = engine(&[vec!["java-structure".to_string()], structure.to_vec()].concat());
@@ -214,7 +214,28 @@ fn a_stop_inside_the_shared_visit_ends_that_family_alone() {
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     let hand_back: Value = serde_json::from_str(&std::fs::read_to_string(out.join("hand-back.json")).expect("file")).expect("json");
     assert_eq!(handed_back(&hand_back), vec![("structure".to_string(), 3)]);
-    assert!(hand_back["families"][0]["reason"].as_str().expect("reason").contains("an annotation with arguments inside a type"));
+    assert!(hand_back["families"][0]["reason"].as_str().expect("reason").contains("A.java: syntax error"));
     assert!(out.join("own.json").is_file() && !out.join("s.json").exists());
     let _ = std::fs::remove_dir_all(out);
+}
+
+#[test]
+fn a_hand_back_names_every_problem_of_the_rule_files() {
+    let out = scratch("problems");
+    let rules = out.join("rules");
+    std::fs::create_dir_all(&rules).expect("folder");
+    std::fs::write(rules.join("first.yml"), "id: first\nlanguage: java\nmatch: [\n").expect("rule");
+    std::fs::write(rules.join("second.yml"), "id: second\nlanguage: java\nmatch: [\n").expect("rule");
+    std::fs::write(out.join("A.java"), "class A {}\n").expect("source");
+    let arguments = [text(&out.join("A.java")), "--custom-rules".into(), text(&rules), "--rules".into(), "custom/first".into(), "--out".into(), text(&out.join("report.json"))];
+    let family = json!({ "name": "own", "command": "java", "arguments": arguments });
+    std::fs::write(out.join("request.json"), json!({ "handBack": text(&out.join("h.json")), "families": [family] }).to_string()).expect("request");
+    let ran = engine(&["java-module".into(), text(&out.join("request.json"))]);
+    let hand_back: Value = serde_json::from_str(&std::fs::read_to_string(out.join("h.json")).expect("file")).expect("json");
+    let alone = engine(&[vec!["java".to_string()], arguments.to_vec()].concat());
+    let _ = std::fs::remove_dir_all(out);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let reason = hand_back["families"][0]["reason"].as_str().expect("reason");
+    assert!(reason.contains("first.yml") && reason.contains("second.yml"), "{hand_back}");
+    assert_eq!(format!("{reason}\n"), String::from_utf8_lossy(&alone.stderr));
 }

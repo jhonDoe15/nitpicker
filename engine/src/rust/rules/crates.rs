@@ -2,7 +2,7 @@
 //! function, a macro call its macro, a path, a type or a name used as a value itself), and the version of a dependency
 //! of the file's package. The lookups of a file are kept for the rules that check it, the way the binding facts are.
 use crate::engine::source::SourceFile;
-use crate::rust::crates::{Cache, Model};
+use crate::rust::crates::{Cache, Model, Scope, of_items};
 use crate::rust::rules::support::{View, bound, declaration};
 use crate::rust::tree::RustTree;
 use std::cell::RefCell;
@@ -54,23 +54,34 @@ pub fn resolved(view: &View, id: u32) -> Option<String> {
     let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
     let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
     let model = model_of(view.file);
-    if node.start_byte() == start && node.end_byte() == end {
+    let blocks = macro_blocks(view, id, written);
+    if blocks.is_empty() && node.start_byte() == start && node.end_byte() == end {
         model.resolve(node)
     } else {
-        model.resolve_written(node, written)
+        model.resolve_written_in(node, written, &blocks)
     }
+}
+
+/// The scopes of the blocks around the node inside the arguments of a macro, innermost first. The model reads those
+/// arguments as tokens, so it does not see the items and imports of such a block.
+fn macro_blocks(view: &View, id: u32, written: &str) -> Vec<Scope> {
+    let outer: Vec<u32> = std::iter::successors(view.parent(id), |inner| view.parent(*inner)).collect();
+    let arguments = outer.iter().rposition(|node| view.kind(*node) == "macro_invocation").unwrap_or_default();
+    let blocks = outer[..arguments].iter().filter(|node| view.kind(**node) == "block");
+    let item = |id: &u32| (view.kind(*id), view.text(*id), view.field(*id, "name").map(|name| view.text(name)));
+    blocks.map(|block| of_items(view.children(*block).iter().map(item), written.contains("::"))).collect()
 }
 
 /// `resolved` for a node of a type path, which no local variable can name.
 pub(in crate::rust) fn resolved_type<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<String> {
     let (node, written) = type_path(view, id)?;
-    model.resolve_type(node, written)
+    model.resolve_type_in(node, written, &macro_blocks(view, id, written))
 }
 
 pub(in crate::rust) fn definition<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<(PathBuf, String)> {
     let path = if view.kind(id) == "generic_type" { view.field(id, "type")? } else { id };
     let (node, written) = type_path(view, path)?;
-    model.definition(node, written)
+    model.definition(node, written, &macro_blocks(view, path, written))
 }
 
 fn type_path<'f>(view: &View<'f>, id: u32) -> Option<(tree_sitter::Node<'f>, &'f str)> {

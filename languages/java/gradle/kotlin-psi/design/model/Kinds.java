@@ -1,32 +1,37 @@
 package nitpicker.kotlinpsi.design.model;
 
 import java.util.Set;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtClass;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
 
 public final class Kinds {
   private static final Set<String> VALUE_METHODS = Set.of("equals", "hashCode", "toString");
+  private static final String CLASS = "class";
+  private static final String DATA = "data";
+  private static final String INTERFACE = "interface";
 
   private Kinds() {}
 
   public static String of(Owner owner) {
-    if (owner.module()) {
+    if (owner.psi == null) {
       return "module";
     }
-    if (owner.psi instanceof KtClass && ((KtClass) owner.psi).isInterface()) {
-      return "interface";
+    if (owner.psi instanceof KtClass type && type.isInterface()) {
+      return INTERFACE;
     }
-    if (!owner.cases.isEmpty() || owner.psi instanceof KtClass && ((KtClass) owner.psi).isEnum()) {
+    if (!owner.cases.isEmpty() || (owner.psi instanceof KtClass type && type.isEnum())) {
       return "enum";
     }
-    if (owner.psi instanceof KtClass && ((KtClass) owner.psi).isData()) {
-      return "data";
-    }
-    return behaviour(owner) ? "class" : "data";
+    boolean data = owner.psi instanceof KtClass type && type.isData();
+    return data || !behaves(owner.psi) ? DATA : CLASS;
   }
 
-  public static boolean behaviour(Owner owner) {
-    for (KtDeclaration declaration : owner.psi.getDeclarations()) {
-      if (declaration instanceof KtNamedFunction && !VALUE_METHODS.contains(declaration.getName())) {
+  private static boolean behaves(KtClassOrObject psi) {
+    for (KtDeclaration declaration : psi.getDeclarations()) {
+      if (declaration instanceof KtNamedFunction function
+          && !VALUE_METHODS.contains(function.getName())) {
         return true;
       }
     }
@@ -34,12 +39,10 @@ public final class Kinds {
   }
 
   public static boolean valueLike(Owner owner) {
-    String kind = of(owner);
-    return kind.equals("class") || kind.equals("data");
+    return Set.of(CLASS, DATA).contains(of(owner));
   }
 
   public static boolean usable(Owner owner) {
-    String kind = of(owner);
-    return kind.equals("class") || kind.equals("data") || kind.equals("interface");
+    return Set.of(CLASS, DATA, INTERFACE).contains(of(owner));
   }
 }

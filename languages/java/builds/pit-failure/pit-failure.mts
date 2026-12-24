@@ -46,6 +46,6 @@ export function gradlePitDeadlineMs(
   reserveMs: number,
   now = Date.now(),
 ): number {
-  const timeoutMs = commandTimeoutMs ?? Number.NaN;
+  const timeoutMs = commandTimeoutMs ?? Number.POSITIVE_INFINITY;
   return Math.min(now + timeoutMs - reserveMs, pitDeadlineMs ?? Number.POSITIVE_INFINITY);
 }

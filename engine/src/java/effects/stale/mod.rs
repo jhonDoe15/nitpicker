@@ -4,7 +4,7 @@
 //!
 //! Silent when the context is emptied or the entity read again in between, when the query does (`clearAutomatically`),
 //! when the code sets the same fields on the entity itself, and when only fields the query leaves alone are read.
-mod bulk;
+pub(super) mod bulk;
 mod events;
 mod keys;
 mod paths;

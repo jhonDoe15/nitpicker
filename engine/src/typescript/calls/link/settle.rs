@@ -1,12 +1,12 @@
 use super::exports::{Project, Target};
-use crate::context::calls::{Argument, Call, Use};
+use crate::context::calls::{Argument, Call, Constant, Use};
 use crate::typescript::calls::sites::IMPORTED;
 
 const DEEPEST: usize = 16;
 
 impl Project<'_> {
-    fn constant(&self, from: usize, written: &str, depth: usize) -> Option<String> {
-        let Some(rest) = written.strip_prefix(IMPORTED) else { return Some(written.to_string()) };
+    fn constant(&self, from: usize, written: &Constant, depth: usize) -> Option<Constant> {
+        let Some(rest) = written.strip_prefix(IMPORTED) else { return Some(written.clone()) };
         if depth > DEEPEST {
             return None;
         }
@@ -16,7 +16,10 @@ impl Project<'_> {
         let (file, local) = targets.into_iter().find_map(|at| self.origin(at, name))?;
         let found = &self.files[*file];
         match member {
-            Some(member) => found.enums.contains(local).then(|| format!("{local}.{member}")),
+            Some(member) => {
+                let shown = || Constant::member(format!("{local}.{member}"), found.file.clone());
+                found.enums.contains(local).then(shown)
+            }
             None => found.constants.get(local).and_then(|value| self.constant(*file, value, depth + 1)),
         }
     }
@@ -31,7 +34,7 @@ impl Project<'_> {
             }
         }
         let settle =
-            |value: &mut Option<String>| *value = value.take().and_then(|found| self.constant(from, &found, 0));
+            |value: &mut Option<Constant>| *value = value.take().and_then(|found| self.constant(from, &found, 0));
         if let Some(catch) = &mut call.catch {
             let given = catch.substitute.is_some();
             settle(&mut catch.substitute);

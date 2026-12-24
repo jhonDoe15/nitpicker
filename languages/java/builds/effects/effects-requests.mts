@@ -73,8 +73,8 @@ function written(output: string): boolean {
   }
 }
 
-function removeEnded(folder: string): void {
-  if (existsSync(path.join(folder, FINISH_FILE)) && !serving(folder)) {
+function removeEnded(folder: string, gaveUp: boolean): void {
+  if (existsSync(path.join(folder, FINISH_FILE)) && (gaveUp || !serving(folder))) {
     rmSync(folder, { recursive: true, force: true });
     const root = path.dirname(folder);
     if (existsSync(root) && readdirSync(root).length === 0) {
@@ -83,13 +83,17 @@ function removeEnded(folder: string): void {
   }
 }
 
-export function awaitSessionEffects(folder: string, modules: readonly EffectsModuleRun[]): boolean {
+export function awaitSessionEffects(
+  folder: string,
+  modules: readonly EffectsModuleRun[],
+  ceilingMs: number = TOOL_RUN_CEILING_MS,
+): boolean {
   const answers = modules.map(({ id }) => sessionFile(folder, id, ANSWER_SUFFIX));
-  waitUntil(
+  const ended = waitUntil(
     () => answers.every((answer) => existsSync(answer)) || !serving(folder),
-    TOOL_RUN_CEILING_MS,
+    ceilingMs,
   );
   const complete = modules.every(({ output }) => written(output));
-  removeEnded(folder);
+  removeEnded(folder, !ended);
   return complete;
 }

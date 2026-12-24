@@ -22,6 +22,7 @@ const PROPERTY = 'Property';
 const LITERAL = 'Literal';
 const OBJECT_EXPRESSION = 'ObjectExpression';
 const INLINE_STYLE = 'inlineStyle';
+const MAX_LOOKUPS = 1000;
 
 const approaches: Readonly<Record<ApproachName, Approach>> = {
   'class-names': {
@@ -130,7 +131,10 @@ function objectLiteralsIn(
   const pending: Lookup[] = [{ expression: start, keys: [] }];
   const seen = new Map<TSESTree.Node, Set<string>>();
   const objects: TSESTree.ObjectExpression[] = [];
-  for (const lookup of pending) {
+  for (const [index, lookup] of pending.entries()) {
+    if (index === MAX_LOOKUPS) {
+      break;
+    }
     const path = lookup.keys.join('.');
     const paths = seen.get(lookup.expression) ?? new Set<string>();
     if (paths.has(path)) {
