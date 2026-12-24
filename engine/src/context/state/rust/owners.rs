@@ -1,6 +1,6 @@
 use super::{Lower, Types, base, children};
-use crate::context::state::facts::{Body, Declared};
-use crate::context::state::facts::{Field, Open, OwnerKind};
+use crate::context::state::facts::{Body, Declared, Step};
+use crate::context::state::facts::{Field, Open, OwnerKind, Value};
 use crate::engine::source::{SourceFile, parent, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -50,30 +50,41 @@ pub fn declared_types(file: &SourceFile, item: Node) -> HashMap<String, String> 
         .collect()
 }
 
-fn children_elsewhere(file: &SourceFile) -> bool {
-    let mut found = false;
-    walk(file.tree.root_node(), |node| {
+pub fn outside_modules<'t>(file: &SourceFile, root: Node<'t>) -> Vec<Node<'t>> {
+    let mut found = Vec::new();
+    walk(root, |node| {
         let external = node.kind() == "mod_item" && node.child_by_field_name("body").is_none();
-        found |= external && !tested(file, node);
+        if external && !tested(file, node) {
+            found.push(node);
+        }
     });
     found
 }
 
-fn open(file: &SourceFile, item: Node, field: Node, children_outside: bool) -> Option<Open> {
+pub fn shown(field: Node) -> bool {
+    children(field).iter().any(|it| it.kind() == "visibility_modifier")
+}
+
+pub struct Reach<'r> {
+    pub kept: &'r dyn Fn(&str) -> bool,
+    pub children_outside: bool,
+}
+
+fn open(file: &SourceFile, item: Node, field: Node, reach: &Reach) -> Option<Open> {
     let attributes = attributes(file, item);
     let known = |it: &&str| INERT.iter().any(|inert| it.trim_start_matches("#[").starts_with(inert));
-    if children(field).iter().any(|it| it.kind() == "visibility_modifier") {
+    if shown(field) && (reach.kept)(&name(file, field)) {
         Some(Open::Visible)
     } else if attributes.iter().any(|it| it.contains("Deserialize")) {
         Some(Open::Serialized)
     } else if !attributes.iter().all(known) {
         Some(Open::Annotated)
     } else {
-        children_outside.then_some(Open::ChildModule)
+        reach.children_outside.then_some(Open::ChildModule)
     }
 }
 
-fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<String>)> {
+pub fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<String>)> {
     let mut found = Vec::new();
     walk(root, |node| {
         if node.kind() != "function_item" || tested(file, node) {
@@ -92,32 +103,27 @@ fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<Str
     found
 }
 
-fn names_any(text: &str, owner: &str, listed: &[Node], file: &SourceFile) -> bool {
-    text.contains(owner) || listed.iter().any(|field| text.contains(&name(file, *field)))
+#[derive(Default)]
+pub struct Found {
+    pub bodies: Vec<Body>,
+    pub written: HashSet<String>,
+    pub opened: HashMap<String, Open>,
+    pub shared: HashSet<String>,
 }
 
-pub struct Around<'t> {
-    functions: Vec<(Node<'t>, Option<String>)>,
-    children_outside: bool,
+pub struct Target<'r> {
+    pub owner: &'r str,
+    pub fields: Vec<String>,
+    pub types: &'r Types,
 }
 
-impl<'t> Around<'t> {
-    pub fn of(file: &'t SourceFile) -> Around<'t> {
-        Around { functions: functions(file, file.tree.root_node()), children_outside: children_elsewhere(file) }
-    }
-}
-
-pub fn declared(file: &SourceFile, item: Node, types: &Types, around: &Around) -> Option<Declared> {
-    let listed = fields(item);
-    if listed.is_empty() {
-        return None;
-    }
-    let owner = name(file, item);
+pub fn visit(file: &SourceFile, target: Target, functions: &[(Node, Option<String>)]) -> Found {
+    let Target { owner, fields, types } = target;
     let mut lower = Lower {
         file,
-        owner: owner.clone(),
+        owner: owner.to_string(),
         holder: None,
-        fields: listed.iter().map(|field| name(file, *field)).collect(),
+        fields,
         types,
         scopes: Vec::new(),
         unstable: HashSet::new(),
@@ -129,15 +135,16 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types, around: &Around) -
         accounted: HashSet::new(),
     };
     let mut bodies = Vec::new();
-    for (function, implemented) in around.functions.iter().cloned() {
+    for (function, implemented) in functions.iter().cloned() {
         lower.holder = implemented.clone();
-        if !lower.implementing() && !names_any(lower.text(function), &owner, &listed, file) {
+        let text = lower.text(function);
+        if !lower.implementing() && !text.contains(owner) && !lower.fields.iter().any(|it| text.contains(it)) {
             continue;
         }
         let body = lower.callable(function);
         let outside = !lower.implementing();
         let prefix = implemented.filter(|_| outside);
-        let kept = body.filter(|body| !outside || super::super::facts::writes(&body.steps));
+        let kept = body.filter(|body| !outside || crate::context::state::facts::writes(&body.steps));
         bodies.extend(kept.map(|body| match prefix {
             Some(prefix) => Body { name: format!("{prefix}.{}", body.name), ..body },
             None => body,
@@ -147,23 +154,57 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types, around: &Around) -
     for name in super::values::unaccounted(&lower) {
         lower.opened.entry(name).or_insert(Open::Unrecognised);
     }
+    super::macros::sweep(&mut lower);
+    Found { bodies, written: lower.written, opened: lower.opened, shared: lower.shared }
+}
+
+fn defaulted(file: &SourceFile, item: Node, names: &[String]) -> Option<Body> {
+    let derived =
+        |it: &&str| it.starts_with("#[derive") && it.split(|c: char| !c.is_alphanumeric()).any(|w| w == "Default");
+    attributes(file, item).iter().any(derived).then(|| {
+        let line = file.line(item);
+        let write = |field: &String| {
+            let field = field.clone();
+            Step::Write { field, line, value: Value::Default, other_instance: false }
+        };
+        let steps = names.iter().map(write).collect();
+        Body { name: "<default>".to_string(), line, construction: true, steps, ..Body::default() }
+    })
+}
+
+pub fn declared(file: &SourceFile, item: Node, reach: &Reach, mut found: Found) -> Option<Declared> {
+    let listed = fields(item);
+    if listed.is_empty() {
+        return None;
+    }
+    let owner = name(file, item);
+    let names: Vec<String> = listed.iter().map(|field| name(file, *field)).collect();
+    if let Some(body) = defaulted(file, item, &names) {
+        found.written.extend(names.iter().cloned());
+        found.bodies.insert(0, body);
+    }
     let fields = listed
         .iter()
-        .map(|field| {
-            let name = name(file, *field);
-            let silent = !lower.written.contains(&name);
-            let found = lower.opened.get(&name).copied().or(silent.then_some(Open::NeverWritten));
+        .zip(names)
+        .map(|(field, name)| {
+            let silent = !found.written.contains(&name);
+            let written = found.opened.get(&name).copied().or(silent.then_some(Open::NeverWritten));
             Field {
                 line: file.line(*field),
-                declared: field.child_by_field_name("type").map_or("", |it| lower.text(it)).to_string(),
+                declared: field.child_by_field_name("type").map_or("", |it| &file.text[it.byte_range()]).to_string(),
                 initial: None,
-                open: open(file, item, *field, around.children_outside).or(found),
-                shared: lower.shared.contains(&name),
+                open: open(file, item, *field, reach).or(written),
+                shared: found.shared.contains(&name),
                 name,
             }
         })
         .collect();
+    let bodies = found.bodies;
     Some(Declared { name: owner, kind: OwnerKind::Struct, line: file.line(item), extends: None, fields, bodies })
+}
+
+pub fn names(file: &SourceFile, item: Node) -> Vec<(String, bool)> {
+    fields(item).into_iter().map(|field| (name(file, field), shown(field))).collect()
 }
 
 impl Lower<'_> {

@@ -988,6 +988,23 @@ handed to another file is already `passed-on`.
 Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
 be the class.
 
+### The whole project (`--whole-project`, Rust)
+
+The same flag reads the writes of struct fields across `--files`, which lists every Rust source of the project. A field
+with a visibility modifier is read in every file, a private one in the files under its module.
+
+- Structs are matched by name. A name that is declared twice, is an enum variant, or takes part in `use .. as` or a
+  `type` alias is not matched, and its visible fields stay `visible`.
+- A write is listed when the receiver is `self` in an `impl` of the struct, a local or field declared with its type, or
+  a struct literal of its name. Any other receiver opens the field (`unknown-receiver`), except one of another matched
+  struct that does not implement `Deref`.
+- A literal that is not lowered (a `static`, a `const`, inside a macro) opens every field, and a field a macro may
+  write is `unrecognised`. A derived `Default` is a write of every field by the method `<default>`.
+- A field stays `visible` when a file that was not read names it, or its struct's file is in `--published`. An
+  out-of-line child module that is not listed keeps the fields `child-module`.
+
+Not seen: writes made by code that a macro generates.
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.

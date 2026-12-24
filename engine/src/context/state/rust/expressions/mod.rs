@@ -156,6 +156,7 @@ impl Lower<'_> {
         if !own {
             return;
         }
+        self.accounted.insert(node.id());
         if rest {
             for field in self.fields.clone() {
                 if !given.iter().any(|(name, _, _)| *name == field) {
@@ -218,8 +219,13 @@ impl Lower<'_> {
             "reference_expression" => {
                 let value = node.child_by_field_name("value");
                 let mutable = children(node).iter().any(|it| it.kind() == "mutable_specifier");
-                if let Some((field, _)) = value.and_then(|it| self.field_of(it)).filter(|_| mutable) {
-                    self.opened.insert(field, Open::Borrowed);
+                let lent = value.and_then(|it| Some((it.id(), self.field_of(it)?))).filter(|_| mutable);
+                if let Some((id, (field, object))) = lent {
+                    if self.elsewhere(object) {
+                        self.accounted.insert(id);
+                    } else {
+                        self.opened.insert(field, Open::Borrowed);
+                    }
                 }
                 value.into_iter().for_each(|it| self.expression(it, out));
             }

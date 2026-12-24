@@ -1,0 +1,524 @@
+{
+  "id": "shared-state-writes-rust",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 60,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "ripgrep-globset",
+      "kind": "sample",
+      "total": 81,
+      "findings": [
+        {
+          "key": "47d7b4aed52f",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 251,
+          "message": "GlobOptions.backslash_escape is written in default",
+          "verdict": "true"
+        },
+        {
+          "key": "680e56754396",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 252,
+          "message": "GlobOptions.empty_alternates is written in default",
+          "verdict": "true"
+        },
+        {
+          "key": "1cbabbe52a0c",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 596,
+          "message": "GlobBuilder.glob is written in new",
+          "verdict": "true"
+        },
+        {
+          "key": "3852d0982b53",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 604,
+          "message": "Parser.branches is written in GlobBuilder.build",
+          "verdict": "true"
+        },
+        {
+          "key": "6e894d236f2a",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 607,
+          "message": "Parser.cur is written in GlobBuilder.build",
+          "verdict": "true"
+        },
+        {
+          "key": "355485a41d64",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 637,
+          "message": "GlobBuilder.opts is written in case_insensitive",
+          "verdict": "true"
+        },
+        {
+          "key": "518e920c01d8",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 637,
+          "message": "GlobOptions.case_insensitive is written in GlobBuilder.case_insensitive",
+          "verdict": "true"
+        },
+        {
+          "key": "10f0eaa6b95d",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 669,
+          "message": "GlobOptions.empty_alternates is written in GlobBuilder.empty_alternates",
+          "verdict": "true"
+        },
+        {
+          "key": "6e05f27a020c",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 898,
+          "message": "Parser.alternates_stack is written in push_alternate",
+          "verdict": "true"
+        },
+        {
+          "key": "2b0d15729183",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 904,
+          "message": "Parser.alternates_stack is written in pop_alternate",
+          "verdict": "true"
+        },
+        {
+          "key": "001f97236d95",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 941,
+          "message": "Parser.branches is written in parse_comma",
+          "verdict": "true"
+        },
+        {
+          "key": "0ddb1461a129",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 1056,
+          "message": "Parser.cur is written in parse_class",
+          "verdict": "true"
+        },
+        {
+          "key": "0fdd7f6d404c",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 1138,
+          "message": "Parser.prev is written in try_parse_posix_class",
+          "verdict": "true"
+        },
+        {
+          "key": "70293549d590",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 1158,
+          "message": "Parser.cur is written in try_parse_posix_class",
+          "verdict": "true"
+        },
+        {
+          "key": "4551ae1daa92",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 1166,
+          "message": "Parser.prev is written in bump",
+          "verdict": "true"
+        },
+        {
+          "key": "6bc811d16e33",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 292,
+          "message": "Error.glob is written in new_regex$closure@291",
+          "verdict": "true"
+        },
+        {
+          "key": "236da660f60a",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 312,
+          "message": "Error.glob is written in new_regex_set$closure@311",
+          "verdict": "true"
+        },
+        {
+          "key": "5c943f14ed79",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 344,
+          "message": "GlobSet.strats is written in empty",
+          "verdict": "true"
+        },
+        {
+          "key": "58dcc98bcd10",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 668,
+          "message": "Candidate.path is written in from_cow",
+          "verdict": "true"
+        },
+        {
+          "key": "47564bef19d2",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 771,
+          "message": "LiteralStrategy.lengths is written in new",
+          "verdict": "true"
+        },
+        {
+          "key": "649e9d3253e3",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 771,
+          "message": "LiteralStrategy.literals is written in new",
+          "verdict": "true"
+        },
+        {
+          "key": "2e839e7a736e",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 775,
+          "message": "LiteralStrategy.lengths is written in add",
+          "verdict": "true"
+        },
+        {
+          "key": "3af0b7ff58c5",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1061,
+          "message": "MultiStrategyBuilder.map is written in new",
+          "verdict": "true"
+        },
+        {
+          "key": "1bb0404c6b58",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1068,
+          "message": "MultiStrategyBuilder.map is written in add",
+          "verdict": "true"
+        },
+        {
+          "key": "6d3bd799f379",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1069,
+          "message": "MultiStrategyBuilder.literals is written in add",
+          "verdict": "true"
+        },
+        {
+          "key": "63fae5327b6a",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1075,
+          "message": "PrefixStrategy.map is written in MultiStrategyBuilder.prefix",
+          "verdict": "true"
+        },
+        {
+          "key": "6d9e7e503012",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1083,
+          "message": "SuffixStrategy.map is written in MultiStrategyBuilder.suffix",
+          "verdict": "true"
+        },
+        {
+          "key": "12f40358351d",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1084,
+          "message": "SuffixStrategy.longest is written in MultiStrategyBuilder.suffix",
+          "verdict": "true"
+        },
+        {
+          "key": "42ab41a45053",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1094,
+          "message": "RegexSetStrategy.matcher is written in MultiStrategyBuilder.regex_set",
+          "verdict": "true"
+        },
+        {
+          "key": "02e5ad58631f",
+          "rule": "state/write",
+          "file": "crates/globset/src/lib.rs",
+          "line": 1097,
+          "message": "RegexSetStrategy.patset is written in MultiStrategyBuilder.regex_set",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ripgrep-write-from-another-file",
+      "kind": "seeded",
+      "total": 163,
+      "findings": [
+        {
+          "key": "3ba2917ecc84",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 118,
+          "message": "LowArgs.stats is written in HiArgs.from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "15309dc0f205",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 271,
+          "message": "HiArgs.patterns is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "2fd1bc0cd00b",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 273,
+          "message": "HiArgs.binary is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "2615d75e5552",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 276,
+          "message": "HiArgs.byte_offset is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "1f81724417ec",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 277,
+          "message": "HiArgs.case is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "023c573924c5",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 287,
+          "message": "HiArgs.engine is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "13c4ed24b521",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 289,
+          "message": "HiArgs.field_match_separator is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "178d32bf3699",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 290,
+          "message": "HiArgs.file_separator is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "1ea8334f5988",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 293,
+          "message": "HiArgs.heading is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "00686c0fbe05",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 304,
+          "message": "HiArgs.max_columns_preview is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "0a9414e8d4f3",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 306,
+          "message": "HiArgs.max_depth is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "17c8811d4e3d",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 307,
+          "message": "HiArgs.max_filesize is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "28c4bf6de3e7",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 318,
+          "message": "HiArgs.no_unicode is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "1c0812c267cb",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 323,
+          "message": "HiArgs.path_separator is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "1b7bae7f35dc",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 326,
+          "message": "HiArgs.pre_globs is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "1f48ab6ebfbf",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 328,
+          "message": "HiArgs.quit_after_match is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "12ebe54734f8",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 1036,
+          "message": "Patterns.patterns is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "24d5c5361d3b",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 1113,
+          "message": "Paths.has_implicit_path is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "0eae52300bc9",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 1148,
+          "message": "Paths.paths is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "0112fbf026c8",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 1181,
+          "message": "Paths.is_one_file is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "20fdbdc0a47d",
+          "rule": "state/write",
+          "file": "crates/core/flags/hiargs.rs",
+          "line": 1181,
+          "message": "Paths.paths is written in from_low_args",
+          "verdict": "true"
+        },
+        {
+          "key": "036743ec088b",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.iglobs is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "06863b5a28e2",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.trim is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "0998c48ae691",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.pre_glob is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "0ab64a4074a1",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.regex_size_limit is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "0db7c21ed069",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.threads is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "0f9991156974",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.hidden is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "14cb94a6df85",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.one_file_system is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "1558a6075418",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.fixed_strings is written in <default>",
+          "verdict": "true"
+        },
+        {
+          "key": "1f96340009bc",
+          "rule": "state/write",
+          "file": "crates/core/flags/lowargs.rs",
+          "line": 33,
+          "message": "LowArgs.inputs is written in <default>",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

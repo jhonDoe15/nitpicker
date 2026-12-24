@@ -1,6 +1,8 @@
 mod checks;
 mod expressions;
+mod macros;
 mod owners;
+pub mod project;
 mod statements;
 mod values;
 
@@ -59,18 +61,34 @@ fn base(written: &str) -> &str {
     plain.rsplit("::").next().unwrap_or(plain)
 }
 
-pub fn of(file: &SourceFile) -> Vec<Declared> {
-    let _parents = ParentTable::of(file.tree.root_node());
-    let mut structs = Vec::new();
-    walk(file.tree.root_node(), |node| {
+fn structs<'t>(file: &SourceFile, root: Node<'t>) -> Vec<Node<'t>> {
+    let mut found = Vec::new();
+    walk(root, |node| {
         if node.kind() == "struct_item" && !owners::tested(file, node) {
-            structs.push(node);
+            found.push(node);
         }
     });
+    found
+}
+
+pub fn of(file: &SourceFile) -> Vec<Declared> {
+    let root = file.tree.root_node();
+    let _parents = ParentTable::of(root);
+    let structs = structs(file, root);
     let types: Types =
         structs.iter().map(|item| (owners::name(file, *item), owners::declared_types(file, *item))).collect();
-    let around = owners::Around::of(file);
-    structs.into_iter().filter_map(|item| owners::declared(file, item, &types, &around)).collect()
+    let functions = owners::functions(file, root);
+    let children_outside = !owners::outside_modules(file, root).is_empty();
+    let reach = owners::Reach { kept: &|_| true, children_outside };
+    structs
+        .into_iter()
+        .filter_map(|item| {
+            let owner = owners::name(file, item);
+            let fields = owners::names(file, item).into_iter().map(|(name, _)| name).collect();
+            let target = owners::Target { owner: &owner, fields, types: &types };
+            owners::declared(file, item, &reach, owners::visit(file, target, &functions))
+        })
+        .collect()
 }
 
 fn children(node: Node) -> Vec<Node> {

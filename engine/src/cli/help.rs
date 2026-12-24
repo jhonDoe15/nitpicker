@@ -150,7 +150,7 @@ nitpicker-engine helpers --language java|rust|typescript --out <file> --project 
   [--modules <file>] [--ask <file>] [--findings]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
-    [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
+    [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

@@ -22,6 +22,11 @@ impl Lower<'_> {
         }
     }
 
+    pub(super) fn elsewhere(&self, object: Node) -> bool {
+        let known = |kind: String| kind != self.owner && self.types.contains_key(&kind);
+        !self.on_self(object) && self.type_of(object).is_some_and(known)
+    }
+
     pub(super) fn assign(&mut self, node: Node, out: &mut Vec<Step>) {
         let Some(left) = node.child_by_field_name("left") else { return };
         let right = node.child_by_field_name("right");
