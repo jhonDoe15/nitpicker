@@ -1,0 +1,377 @@
+=== default_values_of_react_hook_form_are_read_once //~ Form.user
+--- form.tsx
+import { useForm } from 'react-hook-form';
+export function Form({ user, onSave }) {
+  const { register, handleSubmit } = useForm({ defaultValues: { name: user?.name ?? '', mail: user?.mail } });
+  return <form onSubmit={handleSubmit(onSave)}><input {...register('name')} /><input {...register('mail')} /></form>;
+}
+=== a_reset_to_the_defaults_after_saving_does_not_follow_the_prop //~ Form.user
+--- form.tsx
+import { useForm } from 'react-hook-form';
+export function Form({ user, onSave }) {
+  const form = useForm({ defaultValues: user });
+  const save = async (values) => { await onSave(values); form.reset(); };
+  return <form onSubmit={form.handleSubmit(save)}><input {...form.register('name')} /></form>;
+}
+=== react_hook_form_follows_its_values
+--- form.tsx
+import { useForm } from 'react-hook-form';
+export function Form({ user, onSave }) {
+  const { register, handleSubmit } = useForm({ defaultValues: { name: '' }, values: user });
+  return <form onSubmit={handleSubmit(onSave)}><input {...register('name')} /></form>;
+}
+=== a_form_that_is_reset_with_the_new_record_is_fine
+--- form.tsx
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+export function Form({ user, onSave }) {
+  const { register, handleSubmit, reset } = useForm({ defaultValues: user });
+  useEffect(() => { reset({ name: user.name }); }, [user, reset]);
+  return <form onSubmit={handleSubmit(onSave)}><input {...register('name')} /></form>;
+}
+=== a_form_whose_fields_are_set_from_the_new_record_is_fine
+--- form.tsx
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+export function Form({ user, onSave }) {
+  const form = useForm({ defaultValues: { name: user.name } });
+  useEffect(() => { form.setValue('name', user.name); }, [user.name]);
+  return <form onSubmit={form.handleSubmit(onSave)}><input {...form.register('name')} /></form>;
+}
+=== formik_reads_its_initial_values_once
+--- form.tsx
+import { Field, Formik, useFormik } from 'formik';
+export const Form = ({ user, onSave }) => (
+  <Formik initialValues={{ name: user.name }} onSubmit={onSave}>{() => <Field name="name" />}</Formik>
+);
+export function Hooked({ user, onSave }) {
+  const form = useFormik({ initialValues: { name: user.name }, onSubmit: onSave });
+  return <form onSubmit={form.handleSubmit}><input name="name" value={form.values.name} onChange={form.handleChange} /></form>;
+}
+export const Renewed = ({ user, onSave }) => (
+  <Formik enableReinitialize initialValues={{ name: user.name }} onSubmit={onSave}>{() => <Field name="name" />}</Formik>
+);
+export function HookedRenewed({ user, onSave }) {
+  const form = useFormik({ initialValues: { name: user.name }, enableReinitialize: true, onSubmit: onSave });
+  return <form onSubmit={form.handleSubmit}><input name="name" value={form.values.name} onChange={form.handleChange} /></form>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form, Hooked, HookedRenewed, Renewed } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Form user={picked} /> //~ Form.user
+      <Hooked user={picked} /> //~ Hooked.user
+      <Renewed user={picked} />
+      <HookedRenewed user={picked} />
+    </div>
+  );
+}
+=== the_form_of_mantine_reads_its_initial_values_once //~ Form.user
+--- form.tsx
+import { useForm } from '@mantine/form';
+export function Form({ user, onSave }) {
+  const form = useForm({ initialValues: { name: user.name } });
+  return <form onSubmit={form.onSubmit(onSave)}><input {...form.getInputProps('name')} /></form>;
+}
+=== the_form_of_ant_design_reads_its_initial_values_once
+--- form.tsx
+import { useEffect } from 'react';
+import { Form, Input } from 'antd';
+export const UserForm = ({ user, onSave }) => (
+  <Form initialValues={user} onFinish={onSave}><Form.Item name="name"><Input /></Form.Item></Form>
+);
+export const ItemForm = ({ user, onSave }) => (
+  <Form onFinish={onSave}><Form.Item name="name" initialValue={user.name}><Input /></Form.Item></Form>
+);
+export function FilledForm({ user, onSave }) {
+  const [form] = Form.useForm();
+  useEffect(() => { form.setFieldsValue(user); }, [user]);
+  return <Form form={form} initialValues={user} onFinish={onSave}><Form.Item name="name"><Input /></Form.Item></Form>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { FilledForm, ItemForm, UserForm } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <UserForm user={picked} /> //~ UserForm.user
+      <ItemForm user={picked} /> //~ ItemForm.user
+      <FilledForm user={picked} />
+    </div>
+  );
+}
+=== forms_that_take_over_new_initial_values_by_themselves_are_fine
+--- form.tsx
+import { useForm } from '@tanstack/react-form';
+import { Field, Form as FinalForm } from 'react-final-form';
+export function Form({ user, onSave }) {
+  const form = useForm({ defaultValues: { name: user.name }, onSubmit: onSave });
+  return <form.Field name="name">{(field) => <input value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />}</form.Field>;
+}
+export const Final = ({ user, onSave }) => (
+  <FinalForm initialValues={{ name: user.name }} onSubmit={onSave} render={() => <Field name="name" component="input" />} />
+);
+--- list.tsx
+import { useState } from 'react';
+import { Final, Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((user) => <button key={user.id} onClick={() => setPicked(user)} />)}<Form user={picked} /><Final user={picked} /></div>;
+}
+=== a_form_hook_that_is_not_known_may_follow_the_prop
+--- form.tsx
+import { useForm } from 'some-forms';
+export function Form({ user, onSave }) {
+  const { register, handleSubmit } = useForm({ defaultValues: user });
+  return <form onSubmit={handleSubmit(onSave)}><input {...register('name')} /></form>;
+}
+=== an_input_reads_its_default_value_once //~ Form.user
+--- form.tsx
+export function Form({ user, action }) {
+  return <form action={action}><input name="name" defaultValue={user.name} /><button>Save</button></form>;
+}
+=== a_select_box_or_component_of_a_package_does_so_too
+--- form.tsx
+import { TextField } from '@mui/material';
+export const Role = ({ user }) => <select name="role" defaultValue={user.role}><option>admin</option><option>guest</option></select>;
+export const Active = ({ user }) => <label><input type="checkbox" name="active" defaultChecked={user.active} />active</label>;
+export const Name = ({ user }) => <TextField name="name" defaultValue={user.name} />;
+--- list.tsx
+import { useState } from 'react';
+import { Active, Name, Role } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Role user={picked} /> //~ Role.user
+      <Active user={picked} /> //~ Active.user
+      <Name user={picked} /> //~ Name.user
+    </div>
+  );
+}
+=== an_input_with_a_key_of_its_own_is_made_again
+--- form.tsx
+export function Form({ user, action }) {
+  return <form action={action}><input key={user.id} name="name" defaultValue={user.name} /><button>Save</button></form>;
+}
+=== inputs_inside_a_dialog_are_made_again_when_it_opens
+--- form.tsx
+import { Formik, Field } from 'formik';
+export const Form = ({ user, open, onClose, action }) => (
+  <Dialog open={open} onClose={onClose}><form action={action}><input name="name" defaultValue={user?.name} /></form></Dialog>
+);
+export const Other = ({ user, open, onClose, onSave }) => (
+  <Dialog open={open} onClose={onClose}><Formik initialValues={{ name: user?.name }} onSubmit={onSave}><Field name="name" /></Formik></Dialog>
+);
+--- list.tsx
+import { useState } from 'react';
+import { Form, Other } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const close = () => setEditing(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      <Form user={editing} open={!!editing} onClose={close} />
+      <Other user={editing} open={!!editing} onClose={close} />
+    </div>
+  );
+}
+=== a_form_hook_outside_the_dialog_that_shows_it_is_kept
+--- form.tsx
+import { useForm } from 'react-hook-form';
+export function Form({ user, open, onClose, onSave }) {
+  const { register, handleSubmit } = useForm({ defaultValues: { name: user?.name ?? '' } });
+  return <Dialog open={open} onClose={onClose}><form onSubmit={handleSubmit(onSave)}><input {...register('name')} /></form></Dialog>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      <Form user={editing} open={!!editing} onClose={() => setEditing(null)} /> //~ Form.user
+    </div>
+  );
+}
+=== a_form_or_input_beside_the_list_keeps_the_first_pick
+--- list.tsx
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+export function List({ users, onSave }) {
+  const [picked, setPicked] = useState(users[0]);
+  const form = useForm({ defaultValues: { name: picked.name } }); //~ useForm.picked
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <input {...form.register('name')} />
+      <input name="mail" defaultValue={picked.mail} /> //~ input.picked
+      <input key={picked.id} name="phone" defaultValue={picked.phone} />
+    </div>
+  );
+}
+=== a_form_that_every_pick_resets_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+export function List({ users, onSave }) {
+  const [picked, setPicked] = useState(users[0]);
+  const form = useForm({ defaultValues: { name: picked.name } });
+  const pick = (user) => { setPicked(user); form.reset({ name: user.name }); };
+  return <div>{users.map((user) => <button key={user.id} onClick={() => pick(user)} />)}<input {...form.register('name')} /></div>;
+}
+=== an_input_that_reports_what_is_typed_to_its_own_state_is_not_judged
+--- list.tsx
+import { useState } from 'react';
+export function List({ recent }) {
+  const [query, setQuery] = useState('');
+  return (
+    <div>
+      <input defaultValue={query} onChange={(e) => setQuery(e.target.value)} />
+      {recent.map((each) => <button key={each} onClick={() => setQuery(each)}>{each}</button>)}
+    </div>
+  );
+}
+=== a_default_value_that_is_no_field_of_a_form_is_not_judged
+--- form.tsx
+import Editor from '@monaco-editor/react';
+import { Tabs, TextField } from 'some-kit';
+export const Form = ({ user, onRole }) => (
+  <form>
+    <input type="hidden" name="id" defaultValue={user.id} />
+    <Editor path={user.name} defaultValue={user.bio} />
+    <Tabs defaultValue={user.kind}><Kinds /></Tabs>
+    <TextField defaultValue={user.mail} />
+    <select name="role" defaultValue={user.role} value={user.role} onChange={onRole}><option>admin</option></select>
+  </form>
+);
+=== inputs_beside_the_list_that_something_around_them_renews_are_fine
+--- list.tsx
+import { useState } from 'react';
+import { Dialog, DialogContent } from './ui/dialog';
+export function Keyed({ users }) {
+  const [editing, setEditing] = useState(null);
+  const rows = users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>);
+  return <div>{rows}<form key={editing?.id ?? 'new'}><input name="name" defaultValue={editing?.name} /></form></div>;
+}
+export function Popup({ users }) {
+  const [editing, setEditing] = useState(null);
+  const rows = users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>);
+  return (
+    <div>
+      {rows}
+      <Dialog open={!!editing} onOpenChange={() => setEditing(null)}><DialogContent><input name="name" defaultValue={editing?.name} /></DialogContent></Dialog>
+    </div>
+  );
+}
+export function Inline({ users }) {
+  const [editing, setEditing] = useState(null);
+  const row = (user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>;
+  return <div>{users.map((user) => (editing?.id === user.id ? <input key={user.id} name="name" defaultValue={editing.name} /> : row(user)))}</div>;
+}
+=== a_reset_without_the_record_only_follows_in_ant_design
+--- form.tsx
+import { useEffect } from 'react';
+import { Form, Input } from 'antd';
+import { useFormik } from 'formik';
+import { useForm as useMantine } from '@mantine/form';
+import { useForm } from 'react-hook-form';
+export function Ant({ user }) {
+  const [form] = Form.useForm();
+  useEffect(() => { form.resetFields(); }, [user]);
+  return <Form form={form} initialValues={user}><Form.Item name="name"><Input /></Form.Item></Form>;
+}
+export function Hook({ user }) {
+  const { register, reset } = useForm({ defaultValues: user });
+  useEffect(() => { reset(); }, [user]);
+  return <input {...register('name')} />;
+}
+export function Formik({ user }) {
+  const form = useFormik({ initialValues: user, onSubmit: save });
+  useEffect(() => { form.resetForm(); }, [user]);
+  return <input name="name" value={form.values.name} onChange={form.handleChange} />;
+}
+export function Mantine({ user }) {
+  const form = useMantine({ initialValues: user });
+  useEffect(() => { form.reset(); }, [user]);
+  return <input {...form.getInputProps('name')} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Ant, Formik, Hook, Mantine } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Ant user={picked} />
+      <Hook user={picked} /> //~ Hook.user
+      <Formik user={picked} /> //~ Formik.user
+      <Mantine user={picked} /> //~ Mantine.user
+    </div>
+  );
+}
+=== every_library_has_a_call_that_sets_the_new_values
+--- form.tsx
+import { useEffect } from 'react';
+import { useFormik } from 'formik';
+import { useForm } from '@mantine/form';
+export function Form({ user }) {
+  const form = useFormik({ initialValues: user, onSubmit: save });
+  useEffect(() => { form.setValues({ name: user.name }); }, [user]);
+  return <input name="name" value={form.values.name} onChange={form.handleChange} />;
+}
+export function Mantine({ user }) {
+  const form = useForm({ initialValues: user });
+  useEffect(() => { form.setValues({ name: user.name }); }, [user]);
+  return <input {...form.getInputProps('name')} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form, Mantine } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((user) => <button key={user.id} onClick={() => setPicked(user)} />)}<Form user={picked} /><Mantine user={picked} /></div>;
+}
+=== a_form_of_ant_design_that_every_pick_fills_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form, Input, Modal } from 'antd';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const [form] = Form.useForm();
+  const edit = (user) => { setEditing(user); form.setFieldsValue(user); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => edit(user)}>Edit</button>)}
+      <Modal open={!!editing} onCancel={() => setEditing(null)}>
+        <Form form={form} initialValues={editing}><Form.Item name="name"><Input /></Form.Item></Form>
+      </Modal>
+    </div>
+  );
+}
+=== a_form_of_ant_design_with_a_store_of_its_own_beside_it_keeps_the_first_pick
+--- list.tsx
+import { useState } from 'react';
+import { Form, Input, Modal } from 'antd';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const [form] = Form.useForm();
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <Modal open={!!editing} onCancel={() => setEditing(null)}>
+        <Form form={form} initialValues={editing}><Form.Item name="name"><Input /></Form.Item></Form> //~ Form.editing
+      </Modal>
+    </div>
+  );
+}

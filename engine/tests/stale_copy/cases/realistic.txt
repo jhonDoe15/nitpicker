@@ -1,0 +1,245 @@
+=== a_settings_page_with_a_form_above_its_table
+--- model-form.tsx
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from './ui/button';
+const PROVIDERS = ['local', 'remote'];
+export function ModelForm({ initial, onSave, onCancel }) {
+  const [provider, setProvider] = useState(initial?.provider ?? 'local');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [tags, setTags] = useState(initial?.tags ?? ['text']);
+  const [saving, setSaving] = useState(false);
+  const toggle = (tag) => setTags((old) => (old.includes(tag) ? old.filter((each) => each !== tag) : [...old, tag]));
+  const submit = async () => {
+    if (!name.trim()) return toast.error('A name is required');
+    setSaving(true);
+    try {
+      await onSave({ provider, name: name.trim(), tags });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+        {PROVIDERS.map((each) => <option key={each}>{each}</option>)}
+      </select>
+      <input value={name} onChange={(e) => setName(e.target.value)} />
+      <input type="checkbox" checked={tags.includes('image')} onChange={() => toggle('image')} />
+      <Button disabled={saving} onClick={submit}>Save</Button>
+      <Button onClick={onCancel}>Cancel</Button>
+    </div>
+  );
+}
+--- rename-dialog.tsx
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+export function RenameDialog({ model, onClose, onSave }) {
+  const [name, setName] = useState(model.name);
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent>
+        <DialogTitle>Rename</DialogTitle>
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <button onClick={() => onSave(name)}>Save</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+--- page.tsx
+import { useEffect, useState } from 'react';
+import { ModelForm } from './model-form';
+import { RenameDialog } from './rename-dialog';
+import { api } from './api';
+export function ModelsPage() {
+  const [models, setModels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [renaming, setRenaming] = useState(null);
+  const load = async () => {
+    setModels(await api.models());
+    setLoading(false);
+  };
+  useEffect(() => { void load(); }, []);
+  const close = () => { setShowForm(false); setEditing(null); };
+  const save = async (values) => {
+    await (editing ? api.update(editing.id, values) : api.create(values));
+    close();
+    await load();
+  };
+  return (
+    <main>
+      <button onClick={() => { setEditing(null); setShowForm(true); }}>Add</button>
+      {(showForm || editing) && (
+        <section>
+          <h2>{editing ? 'Edit' : 'Add'}</h2>
+          <ModelForm initial={editing ?? undefined} onSave={save} onCancel={close} /> //~ ModelForm.initial
+        </section>
+      )}
+      <table>
+        <tbody>
+          {loading && <tr><td>Loading</td></tr>}
+          {!loading && models.map((model) => (
+            <tr key={model.id}>
+              <td>{model.name}</td>
+              <td><button onClick={() => { setShowForm(false); setEditing(model); }}>Edit</button></td>
+              <td><button onClick={() => setRenaming(model)}>Rename</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {renaming && <RenameDialog model={renaming} onClose={() => setRenaming(null)} onSave={load} />}
+    </main>
+  );
+}
+=== a_file_list_with_one_dialog_for_every_action
+--- file-dialog.tsx
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+export function FileDialog({ open, onOpenChange, file, mode, onConfirm }) {
+  const [newName, setNewName] = useState(file?.name || '');
+  const [failed, setFailed] = useState(false);
+  if (!file) return null;
+  const confirm = () => onConfirm(file, { name: newName });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogTitle>{mode}</DialogTitle>
+        {mode === 'rename' && <input value={newName} onChange={(e) => setNewName(e.target.value)} />}
+        {mode === 'preview' && !failed && <img src={file.url} alt={file.name} onError={() => setFailed(true)} />}
+        <button onClick={confirm}>Confirm</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+--- share-dialog.tsx
+import { useEffect, useState } from 'react';
+import { Dialog, DialogContent } from './ui/dialog';
+export function ShareDialog({ open, onOpenChange, file, onShare }) {
+  const [mail, setMail] = useState(file?.owner ?? '');
+  useEffect(() => {
+    if (open) setMail(file?.owner ?? '');
+  }, [open, file]);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent><input value={mail} onChange={(e) => setMail(e.target.value)} /><button onClick={() => onShare(mail)} /></DialogContent>
+    </Dialog>
+  );
+}
+--- file-columns.tsx
+export const fileColumns = ({ onRename, onShare }) => [
+  { accessorKey: 'name', header: 'Name' },
+  {
+    id: 'actions',
+    cell: ({ row }) => (
+      <span>
+        <button onClick={() => onRename(row.original)}>Rename</button>
+        <button onClick={() => onShare(row.original)}>Share</button>
+      </span>
+    ),
+  },
+];
+--- files-page.tsx
+import { useMemo, useState } from 'react';
+import { DataTable } from './ui/data-table';
+import { FileDialog } from './file-dialog';
+import { ShareDialog } from './share-dialog';
+import { fileColumns } from './file-columns';
+import { api } from './api';
+export function FilesPage({ files, refresh }) {
+  const [selected, setSelected] = useState(null);
+  const [mode, setMode] = useState(null);
+  const openDialog = (next, file) => {
+    setSelected(file);
+    setMode(next);
+  };
+  const columns = useMemo(
+    () => fileColumns({
+      onRename: (file) => openDialog('rename', file),
+      onShare: (file) => openDialog('share', file),
+    }),
+    [],
+  );
+  const close = () => setMode(null);
+  const confirm = async (file, data) => {
+    await api.rename(file.id, data.name);
+    close();
+    refresh();
+  };
+  return (
+    <main>
+      <DataTable columns={columns} data={files} />
+      <FileDialog //~ FileDialog.file
+        open={mode === 'rename'}
+        onOpenChange={close}
+        file={selected}
+        mode={mode}
+        onConfirm={confirm}
+      />
+      <ShareDialog open={mode === 'share'} onOpenChange={close} file={selected} onShare={api.share} />
+    </main>
+  );
+}
+=== a_customer_page_with_details_notes_and_filters
+--- details.tsx
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useMutation } from '@tanstack/react-query';
+import { api } from '../api';
+export function CustomerDetails({ customer, onSaved }) {
+  const form = useForm({ defaultValues: { name: customer.name, city: customer.address?.city ?? '' } });
+  const save = useMutation({
+    mutationFn: (values) => api.save(customer.id, values),
+    onSuccess: (saved) => { form.reset(saved); onSaved(saved); },
+  });
+  return (
+    <form onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+      <input {...form.register('name')} />
+      <input {...form.register('city')} />
+      <button disabled={save.isPending}>Save</button>
+    </form>
+  );
+}
+export function CustomerNotes({ customer }) {
+  const [note, setNote] = useState(customer.note);
+  return <textarea value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => api.note(customer.id, note)} />;
+}
+--- filters.tsx
+import { useState } from 'react';
+export function Filters({ defaultCity, onChange }) {
+  const [city, setCity] = useState(defaultCity);
+  return <input value={city} onChange={(e) => { setCity(e.target.value); onChange(e.target.value); }} />;
+}
+--- customers.tsx
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CustomerDetails, CustomerNotes } from './details';
+import { Filters } from './filters';
+import { api } from '../api';
+export function Customers() {
+  const [city, setCity] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
+  const { data: customers = [], refetch } = useQuery({ queryKey: ['customers', city], queryFn: () => api.customers(city) });
+  const customer = customers.find((each) => each.id === selectedId);
+  return (
+    <div className="grid grid-cols-2">
+      <aside>
+        <Filters defaultCity={city} onChange={setCity} />
+        <ul>
+          {customers.map((each) => (
+            <li key={each.id} aria-selected={each.id === selectedId} onClick={() => setSelectedId(each.id)}>{each.name}</li>
+          ))}
+        </ul>
+      </aside>
+      {customer ? (
+        <section>
+          <CustomerDetails customer={customer} onSaved={() => refetch()} /> //~ CustomerDetails.customer
+          <CustomerNotes key={customer.id} customer={customer} />
+        </section>
+      ) : (
+        <p>Pick a customer</p>
+      )}
+    </div>
+  );
+}
