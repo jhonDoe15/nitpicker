@@ -12,6 +12,7 @@
 mod order;
 pub mod release;
 pub mod session;
+mod stamps;
 
 use super::class_file;
 use super::classes::store::{Entry, Jar, Store};
