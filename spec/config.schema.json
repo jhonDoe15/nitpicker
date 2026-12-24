@@ -1701,6 +1701,7 @@
                     "repeated-conversion",
                     "repeated-hook-logic",
                     "conflicting-default",
+                    "library-copy",
                     "list-item-fetch"
                   ]
                 }
@@ -1978,6 +1979,7 @@
                     "repeated-conversion",
                     "repeated-hook-logic",
                     "conflicting-default",
+                    "library-copy",
                     "list-item-fetch"
                   ]
                 }
@@ -2235,6 +2237,8 @@
                             "structure/repeated-condition",
                             "conflicting-default",
                             "structure/conflicting-default",
+                            "library-copy",
+                            "structure/library-copy",
                             "repeated-conversion",
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
@@ -2564,6 +2568,8 @@
                             "structure/repeated-condition",
                             "conflicting-default",
                             "structure/conflicting-default",
+                            "library-copy",
+                            "structure/library-copy",
                             "repeated-conversion",
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
@@ -3276,6 +3282,8 @@
                             "structure/repeated-condition",
                             "conflicting-default",
                             "structure/conflicting-default",
+                            "library-copy",
+                            "structure/library-copy",
                             "repeated-conversion",
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
@@ -3547,6 +3555,8 @@
                             "structure/repeated-condition",
                             "conflicting-default",
                             "structure/conflicting-default",
+                            "library-copy",
+                            "structure/library-copy",
                             "repeated-conversion",
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
@@ -3944,6 +3954,8 @@
         "structure/repeated-hook-logic",
         "conflicting-default",
         "structure/conflicting-default",
+        "library-copy",
+        "structure/library-copy",
         "list-item-fetch",
         "structure/list-item-fetch"
       ]

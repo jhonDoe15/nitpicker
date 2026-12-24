@@ -104,6 +104,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.repeatedConversion, [STRUCTURE_TOOL]],
   [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
+  [RULE_IDS.libraryCopy, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],

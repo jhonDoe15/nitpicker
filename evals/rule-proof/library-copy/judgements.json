@@ -1,0 +1,190 @@
+{
+  "338f7cc693f0": {
+    "verdict": "true",
+    "reason": "The body escapes exactly the characters that lodash escapes, and upstream replaced this function by lodash/escapeRegExp in the fix commit."
+  },
+  "4c150c06d7ae": {
+    "verdict": "true",
+    "reason": "The body escapes exactly the characters that lodash escapes, and upstream replaced this function by lodash/escapeRegExp in the fix commit."
+  },
+  "3e2cb67141e8": {
+    "verdict": "true",
+    "reason": "The body escapes exactly the characters that lodash escapes, and upstream replaced this function by lodash/escapeRegExp in the fix commit."
+  },
+  "2e9bc38af9bb": {
+    "verdict": "true",
+    "reason": "The body escapes exactly the characters that lodash escapes, and upstream replaced this function by lodash/escapeRegExp in the fix commit."
+  },
+  "e60a04b9db9a": {
+    "verdict": "true",
+    "reason": "The body escapes exactly the characters that lodash escapes, and upstream replaced this function by lodash/escapeRegExp in the fix commit."
+  },
+  "309b3d5b5ab0": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "6c64a5646683": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "71a2396840dd": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "c2f3ab24a8c8": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "171760c50a4d": {
+    "verdict": "unrelated",
+    "reason": "It says that files of the package hold the same function and asks for one shared module. It does not say that lodash, which the package imports, has the function, and it is silent on a single copy."
+  },
+  "6193438ab0c7": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "9360d1d73952": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "a8ad1726aa60": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "db027cb6d162": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "1b28c4555988": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "242de7ffe861": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "400d8735c6d4": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "72adf0a358b9": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "cf9d27f83352": {
+    "verdict": "unrelated",
+    "reason": "It says that files of the package hold the same function and asks for one shared module. It does not say that lodash, which the package imports, has the function, and it is silent on a single copy."
+  },
+  "4c13ed3a311a": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "b2f1bc54217b": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "b5f2243b3a74": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "ec6a21aacc18": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "9b138005b580": {
+    "verdict": "unrelated",
+    "reason": "It says that files of the package hold the same function and asks for one shared module. It does not say that lodash, which the package imports, has the function, and it is silent on a single copy."
+  },
+  "20d5cff6d6c4": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "778a740fdff1": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "7ecfee5fc649": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "ac16355c84db": {
+    "verdict": "unrelated",
+    "reason": "It states a size of the function that is within its limit."
+  },
+  "1dd4bf2c01a7": {
+    "verdict": "true",
+    "reason": "The body puts a backslash before exactly the characters that escapeRegExp of the library escapes, the parameter is a string, and other files of the package import the library."
+  },
+  "7b434873fab2": {
+    "verdict": "true",
+    "reason": "The body replaces the same five characters by the same entities as escape of lodash, with the ampersand first, and the parameter is a string."
+  },
+  "98165958aa84": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "2807a4018196": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "7a91ff34e318": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "a5b5f75a882c": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "f556abce4474": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "3016cbe7017c": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "25e45aa26aba": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "4237b974bd98": {
+    "verdict": "true",
+    "reason": "The body slices the list from the start in steps of the size, each call passes a fixed whole number above 0, and chunk of lodash gives the same arrays."
+  },
+  "d108cdcc9eec": {
+    "verdict": "true",
+    "reason": "The body replaces the same five characters by the same entities as escape of lodash, with the ampersand first, and the parameter is a string."
+  },
+  "ac3b9c9cda63": {
+    "verdict": "true",
+    "reason": "The body puts a backslash before exactly the characters that escapeRegExp of the library escapes, the parameter is a string, and other files of the package import the library."
+  },
+  "0424b4b08d77": {
+    "verdict": "true",
+    "reason": "The body puts a backslash before exactly the characters that escapeRegExp of the library escapes, the parameter is a string, and other files of the package import the library."
+  },
+  "2f1b59995a33": {
+    "verdict": "true",
+    "reason": "The private method answers false for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  },
+  "d7789a8fa642": {
+    "verdict": "true",
+    "reason": "The private method answers true for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  },
+  "b45a06135814": {
+    "verdict": "true",
+    "reason": "The private method answers true for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  },
+  "2594ee0590c9": {
+    "verdict": "true",
+    "reason": "The private method answers true for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  },
+  "9250f77f1f51": {
+    "verdict": "true",
+    "reason": "The private method answers false for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  },
+  "134c5a94b5de": {
+    "verdict": "true",
+    "reason": "The private method answers false for null and for text with only whitespace, as the library method does for every text, and the package imports the library."
+  }
+}
