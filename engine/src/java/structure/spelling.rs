@@ -90,7 +90,7 @@ fn spread_dimension(before: &str) -> String {
     let file = SourceFile { path: String::new(), text, tree, names: Names::default(), lone_returns: Vec::new() };
     let mut printed = String::new();
     walk(file.tree.root_node(), |node| {
-        if node.kind() == "dimensions" {
+        if node.kind() == "dimensions" && printed.is_empty() {
             printed = dimensions(&file, Some(node));
         }
     });

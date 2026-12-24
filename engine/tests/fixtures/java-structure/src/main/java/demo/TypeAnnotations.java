@@ -21,6 +21,7 @@ class TypeAnnotations<T extends java.util.@Nullable List<@Size(max=3) String>> e
   void c3(String [] @Other [] x) {}
   void c4(@Nullable String @Nullable [] x) {}
   void c5(String @Nullable ... x) {}
+  void c19(String @Kind(of = int[].class) ... x) {}
   void c6(String @Nullable [] @Other ... x) {}
   void c7(String x @Nullable []) {}
   void c8(String @Nullable [] x @Other []) {}

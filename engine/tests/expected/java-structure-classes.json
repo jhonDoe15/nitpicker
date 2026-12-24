@@ -152,14 +152,14 @@
    "name": "TypeAnnotations",
    "start": 2,
    "kind": "class",
-   "methods": 48,
+   "methods": 49,
    "fields": 0,
    "extends": "base.@Nullable Base"
   },
   {
    "file": "src/main/java/demo/TypeAnnotations.java",
    "name": "Parent",
-   "start": 54,
+   "start": 55,
    "kind": "class",
    "methods": 0,
    "fields": 0,
@@ -168,7 +168,7 @@
   {
    "file": "src/main/java/demo/TypeAnnotations.java",
    "name": "Second",
-   "start": 56,
+   "start": 57,
    "kind": "class",
    "methods": 0,
    "fields": 0,
@@ -177,7 +177,7 @@
   {
    "file": "src/main/java/demo/TypeAnnotations.java",
    "name": "Rec",
-   "start": 58,
+   "start": 59,
    "kind": "record",
    "methods": 0,
    "fields": 2
