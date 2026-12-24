@@ -84,6 +84,7 @@
     "!languages/python/mypy.ini",
     "!languages/python/nitpicker.config.json",
     "!languages/go/*/nitpicker.config.json",
+    "!languages/**/reports/quality/**",
     "!core/reference/**",
     "!shared/reference/build/**",
     "!shared/reference/checks/**",

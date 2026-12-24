@@ -445,6 +445,10 @@ jobs:
           PROJECT: ${{ matrix.project }}
         run: |
           base=$(git merge-base "$SELF_GATE_BASE" HEAD)
+          if [ ! -f "$PROJECT/nitpicker.config.json" ]; then
+            echo "::error::$PROJECT has no nitpicker.config.json: remove it from this job's matrix too."
+            exit 1
+          fi
           # The change that adds a project has no project on the base to compare with.
           git cat-file -e "$base:$PROJECT/nitpicker.config.json" || exit 0
           if ! git diff --quiet "$base" HEAD -- "$PROJECT"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
