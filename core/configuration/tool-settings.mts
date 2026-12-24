@@ -23,6 +23,8 @@ type ToolSettingKeys = ReadonlyMap<string, readonly string[]>;
 
 const PRECEDENCE = 'precedence';
 const ENGINE_KEY = 'engine';
+const COMPILER_KEY = 'compiler';
+const TYPED_LINTER_KEY = 'typedLinter';
 const ESLINT = 'eslint';
 const TYPESCRIPT = 'typescript';
 const TESTS = 'tests';
@@ -35,8 +37,8 @@ const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['stryker', [PRECEDENCE]],
   ['knip', [PRECEDENCE]],
   ['dependency-cruiser', [PRECEDENCE]],
-  [ESLINT, [ENGINE_KEY, PRECEDENCE]],
-  [TYPESCRIPT, [ENGINE_KEY, 'compiler', 'project', PRECEDENCE]],
+  [ESLINT, [ENGINE_KEY, TYPED_LINTER_KEY, PRECEDENCE]],
+  [TYPESCRIPT, [ENGINE_KEY, COMPILER_KEY, 'project', PRECEDENCE]],
   [TESTS, ['runner', 'timeouts', PRECEDENCE]],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
@@ -67,12 +69,28 @@ const ENGINES = new Map<string, EngineSetting>([
     },
   ],
 ]);
-export const TYPESCRIPT_COMPILER = {
-  values: ['tsgo', 'tsrs'],
-  meaning:
-    '"tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it ' +
-    'pins (the default when its binary is installed); "tsgo" runs TypeScript 7',
-};
+const CHOICES = new Map<string, EngineSetting>([
+  [
+    COMPILER_KEY,
+    {
+      key: COMPILER_KEY,
+      values: ['tsgo', 'tsrs'],
+      meaning:
+        '"tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it ' +
+        'pins (the default when its binary is installed); "tsgo" runs TypeScript 7',
+    },
+  ],
+  [
+    TYPED_LINTER_KEY,
+    {
+      key: TYPED_LINTER_KEY,
+      values: ['tsgolint', 'tsrs'],
+      meaning:
+        '"tsgolint" runs the type-aware lint rules of oxlint (the default); "tsrs" runs them in the ' +
+        'linter inside tsrs, which is faster and still a release candidate',
+    },
+  ],
+]);
 const PRECEDENCE_KEYS = [PRECEDENCE];
 const NITPICKER_FIRST_REJECTED = new Map([
   [
@@ -155,6 +173,10 @@ export function engineOf(tool: string): EngineSetting | undefined {
   return ENGINES.get(tool);
 }
 
+export function choiceOf(key: string): EngineSetting | undefined {
+  return CHOICES.get(key);
+}
+
 export function nitpickerFirstReason(tool: string): string | undefined {
   return NITPICKER_FIRST_REJECTED.get(tool);
 }
@@ -164,7 +186,9 @@ function validateEngineSettings(
   settings: Record<string, unknown>,
   engine: EngineSetting,
 ): void {
-  validateEngine(name, settings[engine.key], engine);
+  for (const setting of [engine, ...CHOICES.values()]) {
+    validateChoice(name, settings[setting.key], setting);
+  }
   if (name === TESTS && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
@@ -172,7 +196,6 @@ function validateEngineSettings(
     validatePrecedence(settings[PRECEDENCE], name);
   }
   if (name === TYPESCRIPT) {
-    validateTypeScriptCompiler(settings['compiler']);
     validateTypeScriptProject(settings['project']);
     validateTypeScriptPrecedence(settings);
   }
@@ -186,12 +209,12 @@ function validatePrecedenceOrder(precedence: unknown, name: string): void {
   }
 }
 
-function validateEngine(
+function validateChoice(
   name: string,
-  engine: unknown,
+  chosen: unknown,
   { key, values, meaning }: EngineSetting,
 ): void {
-  if (engine !== undefined && !values.includes(textOf(engine))) {
+  if (chosen !== undefined && !values.includes(textOf(chosen))) {
     throw configError(`"tools.${name}.${key}" must be ${choiceList(values)}. ${meaning}`);
   }
 }
@@ -222,14 +245,6 @@ function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',
-    );
-  }
-}
-
-function validateTypeScriptCompiler(compiler: unknown): void {
-  if (compiler !== undefined && !TYPESCRIPT_COMPILER.values.includes(textOf(compiler))) {
-    throw configError(
-      `"tools.typescript.compiler" must be ${choiceList(TYPESCRIPT_COMPILER.values)}. ${TYPESCRIPT_COMPILER.meaning}`,
     );
   }
 }
