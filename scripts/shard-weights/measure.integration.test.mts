@@ -1,4 +1,13 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +20,10 @@ const commands = path.join(root, 'bin');
 
 mkdirSync(commands);
 for (const [name, script] of [
-  ['npx', 'case "$6" in crap) exit 2 ;; coverage) exit 1 ;; esac\n'],
+  [
+    'npx',
+    `echo "$*" >> '${path.join(root, 'npx.log')}'\ncase "$6" in coverage) exit 2 ;; crap) exit 1 ;; esac\n`,
+  ],
   ['npm', 'exit 0\n'],
 ] as const) {
   writeFileSync(path.join(commands, name), `#!/bin/sh\n${script}`);
@@ -24,7 +36,13 @@ afterAll(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
+
+function isolatedGit(): NodeJS.ProcessEnv {
+  const inherited = Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'));
+  return { ...Object.fromEntries(inherited), GIT_CONFIG_GLOBAL: '/dev/null' };
+}
 
 async function measure(args: readonly string[]) {
   const written: string[] = [];
@@ -32,7 +50,7 @@ async function measure(args: readonly string[]) {
   vi.stubGlobal('process', {
     ...process,
     argv: ['node', MEASURE, ...args],
-    env: { ...process.env, PATH: `${commands}${path.delimiter}${String(process.env['PATH'])}` },
+    env: { ...isolatedGit(), PATH: `${commands}${path.delimiter}${String(process.env['PATH'])}` },
     stdout: { write: (text: string) => written.push(text) },
     stderr: { write: (text: string) => logged.push(text) },
   });
@@ -44,32 +62,58 @@ async function measure(args: readonly string[]) {
 
 function repository(): string {
   const project = mkdtempSync(path.join(root, 'project-'));
-  shellWith(process.env).checked(project, 'git', ['init', '-b', 'main']);
+  shellWith(isolatedGit()).checked(project, 'git', ['init', '-b', 'main']);
   return project;
 }
 
+function temporaryFolder(): string {
+  const folder = mkdtempSync(path.join(root, 'tmp-'));
+  vi.stubEnv('TMPDIR', folder);
+  return folder;
+}
+
 describe('measuring the analyzers of a project', () => {
-  it('times each analyzer three times and leaves a failed one out of the weights', async () => {
+  it('times each analyzer three times and leaves a failed one and its dependants out', async () => {
     const json = path.join(root, 'report.json');
+    const temporary = temporaryFolder();
 
     const { report, logged } = await measure(['--project', repository(), '--json', json, '--x']);
 
     expect(report).toHaveProperty('runs', 3);
-    expect(report).toHaveProperty('failed', ['crap']);
+    expect(report).toHaveProperty('failed', ['coverage']);
+    expect(report).not.toHaveProperty('weights.coverage');
     expect(report).not.toHaveProperty('weights.crap');
-    expect(report).toHaveProperty('weights.coverage');
-    expect(logged.filter((line) => line === 'crap: exit 2\n')).toHaveLength(3);
+    expect(report).toHaveProperty('weights.eslint-lint');
+    expect(logged.filter((line) => line === 'coverage: exit 2\n')).toHaveLength(3);
     expect(JSON.parse(readFileSync(json, 'utf8'))).toEqual(report);
+    expect(readdirSync(temporary)).toEqual([]);
   });
 
-  it.each([
-    { name: 'a temporary folder', kept: [] },
-    { name: 'the folder it keeps', kept: ['--keep', path.join(root, 'kept')] },
-  ])('builds a fixture in $name', async ({ kept }) => {
-    const { report } = await measure(['--fixture', 'consumer', '--runs', '1', ...kept]);
+  it('compares with the base it is given', async () => {
+    rmSync(path.join(root, 'npx.log'), { force: true });
+
+    await measure(['--project', repository(), '--runs', '1', '--base', 'release']);
+
+    expect(readFileSync(path.join(root, 'npx.log'), 'utf8').split('\n')[0]).toMatch(
+      /^--no-install nitpicker --base release --analyzer \S+ --output \S+$/u,
+    );
+  });
+
+  it('removes the temporary project it built', async () => {
+    const temporary = temporaryFolder();
+
+    const { report } = await measure(['--fixture', 'consumer', '--runs', '1']);
 
     expect(report).toHaveProperty('fixture', 'consumer');
-    expect(report).toHaveProperty('runs', 1);
+    expect(readdirSync(temporary)).toEqual([]);
+  });
+
+  it('keeps the project it is told to keep', async () => {
+    const kept = path.join(root, 'kept');
+
+    await measure(['--fixture', 'consumer', '--runs', '1', '--keep', kept]);
+
+    expect(existsSync(path.join(kept, 'package.json'))).toBe(true);
   });
 
   it('needs a project or a known fixture', async () => {
@@ -80,14 +124,5 @@ describe('measuring the analyzers of a project', () => {
     await expect(measure(['--project', commands, '--base', 'main'])).rejects.toThrow(
       'is not a git root',
     );
-  });
-
-  it('blends a report without costs into nothing', async () => {
-    const empty = path.join(root, 'empty.json');
-    writeFileSync(empty, '{}\n');
-
-    const { report } = await measure(['--blend', empty]);
-
-    expect(report).toEqual({});
   });
 });

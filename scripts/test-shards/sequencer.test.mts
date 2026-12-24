@@ -72,6 +72,10 @@ describe('enabled end-to-end timing profiles', () => {
 });
 
 describe('assignShards', () => {
+  it('gives no files to no shards', () => {
+    expect(assignShards(files, durations, 0)).toEqual([]);
+  });
+
   it('puts every file in exactly one shard', () => {
     const counts = [1, 2, 3, 6];
     const assignments = counts.map((count) => assignShards(files, durations, count));
@@ -117,10 +121,6 @@ describe('a profile that cannot be used', () => {
     writeFileSync(profile, text);
 
     expect(() => readDurations(profile)).toThrow(problem);
-  });
-
-  it('gives no files to no shards', () => {
-    expect(assignShards(files, durations, 0)).toEqual([]);
   });
 });
 

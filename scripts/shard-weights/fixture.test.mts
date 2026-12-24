@@ -13,11 +13,15 @@ afterAll(() => {
 
 function recordingShell() {
   const commands: string[] = [];
-  const checked = (_cwd: string, executable: string, args: readonly string[]) => {
+  const committed: string[] = [];
+  const checked = (cwd: string, executable: string, args: readonly string[]) => {
     commands.push([executable, ...args.slice(0, 2)].join(' '));
+    if (args.includes('commit') && cwd.endsWith('consumer')) {
+      committed.push(readFileSync(path.join(cwd, 'src/main/example.ts'), 'utf8'));
+    }
     return '';
   };
-  return { commands, shell: { ...shellWith(process.env), checked } };
+  return { commands, committed, shell: { ...shellWith(process.env), checked } };
 }
 
 function read(folder: string, file: string): string {
@@ -26,7 +30,7 @@ function read(folder: string, file: string): string {
 
 describe('the fixture a measurement runs on', () => {
   it('commits a baseline and then edits the measured file of a consumer project', () => {
-    const { commands, shell } = recordingShell();
+    const { commands, committed, shell } = recordingShell();
 
     buildFixture('consumer', path.join(root, 'consumer'), shell);
 
@@ -38,6 +42,7 @@ describe('the fixture a measurement runs on', () => {
       'git -c user.name=Weights',
       'git switch -c',
     ]);
+    expect(committed).toEqual([CONSUMER_SOURCE]);
     expect(read('consumer', 'src/main/example.ts')).toBe(
       `${CONSUMER_SOURCE}\nexport const measuredChange0 = 0;\n`,
     );
