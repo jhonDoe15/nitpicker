@@ -143,7 +143,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). An empty array is a syntax
   error or a thrown error, and PostgreSQL rejects more than 65,535 parameters in one statement.
   Allowed: the enclosing function reads the array's `length` (or the length of the array it was
-  mapped or filtered from), the array is a chunk (`for (const part of chunk(ids, 1000))`, a
+  mapped, filtered or copied from), the array is a chunk (`for (const part of chunk(ids, 1000))`, a
   callback of a helper whose name says chunk, batch or partition, or a method decorated with one),
   a literal or fixed-size window (`ids.slice(0, 100)`), a subquery, and one array parameter
   (`` sql`id = any(${ids}::uuid[])` ``). Inserts are reported only when the value is known to be

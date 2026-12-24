@@ -11,7 +11,7 @@ import {
 } from '../../security/security-values.mts';
 import { ancestorsOf, isNode, nameOf } from '../../typed/node-views.mts';
 import { chainSteps } from '../query-chains.mts';
-import { sameSizeSource } from './same-size.mts';
+import { copiedSource, sameSizeSource } from './same-size.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 type FunctionNode =
@@ -140,7 +140,9 @@ function isSubquery(context: Context, node: TSESTree.Node): boolean {
   }
   const value =
     target.type === AST_NODE_TYPES.Identifier ? (constInit(context, target) ?? target) : target;
-  return chainSteps(value).steps.some((step) => QUERY_STEPS.has(step.name));
+  return chainSteps(value).steps.some(
+    (step) => QUERY_STEPS.has(step.name) && copiedSource(step.call) === undefined,
+  );
 }
 
 /** Whether `node` holds an array whose length is only known at run time (not a literal or a fixed window). */
@@ -248,7 +250,9 @@ function decoratorName(decorator: TSESTree.Decorator): string {
   const expression = unwrapped(decorator.expression);
   const callee =
     expression.type === AST_NODE_TYPES.CallExpression ? unwrapped(expression.callee) : expression;
-  return callee.type === AST_NODE_TYPES.Identifier ? callee.name : '';
+  const name =
+    callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : nameOf(callee);
+  return name ?? '';
 }
 
 /** Whether the code around `call` checks the array's size or splits it into chunks first. */
