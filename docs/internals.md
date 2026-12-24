@@ -285,6 +285,7 @@ An ecosystem needs a lookup before a rule can use its entries. Four have one so 
   `npm-range-cases.json` hold the cases both sides are tested with, and `rule-cases.json` holds small projects on which the ESLint rule and the engine
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
+
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `maven`, for the rules of the effects engine: `by_manifest` in `engine/src/behaviours/` reads
