@@ -1944,6 +1944,11 @@ fixture and a still-reported twin for each.
 - `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
   taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
   and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_NULL_ON_SOME_PATH` (#4079), `NP_NULL_PARAM_DEREF` (#4080): not reported where the null comes only from a test of
+  a parameter that nothing assigns and no caller hands null to: one marked never null for SpotBugs (itself or by a
+  default), or one of a private method without annotations a framework calls it by, when every call in the file hands
+  over `this`, a new object, a string literal, or a local the caller already dereferenced on every way to the call.
+  A framework hook that never gets null needs the mark, such as `@Nonnull`.
 - `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
   names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
   result as anything but an object. Callers in other files are not looked at.
