@@ -181,3 +181,52 @@ describe('inconsistently locked properties in Kotlin', () => {
     ]);
   });
 });
+
+describe('properties recorded without annotations or a declaring class', () => {
+  const unlocked = [write(4, 'a', [locked()]), write(6, 'b')];
+
+  it('takes a property without recorded annotations as not volatile', () => {
+    const declared = counter(unlocked, {
+      properties: [
+        property('lock', 'Counter'),
+        property('count', 'Counter', { var: true, annotations: undefined }),
+      ],
+    });
+
+    expect(summary(findingsFor([declared]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in b 6`,
+    ]);
+  });
+
+  it('takes a constructor var without recorded annotations as not volatile', () => {
+    const declared = counter(
+      unlocked.map((entry) => ({ ...entry, target: 'size' })),
+      {
+        classes: [
+          klass('Counter', {
+            primaryParameters: [
+              parameter('size', 'Int', { property: 'var', annotations: undefined }),
+            ],
+          }),
+        ],
+      },
+    );
+
+    expect(summary(findingsFor([declared]))).toEqual([`${FIELD_LOCKING_RULE} Counter.size in b 6`]);
+  });
+
+  it('reads the properties of an object that no class fact declares', () => {
+    const declared = counter(unlocked, { classes: [] });
+
+    expect(summary(findingsFor([declared]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in b 6`,
+    ]);
+  });
+
+  it('keeps a function without a name apart from a constructor', () => {
+    const nameless = { ...write(6, 'b'), scopes: [{ k: 'fun' }, CLASS_SCOPE] };
+    const declared = counter([write(4, 'a', [locked()]), nameless]);
+
+    expect(findingsFor([declared])).toHaveLength(1);
+  });
+});

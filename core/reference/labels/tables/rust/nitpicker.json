@@ -9,11 +9,18 @@
   "rust-rules/no-work-before-early-exit": ["performance"],
   "rust-rules/no-hash-order-output": ["reliability"],
   "rust-rules/no-shared-temp-path-in-tests": ["tests", "reliability"],
+  "rust-rules/no-http-client-without-timeout": ["reliability"],
+  "rust-rules/no-test-without-assertion": ["tests"],
+  "rust-rules/no-sleep-before-assertion-in-tests": ["tests", "reliability"],
   "rust-rules/no-vec-front-shift-in-loop": ["performance"],
   "rust-rules/no-shadowed-untagged-variant": ["bug"],
   "rust-rules/no-unreadable-skipped-field": ["bug"],
   "rust-rules/no-bypassed-collaborator": ["bug", "maintainability"],
+  "rust-rules/no-boolean-flag-parameter": ["simplification"],
   "rust-rules/no-handwritten-derive": ["simplification"],
   "rust-rules/no-io-in-loop": ["performance", "persistence"],
-  "rust-rules/no-regex-compiled-per-call": ["performance"]
+  "rust-rules/no-regex-compiled-per-call": ["performance"],
+  "rust-rules/no-uncommitted-transaction": ["bug", "persistence"],
+  "rust-rules/no-unbounded-input-allocation": ["security", "reliability"],
+  "rust-rules/no-dangling-raw-pointer": ["bug"]
 }

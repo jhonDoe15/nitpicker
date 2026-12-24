@@ -6,7 +6,7 @@ import { applyVitestTimeouts } from '../../languages/typescript/adapters/test-ru
 const root = path.resolve(import.meta.dirname, '../..');
 applyVitestTimeouts(
   readConfigFile(root),
-  { file: expect.getState().testPath ?? '', root },
+  { file: String(expect.getState().testPath), root },
   (settings: Parameters<typeof vi.setConfig>[0]) => {
     vi.setConfig(settings);
   },

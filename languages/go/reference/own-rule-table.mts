@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 export type OwnRuleRow = { readonly reports: string; readonly allowed: string };
 
 const GUIDE = fileURLToPath(new URL('../../../docs/go-preset.md', import.meta.url));
-const SECTION = /^## Own rules$(?<body>[\s\S]*?)^## /mu;
+const SECTION = /^## Own rules$(?<body>[\s\S]+?)^## /mu;
 const ROW = /^\| `(?<rule>[a-z0-9-]+)` +\|(?<cells>.*)\|$/u;
 const CELL_END = /(?<!\\)\|/u;
 

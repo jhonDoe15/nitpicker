@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, lineStart, splitArguments } from '../kotlin-source.mts';
 import { loopBodies } from '../loops.mts';
@@ -78,7 +79,7 @@ export function listMemberships(scanned: Scanned): Ruled[] {
   return [...code.matchAll(LIST_DECLARATION)].flatMap((match) => {
     const open = enclosingOpen(code, match.index);
     const to = open === -1 ? code.length : closingIndex(code, open);
-    const found = usesIn({ code, name: match[1] ?? '', from: match.index + match[0].length, to });
+    const found = usesIn({ code, name: textOf(match[1]), from: match.index + match[0].length, to });
     if (found.appends.length === 0 || found.positional.length > 0) {
       return [];
     }

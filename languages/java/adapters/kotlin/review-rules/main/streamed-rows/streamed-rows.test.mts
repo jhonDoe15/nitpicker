@@ -3,7 +3,11 @@ import { run, summary } from '../../test-support/facts.mts';
 import { file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
 import { streamedRowsFindings } from './streamed-rows.mts';
 
-function streamed(after: unknown, { returnType = 'Stream<Row>', supers = ['JpaRepository'] } = {}) {
+type Options = { returnType?: string | null; supers?: string[]; receiver?: string | undefined };
+
+function streamed(after: unknown, options: Options = {}) {
+  const { returnType = 'Stream<Row>', supers = ['JpaRepository'] } = options;
+  const receiver = 'receiver' in options ? options.receiver : 'rows';
   const facts = file({
     imports: [importOf('org.springframework.data.jpa.repository.JpaRepository')],
     classes: [
@@ -11,16 +15,18 @@ function streamed(after: unknown, { returnType = 'Stream<Row>', supers = ['JpaRe
       klass('Exports', { primaryParameters: [parameter('rows', 'Rows', { property: true })] }),
     ],
     functions: [
-      fn('streamAllBy', { owner: 'Rows', hasBody: false, returnType }),
+      fn('streamAllBy', {
+        owner: 'Rows',
+        hasBody: false,
+        ...(returnType === null ? {} : { returnType }),
+      }),
       fn('paths', { owner: 'Exports', line: 3 }),
     ],
     scopes: [
       { id: 0, k: 'class', name: 'Exports', qualified: 'Exports' },
       { id: 1, k: 'fun', parent: 0, name: 'paths', line: 3 },
     ],
-    invocations: [
-      { line: 4, scope: 1, name: 'streamAllBy', receiver: 'rows', arguments: [], after },
-    ],
+    invocations: [{ line: 4, scope: 1, name: 'streamAllBy', receiver, arguments: [], after }],
   });
   return summary(run(streamedRowsFindings, [facts]));
 }
@@ -46,5 +52,21 @@ describe('StreamedRowsCollected', () => {
   it('allows a list result and a stream of a type that is not a repository', () => {
     expect(streamed(['toList'], { returnType: 'List<Row>' })).toEqual([]);
     expect(streamed(['toList'], { supers: [] })).toEqual([]);
+  });
+});
+
+describe('StreamedRowsCollected without a declared result', () => {
+  it('allows a repository function whose result type is not recorded', () => {
+    expect(streamed(['toList'], { returnType: null })).toEqual([]);
+  });
+});
+
+describe('StreamedRowsCollected without a resolvable call', () => {
+  it.each([
+    ['no chain after the call', undefined, {}],
+    ['no receiver', ['toList'], { receiver: undefined }],
+    ['a receiver of unknown type', ['toList'], { receiver: 'elsewhere' }],
+  ])('allows %s', (_name, after, options) => {
+    expect(streamed(after, options)).toEqual([]);
   });
 });

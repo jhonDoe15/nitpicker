@@ -28,9 +28,40 @@ pub fn is_text_argument(node: Option<Node>) -> bool {
 pub fn is_fragment_pattern(node: Option<Node>) -> bool {
     let Some(node) = node.filter(|node| node.is("Literal")) else { return false };
     let Value::Node(at) = node.get("regex") else { return false };
-    let pattern = node.view.at(at).text("pattern").unwrap_or_default();
-    let anchored = pattern.starts_with('^') && pattern.ends_with('$') && !pattern.ends_with("\\$");
-    !anchored
+    let regex = node.view.at(at);
+    let pattern = regex.text("pattern").unwrap_or_default();
+    let flags = regex.text("flags").unwrap_or_default();
+    flags.contains('m') || !is_anchored(&pattern, flags.contains('v'))
+}
+
+/// `isAnchoredPattern`: every top-level alternative starts with `^` and ends with an unescaped `$`.
+fn is_anchored(pattern: &str, nested_classes: bool) -> bool {
+    let (mut depth, mut classes, mut escaped) = (0usize, 0usize, false);
+    let (mut first, mut starts, mut ends) = (true, false, false);
+    for character in pattern.chars() {
+        let plain = !escaped && classes == 0;
+        if plain && depth == 0 && character == '|' {
+            if !(starts && ends) {
+                return false;
+            }
+            (first, starts, ends) = (true, false, false);
+            continue;
+        }
+        starts = if first { character == '^' } else { starts };
+        first = false;
+        ends = plain && character == '$';
+        match character {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '[' if classes == 0 || nested_classes => classes += 1,
+            ']' => classes = classes.saturating_sub(1),
+            _ if classes > 0 => {}
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    starts && ends
 }
 
 /// `isFragmentMatch`.

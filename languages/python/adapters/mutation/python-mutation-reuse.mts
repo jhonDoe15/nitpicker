@@ -11,6 +11,7 @@ import { META_SUFFIX, MUTANTS_DIRECTORY, metaFiles } from './python-mutation-dat
 import { run } from '../execution/python-process.mts';
 import type { ImportsByFile, PythonModule } from '../analysis/typed/python-graph-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Change = { readonly status: string; readonly file: string; readonly prefix: string };
 type GitRoots = { readonly baselineRoot: string; readonly projectRoot: string };
@@ -27,7 +28,7 @@ const REUSABLE_STATUSES = ['M', 'A'];
 function parseNameStatus(listing: string): { status: string; file: string }[] {
   const fields = listing.split('\0').filter((field) => field !== '');
   return fields.flatMap((field, index) =>
-    index % 2 === 0 ? [{ status: field, file: fields[index + 1] ?? '' }] : [],
+    index % 2 === 0 ? [{ status: field, file: String(fields[index + 1]) }] : [],
   );
 }
 
@@ -77,15 +78,15 @@ function importersOf(changedFiles: readonly string[], { modules, imports }: Scan
   const fileOfModule = new Map(modules.map(({ file, module }) => [module, file]));
   const importers = new Map<string, string[]>();
   for (const { source, target } of importEdges(modules, imports)) {
-    importers.set(target, [...(importers.get(target) ?? []), source]);
+    addToGroup(importers, target, source);
   }
-  const affected = new Set(changedFiles.flatMap((file) => moduleOfFile.get(file) ?? []));
+  const affected = new Set(changedFiles.map((file) => String(moduleOfFile.get(file))));
   for (const module of affected) {
     for (const importer of importers.get(module) ?? []) {
       affected.add(importer);
     }
   }
-  return new Set([...affected].flatMap((module) => fileOfModule.get(module) ?? []));
+  return new Set([...affected].map((module) => String(fileOfModule.get(module))));
 }
 
 function scanOutcome(

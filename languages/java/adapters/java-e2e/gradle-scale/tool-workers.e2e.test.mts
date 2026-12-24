@@ -318,7 +318,10 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
         readOptional(path.join(reports(answered), 'spotbugs.sarif')),
       ]).toEqual([undefined, '[]\n', '{"version":"2.1.0","runs":[]}']);
       expect(failedTasks(leftOutput), leftOutput).toEqual([':nitpickerSpotbugs']);
-      expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
+      const unresolved = leftOutput
+        .split(/\r?\n/u)
+        .find((line) => line.includes('> Could not find com.'));
+      expect(unresolved).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/u);
       expect(readOptional(path.join(left, 'build/resolved-error-prone.txt'))).toBe('resolved');
       expect(existsSync(path.join(reports(left), 'errorprone.json'))).toBe(true);
     },

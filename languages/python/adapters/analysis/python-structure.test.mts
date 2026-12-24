@@ -17,6 +17,7 @@ import {
 } from '../../../../shared/values/readers.mts';
 import {
   pythonFileLimitFindings,
+  readPythonFunctions,
   readPythonStructureFindings,
   structure,
   STRUCTURE_REPORT,
@@ -73,7 +74,7 @@ describe('the structure step', () => {
       entry({}),
     ]);
     expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe(
-      'src/demo/service.py',
+      'src/demo/service.py\n',
     );
   });
 
@@ -300,5 +301,17 @@ describe('Python file limits', () => {
     );
 
     expect(pythonFileLimitFindings(root, { fileLimits: limits })).toEqual([]);
+  });
+});
+
+describe('the functions the structure step measured', () => {
+  it('are none before the step has run, and the stored entries after it', () => {
+    const { reportRoot } = project();
+
+    expect(readPythonFunctions(reportRoot)).toEqual([]);
+
+    writeFileSync(path.join(reportRoot, STRUCTURE_REPORT), JSON.stringify([entry({})]));
+
+    expect(readPythonFunctions(reportRoot)).toEqual([entry({})]);
   });
 });

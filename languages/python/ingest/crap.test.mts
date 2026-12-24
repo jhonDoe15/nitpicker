@@ -144,7 +144,7 @@ describe('ingestPythonCrap', () => {
   });
 
   it('puts no line number in the identity', () => {
-    expect(ingest({ limit: 4 })).not.toHaveLength(0);
+    expect(ingest({ limit: 4 })).toHaveLength(2);
     expect(ingest({ limit: 4 }).filter((finding) => /\d{2,}/.test(finding.identity))).toEqual([]);
   });
 
@@ -346,7 +346,9 @@ describe('ingestPythonCrap', () => {
     const findings = ingestPythonCrap(functions, coverage, { limit: 9 }).findings;
 
     expect(findings.map(({ symbol, location }) => [symbol, location?.line])).toEqual([['A.x', 6]]);
-    expect(findings[0]?.message).toMatch(/CRAP 30\.00/);
+    expect(findings[0]?.message).toBe(
+      'A.x has CRAP 30.00; score must be below 9. Test its uncovered branches, or split a branchy part into its own function. If this is intended, add {"rule":"crap-score-limit","paths":["m.py"],"function":"A.x","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('does not score a function whose body starts on its def line', () => {
@@ -357,5 +359,49 @@ describe('ingestPythonCrap', () => {
 
   it('rejects a coverage report without files', () => {
     expect(() => ingestPythonCrap([], '{}')).toThrow('must contain a files object');
+  });
+});
+
+describe('matching a function to what coverage.py measured', () => {
+  const scored = (files: object, functions: PythonFunctionEntry[], options: CrapOptions = {}) =>
+    ingestPythonCrap(functions, JSON.stringify({ files }), { limit: 1, ...options }).findings.map(
+      ({ symbol, message }) => `${String(symbol)} ${/CRAP (\d+\.\d+)/.exec(message)?.[1] ?? '?'}`,
+    );
+  const measured = (covered: number, lines: number[]) => ({
+    executed_lines: lines,
+    summary: { covered_lines: covered, num_statements: 2 },
+  });
+  const outer = entry('a.py', 'f', [1, 9], 2);
+
+  it('cannot score a file outside the roots, and counts an unmeasured one as covered', () => {
+    expect(
+      scored({ '/elsewhere/a.py': {}, '/work/b.py': {} }, [outer, entry('b.py', 'g', [1, 3], 2)], {
+        roots: ['/work'],
+      }),
+    ).toEqual(['f ?', 'g 2.00']);
+  });
+
+  it('takes the first of several functions of one name that lie inside the entry', () => {
+    const functions = {
+      f: measured(0, [5]),
+      'f ': measured(2, [2]),
+    };
+
+    expect(scored({ 'a.py': { functions } }, [outer])).toEqual(['f 6.00']);
+  });
+
+  it('counts no percentage for a function whose report has no summary', () => {
+    expect(scored({ 'a.py': { functions: { f: { missing_lines: [2] } } } }, [outer])).toEqual([
+      'f 2.00',
+    ]);
+  });
+
+  it('leaves the lines of a nested function to that function', () => {
+    const files = { 'a.py': { executed_lines: [2], missing_lines: [5] } };
+
+    expect(scored(files, [outer, entry('a.py', 'inner', [4, 6], 2)])).toEqual([
+      'f 2.00',
+      'inner 6.00',
+    ]);
   });
 });

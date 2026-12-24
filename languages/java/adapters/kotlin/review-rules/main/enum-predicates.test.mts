@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { routeOf, routed, run, summary } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
-import { file, klass } from '../test-support/loose-facts.mts';
+import { file, importOf, klass } from '../test-support/loose-facts.mts';
 import { enumMessage, enumPredicateFindings } from './enum-predicates.mts';
 
 const status = klass('Status', { kind: 'enum', entries: ['NEW', 'PAID', 'SHIPPED', 'CANCELLED'] });
@@ -233,5 +233,60 @@ describe('exhaustive enum predicate in Kotlin', () => {
 
     expect(run(enumPredicateFindings, files, { declaredIn: [...files, sibling] })).toHaveLength(1);
     expect(run(enumPredicateFindings, files)).toEqual([]);
+  });
+});
+
+describe('enum declarations reached through other imports', () => {
+  const symbols = (predicates: unknown[], extra: Loose) =>
+    findingsFor(predicates, extra).map(({ symbol }) => symbol);
+  const imported = (path: string, all = false) => ({ path, alias: undefined, all });
+  const bare = membership(['PAID', 'SHIPPED']);
+
+  it('reads a qualified constant of an enum in another package without its import', () => {
+    expect(
+      symbols([SETTLED], { package: 'other', imports: [imported('unrelated.Thing')] }),
+    ).toEqual(['isSettled']);
+  });
+
+  it('takes bare constants from the one wildcard import of an enum', () => {
+    const imports = [imported('demo.Status', true), imported('kotlinx.coroutines', true)];
+
+    expect(symbols([bare], { imports })).toEqual(['isOpen']);
+    expect(symbols([bare], { imports: [imported('kotlinx.coroutines', true)] })).toEqual([]);
+  });
+
+  it('takes bare constants from their single imports', () => {
+    const imports = [imported('demo.Status.PAID'), imported('demo.Status.SHIPPED')];
+
+    expect(symbols([bare], { imports })).toEqual(['isOpen']);
+  });
+
+  it('skips an enum recorded without entries and a file without predicates', () => {
+    const files = [
+      file({
+        file: 'src/main/kotlin/demo/Empty.kt',
+        classes: [klass('Status', { kind: 'enum', entries: undefined })],
+        predicates: undefined,
+      }),
+      file({ predicates: [SETTLED] }),
+    ];
+
+    expect(run(enumPredicateFindings, files)).toEqual([]);
+  });
+});
+
+describe('same-named enums in two packages', () => {
+  it('reads the enum of a star-imported package', () => {
+    const other = klass('Status', { kind: 'enum', entries: ['OPEN', 'CLOSED'] });
+    const files = [
+      file({ file: 'a/Status.kt', package: 'a', classes: [status] }),
+      file({ file: 'b/Status.kt', package: 'b', classes: [other] }),
+    ];
+    const user = (path: string) =>
+      file({ predicates: [SETTLED], imports: [importOf(path, { all: true })] });
+    const found = (path: string) => summary(run(enumPredicateFindings, [...files, user(path)]));
+
+    expect(found('a')).toEqual([`${ENUM_PREDICATE_RULE} isSettled 4`]);
+    expect(found('c')).toEqual([]);
   });
 });

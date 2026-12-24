@@ -178,8 +178,9 @@ function printedOperand(operand: Term, source: TreeNode | undefined): string {
 }
 
 function opaqueTerm(node: TreeNode, operands: readonly Term[]): Term {
-  const positive = node.value === undefined ? undefined : POSITIVE.get(node.value);
-  const relation = positive ?? node.value ?? '';
+  const written = present(node.value);
+  const positive = POSITIVE.get(written);
+  const relation = positive ?? written;
   const printed = operands.map((operand, index) => printedOperand(operand, node.children[index]));
   const sides = SYMMETRIC.has(relation) ? printed.toSorted() : printed;
   const atom = term('name', `#opaque ${relation} ${sides.join(' ')}`);

@@ -3,6 +3,8 @@ use super::expressions::MUTATING;
 use crate::context::state::facts::Open;
 use crate::engine::source::{SourceFile, parent, walk};
 use crate::java::helpers::{annotation_names, has_modifier};
+use crate::java::types::index::TypeIndex;
+use crate::java::types::scope::FileScope;
 use tree_sitter::Node;
 
 const INERT_ON_FIELD: &[&str] =
@@ -23,33 +25,26 @@ const INERT_ON_TYPE: &[&str] = &[
     "Profile",
     "Transactional",
 ];
-const REFLECTION: &[&str] =
+pub(super) const REFLECTION: &[&str] =
     &["getDeclaredField", "getDeclaredFields", "VarHandle", "FieldUpdater", "MethodHandles", "setAccessible"];
-const IMMUTABLE: &[&str] = &[
-    "boolean",
-    "byte",
-    "short",
-    "char",
-    "int",
-    "long",
-    "float",
-    "double",
-    "Boolean",
-    "Byte",
-    "Short",
-    "Character",
-    "Integer",
-    "Long",
-    "Float",
-    "Double",
-    "String",
-    "BigDecimal",
-    "BigInteger",
-    "Instant",
-    "LocalDate",
-    "LocalDateTime",
-    "Duration",
-    "UUID",
+const PRIMITIVES: &[&str] = &["boolean", "byte", "short", "char", "int", "long", "float", "double"];
+const IMMUTABLE: &[(&str, &str)] = &[
+    ("java.lang", "Boolean"),
+    ("java.lang", "Byte"),
+    ("java.lang", "Short"),
+    ("java.lang", "Character"),
+    ("java.lang", "Integer"),
+    ("java.lang", "Long"),
+    ("java.lang", "Float"),
+    ("java.lang", "Double"),
+    ("java.lang", "String"),
+    ("java.math", "BigDecimal"),
+    ("java.math", "BigInteger"),
+    ("java.time", "Instant"),
+    ("java.time", "LocalDate"),
+    ("java.time", "LocalDateTime"),
+    ("java.time", "Duration"),
+    ("java.util", "UUID"),
 ];
 
 fn only(file: &SourceFile, declaration: Node, allowed: &[&str]) -> bool {
@@ -74,8 +69,8 @@ fn annotated(file: &SourceFile, declaration: Node) -> bool {
     false
 }
 
-pub fn declared(file: &SourceFile, declaration: Node, field: Node) -> Option<Open> {
-    if !has_modifier(field, "private") {
+pub fn declared(file: &SourceFile, declaration: Node, field: Node, project: bool) -> Option<Open> {
+    if !project && !has_modifier(field, "private") {
         Some(Open::Visible)
     } else if !only(file, field, INERT_ON_FIELD) || annotated(file, declaration) {
         Some(Open::Annotated)
@@ -86,11 +81,48 @@ pub fn declared(file: &SourceFile, declaration: Node, field: Node) -> Option<Ope
     }
 }
 
-pub fn immutable(declared: &str) -> bool {
-    IMMUTABLE.contains(&declared.rsplit('.').next().unwrap_or(declared))
+pub(super) struct Names<'s> {
+    pub scope: &'s FileScope,
+    pub project: Option<&'s TypeIndex>,
 }
 
-fn written(file: &SourceFile, node: Node) -> bool {
+impl Names<'_> {
+    pub fn immutable(&self, declared: &str) -> bool {
+        if PRIMITIVES.contains(&declared) {
+            return true;
+        }
+        if let Some((package, name)) = declared.rsplit_once('.') {
+            return IMMUTABLE.contains(&(package, name));
+        }
+        let Some((package, name)) = IMMUTABLE.iter().find(|(_, name)| *name == declared) else { return false };
+        if self.declared_here(name) {
+            return false;
+        }
+        if let Some(imported) = self.scope.single.get(*name) {
+            return *imported == format!("{package}.{name}");
+        }
+        !self.shadowed(name) && (*package == "java.lang" || self.scope.on_demand.iter().any(|one| one == package))
+    }
+
+    fn declared_here(&self, name: &str) -> bool {
+        self.scope.names.values().any(|full| full.rsplit('.').next() == Some(name))
+    }
+
+    fn shadowed(&self, name: &str) -> bool {
+        let neighbour = match self.scope.package.as_str() {
+            "" => name.to_string(),
+            package => format!("{package}.{name}"),
+        };
+        let inherited = |index: &TypeIndex| {
+            let mut ancestors = self.scope.names.values().flat_map(|own| index.lineage(own).to_vec());
+            ancestors.any(|ancestor| index.has(&format!("{ancestor}.{name}")))
+        };
+        self.scope.static_single.contains_key(name)
+            || self.project.is_some_and(|index| index.has(&neighbour) || inherited(index))
+    }
+}
+
+pub(super) fn written(file: &SourceFile, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     let is = |field: &str| holder.child_by_field_name(field) == Some(node);
     match holder.kind() {

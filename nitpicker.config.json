@@ -110,6 +110,64 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
+      "reason": "The reuse step hands the engine lookup the environment this process was started with; it is reached from the Java report readers and the ahead-of-time reuse build, and no composition root above them passes a config down."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/adapters/metrics/java-coupling.mts"],
+      "reason": "Only probes whether a class's source file exists under the build's source roots, which may lie outside the project root; the class name has every dot replaced by a slash, so it cannot hold a `..` segment."
+    },
+    {
+      "rule": "@typescript-eslint/no-require-imports",
+      "paths": [
+        "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
+        "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
+      ],
+      "reason": "CommonJS preloads that a test process loads with --require, so they cannot use import statements."
+    },
+    {
+      "rule": "unused-result",
+      "paths": ["languages/typescript/adapters/test-runners/mocha/mocha-files.config.mts"],
+      "reason": "The failure is ignored on purpose: a mocha without the file-loader class is expected, and then only the removal of duplicate files is skipped. The value exists because a catch block must not be empty."
+    },
+    {
+      "rule": "repeated-key-table",
+      "paths": ["languages/typescript/adapters/test-runners/test-console-run.mts"],
+      "reason": "node:test records console output through loaded-sources.cjs and needs no producer file. The compiler checks the table against every other runner name."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/python/rules/design/test-support/design-harness.mts"],
+      "reason": "Test support: the script under test reads one JSON options object, and the lists in it name the handful of files of a fixture tree."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/python/catalog/python-project.mts"],
+      "reason": "Every joined part is a name from the project's own directory listing, a constant file name, or a configured source root that configuration validation keeps relative to the project, with no '..'."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/python/catalog/rules/python-rule-ids.mts"],
+      "reason": "Reads the ruff configuration shipped with the package once at import: the rule lists built from it are constants that other modules build their own constant tables from."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
+      "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["core/diff/reporting/github/emit.mts"],
+      "reason": "The lines come from annotationLines, which cuts both lists to GitHub's annotation limit; the rule does not follow a list into another file."
+    },
+    {
+      "rule": "nitpicker/no-case-sensitive-path-compare",
+      "paths": ["core/projects/selection/select-projects.mts"],
+      "reason": "Both sides are repository paths taken from the same project list, under different property names, so their casing cannot differ."
+    },
+    {
       "rule": "nitpicker/no-filtered-positional-pairing",
       "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
       "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
@@ -178,6 +236,12 @@
         "eslint-plugin-testing-library"
       ],
       "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["smol-toml", "ts-node"],
+      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
     },
     {
       "rule": "nitpicker/no-silent-catch",
@@ -345,7 +409,12 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/architecture/runtime-dependency-boundaries.mts", "languages/typescript/preset/structure/component-stories.mts", "languages/typescript/preset/structure/reuse/project-files.mts", "languages/typescript/preset/unused-api/analyze.mts"],
+      "paths": [
+        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
+        "languages/typescript/preset/structure/component-stories.mts",
+        "languages/typescript/preset/structure/reuse/project-files.mts",
+        "languages/typescript/preset/unused-api/analyze.mts"
+      ],
       "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
     },
     {
@@ -355,12 +424,18 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/structure/test-support/reuse-project.mts", "languages/typescript/preset/unused-api/test-support/project.mts"],
+      "paths": [
+        "languages/typescript/preset/structure/test-support/reuse-project.mts",
+        "languages/typescript/preset/unused-api/test-support/project.mts"
+      ],
       "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",
-      "paths": ["languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts", "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"],
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts",
+        "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"
+      ],
       "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
     },
     {
@@ -375,7 +450,9 @@
     },
     {
       "rule": "nitpicker/no-known-value-widening",
-      "paths": ["languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"],
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"
+      ],
       "reason": "TypeScript types parent as always present, but a declaration built by the checker has none; the unknown value is narrowed by a guard."
     },
     {
@@ -543,9 +620,15 @@
       "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {
+      "rule": "slow-test",
+      "paths": ["languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts"],
+      "reason": "One --fix run against a git base, with the type-aware ESLint pass running on the change before and after fixing, is the thing under test. It takes about 16 seconds alone on a four-CPU machine and went over the 30-second limit in CI."
+    },
+    {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts",
         "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
         "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
@@ -567,22 +650,49 @@
       "rule": "javascript-in-typescript-project",
       "paths": [
         "scripts/typescript/emit.mjs",
+        "scripts/typescript/ship-compilers.mjs",
         "scripts/reference/eslint-registry.mjs",
         "scripts/reference/gen-rules.mjs",
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
         "scripts/reference/rule-meta/run-mode.mjs",
+        "scripts/reference/refresh/snapshots.mjs",
+        "scripts/reference/refresh/write-generated.mjs",
+        "shared/entry/when-invoked.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
         "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
       ],
-      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs and the scripts/reference modules, with shared/lists/items.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
+      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs, scripts/typescript/ship-compilers.mjs and the scripts/reference modules, with shared/lists/items.mjs and shared/entry/when-invoked.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
     },
     {
       "rule": "nitpicker/no-default-export",
       "paths": ["languages/typescript/adapters/test-runners/node-test/node-test-reporter.mts"],
       "reason": "node --test-reporter loads a reporter only through the module's default export."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": [
+        "@stryker-mutator/jest-runner",
+        "@stryker-mutator/mocha-runner",
+        "@stryker-mutator/tap-runner",
+        "@stryker-mutator/vitest-runner"
+      ],
+      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
+      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["ts-jest", "tsx"],
+      "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
     },
     {
       "rule": "unused-dependency",
@@ -952,11 +1062,8 @@
     },
     {
       "rule": "nitpicker/no-filtered-positional-pairing",
-      "paths": [
-        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
-        "languages/java/adapters/reporting/sarif/processing/pmd-processing-errors.mts"
-      ],
-      "reason": "Each pairs a filtered list with the one-to-one map of that same list, so the positions match."
+      "paths": ["languages/java/adapters/near-duplicates/extract/cross/group.mts"],
+      "reason": "It pairs a filtered list with the one-to-one map of that same list, so the positions match."
     },
     {
       "rule": "nitpicker/require-tree-sitter-error-check",
@@ -967,6 +1074,11 @@
         "languages/java/adapters/near-duplicates/tree/expressions.mts"
       ],
       "reason": "A recovered tree here can only change indentation, decline a fix or change one unit shape; Kotlin units with errors are skipped, and Java annotated varargs parse as errors and are read on purpose."
+    },
+    {
+      "rule": "nitpicker/require-tree-sitter-error-check",
+      "paths": ["languages/java/adapters/near-duplicates/test-support/parse-jvm.mts"],
+      "reason": "Test support hands recovered trees to the tests on purpose: the annotated-varargs tests read them."
     },
     {
       "rule": "nitpicker/no-prefix-without-boundary",
@@ -1068,6 +1180,14 @@
     },
     {
       "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": [
+        "languages/python/adapters/persistence/python-persistence.mts",
+        "languages/python/adapters/size/python-size.mts"
+      ],
+      "reason": "The key is a Python dotted name (module.Class), looked up by the same text written in source; another way of joining the parts would not match (#5150)."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
       "paths": ["core/licensing/test-support/pom-licenses.mts"],
       "reason": "The key is a Maven group:artifact coordinate, written that way in the license table; neither part can hold a colon."
     },
@@ -1076,7 +1196,8 @@
       "paths": [
         "core/diff/execution/test-support/analyzer-parallelism.mts",
         "core/diff/execution/test-support/in-process-analyzers.mts",
-        "core/diff/git/test-support/git-repository.mts"
+        "core/diff/git/test-support/git-repository.mts",
+        "shared/test-support/environment/git-free-environment.mts"
       ],
       "reason": "Test support: the helpers set or remove one variable for the duration of a run and restore it, and the processes they spawn inherit the environment of the test process."
     },

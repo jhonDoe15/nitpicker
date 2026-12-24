@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { QUERY_TYPES } from '../data/data-types.mts';
 import { typeArguments, typeName } from '../spring-names.mts';
 import { acceptsArguments, factoryType, returnTypeOf } from '../spring-scopes.mts';
@@ -178,7 +179,7 @@ function lambdaValue(
     return undefined;
   }
   const [head, ...members] = body.split('.');
-  const index = head === undefined ? -1 : parts.params.indexOf(head);
+  const index = parts.params.indexOf(present(head));
   return members.reduce<string | undefined>(
     (type, member) => (type === undefined ? undefined : memberOf(view, type, member)),
     index < 0 ? undefined : parameterTypes[index],
@@ -193,7 +194,7 @@ function lambdaResult(view: SpringView, ownerType: string, call: Call): string |
     return undefined;
   }
   const value = lambdaValue(view, lambdas[shape.lambda], [element]);
-  return value === undefined ? undefined : (shape.result(value, element) ?? undefined);
+  return value === undefined ? undefined : shape.result(value, element);
 }
 
 function selfFunction(view: SpringView, id: number | undefined, call: Call): string | undefined {

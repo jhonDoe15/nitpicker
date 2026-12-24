@@ -85,6 +85,12 @@ describe('relaxedMockFindings', () => {
     expect(summary(body)).toEqual([]);
   });
 
+  it('reports a relaxed mock that nothing names', () => {
+    expect(summary('val service = build(mockk<Mailer>(relaxed = true))\n')).toEqual([
+      `${RELAXED_MOCK_RULE}@1`,
+    ]);
+  });
+
   it('skips files that do not use MockK and production sources', () => {
     const head = HEAD.replaceAll(/^import (?:io\.mockk|com\.ninjasquad).*$/gmu, '');
 

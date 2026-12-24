@@ -2,7 +2,13 @@ import { annotationIn } from '../../spring-names.mts';
 import { entriesOf, managed } from '../../spring-scopes.mts';
 import { BEAN, CONFIGURATION_CLASSES, SPRING_CLIENT_FACTORIES } from '../../spring-types.mts';
 import { bindingIndex } from './bindings.mts';
-import type { Fqns, InvocationFact, SpringView } from '../../typed/spring-shapes.mts';
+import type {
+  ClassFact,
+  Fqns,
+  InvocationFact,
+  ScopeFact,
+  SpringView,
+} from '../../typed/spring-shapes.mts';
 
 const BUILT = new Set(['build', 'create']);
 const ROOT = /^[\p{L}_][\p{L}\p{N}_]*/u;
@@ -40,6 +46,19 @@ export function typed(view: SpringView, invocation: InvocationFact, fqns: Fqns):
   );
 }
 
+function judgedFunction(
+  view: SpringView,
+  region: ScopeFact,
+  owner: ClassFact | undefined,
+): boolean {
+  const fn = view.functionOf(region);
+  const constructor = fn?.name === '<init>' || region.name === '<init>';
+  return (
+    (fn === undefined || annotationIn(view.resolve, entriesOf(fn), BEAN) === undefined) &&
+    !(constructor && managed(view, owner))
+  );
+}
+
 export function judged(view: SpringView, scope: number | undefined): boolean {
   const region = view.chain(scope).find(({ k }) => REGIONS.has(k));
   const owner = view.classAt(scope);
@@ -50,12 +69,7 @@ export function judged(view: SpringView, scope: number | undefined): boolean {
     return false;
   }
   if (region?.k === 'fun') {
-    const fn = view.functionOf(region);
-    const constructor = fn?.name === '<init>' || region.name === '<init>';
-    return (
-      (fn === undefined || annotationIn(view.resolve, entriesOf(fn), BEAN) === undefined) &&
-      !(constructor && managed(view, owner))
-    );
+    return judgedFunction(view, region, owner);
   }
   return !(CONSTRUCTOR_REGIONS.has(region?.k ?? '') && managed(view, owner));
 }

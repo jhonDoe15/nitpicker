@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createToolContext } from '../../test-support/typed/tool-context.mts';
 import type { ToolContext } from '../../test-support/typed/tool-context.mts';
 import type { ToolSettings } from '../../typed/context/tool-context-types.mts';
-import { writeMutmutConfig } from './mutmut-config.mts';
+import { ignoredMutmutKeys, readMutmutConfig, writeMutmutConfig } from './mutmut-config.mts';
 import { section, TEST_PATTERNS } from '../../mutation/test-support/mutmut-section.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
@@ -252,6 +252,16 @@ describe('the mutmut configuration with tools.mutmut listing the project', () =>
     }).toThrow(/^pyproject\.toml could not be parsed \([\s\S]+\): fix it$/u);
   });
 
+  it('names the pyproject.toml of a Django snapshot it cannot parse', () => {
+    const head = temporaryRoot();
+    writeFiles(head, { 'pyproject.toml': '[tool.mutmut]\n' });
+    const context = configurationContext({ 'manage.py': '', 'pyproject.toml': '[tool.mutmut\n' });
+
+    expect(() => {
+      ensureMutmutConfiguration({ ...context, toolPrecedence: LISTED, policyRoot: head });
+    }).toThrow(/^pyproject\.toml could not be parsed \([\s\S]+\): fix it$/u);
+  });
+
   it('names the missing config', () => {
     const context = configurationContext({});
 
@@ -279,5 +289,25 @@ describe('the mutmut configuration with tools.mutmut listing the project', () =>
     expect(read(root, 'pyproject.toml')).toBe(
       `\n${section(['src'], [...TEST_PATTERNS, 'scripts/*', 'src/shop/app.py', 'src/shop/billing/*'])}`,
     );
+  });
+});
+
+describe('the mutmut table of a project', () => {
+  it('keeps a setup.cfg value that is neither a list, a flag nor a number as text', () => {
+    const root = temporaryRoot();
+    writeFiles(root, {
+      'setup.cfg': '[mutmut]\nprocess_isolation = forkserver\ndebug = T\nsource_paths = app\n',
+    });
+
+    expect(readMutmutConfig(root)).toEqual({
+      file: 'setup.cfg',
+      table: { process_isolation: 'forkserver', debug: true, source_paths: ['app'] },
+    });
+  });
+
+  it('names the keys nitpicker does not carry over', () => {
+    expect(
+      ignoredMutmutKeys({ also_copy: [], source_paths: [], paths_to_mutate: [], debug: true }),
+    ).toEqual(['debug']);
   });
 });

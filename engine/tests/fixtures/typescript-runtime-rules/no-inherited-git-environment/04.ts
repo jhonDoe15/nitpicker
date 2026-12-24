@@ -1,0 +1,10 @@
+import { execFileSync, execSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+const dir = mkdtempSync(tmpdir());
+execFileSync('git', ['status'], { cwd: dir });
+execFileSync('git', ['config', '--get', 'user.name'], { cwd: dir });
+execFileSync('git', ['clone', url, '.'], { cwd: dir });
+execFileSync('git', ['init'], { cwd: dir, env: clean });
+execFileSync('git', ['init'], options);
+execFileSync('git', ['init'], { cwd: process.cwd() });

@@ -5,6 +5,7 @@ import { calleeDeclaration, calleeFamily } from '../../queries/receivers/orm-cal
 import { typeServices, type Context } from '../../security/security-values.mts';
 import { estreeCallView, ownerName } from '../../support/io/call-views.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { fieldOf } from '../../../../../../../shared/values/readers.mts';
 import type { Call } from './chain-execution.mts';
 import { staysEntity } from './entity-flow.mts';
 
@@ -14,9 +15,7 @@ const FACTORY_OWNERS = new Set(['repo', 'repository']);
 const TYPEORM_OWNER = /(?:Repository|EntityManager)$/u;
 
 function declaredName(node: TypeScript.Node): string {
-  const name: unknown = 'name' in node ? node.name : undefined;
-  const text = typeof name === 'object' && name !== null && 'text' in name ? name.text : undefined;
-  return typeof text === 'string' ? text : '';
+  return String(fieldOf(fieldOf(node, 'name'), 'text'));
 }
 
 function isTypeOrmFactory(call: TSESTree.CallExpression, context: Context): boolean {
@@ -33,7 +32,7 @@ export function isEntityFactory(call: Call, context: Context): boolean {
   const { method } = view;
   const owner = ownerName(view);
   const factory =
-    method === 'create' && owner !== undefined && FACTORY_OWNERS.has(wordsOf(owner).at(-1) ?? '');
+    method === 'create' && owner !== undefined && FACTORY_OWNERS.has(String(wordsOf(owner).at(-1)));
   if (!factory || call.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }

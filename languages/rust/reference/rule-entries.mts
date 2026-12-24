@@ -93,6 +93,29 @@ const RULES: readonly RuleText[] = [
     allowed: 'Add a per-call counter to the name, or make a new folder for each call.',
   },
   {
+    rule: 'no-http-client-without-timeout',
+    summary:
+      'A `reqwest` async client or a `ureq` agent built in a file that sets no time limit anywhere.',
+    why: 'A server that stops answering keeps the request, and the task that waits for it, forever. `reqwest::blocking` clients stop after 30 seconds on their own and are not reported.',
+    allowed:
+      '`.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)` for long downloads. Any time limit in the same file silences the rule; a limit set only in another file is not seen.',
+  },
+  {
+    rule: 'no-test-without-assertion',
+    summary:
+      'A test with no assertion, `?`, `unwrap`, index, `#[should_panic]`, `Result` return, checking helper, unknown macro or awaited handle.',
+    why: 'It passes whatever the code under test returns. A checking helper is one of the same file, one named for a check (`assert`, `check`, `verify`, `expect`) or one of a helper module (`common`, `support`, a `mod` of the file); an asserting function elsewhere under another name is not seen.',
+    allowed: 'Assert on the result or on the effect.',
+  },
+  {
+    rule: 'no-sleep-before-assertion-in-tests',
+    summary:
+      '`std::thread::sleep` or an awaited `tokio::time::sleep` in the body of a test, followed by an assertion. Left alone: tests that read `elapsed()` or pause tokio time.',
+    why: 'The fixed time is too short on a slow machine and wasted on a fast one.',
+    allowed:
+      'Join the task, read from a channel, poll with a deadline, or pause tokio time (`start_paused = true`).',
+  },
+  {
     rule: 'no-shadowed-untagged-variant',
     summary:
       'A variant of a `#[serde(untagged)]` enum that an earlier variant always wins: every object it reads also reads as the earlier one, or the earlier one wraps a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`).',
@@ -112,6 +135,15 @@ const RULES: readonly RuleText[] = [
       'A struct that is given a clock or a `reqwest::Client` and still reads the system clock or uses its own client in a method.',
     why: 'What the caller passes in, a test fake included, does not apply to that call.',
     allowed: 'Use the field: `self.time.now()`, `self.client.get(..)`.',
+  },
+  {
+    rule: 'no-boolean-flag-parameter',
+    summary:
+      'A `bool` parameter of a `pub` or `pub(crate)` function that only picks what the function does, where every call writes `true` or `false` and both occur.',
+    why: '`render(&report, true)` does not say what it switches, and the function holds two behaviours.',
+    allowed: 'One function for each behaviour, or an enum that names them.',
+    heldBack:
+      'Not run by the preset: its findings are judged correct, but no real fix yet shows the gain (#5061).',
   },
   {
     rule: 'no-handwritten-derive',
@@ -137,6 +169,29 @@ const RULES: readonly RuleText[] = [
     why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
     allowed: 'Compile it once in a `static` `LazyLock`.',
   },
+  {
+    rule: 'no-uncommitted-transaction',
+    summary:
+      'A transaction (sqlx, tokio-postgres, postgres, rusqlite) that writes and reaches a success exit without `commit()`.',
+    why: 'Dropping a transaction rolls it back, so the function returns success and the writes are gone.',
+    allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
+  },
+  {
+    rule: 'no-unbounded-input-allocation',
+    summary:
+      'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
+    why: 'A peer that sends `0xFFFFFFFF` makes the process allocate gigabytes, or abort, before any payload arrives.',
+    allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
+  },
+  {
+    rule: 'no-dangling-raw-pointer',
+    summary:
+      'A raw pointer into a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after the owner grew, was replaced or was dropped.',
+    why: 'The buffer may have moved or been freed, and the borrow checker does not follow raw pointers, so this is undefined behaviour.',
+    allowed: 'Take the pointer after the last change, or keep an index.',
+    heldBack:
+      'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
@@ -144,7 +199,11 @@ export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
 ).map(({ rule }) => rule);
 
 /** The rules that judge test code, which every other rule leaves out. */
-export const RUST_TEST_RULE_IDS: readonly string[] = ['no-shared-temp-path-in-tests'];
+export const RUST_TEST_RULE_IDS: readonly string[] = [
+  'no-shared-temp-path-in-tests',
+  'no-test-without-assertion',
+  'no-sleep-before-assertion-in-tests',
+];
 
 export function rustRuleEntries(): RuleEntry[] {
   return RULES.map(({ rule, summary, why, allowed, heldBack }) => {

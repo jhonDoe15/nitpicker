@@ -101,6 +101,37 @@ describe('withEngineResults', () => {
   });
 });
 
+describe('withEngineResults of reports with parts left out', () => {
+  const bare = { ruleId: 'Bare' };
+  const noUri = {
+    ruleId: 'NoUri',
+    locations: [{ physicalLocation: { region: { startLine: 1 } } }],
+  };
+
+  it('orders a finding without a place or a message first, and reads a run without results', () => {
+    const pmd = {
+      runs: [
+        {
+          invocations: [
+            { toolExecutionNotifications: [{ ...note('/p/Other.java', ''), message: {} }] },
+          ],
+        },
+        {},
+      ],
+    };
+    const engine = { runs: [{ results: [noUri, bare] }, {}] };
+
+    expect(rulesOf(withEngineResults(pmd, engine))).toEqual(['Bare', 'NoUri']);
+  });
+
+  it('merges two reports that hold no run', () => {
+    expect(withEngineResults({ version: '2.1.0' }, {})).toEqual({
+      version: '2.1.0',
+      runs: [{ results: [] }],
+    });
+  });
+});
+
 describe('readPmdReport', () => {
   it('reads the report of PMD alone when the engine did not run', () => {
     const root = projectWith({

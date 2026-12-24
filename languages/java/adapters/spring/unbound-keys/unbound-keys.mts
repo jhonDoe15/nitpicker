@@ -36,7 +36,7 @@ function messageOf(written: string, verdict: Verdict): string {
   }
   const fix =
     verdict.replacement === undefined
-      ? `use a key that the ${verdict.prefix ?? ''} properties define.`
+      ? `use a key that the ${String(verdict.prefix)} properties define.`
       : `did you mean ${verdict.replacement}?`;
   return `${written} binds to no property, so Spring ignores it; ${fix} ${UNDECLARED_ROUTE}`;
 }

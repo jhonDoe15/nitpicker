@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNORDERED_QUERY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { sqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
@@ -11,6 +12,7 @@ import {
   type FunctionScope,
 } from './query-scope.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const STATEMENT_START = /^\s*(?:\(\s*)?(?:select|with)\b/iu;
 const FIND_ALL_WINDOW = 40;
@@ -101,7 +103,7 @@ function statementStart(code: string, offset: number): number {
       starts.push(code.lastIndexOf('\n', start - 2) + 1);
     }
   }
-  return starts.at(-1) ?? 0;
+  return present(starts.at(-1));
 }
 
 function statementEnd(code: string, offset: number): number {
@@ -111,7 +113,7 @@ function statementEnd(code: string, offset: number): number {
       ends.push(code.indexOf('\n', end + 1));
     }
   }
-  const last = ends.at(-1) ?? -1;
+  const last = present(ends.at(-1));
   return last === -1 ? code.length : last;
 }
 
@@ -153,7 +155,7 @@ function unorderedPage(scanned: Scanned, match: RegExpExecArray): boolean {
   const open = match.index + match[0].length - 1;
   const scope = functionAround(scanned.code, match.index);
   const createOpen = createdQuery(scanned.code, match, scope);
-  const { single, first, value } = isSingleRow(scanned, match[1] ?? '', open);
+  const { single, first, value } = isSingleRow(scanned, textOf(match[1]), open);
   if (createOpen === undefined || first || isProbe(scanned, { match, scope, value })) {
     return false;
   }
@@ -161,6 +163,10 @@ function unorderedPage(scanned: Scanned, match: RegExpExecArray): boolean {
   if (text !== undefined) {
     return !(ORDERED.test(text) || (single && COUNT_OR_CONSTANT.test(text)));
   }
+  return unorderedCriteria(scanned, createOpen, scope);
+}
+
+function unorderedCriteria(scanned: Scanned, createOpen: number, scope: FunctionScope): boolean {
   const name = argumentName(scanned, createOpen);
   const criteria = name !== undefined && CRITERIA.test(declarationOf(scanned, name, scope) ?? '');
   return (
@@ -173,7 +179,7 @@ function unorderedPage(scanned: Scanned, match: RegExpExecArray): boolean {
 
 function pageCalls(scanned: Scanned): number[] {
   return [...scanned.code.matchAll(PAGE_CALL)].flatMap((match) =>
-    unorderedPage(scanned, match) ? [match.index + match[0].indexOf(match[1] ?? '')] : [],
+    unorderedPage(scanned, match) ? [match.index + match[0].indexOf(textOf(match[1]))] : [],
   );
 }
 

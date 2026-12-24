@@ -77,3 +77,12 @@ describe('names', () => {
     ]);
   });
 });
+
+describe('terminalCall on a body with no statement to end on', () => {
+  it.each([
+    ['only blank lines', '\n   \n'],
+    ['only the closing lines of a chain', '  .isTrue()\n  }'],
+  ])('names no call for a Kotlin body of %s', (_case, body) => {
+    expect(terminalCall(body, 'kotlin')).toBeUndefined();
+  });
+});

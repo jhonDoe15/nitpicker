@@ -17,7 +17,7 @@ function isEvidence(content: string, quote: "'" | '"'): boolean {
 
 function quoteOf(match: RegExpMatchArray): string | undefined {
   const [, , quote, content] = match;
-  return (quote === "'" || quote === '"') && isEvidence(content ?? '', quote) ? quote : undefined;
+  return (quote === "'" || quote === '"') && isEvidence(String(content), quote) ? quote : undefined;
 }
 
 export function stringQuotes(text: string): string | undefined {
@@ -30,9 +30,13 @@ export function stringQuotes(text: string): string | undefined {
   return single > double ? 'single' : 'double';
 }
 
+function indentOf(line: string): string {
+  return line.replace(/[^ \t][\s\S]*$/, '');
+}
+
 function blockStep(opener: string, next: string): Step | undefined {
-  const indent = /^[ \t]*/.exec(opener)?.[0] ?? '';
-  const deeper = /^[ \t]*/.exec(next)?.[0] ?? '';
+  const indent = indentOf(opener);
+  const deeper = indentOf(next);
   if (!deeper.startsWith(indent)) {
     return undefined;
   }
@@ -44,7 +48,7 @@ function blockSteps(lines: string[]): (Step | undefined)[] {
   return lines
     .slice(0, -1)
     .flatMap((line, index) =>
-      BLOCK_OPENER.test(line) ? [blockStep(line, lines[index + 1] ?? '')] : [],
+      BLOCK_OPENER.test(line) ? [blockStep(line, String(lines[index + 1]))] : [],
     );
 }
 

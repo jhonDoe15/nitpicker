@@ -269,6 +269,14 @@ describe('running mypy', () => {
     );
   });
 
+  it('refuses a checker it cannot run', () => {
+    const { context } = fakes.contextFor(fakes.project());
+
+    expect(() => {
+      typeCheck({ ...context, project: { ...context.project, typeCheckers: ['pytype'] } });
+    }).toThrow('Unsupported type checker: pytype');
+  });
+
   it('says where a configured checker should be installed', () => {
     const root = fakes.project({}, { tools: ['python'] });
     setEnvironment('PATH', fakes.temporaryRoot());

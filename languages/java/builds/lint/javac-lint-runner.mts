@@ -11,6 +11,7 @@ import {
   LINT_FINGERPRINT,
   lintFingerprint,
   reusableWarnings,
+  type Reuse,
 } from './lint-baseline.mts';
 import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
 import { posix, stageSources } from './lint-staging.mts';
@@ -167,19 +168,11 @@ function lintedSources(plan: LintPlan): { moduleInfo: string | undefined; all: s
   };
 }
 
-function reusedWarnings(
-  plan: LintPlan,
-  { baselineRoot, all, fingerprint }: Reused,
-): { unchanged: ReadonlySet<unknown>; kept: string } {
+function reusedWarnings(plan: LintPlan, { baselineRoot, all, fingerprint }: Reused): Reuse {
   function reportPath(file: string): string {
     return textOf(posix(path.relative(plan.reportRoot, file)));
   }
-  const reused = reusableWarnings(plan, { baselineRoot, sources: all, fingerprint, reportPath });
-  const unchanged: unknown = fieldOf(reused, 'unchanged');
-  return {
-    unchanged: unchanged instanceof Set ? unchanged : new Set(),
-    kept: textOf(fieldOf(reused, 'kept')),
-  };
+  return reusableWarnings(plan, { baselineRoot, sources: all, fingerprint, reportPath });
 }
 
 function reuseOf(

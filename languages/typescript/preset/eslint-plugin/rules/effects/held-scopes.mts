@@ -23,7 +23,7 @@ import type {
   ScopeKind,
   VisitorKeys,
 } from './scopes/scope-types.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 
 const BEGINS = 'begins';
 const ENDS = 'ends';
@@ -87,15 +87,13 @@ function isCallbackOpener(
   return isOwned(kind, { call, view: estreeCallView(call, undefined), role: 'callbacks' }, context);
 }
 
-function statementText(kind: ScopeKind, view: CallView): string {
+function statementText(kind: ScopeKind, method: string, view: CallView): string {
   const [first] = view.args;
-  const isSql =
-    kind === TRANSACTION && SQL_METHODS.has(view.method ?? '') && first?.type === 'text';
+  const isSql = kind === TRANSACTION && SQL_METHODS.has(method) && first?.type === 'text';
   return isSql ? first.text : '';
 }
 
-function isMarkerCandidate(kind: ScopeKind, call: TSESTree.CallExpression): boolean {
-  const method = calleeMethod(call) ?? '';
+function isMarkerCandidate(kind: ScopeKind, method: string): boolean {
   const scope = SCOPES[kind];
   return (
     scope.ends.has(method) ||
@@ -104,21 +102,24 @@ function isMarkerCandidate(kind: ScopeKind, call: TSESTree.CallExpression): bool
   );
 }
 
+function textRole(kind: ScopeKind, method: string, text: string): Role | undefined {
+  if (SCOPES[kind].ends.has(method) || END_TEXT.test(text)) {
+    return ENDS;
+  }
+  return SCOPES[kind].begins.has(method) || BEGIN_TEXT.test(text) ? BEGINS : undefined;
+}
+
 function markerRole(kind: ScopeKind, call: Call, context: Context): Role | undefined {
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    hasCallback(call) ||
-    !isMarkerCandidate(kind, call)
-  ) {
+  if (call.type !== AST_NODE_TYPES.CallExpression || hasCallback(call)) {
+    return undefined;
+  }
+  const method = calleeMethod(call);
+  if (method === undefined || !isMarkerCandidate(kind, method)) {
     return undefined;
   }
   const view = estreeCallView(call, undefined);
-  const text = statementText(kind, view);
-  if (SCOPES[kind].ends.has(view.method ?? '') || END_TEXT.test(text)) {
-    return ENDS;
-  }
-  const begins = SCOPES[kind].begins.has(view.method ?? '') || BEGIN_TEXT.test(text);
-  return begins && isOwned(kind, { call, view, role: BEGINS }, context) ? BEGINS : undefined;
+  const role = textRole(kind, method, statementText(kind, method, view));
+  return role === BEGINS && !isOwned(kind, { call, view, role }, context) ? undefined : role;
 }
 
 function inTest(ancestor: Branch, node: TSESTree.Node): boolean {
@@ -162,12 +163,15 @@ function alternatives(construct: Exclude<Construct, TSESTree.CatchClause>): Part
   return [...chain.map((each) => each.consequent), chain.at(-1)?.alternate ?? undefined];
 }
 
-function exits(part: TSESTree.Node): boolean {
+function statementsOf(part: TSESTree.Node): readonly TSESTree.Node[] {
   if (part.type === AST_NODE_TYPES.BlockStatement) {
-    return EXITS.has(part.body.at(-1)?.type ?? '');
+    return part.body;
   }
-  const statements = part.type === AST_NODE_TYPES.SwitchCase ? part.consequent : [part];
-  return EXITS.has(statements.at(-1)?.type ?? '');
+  return part.type === AST_NODE_TYPES.SwitchCase ? part.consequent : [];
+}
+
+function exits(part: TSESTree.Node): boolean {
+  return EXITS.has(lastOf(statementsOf(part), part).type);
 }
 
 function endsAlternative(index: BodyIndex, part: Part): boolean {
@@ -193,13 +197,23 @@ function constructOf(branch: Branch): Construct | undefined {
   ).at(-1);
 }
 
-function endsAfter(index: BodyIndex, marker: Marker, node: TSESTree.Node): boolean {
-  const construct = marker.branch === undefined ? undefined : constructOf(marker.branch);
+function endsAfter(index: BodyIndex, branch: Branch, node: TSESTree.Node): boolean {
+  const construct = constructOf(branch);
   return (
     construct !== undefined &&
     construct.type !== AST_NODE_TYPES.CatchClause &&
     construct.range[1] <= node.range[0] &&
     alternatives(construct).every((part) => endsAlternative(index, part))
+  );
+}
+
+function reaches(index: BodyIndex, marker: Marker, node: TSESTree.Node): boolean {
+  const { branch } = marker;
+  return (
+    marker.role === BEGINS ||
+    branch === undefined ||
+    contains(branch, node) ||
+    endsAfter(index, branch, node)
   );
 }
 
@@ -225,9 +239,7 @@ function openScope(index: BodyIndex, begin: Call): HeldScope {
 function rangeScope(index: BodyIndex, node: TSESTree.Node): HeldScope | undefined {
   const last = index.markers
     .filter((marker) => marker.call.range[1] <= node.range[0])
-    .filter(
-      (marker) => marker.role === BEGINS || closes(marker, node) || endsAfter(index, marker, node),
-    )
+    .filter((marker) => reaches(index, marker, node))
     .at(-1);
   return last?.role === BEGINS
     ? cachedValue(index.scopes, last.call, () => openScope(index, last.call))

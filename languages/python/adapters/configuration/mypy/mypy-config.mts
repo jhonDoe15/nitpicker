@@ -19,6 +19,7 @@ import {
   textOf,
   textsOf,
   type Fields,
+  hasField,
 } from '../../../../../shared/values/readers.mts';
 import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { globToRegExpSource } from '../../../../../shared/paths/glob.mts';
@@ -34,6 +35,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../../shared/messages/troubleshooting.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 
 const MYPY_CONFIG = 'mypy.ini';
 const GLOBAL_OPTIONS = [
@@ -102,7 +104,7 @@ function tomlModel(text: string, name: string): TomlMypyModel | undefined {
 }
 
 function readCandidate(projectRoot: string, name: string): MypyFile | undefined {
-  const file = path.join(projectRoot, name);
+  const file = insideFolder(projectRoot, name, 'mypy config');
   if (!existsSync(file)) {
     return undefined;
   }
@@ -134,7 +136,7 @@ function pluginEntry(entry: string, projectRoot: string): string {
 }
 
 function expandDirectory(text: string, projectRoot: string): string {
-  return text.replace(CONFIG_DIRECTORY_VARIABLE, projectRoot);
+  return text.replace(CONFIG_DIRECTORY_VARIABLE, () => projectRoot);
 }
 
 function expandValue(value: unknown, projectRoot: string): unknown {
@@ -158,7 +160,7 @@ function environmentValue(key: string, value: unknown, projectRoot: string): unk
 function pick(options: Fields, keys: readonly string[], projectRoot: string): Fields {
   return Object.fromEntries(
     keys
-      .filter((key) => options[key] !== undefined)
+      .filter((key) => hasField(options, key))
       .map((key) => [key, environmentValue(key, options[key], projectRoot)]),
   );
 }

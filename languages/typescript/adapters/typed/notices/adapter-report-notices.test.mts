@@ -8,7 +8,7 @@ import {
   troubleshootingUrl,
 } from '../../../../../shared/messages/troubleshooting.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { writeAdapterReport } from '../static-checks.mts';
+import { writeAdapterReport } from '../output/adapter-output.mts';
 
 const LINT = { step: 'lint', tool: 'eslint', label: 'ESLint', unchecked: 'The lint rules' };
 const STANDARDS = {

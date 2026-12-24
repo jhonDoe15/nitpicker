@@ -17,6 +17,12 @@ function depthsOf(
 }
 
 describe('inheritanceDepths', () => {
+  it('takes a class whose file the report does not describe to be in the default package', () => {
+    const classes = [klass('Gone.java', 'Base', 'Object'), klass('Gone.java', 'Child', 'Base')];
+
+    expect(depthsOf({}, classes)).toEqual({ Base: 1, Child: 2 });
+  });
+
   it('counts a class without a superclass as 0 and a library superclass as 1', () => {
     const files = { 'A.java': file('a') };
     expect(

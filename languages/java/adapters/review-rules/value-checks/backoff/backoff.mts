@@ -1,3 +1,5 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { BACKOFF_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { eachFrame } from '../scan.mts';
 import type { ValueCheck, ValueFound } from '../scan.mts';
@@ -13,15 +15,15 @@ const MIN_ARGUMENTS_OFFSET = 3;
 type Exponent = { readonly text: string; readonly bound: number | undefined };
 
 function exponentOf(source: SourceFile, from: number): Exponent | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const first = tokens[from];
   if (
     first?.text === 'Math' &&
-    tokens[from + 1]?.text === '.' &&
-    tokens[from + 2]?.text === 'min'
+    textAt(tokens, from + 1) === '.' &&
+    textAt(tokens, from + 2) === 'min'
   ) {
     const open = from + MIN_ARGUMENTS_OFFSET;
-    const close = partner[open] ?? -1;
+    const close = partnerAt(source, open);
     const inner = tokens.slice(open + 1, close).map(({ text }) => text);
     const comma = inner.indexOf(',');
     const limit = Number(
@@ -32,20 +34,20 @@ function exponentOf(source: SourceFile, from: number): Exponent | undefined {
     );
     return { text: inner.slice(0, comma).join(''), bound: limit };
   }
-  if (first?.kind === 'identifier' && !['.', '(', '['].includes(tokens[from + 1]?.text ?? '')) {
+  if (first?.kind === 'identifier' && !['.', '(', '['].includes(textAt(tokens, from + 1))) {
     return { text: first.text, bound: undefined };
   }
   return undefined;
 }
 
 function isMultiplied(source: SourceFile, shiftIndex: number): boolean {
-  const { tokens, opener, partner } = source;
-  const open = opener[shiftIndex] ?? -1;
-  if (open < 0 || tokens[open]?.text !== '(') {
+  const { tokens } = source;
+  const open = openerAt(source, shiftIndex);
+  if (open < 0 || textAt(tokens, open) !== '(') {
     return false;
   }
-  const before = tokens[open - 1]?.text;
-  const after = tokens[(partner[open] ?? -1) + 1]?.text;
+  const before = textAt(tokens, open - 1);
+  const after = textAt(tokens, partnerAt(source, open) + 1);
   return before === '*' || after === '*';
 }
 
@@ -55,7 +57,7 @@ function isCompared(source: SourceFile, range: Span, name: string): boolean {
     const index = range.from + offset;
     return (
       text === name &&
-      (RELATIONS.has(tokens[index + 1]?.text ?? '') || RELATIONS.has(tokens[index - 1]?.text ?? ''))
+      (RELATIONS.has(textAt(tokens, index + 1)) || RELATIONS.has(textAt(tokens, index - 1)))
     );
   });
 }
@@ -70,8 +72,8 @@ function isUnbounded(source: SourceFile, range: Span, exponent: Exponent): boole
 
 function exponentAt(source: SourceFile, index: number): Exponent | undefined {
   const shifted =
-    SHIFTS.has(source.tokens[index]?.text ?? '') &&
-    ONES.has(source.tokens[index - 1]?.text ?? '') &&
+    SHIFTS.has(textAt(source.tokens, index)) &&
+    ONES.has(textAt(source.tokens, index - 1)) &&
     isMultiplied(source, index);
   return shifted ? exponentOf(source, index + 1) : undefined;
 }

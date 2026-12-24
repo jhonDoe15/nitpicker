@@ -105,3 +105,11 @@ describe('withProjectTypeMocks', () => {
     expect(found).toEqual([other]);
   });
 });
+
+describe('a mock finding in a test source that cannot be read', () => {
+  it('is dropped', () => {
+    const gone = { ...mockAt(STATIC_MOCK_RULE, 9, 'mockStatic'), path: 'src/test/java/Gone.java' };
+
+    expect(withProjectTypeMocks([gone], { projectRoot: projectWith(PROJECT) })).toEqual([]);
+  });
+});

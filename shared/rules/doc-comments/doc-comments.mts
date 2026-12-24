@@ -2,6 +2,7 @@ import { MESSAGES, RULE_IDS, messageFields } from '../../policy.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactDocComment } from '../facts/typed/fact-types.mts';
 import { exceptionText } from '../exceptions.mts';
+import { ACRONYM_TO_WORD } from '../../patterns/text-patterns.mts';
 
 const STOPWORDS = new Set(
   `a an the this that of for to in on by with and or is are be it its get gets set sets return returns
@@ -57,7 +58,7 @@ const SPLIT_PARTS = '$1 $2';
 function wordsOf(text: string): string[] {
   return text
     .replace(/([a-z])([A-Z])/gu, SPLIT_PARTS)
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, SPLIT_PARTS)
+    .replace(ACRONYM_TO_WORD, SPLIT_PARTS)
     .replace(/([A-Za-z])(\d)/gu, SPLIT_PARTS)
     .replace(/(\d)([A-Za-z])/gu, SPLIT_PARTS)
     .split(/[^A-Za-z0-9]+/u)

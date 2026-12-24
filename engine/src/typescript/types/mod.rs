@@ -6,6 +6,6 @@ pub mod nodes;
 pub mod protocol;
 pub mod server;
 pub mod session;
-pub mod shared;
+mod silence;
 pub mod tables;
 pub mod text;

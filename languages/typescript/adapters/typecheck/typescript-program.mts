@@ -16,9 +16,10 @@ import {
 import { servedCollected } from './served/served-diagnostics.mts';
 import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
-  typescript7Overrides,
+  changedByTypescript7,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
+import { knownToCompiler } from './removed-options/older-compiler.mts';
 import {
   type ProgramFiles,
   type ReportsFile,
@@ -140,7 +141,7 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
     const compiler = request.compiler ?? 'tsgo';
     const environment = request.environment ?? {};
     const tsserverPath = compilerServer(compiler, environment);
-    const rewritten = projectNative === undefined && typescript7Overrides(configPath) !== undefined;
+    const rewritten = projectNative === undefined && changedByTypescript7(configPath);
     const bundledRequest = { ...request, compiler, environment, rewritten, tsserverPath };
     const native = await (projectNative === undefined
       ? withTypescript7Options(configPath, async () => bundledDiagnostics(bundledRequest))
@@ -198,7 +199,8 @@ function projectDiagnostics(
     undefined,
     configPath,
   );
-  const fatalErrors = parsedConfig.errors.filter(
+  const configErrors = knownToCompiler(ts, parsedConfig.errors);
+  const fatalErrors = configErrors.filter(
     (error) => !isNonFatalConfigCode(error.code) && error.code !== NO_INPUTS_CODE,
   );
   if (fatalErrors.length > 0) {
@@ -206,7 +208,7 @@ function projectDiagnostics(
   }
   if (parsedConfig.fileNames.length === 0) {
     return ts.sortAndDeduplicateDiagnostics(
-      parsedConfig.errors.filter((error) => error.code !== NO_INPUTS_CODE),
+      configErrors.filter((error) => error.code !== NO_INPUTS_CODE),
     );
   }
   const program = ts.createProgram({
@@ -215,7 +217,7 @@ function projectDiagnostics(
     ...(parsedConfig.projectReferences === undefined
       ? {}
       : { projectReferences: parsedConfig.projectReferences }),
-    configFileParsingDiagnostics: parsedConfig.errors,
+    configFileParsingDiagnostics: configErrors,
   });
   return reportedPreEmitDiagnostics(ts, program, reportsFile);
 }

@@ -20,6 +20,7 @@ import type {
   RetryWriteFact,
   RowsChangedFact,
 } from './messages/message-facts.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export { callPath };
 
@@ -136,7 +137,7 @@ function remoteUnderLock({ method, scope, holder, path }: HeldCallFact): string 
   ].join(' ');
 }
 
-const IDEMPOTENT_FORMS: Readonly<Record<string, string>> = {
+const IDEMPOTENT_FORMS: Readonly<Record<RetryWriteFact['write'], string>> = {
   payment:
     'Pass a stable idempotency key derived from the request (`RequestOptions.builder().setIdempotencyKey(...)`)',
   insert:
@@ -147,14 +148,14 @@ const IDEMPOTENT_FORMS: Readonly<Record<string, string>> = {
 
 function retryWrite({ method, scope, holder, write, path }: RetryWriteFact): string {
   return [
-    `${IDEMPOTENT_FORMS[write] ?? ''}, or retry only the read:`,
+    `${IDEMPOTENT_FORMS[write]}, or retry only the read:`,
     `${code(`${method}()`)} ${callPath(path)} inside ${heldScope(scope, holder)},`,
     'and when a call times out after the other side accepted the write, the retry makes it again.',
   ].join(' ');
 }
 
 function dualWrite({ method, form, write, path }: DualWriteFact): string {
-  const where = `${code(`${method}()`)} writes with ${code(write.at(-1) ?? '')} and publishes`;
+  const where = `${code(`${method}()`)} writes with ${code(present(write.at(-1)))} and publishes`;
   const outbox = [
     'Write the message to an outbox table in the same transaction and let a relay publish it',
     '(or use change data capture or a database-backed queue):',
@@ -172,7 +173,7 @@ function dualWrite({ method, form, write, path }: DualWriteFact): string {
   ].join(' ');
 }
 
-const BATCH_FIELDS: Readonly<Record<string, string>> = {
+const BATCH_FIELDS: Readonly<Record<GraphqlFact['framework'], string>> = {
   spring: '`@BatchMapping` (one call for all parents) or a registered `DataLoader`',
   dgs: 'a `@DgsDataLoader` (one call for all parents) read through `DataLoader.load`',
 };
@@ -180,7 +181,7 @@ const BATCH_FIELDS: Readonly<Record<string, string>> = {
 function graphqlField({ method, framework, kind, path }: GraphqlFact): string {
   const target = kind === REMOTE ? 'requests' : 'queries';
   return [
-    `Batch this field with ${BATCH_FIELDS[framework] ?? ''}, or read the value from the parent object:`,
+    `Batch this field with ${BATCH_FIELDS[framework]}, or read the value from the parent object:`,
     `${code(`${method}()`)} ${callPath(path)} once per parent object, so a list of N parents`,
     `sends N ${target}, and nothing in the code looks like a loop.`,
   ].join(' ');

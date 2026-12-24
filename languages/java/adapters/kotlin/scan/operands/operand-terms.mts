@@ -1,4 +1,6 @@
-import { chainFrom, depthFirst } from '../typed/typed-scan.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
+import { depthFirst } from '../typed/typed-scan.mts';
 import { expressionRanges } from './expression-ranges.mts';
 import { rangeTree } from './expression-trees.mts';
 import { closingTokens, kotlinTokens } from './kotlin-tokens.mts';
@@ -10,6 +12,7 @@ import type {
   Token,
   Tree,
 } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const MIRRORED = new Map<string, string>([
   ['<', '>'],
@@ -118,7 +121,7 @@ export function expressionForest(scanned: Scanned): Forest {
 }
 
 export function unwrapped(forest: Forest, node: Tree): Tree {
-  return chainFrom<Tree>(node, (current: Tree) => soleGroup(forest, current)).at(-1) ?? node;
+  return chainEnd(node, (current: Tree) => soleGroup(forest, current));
 }
 
 function nodeTokens(forest: Forest, node: Tree): Token[] {
@@ -160,26 +163,30 @@ export function nodeKey(forest: Forest, node: Tree): string {
   }
   const sides = [keyText(forest, inner.left), keyText(forest, inner.right)];
   if (inner.operator === '>' || inner.operator === '>=') {
-    return `${sides[1] ?? ''} ${MIRRORED.get(inner.operator) ?? ''} ${sides[0] ?? ''}`;
+    return `${textOf(sides[1])} ${textOf(MIRRORED.get(inner.operator))} ${textOf(sides[0])}`;
   }
   const ordered = SYMMETRIC.has(inner.operator)
     ? sides.toSorted((left, right) => left.localeCompare(right))
     : sides;
-  return `${ordered[0] ?? ''} ${inner.operator} ${ordered[1] ?? ''}`;
+  return `${textOf(ordered[0])} ${inner.operator} ${textOf(ordered[1])}`;
+}
+
+function isCallee(before: Token, parenthesis: Token): boolean {
+  return (
+    (CALLERS.has(before.kind) || [')', ']', '>', '!!'].includes(before.text)) &&
+    (before.text !== '>' || before.end === parenthesis.start) &&
+    !OPERATOR_WORDS.has(before.text) &&
+    !LITERAL_WORDS.has(before.text)
+  );
 }
 
 function isCall(tokens: Token[], index: number): boolean {
-  const text = tokens[index]?.text;
-  if (text === '{') {
+  const token = present(tokens[index]);
+  if (token.text === '{') {
     return true;
   }
   const before = tokens[index - 1];
-  const callee =
-    before !== undefined &&
-    (CALLERS.has(before.kind) || [')', ']', '>', '!!'].includes(before.text)) &&
-    (before.text !== '>' || before.end === tokens[index]?.start) &&
-    !OPERATOR_WORDS.has(before.text);
-  return text === '(' && callee && !LITERAL_WORDS.has(before.text);
+  return token.text === '(' && before !== undefined && isCallee(before, token);
 }
 
 export function isEffectFree(forest: Forest, node: Tree): boolean {
@@ -194,7 +201,7 @@ export function isEffectFree(forest: Forest, node: Tree): boolean {
 }
 
 function namesBinding(tokens: Token[], index: number): boolean {
-  const { kind = '', text = '' } = tokens[index] ?? {};
+  const { kind, text } = present(tokens[index]);
   const before = tokens[index - 1]?.text ?? '';
   return kind === 'word' && !LITERAL_WORDS.has(text) && !MEMBER_MARKS.has(before);
 }

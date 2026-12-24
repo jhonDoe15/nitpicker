@@ -316,7 +316,8 @@ jobs:
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.shards != '[]'
     needs: [changes, test-shard]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Includes the wait for the end-to-end suites of the commit, at most an hour.
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -343,6 +344,29 @@ jobs:
           npx vitest --merge-reports=reports/test-blobs
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/test-results
           --reporter=json --outputFile=reports/test-results/test-report.json
+      # The end-to-end suites run in their own workflows and record what they reach. Their counts are
+      # added to the entries of the test shards, so what they cover is not reported as never run.
+      - name: Wait for the end-to-end suites of this commit
+        id: suites
+        uses: actions/github-script@v8.0.0
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        with:
+          script: |
+            const { recordedSuiteRuns } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/test-coverage/e2e/suite-runs.mts`);
+            await recordedSuiteRuns({ github, context, core, headSha: process.env.HEAD_SHA });
+      - name: Download the coverage the end-to-end suites recorded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ steps.suites.outputs.runs }}
+        run: |
+          for id in $RUNS; do
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --pattern 'e2e-coverage-*' --dir "reports/e2e-coverage/$id" ||
+              echo "::warning::Run $id has no end-to-end coverage"
+          done
+      - run: >-
+          node scripts/test-coverage/e2e/add-recorded.mts
+          reports/test-results/coverage-final.json reports/e2e-coverage
       # A push run of this workflow on the base commit recorded the base test results: reading them
       # lets the gate compare coverage with the base instead of judging the base as not run. A push
       # run records the whole suite, so this is done only when the head ran the whole suite too
@@ -389,18 +413,147 @@ jobs:
           node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap
           --output reports/self-gate-tests
       - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() && github.ref == 'refs/heads/integration' }}
+        with:
+          name: test-results-merged
+          path: reports/test-results
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: self-gate-tests-report
           path: reports/self-gate-tests
           if-no-files-found: ignore
 
+  # What is clean under this repository's own rules stays clean: each push to integration checks
+  # the whole checkout and fails on a finding outside the folders scripts/keep-clean/clean-areas.json
+  # lists as not yet clean (#5110), a list that only shrinks. Coverage and CRAP read the results
+  # self-gate-tests merged, so no test runs twice; they are held in the folders listed as covered.
+  keep-clean:
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/integration' }}
+    needs: [engine, self-gate-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
+      - uses: actions/download-artifact@v8.0.2
+        id: results
+        if: needs.self-gate-tests.result != 'skipped'
+        continue-on-error: true
+        with:
+          name: test-results-merged
+          path: reports/test-results
+      - name: Give the slow analyzers a CI time budget
+        env:
+          RESULTS: ${{ steps.results.outcome }}
+        run: |
+          node -e "const fs = require('node:fs'); const file = 'nitpicker.config.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.analyzerTimeoutMinutes = { ...config.analyzerTimeoutMinutes, 'eslint-lint': 30, structure: 20 }; if (process.env.RESULTS !== 'success') config.disable = [...new Set([...(config.disable ?? []), 'coverage', 'crap'])]; fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\\n');"
+          npx prettier --write nitpicker.config.json
+      # Findings make the run exit 1, so the step below judges its reports instead.
+      - name: nitpicker on the whole repository
+        env:
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
+          NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
+        run: node core/cli.mts --all --no-cache --output reports/keep-clean || true
+      - name: The clean areas have no finding
+        env:
+          NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
+        run: node scripts/keep-clean/keep-clean.mts reports/keep-clean
+      # Kept on success too: it is the current list of what is left to clean.
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: keep-clean-report
+          path: reports/keep-clean
+          if-no-files-found: ignore
+
+  # The helpers this repository ships in other languages are projects of their own with their own
+  # preset (a nitpicker.config.json in each folder), held to the changed code like the gate above.
+  # A project runs only when its folder changed. Mutation testing is off, as for the rest.
+  self-gate-helpers:
+    if: github.ref != 'refs/heads/main'
+    name: self-gate ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [languages/go/inspect, languages/go/lint, languages/python]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The merge base with the target branch must be reachable.
+          fetch-depth: 0
+      - name: Run only when the folder changed
+        id: changed
+        env:
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          base=$(git merge-base "$SELF_GATE_BASE" HEAD)
+          if [ ! -f "$PROJECT/nitpicker.config.json" ]; then
+            echo "::error::$PROJECT has no nitpicker.config.json: remove it from this job's matrix too."
+            exit 1
+          fi
+          # The change that adds a project has no project on the base to compare with.
+          git cat-file -e "$base:$PROJECT/nitpicker.config.json" || exit 0
+          if ! git diff --quiet "$base" HEAD -- "$PROJECT"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7.1.0
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+        if: steps.changed.outputs.run == 'true'
+      - uses: actions/setup-go@v7.0.0
+        if: steps.changed.outputs.run == 'true' && startsWith(matrix.project, 'languages/go/')
+        with:
+          go-version: '1.27'
+          cache: false
+      - uses: actions/setup-python@v7.1.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
+        with:
+          python-version: '3.13'
+      - run: pip install -c .github/python-e2e-constraints.txt coverage mypy ruff
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
+      - name: nitpicker on the helper project
+        if: steps.changed.outputs.run == 'true'
+        working-directory: ${{ matrix.project }}
+        env:
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+        run: node "$GITHUB_WORKSPACE/core/cli.mts" --base "$SELF_GATE_BASE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure() && steps.changed.outputs.run == 'true'
+        with:
+          name: self-gate-helpers-${{ strategy.job-index }}
+          path: ${{ matrix.project }}/reports/quality
+          if-no-files-found: ignore
+          overwrite: true
+
   # The required check. It runs when a shard failed or was cancelled too (`always()`), since GitHub
   # counts a skipped required check as passed: it reports the findings of every shard together, and
   # a shard without a report fails the aggregation. It also fails when the self-gate-tests job failed.
   self-gate:
     if: always() && github.ref != 'refs/heads/main'
-    needs: [self-gate-shard, self-gate-tests]
+    needs: [self-gate-shard, self-gate-tests, self-gate-helpers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -437,6 +590,14 @@ jobs:
         run: |
           if [ "$RESULT" != success ] && [ "$RESULT" != skipped ]; then
             echo "::error::The self-gate-tests job (coverage and CRAP) ended with: $RESULT"
+            exit 1
+          fi
+      - name: The helper projects passed
+        env:
+          RESULT: ${{ needs.self-gate-helpers.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The self-gate-helpers jobs ended with: $RESULT"
             exit 1
           fi
       - uses: actions/upload-artifact@v7.0.2

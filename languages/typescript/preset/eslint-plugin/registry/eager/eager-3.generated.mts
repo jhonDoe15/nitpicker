@@ -1,3 +1,4 @@
+import { rule as ruleNoSyncNodeApiInAsync } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../../rules/lifetimes/no-task-outliving-resource.mts';
 import { rule as ruleNoTestHelpersInSource } from '../../test-placement/no-test-helpers-in-source.mts';
 import { rule as ruleNoTestRetry } from '../../test-assertions/no-test-retry.mts';
@@ -21,6 +22,7 @@ import { rule as ruleNoUnclosedFileDescriptor } from '../../rules/resources/desc
 import { rule as ruleNoUncoercedRequestInput } from '../../rules/request-inputs/no-uncoerced-request-input.mts';
 import { rule as ruleNoUncollectedTests } from '../../test-isolation/no-uncollected-tests.mts';
 import { rule as ruleNoUndefinedOnlyEnvCheck } from '../../rules/config/no-undefined-only-env-check.mts';
+import { rule as ruleNoUndefinedOrmFilter } from '../../test-quality/teardown-filters/no-undefined-orm-filter.mts';
 import { rule as ruleNoUnencodedUrlPart } from '../../rules/urls/construction/no-unencoded-url-part.mts';
 import { rule as ruleNoUnescapedCssSelector } from '../../rules/selectors/no-unescaped-css-selector.mts';
 import { rule as ruleNoUnescapedFilterValue } from '../../rules/patterns/filters/no-unescaped-filter-value.mts';
@@ -33,6 +35,7 @@ import { rule as ruleNoUnguardedJsonParse } from '../../rules/parsing/no-unguard
 import { rule as ruleNoUnguardedOptionList } from '../../rules/processes/arguments/no-unguarded-option-list.mts';
 import { rule as ruleNoUnguardedRecursionEntry } from '../../rules/recursion/guards/no-unguarded-recursion-entry.mts';
 import { rule as ruleNoUnguardedRegistryDelete } from '../../rules/lifecycles/registry/no-unguarded-registry-delete.mts';
+import { rule as ruleNoUnhandledRequestPassthrough } from '../../rules/test-runtime/network/no-unhandled-request-passthrough.mts';
 import { rule as ruleNoUnhandledUrlParse } from '../../rules/parsing/no-unhandled-url-parse.mts';
 import { rule as ruleNoUnhandledVoidPromise } from '../../rules/promises/no-unhandled-void-promise.mts';
 import { rule as ruleNoUnindexedForeignKey } from '../../rules/foreign-keys/no-unindexed-foreign-key.mts';
@@ -95,11 +98,9 @@ import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hoo
 import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-props/react-no-unstable-memo-props.mts';
 import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
 import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
-import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
-import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
-import { rule as ruleReactTestNoImplementationDetails } from '../../rules/react-tests/react-test-no-implementation-details.mts';
 
 export const partRules = {
+  'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
   'no-test-helpers-in-source': ruleNoTestHelpersInSource,
   'no-test-retry': ruleNoTestRetry,
@@ -123,6 +124,7 @@ export const partRules = {
   'no-uncoerced-request-input': ruleNoUncoercedRequestInput,
   'no-uncollected-tests': ruleNoUncollectedTests,
   'no-undefined-only-env-check': ruleNoUndefinedOnlyEnvCheck,
+  'no-undefined-orm-filter': ruleNoUndefinedOrmFilter,
   'no-unencoded-url-part': ruleNoUnencodedUrlPart,
   'no-unescaped-css-selector': ruleNoUnescapedCssSelector,
   'no-unescaped-filter-value': ruleNoUnescapedFilterValue,
@@ -135,6 +137,7 @@ export const partRules = {
   'no-unguarded-option-list': ruleNoUnguardedOptionList,
   'no-unguarded-recursion-entry': ruleNoUnguardedRecursionEntry,
   'no-unguarded-registry-delete': ruleNoUnguardedRegistryDelete,
+  'no-unhandled-request-passthrough': ruleNoUnhandledRequestPassthrough,
   'no-unhandled-url-parse': ruleNoUnhandledUrlParse,
   'no-unhandled-void-promise': ruleNoUnhandledVoidPromise,
   'no-unindexed-foreign-key': ruleNoUnindexedForeignKey,
@@ -197,7 +200,4 @@ export const partRules = {
   'react-no-unstable-memo-props': ruleReactNoUnstableMemoProps,
   'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
   'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
-  'react-pure-state-updater': ruleReactPureStateUpdater,
-  'react-single-styling-approach': ruleReactSingleStylingApproach,
-  'react-test-no-implementation-details': ruleReactTestNoImplementationDetails,
 };

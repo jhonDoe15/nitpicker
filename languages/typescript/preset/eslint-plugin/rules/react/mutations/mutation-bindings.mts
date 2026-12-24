@@ -3,10 +3,7 @@ import { nameOf, type SourceCode } from '../../typed/node-views.mts';
 
 export type Mutation = {
   readonly hook: TSESTree.CallExpression;
-  readonly triggers: ReadonlyMap<
-    TSESTree.Identifier | TSESTree.MemberExpression,
-    'mutate' | 'mutateAsync'
-  >;
+  readonly triggers: ReadonlyMap<TSESTree.CallExpression, 'mutate' | 'mutateAsync'>;
   readonly looseUses: boolean;
   readonly failureRead: boolean;
 };
@@ -30,7 +27,7 @@ function isTrigger(name: string | undefined): name is Trigger {
 function calleeReferences(
   variable: TSESLint.Scope.Variable,
   kind: Trigger,
-  found: Map<TSESTree.Identifier | TSESTree.MemberExpression, Trigger>,
+  found: Map<TSESTree.CallExpression, Trigger>,
 ): boolean {
   let loose = false;
   for (const reference of variable.references) {
@@ -40,7 +37,7 @@ function calleeReferences(
     }
     const parent = identifier.parent;
     if (parent.type === AST_NODE_TYPES.CallExpression && parent.callee === identifier) {
-      found.set(identifier, kind);
+      found.set(parent, kind);
     } else {
       loose = true;
     }
@@ -49,7 +46,7 @@ function calleeReferences(
 }
 
 type Reading = { readonly failureRead: boolean; readonly loose: boolean };
-type Found = Map<TSESTree.Identifier | TSESTree.MemberExpression, Trigger>;
+type Found = Map<TSESTree.CallExpression, Trigger>;
 type Site = {
   readonly sourceCode: SourceCode;
   readonly declarator: TSESTree.VariableDeclarator;
@@ -68,11 +65,11 @@ function readProperty(
     return FAILURE_READ;
   }
   const key = nameOf(property.key);
-  const target =
-    property.value.type === AST_NODE_TYPES.AssignmentPattern ? property.value.left : property.value;
-  if (readNames.has(key ?? '')) {
+  if (readNames.has(String(key))) {
     return FAILURE_READ;
   }
+  const target =
+    property.value.type === AST_NODE_TYPES.AssignmentPattern ? property.value.left : property.value;
   if (isTrigger(key) && target.type === AST_NODE_TYPES.Identifier) {
     const variable = variables.find(({ name }) => name === target.name);
     return {
@@ -112,24 +109,30 @@ function readUse(reference: TSESLint.Scope.Reference, found: Found): Reading {
   ) {
     return FAILURE_READ;
   }
-  const name = nameOf(parent.property);
-  const call = parent.parent;
-  if (isTrigger(name) && call.type === AST_NODE_TYPES.CallExpression && call.callee === parent) {
-    found.set(parent, name);
+  return readMember(parent, found);
+}
+
+function readMember(member: TSESTree.MemberExpressionNonComputedName, found: Found): Reading {
+  const name = nameOf(member.property);
+  const call = member.parent;
+  if (isTrigger(name) && call.type === AST_NODE_TYPES.CallExpression && call.callee === member) {
+    found.set(call, name);
     return UNREAD;
   }
   if (isTrigger(name)) {
     return { failureRead: false, loose: true };
   }
-  return { failureRead: readNames.has(name ?? '') || !harmlessNames.has(name ?? ''), loose: false };
+  const property = member.property.name;
+  return { failureRead: readNames.has(property) || !harmlessNames.has(property), loose: false };
 }
 
 function wholeBinding(site: Site, id: TSESTree.Identifier): Mutation {
   const found: Found = new Map();
-  const variable = site.sourceCode
+  const readings = site.sourceCode
     .getDeclaredVariables(site.declarator)
-    .find(({ name }) => name === id.name);
-  const readings = (variable?.references ?? []).map((reference) => readUse(reference, found));
+    .filter(({ name }) => name === id.name)
+    .flatMap((variable) => variable.references)
+    .map((reference) => readUse(reference, found));
   return summarized(site, found, readings);
 }
 

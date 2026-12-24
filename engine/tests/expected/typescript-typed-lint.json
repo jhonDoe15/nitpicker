@@ -1165,6 +1165,24 @@
  ],
  [
   "src/patterns/strings.ts",
+  "nitpicker/no-string-as-regex",
+  33,
+  59,
+  "Escape `name` with the project's escape helper (`escapeRegExp(name)`, or `RegExp.escape` on a runtime that has it), interpolate a RegExp's `.source` when the value is meant as a pattern, or compare plain text with `includes` or `startsWith`. Built into this regex unescaped, the metacharacters in it change the pattern.",
+  33,
+  66
+ ],
+ [
+  "src/patterns/strings.ts",
+  "nitpicker/no-string-as-regex",
+  35,
+  20,
+  "Escape `name` with the project's escape helper (`escapeRegExp(name)`, or `RegExp.escape` on a runtime that has it), interpolate a RegExp's `.source` when the value is meant as a pattern, or compare plain text with `includes` or `startsWith`. Built into this regex unescaped, the metacharacters in it change the pattern.",
+  35,
+  27
+ ],
+ [
+  "src/patterns/strings.ts",
   "nitpicker/no-expanding-replacement-string",
   24,
   36,
@@ -3523,5 +3541,14 @@
   "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
   66,
   39
+ ],
+ [
+  "src/promises/optional.ts",
+  "nitpicker/no-unhandled-void-promise",
+  24,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  24,
+  28
  ]
 ]

@@ -133,7 +133,7 @@ export function callsLog(): (tool: string, subcommand: string) => ToolCall[] {
   setEnvironment('FAKE_PYTHON_LOG', log);
   return (tool: string, subcommand: string) =>
     readFileSync(log, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .filter(Boolean)
       .map(callOf)
       .filter((call) => call.tool === tool && call.args[0] === subcommand);

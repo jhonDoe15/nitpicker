@@ -49,7 +49,7 @@ export function listedLabels(body: string): SwitchLabels {
     const fallsThrough = next !== undefined && body.slice(entry.end, next.start).trim() === '';
     const isDefault = entry.labels === undefined || DEFAULT_LABEL.test(entry.labels);
     intoDefault = isDefault || (fallsThrough && intoDefault);
-    appendAll(listed, intoDefault ? [] : (entry.labels ?? '').split(','));
+    appendAll(listed, intoDefault ? [] : String(entry.labels).split(','));
   }
   return listed
     .map((label) => label.split('.').map((part) => part.trim()))

@@ -44,11 +44,8 @@ function keyName(node: TSESTree.Node): string | undefined {
   return node.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
 }
 
-function holderName(node: TSESTree.Node): string | undefined {
-  const parent: TSESTree.Node | undefined = node.parent;
-  if (parent === undefined) {
-    return undefined;
-  }
+function holderName(node: TSESTree.Expression): string | undefined {
+  const { parent } = node;
   if (parent.type === AST_NODE_TYPES.Property && parent.value === node && !parent.computed) {
     return nameOf(parent.key);
   }
@@ -78,7 +75,7 @@ function reportOnce({ context, reported, node, messageId }: Finding) {
   }
 }
 
-function isTimeId(context: Context, node: TSESTree.Node): boolean {
+function isTimeId(context: Context, node: TSESTree.Expression): boolean {
   const name = holderName(node);
   if (name === undefined || !ID_NAMES.has(name) || !isTimeOnlyText(context, node)) {
     return false;

@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patterns.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'recursion' | 'domainRecursion' | 'mutualRecursion';
 type Edge = {
@@ -11,7 +13,6 @@ type Edge = {
 
 const { DefinitionType } = TSESLint.Scope;
 const EXCEPTION_ROUTE = ' An exception fits only when the recursion is bounded and deliberate.';
-const DOMAIN_PATH = /(?:^|\/)features\/[^/]+\/domain\//;
 
 function boundFunction(definition: TSESLint.Scope.Definition): TSESTree.Node | undefined {
   if (definition.type === DefinitionType.FunctionName) {
@@ -115,7 +116,10 @@ function edgesTo(variable: TSESLint.Scope.Variable): Edge[] {
 }
 
 function callGraph(sourceCode: SourceCode): Edge[] {
-  const scopes = sourceCode.scopeManager?.scopes ?? [];
+  const scopes = [sourceCode.getScope(sourceCode.ast)];
+  for (const scope of scopes) {
+    appendAll(scopes, scope.childScopes);
+  }
   return scopes.flatMap((scope) => scope.variables).flatMap(edgesTo);
 }
 
@@ -130,7 +134,7 @@ function reachableFrom(start: TSESTree.Node, edges: readonly Edge[]): Set<TSESTr
 }
 
 function idName(node: TSESTree.Node | undefined): string | undefined {
-  return node !== undefined && 'id' in node ? nameOf(node.id) : undefined;
+  return nameOf(Reflect.get(Object(node), 'id'));
 }
 
 function functionName(fn: TSESTree.Node): string | undefined {
@@ -189,7 +193,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     },
   },
   create(context) {
-    const messageId: 'recursion' | 'domainRecursion' = DOMAIN_PATH.test(
+    const messageId: 'recursion' | 'domainRecursion' = DOMAIN_FOLDER_PATH.test(
       context.filename.replaceAll('\\', '/'),
     )
       ? 'domainRecursion'

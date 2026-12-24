@@ -265,3 +265,32 @@ describe('timeout blocks without a suspension point in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('blocking calls found by less usual evidence', () => {
+  it('reports a JDBC statement call by the import of the file', () => {
+    const imports = [...IMPORTS, { path: 'java.sql.Connection', all: false }];
+    const entry = call('executeQuery', { qualifier: 'statement' });
+
+    expect(
+      findingsFor({ calls: [entry], timeouts: [] }, [], { imports }).map(({ message }) => message),
+    ).toEqual([
+      sourceRouted(
+        blockingMessage('.executeQuery', 'the file imports java.sql.*', 'Store.load'),
+        BLOCKING_RULE,
+      ),
+    ]);
+  });
+
+  it('names the file for a timeout outside any function and an unqualified blocking call', () => {
+    const entry = call('readln', { owner: undefined, function: undefined, arguments: 0 });
+    const outside = timeout([entry], { owner: undefined, function: undefined });
+    const findings = findingsFor({ calls: [], timeouts: [outside] });
+
+    expect(findings.map(({ symbol, message }) => [symbol, message])).toEqual([
+      [
+        'src/main/kotlin/demo/Sample.kt.withTimeout',
+        sourceRouted(timeoutMessage('withTimeout', 'readln'), BLOCKING_TIMEOUT_RULE),
+      ],
+    ]);
+  });
+});

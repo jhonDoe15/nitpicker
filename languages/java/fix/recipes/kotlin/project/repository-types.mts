@@ -1,5 +1,7 @@
 import { escapeRegExp } from '../shared/kotlin-scan.mts';
 import { projectLines } from '../../../project/project-lines.mts';
+import { captured } from '../shared/captured.mts';
+import { COMMENT_LINE } from '../../../../../../shared/patterns/text-patterns.mts';
 
 const SOURCES = ['*.kt', '*.java'];
 const HEADER_LINES = 4;
@@ -11,7 +13,6 @@ const BATCH_BASES = new Set([
 const NESTING = [1, 2, 3, 4, 5, 6];
 const GENERICS = /<[^<>]*>/gu;
 const CHUNK_BREAK = /^--$/u;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 const LINE_COMMENT = /\/\/.*$|\/\*.*?\*\//gu;
 
 export type RepositoryTypes = { readonly hasBatchCalls: (type: string) => boolean };
@@ -38,7 +39,7 @@ function supertypesOf(header: string): string[] {
   );
   return (heritage?.[1] ?? '')
     .split(/,|\bextends\b|\bimplements\b|\bwhere\b|\s+/u)
-    .map((name) => name.trim().split('.').at(-1) ?? '')
+    .flatMap((name) => name.trim().split('.').slice(-1))
     .filter((name) => /^[A-Z]\w*$/u.test(name));
 }
 
@@ -51,7 +52,7 @@ function supertypesIn(chunk: string, type: string): string[][] {
     .split(/(?=\b(?:interface|class|object|fun|val|var)\s)/u)
     .flatMap((part) => {
       const match = declaration.exec(part);
-      return match === null ? [] : [supertypesOf(match[1] ?? '')];
+      return match === null ? [] : [supertypesOf(captured(match, 1))];
     });
 }
 

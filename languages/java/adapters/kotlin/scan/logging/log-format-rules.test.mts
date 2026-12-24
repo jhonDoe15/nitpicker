@@ -60,6 +60,14 @@ describe('logFormatArguments', () => {
     ],
     ['a percent sign with a width', JBOSS, 'log.infof("w %5% and %-5%")'],
     ['a marker named marker', LOG4J, 'log.printf(Level.INFO, marker, "a %s", name)'],
+    [
+      'logf with a caller class and an exception',
+      JBOSS,
+      'log.logf("demo.Shop", Logger.Level.WARN, error, "c %s", name)',
+    ],
+    ['logf with no level', JBOSS, 'log.logf(name)'],
+    ['logf with no argument', JBOSS, 'log.logf()'],
+    ['logf with only a level', JBOSS, 'log.logf(Logger.Level.WARN)'],
   ])('passes %s', (_, header, body) => {
     expect(found(header, body)).toEqual([]);
   });
@@ -120,6 +128,11 @@ describe('logFormatArguments', () => {
       'formatter.error("cache %s failed", error)',
     ],
     ['a formatter logger debug template', LOG4J, 'formatter.debug("cache $name %s", count)'],
+    [
+      'logf with a caller class and too few arguments',
+      JBOSS,
+      'log.logf("demo.Shop", Logger.Level.WARN, error, "c %s %s", name)',
+    ],
   ])('reports %s', (_, header, body) => {
     expect(found(header, body)).toEqual(['1 LogFormatArguments']);
   });
@@ -162,5 +175,19 @@ describe('logFormatArguments', () => {
     expect(found('import io.quarkus.logging.Log\n', 'Log.infof("cache %s %s", name)')).toEqual([
       '1 LogFormatArguments',
     ]);
+  });
+});
+
+describe('operands and arguments that are not names', () => {
+  it('reports a concatenated call that holds a sum of its own', () => {
+    expect(found(JBOSS, 'log.infof("cache %s " + name.drop(1 + 1), name)')).toEqual([
+      '1 LogFormatArguments',
+    ]);
+  });
+
+  it('reads the type of a number literal argument', () => {
+    expect(found(JBOSS, 'log.infof("has %d", 42)')).toEqual([]);
+    expect(found(JBOSS, 'log.infof("has %d", "42")')).toEqual(['1 LogFormatArguments']);
+    expect(found(JBOSS, 'log.infof("has %d", name.length)')).toEqual([]);
   });
 });

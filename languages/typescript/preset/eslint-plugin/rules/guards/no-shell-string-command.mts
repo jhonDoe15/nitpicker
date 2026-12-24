@@ -80,20 +80,23 @@ function shellCommand(
 ): { program: string; flag: string | undefined; command: Node } | undefined {
   const program = stringValue(resolvedThrough(context, call.arguments[0], ASSERTION_FORMS));
   const list = resolvedThrough(context, call.arguments[1], ASSERTION_FORMS);
-  const last = program?.split(/[\\/]/).at(-1);
   if (
     program === undefined ||
-    last === undefined ||
-    !SHELL_PROGRAMS.has(last) ||
+    !SHELL_PROGRAMS.has(program.replace(/^[\s\S]*[\\/]/, '')) ||
     list?.type !== AST_NODE_TYPES.ArrayExpression
   ) {
     return undefined;
   }
-  const flagIndex = list.elements.findIndex((element) => isCommandFlag(stringValue(element)));
-  const command = flagIndex === -1 ? undefined : list.elements[flagIndex + 1];
+  const passed = commandAfterFlag(list.elements);
+  return passed === undefined ? undefined : { program, ...passed };
+}
+
+function commandAfterFlag(elements: TSESTree.ArrayExpression['elements']) {
+  const flagIndex = elements.findIndex((element) => isCommandFlag(stringValue(element)));
+  const command = flagIndex === -1 ? undefined : elements[flagIndex + 1];
   return command === undefined || command === null || command.type === AST_NODE_TYPES.SpreadElement
     ? undefined
-    : { program, flag: stringValue(list.elements[flagIndex]), command };
+    : { flag: stringValue(elements[flagIndex]), command };
 }
 
 function isFixedCommand(sourceCode: SourceCode, command: Node): boolean {
@@ -109,6 +112,35 @@ function isFixedCommand(sourceCode: SourceCode, command: Node): boolean {
     definition.parent.kind === 'const' &&
     isPlainString(definition.node.init ?? command)
   );
+}
+
+type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
+
+function reportShellString(
+  context: Context,
+  { node, name }: { readonly node: TSESTree.CallExpression; readonly name: string },
+  isStringCall: boolean,
+): void {
+  const suggestion: {
+    readonly id: 'useExecFile' | 'dropShell';
+    readonly plan: ReturnType<typeof dropShellFix>;
+  } = isStringCall
+    ? { id: 'useExecFile', plan: execFileFix(context.sourceCode, node, name) }
+    : { id: 'dropShell', plan: dropShellFix(context.sourceCode, node) };
+  context.report(
+    suggestible<MessageId>(
+      { node, messageId: 'shellString' },
+      { messageId: suggestion.id, plan: suggestion.plan },
+    ),
+  );
+}
+
+function reportShellProgram(context: Context, node: TSESTree.CallExpression): void {
+  const shell = shellCommand(context, node);
+  if (shell !== undefined && !isFixedCommand(context.sourceCode, shell.command)) {
+    const { program, flag } = shell;
+    context.report({ node, messageId: 'shellProgram', data: { program, flag } });
+  }
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {
@@ -146,24 +178,9 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         const shellOption =
           argumentCall && node.arguments.slice(1).some((options) => enablesShell(context, options));
         if (shellString || shellOption) {
-          const suggestion: {
-            readonly id: 'useExecFile' | 'dropShell';
-            readonly plan: ReturnType<typeof dropShellFix>;
-          } = shellString
-            ? { id: 'useExecFile', plan: execFileFix(context.sourceCode, node, name) }
-            : { id: 'dropShell', plan: dropShellFix(context.sourceCode, node) };
-          context.report(
-            suggestible<MessageId>(
-              { node, messageId: 'shellString' },
-              { messageId: suggestion.id, plan: suggestion.plan },
-            ),
-          );
-          return;
-        }
-        const shell = argumentCall ? shellCommand(context, node) : undefined;
-        if (shell !== undefined && !isFixedCommand(context.sourceCode, shell.command)) {
-          const { program, flag } = shell;
-          context.report({ node, messageId: 'shellProgram', data: { program, flag } });
+          reportShellString(context, { node, name }, shellString);
+        } else if (argumentCall) {
+          reportShellProgram(context, node);
         }
       },
     };

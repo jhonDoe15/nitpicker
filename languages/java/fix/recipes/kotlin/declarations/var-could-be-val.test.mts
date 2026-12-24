@@ -86,3 +86,11 @@ describe('varCouldBeValRecipe', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('varCouldBeValRecipe after a semicolon', () => {
+  it('turns a var that follows another statement on its line into a val', () => {
+    expect(fix(inFunction('    a(); var b = 1\n    use(b)'))).toBe(
+      inFunction('    a(); val b = 1\n    use(b)'),
+    );
+  });
+});

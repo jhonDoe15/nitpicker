@@ -1,13 +1,7 @@
 import type { Node } from 'web-tree-sitter';
 import type { Pair } from '../../extract-types.mts';
 import { codeParts, field, pairOf, parentOf, present } from '../syntax.mts';
-import {
-  FUNCTION,
-  hasPlainParameters,
-  modifierWords,
-  modifiersProblem,
-  shadowProblem,
-} from './syntax.mts';
+import { hasPlainParameters, modifierWords, modifiersProblem, shadowProblem } from './syntax.mts';
 
 const OWNERS = new Set(['class_declaration', 'object_declaration', 'companion_object']);
 
@@ -37,9 +31,6 @@ function headProblem(fn: Node): string | undefined {
 
 export function pairProblem(methods: Pair): string | undefined {
   const [a, b] = pairOf(methods);
-  if (methods.some(({ type }) => type !== FUNCTION)) {
-    return 'a copy is not a function';
-  }
   if (parentOf(a).id !== parentOf(b).id) {
     return 'the copies are not in one class or file';
   }

@@ -14,6 +14,11 @@ const invalid = [
   'function pad(text, width) { if (width > 10) { return ""; } return "=".repeat(width - text.length); }',
 ];
 
+const invalidDeclared = [
+  'function pad(text, width) { let used; used = 3; return " ".repeat(width - used); }',
+  'function pad(a, b) { if ("=".repeat(a - b)) { return 1; } return 0; }',
+];
+
 const valid = [
   'function pad(text, width) { return " ".repeat(Math.max(0, width - text.length)) + text; }',
   'function pad(text, width) { const gap = Math.max(0, width - text.length); return " ".repeat(gap) + text; }',
@@ -39,5 +44,8 @@ const valid = [
 
 ruleTester.run('no-negative-count', rule, {
   valid: cases(valid),
-  invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'negativeCount' as const }] })),
+  invalid: [...invalid, ...invalidDeclared].map((code) => ({
+    code,
+    errors: [{ messageId: 'negativeCount' as const }],
+  })),
 });

@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import messages from '../../../messages/spotbugs.json' with { type: 'json' };
@@ -48,8 +49,8 @@ function remaining(
   const log = withoutOutsideAccess(
     { runs: [{ results: found }] },
     { projectRoot: root, sourceRoots: ROOTS, published },
-  ) as { runs: { results: unknown[] }[] };
-  return log.runs[0]?.results.length ?? -1;
+  );
+  return listOf(fieldOf(listOf(fieldOf(log, 'runs'))[0], 'results')).length;
 }
 
 const EVENT = 'public class Event {\n  public String source;\n}\n';
@@ -79,10 +80,35 @@ describe('public fields reached from outside the module', () => {
     'List<Event> events = all();\n    mapper.writeValueAsString(events);',
     'var event = new Event();\n    gson.toJson(event);',
     'gson.toJson(Event.of(json));',
+    'gson.toJson(flag ? this.event : null);\n    Event event;',
+    'gson.toJson(thisEvent);\n    Event thisEvent;',
+    'gson.toJson(a_b1);\n    Event a_b1;',
+    'gson.toJson(event , other.name());\n    Event event;',
   ])('drops the unread fields of a serialised model: %s', (usage) => {
     const use = `class Use {\n  void run() {\n    ${usage}\n  }\n}\n`;
 
     expect(remaining({ ...files, 'Use.java': use }, [found[0] ?? {}, found[2] ?? {}])).toBe(1);
+  });
+
+  it.each([
+    '@RestController\nclass Api {\n  @GetMapping("/e")\n  Event one() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n' +
+      '  @PostMapping\n  public ResponseEntity<List<Event>> all() {\n    return null;\n  }\n}\n',
+    '@Controller\nclass Api {\n  @RequestMapping("/e")\n  @ResponseBody\n  Event one() {\n    return null;\n  }\n}\n',
+    '@RestController\n@CrossOrigin(origins = {"x"})\nclass Api {\n' +
+      '  @GetMapping\n  Event one() {\n    return null;\n  }\n}\n',
+    '@ResponseBody\nclass Api {\n  @GetMapping\n  Event one() {\n    return null;\n  }\n}\n',
+  ])('drops the unread fields of a model a request handler returns: %s', (api) => {
+    expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(0);
+  });
+
+  it.each([
+    '@Controller\nclass Api {\n  @GetMapping("/e")\n  Event view() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n  Event helper() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n  @PostMapping\n  void save(Event event) {}\n}\n',
+    '@RestController\nclass Api {\n  @PostMapping\n  void save (Event event) {}\n}\n',
+  ])('keeps them when no response holds the model: %s', (api) => {
+    expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(1);
   });
 });
 
@@ -109,8 +135,9 @@ describe('the published flag of the manifest', () => {
         runs: [{ tool: { driver: { name: 'SpotBugs' } }, results: [found] }],
       }),
     );
-    const read = readingFrom(readJavaFindings)(root, {}) as { findings: { rule: string }[] };
-    return read.findings.filter(({ rule }) => rule === UNREAD).length;
+    const read = readingFrom(readJavaFindings)(root, {});
+    return listOf(fieldOf(read, 'findings')).filter((found) => fieldOf(found, 'rule') === UNREAD)
+      .length;
   }
 
   it('drops the fields of a published module only', () => {
@@ -127,6 +154,33 @@ describe('same-named classes', () => {
     };
 
     expect(remaining(files, [result(UNREAD, 'demo.Event.source')], true)).toBe(1);
+  });
+});
+
+describe('names a serialiser call does not hand over', () => {
+  const found = [result(UNREAD, 'demo.Event.source')];
+
+  it.each([
+    'event (1)',
+    'event\n\t.name()',
+    'event.name',
+    `${'e'.repeat(20_000)}()`,
+    `event${' '.repeat(20_000)}(1)`,
+  ])('keeps the field when the argument is a call or a receiver: %#', (argument) => {
+    const use = `class Use {\n  Event event;\n  void run() {\n    gson.toJson(${argument});\n  }\n}\n`;
+
+    expect(remaining({ 'demo/Event.java': EVENT, 'Use.java': use }, found)).toBe(1);
+  });
+});
+
+describe('copied entry sets of a field whose name holds a dollar sign', () => {
+  it('reads the name as text, not as a pattern', () => {
+    const source = entries(
+      'a$b = new TreeMap<>(given);',
+      'private Map<String, String> a$b',
+    ).replace('(tags.entrySet())', '(a$b.entrySet())');
+
+    expect(remaining({ 'Use.java': source }, [result(ENTRY_SETS, '', 'Use.java', 7)])).toBe(0);
   });
 });
 
@@ -151,8 +205,34 @@ describe('copied entry sets', () => {
 
 describe('CT_CONSTRUCTOR_THROW advice', () => {
   it('names a remedy for an abstract class', () => {
-    expect(messages.CT_CONSTRUCTOR_THROW.fix).toContain(
-      'Abstract class: move what throws into the subclass factory',
+    expect(messages.CT_CONSTRUCTOR_THROW.fix).toBe(
+      'Make the class final (records are), or validate in a static factory before a private constructor. ' +
+        'Abstract class: move what throws into the subclass factory.',
     );
+  });
+});
+
+describe('findings that name no source', () => {
+  it('keeps an unread field of a published class it cannot find, and an entry set with no file', () => {
+    const found = [
+      result(UNREAD, 'demo.Gone.field'),
+      { ruleId: ENTRY_SETS, message: { arguments: [] } },
+    ];
+
+    expect(remaining({ 'demo/Event.java': EVENT }, found, true)).toBe(2);
+  });
+
+  it('counts a written object held by no class', () => {
+    const files = {
+      'demo/Sink.java':
+        'interface Sink {\n  default void a(Object value) {\n    json.toJson(value);\n' +
+        '    json.toJson(this);\n    json.toJson("x");\n  }\n}\n',
+      'demo/Holder.java':
+        'class Holder {\n  String text = json.toJson(new Box());\n' +
+        '  void b() {\n    var made = new outer.inner();\n    json.toJson(made);\n  }\n}\n',
+      'demo/Box.java': 'class Box {\n  public String source;\n}\n',
+    };
+
+    expect(remaining(files, [result(UNREAD, 'Box.source'), result(UNREAD, 'Sink.source')])).toBe(1);
   });
 });

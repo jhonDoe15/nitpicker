@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
 import { ts } from '../../typed/typescript-views.mts';
@@ -58,7 +59,7 @@ function unwrappedValue(expression: TypeScript.Expression): TypeScript.Expressio
       chain.push(current.expression);
     }
   }
-  return chain.at(-1) ?? expression;
+  return lastOf(chain, expression);
 }
 
 const OTHER: ValueShape = { kind: 'other' };
@@ -251,11 +252,16 @@ export function calleeBinding(facts: ModuleFacts, callee: CalleeShape): Imported
     const resolved = localValue(facts, callee.name);
     return resolved?.kind === 'package' ? resolved.binding : undefined;
   }
-  const owner = callee.kind === 'member' ? facts.imports.get(callee.owner) : undefined;
-  const isNamespace = owner?.name === NAMESPACE_IMPORT || owner?.name === DEFAULT_EXPORT;
-  return callee.kind === 'member' && owner !== undefined && isNamespace
-    ? { source: owner.source, name: callee.name }
-    : undefined;
+  return callee.kind === 'member' ? memberBinding(facts, callee) : undefined;
+}
+
+function memberBinding(
+  facts: ModuleFacts,
+  { owner, name }: Extract<CalleeShape, { readonly kind: 'member' }>,
+): ImportedName | undefined {
+  const imported = facts.imports.get(owner);
+  const isNamespace = imported?.name === NAMESPACE_IMPORT || imported?.name === DEFAULT_EXPORT;
+  return imported !== undefined && isNamespace ? { source: imported.source, name } : undefined;
 }
 
 export { DEFAULT_EXPORT };

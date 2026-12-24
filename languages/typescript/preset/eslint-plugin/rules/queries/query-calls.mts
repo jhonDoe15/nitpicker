@@ -136,11 +136,9 @@ export function isOrmCall(
   );
 }
 
-export function isQueryResult(scope: QueryScope, node: TSESTree.Node): boolean {
-  const awaited = unwrapped(node);
-  const call =
-    awaited.type === AST_NODE_TYPES.AwaitExpression ? unwrapped(awaited.argument) : undefined;
-  if (call === undefined || !isMemberCall(call)) {
+export function isQueryResult(scope: QueryScope, node: TSESTree.AwaitExpression): boolean {
+  const call = unwrapped(node.argument);
+  if (!isMemberCall(call)) {
     return false;
   }
   if (call.arguments.some((argument) => isFunctionNode(unwrapped(argument))) || isPaged(call)) {

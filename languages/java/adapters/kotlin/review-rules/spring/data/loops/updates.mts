@@ -142,12 +142,8 @@ function queryCalls(view: SpringView, invocation: InvocationFact): InvocationFac
   return [...chainOf(view, invocation), ...heldQuery(view, invocation)];
 }
 
-export function loopVariable(
-  view: SpringView,
-  invocation: InvocationFact,
-  text: string | undefined,
-): boolean {
-  const head = HEAD.exec((text ?? '').trim())?.[0];
+export function loopVariable(view: SpringView, invocation: InvocationFact, text: string): boolean {
+  const head = HEAD.exec(text.trim())?.[0];
   return loopFrames(view, invocation.scope).some((scope) => {
     const params = scope.params ?? [];
     return params.length === 0
@@ -158,7 +154,7 @@ export function loopVariable(
 
 function listParameter(view: SpringView, text: string, binding: InvocationFact): boolean {
   const [name, value] = binding.arguments;
-  const parameter = NAME.exec(name?.text.trim() ?? '')?.[1];
+  const parameter = name?.text.trim().match(NAME)?.[1];
   return (
     parameter !== undefined &&
     new RegExp(String.raw`\b(?:in|any)\s*\(?\s*:${escapeRegExp(parameter)}\b`, 'iu').test(text) &&
@@ -184,7 +180,9 @@ function chunkUpdate(view: SpringView, invocation: InvocationFact): boolean {
     bindings.some((binding) => listParameter(view, text, binding)) &&
     !bindings.some(
       ({ scope, arguments: [, value] }) =>
-        !isCollection(view, scope, value?.text) && loopVariable(view, invocation, value?.text),
+        value !== undefined &&
+        !isCollection(view, scope, value.text) &&
+        loopVariable(view, invocation, value.text),
     )
   );
 }

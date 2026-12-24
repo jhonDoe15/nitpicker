@@ -3,6 +3,7 @@ import { findVariable } from '../analysis/constant-resolution.mts';
 import { plainName } from '../encoding/plain-names.mts';
 import { valueKind, type ValueKind } from '../encoding/value-kinds.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
+import { LOWER_TO_UPPER_CASE } from '../../../../../../shared/patterns/text-patterns.mts';
 
 const BYTE_WORDS = new Set(['byte', 'bytes']);
 const MEASURES = new Set([
@@ -16,7 +17,7 @@ const STRING_CALLS = new Set(['stringify', 'String', 'trim', 'toString', 'join',
 
 function words(name: string): string[] {
   return name
-    .replace(/([a-z\d])([A-Z])/gu, '$1 $2')
+    .replace(LOWER_TO_UPPER_CASE, '$1 $2')
     .split(/[\s_$-]+/u)
     .map((word) => word.toLowerCase());
 }

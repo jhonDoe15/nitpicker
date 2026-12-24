@@ -186,7 +186,7 @@ const DOMAIN_CONCERNS: readonly Concern[] = [
 ];
 
 function outer(className: string): string {
-  return className.split('$')[0] ?? className;
+  return className.replace(/\$[\s\S]*$/u, '');
 }
 
 function inPackage(className: string, packageName: string): boolean {

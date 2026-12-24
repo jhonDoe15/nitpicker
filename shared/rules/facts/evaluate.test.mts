@@ -75,7 +75,7 @@ describe('the shared fact rules', () => {
         python: true,
         kotlin: true,
         go: true,
-        rust: false,
+        rust: true,
       })),
     );
     expect(registeredFactRules('typescript')).not.toContain(FEATURE_RULES[0]);
@@ -225,7 +225,7 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       CONSOLE,
-      ...DESIGN_RULES.filter((rule) => rule !== 'refused-member'),
+      ...DESIGN_RULES.filter((rule) => !['refused-member', 'pass-through-module'].includes(rule)),
     ];
     expect(registeredFactRules('python')).toEqual(python);
     expect(registeredFactRules('go')).toEqual([
@@ -243,13 +243,14 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       'test-console-output',
-      ...DESIGN_RULES.filter((rule) => rule !== 'refused-member'),
+      ...DESIGN_RULES.filter((rule) => !['refused-member', 'pass-through-module'].includes(rule)),
     ]);
     withLanguageRegistered('public-alternative-bypass', 'go', () => {
       expect(sharedFactExceptionRules()).toEqual([
         ...python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
         ...MODEL_DESIGN_RULES.filter((rule) => rule === 'shallow-module'),
         'refused-member',
+        'pass-through-module',
       ]);
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);
       expect(registeredFactRules('python')).toEqual(python);

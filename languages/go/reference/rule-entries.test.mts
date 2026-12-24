@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../shared/values/readers.mts';
 import { buildReference } from '../../../core/reference/build.mts';
 import { labelTable } from '../../../core/reference/labels/entry-labels.mts';
 import { selectByLabels } from '../../../core/labels/analyzer-labels.mts';
@@ -19,10 +20,14 @@ describe('the Go rules of the reference', () => {
   });
 
   it('names the rules the way findings print them', () => {
-    expect(ids).toContain('errcheck/unchecked');
-    expect(ids).toContain('go-rules/panic-for-failure');
-    expect(ids).toContain('vet/printf');
-    expect(ids).not.toContain('go-rules/unused-option');
+    const named = [
+      'errcheck/unchecked',
+      'go-rules/panic-for-failure',
+      'vet/printf',
+      'go-rules/unused-option',
+    ];
+
+    expect(named.map((id) => ids.has(id))).toEqual([true, true, true, false]);
   });
 
   it('takes the allowed form of every own rule from the guide', () => {
@@ -43,11 +48,11 @@ describe('the Go rules of the reference', () => {
   });
 
   it('gives every Go rule a summary, a reason and no format rule without its fix', () => {
-    const bare = entries.filter(({ summary, why }) => !/\w{3}/u.test(summary) || !why);
+    const bare = entries.filter(({ summary, why }) => !(/\w{3}/u.test(summary) && why));
     const formats = goEntries.filter(({ rule }) => rule === 'format');
 
     expect(bare.map(({ id }) => id)).toEqual([]);
-    expect(formats.map(({ fix }) => Object(fix)['go'])).toEqual([
+    expect(formats.map(({ fix }) => fieldOf(fix, 'go'))).toEqual([
       'automatic',
       'automatic',
       'automatic',
@@ -57,16 +62,20 @@ describe('the Go rules of the reference', () => {
   it('has an entry for the manifest findings of go.mod', () => {
     const manifest = goEntries.filter(({ tool }) => tool === 'dependencies');
 
-    expect(manifest.map(({ id }) => id).toSorted()).toEqual([
-      'dependencies/unlisted-dependency',
-      'dependencies/unused-dependency',
-    ]);
+    expect(
+      manifest
+        .map(({ id }) => id)
+        .toSorted((left, right) => String(left).localeCompare(String(right))),
+    ).toEqual(['dependencies/unlisted-dependency', 'dependencies/unused-dependency']);
   });
 
   it('marks the broad rules', () => {
     const broad = entries.filter(({ tier }) => tier === 'broad').map(({ id }) => id);
 
-    expect(broad.toSorted()).toEqual(['exhaustive/exhaustive', 'go-rules/repeated-string-literal']);
+    expect(broad.toSorted((left, right) => left.localeCompare(right))).toEqual([
+      'exhaustive/exhaustive',
+      'go-rules/repeated-string-literal',
+    ]);
   });
 
   it('keeps the Go analyzer for a label it can report and skips it for one it cannot', () => {
@@ -82,5 +91,17 @@ describe('the Go rules of the reference', () => {
     expect(kept('maintainability')).toEqual(['go']);
     expect(kept('security')).toEqual(['go']);
     expect(kept('react')).toEqual([]);
+  });
+});
+
+describe('a preset guide that says little', () => {
+  it('lists no rule without the section of own rules', () => {
+    expect(ownRuleTable('# Go preset')).toEqual(new Map());
+  });
+
+  it('leaves the allowed form empty in a row of one cell', () => {
+    expect(ownRuleTable('## Own rules\n| `one` | reports it |\n## Next\n')).toEqual(
+      new Map([['one', { reports: 'reports it', allowed: '' }]]),
+    );
   });
 });

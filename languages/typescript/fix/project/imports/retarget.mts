@@ -10,9 +10,9 @@ import type { FixContext, Project, ReplaceEdit } from '../typed/project-types.mt
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 import { quoted } from '../../recipes/core/expressions/string-literals.mts';
+import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const ts = typescriptApi();
-const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/u;
 const JS_EXTENSION: Readonly<Record<string, string>> = {
   '.ts': '.js',
   '.tsx': '.js',
@@ -41,10 +41,10 @@ export type RetargetItem = Retarget & {
 };
 
 function specifierFor(from: string, entry: string, style: string | undefined): string {
-  const base = entry.replace(SOURCE_EXTENSION, '');
+  const base = entry.replace(CODE_FILE, '');
   const relative = path.posix.relative(path.posix.dirname(from), base);
   const bare = relative.startsWith('.') ? relative : `./${relative}`;
-  const styleExtension = style === undefined ? undefined : SOURCE_EXTENSION.exec(style)?.[0];
+  const styleExtension = style === undefined ? undefined : CODE_FILE.exec(style)?.[0];
   if (styleExtension === undefined) {
     return bare;
   }

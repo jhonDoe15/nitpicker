@@ -167,8 +167,8 @@ releases the file; calling it twice returns an error.`). Keep the prose to 5 lin
   (`lines[0] = x`, `delete(m, k)`, `sort.Strings(c.Lines())`) fails `mutable-state-escape`. Return a
   copy (`slices.Clone`) or add the operation to the type.
 - Pass a function the values it reads. A struct of 5 or more fields handed whole through 2 or more
-  functions that read a third of it is reported by `context-threading` (report-only); pass those
-  values, or a small struct with just them.
+  functions that read one field of it is reported by `context-threading` (report-only); pass those
+  value, or a narrower type that has it.
 - A lifecycle the project lists in `protocols` (`Begin` with `Commit` or `Rollback`) is closed with
   a `defer` in the function that opens it; a close after the work that is not deferred is skipped
   by an early `return` (`protocol-contract` fails). Three functions repeating the same
@@ -177,7 +177,7 @@ releases the file; calling it twice returns an error.`). Keep the prose to 5 lin
 - A function whose whole body is `return other(a, b)` into another file, called through a second
   such function, is a pass-through chain (`forwarding-chain`, report-only): call the last function
   where the first is used, or let a hop own something (a conversion, a default, a dependency).
-- A struct whose methods serve two groups of callers that never meet and share no field
+- A struct whose methods serve two groups of callers that never meet and share no field, each using its own
   (`disjoint-consumer-groups`, report-only) is two types: split it by who calls what.
 - The same three parameters in exported functions of three files
   (`data-clump`, report-only): give them one struct that owns their rules.

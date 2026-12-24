@@ -70,7 +70,11 @@ plain JavaScript.
 - `npm pack` and the container build run on Node.js 22.14, which cannot strip types: they emit the
   `.mjs` files first (`node scripts/typescript/emit.mjs`, cleaned with `--clean`). Their own
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
-  `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
+  `scripts/reference/` modules it imports, `shared/entry/when-invoked.mjs` and
+  `shared/lists/items.mjs`, stay JavaScript.
+- `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
+  (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
+  [docs/internals.md](docs/internals.md).
 
 ## Adding a language
 
@@ -310,7 +314,9 @@ The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
 (`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
 resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
 limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
-the server takes precedence), instead of failing the build. The Java, Kotlin and `platforms` workflows keep
+the server takes precedence), instead of failing the build. The
+oldest-Gradle run of the `platforms` workflow fetches Maven Central through the mirror of
+`.github/maven-central-mirror.gradle` instead: it starts with a cold cache, and Gradle has no such retry. The Java, Kotlin and `platforms` workflows keep
 `~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
 workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is
@@ -344,6 +350,15 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
+The Go programs (`languages/go/inspect`, `languages/go/lint`) and the Python rules and fixers
+(`languages/python`) are projects of their own, each with its preset in a `nitpicker.config.json`.
+The `self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
+changed code, with mutation testing off, and the required `self-gate` check needs them. A folder
+is checked once the base of the run has its config. A changed line in a Python rule needs a
+`unittest` test under `languages/python/tests`: the end-to-end tests do not count as its coverage. To run one
+locally: `cd languages/python && node ../../core/cli.mts --base origin/integration`. The Java
+helpers (`languages/java/gradle`) have no build of their own yet and are not checked (#5109).
+
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
 
@@ -356,8 +371,19 @@ roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
-finding fails only on a line the change adds or edits. The required `self-gate` check also fails
+finding fails only on a line the change adds or edits. The job first waits, at most an hour, for the
+end-to-end suites of the same commit and adds what they reached to the merged coverage
+([scripts/test-coverage](scripts/test-coverage/README.md#end-to-end-suites)). A suite that did not run
+or finish adds nothing, and a local `npm run check` has none of these counts, so it can report
+branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
+
+The gate above judges only what a change adds. The `keep-clean` job, on each push to `integration`,
+checks the whole checkout with `--all` and fails on a finding outside the folders that
+[`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
+`notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
+folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
+subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
 
 ### Which tests a pull request runs
 
@@ -380,7 +406,7 @@ Everything runs, with no selection, in these cases:
 - the changed files cannot be listed completely;
 - a changed file configures how every test runs (`package.json`, `package-lock.json`,
   `tsconfig.json`, `.npmrc`, `nitpicker.config.json`, `.github/workflows/**`, `scripts/ci/**`,
-  `scripts/test-shards/**`, or anything the Vitest configuration, its global setup or its
+  `scripts/test-shards/**`, `scripts/test-coverage/e2e/**`, or anything the Vitest configuration, its global setup or its
   coverage provider imports);
 - a changed file is read by no test and matches no rule in `test-areas.json`, or a deleted file is
   not named by any import or path literal;

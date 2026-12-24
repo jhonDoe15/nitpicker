@@ -7,6 +7,7 @@ import {
 import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
+import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 export const PROJECT_ROOT_OPTION = '--project-root';
 export const POLICY_ROOT_OPTION = '--policy-root';
@@ -148,7 +149,7 @@ function normalizedPattern(value: string): string {
   if (
     value.length === 0 ||
     path.posix.isAbsolute(value) ||
-    /^[A-Za-z]:\//.test(value) ||
+    DRIVE_ROOT.test(value) ||
     value.split('/').includes('..')
   ) {
     throw new Error('--pattern must stay within the analyzed snapshot');
@@ -167,7 +168,7 @@ export function normalizedRelativePath(
     normalizedPath === '..' ||
     normalizedPath.startsWith('../') ||
     path.posix.isAbsolute(normalizedPath) ||
-    /^[A-Za-z]:\//.test(normalizedPath)
+    DRIVE_ROOT.test(normalizedPath)
   ) {
     throw new Error(`${context} must stay within ${place}`);
   }

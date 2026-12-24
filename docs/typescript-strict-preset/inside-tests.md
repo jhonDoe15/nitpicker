@@ -140,6 +140,8 @@ counts code of another workspace package.
   (`beforeAll`, `beforeEach`, `afterAll`, `afterEach`, and `before`/`after`), `vi.setConfig`,
   `jest.setTimeout`, and Mocha's `this.timeout(n)` and chained `.timeout(n)`. A timeout that is not a constant written in the file is also reported. There is
   no e2e exemption; a genuinely long suite needs an exception in the config file.
+  A hook name that the file declares or imports from a module that is not a test runner counts
+  only when it is given a function.
 - `nitpicker/no-test-retry`: no retry in test code, so a flaky test cannot pass on a later attempt.
   It reports a `retry`/`retries` option on `it`/`test`/`describe`/`suite` (any argument position,
   so Vitest, Cypress and Playwright), `vi.setConfig({ retry })`, `jest.retryTimes(n)`, Mocha
@@ -292,7 +294,7 @@ counts code of another workspace package.
   value under test (`assert(true)`, `assert.strictEqual(1, 1)`) can never fail and is reported too.
   The negated failure checks Chai offers (`.not.throw()`, `.not.be.rejected`) are allowed. The
   `should` style is not checked. `nitpicker/no-partial-output-assertion` also rejects `toMatch` with a string or a
-  pattern that is not anchored `^...$` (`assert.match` and Chai's `match` with an unanchored
+  pattern that is not anchored `^...$` on every top-level alternative, or that has the `m` flag (`assert.match` and Chai's `match` with an unanchored
   pattern too); an anchored pattern pins the whole value.
 - `nitpicker/no-weak-assertion` (not strict) rejects the other spellings of a weak check, in test
   files of the TypeScript and JavaScript presets alike:
@@ -366,6 +368,19 @@ counts code of another workspace package.
   not checked, and in a Cypress spec (one that uses `cy`) storage and cookies are not checked,
   since Cypress clears them before each test.
   The allowed forms are `vi.stubEnv`, `vi.stubGlobal`, `vi.spyOn` and fake timers, restored as above.
+- `nitpicker/no-undefined-orm-filter`: a `client.model.deleteMany` or `updateMany` written in an
+  `after`, `afterAll` or `afterEach` callback, whose `where` reads a `let` or `var` that is declared
+  without a value (or as `undefined`) and assigned only in setup hooks or tests. Teardown runs even
+  when that step fails; the client then drops the `undefined` condition and the write matches rows it
+  should leave. Reported for the name itself, `name?.id`, nested relation and operator filters and a
+  `const where = {...}`. Silent when the write sits in a condition on the name, or the teardown uses
+  the name earlier for anything but another bulk filter (a check, an assertion, a `delete` by it), and
+  for array elements such as `{ in: [id] }` (the client rejects `undefined` there) and `name.id`
+  (reading it throws). Also silent for a teardown in a `describe` when the file's, or an outer
+  `describe`'s, `before` or `beforeAll` assigns the name outside a `try`: if it fails, Vitest and Mocha
+  skip the nested hooks (Jest runs them, a case this gives up). `node:test` runs them after a
+  file-level `before`, so a file that imports it is still reported there. Not checked: a teardown passed by name (`afterAll(cleanup)`), a client model
+  held in a variable, and writes outside teardown.
 - `nitpicker/no-uncleared-shared-mock`: a mock created once for several tests (at module level, in a
   `describe` callback, in `vi.hoisted`, or the exports of a module mocked with `vi.mock`/`jest.mock`)
   keeps its calls from one test to the next. When a test then checks how often or in which order it
@@ -397,6 +412,22 @@ counts code of another workspace package.
   `{ concurrent: false }` opt a block or test out, and a project that sets
   `sequence.concurrent: false` anywhere turns the config flag off. Run the tests that change such
   state in sequence, or keep the state inside the test.
+- `nitpicker/no-unhandled-request-passthrough`: a `setupServer()` server of `msw/node`, created in the
+  file or imported from a project module, does not `listen()` in test or setup code without
+  `onUnhandledRequest`, or with `'warn'` or `'bypass'`: a request no handler matches goes to the real
+  network, and the test passes or fails with that service. `'error'`, a function, options built
+  elsewhere, a server or setup that listens for `request:unhandled` or handles `http.all('*')`, and a
+  file that imports `supertest` (its own requests would fail) pass.
+- `nitpicker/no-inherited-git-environment`: in test code (a `test`, `tests`, `test-support`, `testing`,
+  `__tests__` or `e2e` folder, or a `.test.`, `.spec.` or `.e2e.` file), `git` does not change a repository in another
+  folder (`cwd`, `-C`, `cd` or `git init <path>`) with the caller's environment. Under a git hook `GIT_DIR` and
+  `GIT_INDEX_FILE` are set, and git then ignores the folder and writes to the real repository: a fixture's `git init`,
+  `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
+  writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
+  dry runs and `clone`, a file that handles the `GIT_` variables, options the file does not spell out, and a Node
+  `env` that does not spread `process.env` (execa adds it unless `extendEnv: false`). Not seen: tagged templates
+  (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
+  the call, or switch the rule off for those tests).
 - `nitpicker/no-fixed-port-in-tests`: a test, hook or `describe` body does not start a server on a fixed
   port: `listen(<port>)` or `listen({ port: <port> })` on any server, and `new WebSocketServer({ port })`
   (`WebSocket.Server` too), with a port from 1 to 65535 written in the file (a literal or a same-file

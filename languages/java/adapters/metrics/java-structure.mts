@@ -92,8 +92,10 @@ function projectCodeFiles(
     ...codeFiles(projectRoot, { roots: rootsOf(manifest, 'test', kotlin), kind: 'test', kotlin }),
   ].filter(
     (entry) =>
-      !excluders.some((matcher) => matcher.test(entry.path)) &&
-      !isGeneratedSourcePath(projectRoot, entry.path),
+      !(
+        excluders.some((matcher) => matcher.test(entry.path)) ||
+        isGeneratedSourcePath(projectRoot, entry.path)
+      ),
   );
 }
 
@@ -152,16 +154,9 @@ function javaFiles(
   projectRoot: string,
   entries: readonly CodeEntry[],
 ): (CodeEntry & { readonly text: string })[] {
-  const base = path.resolve(projectRoot);
   return entries
     .filter((entry) => entry.path.endsWith(JAVA_EXTENSION))
-    .flatMap((entry) => {
-      const full = path.resolve(base, entry.path);
-      if (!full.startsWith(base + path.sep)) {
-        return [];
-      }
-      return [{ ...entry, text: readFileSync(full, 'utf8') }];
-    });
+    .map((entry) => ({ ...entry, text: readFileSync(path.join(projectRoot, entry.path), 'utf8') }));
 }
 
 function codeFiles(

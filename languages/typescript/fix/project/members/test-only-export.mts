@@ -19,12 +19,15 @@ import { declined, verifyEdits } from '../typed/project-views.mts';
 import { fullLayoutOf, loadPackages } from '../typed/reuse-views.mts';
 import type { FullLayout } from '../typed/reuse-views.mts';
 import { repointImport } from './repoint-import.mts';
+import {
+  CODE_FILE,
+  TEST_SUPPORT_FOLDER_PATH,
+} from '../../../../../shared/patterns/file-patterns.mts';
+import { IDENTIFIER_WORDS } from '../../../../../shared/patterns/text-patterns.mts';
 
 const ts = typescriptApi();
 
 const RULE = { tool: 'dead-code', rule: 'test-only-export' };
-const SUPPORT = /(?:^|\/)test-support\//u;
-const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 
 type Exported = { readonly name: string; readonly statement: TypeScript.Statement };
 
@@ -64,7 +67,9 @@ function judge(
     .map((reference) => project.nameOf(reference.fileName));
   const others = refs.flatMap((file) => (file !== undefined && file !== name ? [file] : []));
   function isTest(file: string): boolean {
-    return layout.isTestFile(file) || layout.isTestPath(file) || SUPPORT.test(file);
+    return (
+      layout.isTestFile(file) || layout.isTestPath(file) || TEST_SUPPORT_FOLDER_PATH.test(file)
+    );
   }
   return {
     testOnly: others.length > 0 && others.every(isTest),
@@ -115,7 +120,7 @@ function importsFor(
   project: Project,
   { name, target, text }: { readonly name: string; readonly target: string; readonly text: string },
 ): string[] {
-  const used = new Set(text.match(/[A-Za-z_$][\w$]*/gu));
+  const used = new Set(text.match(IDENTIFIER_WORDS));
   return moduleReferences(project.sourceFile(name))
     .filter(({ kind }) => kind === 'import')
     .flatMap(({ node, specifier }) => {
@@ -191,7 +196,7 @@ export const testOnlyExportRecipe: ProjectRecipe = {
         (name) =>
           CODE_FILE.test(name) &&
           layout.isSourceFile(name) &&
-          !SUPPORT.test(name) &&
+          !TEST_SUPPORT_FOLDER_PATH.test(name) &&
           !packages.packageOf(path.join(context.projectRoot, name))?.published &&
           !context.inputs?.isExcepted?.('test-only-export', name),
       );

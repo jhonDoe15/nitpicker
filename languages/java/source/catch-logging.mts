@@ -15,7 +15,7 @@ type CatchBlock = { name: string; open: number; close: number };
 
 function catchBlocks(code: string, language: string): CatchBlock[] {
   return [...code.matchAll(CATCH)].flatMap((match) => {
-    const name = CAUGHT_NAME[language]?.exec(match[1] ?? '')?.[1];
+    const name = CAUGHT_NAME[language]?.exec(String(match[1]))?.[1];
     const open = match.index + match[0].length - 1;
     const close = closingIndex(code, open);
     return name === undefined || IGNORED_NAME.test(name) || close === -1
@@ -25,12 +25,7 @@ function catchBlocks(code: string, language: string): CatchBlock[] {
 }
 
 function innermost(blocks: CatchBlock[], index: number): CatchBlock | undefined {
-  return blocks
-    .filter(({ open, close }) => index > open && index < close)
-    .reduce<CatchBlock | undefined>(
-      (best, block) => (best === undefined || block.open > best.open ? block : best),
-      undefined,
-    );
+  return blocks.filter(({ open, close }) => index > open && index < close).at(-1);
 }
 
 function isException(argument: string, name: string): boolean {
@@ -49,7 +44,13 @@ function passesException(call: LogCall, name: string): boolean {
   return call.args.some((argument) => isException(argument, name)) || cause.test(call.text);
 }
 
+const WRAPPED_NAME = /^\s*(?:\(\s*(?:[\w.<>?]+\s*\)\s*)?)+(\w+)[\s)]*(?:;|\}|$)/;
+
 function thrownCauses(rest: string): string[] {
+  const wrapped = WRAPPED_NAME.exec(rest)?.[1];
+  if (wrapped !== undefined) {
+    return [wrapped];
+  }
   const call = /^\s*(?:new\s+)?[\w.<>?]+\s*\(/.exec(rest);
   if (call === null) {
     return [/^\s*(\w+)/.exec(rest)?.[1] ?? ''];

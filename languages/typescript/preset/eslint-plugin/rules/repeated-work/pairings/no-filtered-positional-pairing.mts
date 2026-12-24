@@ -7,7 +7,9 @@ import {
   unwrapped,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
+import { isMappedFrom, isSequenceEquality } from './aligned/aligned-lists.mts';
 import { filteredOneSide } from './filtered-lists.mts';
+import { isDealtFromPool } from './pools/dealt-from-pool.mts';
 import { isPlainPath } from '../support/plain-paths.mts';
 import { countedLoop, indexedLists } from './positional-reads.mts';
 
@@ -43,7 +45,13 @@ function callbackPairing(
   const receiver = unwrapped(step.member.object);
   for (const other of indexedLists(sourceCode, index.name, step.callback)) {
     const filtered = filteredOneSide(sourceCode, receiver, other, call);
-    if (filtered !== undefined && sourceCode.getText(other) !== sourceCode.getText(receiver)) {
+    if (
+      filtered !== undefined &&
+      sourceCode.getText(other) !== sourceCode.getText(receiver) &&
+      !isDealtFromPool(sourceCode, receiver, other) &&
+      !isMappedFrom(sourceCode, other, receiver) &&
+      !isSequenceEquality(sourceCode, call, other)
+    ) {
       return { node: call, filtered };
     }
   }

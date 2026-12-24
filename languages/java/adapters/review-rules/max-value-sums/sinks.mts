@@ -1,13 +1,15 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { openerAt } from './source/positions.mts';
 import { between } from './source/source-file.mts';
 import type { SourceFile, Span } from './sum-types.mts';
 
-const COMPARISONS = new Set(['<', '>', '<=', '>=', '==', '!=']);
+const COMPARISONS: ReadonlySet<string | undefined> = new Set(['<', '>', '<=', '>=', '==', '!=']);
 
 export function isComparison(text: string | undefined): boolean {
-  return COMPARISONS.has(text ?? '');
+  return COMPARISONS.has(text);
 }
 
-const RANGES = new Set(['until', '..', '..<', 'downTo']);
+const RANGES: ReadonlySet<string | undefined> = new Set(['until', '..', '..<', 'downTo']);
 const SINK_CALLS = new Set([
   'min',
   'max',
@@ -38,24 +40,26 @@ const SINK_CALLS = new Set([
   'CharArray',
 ]);
 
-export function usedAsBound(source: SourceFile, { from, to }: Span): boolean {
-  const { tokens, opener } = source;
-  const before = tokens[from - 1]?.text;
-  const after = tokens[to]?.text;
-  if ([before, after].some((text) => isComparison(text) || RANGES.has(text ?? ''))) {
-    return true;
-  }
-  if (before === '[' && after === ']') {
-    return true;
-  }
-  const open = opener[from] ?? -1;
+function isSinkArgument(source: SourceFile, { from, to }: Span): boolean {
+  const { tokens } = source;
+  const before = textAt(tokens, from - 1);
+  const after = textAt(tokens, to);
+  const open = openerAt(source, from);
   const argument = (before === '(' || before === ',') && (after === ')' || after === ',');
   return (
     argument &&
     open >= 0 &&
-    tokens[open]?.text === '(' &&
-    SINK_CALLS.has(tokens[open - 1]?.text ?? '')
+    textAt(tokens, open) === '(' &&
+    SINK_CALLS.has(textAt(tokens, open - 1))
   );
+}
+
+export function usedAsBound(source: SourceFile, span: Span): boolean {
+  const before = textAt(source.tokens, span.from - 1);
+  const after = textAt(source.tokens, span.to);
+  const compared = [before, after].some((text) => isComparison(text) || RANGES.has(text));
+  const indexed = before === '[' && after === ']';
+  return compared || indexed || isSinkArgument(source, span);
 }
 
 export function usedLater(

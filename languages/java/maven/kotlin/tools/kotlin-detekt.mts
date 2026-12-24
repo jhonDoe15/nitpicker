@@ -11,6 +11,7 @@ import { toolchainJdkHome } from '../../configuration/toolchain/toolchain-jdk.mt
 import type { JdkRequirements, ToolchainContext } from '../../typed/toolchain-types.mts';
 import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
 import { fieldOf, numberOr, optionalText, textOf } from '../../../../../shared/values/readers.mts';
+import { resolvedTool } from '../../typed/kotlin-types.mts';
 import type {
   KotlinClasspaths,
   KotlinModule,
@@ -52,7 +53,7 @@ export function jdkHome(
   if (jdkToolchain === undefined) {
     return { home: runningJdkHome(context?.spawn ?? spawnSync) };
   }
-  const home = optionalText(callUntyped(toolchainJdkHome, jdkToolchain, context ?? {}));
+  const home = optionalText(callUntyped(toolchainJdkHome, jdkToolchain, context));
   if (home !== undefined) {
     return { home };
   }
@@ -145,7 +146,7 @@ export function runDetekt({
     return;
   }
   const classpath = detektClasspath({
-    detektStdlib: tools['detekt-stdlib'] ?? [],
+    detektStdlib: resolvedTool(tools, 'detekt-stdlib'),
     javaClassDirectories,
     libraries: [...classpaths.mainCompile, ...classpaths.testCompile],
     ownOutputs: [module.outputDirectory, module.testOutputDirectory],

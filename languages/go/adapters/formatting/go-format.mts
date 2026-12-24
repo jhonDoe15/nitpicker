@@ -3,7 +3,11 @@ import { run } from '../execution/go-process.mts';
 import { toolCommand } from '../execution/go-tools.mts';
 import { formatterOptions } from './go-formatters.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
-import type { FindingRow, GoContext } from '../go-types.mts';
+import type { FindingRow, GoContext, GoFormatting } from '../go-types.mts';
+
+type FormatContext = Pick<GoContext, 'policyRoot' | 'toolPrecedence'> & {
+  readonly formatting: Pick<GoFormatting, 'from'>;
+};
 
 const FORMAT_RULE = 'format';
 const CHUNK = 400;
@@ -26,7 +30,7 @@ function chunks(files: readonly string[]) {
   );
 }
 
-function optionsOf(context: GoContext, formatter: string) {
+function optionsOf(context: FormatContext, formatter: string) {
   return formatterOptions(context.policyRoot, formatter, context.toolPrecedence?.[formatter]);
 }
 
@@ -50,7 +54,7 @@ export function unformattedFiles(
   return [...new Set(listed.map((file) => file.split(path.sep).join('/')))].sort();
 }
 
-function formatMessage(context: GoContext, formatter: string) {
+function formatMessage(context: FormatContext, formatter: string) {
   const from = context.formatting.from;
   const detected = from === undefined ? '' : ` (the project's formatter, from ${from})`;
   const command = [formatter, ...optionsOf(context, formatter), '-w'].join(' ');
@@ -58,7 +62,7 @@ function formatMessage(context: GoContext, formatter: string) {
 }
 
 export function formatFindings(
-  context: GoContext,
+  context: FormatContext,
   { formatter, files }: { formatter: string; files: readonly string[] },
 ): FindingRow[] {
   const message = formatMessage(context, formatter);

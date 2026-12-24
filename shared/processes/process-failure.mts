@@ -5,6 +5,8 @@ const NODE_NOTICE =
   /^\(node:\d+\) (?:\[DEP\d+\] )?(?!UnhandledPromiseRejection)[A-Za-z]*Warning: /u;
 const CARRIES_ERROR = /\b[A-Za-z]*Error\b/u;
 const TRACE_HINT = /^\(Use `node --trace-/u;
+const MILLISECONDS_PER_MINUTE = 60000;
+const MESSAGE_TAIL_LENGTH = 3000;
 
 type OutputText = string | Buffer | undefined;
 
@@ -49,4 +51,15 @@ export function describeProcessEnd(
     return `${name} ${signalEnd(result.signal)}${place}${detail === '' ? '' : `: ${detail}`}`;
   }
   return `${name} exited with ${String(result.status)}${place}: ${detail || 'no diagnostic output'}`;
+}
+
+export function minutesOf(timeoutMs: number): string {
+  return String(timeoutMs / MILLISECONDS_PER_MINUTE);
+}
+
+export function diagnosticTail(output: string): string {
+  if (output === '') {
+    return 'no diagnostic output';
+  }
+  return output.length > MESSAGE_TAIL_LENGTH ? `...${output.slice(-MESSAGE_TAIL_LENGTH)}` : output;
 }

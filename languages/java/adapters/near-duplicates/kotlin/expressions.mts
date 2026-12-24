@@ -9,6 +9,7 @@ import {
   numberText,
   opaque,
   present,
+  required,
   textOf,
   typeNode,
 } from '../tree/nodes.mts';
@@ -44,7 +45,7 @@ function navigationOf(source: Node, context: KotlinContext): PlacedNode {
 }
 
 function unaryOf(source: Node, context: KotlinContext): PlacedNode {
-  const argument = field(source, 'argument') ?? codeChildren(source)[0];
+  const argument = required(source, 'argument');
   const operator = operatorText(source);
   if (operator === '++' || operator === '--') {
     const prefix = present(source.children[0]).type === operator;

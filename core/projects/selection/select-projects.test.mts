@@ -276,3 +276,12 @@ describe('one folder gated by two presets', () => {
     expect(sharedChoice(['README.md'])).toEqual(['.@java']);
   });
 });
+
+describe('toolchain files of a project without a preset', () => {
+  it('are the TypeScript ones', () => {
+    expect([
+      isToolchainFileFor(undefined, 'package.json'),
+      isToolchainFileFor('unknown', 'pyproject.toml'),
+    ]).toEqual([true, false]);
+  });
+});

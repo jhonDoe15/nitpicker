@@ -113,3 +113,21 @@ tester.run('react-no-stale-state-update', rule, {
     ),
   ],
 });
+
+tester.run('react-no-stale-state-update outside a function', rule, {
+  valid: [
+    {
+      filename,
+      code: "import { useState } from 'react'; const [page, setPage] = useState(0); setPage(page + 1); setPage(page + 1);",
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('react-no-stale-state-update with unusual state pairs', rule, {
+  valid: [
+    valid('let pair; const run = () => { pair(page + 1); pair(page + 2); };'),
+    valid('const [{ a }, setPair] = useState({ a: 1 }); const run = () => { setPair({ a }); };'),
+  ],
+  invalid: [],
+});

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   LOG_STRING_CONCATENATION,
   SHELL_COMMAND,
@@ -89,11 +90,8 @@ export function logTemplates(scanned: Scanned): { rule: string; offset: number }
 
 export function shellCommands(scanned: Scanned): Flagged[] {
   return [...scanned.code.matchAll(LITERAL_PAIR)].flatMap(({ index, 0: text }) => {
-    const second = literalAt(scanned, index + text.length - 1);
-    const first = scanned.literals.find(({ end }) => end === index + 1);
-    if (first === undefined || second === undefined) {
-      return [];
-    }
+    const second = present(literalAt(scanned, index + text.length - 1));
+    const first = present(scanned.literals.find(({ end }) => end === index + 1));
     return SHELLS.has(first.text) && SHELL_FLAGS.has(second.text)
       ? [{ rule: SHELL_COMMAND, offset: first.start, subject: `${first.text} ${second.text}` }]
       : [];

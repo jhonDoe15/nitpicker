@@ -1,0 +1,29 @@
+{
+  "issue": 5061,
+  "language": "rust",
+  "rules": ["no-boolean-flag-parameter"],
+  "expect": "Reports a public function whose bool parameter only picks what it does, when its callers write both values out. No wrong reports.",
+  "cases": [
+    {
+      "name": "nushell",
+      "kind": "sample",
+      "repo": "https://github.com/nushell/nushell",
+      "commit": "53022ae7c0a47419b7b6a049bd31d72ce2a6c4ac",
+      "files": ["crates"]
+    },
+    {
+      "name": "tokio",
+      "kind": "sample",
+      "repo": "https://github.com/tokio-rs/tokio",
+      "commit": "dd77de25ced8055364479293555b3f9d306463b9",
+      "files": ["tokio/src", "tokio-util/src"]
+    },
+    {
+      "name": "clap",
+      "kind": "sample",
+      "repo": "https://github.com/clap-rs/clap",
+      "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+      "files": ["clap_derive/src", "clap_builder/src", "clap_complete/src"]
+    }
+  ]
+}

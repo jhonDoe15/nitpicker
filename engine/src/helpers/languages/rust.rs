@@ -134,7 +134,33 @@ fn declared(file: &SourceFile, item: Node, unit: String, seen: &Seen) -> Option<
     };
     let owner = (!owner.is_empty()).then(|| owner.join("::"));
     let line = item.start_position().row as u32 + 1;
-    Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner, traits, extra: String::new() })
+    let extra = signature(file, item);
+    Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner, traits, extra })
+}
+
+fn signature(file: &SourceFile, item: Node) -> String {
+    let own = named_children(item).into_iter().filter(|part| matches!(part.kind(), "type_parameters" | "where_clause"));
+    let mut found: Vec<&str> = own.map(|part| file.text_of(part)).collect();
+    let written = file.text_of(item);
+    let itself = written.split(|letter: char| !letter.is_alphanumeric() && letter != '_').any(|word| word == "Self");
+    let mut at = crate::engine::source::parent(item);
+    while let Some(node) = at {
+        if node.kind() == "impl_item" {
+            let bounds = named_children(node).into_iter().filter(|part| part.kind() == "where_clause");
+            let fields = ["type_parameters", "type", "trait"].into_iter();
+            let fields = fields.filter(|field| itself || *field == "type_parameters");
+            let parts = fields.filter_map(|field| node.child_by_field_name(field)).chain(bounds);
+            found.extend(parts.map(|part| file.text_of(part)));
+        }
+        at = crate::engine::source::parent(node);
+    }
+    found.join(" ")
+}
+
+fn declare(file: &SourceFile, node: Node, module: &str, source: &mut Source) {
+    if let Some(name) = node.child_by_field_name("name").map(|name| file.text_of(name)) {
+        source.origins.insert(name.to_string(), format!("{module}::{name}"));
+    }
 }
 
 struct Seen {
@@ -187,11 +213,18 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         }
         "use_declaration" => uses(&file, node, "", &mut source),
         "function_item" => functions.push(node),
+        "trait_item" | "type_item" if node.child_by_field_name("body").is_none() || node.kind() == "trait_item" => {
+            declare(&file, node, &module, &mut source);
+            if node.kind() == "trait_item" {
+                source.members.extend(private_methods(&file, node));
+            }
+        }
         "struct_item" | "enum_item" | "union_item" => {
+            declare(&file, node, &module, &mut source);
             let found = node.child_by_field_name("name").filter(|_| public(&file, node) == Some(Visibility::Public));
             seen.public_types.extend(found.map(|found| file.text_of(found).to_string()));
         }
-        "impl_item" | "trait_item" => source.members.extend(private_methods(&file, node)),
+        "impl_item" => source.members.extend(private_methods(&file, node)),
         _ => {}
     });
     for origin in source.origins.values_mut() {

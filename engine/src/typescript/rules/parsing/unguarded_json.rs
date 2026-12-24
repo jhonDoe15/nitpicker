@@ -1,6 +1,8 @@
 //! `no-unguarded-json-parse`: `JSON.parse` of file, storage or message text outside a `try` with a `catch`. Ported
 //! from `no-unguarded-json-parse.mts`.
+use super::guarded_callers::is_guarded_by_callers;
 use super::stored_text::is_stored_text;
+use std::path::Path;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use oxc_span::Span;
@@ -54,7 +56,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         let argument = node.list("arguments").into_iter().next().flatten().filter(|argument| !argument.is("SpreadElement"));
         let parse = node.node("callee").is_some_and(is_json_parse);
-        if parse && argument.is_some_and(|argument| is_stored_text(scopes, &text_of, argument)) && !is_handled(node) {
+        if parse && argument.is_some_and(|argument| is_stored_text(scopes, &text_of, argument)) && !is_handled(node) && !is_guarded_by_callers(scopes, view.program(), Path::new(context.file.path), node) {
             found.push((node.start(), node.end()));
         }
     }

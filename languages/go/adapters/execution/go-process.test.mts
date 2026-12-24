@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGoContext } from '../typed/go-run-readers.mts';
+import { createGoContext } from '../go-steps.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { run } from './go-process.mts';
 
@@ -40,5 +40,36 @@ describe('Go tool deadlines', () => {
       'go vet timed out after 90 minutes',
     );
     expect(calls[0]?.timeout).toBe(90 * 60_000);
+  });
+});
+
+describe('what a failed Go command reports', () => {
+  function messageOf(command: readonly string[], result: Result): string {
+    const { context } = contextWith({}, result);
+    try {
+      run(context, command, { rule: 'failed' });
+    } catch (error) {
+      return error instanceof Error ? error.message : '';
+    }
+    return '';
+  }
+
+  it('keeps only the end of a long output', () => {
+    const message = messageOf(['go', 'vet'], { status: 1, stdout: 'a'.repeat(5000), stderr: 'z' });
+    expect(message.startsWith('go vet exited 1:\n...aaa')).toBe(true);
+    expect(message.endsWith('a\nz')).toBe(true);
+    expect(message.length).toBe('go vet exited 1:\n...'.length + 3000);
+  });
+
+  it('says there was no output when the command wrote none', () => {
+    expect(messageOf(['go', 'vet'], { status: 2 })).toBe('go vet exited 2:\nno diagnostic output');
+  });
+
+  it.each([
+    ['ENOENT', 'golangci-lint was not found'],
+    ['EACCES', 'golangci-lint run could not run: denied'],
+  ])('explains a %s start failure of another program', (code, expected) => {
+    const error = Object.assign(new Error('denied'), { code });
+    expect(messageOf(['golangci-lint', 'run'], { status: null, error })).toBe(expected);
   });
 });

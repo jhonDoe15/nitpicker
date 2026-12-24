@@ -79,7 +79,8 @@ const PMD_COUNTS = new Map<string, CountedRule>([
 const COUPLED_CLASSES = / classes \[.*\]/u;
 
 function countedRule(finding: unknown): CountedRule | undefined {
-  const name = (textOf(fieldOf(finding, 'rule')).split('.').at(-1) ?? '').replace(/Check$/u, '');
+  const qualified = textOf(fieldOf(finding, 'rule'));
+  const name = qualified.slice(qualified.lastIndexOf('.') + 1).replace(/Check$/u, '');
   const tool = fieldOf(finding, 'tool');
   if (tool === 'checkstyle') {
     return CHECKSTYLE_COUNTS.get(name);

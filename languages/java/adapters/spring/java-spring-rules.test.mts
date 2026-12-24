@@ -206,6 +206,33 @@ describe('actuator-exposure: sensitive endpoints and access', () => {
     ]);
   });
 
+  it.each([
+    ['${EXPOSED:env,health}', 'env'],
+    ['${EXPOSED:health,env}', 'env'],
+    ['health,${EXPOSED:env},info', 'env'],
+    ['${OUTER:${INNER:heapdump}}', 'heapdump'],
+    ['${EXPOSED:env,${MORE}}', 'env'],
+    ['${EXPOSED:${MORE},env}', 'env'],
+  ])('reads the default of the placeholder in %s', (value, names) => {
+    const text = `${exposure}=${value}`;
+
+    expect(read({ [resource('application.properties')]: text }, { jpa: false })).toEqual([
+      actuator(1, exposure, sensitive(names)),
+    ]);
+  });
+
+  it('reports a wildcard written as a placeholder default', () => {
+    const text = `${exposure}=\${EXPOSED:*}`;
+
+    expect(read({ [resource('application.properties')]: text }, { jpa: false })).toHaveLength(1);
+  });
+
+  it('accepts safe and absent placeholder defaults', () => {
+    const text = `${exposure}=\${EXPOSED:health,info},\${MORE},\${NONE:}`;
+
+    expect(read({ [resource('application.properties')]: text }, { jpa: false })).toEqual([]);
+  });
+
   it('accepts health, info and metrics, closed access, and local profiles', () => {
     expect(
       read(

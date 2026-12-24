@@ -38,6 +38,10 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
     for path in &ends {
         walk.leave(path, if path.flow == Flow::Throw { Leave::Throw } else { Leave::Return });
     }
+    let mut completing = ends.iter().filter(|path| path.flow != Flow::Throw).map(|path| &path.written);
+    let stored_on_return = completing.next().cloned().unwrap_or_default();
+    let stored_on_return =
+        completing.fold(stored_on_return, |all, written| all.intersection(written).cloned().collect());
     for index in first..walk.writes.len() {
         let mut holding = ends.iter().filter(|path| path.flow != Flow::Throw && path.done.contains(&index));
         let after = holding.next().map(|path| path.checks.clone()).unwrap_or_default();
@@ -48,6 +52,7 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
     }
     Method {
         name: body.name.clone(),
+        file: body.file.clone(),
         line: body.line,
         construction: body.construction,
         deferred: body.deferred,
@@ -59,6 +64,9 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
             .collect(),
         calls: std::mem::take(&mut walk.calls).into_iter().collect(),
         groups: std::mem::take(&mut walk.groups).into_iter().collect(),
+        stored_on_return,
+        plain: body.plain.clone(),
+        tested: body.tested.clone(),
     }
 }
 

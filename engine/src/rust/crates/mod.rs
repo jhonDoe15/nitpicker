@@ -22,8 +22,9 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
+pub use scope::plain as plain_name;
 pub use manifest::{Dependency, Package};
-pub use resolve::Model;
+pub use resolve::{Import, Model};
 pub use scope::plain;
 
 pub fn imports(
@@ -63,7 +64,7 @@ const DEPTH: usize = 32;
 
 /// The absolute form of a path with `.` and `..` taken out by their text, so the same file has one key however
 /// it was reached (`#[path = "../x.rs"]`, a relative run root).
-fn normal(path: &Path) -> PathBuf {
+pub(in crate::rust) fn normal(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut clean = PathBuf::new();
     for part in absolute.components() {

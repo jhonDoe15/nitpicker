@@ -80,10 +80,14 @@ const TAGS = [
 ];
 const MARKUP = new RegExp(`(?<![\\w)\\]])<\\/?(?:${TAGS.join('|')})(?=[\\s>/]|$)`, 'u');
 
+const OPTION_PLACEHOLDER = /--[\w-]+[ =]<[\w-]+>/gu;
 const COMPONENT_TAG = /<[A-Z][\w.]*(?=[\s>/]|$)/u;
 
 export function isMarkup(texts: readonly string[]): boolean {
-  return texts.some((text) => MARKUP.test(text)) && !texts.some((text) => COMPONENT_TAG.test(text));
+  return (
+    texts.some((text) => MARKUP.test(text.replaceAll(OPTION_PLACEHOLDER, ''))) &&
+    !texts.some((text) => COMPONENT_TAG.test(text))
+  );
 }
 
 export function fragmentOf(node: Node): Fragment | undefined {
@@ -107,13 +111,10 @@ export function fragmentOf(node: Node): Fragment | undefined {
 
 export function isFragmentTop(node: Node): boolean {
   const holder = node.parent;
-  if (holder === undefined) {
-    return true;
-  }
   if (node.type === AST_NODE_TYPES.TemplateLiteral) {
-    return holder.type !== AST_NODE_TYPES.TaggedTemplateExpression;
+    return holder?.type !== AST_NODE_TYPES.TaggedTemplateExpression;
   }
-  return !(holder.type === AST_NODE_TYPES.BinaryExpression && holder.operator === '+');
+  return !(holder?.type === AST_NODE_TYPES.BinaryExpression && holder.operator === '+');
 }
 
 const DIAGNOSTIC_CALLS = new Set<string>([
@@ -129,21 +130,23 @@ const DIAGNOSTIC_CALLS = new Set<string>([
 
 export function isDiagnosticText(node: Node): boolean {
   const holder = node.parent;
-  if (holder === undefined) {
-    return false;
-  }
-  if (holder.type === AST_NODE_TYPES.ThrowStatement) {
+  if (holder?.type === AST_NODE_TYPES.ThrowStatement) {
     return true;
   }
-  if (
-    holder.type !== AST_NODE_TYPES.NewExpression &&
-    holder.type !== AST_NODE_TYPES.CallExpression
-  ) {
-    return false;
-  }
-  const name = calleeNameOf(holder.callee) ?? '';
   return (
-    holder.arguments.some((argument) => argument === node) &&
+    (holder?.type === AST_NODE_TYPES.NewExpression ||
+      holder?.type === AST_NODE_TYPES.CallExpression) &&
+    isDiagnosticArgument(holder, node)
+  );
+}
+
+function isDiagnosticArgument(
+  { callee, arguments: args }: TSESTree.NewExpression | TSESTree.CallExpression,
+  node: Node,
+): boolean {
+  const name = String(calleeNameOf(callee));
+  return (
+    args.some((argument) => argument === node) &&
     (/Error$/u.test(name) || DIAGNOSTIC_CALLS.has(name))
   );
 }

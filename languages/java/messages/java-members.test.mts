@@ -64,6 +64,18 @@ function placeOf(snippet: string): string {
 }
 
 describe('javaOutline and placeAt', () => {
+  it('does not name a member after an annotation with an array argument', () => {
+    const [type] = javaOutline('class Db {\n @Route(path={1})\n void get() { x(); }\n}');
+
+    expect(type?.members.map(({ name }) => name)).not.toContain('Route');
+  });
+
+  it('names a method after an annotation with nested parentheses', () => {
+    const [type] = javaOutline('class Db {\n @Effect(a(b(1)))\n static void seed() { x(); }\n}');
+
+    expect(type?.members.map(({ kind, name }) => [kind, name])).toEqual([['method', 'seed']]);
+  });
+
   it.each([
     ['Files.size(Path.of("a"))', 'Shop field COUNTS true'],
     ['Files.delete(Path.of("later"))', 'Shop field LATER true'],

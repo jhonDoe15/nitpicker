@@ -9,6 +9,7 @@ import { unwrapped } from '../../security/security-values.mts';
 import { calleeNameOf, operandsOf } from '../../typed/syntax-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { textReceiverOf } from '../replace-chains.mts';
+import { isAuthoredText } from './authored-values.mts';
 
 type Node = TSESTree.Node;
 export type TypeOf = (node: Node) => TypeScript.Type;
@@ -76,20 +77,25 @@ function structurePlan(target: Node): Plan {
     return hasDollar(target) ? SETTLED : { settled: false, needs: target.expressions };
   }
   if (target.type === AST_NODE_TYPES.BinaryExpression) {
-    const operands = operandsOf(target, '+');
-    if (operands.some((operand) => stringValue(operand)?.includes('$') === true)) {
-      return SETTLED;
-    }
-    return target.operator === '+' ? { settled: false, needs: operands } : UNSAFE;
+    return binaryPlan(target);
   }
   if (target.type === AST_NODE_TYPES.ConditionalExpression) {
     return { settled: false, needs: [target.consequent, target.alternate] };
   }
-  if (target.type !== AST_NODE_TYPES.CallExpression) {
-    return UNSAFE;
+  return target.type === AST_NODE_TYPES.CallExpression ? callPlan(target) : UNSAFE;
+}
+
+function binaryPlan(target: TSESTree.BinaryExpression): Plan {
+  const operands = operandsOf(target, '+');
+  if (operands.some((operand) => stringValue(operand)?.includes('$') === true)) {
+    return SETTLED;
   }
+  return target.operator === '+' ? { settled: false, needs: operands } : UNSAFE;
+}
+
+function callPlan(target: TSESTree.CallExpression): Plan {
   const source = textSource(target);
-  if (isEscapingReplace(target) || ESCAPE_NAME.test(calleeNameOf(target.callee) ?? '')) {
+  if (isEscapingReplace(target) || ESCAPE_NAME.test(String(calleeNameOf(target.callee)))) {
     return SETTLED;
   }
   return source === undefined ? UNSAFE : { settled: false, needs: [source] };
@@ -101,7 +107,11 @@ function planFor(env: ReplacementEnv, { node, depth }: Visit): Plan {
   if (depth > MAX_DEPTH) {
     return UNSAFE;
   }
-  if (stringValue(target) !== undefined || isPlainType(typeOf(target))) {
+  if (
+    stringValue(target) !== undefined ||
+    isAuthoredText(context, unwrapped(node)) ||
+    isPlainType(typeOf(target))
+  ) {
     return SETTLED;
   }
   return structurePlan(target);

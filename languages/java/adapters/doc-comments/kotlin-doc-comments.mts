@@ -152,7 +152,7 @@ function wordAt(code: string, at: number): string | undefined {
 
 function afterAnnotation(code: string, at: number): number {
   ANNOTATION.lastIndex = at;
-  const end = at + (ANNOTATION.exec(code)?.[0].length ?? 0);
+  const end = at + Number(ANNOTATION.exec(code)?.[0].length);
   if (code[end] === '[') {
     return closingIndex(code, end) + 1;
   }
@@ -221,7 +221,7 @@ function propertyDeclaration(code: string, at: number): Declared | undefined {
 function enumEntry(code: string, at: number, { keyword, scope }: Member): Declared | undefined {
   const end = skipSpace(code, at + (keyword?.length ?? 0));
   const entry = scope.type?.kind === 'enum' && keyword !== undefined && keyword !== 'init';
-  return entry && (end === code.length || ENUM_ENTRY_END.includes(code[end] ?? ''))
+  return entry && ENUM_ENTRY_END.includes(code.charAt(end))
     ? { name: unquoted(keyword) }
     : undefined;
 }

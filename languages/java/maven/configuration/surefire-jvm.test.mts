@@ -79,7 +79,7 @@ describe('testJvmArguments', () => {
     const plugin = configuration(
       '<argLine>-Dorder=argLine</argLine>' +
         '<systemProperties><property><name>legacy</name><value>a,b</value></property>' +
-        '<flat>x</flat><property><name>empty</name></property></systemProperties>',
+        '<flat>x</flat><bare/><property><name>empty</name></property></systemProperties>',
     );
     const execution = configuration(
       '<systemPropertyVariables><order>variables</order><quote>say &quot;hi&quot;</quote>' +
@@ -90,6 +90,7 @@ describe('testJvmArguments', () => {
       '-Dorder=argLine',
       '-Dlegacy=a,b',
       '-Dflat=x',
+      '-Dbare=',
       '-Dempty=',
       '-Dorder=variables',
       '-Dquote=say "hi"',

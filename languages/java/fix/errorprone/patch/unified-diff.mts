@@ -1,6 +1,6 @@
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u;
-const OLD_FILE = /^--- (.*)$/u;
-const NEW_FILE = /^\+\+\+ (.*)$/u;
+const FILE_START = /^--- .*\n\+\+\+ .*$/u;
+const FILE_MARKER_LENGTH = '--- '.length;
 const NO_NEWLINE = '\\';
 const NULL_FILE = '/dev/null';
 const KINDS = new Set([' ', '-', '+']);
@@ -22,7 +22,7 @@ type Counts = { readonly old: number; readonly added: number };
 type Read<T> = T & { readonly end: number };
 
 function pathOf(header: string): string | undefined {
-  const raw = (header.split('\t')[0] ?? '').trimEnd();
+  const raw = header.replace(/\t[\s\S]*$/u, '').trimEnd();
   const unquoted = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
   return unquoted === NULL_FILE ? undefined : unquoted;
 }
@@ -74,8 +74,11 @@ function readLines(
   return { lines, used };
 }
 
-function readHunk(rows: readonly string[], start: number): Read<{ readonly hunk: Hunk }> {
-  const match = HUNK_HEADER.exec(rows[start] ?? '') ?? [];
+function readHunk(
+  rows: readonly string[],
+  start: number,
+  match: RegExpExecArray,
+): Read<{ readonly hunk: Hunk }> {
   const counts = { old: countOf(match[2]), added: countOf(match[4]) };
   const { lines, used } = readLines(rows.slice(start + 1), counts);
   const found = seen(lines);
@@ -97,33 +100,33 @@ function readHunk(rows: readonly string[], start: number): Read<{ readonly hunk:
 }
 
 function isFileStart(rows: readonly string[], index: number): boolean {
-  return OLD_FILE.test(rows[index] ?? '') && NEW_FILE.test(rows[index + 1] ?? '');
+  return FILE_START.test(rows.slice(index, index + 2).join('\n'));
 }
 
 function readFile(rows: readonly string[], start: number): Read<{ readonly file: PatchFile }> {
   const hunks: Hunk[] = [];
   let cursor = start + 2;
-  for (const index of rows.keys()) {
+  for (const [index, row] of rows.entries()) {
     if (index < cursor) {
       continue;
     }
     if (isFileStart(rows, index)) {
       break;
     }
-    if (HUNK_HEADER.test(rows[index] ?? '')) {
-      const read = readHunk(rows, index);
+    const header = HUNK_HEADER.exec(row);
+    if (header !== null) {
+      const read = readHunk(rows, index, header);
       hunks.push(read.hunk);
       cursor = read.end;
     } else {
       cursor = index + 1;
     }
   }
+  const [oldPath, newPath] = rows
+    .slice(start, start + 2)
+    .map((row) => pathOf(row.slice(FILE_MARKER_LENGTH)));
   return {
-    file: {
-      oldPath: pathOf(OLD_FILE.exec(rows[start] ?? '')?.[1] ?? ''),
-      newPath: pathOf(NEW_FILE.exec(rows[start + 1] ?? '')?.[1] ?? ''),
-      hunks,
-    },
+    file: { oldPath, newPath, hunks },
     end: cursor,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { parseCoverProfile } from '../typed/go-readers.mts';
+import { parseCoverProfile } from './coverage-profile.mts';
 import { goBranchFindings } from './go-branch-coverage.mts';
 import { goCrapFindings } from './go-crap.mts';
 import type { FindingRow, Position } from '../go-types.mts';
@@ -86,6 +86,14 @@ describe('Go coverage', () => {
       statements: 2,
       count: 1,
     });
+  });
+
+  it('keeps no file of a profile whose module path is unknown, and reads set mode as uncounted', () => {
+    const uncounted = parseCoverProfile(
+      'mode: set\nexample.com/shop/a.go:1.1,2.2 1 1\n',
+      undefined,
+    );
+    expect(uncounted).toEqual({ counted: false, files: new Map() });
   });
 
   it('measures each branch outcome from its block, and implicit outcomes from the evaluations', () => {
@@ -223,5 +231,37 @@ example.com/shop/shop/size.go:13.2,13.15 1 0
     expect(
       goCrapFindings({ functions: elsewhere, branches: [], profile, functionText: () => 'x' }),
     ).toEqual([]);
+  });
+});
+
+describe('Go branches the profile cannot answer', () => {
+  const profile = parseCoverProfile(PROFILE, 'example.com/shop');
+  const branch = (file: string, line: number, column: number) => ({
+    file,
+    function: 'Grade',
+    at: at(line, 2),
+    arms: [arm('the if body', at(line, column))],
+  });
+
+  it('leaves out a file the profile lacks, an arm with no block and a line past the file', () => {
+    const findings = goBranchFindings({
+      branches: [
+        branch('shop/other.go', 4, 16),
+        branch('shop/grade.go', 4, 99),
+        branch('shop/grade.go', 10, 15),
+      ],
+      profile,
+      sourceLines: () => [],
+    });
+    expect(findings).toEqual([]);
+  });
+
+  it('numbers two branches with the same source line', () => {
+    const findings = goBranchFindings({
+      branches: [branch('shop/grade.go', 10, 15), branch('shop/grade.go', 10, 15)],
+      profile,
+      sourceLines: () => SOURCE,
+    });
+    expect(new Set(findings.map(({ identity }) => identity)).size).toBe(2);
   });
 });

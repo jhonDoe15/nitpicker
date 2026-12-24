@@ -198,3 +198,32 @@ describe('releaseChangelog', () => {
     );
   });
 });
+
+describe('unusual merge records and headings', () => {
+  it('titles a merge commit with an empty body after its branch', () => {
+    const log = record('Merge pull request #3 from o/branch', '', 'core/a.mjs');
+
+    expect(parseMergeLog(log)).toEqual([{ number: 3, title: 'o/branch', files: ['core/a.mjs'] }]);
+  });
+
+  it('keeps a hand-written heading after the known ones', () => {
+    const text = CHANGELOG.replace('### Fixed', '### Removed');
+
+    const released = releaseChangelog(text, {
+      version: '1.1.0',
+      date: '2026-02-03',
+      pullRequests: [pullRequest(9, 'Add a rule')],
+    });
+
+    expect(released.indexOf('### Added')).toBeLessThan(released.indexOf('### Removed'));
+  });
+});
+
+describe('a changelog without its link definitions', () => {
+  it('is refused', () => {
+    const release = { version: '1.1.0', date: '2026-02-03', pullRequests: [] };
+    const text = '## [Unreleased]\n\n- A change (#1).\n';
+
+    expect(() => releaseChangelog(text, release)).toThrow('has no [Unreleased] link definition');
+  });
+});

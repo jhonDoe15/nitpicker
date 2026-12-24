@@ -1,6 +1,6 @@
 import { goConsoleFacts } from '../tests/test-console.mts';
 import { goDesignFacts } from './go-design-facts.mts';
-import { directoryOf, goPackages } from '../typed/go-readers.mts';
+import { directoryOf, goPackages } from './go-packages.mts';
 import type {
   GoFacts,
   GoFactRole,
@@ -12,6 +12,7 @@ import type {
   GoUnitFact,
   TestRun,
 } from '../go-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type FactsReport = Pick<InspectReport, 'files' | 'definitions' | 'usages'> &
   Partial<Pick<InspectReport, 'design' | 'docComments'>> &
@@ -33,7 +34,7 @@ function definitionIndex(report: Pick<InspectReport, 'files' | 'definitions'>) {
   for (const definition of report.definitions) {
     const key = scopeKey(directoryOf(definition.file), packageOf.get(definition.file));
     const names = index.get(key) ?? new Map<string, string[]>();
-    names.set(definition.name, [...(names.get(definition.name) ?? []), definition.file]);
+    addToGroup(names, definition.name, definition.file);
     index.set(key, names);
   }
   return {
@@ -53,7 +54,7 @@ function importedScopes(usage: GoUsage, packages: GoPackages): [string, string][
 }
 
 function addEdge(edges: Edges, { from, to, name }: { from: string; to: string; name?: string }) {
-  const key = `${from}\0${to}`;
+  const key = JSON.stringify([from, to]);
   const edge = edges.get(key) ?? { from, to, names: new Set() };
   if (name !== undefined) {
     edge.names.add(name);

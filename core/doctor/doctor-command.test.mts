@@ -162,16 +162,20 @@ describe('nitpicker doctor', () => {
     expect(lineOf(text, 'TypeScript compiler')).not.toBe('');
   });
 
-  it('checks the toolchains of Rust and Python projects', async () => {
-    const rust = await doctor(
+  it('checks the toolchains of a Rust project', async () => {
+    const { text } = await doctor(
       project({ 'nitpicker.config.json': '{"preset":"rust"}', 'Cargo.toml': '' }),
     );
-    const python = await doctor(
+
+    expect(lineOf(text, 'cargo')).not.toBe('');
+  });
+
+  it('checks the environment of a Python project', async () => {
+    const { text } = await doctor(
       project({ 'nitpicker.config.json': '{"preset":"python"}', 'pyproject.toml': '' }),
     );
 
-    expect(lineOf(rust.text, 'cargo')).not.toBe('');
-    expect(lineOf(python.text, 'Python environment')).toMatch(
+    expect(lineOf(text, 'Python environment')).toMatch(
       /^(?:ok|problem) \| Python environment \| path(?:: [^|]+)? \| \(change with "python\.environment" in the config\)$/u,
     );
   });

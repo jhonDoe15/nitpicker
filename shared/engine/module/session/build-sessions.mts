@@ -14,18 +14,20 @@ export type BuildSessions = {
   readonly stop: () => void;
 };
 
-export function stopSessions(directory: string): void {
+export function stopSessions(directory: string, waitMs: number = FINISH_WAIT_MS): void {
   const folders = existsSync(directory)
     ? readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isDirectory())
     : [];
   for (const folder of folders) {
     writeFileSync(insideFolder(directory, `${folder.name}/${FINISH_FILE}`, 'session file'), '');
   }
-  waitUntil(
+  const finished = waitUntil(
     () => !folders.some((folder) => serving(insideFolder(directory, folder.name, 'session'))),
-    FINISH_WAIT_MS,
+    waitMs,
   );
-  rmSync(directory, { recursive: true, force: true });
+  if (finished) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function openBuildSessions(

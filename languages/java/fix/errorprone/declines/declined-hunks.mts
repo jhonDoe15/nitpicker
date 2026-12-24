@@ -33,8 +33,8 @@ function removedTexts(entry: LabeledHunk): string[] {
 
 function namesIn(texts: readonly string[], pattern: RegExp): string[] {
   return texts
-    .flatMap((text) => [...text.matchAll(pattern)].map((match) => match[1] ?? ''))
-    .filter((name) => name !== '' && !KEYWORDS.has(name));
+    .flatMap((text) => [...text.matchAll(pattern)].flatMap((match) => match.slice(1, 2)))
+    .filter((name) => !KEYWORDS.has(name));
 }
 
 function removesQuotedName(pattern: RegExp): Decline {
@@ -50,17 +50,19 @@ function depthOf(character: string): number {
 }
 
 function topLevelParts(text: string, open: number): string[] | undefined {
-  const parts = [''];
+  const parts: string[] = [];
+  let part = '';
   let depth = 0;
   for (const character of text.slice(open + 1).split('')) {
     depth += depthOf(character);
     if (depth < 0) {
-      return parts;
+      return [...parts, part];
     }
     if (depth === 0 && character === ',') {
-      parts.push('');
+      parts.push(part);
+      part = '';
     } else {
-      parts.push(`${parts.pop() ?? ''}${character}`);
+      part += character;
     }
   }
   return undefined;
@@ -79,10 +81,11 @@ function dropsArrayOfOne(entry: LabeledHunk): boolean {
 
 function removesQuotedMethod(entry: LabeledHunk, { quoted }: ProjectNames): boolean {
   const declared = removedTexts(entry)
-    .map((text) => DECLARED_METHOD.exec(text))
-    .find(
-      (match) => match !== null && !NOT_TYPES.test(match[0]) && !KEYWORDS.has(match[1] ?? ''),
-    )?.[1];
+    .flatMap((text) => {
+      const match = DECLARED_METHOD.exec(text);
+      return match === null || NOT_TYPES.test(match[0]) ? [] : match.slice(1, 2);
+    })
+    .find((name) => !KEYWORDS.has(name));
   return declared === undefined || quoted(declared);
 }
 

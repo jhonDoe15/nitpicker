@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compiledSources, sourceReader } from './source-text.mts';
+import { compiledSources, projectSources, sourceReader } from './source-text.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -86,5 +86,24 @@ describe('sourceReader', () => {
     );
 
     expect(compiledSources(root)).toStrictEqual(['/a/A.java']);
+  });
+});
+
+describe('projectSources', () => {
+  it('keys a file it did not compile without an encoding', () => {
+    const { keyOf } = projectSources([reportRootWith({ 'main.args': ['-encoding'] })]);
+
+    expect(keyOf('A.java')).toBe('\0A.java');
+  });
+});
+
+describe('a report root without argument files', () => {
+  it('compiled nothing and reads any file as UTF-8', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-source-text-'));
+    roots.push(root);
+    const file = path.join(root, 'A.java');
+    writeFileSync(file, 'é');
+
+    expect([compiledSources(root), sourceReader(root)(file)]).toEqual([[], 'é']);
   });
 });

@@ -159,7 +159,8 @@ describe('renderTextReport', () => {
       toolErrors: [],
     });
 
-    expect(text).toMatch(/^crap: .* skipped \(coverage failed\)$/mu);
+    const crap = text.split('\n').find((line) => line.startsWith('crap: '));
+    expect(crap).toMatch(/^crap: .* skipped \(coverage failed\)$/u);
     expect(text).not.toMatch(/^coverage: .*skipped/mu);
   });
 

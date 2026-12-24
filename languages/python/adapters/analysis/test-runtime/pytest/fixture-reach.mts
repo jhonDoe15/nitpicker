@@ -15,6 +15,7 @@ type Scope = {
 };
 type ScopeInput = Omit<Scope, 'conftests' | 'tables'> & { files: readonly string[] };
 type FixtureRequest = { name: string; from: number };
+type Provided = { index: number; file: string; requests: ReadonlySet<string> };
 
 const NO_FIXTURES: Literals[string]['fixtures'] = [];
 
@@ -72,9 +73,9 @@ function ownAndImported(scope: Scope, file: string): string[] {
 }
 
 function providersOf(scope: Scope, test: string): Provider[] {
-  const conftests = ancestorDirectories(test)
-    .filter((directory) => scope.conftests.has(directory))
-    .flatMap((directory) => scope.conftests.get(directory) ?? []);
+  const conftests = ancestorDirectories(test).flatMap(
+    (directory) => scope.conftests.get(directory) ?? [],
+  );
   const files = new Set([
     ...ownAndImported(scope, test),
     ...pluginFiles(scope, test),
@@ -108,15 +109,21 @@ function autouseNames(providers: readonly Provider[]): string[] {
   );
 }
 
-function providerIndex(providers: readonly Provider[], { name, from }: FixtureRequest): number {
-  return providers.findIndex(({ table }, position) => position >= from && table.has(name));
+function providing(
+  providers: readonly Provider[],
+  { name, from }: FixtureRequest,
+): Provided | undefined {
+  for (const [index, { file, table }] of providers.entries()) {
+    const definition = table.get(name);
+    if (index >= from && definition !== undefined) {
+      return { index, file, requests: definition.requests };
+    }
+  }
+  return undefined;
 }
 
-function followUps(providers: readonly Provider[], index: number, name: string): FixtureRequest[] {
-  return [...(providers[index]?.table.get(name)?.requests ?? [])].map((next) => ({
-    name: next,
-    from: next === name ? index + 1 : 0,
-  }));
+function followUps({ index, requests }: Provided, name: string): FixtureRequest[] {
+  return [...requests].map((next) => ({ name: next, from: next === name ? index + 1 : 0 }));
 }
 
 function resolveFixtures(
@@ -128,15 +135,16 @@ function resolveFixtures(
   const seen = new Set<string>();
   const pending: FixtureRequest[] = names.map((name) => ({ name, from: 0 }));
   for (const request of pending) {
-    const index = providerIndex(providers, request);
-    const provider = providers[index];
-    const key = `${String(index)}\0${request.name}`;
-    if (provider === undefined) {
+    const provided = providing(providers, request);
+    if (provided === undefined) {
       unresolved.add(request.name);
-    } else if (!seen.has(key)) {
+      continue;
+    }
+    const key = `${String(provided.index)}\0${request.name}`;
+    if (!seen.has(key)) {
       seen.add(key);
-      reached.add(provider.file);
-      appendAll(pending, followUps(providers, index, request.name));
+      reached.add(provided.file);
+      appendAll(pending, followUps(provided, request.name));
     }
   }
   return { reached, unresolved };

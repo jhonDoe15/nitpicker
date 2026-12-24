@@ -37,6 +37,7 @@ const EXTENSIONS: Readonly<Record<Language, RegExp>> = {
 };
 const CACHE_NAME_LENGTH = 16;
 const CACHED_FILE = 'cached file';
+const BASE_PREFIX = 'base/';
 const GIT_DIR = '--git-dir';
 const QUIET = '--quiet';
 
@@ -166,6 +167,20 @@ export function checkout(store: Store, wanted: Wanted): Checkout {
   return wanted.one.base === undefined
     ? found
     : { ...found, base: single(store, { ...wanted, version: 'base' }) };
+}
+
+export function lineReader(found: Checkout): (file: string, line: number) => string {
+  const lines = new Map<string, string[]>();
+  function source(file: string): string {
+    return file.startsWith(BASE_PREFIX) && found.base !== undefined
+      ? insideFolder(found.base.dir, file.slice(BASE_PREFIX.length), CACHED_FILE)
+      : insideFolder(found.dir, file, CACHED_FILE);
+  }
+  return function lineOf(file, line) {
+    const text = lines.get(file) ?? readFileSync(source(file), 'utf8').split(/\r\n|\r|\n/u);
+    lines.set(file, text);
+    return text[line - 1] ?? '';
+  };
 }
 
 export function remove(found: Checkout): void {

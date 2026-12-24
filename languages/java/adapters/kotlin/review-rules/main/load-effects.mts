@@ -64,7 +64,7 @@ function createdBy(type: string | undefined): ChainState {
 }
 
 function declaredType(text: string, scope: EffectScope): string | undefined {
-  const bare = simpleTypeName(text) ?? '';
+  const bare = simpleTypeName(text);
   const written = text.replaceAll(/[?\s]|<.*$/gu, '');
   return isKnownType(written) ? written : resolveName(bare, scope);
 }
@@ -79,19 +79,18 @@ function bindingOf(name: string, scope: EffectScope): BindingFact | undefined {
   return forms.size > 1 ? AMBIGUOUS : chosen[0];
 }
 
-function isVariable(segment: ChainSegment | undefined): boolean {
-  return (
-    segment !== undefined &&
-    segment.opaque !== true &&
-    !segment.call &&
-    !CAPITALIZED.test(segment.name ?? '')
-  );
+function variableName(segment: ChainSegment | undefined): string | undefined {
+  if (segment === undefined || segment.opaque === true || segment.call === true) {
+    return undefined;
+  }
+  const { name } = segment;
+  return name === undefined || CAPITALIZED.test(name) ? undefined : name;
 }
 
 function expandOnce(segments: ChainSegment[], scope: EffectScope): ChainSegment[] {
   const [first, ...rest] = segments;
-  const binding =
-    first?.name !== undefined && isVariable(first) ? bindingOf(first.name, scope) : undefined;
+  const name = variableName(first);
+  const binding = name === undefined ? undefined : bindingOf(name, scope);
   if (binding === undefined || binding.type !== undefined) {
     return segments;
   }
@@ -108,17 +107,23 @@ function qualifiedRoot(segments: ChainSegment[]): Root {
   const names = segments.map((_, index) =>
     segments
       .slice(0, index + 1)
-      .map(({ name }) => name ?? '')
+      .map(({ name }) => name)
       .join('.'),
   );
   const index = names.findIndex((name, at) => at > 0 && isKnownType(name));
-  if (index < 0) {
+  const name = names[index];
+  if (name === undefined) {
     return { state: UNKNOWN, used: segments.length };
   }
-  const name = names[index] ?? '';
   const state: ChainState =
     segments[index]?.call === true ? createdBy(name) : { kind: 'static', type: name };
   return { state, used: index + 1 };
+}
+
+function capitalizedRoot(name: string, scope: EffectScope): Root {
+  const type = resolveName(name, scope);
+  const known = type !== undefined && !isImportBanned(type);
+  return { state: known ? { kind: 'static', type } : UNKNOWN, used: 1 };
 }
 
 function rootState(segments: ChainSegment[], scope: EffectScope): Root {
@@ -126,14 +131,12 @@ function rootState(segments: ChainSegment[], scope: EffectScope): Root {
   if (first === undefined || first.opaque === true) {
     return { state: UNKNOWN, used: 1 };
   }
-  if (first.call) {
-    return { state: createdBy(resolveName(first.name ?? '', scope)), used: 1 };
-  }
   const firstName = first.name ?? '';
+  if (first.call) {
+    return { state: createdBy(resolveName(firstName, scope)), used: 1 };
+  }
   if (CAPITALIZED.test(firstName)) {
-    const type = resolveName(firstName, scope);
-    const known = type !== undefined && !isImportBanned(type);
-    return { state: known ? { kind: 'static', type } : UNKNOWN, used: 1 };
+    return capitalizedRoot(firstName, scope);
   }
   const binding = bindingOf(firstName, scope);
   return binding === undefined
@@ -155,16 +158,25 @@ function staticStep(type: string, segment: ChainSegment): ChainState {
   return made === undefined ? UNKNOWN : instance(made);
 }
 
+function builderStep(
+  { type, via }: { type: string; via: string },
+  segment: ChainSegment,
+): InstanceState {
+  const built = segment.name === 'build' ? type.slice(0, -BUILDER.length) : type;
+  return { kind: 'instance', type: built, via: via === type ? built : via };
+}
+
+function factoryName(segment: ChainSegment): string {
+  const name = segment.name ?? '';
+  return segment.call === true ? name : getterOf(name);
+}
+
 function instanceStep({ type, via }: InstanceState, segment: ChainSegment): InstanceState {
   if (type?.endsWith(BUILDER)) {
-    const built = segment.name === 'build' ? type.slice(0, -BUILDER.length) : type;
-    return { kind: 'instance', type: built, via: via === type ? built : via };
+    return builderStep({ type, via }, segment);
   }
-  const made =
-    type === undefined
-      ? undefined
-      : factoryResult(type, segment.call ? (segment.name ?? '') : getterOf(segment.name ?? ''));
-  return { kind: 'instance', type: made, via: via ?? made };
+  const made = type === undefined ? undefined : factoryResult(type, factoryName(segment));
+  return { kind: 'instance', type: made, via };
 }
 
 function step(state: ChainState, segment: ChainSegment): ChainState {
@@ -179,9 +191,6 @@ function chainState(segments: ChainSegment[], scope: EffectScope): ChainState {
     (current) => expandOnce(current, scope),
     segments,
   );
-  if (expanded.length === 0) {
-    return UNKNOWN;
-  }
   const { state, used } = rootState(expanded, scope);
   return expanded.slice(used).reduce(step, state);
 }
@@ -243,7 +252,7 @@ function isLoadEffect(item: LoadFact, scope: EffectScope): boolean {
     return item.call === true && namedEffect(resolveName(item.name, scope), item);
   }
   if (item.call === true && isPackagePath(item.receiver)) {
-    const qualified = [...item.receiver.map(({ name }) => name ?? ''), item.name].join('.');
+    const qualified = [...item.receiver.map(({ name }) => name), item.name].join('.');
     if (CAPITALIZED.test(item.name) || isTopLevelEffect(qualified)) {
       return namedEffect(qualified, item);
     }

@@ -1,3 +1,5 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
@@ -7,7 +9,7 @@ import {
   parenDepths,
   splitArguments,
 } from '../kotlin-source.mts';
-import { trimmed } from '../regexes/regex-values.mts';
+import { plusOperands, trimmed } from '../regexes/regex-values.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
@@ -71,7 +73,7 @@ function innermostOpens(code: string): Int32Array {
   const stack = [-1];
   let cursor = 0;
   for (const { index, 0: brace } of code.matchAll(BRACES)) {
-    opens.fill(stack.at(-1) ?? -1, cursor, index + 1);
+    opens.fill(Number(stack.at(-1)), cursor, index + 1);
     cursor = index + 1;
     if (brace === '{') {
       stack.push(index);
@@ -79,19 +81,8 @@ function innermostOpens(code: string): Int32Array {
       stack.pop();
     }
   }
-  opens.fill(stack.at(-1) ?? -1, cursor);
+  opens.fill(Number(stack.at(-1)), cursor);
   return opens;
-}
-
-function plusOperands(file: UriFile, part: Span): Span[] {
-  const { code } = file.scanned;
-  const level = file.depths[part.start];
-  const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
-    .map(({ index }) => part.start + index)
-    .filter((index) => file.depths[index] === level);
-  const starts = [part.start, ...pluses.map((index) => index + 1)];
-  const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: ends[index] ?? start }));
 }
 
 function isLiteralLine(scanned: Scanned, at: number): boolean {
@@ -153,18 +144,18 @@ function isConstantOperand(file: UriFile, part: Span): boolean {
   const qualified = QUALIFIED.exec(text);
   return (
     isPlainLiteral(file.scanned, part) ||
-    (qualified !== null && isConstantName(file, qualified[1] ?? '')) ||
+    (qualified !== null && isConstantName(file, textOf(qualified[1]))) ||
     (NAME.test(text) && isConstantName(file, text))
   );
 }
 
-function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
-  const types: (string | undefined)[] = [];
+function caughtTypes(code: string, tryOpen: number): string[] {
+  const types: string[] = [];
   const cursors = [closingIndex(code, tryOpen) + 1];
   for (const cursor of cursors) {
     const clause = CATCH_AFTER.exec(code.slice(cursor));
     if (clause !== null) {
-      types.push((clause[1] ?? '').split('.').at(-1));
+      types.push(present(textOf(clause[1]).split('.').at(-1)));
       cursors.push(closingIndex(code, cursor + clause[0].length - 1) + 1);
     }
   }
@@ -173,17 +164,17 @@ function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
 
 function isHandled(file: UriFile, offset: number, caught: Set<string>): boolean {
   const { code } = file.scanned;
-  const opens = [file.opens[offset] ?? -1];
+  const opens = [Number(file.opens[offset])];
   for (const open of opens) {
     if (open === -1) {
       return false;
     }
-    opens.push(file.opens[open] ?? -1);
+    opens.push(Number(file.opens[open]));
     const before = code.slice(Math.max(0, open - HEADER_WINDOW), open);
     if (RESULT_BEFORE.test(before)) {
       return true;
     }
-    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type ?? ''))) {
+    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type))) {
       return true;
     }
     if (FUNCTION_BEFORE.test(before)) {
@@ -222,7 +213,9 @@ function callsOf(file: UriFile, { pattern, caught, imported, maximum = 1 }: Call
     const argument = leadingArgument(code, match, maximum);
     return isSkipped(file, match, imported) ||
       argument === undefined ||
-      plusOperands(file, argument).every((operand) => isConstantOperand(file, operand)) ||
+      plusOperands(file.scanned.code, file.depths, argument).every((operand) =>
+        isConstantOperand(file, operand),
+      ) ||
       isHandled(file, match.index, caught)
       ? []
       : [{ rule: URI_CREATE_DYNAMIC, offset: match.index }];

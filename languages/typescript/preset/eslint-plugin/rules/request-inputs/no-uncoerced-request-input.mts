@@ -8,7 +8,8 @@ import type { Checker, Kind, Library, Located, Problem } from './problem-types.m
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageIds = 'rejected' | 'unconverted' | 'booleanCast';
-type Context = Readonly<TSESLint.RuleContext<MessageIds, readonly []>>;
+type Options = readonly [{ readonly castsOnly: boolean }?];
+type Context = Readonly<TSESLint.RuleContext<MessageIds, Options>>;
 
 const ZOD_BOOLEAN =
   "z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true')";
@@ -105,14 +106,21 @@ function report(context: Context, file: TypeScript.SourceFile, entry: Located): 
   });
 }
 
-export const rule: TSESLint.RuleModule<MessageIds> = {
+export const rule: TSESLint.RuleModule<MessageIds, Options> = {
   meta: {
     type: 'problem',
     docs: {
       description:
         'Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { castsOnly: { type: 'boolean' } },
+        required: ['castsOnly'],
+        additionalProperties: false,
+      },
+    ],
     messages: {
       rejected:
         '{{field}} arrives from the {{source}} as text, so {{form}} rejects every request that sets it. Convert the text where the field is declared: {{fix}}.',
@@ -126,8 +134,10 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
     return {
       'Program:exit'() {
         const { file, checker } = sourceOf(context);
+        const castsOnly = context.options[0]?.castsOnly === true;
         const reported = new Set<string>();
-        for (const entry of collect(file, checker)) {
+        const found = collect(file, checker);
+        for (const entry of castsOnly ? found.filter(({ problem }) => problem.cast) : found) {
           const key = `${entry.field}@${String(anchorOf(file, entry).pos)}`;
           if (!reported.has(key)) {
             reported.add(key);

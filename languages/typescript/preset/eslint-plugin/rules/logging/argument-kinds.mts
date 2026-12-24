@@ -42,9 +42,5 @@ export function isPrimitiveArgument(context: Context, node: TSESTree.Node): bool
   }
   const members = typeMembers(context, node);
   const primitive = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike;
-  return (
-    members !== undefined &&
-    members.length > 0 &&
-    members.every((member) => (member.flags & primitive) !== 0)
-  );
+  return members?.every((member) => (member.flags & primitive) !== 0) === true;
 }

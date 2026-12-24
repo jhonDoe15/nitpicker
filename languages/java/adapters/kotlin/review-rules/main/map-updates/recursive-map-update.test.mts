@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RuleFinding } from '../../test-support/facts.mts';
+import type { Loose } from '../../test-support/loose-facts.mts';
+import { file, fn, klass, parameter, property } from '../../test-support/loose-facts.mts';
 import { routed, run } from '../../test-support/facts.mts';
 import { recordedFiles } from '../../test-support/loose-facts.mts';
 import { recursiveMapUpdateFindings } from './recursive-map-update.mts';
@@ -120,5 +122,134 @@ describe('recursive map updates in Kotlin', () => {
         files.map((entry) => ({ ...entry, test: true })),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('recursive map updates outside a class', () => {
+  const lambda = { id: 2, parent: 1, k: 'lambda', host: 'computeIfAbsent', qualifier: 'cache' };
+  const compute = { line: 2, scope: 1, name: 'computeIfAbsent', receiver: 'cache' };
+  const invoke = (scope: number, name: string, receiver?: string) => ({
+    line: 3,
+    scope,
+    name,
+    receiver,
+    arguments: [],
+  });
+  const found = (invocations: Loose[], scopes: Loose[], overrides: Loose = {}) =>
+    run(recursiveMapUpdateFindings, [
+      file({
+        scopes,
+        invocations: [{ ...compute, arguments: [] }, ...invocations],
+        locals: [],
+        ...overrides,
+      }),
+    ]).map(({ symbol }) => symbol);
+
+  it('reports a change of a top level map with no enclosing function', () => {
+    const scopes = [{ ...lambda, parent: undefined }];
+
+    expect(found([invoke(2, 'put', 'cache')], scopes)).toHaveLength(1);
+  });
+
+  it('follows a top level helper that writes the map, not one that writes its own local', () => {
+    const scopes = [
+      { id: 1, k: 'fun', name: 'load', line: 1 },
+      lambda,
+      { id: 3, k: 'fun', name: 'evict', line: 8 },
+    ];
+    const functions = [fn('load', { line: 1 }), fn('evict', { line: 8 })];
+    const calls = [invoke(2, 'evict')];
+    const write = invoke(3, 'clear', 'cache');
+    const properties = [property('cache', '')];
+
+    expect(found([...calls, write], scopes, { functions, properties })).toEqual(['load.cache']);
+    expect(
+      found([...calls, write], scopes, {
+        functions,
+        properties,
+        locals: [{ name: 'cache', scope: 3, line: 8 }],
+      }),
+    ).toEqual([]);
+  });
+});
+
+const COMPUTE = 'computeIfAbsent';
+const CHANGED = ['load.counts 9'];
+
+describe('recursive map updates on single shapes', () => {
+  const fun = { id: 2, k: 'fun', parent: 1, name: 'load', line: 2 };
+  const compute = lambda(3, 2, { host: COMPUTE, qualifier: 'counts' });
+
+  function lambda(id: number, parent: number, overrides: Loose): Loose {
+    return { id, k: 'lambda', parent, line: id, ...overrides };
+  }
+
+  function call(name: string, receiver?: string, overrides: Loose = {}): Loose {
+    return { line: 9, scope: 3, name, receiver, arguments: [], ...overrides };
+  }
+
+  function outer(qualified: string | undefined, id = 1, parent?: number): Loose {
+    const name = qualified?.split('.').at(-1);
+    return { id, k: qualified === undefined ? 'object' : 'class', parent, qualified, name };
+  }
+
+  function found(invocations: Loose[], scopes: Loose[] = [], extra: Loose = {}): string[] {
+    const facts = file({
+      properties: [property('counts', 'Cache')],
+      scopes: [outer('Cache'), fun, compute, ...scopes],
+      invocations,
+      ...extra,
+    });
+    return located(run(recursiveMapUpdateFindings, [facts]));
+  }
+
+  it('reports a change in a loop inside the compute function', () => {
+    const loop = { id: 4, k: 'loop', parent: 3 };
+
+    expect(found([call('remove', 'counts', { scope: 4 })], [loop])).toEqual(CHANGED);
+  });
+
+  it.each([
+    ['a write without a receiver', call('put')],
+    ['a read through a view of the map', call('forEach', 'counts.keys')],
+    ['a call on another object', call('info', 'logger')],
+  ])('spares %s', (_, invocation) => {
+    expect(found([invocation])).toEqual([]);
+  });
+
+  it.each([
+    ['a compute call', COMPUTE, CHANGED],
+    ['a call that computes nothing', 'let', []],
+  ])('follows a function reference passed to %s', (_, name, expected) => {
+    const reference = call('drop', undefined, { reference: true, scope: 2 });
+    const passing = call(name, 'counts', { scope: 2, arguments: [{ text: '::drop' }] });
+    const dropping = { id: 4, k: 'fun', parent: 1, name: 'drop', line: 7 };
+    const extra = { functions: [fn('drop', { owner: 'Cache', line: 7 })] };
+    const written = call('clear', 'counts', { scope: 4, line: 8 });
+
+    expect(found([reference, passing, written], [dropping], extra)).toEqual(expected);
+  });
+
+  it('spares a compute function called without a receiver', () => {
+    const bare = lambda(4, 2, { host: COMPUTE });
+
+    expect(found([call('remove', 'counts', { scope: 4 })], [bare])).toEqual([]);
+  });
+
+  it('reports a change inside an object literal, which has no qualified name', () => {
+    const scopes = [outer(undefined), fun, compute];
+
+    expect(found([call('remove', 'counts')], [], { scopes })).toEqual(CHANGED);
+  });
+
+  it('finds the outer class that declares the map in its primary constructor', () => {
+    const primaryParameters = [
+      parameter('size'),
+      parameter('counts', 'MutableMap<String, Int>', { property: 'val' }),
+    ];
+    const scopes = [outer('Cache'), outer('Cache.Job', 5, 1), { ...fun, parent: 5 }, compute];
+    const extra = { classes: [klass('Cache', { primaryParameters })], properties: [], scopes };
+
+    expect(found([call('remove', 'this@Cache.counts')], [], extra)).toEqual(CHANGED);
   });
 });

@@ -18,6 +18,7 @@ import type {
 } from '../line-types.mts';
 import { languageOfPath } from '../source-views.mts';
 import { beyondReplacedOffsets, unpairedOffsets } from '../edited-lines.mts';
+import { DIFF_SECTION_START } from '../../../../shared/patterns/text-patterns.mts';
 
 export const DIFF_ALGORITHM = '--diff-algorithm=patience';
 
@@ -118,7 +119,7 @@ function onlyFilesInside(diffText: string, projectRelativePath: string): string 
     return diffText;
   }
   return diffText
-    .split(/^(?=diff --git )/m)
+    .split(DIFF_SECTION_START)
     .filter((section) => sectionIsInside(section, projectRelativePath))
     .join('');
 }
@@ -137,7 +138,7 @@ export function parseChangedLines(
   readSources?: ReadSources,
 ): Map<string, ChangedFile> {
   const sections = diffText
-    .split(/^(?=diff --git )/m)
+    .split(DIFF_SECTION_START)
     .map(parseFileSection)
     .filter((section) => section !== undefined);
   const sources = readSources?.(sections.filter(isAlignable)) ?? new Map<string, LineSources>();

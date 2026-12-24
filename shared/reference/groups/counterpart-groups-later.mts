@@ -178,6 +178,24 @@ export const LATER_GROUPS: readonly Group[] = [
     rust: 'no-shrinking-worklist-join',
   },
   { java: 'BypassedCollaborator', rust: 'no-bypassed-collaborator' },
+  {
+    java: 'HttpWithoutTimeout',
+    python: 'http-without-timeout',
+    go: 'go-rules/http-without-timeout',
+    rust: 'no-http-client-without-timeout',
+  },
+  {
+    java: 'FixedSleepInTest',
+    typescript: 'nitpicker/no-fixed-sleep-synchronization',
+    python: 'sleep-in-test',
+    go: 'go-rules/sleep-in-test',
+    rust: 'no-sleep-before-assertion-in-tests',
+  },
+  {
+    python: 'test-without-assertion',
+    go: 'go-rules/test-without-assertion',
+    rust: 'no-test-without-assertion',
+  },
   { java: 'CacheAfterGuardFallback', typescript: 'nitpicker/no-cache-after-guard-fallback' },
   { java: 'DepthOnlyWorklist', typescript: 'nitpicker/no-depth-only-worklist' },
 ];

@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { reachableNames as untypedReachableNames } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import { bodyOf, LANGUAGE_RULES, parseStructure } from '../../reuse/source/jvm-declarations.mts';
 import type { Member, MemberInfo, Range, Structure } from '../../reuse/source/jvm-source-types.mts';
@@ -53,14 +54,14 @@ function annotationName(head: readonly Token[], at: number): string | undefined 
       chain.push(index + 2);
     }
   }
-  return head[chain.at(-1) ?? 0]?.text;
+  return head[lastOf(chain, at + 1)]?.text;
 }
 
 function isTestMethod(head: readonly Token[], name: string): boolean {
   return (
     JUNIT3_TEST.test(name) ||
     head.some(
-      ({ text }, at) => text === '@' && TEST_ANNOTATIONS.has(annotationName(head, at) ?? ''),
+      ({ text }, at) => text === '@' && TEST_ANNOTATIONS.has(String(annotationName(head, at))),
     )
   );
 }

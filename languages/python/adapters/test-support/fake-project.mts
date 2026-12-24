@@ -42,7 +42,7 @@ export function createFakeProjects(): FakeProjects {
 
   function calls(logFile: string): RecordedCall[] {
     return readFileSync(logFile, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .filter(Boolean)
       .map((line) => parseCall(line));
   }

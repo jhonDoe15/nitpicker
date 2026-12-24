@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
 import { literalAt, splitArguments } from '../kotlin-source.mts';
@@ -23,7 +24,7 @@ export function literalText(literal: Literal): string {
 }
 
 function literalFrom(scanned: Scanned, offset: number): Literal | undefined {
-  const skipped = offset + (LEADING_SPACE.exec(scanned.code.slice(offset))?.[0] ?? '').length;
+  const skipped = offset + textOf(LEADING_SPACE.exec(scanned.code.slice(offset))?.[0]).length;
   return literalAt(scanned, skipped);
 }
 
@@ -36,9 +37,11 @@ function declaredValue(
     String.raw`(?<![\w$])va[lr]\s+${escapeRegExp(name)}\s*(?::\s*String\s*)?=`,
     'g',
   );
-  const local = scope === undefined ? undefined : (declaration.exec(scope.text) ?? undefined);
-  if (scope !== undefined && local !== undefined) {
-    return scope.start + local.index + local[0].length;
+  if (scope !== undefined) {
+    const local = declaration.exec(scope.text);
+    if (local !== null) {
+      return scope.start + local.index + local[0].length;
+    }
   }
   declaration.lastIndex = 0;
   const found = declaration.exec(scanned.code);

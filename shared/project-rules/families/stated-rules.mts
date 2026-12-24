@@ -4,6 +4,9 @@ export const STATED_RULE_IDS = {
   repeatedFormat: 'repeated-format',
   restatedList: 'restated-list',
   secondLibrary: 'second-library',
+  helperCopy: 'helper-copy',
+  restatedSchema: 'restated-schema',
+  repeatedCondition: 'repeated-condition',
 };
 
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {
@@ -53,6 +56,54 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
         python: false,
         go: false,
         rust: true,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.helperCopy,
+      check: 'structure',
+      limit:
+        'report-only: a small function with the same body, parameter types and free names as one in another file, under another name or in another package, when it can call that one: in its own or an enclosing folder, in a package it depends on, or in a folder its own folder already imports from (and, unless that folder is a shared one, that does not import back); tests, fixtures, generated, decorated, overloaded and `use client` or `use server` functions, files that run code when imported, parameters without a type, `equals`, `hashCode` and `toString`, bodies with fewer than two operations or member reads or with no literal or outside name, and type guards that do not check a built-in type are left alone',
+      enforcedBy: {
+        typescript: true,
+        javascript: true,
+        java: false,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.restatedSchema,
+      check: 'structure',
+      limit:
+        "report-only: a TypeScript interface or object type of two or more fields that writes out every field of a zod object schema of the same package, under the same name once a leading `Z`, `T` or `I` and a trailing `Schema`, `ZodSchema`, `Validator` or `Type` are left off, with each field's type and optionality equal to what the schema infers (under `exactOptionalPropertyTypes` an optional field must say `| undefined`); left alone are a schema with a field the engine cannot infer for certain (`transform`, `default`, `brand`, `unknown`, a `refine` that may narrow), an annotated or `.passthrough()` schema, a schema the type's file cannot import, a name the two files do not take from the same module, a generic, extending or merged type, a type in a declaration file or a script, a schema or type not declared at the top of its file and a type named in `z.ZodType<...>`",
+      enforcedBy: {
+        typescript: true,
+        javascript: false,
+        java: false,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.repeatedCondition,
+      check: 'structure',
+      limit:
+        'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported',
+      enforcedBy: {
+        typescript: false,
+        javascript: false,
+        java: true,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
       },
       reportOnly: true,
     },

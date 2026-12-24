@@ -67,8 +67,7 @@ function relationDecorator(
   checker: TypeScript.TypeChecker,
   declaration: TypeScript.PropertyDeclaration,
 ): TypeScript.CallExpression | undefined {
-  const decorators = ts.canHaveDecorators(declaration) ? (ts.getDecorators(declaration) ?? []) : [];
-  return decorators
+  return (ts.getDecorators(declaration) ?? [])
     .map(({ expression }) => expression)
     .find(
       (expression): expression is TypeScript.CallExpression =>
@@ -102,35 +101,51 @@ function schemaName(options: TypeScript.ObjectLiteralExpression): string | undef
   return name !== undefined && ts.isStringLiteral(name) ? name.text : undefined;
 }
 
-function schemaRelations(
+function schemaOptions(
   checker: TypeScript.TypeChecker,
   node: TypeScript.NewExpression,
-): SchemaRelation[] {
+): TypeScript.ObjectLiteralExpression | undefined {
   const callee = ts.isPropertyAccessExpression(node.expression)
     ? node.expression.name
     : node.expression;
   const [options] = node.arguments ?? [];
-  if (
-    !ts.isIdentifier(callee) ||
-    callee.text !== ENTITY_SCHEMA ||
-    options === undefined ||
-    !ts.isObjectLiteralExpression(options) ||
-    !isFromTypeorm(checker, callee)
-  ) {
-    return [];
-  }
+  return ts.isIdentifier(callee) &&
+    callee.text === ENTITY_SCHEMA &&
+    options !== undefined &&
+    ts.isObjectLiteralExpression(options) &&
+    isFromTypeorm(checker, callee)
+    ? options
+    : undefined;
+}
+
+function lazyProperties(
+  options: TypeScript.ObjectLiteralExpression,
+): TypeScript.PropertyAssignment[] {
   const relations = propertyValue(options, 'relations');
   if (relations === undefined || !ts.isObjectLiteralExpression(relations)) {
     return [];
   }
+  return relations.properties.filter(
+    (each): each is TypeScript.PropertyAssignment =>
+      ts.isPropertyAssignment(each) && isLazyOption(each.initializer),
+  );
+}
+
+function schemaRelations(
+  checker: TypeScript.TypeChecker,
+  node: TypeScript.NewExpression,
+): SchemaRelation[] {
+  const options = schemaOptions(checker, node);
+  if (options === undefined) {
+    return [];
+  }
   const typeName = node.typeArguments?.[0]?.getText();
   const entity = schemaName(options) ?? typeName;
-  return relations.properties
-    .filter(
-      (each): each is TypeScript.PropertyAssignment =>
-        ts.isPropertyAssignment(each) && isLazyOption(each.initializer),
-    )
-    .map((each) => ({ entity, typeName, relation: each.name.getText() }));
+  return lazyProperties(options).map((each) => ({
+    entity,
+    typeName,
+    relation: each.name.getText(),
+  }));
 }
 
 function schemaIndex(program: TypeScript.Program): SchemaRelation[] {
@@ -152,18 +167,27 @@ function schemaIndex(program: TypeScript.Program): SchemaRelation[] {
   });
 }
 
+function matchingSchema(
+  program: TypeScript.Program,
+  candidates: readonly SchemaRelation[],
+  expression: TypeScript.Node,
+): SchemaRelation | undefined {
+  const type = program.getTypeChecker().getTypeAtLocation(expression);
+  const typeName = (type.aliasSymbol ?? type.getSymbol())?.name;
+  const open = (type.flags & ts.TypeFlags.Any) !== 0 || OPEN_TYPES.has(typeName);
+  return (
+    candidates.find((each) => each.typeName === typeName || each.entity === typeName) ??
+    (open ? candidates[0] : undefined)
+  );
+}
+
 function schemaRelation(program: TypeScript.Program, access: Access): Relation | undefined {
   const relation = access.name.text;
   const candidates = schemaIndex(program).filter((each) => each.relation === relation);
   if (candidates.length === 0) {
     return undefined;
   }
-  const type = program.getTypeChecker().getTypeAtLocation(access.expression);
-  const typeName = (type.aliasSymbol ?? type.getSymbol())?.name;
-  const open = (type.flags & ts.TypeFlags.Any) !== 0 || OPEN_TYPES.has(typeName);
-  const match =
-    candidates.find((each) => each.typeName === typeName || each.entity === typeName) ??
-    (open ? candidates[0] : undefined);
+  const match = matchingSchema(program, candidates, access.expression);
   return match === undefined ? undefined : { entity: match.entity ?? 'entity', relation };
 }
 
@@ -188,25 +212,35 @@ function relationShape(
   return { many: isToMany(decorator), eagerMany, siblings };
 }
 
+function isLazy(
+  declaration: TypeScript.PropertyDeclaration,
+  decorator: TypeScript.CallExpression,
+): boolean {
+  return decorator.arguments.some(isLazyOption) || isPromiseTyped(declaration);
+}
+
+function declaringEntity(declaration: TypeScript.PropertyDeclaration): string {
+  return declaration.parent.name?.text ?? 'entity';
+}
+
+function decoratorRelation(checker: TypeScript.TypeChecker, access: Access): Relation | undefined {
+  const declaration = access.property?.declarations?.find(ts.isPropertyDeclaration);
+  const decorator = declaration === undefined ? undefined : relationDecorator(checker, declaration);
+  if (declaration === undefined || decorator === undefined || !isLazy(declaration, decorator)) {
+    return undefined;
+  }
+  return {
+    entity: declaringEntity(declaration),
+    relation: access.name.text,
+    shape: relationShape(checker, declaration, decorator),
+  };
+}
+
 export function decoratedRelation(
   program: TypeScript.Program,
   access: Access,
 ): Relation | undefined {
-  const checker = program.getTypeChecker();
-  const declaration = access.property?.declarations?.find(ts.isPropertyDeclaration);
-  const decorator = declaration === undefined ? undefined : relationDecorator(checker, declaration);
-  if (
-    declaration !== undefined &&
-    decorator !== undefined &&
-    (decorator.arguments.some(isLazyOption) || isPromiseTyped(declaration))
-  ) {
-    return {
-      entity: declaration.parent.name?.text ?? 'entity',
-      relation: access.name.text,
-      shape: relationShape(checker, declaration, decorator),
-    };
-  }
-  return schemaRelation(program, access);
+  return decoratorRelation(program.getTypeChecker(), access) ?? schemaRelation(program, access);
 }
 
 export function tsLazyRelation(

@@ -1,5 +1,6 @@
 //! `no-ambiguous-lookup-key`: a `Map`, `Set` or string-indexed record keyed by runtime strings joined with a
 //! delimiter the parts can contain, or by an object part that prints as `[object Object]`.
+use super::filled_keys::filled_without_joined_keys;
 use super::key_shapes::composite_parts;
 use super::part_types::{PartKind, has_string_index, part_kind, receiver_type_name};
 use crate::typescript::rules::Context;
@@ -15,6 +16,7 @@ const RULE: &str = "no-ambiguous-lookup-key";
 const MAP_METHODS: [&str; 4] = ["set", "get", "has", "delete"];
 const SET_METHODS: [&str; 3] = ["add", "has", "delete"];
 const MAP_TYPES: [&str; 2] = ["Map", "WeakMap"];
+const LOOKUP_METHODS: [&str; 3] = ["get", "has", "delete"];
 const MIN_STRING_PARTS: usize = 2;
 const MESSAGE: &str = "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` \
                        (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key \
@@ -40,6 +42,13 @@ impl<'s> Keys<'_, '_, 's> {
         (name.as_deref().is_some_and(|name| MAP_TYPES.contains(&name)) && MAP_METHODS.contains(&method)) || (name.as_deref() == Some("Set") && SET_METHODS.contains(&method))
     }
 
+    fn is_foreign_lookup(&self, call: Node<'s>) -> bool {
+        let Some(callee) = call.node("callee") else { return false };
+        let method = callee.node("property").and_then(|property| property.name());
+        method.is_some_and(|method| LOOKUP_METHODS.contains(&method.as_ref()))
+            && callee.node("object").is_some_and(|object| filled_without_joined_keys(self.scopes, object))
+    }
+
     fn is_ambiguous(&self, key: Node<'s>) -> bool {
         let Some(source) = resolve_constant(self.scopes, Some(key)) else { return false };
         if GENERATED.is_match(&self.text[source.start() as usize..source.end() as usize]) {
@@ -54,7 +63,7 @@ impl<'s> Keys<'_, '_, 's> {
     fn key_of(&self, node: Node<'s>) -> Option<Node<'s>> {
         if node.is("CallExpression") {
             let key = node.list("arguments").first().copied().flatten().filter(|key| !key.is("SpreadElement"))?;
-            return self.is_keyed_call(node).then_some(key);
+            return (self.is_keyed_call(node) && !self.is_foreign_lookup(node)).then_some(key);
         }
         let left = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?;
         let indexed = left.node("object").is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object));

@@ -5,7 +5,7 @@ import { groupOf, requirementEntries } from './requirement-names.mts';
 
 const SETUP_PY = 'setup.py';
 const escapeRegExp: (value: string) => string = untypedEscape;
-const PAIRS: Record<string, string> = { '[': ']', '{': '}', '(': ')' };
+const PAIRS = { '[': ']', '{': '}', '(': ')' };
 const CLOSERS = Object.values(PAIRS);
 const STRING = /(["'])((?:(?!\1).)+)\1/gu;
 const EXTRA = /(["'])([^"']+)\1\s*:\s*(?=\[)/gu;
@@ -53,7 +53,7 @@ function literalAfter(source: string, key: string): string | undefined {
 }
 
 function stringsOf(literal: string): string[] {
-  return [...literal.matchAll(STRING)].map((match) => match[2] ?? '');
+  return [...literal.matchAll(STRING)].map((match) => String(match[2]));
 }
 
 function extraEntries(literal: string): DependencyEntry[] {

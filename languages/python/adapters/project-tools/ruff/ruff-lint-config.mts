@@ -11,7 +11,13 @@ import {
   type Fields,
 } from '../../../../../shared/values/readers.mts';
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
-import type { IgnoreEntry, LintSettings, RuffLayers, RuffProject } from '../typed/ruff-types.mts';
+import type {
+  IgnoreEntry,
+  LintSettings,
+  ReadableRuffLayers,
+  RuffLayers,
+  RuffProject,
+} from '../typed/ruff-types.mts';
 import type { ToolLayers } from '../typed/tool-types.mts';
 import { PYTHON_SETTING_IDS } from '../../../catalog/python-conventions.mts';
 import { followed } from '../../formatting/format-options.mts';
@@ -28,7 +34,7 @@ import { optionsBesideNitpicker, optionsOverNitpicker } from './ruff-option-lint
 import { layoutGlobals, mergeTables, projectLint } from './ruff-project-lint.mts';
 import { resolvedLint } from './ruff-settings.mts';
 
-const readRuffLayers: (root: string) => RuffLayers | undefined = untypedReadLayers;
+const readRuffLayers: (root: string) => ReadableRuffLayers | undefined = untypedReadLayers;
 type LayeredInput = {
   nitpicker: Fields;
   project: RuffProject;
@@ -141,7 +147,7 @@ export function ruffLintConfig(context: ToolContext): {
     looked: LOOKED,
     configRoot: layers.configRoot,
   });
-  const project = projectLint(found.layers ?? [], {
+  const project = projectLint(found.layers, {
     policyRoot: layers.configRoot,
     projectRoot: context.projectRoot,
   });
@@ -174,7 +180,7 @@ export function optionsOverNitpickerRules(root: string): string[] {
   if (project === undefined) {
     return [];
   }
-  const { options } = projectLint(project.layers ?? [], { policyRoot: root, projectRoot: root });
+  const { options } = projectLint(project.layers, { policyRoot: root, projectRoot: root });
   const selected = textsOf(fieldOf(parseToml(readFileSync(RUFF_CONFIG, 'utf8'))['lint'], 'select'));
   return optionsOverNitpicker(options, new Set(selected));
 }

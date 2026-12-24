@@ -50,6 +50,14 @@ tester.run('no-expanding-replacement-string', rule, {
       expanding('replace', 'dep.url'),
     ),
     typed(
+      "export function fill(text: string, make: ((value: string) => string)[]) { return text.replace('{a}', make[0]!(text)); }",
+      expanding('replace', 'make[0]!(text)'),
+    ),
+    typed(
+      "export function fill(text: string, name: string, method: 'trim') { return text.replace('{a}', name[method]()); }",
+      expanding('replace', 'name[method]()'),
+    ),
+    typed(
       "export function fill(prompt: string, text: string) { return prompt.replace('{conversation}', text); }",
       expanding('replace', 'text'),
     ),
@@ -92,7 +100,34 @@ tester.run('no-expanding-replacement-string', rule, {
   ],
 });
 
+tester.run('no-expanding-replacement-string for calls of unnamed functions', rule, {
+  valid: [
+    typed('export function fill(build: () => (value: string) => string) { return build()("a"); }'),
+  ],
+  invalid: [],
+});
+
 typescriptRuleTester().run('no-expanding-replacement-string without types', rule, {
   valid: [{ code: 'export function fill(text, name) { return text.replace(/a/g, name); }' }],
   invalid: [],
+});
+
+tester.run('no-expanding-replacement-string with an authored replacement', rule, {
+  valid: [
+    'export function fill(text: string) { return text.replaceAll(/[.]/g, String.raw`\\$&`); }',
+    'const RAW = String.raw`\\$&`;\nexport function fill(text: string) { return text.replaceAll(/[.]/g, RAW); }',
+    "const NAMES: Record<string, string> = { a: 'x', b: '$1' };\nexport function fill(text: string, key: string) { return text.replaceAll(/(a)/g, NAMES[key]); }",
+    "const ALIASES: [RegExp, string][] = [[/^cp(\\d+)$/, 'windows-$1']];\nexport function fill(text: string) { return ALIASES.reduce((name, [pattern, alias]) => name.replace(pattern, alias), text); }",
+    "const ALIASES: [RegExp, string][] = [[/a/, '$&']];\nexport function fill(text: string) { for (const [pattern, alias] of ALIASES) { text = text.replace(pattern, alias); } return text; }",
+  ].map((code) => typed(code)),
+  invalid: [
+    typed(
+      "export function fill(text: string, names: Record<string, string>) { return text.replace('a', names.a!); }",
+      expanding('replace', 'names.a!'),
+    ),
+    typed(
+      "export function fill(text: string, name: string) { const table = { a: name }; return text.replace('a', table.a); }",
+      expanding('replace', 'table.a'),
+    ),
+  ],
 });

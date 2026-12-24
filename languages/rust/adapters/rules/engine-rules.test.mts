@@ -74,6 +74,7 @@ describe('rustRuleFindings', () => {
       '--rules',
       RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
       '--depth',
+      '--imports',
       '--out',
       path.join(folder, 'findings.json'),
     ]);
@@ -87,7 +88,7 @@ describe('rustRuleFindings', () => {
     expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
   });
 
-  it('runs the rules on tests on test code that uses the temp folder', () => {
+  it('runs the rules on tests on test code that declares a test or uses the temp folder', () => {
     const calls: string[][] = [];
     const tests = { ...TESTS, text: 'std::env::temp_dir();\n' };
     const found = [
@@ -107,6 +108,14 @@ describe('rustRuleFindings', () => {
     expect(rows.map(({ rule, path: file }) => [rule, file])).toEqual([
       ['no-shared-temp-path-in-tests', tests.path],
     ]);
+    const declared: string[][] = [];
+    rustRuleFindings(
+      context(process.execPath),
+      [{ ...TESTS, text: '#[tokio::test]\nasync fn t() {}\n' }],
+      { run: reporting([], declared) },
+    );
+
+    expect(declared[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
   });
 
   it('does not run without the engine, and fails the step when the engine fails', () => {
@@ -211,7 +220,8 @@ describe('rustRuleFindings', () => {
 
 describe('the rules the preset runs', () => {
   it('leaves out the query-per-item rule until it has no debatable findings', () => {
-    expect(RUST_PRESET_RULE_IDS).not.toContain('no-io-in-loop');
-    expect(RUST_PRESET_RULE_IDS).toContain('no-regex-compiled-per-call');
+    const rules = ['no-io-in-loop', 'no-regex-compiled-per-call'];
+
+    expect(rules.map((rule) => RUST_PRESET_RULE_IDS.includes(rule))).toEqual([false, true]);
   });
 });

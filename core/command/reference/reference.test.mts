@@ -382,7 +382,8 @@ describe('nitpicker rules', () => {
         ),
       ),
     ).toEqual(['checkstyle/UpperEll', 'google-java-format/format']);
-    expect(stdout).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/mu);
+    const upperEll = stdout.split('\n').find((line) => line.startsWith('checkstyle/UpperEll  '));
+    expect(upperEll).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/u);
   });
 
   it('lists the fixable rules of the project preset and narrows them by tool', () => {
@@ -397,6 +398,12 @@ describe('nitpicker rules', () => {
     );
     expect(detekt.includes('detekt/detekt.style.NewLineAtEndOfFile')).toBe(true);
     expect(detekt.includes('detekt/detekt.style.MagicNumber')).toBe(false);
+  });
+
+  it('suggests no rule for a name close to none', () => {
+    expect(run(['explain', 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz']).stderr).toBe(
+      'nitpicker: unknown rule "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz". Run nitpicker rules to list the rules.\n',
+    );
   });
 
   it('fails on an unknown preset and on a bad option, and prints usage for --help', () => {

@@ -251,7 +251,7 @@ function stateOf(node: Node, names: NameSets): InstanceState {
     return INSTANCE;
   }
   if (node.type === 'object_creation_expression') {
-    return names.inner.has(field(node, 'type')?.text ?? '') ? INSTANCE : NONE;
+    return names.inner.has(required(node, 'type').text) ? INSTANCE : NONE;
   }
   if (node.type === 'method_invocation') {
     return callsMethod(node, names);

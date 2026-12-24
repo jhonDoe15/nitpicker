@@ -11,6 +11,7 @@ import {
 } from '../../security/security-values.mts';
 import { ancestorsOf, isNode, nameOf } from '../../typed/node-views.mts';
 import { chainSteps } from '../query-chains.mts';
+import { sameSizeSource } from './same-size.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 type FunctionNode =
@@ -32,15 +33,6 @@ const ARRAY_MAKERS = new Set<string | undefined>([
   'toReversed',
 ]);
 const ARRAY_STATICS = new Set<string | undefined>(['from', 'keys', 'values', 'entries']);
-const SIZE_KEEPING = new Set<string | undefined>([
-  'map',
-  'filter',
-  FLAT_MAP,
-  'toSorted',
-  'toReversed',
-  'sort',
-  'reverse',
-]);
 const ITERATING = new Set<string | undefined>([
   'map',
   'forEach',
@@ -118,14 +110,7 @@ function constInit(context: Context, identifier: TSESTree.Identifier): MaybeNode
     : undefined;
 }
 
-function isArrayMaking(node: MaybeNode): boolean {
-  const target = unwrapped(node);
-  if (target?.type === AST_NODE_TYPES.AwaitExpression) {
-    return false;
-  }
-  if (target?.type === AST_NODE_TYPES.ArrayExpression) {
-    return target.elements.some((element) => element?.type === AST_NODE_TYPES.SpreadElement);
-  }
+function isArrayMethodResult(target: MaybeNode): boolean {
   const callee =
     target?.type === AST_NODE_TYPES.CallExpression ? unwrapped(target.callee) : undefined;
   if (callee?.type !== AST_NODE_TYPES.MemberExpression) {
@@ -135,6 +120,17 @@ function isArrayMaking(node: MaybeNode): boolean {
   const isStatic =
     owner.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(owner.name);
   return isStatic ? ARRAY_STATICS.has(memberName(callee)) : ARRAY_MAKERS.has(memberName(callee));
+}
+
+function isArrayMaking(node: MaybeNode): boolean {
+  const target = unwrapped(node);
+  if (target?.type === AST_NODE_TYPES.AwaitExpression) {
+    return false;
+  }
+  if (target?.type === AST_NODE_TYPES.ArrayExpression) {
+    return target.elements.some((element) => element?.type === AST_NODE_TYPES.SpreadElement);
+  }
+  return isArrayMethodResult(target);
 }
 
 function isSubquery(context: Context, node: TSESTree.Node): boolean {
@@ -167,33 +163,14 @@ export function isRuntimeArray(
   if (!needsEvidence) {
     return EVIDENT_TYPES.includes(target.type);
   }
+  return hasArrayEvidence(context, target);
+}
+
+function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
   if (target.type === AST_NODE_TYPES.Identifier) {
     return hasArrayAnnotation(context, target) || isArrayMaking(constInit(context, target));
   }
   return isArrayMaking(target);
-}
-
-function sameSizeSource(node: MaybeNode): MaybeNode {
-  if (node?.type === AST_NODE_TYPES.CallExpression) {
-    const callee = unwrapped(node.callee);
-    return callee.type === AST_NODE_TYPES.MemberExpression && SIZE_KEEPING.has(memberName(callee))
-      ? unwrapped(callee.object)
-      : undefined;
-  }
-  if (
-    node?.type === AST_NODE_TYPES.ArrayExpression &&
-    node.elements.length === 1 &&
-    node.elements[0]?.type === AST_NODE_TYPES.SpreadElement
-  ) {
-    return unwrapped(node.elements[0].argument);
-  }
-  const set =
-    node?.type === AST_NODE_TYPES.NewExpression &&
-    node.callee.type === AST_NODE_TYPES.Identifier &&
-    node.callee.name === 'Set'
-      ? node
-      : undefined;
-  return set === undefined ? undefined : unwrapped(set.arguments[0]);
 }
 
 function sourcesOf(context: Context, node: TSESTree.Node): Set<string> {

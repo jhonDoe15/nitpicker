@@ -8,7 +8,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 31] = [
+const RULES: [&str; 33] = [
     "bounded-container-teardown",
     "container-pause-requires-finally-unpause",
     "fake-timers-require-restore",
@@ -33,6 +33,8 @@ const RULES: [&str; 31] = [
     "no-test-helpers-in-source",
     "no-test-retry",
     "no-uncleared-shared-mock",
+    "no-undefined-orm-filter",
+    "no-unhandled-request-passthrough",
     "no-uninjectable-delay",
     "no-unowned-async-assertion",
     "no-unpinned-assertion",

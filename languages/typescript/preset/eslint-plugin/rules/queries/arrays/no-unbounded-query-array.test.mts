@@ -1,4 +1,6 @@
+import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
+import { typedCases } from '../../../test-support/typed-cases.mts';
 import { rule } from './no-unbounded-query-array.mts';
 
 const tester = typescriptRuleTester();
@@ -79,6 +81,68 @@ tester.run('no-unbounded-query-array', rule, {
     },
     {
       code: `${DRIZZLE} export const f = (db, users, rows: NewUser[]) => db.insert(users).values(rows);`,
+      errors: insertRows('rows'),
+    },
+  ],
+});
+
+const inAssets = (args: string, list: string) =>
+  `${KYSELY} export const f = (${args}) => db.selectFrom("asset").selectAll().where("id", "in", ${list}).execute();`;
+const inserted = (args: string, rows: string) =>
+  `${KYSELY} export const f = (${args}) => db.insertInto("asset").values(${rows}).execute();`;
+
+tester.run('no-unbounded-query-array shapes of the array and its guards', rule, {
+  valid: [
+    inserted('db, rows: Row', 'rows'),
+    inserted('db, { rows }', 'rows'),
+    inserted('db, items', 'await items'),
+    inserted('db', '[{ a: 1 }]'),
+    inserted('db, x', 'x'),
+    `${KYSELY} export const f = (db, map) => { const rows = Object.values(map).slice(0, 1); return db.insertInto("a").values(rows).execute(); };`,
+    `${KYSELY} export async function f(db, groups) { for (const ids of chunk(groups)) { await db.deleteFrom("a").where("id", "in", ids).execute(); } }`,
+    `${KYSELY} export const f = (db, ids) => chunk(ids, 100).map((part) => db.deleteFrom("a").where("id", "in", part).execute());`,
+    `${KYSELY} export const f = (db, ids) => { const parts = chunk(ids, 100); return parts.map((part) => db.deleteFrom("a").where("id", "in", part).execute()); };`,
+  ],
+  invalid: [
+    { code: inserted('db, rows: readonly Row[]', 'rows'), errors: insertRows('rows') },
+    { code: inserted('db, rows: Array<Row>', 'rows'), errors: insertRows('rows') },
+    { code: inserted('db, rows', '[...rows]'), errors: insertRows('[...rows]') },
+    { code: inAssets('db, ids', '[...new Set(ids)]'), errors: inList('[...new Set(ids)]') },
+    {
+      code: `${KYSELY} export const f = (db, ids) => wrap()(() => db.deleteFrom("a").where("id", "in", ids).execute());`,
+      errors: inList('ids'),
+    },
+    {
+      code: `${KYSELY} export class Repo { @(tags[0])() async remove(ids) { await this.db.deleteFrom("a").where("id", "in", ids).execute(); } }`,
+      errors: inList('ids'),
+    },
+    {
+      code: 'import { inArray } from "drizzle-orm/pg-core"; export const f = (db, t, ids) => db.select().from(t).where(inArray(t.id, ids));',
+      errors: inList('ids'),
+    },
+    {
+      code: `export const f = (db, ids) => db("users").whereIn("id", ids);\n${KNEX}`,
+      errors: inList('ids'),
+    },
+    {
+      code: `${TYPEORM} export const f = (repo, ids) => repo.createQueryBuilder("u").whereInIds(ids).getMany();`,
+      errors: inList('ids'),
+    },
+    {
+      code: `${TYPEORM} export const f = (self, rows: Row[]) => self.userRepository.insert(rows);`,
+      errors: insertRows('rows'),
+    },
+  ],
+});
+
+const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-unbounded-array-');
+afterAll(cleanup);
+
+typedTester.run('no-unbounded-query-array tuples and unions by type', rule, {
+  valid: [typed(inserted('db: any, pair: [string, string]', 'pair'))],
+  invalid: [
+    {
+      ...typed(inserted('db: any, rows: string[] | undefined', 'rows')),
       errors: insertRows('rows'),
     },
   ],

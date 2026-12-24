@@ -10,6 +10,10 @@ const CRYPTO = 'import { createHash, createHmac } from "node:crypto";';
 
 tester.run('no-weak-hash', noWeakHash, {
   valid: [
+    ...[
+      "import { createHash } from 'node:crypto'; function cacheKey(url) { return createHash('md5').update(url).digest('hex'); }",
+      "import { createHash } from 'node:crypto'; const shardOf = (id) => createHash('sha1').update(id).digest()[0];",
+    ].map((code) => ({ code })),
     'import * as CryptoJS from "crypto-js"; export const id = (s, k) => CryptoJS.HmacSHA1(s, k);',
     'const subtle = crypto.subtle; export const key = (raw) => subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);',
     `${CRYPTO} export const sign = (s, k) => createHmac("sha1", k).update(s).digest();`,
@@ -33,6 +37,18 @@ tester.run('no-weak-hash', noWeakHash, {
     'export const a = hashOf("sha256", data);',
   ],
   invalid: [
+    ...[
+      "import { createHash } from 'node:crypto'; function cacheKey(password) { return createHash('md5').update(password).digest('hex'); }",
+      "import { createHash } from 'node:crypto'; class SessionStore { shardOf(id) { return createHash('md5').update(id).digest('hex'); } }",
+      "import { createHash } from 'node:crypto'; function fingerprint(value) { return createHash('md5').update(value).digest('hex'); }",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; const passwordCacheKey = (v) => createHash('md5').update(v).digest('hex');",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; const apiKeyShard = function (v) { return createHash('md5').update(v).digest('hex'); };",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; const SessionStore = class { shardOf(v) { return createHash('md5').update(v).digest('hex'); } };",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; const passwords = { bucketOf(v) { return createHash('md5').update(v).digest('hex'); } };",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function verifyPassword(input) { const cacheKey = (x) => createHash('md5').update(x).digest('hex'); return cacheKey(input); }",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function cacheKey(k, d) { return createSign('sha1').update(d).sign(k); }",
+      "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function shardOf(a, b) { return pbkdf2Sync(a, b, 1, 16, 'md5'); }",
+    ].map((code) => ({ code, errors: [{ messageId: 'weakHash' }] })),
     {
       code: `${CRYPTO} export const id = (s) => createHash("md5").update(s).digest("hex");`,
       errors: weak('md5'),

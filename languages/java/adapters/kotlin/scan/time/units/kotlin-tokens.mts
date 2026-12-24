@@ -1,3 +1,5 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../../shared/values/readers.mts';
 import type { Parser, RawUnitToken, UnitToken } from './unit-shapes.mts';
 
 export const KEYWORDS: ReadonlySet<string> = new Set([
@@ -79,8 +81,9 @@ const TOKEN = new RegExp(
 );
 
 function numberValue(text: string): number | undefined {
-  const cleaned = text.replaceAll('_', '').replace(/[fFlLuU]+$/u, '');
-  const value = Number(cleaned);
+  const plain = text.replaceAll('_', '');
+  const suffix = /^0[xX]/u.test(plain) ? /[lLuU]+$/u : /[fFlLuU]+$/u;
+  const value = Number(plain.replace(suffix, ''));
   return Number.isFinite(value) ? value : undefined;
 }
 
@@ -90,8 +93,8 @@ function quotedMark(text: string): { readonly quoted?: true } {
 
 function tokenOf(match: RegExpExecArray): RawUnitToken {
   const [text] = match;
-  const groups = match.groups ?? {};
-  const kind = Object.keys(groups).find((group) => groups[group] !== undefined) ?? '';
+  const groups = { ...match.groups };
+  const kind = textOf(Object.keys(groups).find((group) => groups[group] !== undefined));
   const token = { kind, text, start: match.index, end: match.index + text.length };
   if (kind === 'num') {
     return { ...token, value: numberValue(text) };
@@ -138,7 +141,7 @@ function withClosers(tokens: UnitToken[]): UnitToken[] {
     if (isOperator(token, OPENING)) {
       open.push(index);
     } else if (isOperator(token, CLOSERS) && open.length > 0) {
-      closers.set(open.pop() ?? index, index);
+      closers.set(present(open.pop()), index);
     }
   }
   return tokens.map((token, index) =>

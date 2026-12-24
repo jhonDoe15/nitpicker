@@ -6132,11 +6132,17 @@ let $timeouts := ('orTimeout', 'completeOnTimeout'),
       or exists($a[self::StringLiteral][matches(@Image, '^"([1-9][0-9]*\s*[a-zA-Z]*|PT?([0-9]+[DHMS])+)"$')]
                   [matches(@Image, '[1-9]')]) },
     $sends := ('getAsync', 'postAsync', 'putAsync', 'deleteAsync', 'execute', 'executeAsync', 'send', 'sendAsync'),
+    $limiters := ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout', 'setTimeout'),
+    $clientDefault := function($e) {
+      let $stages := $chain($e, $chain), $root := $stages[last()]/*[1]
+      return exists($e/self::MethodCall[@MethodName = $sends]) and empty($stages[@MethodName = $limiters])
+        and (exists($root/self::TypeExpression[pmd-java:typeIs('play.libs.WS')])
+             or exists($root[pmd-java:typeIs('org.asynchttpclient.AsyncHttpClient')])) },
     $bounded := function($e) {
       let $stages := $chain($e, $chain)
-      return some $limit in $stages[@MethodName = ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout')]
+      return $clientDefault($e) or (some $limit in $stages[@MethodName = $limiters]
                                [ArgumentList[@Size >= 1]][$literal(ArgumentList/*[1])]
-             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
+             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends)) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
     $operands := function($e, $operator, $self) {
@@ -6204,12 +6210,14 @@ return //MethodCall[ArgumentList[@Size = 0]
     </properties>
   </rule>
   <rule name="UnclosedInlineResource" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
+        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), long-lived clients (the handedOffTypes property) passed to the constructor of an object that is returned or stored in a field, connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
     <priority>3</priority>
     <properties>
       <property name="borrowedFactories" type="List[String]"
                 value="org.springframework.jdbc.datasource.DataSourceUtils#getConnection"
                 description="Type#method calls that return a closeable another owner closes, such as the connection a framework binds to the current transaction. Add a project's own, for example play.db.DB#getConnection on Play 1, where the framework closes it; on Play 2 the same name returns a pooled connection the caller must close."/>
+      <property name="handedOffTypes" type="List[String]" value="software.amazon.awssdk.utils.SdkAutoCloseable"
+                description="Types of long-lived clients. One passed straight to the constructor of an object that is returned or stored in a field is kept by that object. Add a project's own; a type that a constructor only reads hides leaks here."/>
       <property name="closingSinks" type="List[String]" value="play.mvc.Controller#renderBinary"
                 description="Type#method calls that close the closeable passed to them; an unqualified call matches inside a subclass of Type."/>
       <property name="xpath">
@@ -6223,6 +6231,7 @@ let $closeable := 'java.lang.AutoCloseable',
                 'com.fasterxml.jackson.core.JsonGenerator', 'tools.jackson.core.JsonParser',
                 'tools.jackson.core.JsonGenerator', 'java.util.concurrent.ExecutorService',
                 'java.net.http.HttpClient'),
+    $handed := $handedOffTypes,
     $owners := ('java.lang.Process', 'java.net.Socket', 'java.util.zip.ZipFile',
                 'javax.servlet.ServletRequest', 'javax.servlet.ServletResponse',
                 'jakarta.servlet.ServletRequest', 'jakarta.servlet.ServletResponse'),
@@ -6254,6 +6263,14 @@ let $closeable := 'java.lang.AutoCloseable',
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
+  [not(parent::ArgumentList/parent::ConstructorCall[
+         parent::ReturnStatement
+         or parent::VariableDeclarator/parent::FieldDeclaration
+         or parent::AssignmentExpression/*[1]
+              [self::FieldAccess[*[1][self::ThisExpression]]
+               or self::VariableAccess[@Name = ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name]
+                   [not(@Name = ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration]//VariableId/@Name)]]
+       ]) or not(some $t in $handed satisfies pmd-java:typeIs($t))]
   [parent::MethodCall[not(@MethodName = 'close')]
    or parent::ForeachStatement
    or parent::ArgumentList[not(parent::ExplicitConstructorInvocation)]
@@ -6403,7 +6420,7 @@ return
     </properties>
   </rule>
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), setMaxResults is fine when the whole where clause matches the id of the one entity or table read and a JPQL query selects the entity itself, setMaxResults(2) is fine when the next statement throws on size() &gt; 1, and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -6451,6 +6468,13 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
                 and not(matches($text, '(^|\W)offset(\W|$)', 'i'))))
        or matches($text, '(^|\W)(array_agg|jsonb?_agg)\s*\(', 'i'))
 },
+    $keyed := function($text, $native) {
+  not($dynamic($text))
+  and matches($text, '^\s*(select\s+[\w_\s,.*]+\s+)?from\s+[\w_.]+\s+(as\s+)?([\w_]+)\s+where\s+\3\.id\s*=\s*(:[\w_]+|\?\d*)\s*$', 'i')
+  and not(matches($text, '(^|\W)join(\W|$)', 'i'))
+  and ($native or not(matches($text, '^\s*select\s', 'i'))
+       or matches($text, '^\s*select\s+([\w_]+)\s+from\s+[\w_.]+\s+(as\s+)?\1\s', 'i'))
+},
     $creators := ('createQuery', 'createNativeQuery'),
     $created := function($call) {
   let $receiver := $call/*[1],
@@ -6479,6 +6503,14 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
   return exists($statement//MethodCall[@MethodName = 'setFirstResult'][not(ArgumentList/NumericLiteral/@Image = '0')])
     or exists($method($call)//MethodCall[@MethodName = 'setFirstResult'][*[1][self::VariableAccess[@Name = $query]]])
 },
+    $unique := function($list) {
+  let $declaration := $list/parent::VariableDeclarator/parent::LocalVariableDeclaration,
+      $guard := $declaration/following-sibling::*[1]/self::IfStatement
+        [*[1][self::InfixExpression[@Operator = '>']][*[2][self::NumericLiteral/@Image = '1']]
+          /*[1][self::MethodCall[@MethodName = 'size']]/VariableAccess[@Name = $held($list)]]
+        [count(*) = 2][*[2]/(self::ThrowStatement | self::Block/*[1][self::ThrowStatement])]
+  return exists($guard)
+},
     $setters := ('setParameter', 'setParameterList', 'setMaxResults', 'setFirstResult', 'setHint', 'setFlushMode',
                  'setLockMode', 'setTimeout', 'setFetchSize', 'setReadOnly', 'setCacheable'),
     $lists := function($call) {
@@ -6496,7 +6528,8 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
   $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = ('1', '2')
   and (let $lists := $lists($call)
        return exists($lists) and empty($lists[. is $call])
-         and (every $list in $lists satisfies $onlyTested($list)))
+         and (every $list in $lists satisfies
+               ($onlyTested($list) or ($call/ArgumentList/NumericLiteral/@Image = '2' and $unique($list)))))
 },
     $countedSql := function($node) {
   let $creator := $node/parent::ArgumentList/parent::MethodCall[@MethodName = $creators],
@@ -6514,6 +6547,7 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
       $criteria := $argument/self::VariableAccess[exists($initial(.)/self::MethodCall[@MethodName = 'createQuery'][ArgumentList/ClassLiteral])],
       $single := $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = '1'
   return exists($query) and not($probed($call))
+    and not($call/@MethodName = 'setMaxResults' and $keyed($text, $query/@MethodName = 'createNativeQuery'))
     and not($call/@MethodName = 'setFirstResult' and $call/ArgumentList/NumericLiteral/@Image = '0')
     and (if (not($dynamic($text)))
          then not($ordered($text)) and not($single and $countOrConstant($text))
@@ -6592,6 +6626,7 @@ return (
                                             [*[1][pmd-java:typeIs('java.util.regex.Pattern')]])]
     [descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
        [not(@Name = $constants)][not(matches(@Name, '^[A-Z][A-Z0-9_]*$'))]
+       [not(. is $argument and matches(@Name, '(regex|regexp|pattern|expression)$', 'i'))]
        [not(pmd-java:typeIs('java.lang.Number') or pmd-java:typeIs('java.lang.Boolean')
             or pmd-java:typeIs('java.lang.Character') or pmd-java:typeIs('int')
             or pmd-java:typeIs('long') or pmd-java:typeIs('short') or pmd-java:typeIs('byte')

@@ -12,42 +12,60 @@ const ASCII_NAME = /hash|hex|base64|uuid|sha\d*|digest|slug|token|\bid\b|Id\b/iu
 const ELLIPSIS = /^(?:\.{3}|…)/u;
 const MAX_FIRST_CHARACTERS = 1;
 
+function isCutMethod(callee: TSESTree.MemberExpression): boolean {
+  return (
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    CUTS.has(callee.property.name)
+  );
+}
+
+function isLongEnd(end: TSESTree.CallExpressionArgument): boolean {
+  return (
+    end.type !== AST_NODE_TYPES.SpreadElement &&
+    end.type !== AST_NODE_TYPES.UnaryExpression &&
+    !(end.type === AST_NODE_TYPES.Literal && Number(end.value) <= MAX_FIRST_CHARACTERS)
+  );
+}
+
+function isFromStart(start: TSESTree.CallExpressionArgument | undefined): boolean {
+  return start?.type === AST_NODE_TYPES.Literal && start.value === 0;
+}
+
 function cutCall(
   node: TSESTree.CallExpression,
 ): { receiver: TSESTree.Node; end: TSESTree.Node } | undefined {
   const { callee } = node;
   const [start, end] = node.arguments;
   return callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    CUTS.has(callee.property.name) &&
+    isCutMethod(callee) &&
     node.arguments.length === 2 &&
-    start?.type === AST_NODE_TYPES.Literal &&
-    start.value === 0 &&
+    isFromStart(start) &&
     end !== undefined &&
-    end.type !== AST_NODE_TYPES.SpreadElement &&
-    end.type !== AST_NODE_TYPES.UnaryExpression &&
-    !(end.type === AST_NODE_TYPES.Literal && Number(end.value) <= MAX_FIRST_CHARACTERS)
+    isLongEnd(end)
     ? { receiver: callee.object, end }
     : undefined;
+}
+
+function isEllipsisText(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.Literal &&
+    typeof node.value === 'string' &&
+    ELLIPSIS.test(node.value)
+  );
 }
 
 function isEllipsisJoined(node: TSESTree.Node): boolean {
   const { parent } = node;
   if (parent?.type === AST_NODE_TYPES.BinaryExpression && parent.operator === '+') {
-    const other = parent.left === node ? parent.right : parent.left;
-    return (
-      other.type === AST_NODE_TYPES.Literal &&
-      typeof other.value === 'string' &&
-      ELLIPSIS.test(other.value)
-    );
+    return isEllipsisText(parent.left === node ? parent.right : parent.left);
   }
   return (
     parent?.type === AST_NODE_TYPES.TemplateLiteral &&
-    parent.quasis.some(
-      (quasi) =>
-        ELLIPSIS.test(quasi.value.cooked ?? '') || /(?:\.{3}|…)$/u.test(quasi.value.cooked ?? ''),
-    )
+    parent.quasis.some((quasi) => {
+      const text = String(quasi.value.cooked);
+      return ELLIPSIS.test(text) || /(?:\.{3}|…)$/u.test(text);
+    })
   );
 }
 
@@ -78,6 +96,12 @@ export const rule: TSESLint.RuleModule<'surrogateCut'> = {
       return (type.flags & ts.TypeFlags.StringLike) !== 0;
     }
 
+    function isCodePointAware(node: TSESTree.Node): boolean {
+      const scope = ancestorsOf(node).find(
+        (ancestor) => isFunctionNode(ancestor) || ancestor.type === AST_NODE_TYPES.Program,
+      );
+      return scope !== undefined && CODE_POINT_AWARE.test(sourceCode.getText(scope));
+    }
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const cut = cutCall(node);
@@ -86,17 +110,14 @@ export const rule: TSESLint.RuleModule<'surrogateCut'> = {
         }
         const receiver = sourceCode.getText(cut.receiver);
         const bound = guardBound(node, receiver, sourceCode);
-        const scope = ancestorsOf(node).find(
-          (ancestor) => isFunctionNode(ancestor) || ancestor.type === AST_NODE_TYPES.Program,
-        );
+        if (bound === undefined || !sourceCode.getText(cut.end).includes(bound)) {
+          return;
+        }
+        if (ASCII_NAME.test(receiver) || isCodePointAware(node)) {
+          return;
+        }
         const typed = typeServices(context) !== undefined;
-        if (
-          bound === undefined ||
-          !sourceCode.getText(cut.end).includes(bound) ||
-          ASCII_NAME.test(receiver) ||
-          (scope !== undefined && CODE_POINT_AWARE.test(sourceCode.getText(scope))) ||
-          (typed ? !isString(cut.receiver) : !isEllipsisJoined(node))
-        ) {
+        if (typed ? !isString(cut.receiver) : !isEllipsisJoined(node)) {
           return;
         }
         context.report({ node, messageId: 'surrogateCut' });
