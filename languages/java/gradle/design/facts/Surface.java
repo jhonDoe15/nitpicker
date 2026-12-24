@@ -119,8 +119,13 @@ public final class Surface {
     return "main".equals(method.name)
         && method.isStatic()
         && method.flags.contains(Modifier.PUBLIC)
-        && method.params.size() == 1
-        && method.returnsVoid();
+        && method.returnsVoid()
+        && launchable(method.params);
+  }
+
+  private static boolean launchable(List<MethodInfo.Param> params) {
+    return params.isEmpty()
+        || (params.size() == 1 && "String[]".equals(Names.typeText(params.get(0).type())));
   }
 
   private boolean frameworkAnnotated(ModifiersTree modifiers, TypeInfo owner) {

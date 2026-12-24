@@ -20,6 +20,7 @@ const CASES: &[(&str, &[&str])] = &[
     ("escape", &[SOURCE_ROOT]),
     ("forwarding", &[SOURCE_ROOT]),
     ("hierarchy", &[SOURCE_ROOT]),
+    ("launchers", &[SOURCE_ROOT]),
     ("lifecycle", &[SOURCE_ROOT]),
     ("lombok", &[SOURCE_ROOT]),
     ("member-types", &[SOURCE_ROOT]),
