@@ -31,7 +31,10 @@ export const referenced: (classDirectories: readonly string[]) => ReadonlySet<st
   referencedNames;
 export const archiveUsed: (archive: string, names: ReadonlySet<string>) => boolean = usesArchive;
 
-function entryOf(value: unknown): Entry {
+type ParsedEntry = Entry & { readonly archivePaths: readonly string[] };
+export type ParsedReport = DependencyReport & { readonly declared: readonly ParsedEntry[] };
+
+function entryOf(value: unknown): ParsedEntry {
   return {
     group: textOf(fieldOf(value, 'group')),
     name: textOf(fieldOf(value, 'name')),
@@ -42,7 +45,7 @@ function entryOf(value: unknown): Entry {
   };
 }
 
-export function reportOf(value: unknown): DependencyReport {
+export function reportOf(value: unknown): ParsedReport {
   const classDirectories = fieldOf(value, 'classDirectories');
   const buildFile = fieldOf(value, 'buildFile');
   return {
