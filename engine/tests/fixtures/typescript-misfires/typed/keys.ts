@@ -93,3 +93,25 @@ export function lastSteps() {
     key.split('.');
   }
 }
+
+export function filled(owner: Owner, field: string) {
+  const all: Flags = new Map();
+  step(all, owner, field);
+  return roots(all);
+}
+
+export function unrelated(users: Flags, orders: Flags, owner: Owner, field: string) {
+  const key = `${owner.key}-${field}`;
+  orders.set(key, true);
+  for (const user of users.keys()) {
+    user.split('-');
+  }
+  return { key };
+}
+
+export function values(texts: Map<string, string>, owner: Owner, field: string) {
+  const key = `${owner.key}.${field}`;
+  texts.set(key, 'x');
+  texts.forEach((value) => value.split('.'));
+  return { key };
+}

@@ -3,6 +3,7 @@
 use crate::typescript::rules::security_values::{defs, is_text, resolve_constant, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use oxc_semantic::SymbolId;
 
 const EXTENSION_TEXTS: usize = 3;
 
@@ -69,7 +70,7 @@ fn iterated_by<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
         return None;
     }
     let call = callback.parent().filter(|call| call.is("CallExpression") && call.list("arguments").first().copied().flatten() == Some(callback))?;
-    plain_member(call.node("callee"))?.node("object")
+    plain_member(call.node("callee"))?.node("object").filter(|receiver| !receiver.is("Identifier"))
 }
 
 fn iterated_collection(iterated: Node) -> Option<Node> {
@@ -83,19 +84,34 @@ fn iterated_collection(iterated: Node) -> Option<Node> {
     }
 }
 
-fn declared_type(scopes: &Scopes, identifier: Node) -> Option<String> {
-    let declared = defs(scopes, identifier).first()?.name;
-    let reference = declared.node("typeAnnotation")?.node("typeAnnotation")?;
-    let named = reference.is("TSTypeReference") && reference.node("typeArguments").is_none();
-    name_of(reference.node("typeName").filter(|name| named && name.is("Identifier")))
+fn bound_function_name(function: Node) -> Option<Node> {
+    if function.is("FunctionDeclaration") {
+        return function.node("id");
+    }
+    function.parent().filter(|parent| parent.is("VariableDeclarator"))?.node("id").filter(|id| id.is("Identifier"))
+}
+
+/// The variable itself and, for a parameter of a function of this file, the variables its calls give for it.
+fn given_variables<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<SymbolId> {
+    let mut given = vec![variable];
+    let Some(definition) = scopes.defs(variable).into_iter().next().filter(|definition| definition.kind == DefKind::Parameter) else { return given };
+    let Some(index) = definition.node.list("params").into_iter().position(|parameter| parameter == Some(definition.name)) else { return given };
+    let Some(function) = bound_function_name(definition.node).and_then(|name| variable_of(scopes, name)) else { return given };
+    for reference in scopes.references(function) {
+        let call = reference.identifier.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(reference.identifier));
+        let argument = call.and_then(|call| call.list("arguments").get(index).copied().flatten()).filter(|argument| argument.is("Identifier"));
+        given.extend(argument.and_then(|argument| variable_of(scopes, argument)));
+    }
+    given
 }
 
 fn is_same_collection(scopes: &Scopes, left: Node, right: Node) -> bool {
     if !left.is("Identifier") || !right.is("Identifier") {
         return false;
     }
-    let same = variable_of(scopes, left).is_some_and(|variable| variable_of(scopes, right) == Some(variable));
-    same || declared_type(scopes, left).is_some_and(|name| declared_type(scopes, right) == Some(name))
+    let (Some(one), Some(other)) = (variable_of(scopes, left), variable_of(scopes, right)) else { return false };
+    let given = given_variables(scopes, one);
+    given_variables(scopes, other).iter().any(|variable| given.contains(variable))
 }
 
 fn is_split_key<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, collection: Node<'s>, delimiter: &str) -> bool {

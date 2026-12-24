@@ -90,8 +90,16 @@ const ROOTS = [
   '}',
 ].join('\n');
 
+const CALLS = [
+  'export function run(owner: Owner, field: string) {',
+  '  const all: Flags = new Map();',
+  '  step(all, owner, field);',
+  '  roots(all);',
+  '}',
+].join('\n');
+
 function path(step: string, reader: string): string {
-  return `${step}\n${reader}`;
+  return `${step}\n${reader}\n${CALLS}`;
 }
 
 tester.run('no-ambiguous-lookup-key on paths that their readers split', rule, {
@@ -114,7 +122,9 @@ tester.run('no-ambiguous-lookup-key on paths that their readers split', rule, {
   invalid: [
     STEP,
     path(STEP, ROOTS.replace("split('.')", "split('/')")),
-    path(STEP, ROOTS.replace('flags: Flags', 'flags: Map<string, boolean>')),
+    `${STEP}\n${ROOTS}`,
+    path(STEP, ROOTS).replace('roots(all)', 'roots(new Map())'),
+    path(STEP, 'export function roots(flags: Flags) { flags.forEach((value) => String(value)); }'),
     path(STEP, ROOTS.replace('([key])', '([, key])').replace('key.split', 'String(key).split')),
     path(STEP, "export function parts(text: string) { return text.split('.'); }"),
     path(STEP.replace('return { key };', 'return { path: key };'), ROOTS),

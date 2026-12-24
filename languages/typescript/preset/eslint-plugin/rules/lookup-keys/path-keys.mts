@@ -8,6 +8,7 @@ import {
 import { depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
 
 type Node = TSESTree.Node;
+type Variable = TSESLint.Scope.Variable;
 type Extension = { readonly delimiter: string; readonly property: string };
 
 const { DefinitionType } = TSESLint.Scope;
@@ -43,7 +44,7 @@ function isKeptAs(context: SourceContext, key: Node, property: string): boolean 
   return references.some(({ identifier }) => {
     const { parent } = identifier;
     return (
-      parent?.type === AST_NODE_TYPES.Property &&
+      parent.type === AST_NODE_TYPES.Property &&
       parent.parent.type === AST_NODE_TYPES.ObjectExpression &&
       !parent.computed &&
       parent.value === identifier &&
@@ -71,11 +72,13 @@ function iteratedBy(definition: TSESLint.Scope.Definition): Node | undefined {
     return undefined;
   }
   const { parent, params } = definition.node;
-  return declaredNameOf(params[0]) === definition.name &&
+  const receiver =
+    declaredNameOf(params[0]) === definition.name &&
     parent.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments[0] === definition.node
-    ? plainMember(parent.callee)?.object
-    : undefined;
+      ? plainMember(parent.callee)?.object
+      : undefined;
+  return receiver?.type === AST_NODE_TYPES.Identifier ? undefined : receiver;
 }
 
 function iteratedCollection(iterated: Node | undefined): Node | undefined {
@@ -93,23 +96,50 @@ function iteratedCollection(iterated: Node | undefined): Node | undefined {
     : source;
 }
 
-function declaredType(variable: TSESLint.Scope.Variable | undefined): string | undefined {
-  const name = variable?.defs[0]?.name;
-  const type =
-    name?.type === AST_NODE_TYPES.Identifier ? name.typeAnnotation?.typeAnnotation : undefined;
-  return type?.type === AST_NODE_TYPES.TSTypeReference && type.typeArguments === undefined
-    ? nameOf(type.typeName)
+function boundFunctionName(fn: Node): TSESTree.Identifier | undefined {
+  if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
+    return fn.id ?? undefined;
+  }
+  const { parent } = fn;
+  return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
+    parent.id.type === AST_NODE_TYPES.Identifier
+    ? parent.id
     : undefined;
+}
+
+function givenVariables(context: SourceContext, variable: Variable): (Variable | undefined)[] {
+  const definition = variable.defs[0];
+  if (definition?.type !== DefinitionType.Parameter) {
+    return [];
+  }
+  const { params } = definition.node;
+  const index = params.findIndex((parameter) => parameter === definition.name);
+  const name = boundFunctionName(definition.node);
+  const uses = name === undefined ? [] : (findVariable(context, name, name.name)?.references ?? []);
+  return uses.flatMap(({ identifier }) => {
+    const call = identifier.parent;
+    const given =
+      call.type === AST_NODE_TYPES.CallExpression && call.callee === identifier
+        ? call.arguments[index]
+        : undefined;
+    return given?.type === AST_NODE_TYPES.Identifier
+      ? [findVariable(context, given, given.name)]
+      : [];
+  });
 }
 
 function isSameCollection(context: SourceContext, left: Node, right: Node | undefined): boolean {
   if (left.type !== AST_NODE_TYPES.Identifier || right?.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const [one, other] = [left, right].map((node) => findVariable(context, node, node.name));
-  const type = declaredType(one);
-  return (
-    (one !== undefined && one === other) || (type !== undefined && type === declaredType(other))
+  const one = findVariable(context, left, left.name);
+  const other = findVariable(context, right, right.name);
+  if (one === undefined || other === undefined) {
+    return false;
+  }
+  const given = new Set([one, ...givenVariables(context, one)]);
+  return [other, ...givenVariables(context, other)].some(
+    (variable) => variable !== undefined && given.has(variable),
   );
 }
 
