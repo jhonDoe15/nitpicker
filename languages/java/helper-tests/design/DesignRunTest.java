@@ -18,6 +18,8 @@ import org.junit.jupiter.api.io.TempDir;
 class DesignRunTest {
   private static final String NOTHING = "{\"modules\":[],\"types\":[],\"callables\":[]}\n";
 
+  private final ByteArrayOutputStream written = new ByteArrayOutputStream();
+
   @TempDir private Path root;
 
   private Path output() {
@@ -26,7 +28,8 @@ class DesignRunTest {
 
   private int run(List<String> listed) throws IOException {
     Path list = Files.write(root.resolve("sources.txt"), listed);
-    return DesignFacts.run(new String[] {output().toString(), root.toString(), list.toString()});
+    PrintStream problems = new PrintStream(written, true, StandardCharsets.UTF_8);
+    return DesignFacts.run(problems, output().toString(), root.toString(), list.toString());
   }
 
   @Test
@@ -45,17 +48,8 @@ class DesignRunTest {
   @Test
   void reportsAtMostFiveSyntaxErrorsAndWritesNoFacts() throws IOException {
     Files.writeString(root.resolve("Broken.java"), "class Broken {\n" + "  int = 1;\n".repeat(7));
-    PrintStream before = System.err;
-    ByteArrayOutputStream written = new ByteArrayOutputStream();
-    System.setErr(new PrintStream(written, true, StandardCharsets.UTF_8));
-    int status;
-    try {
-      status = run(List.of("Broken.java"));
-    } finally {
-      System.setErr(before);
-    }
+    assertEquals(1, run(List.of("Broken.java")));
     List<String> lines = written.toString(StandardCharsets.UTF_8).lines().toList();
-    assertEquals(1, status);
     assertEquals("DesignFacts could not parse the sources:", lines.get(0));
     assertTrue(lines.get(1).startsWith("Broken.java:2: "), lines.get(1));
     assertEquals(6, lines.size());

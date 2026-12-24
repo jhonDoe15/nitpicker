@@ -31,7 +31,7 @@ class DesignFactsTest {
     Path list = Files.write(scratch.resolve("sources.txt"), sources(root));
     Path output = scratch.resolve("facts.json");
     assertEquals(
-        0, DesignFacts.run(new String[] {output.toString(), root.toString(), list.toString()}));
+        0, DesignFacts.run(System.err, output.toString(), root.toString(), list.toString()));
     String facts = Files.readString(output).replace("},{", "},\n{");
     assertEquals(Files.readString(EXPECTED.resolve(fixture + ".txt")), facts);
   }

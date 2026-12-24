@@ -16,23 +16,30 @@ public final class Mutability {
   }
 
   public boolean isMutable(TypeInfo type, FieldInfo field) {
-    boolean settable =
-        type.lombok().replaceable()
-            || Names.hasAnnotation(field.tree.getModifiers(), "Setter")
-            || Names.hasAnnotation(field.tree.getModifiers(), "With");
-    if (!(field.isPrivate() || field.isFinal()) || (!field.isFinal() && settable)) {
+    if (!field.isFinal() && (!field.isPrivate() || replaceable(type, field))) {
       return false;
     }
     List<Tree> assigned = new ArrayList<>();
     if (field.tree.getInitializer() != null) {
       assigned.add(field.tree.getInitializer());
     }
+    new Assignments(field, assigned).scan(outermost(type).tree, null);
+    return !assigned.isEmpty() && assigned.stream().allMatch(value -> fresh(value, type));
+  }
+
+  private static boolean replaceable(TypeInfo type, FieldInfo field) {
+    ModifiersTree modifiers = field.tree.getModifiers();
+    return type.lombok().replaceable()
+        || Names.hasAnnotation(modifiers, "Setter")
+        || Names.hasAnnotation(modifiers, "With");
+  }
+
+  private static TypeInfo outermost(TypeInfo type) {
     TypeInfo top = type;
     while (top.outer != null) {
       top = top.outer;
     }
-    new Assignments(field, assigned).scan(top.tree, null);
-    return !assigned.isEmpty() && assigned.stream().allMatch(value -> fresh(value, type));
+    return top;
   }
 
   private boolean fresh(Tree value, TypeInfo type) {

@@ -5,6 +5,7 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.Trees;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -19,18 +20,18 @@ public final class DesignFacts {
   private DesignFacts() {}
 
   public static void main(String[] args) throws IOException {
-    System.exit(run(args));
+    System.exit(run(System.err, args));
   }
 
-  public static int run(String[] args) throws IOException {
+  public static int run(PrintStream problems, String... args) throws IOException {
     Path output = Path.of(args[0]);
     Path root = Path.of(args[1]).toAbsolutePath().normalize();
     List<Path> files = sourceFiles(root, Path.of(args[2]));
     ParseErrors errors = new ParseErrors(root);
     List<Unit> units = files.isEmpty() ? List.of() : parse(root, files, errors);
     if (!errors.isEmpty()) {
-      System.err.println("DesignFacts could not parse the sources:");
-      errors.first(MAX_REPORTED_ERRORS).forEach(System.err::println);
+      problems.println("DesignFacts could not parse the sources:");
+      errors.first(MAX_REPORTED_ERRORS).forEach(problems::println);
       return 1;
     }
     String json = JsonOut.of(facts(root, units)) + "\n";

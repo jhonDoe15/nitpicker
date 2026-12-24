@@ -9,7 +9,7 @@ import nitpicker.designfacts.scope.*;
 import nitpicker.designfacts.syntax.*;
 
 public final class Usage {
-  private record Value(String key, Ty ty, int param) {}
+  private record Value(String key, TypeInfo type, int param) {}
 
   private record Member(String name, boolean stored) {}
 
@@ -25,20 +25,18 @@ public final class Usage {
 
   public void identifier(IdentifierTree tree, TreePath path) {
     String name = tree.getName().toString();
-    if (ctx.insideClass() || "this".equals(name) || "super".equals(name)) {
-      return;
-    }
-    Tree parent = path.getParentPath().getLeaf();
-    if (parent instanceof MethodInvocationTree call && call.getMethodSelect() == tree) {
+    if (ctx.insideClass() || Positions.isSelf(name) || Positions.isCalled(tree, path)) {
       return;
     }
     Local local = ctx.lookup(name);
-    if (local != null) {
-      if (local.param >= 0) {
-        parameter(local, path);
-      }
-      return;
+    if (local == null) {
+      bareField(name);
+    } else if (local.param >= 0) {
+      parameter(local, path);
     }
+  }
+
+  private void bareField(String name) {
     FieldInfo field = typer.lookup.bareField(name, ctx.owner);
     if (field != null && field.owner == ctx.owner && !field.isStatic) {
       body.ownFields.add(name);
@@ -66,35 +64,20 @@ public final class Usage {
       case MethodInvocationTree call -> forward(use, call, call.getArguments().indexOf(child));
       case NewClassTree creation -> forward(use, creation, creation.getArguments().indexOf(child));
       default -> {
-        if (!inspected(parent)) {
+        if (!Positions.isInspected(parent)) {
           use.hide();
         }
       }
     }
   }
 
-  private static boolean inspected(Tree parent) {
-    return switch (parent) {
-      case MemberSelectTree select -> true;
-      case BinaryTree binary ->
-          binary.getKind() == Tree.Kind.EQUAL_TO || binary.getKind() == Tree.Kind.NOT_EQUAL_TO;
-      case InstanceOfTree check -> true;
-      case TryTree resource -> true;
-      default -> false;
-    };
-  }
-
   private void forward(Body.Use use, Tree call, int position) {
     MethodInfo target = typer.calls.resolve(call, ctx).target();
-    if (target == null || position < 0 || position >= declaredCount(target)) {
+    if (target == null || position < 0 || position >= target.fixedCount()) {
       use.hide();
       return;
     }
     use.forwards.add(new Body.Forward(target, position));
-  }
-
-  private static int declaredCount(MethodInfo target) {
-    return target.params.size() - (target.isVarargs() ? 1 : 0);
   }
 
   public void member(MemberSelectTree select, TreePath path) {
@@ -106,10 +89,13 @@ public final class Usage {
       ownField(select.getIdentifier().toString());
     }
     Value value = valueOf(base);
-    TypeInfo type = value == null ? null : value.ty().type();
-    if (value == null || type == null) {
-      return;
+    if (value != null) {
+      read(value, select, path);
     }
+  }
+
+  private void read(Value value, MemberSelectTree select, TreePath path) {
+    TypeInfo type = value.type();
     Member read = memberOf(type, select, path);
     if (value.param() >= 0 && type.isAsked()) {
       use(value.param(), read.name());
@@ -130,7 +116,7 @@ public final class Usage {
   private Member memberOf(TypeInfo type, MemberSelectTree select, TreePath path) {
     String member = select.getIdentifier().toString();
     Tree parent = path.getParentPath().getLeaf();
-    if (!(parent instanceof MethodInvocationTree call && call.getMethodSelect() == select)) {
+    if (!Positions.isCalled(select, path)) {
       return new Member(member, holdsState(type, member, path));
     }
     MethodInfo target = typer.calls.resolve(parent, ctx).target();
@@ -148,19 +134,7 @@ public final class Usage {
     if (field == null || field.isStatic) {
       return false;
     }
-    return !(asksObject(read) && typer.isCollaborator(field));
-  }
-
-  private static boolean asksObject(TreePath read) {
-    TreePath value = read;
-    while (value.getParentPath().getLeaf() instanceof ParenthesizedTree) {
-      value = value.getParentPath();
-    }
-    TreePath parent = value.getParentPath();
-    return parent.getLeaf() instanceof MemberSelectTree select
-        && parent.getParentPath().getLeaf() instanceof MethodInvocationTree call
-        && call.getMethodSelect() == select
-        && !select.getIdentifier().contentEquals("equals");
+    return !(Positions.asksObject(read) && typer.isCollaborator(field));
   }
 
   private @Nullable String returnedField(MethodInfo method) {
@@ -201,19 +175,24 @@ public final class Usage {
   }
 
   private @Nullable Value identifierValue(String name) {
-    if ("this".equals(name) || "super".equals(name)) {
+    if (Positions.isSelf(name)) {
       return null;
     }
     Local local = ctx.lookup(name);
     if (local != null) {
-      return new Value(local.key, local.ty(), local.param);
+      return valued(local.key, local.ty(), local.param);
     }
     FieldInfo field = typer.lookup.bareField(name, ctx.owner);
     return field == null ? null : fieldValue(field);
   }
 
-  private Value fieldValue(FieldInfo field) {
-    return new Value("this." + field.name, typer.fieldType(field), -1);
+  private @Nullable Value fieldValue(FieldInfo field) {
+    return valued("this." + field.name, typer.fieldType(field), -1);
+  }
+
+  private static @Nullable Value valued(String key, Ty ty, int param) {
+    TypeInfo type = ty.type();
+    return type == null ? null : new Value(key, type, param);
   }
 
   private void record(Body.Read read, Member member) {
@@ -241,6 +220,42 @@ public final class Usage {
       if (local == null) {
         ownField(name);
       }
+    }
+  }
+
+  private static final class Positions {
+    private Positions() {}
+
+    private static boolean isSelf(String name) {
+      return "this".equals(name) || "super".equals(name);
+    }
+
+    private static boolean isCalled(Tree tree, TreePath path) {
+      return path.getParentPath().getLeaf() instanceof MethodInvocationTree call
+          && call.getMethodSelect() == tree;
+    }
+
+    private static boolean isInspected(Tree parent) {
+      return switch (parent) {
+        case MemberSelectTree select -> true;
+        case BinaryTree binary ->
+            binary.getKind() == Tree.Kind.EQUAL_TO || binary.getKind() == Tree.Kind.NOT_EQUAL_TO;
+        case InstanceOfTree check -> true;
+        case TryTree resource -> true;
+        default -> false;
+      };
+    }
+
+    private static boolean asksObject(TreePath read) {
+      TreePath value = read;
+      while (value.getParentPath().getLeaf() instanceof ParenthesizedTree) {
+        value = value.getParentPath();
+      }
+      TreePath parent = value.getParentPath();
+      return parent.getLeaf() instanceof MemberSelectTree select
+          && parent.getParentPath().getLeaf() instanceof MethodInvocationTree call
+          && call.getMethodSelect() == select
+          && !select.getIdentifier().contentEquals("equals");
     }
   }
 }

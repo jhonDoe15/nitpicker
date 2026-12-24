@@ -62,6 +62,10 @@ public final class Calls {
       TypeInfo parent = superclassOf(c.owner);
       return parent == null ? Resolved.NONE : of(typer.lookup.constructor(parent, argc), null);
     }
+    return named(name, argc, c);
+  }
+
+  private Resolved named(String name, int argc, Ctx c) {
     for (TypeInfo type = c.owner; type != null; type = type.outer) {
       Lookup.Found found = typer.lookup.method(type, name, argc);
       if (found.ambiguous() || (found.method() == null && typer.lookup.incomplete(type))) {

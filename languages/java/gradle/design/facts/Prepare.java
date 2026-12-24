@@ -37,18 +37,16 @@ public final class Prepare {
 
   private static void markAccessors(TypeInfo type) {
     for (MethodInfo method : type.methods) {
-      if (method.tree == null
-          || method.isConstructor()
-          || method.isStatic()
-          || !method.params.isEmpty()) {
-        continue;
-      }
-      String returned = Names.returnedName(method.body());
+      String returned = mayRead(method) ? Names.returnedName(method.body()) : null;
       FieldInfo field = returned == null ? null : type.field(returned);
       if (field != null && !field.isStatic) {
         method.markAccessor(field.name);
       }
     }
+  }
+
+  private static boolean mayRead(MethodInfo method) {
+    return !(method.isConstructor() || method.isStatic()) && method.params.isEmpty();
   }
 
   private static void addRecordAccessors(TypeInfo type) {

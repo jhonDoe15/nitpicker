@@ -17,6 +17,8 @@ public class Order {
       return 3;
     } else if (weight == -'a') {
       return 4;
+    } else if (weight == size) {
+      return 5;
     }
     return 0;
   }

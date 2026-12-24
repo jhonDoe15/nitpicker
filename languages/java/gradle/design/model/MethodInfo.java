@@ -92,6 +92,10 @@ public final class MethodInfo {
     return !params.isEmpty() && params.get(params.size() - 1).varargs();
   }
 
+  public int fixedCount() {
+    return params.size() - (isVarargs() ? 1 : 0);
+  }
+
   public boolean accepts(int argc) {
     return params.size() == argc || (isVarargs() && argc >= params.size() - 1);
   }
