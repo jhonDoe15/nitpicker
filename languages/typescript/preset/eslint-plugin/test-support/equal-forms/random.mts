@@ -1,7 +1,7 @@
 export type Random = {
   readonly below: (limit: number) => number;
   readonly chance: (share: number) => boolean;
-  readonly pick: <T>(items: readonly T[]) => T;
+  readonly pick: <T>(items: readonly T[]) => T | undefined;
 };
 
 const MODULUS = 2_147_483_647;
@@ -9,15 +9,17 @@ const MULTIPLIER = 48_271;
 
 export function randomFrom(seed: number): Random {
   let state = (seed % (MODULUS - 1)) + 1;
-  const next = () => {
+  function next(): number {
     state = (state * MULTIPLIER) % MODULUS;
     return state / MODULUS;
-  };
+  }
+  function below(limit: number): number {
+    return Math.floor(next() * limit);
+  }
   next();
-  const below = (limit: number) => Math.floor(next() * limit);
   return {
     below,
     chance: (share) => next() < share,
-    pick: <T,>(items: readonly T[]) => items[below(items.length)] as T,
+    pick: (items) => items[below(items.length)],
   };
 }

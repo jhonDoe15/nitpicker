@@ -16,10 +16,13 @@ type Seen = {
 type Holes = Readonly<Record<string, unknown>>;
 
 const MISSING_SHARE = 0.1;
+const LIST = '$LIST';
 
 function rulesOf(formCase: FormCase, hole: string, broken: Broken | undefined): Rules {
   const conditions = formCase.pair.where[hole] ?? [];
-  const breaks = (condition: string) => broken?.hole === hole && broken.condition === condition;
+  function breaks(condition: string): boolean {
+    return broken?.hole === hole && broken.condition === condition;
+  }
   return { breaks, has: (condition) => conditions.includes(condition) && !breaks(condition) };
 }
 
@@ -39,50 +42,57 @@ function changeOf(source: unknown): () => void {
 }
 
 function sourceFor(formCase: FormCase, random: Random, broken: Broken | undefined): unknown {
-  const rules = (hole: string) => rulesOf(formCase, hole, broken);
-  if ('$LIST' in formCase.pair.where) {
-    const isMissing = formCase.form.slow.startsWith('$LIST?.') && random.chance(MISSING_SHARE);
-    return isMissing ? undefined : listFor(random, rules('$LIST'));
+  function rules(hole: string): Rules {
+    return rulesOf(formCase, hole, broken);
   }
-  if ('$O' in formCase.pair.where) {
+  if (Object.hasOwn(formCase.pair.where, LIST)) {
+    const isMissing = formCase.form.slow.startsWith('$LIST?.') && random.chance(MISSING_SHARE);
+    return isMissing ? undefined : listFor(random, rules(LIST));
+  }
+  if (Object.hasOwn(formCase.pair.where, '$O')) {
     return objectFor(random, rules('$O'));
   }
-  return collectionFor(random, rules('$SET' in formCase.pair.where ? '$SET' : '$MAP'));
+  return collectionFor(random, rules(Object.hasOwn(formCase.pair.where, '$SET') ? '$SET' : '$MAP'));
 }
 
 function holesFor(
   formCase: FormCase,
   seed: number,
   broken: Broken | undefined,
-): { readonly holes: Holes; readonly world: World; readonly source: unknown } {
+): Omit<Seen, 'outcome'> & { readonly holes: Holes } {
   const random = randomFrom(seed);
   const source = sourceFor(formCase, random, broken);
-  const world: World = { log: [], calls: new Map(), change: changeOf(source) };
+  const log: unknown[] = [];
+  const calls = new Map<string, number>();
+  const world: World = {
+    note: (entry) => {
+      log.push(entry);
+    },
+    countCall: (name) => {
+      calls.set(name, (calls.get(name) ?? 0) + 1);
+    },
+    change: changeOf(source),
+  };
   const holes = Object.keys(formCase.pair.where).map((hole) => {
     const rules = rulesOf(formCase, hole, broken);
-    if (['$LIST', '$O', '$MAP', '$SET'].includes(hole)) {
+    if ([LIST, '$O', '$MAP', '$SET'].includes(hole)) {
       return [hole, source] as const;
     }
     return hole === '$K'
       ? ([hole, valueReader(wantedFor(random, rules), rules, world)] as const)
       : ([hole, callbackFor(hole, random, rules, world)] as const);
   });
-  return { holes: Object.fromEntries(holes), world, source };
-}
-
-function compiled(form: string, names: readonly string[]): (...holes: unknown[]) => unknown {
-  const code = form.replaceAll('$K', '$K()');
-  return compileFunction(`return (${code});`, [...names]) as (...holes: unknown[]) => unknown;
+  return { holes: Object.fromEntries(holes), log, calls, source };
 }
 
 function seenOf(formCase: FormCase, text: string, seed: number, broken?: Broken): Seen {
-  const { holes, world, source } = holesFor(formCase, seed, broken);
+  const { holes, log, calls, source } = holesFor(formCase, seed, broken);
   const names = Object.keys(holes).filter((name) => name !== '$X');
-  const run = compiled(text, names);
+  const run = compileFunction(`return (${text.replaceAll('$K', '$K()')});`, names);
   const values = names.map((name) => holes[name]);
-  const { log, calls } = world;
   try {
-    return { outcome: { value: run(...values) }, log, source, calls };
+    const value: unknown = Reflect.apply(run, undefined, values);
+    return { outcome: { value }, log, source, calls };
   } catch (error) {
     return { outcome: { thrown: String(error) }, log, source, calls };
   }

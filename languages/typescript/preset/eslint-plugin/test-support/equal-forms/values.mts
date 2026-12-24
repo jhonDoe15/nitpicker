@@ -4,63 +4,57 @@ const SPECIAL = [0, -0, 1, Number.NaN, '', 'a', '1', 'length', null, undefined, 
 const KEYS = ['a', '1', 'b', 'length', ''];
 const LONGEST = 6;
 const HOLE_SHARE = 0.25;
+export const EVEN_SHARE = 0.5;
 
 export type Rules = {
   readonly has: (condition: string) => boolean;
   readonly breaks: (condition: string) => boolean;
 };
 
-export class Headless extends Array<unknown> {
-  static override get [Symbol.species]() {
-    return Array;
-  }
+type Step<Result> = (value: unknown, at: number, all: unknown[]) => Result;
 
-  #tail(): unknown[] {
-    return Array.from({ length: Math.max(this.length - 1, 0) }, (_, at) => this[at + 1]);
-  }
-
-  override filter(...given: Parameters<unknown[]['filter']>): unknown[] {
-    return this.#tail().filter(...given);
-  }
-
-  override map<U>(...given: Parameters<typeof Array.prototype.map<U>>): U[] {
-    return this.#tail().map(...(given as [(value: unknown) => U]));
-  }
-
-  override slice(): unknown[] {
-    return this.#tail();
-  }
-
-  override toReversed(): unknown[] {
-    return this.#tail().toReversed();
-  }
-
-  override [Symbol.iterator](): ArrayIterator<unknown> {
-    return this.#tail()[Symbol.iterator]();
-  }
+function tailOf(list: readonly unknown[]): unknown[] {
+  return Array.from({ length: Math.max(list.length - 1, 0) }, (_, at) => list[at + 1]);
 }
+
+const HEADLESS_METHODS = {
+  filter(this: unknown[], test: Step<unknown>): unknown[] {
+    return tailOf(this).filter(test);
+  },
+  map(this: unknown[], change: Step<unknown>): unknown[] {
+    return tailOf(this).map(change);
+  },
+  slice(this: unknown[]): unknown[] {
+    return tailOf(this);
+  },
+  toReversed(this: unknown[]): unknown[] {
+    return tailOf(this).toReversed();
+  },
+  [Symbol.iterator](this: unknown[]): ArrayIterator<unknown> {
+    return tailOf(this)[Symbol.iterator]();
+  },
+};
 
 export function anyValue(random: Random): unknown {
   return random.pick(SPECIAL);
 }
 
 export function listFor(random: Random, rules: Rules): unknown[] {
-  const list: unknown[] = rules.breaks('array') ? new Headless() : [];
-  const length = random.below(LONGEST);
+  const list: unknown[] = [];
+  list.length = random.below(LONGEST);
   const canHaveHoles = rules.breaks('dense') || !rules.has('dense');
-  for (let at = 0; at < length; at += 1) {
+  for (const at of list.keys()) {
     if (!(canHaveHoles && random.chance(HOLE_SHARE))) {
       list[at] = anyValue(random);
     }
   }
-  list.length = length;
-  return list;
+  return rules.breaks('array') ? Object.assign(list, HEADLESS_METHODS) : list;
 }
 
 export function objectFor(random: Random, rules: Rules): object {
-  const keys = KEYS.filter(() => random.chance(0.5));
+  const keys = KEYS.filter(() => random.chance(EVEN_SHARE));
   if (rules.breaks('plain-object')) {
-    return random.pick([keys, () => keys, new Error('a')]);
+    return random.pick([keys, () => keys, new Error('a')]) ?? keys;
   }
   return Object.fromEntries(keys.map((key) => [key, anyValue(random)]));
 }
@@ -74,7 +68,7 @@ export function collectionFor(random: Random, rules: Rules): object {
   if (rules.breaks('set')) {
     return new Map(entries);
   }
-  return rules.has('set') || random.chance(0.5) ? new Set(values) : new Map(entries);
+  return rules.has('set') || random.chance(EVEN_SHARE) ? new Set(values) : new Map(entries);
 }
 
 export function wantedFor(random: Random, rules: Rules): unknown {

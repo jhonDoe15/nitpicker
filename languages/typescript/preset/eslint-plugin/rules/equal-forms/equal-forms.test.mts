@@ -27,6 +27,6 @@ describe('the table of equal forms on generated inputs', () => {
   it.each(
     cases.flatMap(brokenCasesOf).filter(({ condition }) => !NOT_ABOUT_THE_ANSWER.has(condition)),
   )('needs $condition on $hole of $form.slow', ({ pair, form, hole, condition }) => {
-    expect(firstDifference({ pair, form }, { hole, condition })).toBeDefined();
+    expect(firstDifference({ pair, form }, { hole, condition })).toBeGreaterThanOrEqual(0);
   });
 });
