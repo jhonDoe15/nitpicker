@@ -167,12 +167,13 @@ function mismatchData(
 ): { checked: string; named: string } | undefined {
   const names = checked === undefined ? [] : operandNames(checked);
   const named = message === undefined ? undefined : namedInScope(context, at, message);
-  if (names.length === 0 || named === undefined || message === undefined) {
+  const values = names.filter((name) => name !== 'this');
+  if (values.length === 0 || named === undefined || message === undefined) {
     return undefined;
   }
   return messageNames(message, names) || isExplained(context, { at, names, named })
     ? undefined
-    : { checked: names.filter((name) => name !== 'this').join('.'), named };
+    : { checked: values.join('.'), named };
 }
 
 function assertionName(callee: Node): string | undefined {

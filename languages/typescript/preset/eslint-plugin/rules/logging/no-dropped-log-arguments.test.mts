@@ -152,6 +152,9 @@ tester.run('no-dropped-log-arguments for winston', withWinston, {
     "import winston from 'winston';\nconst logger = winston.createLogger(options);\nlogger.info('loaded %s', 'x');",
     "import winston from 'winston';\nimport { format } from './formats';\nconst logger = winston.createLogger({ format });\nlogger.info('loaded %s', 'x');",
     "import winston from 'winston';\nconst logger = winston.createLogger({ ...base });\nlogger.info('loaded %s', 'x');",
+    `${WINSTON}import { format } from './formats';\nconst logger = winston.createLogger({ 'format': format });\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}import { format } from './formats';\nconst logger = winston.createLogger({ ['format']: format });\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}import { transports } from './transports';\nconst logger = winston.createLogger({ "transports": transports });\nlogger.info('loaded %s', 'x');`,
     `${WINSTON}const logger = winston.createLogger({ transports: [new winston.transports.Console({ format: winston.format.splat() })] });\nlogger.info('loaded %s', 'x');`,
     `${WINSTON}const format = winston.format.combine(winston.format.splat());\nconst logger = winston.createLogger({ format });\nlogger.info('loaded %s', 'x');`,
     `${SPLAT}logger.child({ a: 1 }).info('loaded %s', 'x');`,
@@ -179,6 +182,14 @@ tester.run('no-dropped-log-arguments for winston', withWinston, {
     },
     {
       code: "const winston = require('winston');\nconst logger = winston.createLogger({ level: process.env.LEVEL || 'info' });\nlogger.info('loaded %s', 'x');",
+      errors: [splatDropped("`'x'`")],
+    },
+    {
+      code: `${WINSTON}const logger = winston.createLogger({ 'format': winston.format.json() });\nlogger.info('loaded %s', 'x');`,
+      errors: [splatDropped("`'x'`")],
+    },
+    {
+      code: `${WINSTON}import { level } from './levels';\nconst logger = winston.createLogger({ 'level': level });\nlogger.info('loaded %s', 'x');`,
       errors: [splatDropped("`'x'`")],
     },
     {

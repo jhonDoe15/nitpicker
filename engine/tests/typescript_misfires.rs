@@ -14,8 +14,21 @@ const UNTYPED_RULES: &str = "no-unanchored-affix-replace,no-prefix-without-bound
                              no-unescaped-html-interpolation,no-whole-list-json-text,no-truncating-pair-split,\
                              no-unguarded-recursion-entry,no-unsafe-path-join";
 const TIMEOUT_SETTINGS: &str = "\tno-raised-test-timeout.test-ceiling=30000\tno-raised-test-timeout.hook-ceiling=10000";
-const TYPED: [&str; 3] = ["keys.ts", "replacements.ts", "widening.ts"];
-const TYPED_RULES: &str = "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening";
+const SHAPES: [&str; 8] = [
+    "cleanup.ts",
+    "guard-default.ts",
+    "guard-local.ts",
+    "guard-namespace.ts",
+    "guard-other-module.ts",
+    "html.ts",
+    "preconditions.ts",
+    "sockets.ts",
+];
+const SHAPE_RULES: &str = "no-unescaped-html-interpolation,no-cleanup-skipped-on-failure,no-mismatched-precondition-message,\
+                           require-error-listener,report-module-load-effects";
+const LOGGER_SETTINGS: &str = "\tno-dropped-log-arguments.loggers=[\"winston\"]";
+const TYPED: [&str; 4] = ["coercions.ts", "keys.ts", "replacements.ts", "widening.ts"];
+const TYPED_RULES: &str = "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening,no-decided-condition";
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-misfires")
@@ -49,7 +62,11 @@ fn lint(folder: &str, files: &[&str], rules: &str, compiler: Option<&Path>) -> V
     let scratch = |extension: &str| std::env::temp_dir().join(format!("nitpicker-misfires-{folder}-{}.{extension}", std::process::id()));
     let (list, out) = (scratch("tsv"), scratch("json"));
     let line = |file: &str| {
-        let settings = if file == "timeouts.test.ts" { TIMEOUT_SETTINGS } else { "" };
+        let settings = match file {
+            "timeouts.test.ts" => TIMEOUT_SETTINGS,
+            "logs.ts" => LOGGER_SETTINGS,
+            _ => "",
+        };
         format!("{}\t{file}{settings}", root.join(file).display())
     };
     let lines: Vec<String> = files.iter().map(|file| line(file)).collect();
@@ -80,6 +97,19 @@ fn typed_rules_stay_silent_on_the_misfire_cases() {
     if let Some(compiler) = compiler() {
         assert_eq!(lint("typed", &TYPED, TYPED_RULES, Some(&compiler)), expected("typed.expected.json"));
     }
+}
+
+#[test]
+fn other_spellings_report_only_the_real_findings() {
+    assert_eq!(lint("shapes", &SHAPES, SHAPE_RULES, None), expected("shapes.expected.json"));
+}
+
+#[test]
+fn a_quoted_format_key_names_the_format_of_a_winston_logger() {
+    let found = lint("loggers", &["logs.ts"], "no-dropped-log-arguments", None);
+    let mut lines: Vec<u64> = found.iter().map(|row| row[2].as_u64().expect("line")).collect();
+    lines.sort_unstable();
+    assert_eq!(lines, [11, 14]);
 }
 
 #[test]

@@ -196,10 +196,17 @@ tester.run('require-error-listener', rule, {
 });
 
 tester.run('require-error-listener on a callback named like its socket parameter', rule, {
-  valid: [],
+  valid: [
+    'import net from "net"; net.createServer(function s(s) { s.on("error", f); }).on("error", f).listen(1);',
+    'import net from "net"; function s(s) { s.on("error", f); } net.createServer(s).on("error", f).listen(1);',
+  ],
   invalid: [
     {
       code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f).listen(1);',
+      errors: missing('s'),
+    },
+    {
+      code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f); s.on("error", f);',
       errors: missing('s'),
     },
   ],

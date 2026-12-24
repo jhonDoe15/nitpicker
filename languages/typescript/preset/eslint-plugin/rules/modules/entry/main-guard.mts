@@ -10,17 +10,20 @@ const { DefinitionType } = TSESLint.Scope;
 const EQUALITY = ['===', '=='];
 const PROCESS_GLOBAL = 'process';
 const PROCESS_MODULES = new Set([PROCESS_GLOBAL, 'node:process']);
-const IMPORTED_HELPERS = new Map([
+const HELPER_MODULES = new Map([
   ['pathToFileURL', new Set(['url', 'node:url'])],
   ['realpathSync', new Set(['fs', 'node:fs'])],
 ]);
 
-function isProcessImport(definition: TSESLint.Scope.Definition): boolean {
+function importsModule(
+  definition: TSESLint.Scope.Definition,
+  modules: ReadonlySet<string> | undefined,
+): boolean {
   return (
     definition.type === DefinitionType.ImportBinding &&
     definition.node.type !== AST_NODE_TYPES.ImportSpecifier &&
     definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
-    PROCESS_MODULES.has(definition.parent.source.value)
+    modules?.has(definition.parent.source.value) === true
   );
 }
 
@@ -29,16 +32,27 @@ function isGlobal(sourceCode: SourceCode, node: TSESTree.Node, name: string): bo
     return false;
   }
   const definitions = variableNamed(sourceCode, node)?.defs ?? [];
-  return name === PROCESS_GLOBAL ? definitions.every(isProcessImport) : definitions.length === 0;
+  return name === PROCESS_GLOBAL
+    ? definitions.every((each) => importsModule(each, PROCESS_MODULES))
+    : definitions.length === 0;
 }
 
 function isImportedHelper(sourceCode: SourceCode, node: TSESTree.Node, name: string): boolean {
-  if (node.type !== AST_NODE_TYPES.Identifier || node.name !== name) {
-    return false;
+  if (isMember(node, name)) {
+    const definition = onlyDefinition(sourceCode, node.object);
+    return definition !== undefined && importsModule(definition, HELPER_MODULES.get(name));
   }
-  const definitions = variableNamed(sourceCode, node)?.defs;
-  const definition = definitions?.length === 1 ? definitions[0] : undefined;
+  const definition = nameOf(node) === name ? onlyDefinition(sourceCode, node) : undefined;
   return definition !== undefined && importsHelper(definition, name);
+}
+
+function onlyDefinition(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+): TSESLint.Scope.Definition | undefined {
+  const definitions =
+    node.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, node)?.defs : undefined;
+  return definitions?.length === 1 ? definitions[0] : undefined;
 }
 
 function importsHelper(definition: TSESLint.Scope.Definition, name: string): boolean {
@@ -47,7 +61,7 @@ function importsHelper(definition: TSESLint.Scope.Definition, name: string): boo
     definition.node.type === AST_NODE_TYPES.ImportSpecifier &&
     definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
     nameOf(definition.node.imported) === name &&
-    IMPORTED_HELPERS.get(name)?.has(definition.parent.source.value) === true
+    HELPER_MODULES.get(name)?.has(definition.parent.source.value) === true
   );
 }
 

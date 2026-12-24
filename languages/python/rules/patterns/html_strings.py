@@ -68,6 +68,8 @@ def is_safe(node, scope, depth=0):
         name = call_name(node)
         mapped = isinstance(node.func, ast.Attribute) and node.func.attr == "join"
         return bool(SAFE_CALL.search(name)) or name in NUMERIC_CALLS or mapped
+    if isinstance(node, ast.Await):
+        return is_safe(node.value, scope, depth + 1)
     if isinstance(node, ast.IfExp):
         return is_safe(node.body, scope, depth + 1) and is_safe(node.orelse, scope, depth + 1)
     if isinstance(node, ast.JoinedStr):
