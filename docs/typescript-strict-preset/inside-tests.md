@@ -140,6 +140,8 @@ counts code of another workspace package.
   (`beforeAll`, `beforeEach`, `afterAll`, `afterEach`, and `before`/`after`), `vi.setConfig`,
   `jest.setTimeout`, and Mocha's `this.timeout(n)` and chained `.timeout(n)`. A timeout that is not a constant written in the file is also reported. There is
   no e2e exemption; a genuinely long suite needs an exception in the config file.
+  A hook name that the file declares or imports from a module that is not a test runner counts
+  only when it is given a function.
 - `nitpicker/no-test-retry`: no retry in test code, so a flaky test cannot pass on a later attempt.
   It reports a `retry`/`retries` option on `it`/`test`/`describe`/`suite` (any argument position,
   so Vitest, Cypress and Playwright), `vi.setConfig({ retry })`, `jest.retryTimes(n)`, Mocha

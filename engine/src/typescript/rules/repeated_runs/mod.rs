@@ -3,6 +3,7 @@
 pub mod copy_forms;
 pub mod group_spread;
 pub mod invariance;
+mod keyed_loop;
 pub mod loop_copy;
 
 use crate::typescript::rules::security_values::is_function_node;

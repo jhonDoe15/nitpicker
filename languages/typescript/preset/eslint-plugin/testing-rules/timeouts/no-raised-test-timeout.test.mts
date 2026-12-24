@@ -145,3 +145,19 @@ ruleTester.run('no-raised-test-timeout', withoutFixes(ruleModule(noRaisedTestTim
     },
   ],
 });
+
+ruleTester.run(
+  'no-raised-test-timeout on a local helper named like a hook',
+  withoutFixes(ruleModule(noRaisedTestTimeout)),
+  {
+    valid: [
+      "function before(source, anchor, text) { return source; } before(code, 'a', 'b');",
+      "const after = (source, text) => source + text; const moved = after(code, 'b');",
+    ].map((code) => ({ filename: testFile, code })),
+    invalid: [
+      'before(async () => setup(), 60_000);',
+      "import { beforeEach } from 'vitest'; beforeEach(async () => setup(), 60_000);",
+      "const { before } = require('node:test'); before(async () => setup(), 60_000);",
+    ].map((code) => ({ filename: testFile, code, errors: [{ messageId: 'raisedTimeout' }] })),
+  },
+);
