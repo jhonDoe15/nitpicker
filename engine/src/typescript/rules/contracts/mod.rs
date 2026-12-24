@@ -2,5 +2,5 @@
 pub mod contract_infrastructure_type;
 pub mod infrastructure;
 pub mod members;
-mod prisma;
+pub mod prisma;
 pub mod walk;

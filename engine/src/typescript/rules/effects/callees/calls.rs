@@ -10,6 +10,9 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
 use std::rc::Rc;
 
+/// The built-in values whose own methods never reach a library, whatever package names their type.
+const PLAIN_VALUES: [&str; 4] = ["String", "Number", "Array", "ReadonlyArray"];
+
 /// One call of a function body: its view, and either its own effects or the functions it runs.
 pub struct Resolved {
     pub view: CallView<At>,
@@ -122,6 +125,9 @@ pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<I
     let package = declaration_package(types, &declaration);
     if let Some(function) = function_like(&declaration).filter(|_| package.is_none()) {
         return Some(targets(view, vec![function]));
+    }
+    if package.as_deref() == Some("lib") && container_name(&declaration).is_some_and(|owner| PLAIN_VALUES.contains(&owner.as_str())) {
+        return Some(effects(view, Effects::new(), false));
     }
     let receiver_type = type_declaration(types, receiver.as_ref());
     let callee_type = type_declaration(types, Some(&callee));
