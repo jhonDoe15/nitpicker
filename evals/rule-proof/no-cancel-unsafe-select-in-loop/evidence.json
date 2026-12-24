@@ -1,0 +1,110 @@
+{
+  "id": "no-cancel-unsafe-select-in-loop",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "iroh-gossip-connection",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b61430c2f2c6",
+          "rule": "no-cancel-unsafe-select-in-loop",
+          "file": "iroh-gossip/src/net.rs",
+          "line": 667,
+          "message": "`read_message` awaits `read_u32` (util.rs:59), which is not cancellation safe: when another branch of this `select!` finishes first, the bytes it already read are lost and the next turn of the loop reads from the middle. Keep one future for all turns (pinned before the loop, polled as `&mut future`), or read in a task of its own.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "helix-language-server",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3c5c50c88959",
+          "rule": "no-cancel-unsafe-select-in-loop",
+          "file": "helix-lsp/src/transport.rs",
+          "line": 218,
+          "message": "`Self::recv_server_message` awaits `read_line` (transport.rs:83), which is not cancellation safe: when another branch of this `select!` finishes first, the bytes it already read are lost and the next turn of the loop reads from the middle. Keep one future for all turns (pinned before the loop, polled as `&mut future`), or read in a task of its own.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f557aa5e367",
+          "rule": "no-cancel-unsafe-select-in-loop",
+          "file": "helix-lsp/src/transport.rs",
+          "line": 229,
+          "message": "`Self::recv_server_error` awaits `read_line` (transport.rs:127), which is not cancellation safe: when another branch of this `select!` finishes first, the bytes it already read are lost and the next turn of the loop reads from the middle. Keep one future for all turns (pinned before the loop, polled as `&mut future`), or read in a task of its own.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "spacedrive-daemon",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a69ae8ca496d",
+          "rule": "no-cancel-unsafe-select-in-loop",
+          "file": "core/src/infra/daemon/rpc.rs",
+          "line": 411,
+          "message": "`buf_reader.read_line` is not cancellation safe: when another branch of this `select!` finishes first, the bytes it already read are lost and the next turn of the loop reads from the middle. Keep one future for all turns (pinned before the loop, polled as `&mut future`), or read in a task of its own.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pgcat-client",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "55736b6eb6c0",
+          "rule": "no-cancel-unsafe-select-in-loop",
+          "file": "src/client.rs",
+          "line": 920,
+          "message": "`read_message` awaits `read_i32` (messages.rs:653), which is not cancellation safe: when another branch of this `select!` finishes first, the bytes it already read are lost and the next turn of the loop reads from the middle. Keep one future for all turns (pinned before the loop, polled as `&mut future`), or read in a task of its own.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

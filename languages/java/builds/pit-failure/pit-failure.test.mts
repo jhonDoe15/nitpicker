@@ -161,4 +161,9 @@ describe('the time PIT gets on Gradle', () => {
 
     expect(gradlePitDeadlineMs(budget, MINUTE, 0)).toBe(5 * MINUTE);
   });
+
+  it('keeps the given deadline when the budget sets no command timeout', () => {
+    expect(gradlePitDeadlineMs({ pitDeadlineMs: 5000 }, 100)).toBe(5000);
+    expect(gradlePitDeadlineMs({}, 100)).toBe(Number.POSITIVE_INFINITY);
+  });
 });

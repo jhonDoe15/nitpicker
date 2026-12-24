@@ -72,12 +72,20 @@ async function check(folder: string, config: string, scoped?: string) {
 
 describe('the defaults of a project below TypeScript 6', () => {
   it.each([
-    ['es5', { types: ['*'], module: 'preserve' }],
+    [
+      'es5',
+      {
+        types: ['*'],
+        module: 'preserve',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
+      },
+    ],
     ['es2022', { types: ['*'] }],
   ])('keeps the module format that target %s gives without a module', (target, defaults) => {
     const { options } = typescriptApi().convertCompilerOptionsFromJson({ target }, root);
 
-    expect(defaultsBeforeTypescript6(options)).toEqual(defaults);
+    expect(defaultsBeforeTypescript6(options, root)).toEqual(defaults);
   });
 
   it('loads every @types package, in the scoped program too, and restores the config', async () => {
@@ -103,7 +111,13 @@ describe('the defaults of a project below TypeScript 6', () => {
     expect(JSON.parse(given)).toEqual({
       references: [{ path: './lib' }],
       extends: './referencing.json',
-      compilerOptions: { types: ['*'], module: 'preserve', useDefineForClassFields: false },
+      compilerOptions: {
+        types: ['*'],
+        module: 'preserve',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
+        useDefineForClassFields: false,
+      },
     });
   });
 

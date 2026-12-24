@@ -39,3 +39,6 @@ export function otherBranch(o: Box, y: boolean) {
 export function parameter(n: number) {
   return n === 1 ? show(reset(), n === 1 || reset()) : false;
 }
+export function repeatedInChain(o: Box) {
+  return o.n === 1 ? (o.n === 1 || reset()) && o.n === 1 : false;
+}

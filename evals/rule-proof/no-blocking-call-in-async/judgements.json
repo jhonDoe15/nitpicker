@@ -1,0 +1,90 @@
+{
+  "aff592cb3c4e": {
+    "verdict": "true",
+    "reason": "The request retry pauses the whole worker thread for up to the Retry-After time; the fix commit uses the Tokio sleep."
+  },
+  "eb689fa9516b": {
+    "verdict": "true",
+    "reason": "An RPC handler runs iptables-save to its end on a worker thread of the agent that also serves other requests."
+  },
+  "eacba4bfbcf8": {
+    "verdict": "true",
+    "reason": "The retry loop of an async API call sleeps the thread instead of the task."
+  },
+  "4408b571bbfb": {
+    "verdict": "true",
+    "reason": "Starts a Java program, which takes a second or more, and waits for it on a worker thread."
+  },
+  "5f3b7efe3950": {
+    "verdict": "true",
+    "reason": "A background loop runs find over a log folder on a worker thread every few minutes; how long it takes grows with the folder."
+  },
+  "56d4274170e7": {
+    "verdict": "debatable",
+    "reason": "Runs one short ip command while the node starts; other tasks may already run, but the pause is small."
+  },
+  "c141646556d2": {
+    "verdict": "debatable",
+    "reason": "Half a second of sleep after the daemon has already stopped; little is left to hold up."
+  },
+  "bc1d44dc6539": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "276b85ed2ef1": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "89a51b608a5e": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "fc6f43675b33": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "01369541352f": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "21028ae7f6d8": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "83e884da0bd3": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "c1526d05b613": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "34f688328683": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "8d4e5efce750": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "b548488c4e96": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "adb5de8f8001": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "92a51d87829f": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "f4d19cee5bbb": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  },
+  "04d4bbe4e03d": {
+    "verdict": "true",
+    "reason": "A window command of the desktop app runs a service manager to its end on the async runtime, which ties up a worker of it."
+  }
+}

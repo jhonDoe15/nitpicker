@@ -190,7 +190,7 @@ describe('TypeScript 7 APIs that do not answer', () => {
       scopedConfigPath: scoped,
     });
 
-    expect(outcome).toEqual({ diagnostics: [], files: undefined });
+    expect(outcome).toEqual({ diagnostics: [], files: undefined, callsNamespace: false });
   });
 
   it('has no way to open a project without either snapshot call', async () => {

@@ -145,7 +145,7 @@ fn submit(inbox: &Path, paths: &[PathBuf], order: &[usize], settings: &[&str]) -
     callers.into_iter().map(|caller| caller.wait_with_output().expect("caller ends")).collect()
 }
 
-fn finish(inbox: &Path, mut session: Child) -> Output {
+fn finish(inbox: &Path, session: Child) -> Output {
     std::fs::write(inbox.join("finish"), "").expect("finish");
     let output = session.wait_with_output().expect("session ends");
     assert!(output.status.success());
@@ -309,4 +309,74 @@ fn a_request_the_session_cannot_serve_is_served_by_its_caller() {
     assert_eq!(alone.status.code(), Some(2));
     assert!(stderr.contains("could not serve it") && stderr.contains("not a module request"), "{stderr}");
     assert!(quiet.contains("session: 1 units"), "{quiet}");
+}
+
+#[cfg(unix)]
+fn stuck(root: &Path, inbox: &Path) -> Child {
+    let (pipe, request) = (root.join("Stuck.java"), root.join("request-stuck.json"));
+    assert!(Command::new("mkfifo").arg(&pipe).status().expect("mkfifo").success());
+    let files = root.join("files.txt");
+    std::fs::write(&files, text(&pipe)).expect("files");
+    let arguments = json!(["--files", files, "--rules", "_ErrorProne", "--out", root.join("stuck.json")]);
+    let family = json!({ "name": "stuck", "command": "java", "arguments": arguments });
+    std::fs::write(&request, json!({ "handBack": root.join("stuck-hand-back.json"), "families": [family] }).to_string()).expect("request");
+    let caller = engine().arg("java-module").arg("--session").arg(inbox).arg(&request).spawn().expect("caller runs");
+    let waited = Instant::now();
+    while !std::fs::read_dir(inbox).expect("inbox").flatten().any(|entry| entry.file_name().to_string_lossy().ends_with(".taken")) {
+        assert!(waited.elapsed() < Duration::from_secs(30), "the session never took the request");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    caller
+}
+
+#[cfg(unix)]
+fn ends(session: &mut Child) -> bool {
+    let waited = Instant::now();
+    while waited.elapsed() < Duration::from_secs(20) {
+        if session.try_wait().expect("session").is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    session.kill().expect("kill");
+    session.wait().expect("reaped");
+    false
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stuck_unit_whose_caller_ended_holds_nothing_up() {
+    let root = scratch("stuck");
+    let (marked, plain) = libraries(&root);
+    let (out, inbox) = (root.join("session"), root.join("inbox"));
+    std::fs::create_dir_all(&out).expect("out");
+    let paths = write_requests(&out, &requests(&out, &marked, &plain));
+    let mut session = start(&inbox, &[], &["--memory-budget-mb", "1"]);
+    let mut caller = stuck(&root, &inbox);
+    caller.kill().expect("kill");
+    caller.wait().expect("reaped");
+    let next = submit(&inbox, &paths, &[0], &[]);
+    std::fs::write(inbox.join("finish"), "").expect("finish");
+    let ended = ends(&mut session);
+    let report = out.join("marked-first.json").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    let stderr = String::from_utf8_lossy(&next[0].stderr).into_owned();
+    assert!(stderr.contains("served by the session") && report, "{stderr}");
+    assert!(ended, "the session outlived its finish file");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_session_with_a_stuck_unit_ends_when_its_folder_is_gone() {
+    let root = scratch("removed");
+    let inbox = root.join("inbox");
+    let mut session = start(&inbox, &[], &[]);
+    let mut caller = stuck(&root, &inbox);
+    std::fs::remove_dir_all(&inbox).expect("inbox removed");
+    let ended = ends(&mut session);
+    let _ = caller.kill();
+    let _ = caller.wait();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ended, "the session outlived its folder");
 }

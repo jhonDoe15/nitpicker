@@ -39,6 +39,7 @@ import { buildIndexFindings } from '../../builds/build-index/rows/index-rows.mts
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
+import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
 
@@ -223,9 +224,16 @@ export function buildFindings(
   steps: MavenSteps = MAVEN_STEPS,
 ): JavaReport {
   try {
-    return detectJavaBuild(projectRoot, optionalText(options.policy?.['buildTool'])) === 'maven'
-      ? mavenFindings(projectRoot, options, steps)
-      : withGradleReports(projectRoot, options);
+    const { value, runNotes, failures } = withEngineNoticesSync(() =>
+      detectJavaBuild(projectRoot, optionalText(options.policy?.['buildTool'])) === 'maven'
+        ? mavenFindings(projectRoot, options, steps)
+        : withGradleReports(projectRoot, options),
+    );
+    return {
+      ...value,
+      findings: [...value.findings, ...failures],
+      runNotes: [...value.runNotes, ...runNotes],
+    };
   } finally {
     stopReuseAhead();
   }

@@ -99,6 +99,11 @@ finding with no positive line is always dropped, and any member name starting wi
 compiler-generated, including one a developer wrote. Results from the nitpicker engine are exempt
 from these filters.
 
+Groovy and Scala sources are checked only as compiled classes (SpotBugs, coverage, mutation tests and
+coupling): the style, structure and duplicate checks do not read them. A run whose modules hold such
+files under `src/<source set>/groovy` or `src/<source set>/scala` says so in its notes, with their
+number (#4140).
+
 For Kotlin files and scripts (#4153), nitpicker drops SpotBugs bytecode findings with line numbers
 outside the source file. Kotlin can map inlined library code past the last line of a caller.
 Findings on real source lines stay visible. These filters apply to JVM reports in Gradle and Maven.

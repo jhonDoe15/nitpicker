@@ -45,6 +45,8 @@ describe('stageConfigOptions', () => {
     expect(options).toEqual({
       types: ['*'],
       module: 'preserve',
+      resolvePackageJsonExports: false,
+      resolvePackageJsonImports: false,
       useDefineForClassFields: false,
     });
   });
@@ -175,6 +177,8 @@ describe('stageConfigOptions', () => {
 
     expect(options).toEqual({
       isolatedDeclarations: false,
+      resolvePackageJsonExports: false,
+      resolvePackageJsonImports: false,
       target: null,
       module: null,
       moduleResolution: null,

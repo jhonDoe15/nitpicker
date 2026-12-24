@@ -59,6 +59,15 @@ function inherits(
   );
 }
 
+export function environmentOf(options: TSESTree.Node | undefined): TSESTree.Node | undefined {
+  return options?.type === AST_NODE_TYPES.ObjectExpression
+    ? property(
+        options.properties.filter((entry) => entry.type === AST_NODE_TYPES.Property),
+        'env',
+      )
+    : undefined;
+}
+
 export function movesWithInheritedEnvironment(
   options: TSESTree.ObjectExpression,
   {

@@ -12,6 +12,7 @@ import nitpicker.kotlinpsi.design.judge.Forwarding;
 import nitpicker.kotlinpsi.design.judge.ReturnsField;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Source;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import nitpicker.kotlinpsi.design.walk.Walk;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
@@ -29,10 +30,10 @@ public final class CallableFacts {
     walk.run();
     Source source = function.owner.source;
     Map<String, Object> forward = Forwarding.of(ctx, function);
-    boolean exported = !function.hidden() && function.owner.exported;
+    boolean exported = !function.modifiers.hidden() && function.owner.exported();
     return m(
-        "id", function.id, "file", source.path, "name", function.name, "line", line(function, source),
-        "kind", function.kind, "owner", function.owner.id,
+        "id", function.id(), "file", source.path, "name", function.name, "line", line(function, source),
+        "kind", function.kind(), "owner", function.owner.id(),
         "exported", exported,
         "entry", Entries.of(function) ? Boolean.TRUE : null,
         "published", ctx.library && exported && function.owner.module() ? Boolean.TRUE : null,

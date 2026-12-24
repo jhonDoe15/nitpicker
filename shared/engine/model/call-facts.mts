@@ -4,7 +4,15 @@ import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import type { EngineHooks } from '../engine-run.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
-import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
+import { type EngineFactsRequest, notedFacts } from './engine-facts.mts';
+
+const CALL_STEP = {
+  step: 'call-sites',
+  tool: 'structure',
+  label: 'another check',
+  unchecked:
+    'The unused-result, needless-parameter, repeated-caller-step and unread-result-field rules',
+};
 
 export type CallFactsRequest = EngineFactsRequest & {
   readonly tests: readonly string[];
@@ -28,7 +36,7 @@ export function callRows(
   }
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-call-facts-'));
   try {
-    const command = ['call-sites'];
+    const command: [string, ...string[]] = ['call-sites'];
     for (const [flag, text] of [
       ['--tests', tests.join('\n')],
       ['--entries', entries.join('\n')],
@@ -38,7 +46,7 @@ export function callRows(
       writeFileSync(listed, text);
       command.push(flag, listed);
     }
-    const facts = engineFacts(command, request, hooks);
+    const facts = notedFacts({ step: CALL_STEP, command }, request, hooks);
     return {
       unused: listOf(fieldOf(facts, 'unusedResults')),
       needless: listOf(fieldOf(facts, 'needlessParameters')),

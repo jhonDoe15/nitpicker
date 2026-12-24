@@ -15,7 +15,7 @@ public final class Entries {
     if (function.constructor()) {
       return owner.psi != null && !owner.psi.getAnnotationEntries().isEmpty();
     }
-    if (function.isOverride) {
+    if (function.modifiers.isOverride()) {
       return !VALUE_METHODS.contains(function.name);
     }
     if (annotated(function)) {

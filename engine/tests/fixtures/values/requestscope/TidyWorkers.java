@@ -108,5 +108,11 @@ public final class TidyWorkers {
             TENANT.set(payload);
             TENANT.set(null);
         }
+
+        @Async("pool")
+        @Scheduled(fixedDelay = 5000)
+        public CompletableFuture<Void> sweepOrders() {
+            return CompletableFuture.completedFuture(null);
+        }
     }
 }
