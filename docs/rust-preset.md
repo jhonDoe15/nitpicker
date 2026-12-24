@@ -114,6 +114,7 @@ diagnostics for workspace members.
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
+| Copied helpers (report-only)        | nitpicker engine (`helpers`)                        | `structure/helper-copy`                                                 |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |

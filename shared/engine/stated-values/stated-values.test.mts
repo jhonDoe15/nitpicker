@@ -11,7 +11,8 @@ function answering(findings: readonly unknown[]): EngineHooks {
   return {
     run: (argumentList) => {
       const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      writeFileSync(out, JSON.stringify({ findings }));
+      const rows = argumentList[0] === 'stated-values' ? findings : [];
+      writeFileSync(out, JSON.stringify({ findings: rows }));
       return { status: 0, stdout: '', stderr: '' };
     },
   };
@@ -46,6 +47,31 @@ describe('stated value findings', () => {
     ]);
   });
 
+  it('asks the helper index once for each language among the files', () => {
+    const asked: string[] = [];
+    const hooks: EngineHooks = {
+      run: (argumentList) => {
+        const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
+        const language = argumentList[argumentList.indexOf('--language') + 1] ?? '';
+        const copies = argumentList[0] === 'helpers';
+        if (copies) {
+          asked.push(language);
+        }
+        const row = { ...ROW, rule: 'helper-copy', file: `copy.${language}` };
+        writeFileSync(out, JSON.stringify({ findings: copies ? [row] : [] }));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    };
+    const files = ['src/a.tsx', 'src/b.mjs', 'src/C.java', 'src/d.rs', 'src/E.kt'];
+    const found = statedValueFindings({ ...request, files }, hooks);
+    expect(asked).toEqual(['typescript', 'java', 'rust']);
+    expect(found.map((finding) => finding.path)).toEqual([
+      'copy.typescript',
+      'copy.java',
+      'copy.rust',
+    ]);
+  });
+
   it('leaves out an excepted file', () => {
     const exceptions = [{ rule: 'repeated-format', paths: ['src/a.ts'], reason: 'kept apart' }];
     expect(statedValueFindings({ ...request, exceptions }, answering([ROW]))).toEqual([]);
@@ -60,6 +86,7 @@ describe('stated value findings', () => {
       { typescript: true, kotlin: false, rust: true },
       { javascript: false, java: true, python: false },
       { javascript: true, kotlin: false, rust: true },
+      { typescript: true, java: true, go: false },
     ]);
   });
 

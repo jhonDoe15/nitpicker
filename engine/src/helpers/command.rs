@@ -27,7 +27,7 @@ fn read_json<Value: for<'de> Deserialize<'de> + Default>(path: Option<String>) -
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
     let (mut out, mut project, mut files, mut language) = (None, None, None, None);
-    let (mut modules, mut ask, mut probe) = (None, None, false);
+    let (mut modules, mut ask, mut probe, mut rules) = (None, None, false, None);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
@@ -37,6 +37,7 @@ pub fn run(args: &[String]) {
             "--modules" => modules = Some(arguments.value("--modules")),
             "--ask" => ask = Some(arguments.value("--ask")),
             "--findings" => probe = true,
+            "--rules" => rules = Some(arguments.value("--rules")),
             _ => arguments.unknown(&argument),
         }
     }
@@ -73,7 +74,8 @@ pub fn run(args: &[String]) {
             json!({ "from": question.from, "helper": question.helper, "answer": answer })
         })
         .collect();
-    let matches = matches(&index, &rows, &reach);
+    let inline = rules.is_none_or(|chosen: String| chosen.split(',').any(|rule| rule == "helper-spelled"));
+    let matches = if inline { matches(&index, &rows, &reach) } else { Vec::new() };
     let probed = probe.then(|| findings(&rows, &groups, &matches, &reach));
     let mut body =
         json!({ "language": language, "helpers": rows, "groups": groups, "matches": matches, "answers": asked });

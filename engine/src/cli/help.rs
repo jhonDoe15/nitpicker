@@ -141,7 +141,7 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
-  [--modules <file>] [--ask <file>] [--findings]"),
+  [--modules <file>] [--ask <file>] [--findings] [--rules helper-copy,helper-spelled]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
