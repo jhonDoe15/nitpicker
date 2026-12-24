@@ -1,26 +1,21 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../processes/require-process-timeout.mts';
+import { rule } from '../../config/no-undefined-only-env-check.mts';
 
 const tester = typescriptRuleTester();
-const inFile = (body: string) => ({
-  filename: '/repo/src/main/features/a/adapters/x.ts',
-  code: `import { execSync } from 'node:child_process'; ${body}`,
-});
-const withoutTimeout = (body: string) => ({
-  ...inFile(body),
-  errors: [{ messageId: 'missingTimeout', data: { method: 'execSync' } }],
-});
+const filename = 'src/features/api/adapters/config.ts';
 
-tester.run('require-process-timeout reading options through constants and assertions', rule, {
+tester.run('no-undefined-only-env-check following only constants with one definition', rule, {
   valid: [
-    inFile('const o = { timeout: 1000 } as Options; execSync("make", o);'),
-    inFile(
-      'const o = { timeout: 1000 } as const; const p = o satisfies Options; execSync("make", p);',
-    ),
-    inFile('execSync("make", { ...({ timeout: 1000 } as Options) });'),
+    { code: 'let url = process.env.URL; export const set = url !== undefined;', filename },
+    { code: 'var url = process.env.URL; var url; export const set = url !== undefined;', filename },
+    { code: 'export function set(url?: string) { return url !== undefined; }', filename },
+    { code: 'export const set = unknownName !== undefined;', filename },
   ],
   invalid: [
-    withoutTimeout('const o = { cwd: "." } as Options; execSync("make", o);'),
-    withoutTimeout('const o = { cwd: "." } as const; const p = o!; execSync("make", p);'),
+    {
+      code: 'const url = process.env.URL; export const set = url !== undefined;',
+      filename,
+      errors: [{ messageId: 'undefinedOnly' }],
+    },
   ],
 });
