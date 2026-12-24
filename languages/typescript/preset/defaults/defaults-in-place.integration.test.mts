@@ -86,7 +86,6 @@ const POLICY_PATHS = [
   'languages/typescript/adapters/typecheck/project-defaults',
   'languages/typescript/adapters/typecheck/removed-options',
   'languages/typescript/adapters/typed',
-  'languages/typescript/adapters/typecheck/removed-options',
   'languages/typescript/adapters/dependency-graph/cruiser-hooks',
   'languages/typescript/adapters/dependency-graph/shared-graph/cruiser-process.mjs',
   'languages/typescript/preset/structure/reuse/reuse-paths.mjs',
