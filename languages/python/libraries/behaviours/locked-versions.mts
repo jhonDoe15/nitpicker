@@ -7,48 +7,44 @@ const PACKAGE_LOCKS = ['uv.lock', 'poetry.lock', 'pdm.lock', 'pylock.toml'];
 const REQUIREMENTS = 'requirements.txt';
 const PIPFILE_LOCK = 'Pipfile.lock';
 
-function packageVersions(text: string, library: string): string[] {
-  const entry = new RegExp(
+function captured(text: string, pattern: RegExp): string[] {
+  return [...text.matchAll(pattern)].map(([, version]) => String(version));
+}
+
+function packageEntry(library: string): RegExp {
+  return new RegExp(
     `^name = "${escapeRegExp(library)}"\\r?\\n(?:[a-z-]+ = .*\\r?\\n)*?version = "([^"]+)"`,
     'gmu',
   );
-  return [...text.matchAll(entry)].map(([, version]) => String(version));
 }
 
-function pinnedVersions(text: string, library: string): string[] {
-  const pin = new RegExp(
-    `^${escapeRegExp(library)}(?:\\[[^\\]]*\\])?\\s*==\\s*([^\\s;,\\\\]+)`,
-    'gimu',
-  );
-  return [...text.matchAll(pin)].map(([, version]) => String(version));
+function exactPin(library: string): RegExp {
+  return new RegExp(`^${escapeRegExp(library)}(?:\\[[^\\]]*\\])?\\s*==\\s*([^\\s;,\\\\]+)`, 'gimu');
+}
+
+function parsedLock(text: string): { readonly value?: unknown; readonly error?: unknown } {
+  try {
+    return { value: parseJson(text) };
+  } catch (error) {
+    return { error };
+  }
 }
 
 function pipfileVersions(text: string, library: string): string[] {
-  if (!text.includes(`"${library}"`)) {
-    return [];
-  }
-  return Object.values(fieldsOf(parsedLock(text)))
+  return Object.values(fieldsOf(parsedLock(text).value))
     .flatMap((category) => Object.entries(fieldsOf(category)))
     .filter(([name]) => normalizeRequirementName(name) === library)
     .map(([, locked]) => fieldOf(locked, 'version'))
     .filter((version) => typeof version === 'string');
 }
 
-function parsedLock(text: string): unknown {
-  try {
-    return parseJson(text);
-  } catch {
-    return {};
-  }
-}
-
 export function lockedVersions(projectRoot: string, library: string): string[] {
   const locks = PACKAGE_LOCKS.flatMap((file) =>
-    packageVersions(readProjectFile(projectRoot, file) ?? '', library),
+    captured(readProjectFile(projectRoot, file) ?? '', packageEntry(library)),
   );
   return [
     ...locks,
-    ...pinnedVersions(readProjectFile(projectRoot, REQUIREMENTS) ?? '', library),
+    ...captured(readProjectFile(projectRoot, REQUIREMENTS) ?? '', exactPin(library)),
     ...pipfileVersions(readProjectFile(projectRoot, PIPFILE_LOCK) ?? '', library),
   ];
 }
