@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 import { analyzeProductionFiles, analyzeSource } from './analyze.mts';
 
 const fixtureRoot = path.join(
@@ -180,6 +181,43 @@ describe('structural metrics report', () => {
         max: undefined,
       });
       expect(JSON.stringify(report.distributions.classLines)).toBe('{}');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('counts constructors and accessors as methods of an anonymous class', () => {
+    const source =
+      'export default class { constructor() {} get a() { return 1; } set a(v) {} b = 1; }\n';
+
+    expect(
+      analyzeSource(source, 'anonymous.ts').classes.map(({ class: name, members, methods }) => ({
+        name,
+        members,
+        methods,
+      })),
+    ).toEqual([{ name: '<anonymous>', members: 4, methods: 3 }]);
+  });
+
+  it('measures an overload signature without a body as empty', () => {
+    const source = 'export function pick(a: string): void;\n';
+
+    expect(
+      analyzeSource(source, 'overload.ts').functions.map(({ statements, maxControlNesting }) => [
+        statements,
+        maxControlNesting,
+      ]),
+    ).toEqual([[0, 0]]);
+  });
+
+  it('does not swallow a failure of the parser that is not about the syntax', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-structure-deep-'));
+    try {
+      writeFileSync(path.join(root, 'deep.ts'), `export const deep = ${'['.repeat(100_000)};\n`);
+
+      expect(() =>
+        withJavascriptOracle(() => analyzeProductionFiles(root, 'src', { environment: {} })),
+      ).toThrow(RangeError);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

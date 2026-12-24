@@ -80,10 +80,10 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
   let maxControlNesting = 0;
 
   function opensLevel(node: TypeScript.Node, parent: TypeScript.Node): boolean {
-    return node !== functionNode && isControlNode(node) && !isElseIf(node, parent);
+    return isControlNode(node) && !isElseIf(node, parent);
   }
   function children({ node, depth, parent }: WalkStep): WalkStep[] {
-    if (node !== functionNode && isFunctionLike(node)) {
+    if (isFunctionLike(node)) {
       return [];
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
@@ -94,10 +94,10 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
   }
   const root: WalkStep = { node: functionNode.body, depth: 0, parent: functionNode };
   for (const { node, depth, parent } of depthFirst(root, children)) {
-    if (node !== functionNode && isFunctionLike(node)) {
+    if (isFunctionLike(node)) {
       continue;
     }
-    if (node !== functionNode && ts.isStatement(node) && !ts.isBlock(node)) {
+    if (ts.isStatement(node) && !ts.isBlock(node)) {
       statements += 1;
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
@@ -120,7 +120,7 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
         function: names.get(node),
         ...location(sourceFile, node),
         parameters: largest(chain.map((link) => link.parameters.length)),
-        ...functionBodyMetrics(chain.at(-1) ?? node),
+        ...functionBodyMetrics(chain.reduce((_outer, link) => link, node)),
       });
     }
     if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {

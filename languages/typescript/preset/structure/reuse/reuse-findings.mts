@@ -67,10 +67,8 @@ function projectTarget(target: ModuleResolution, source: string | undefined): Mo
   if (target.kind !== 'package') {
     return target;
   }
-  return (
-    located ??
-    (target.name === undefined ? { kind: 'package' } : { kind: 'package', name: target.name })
-  );
+  const { path: _outside, ...unlocated } = target;
+  return located ?? unlocated;
 }
 
 function projectResolver(projectRoot: string): Resolve {

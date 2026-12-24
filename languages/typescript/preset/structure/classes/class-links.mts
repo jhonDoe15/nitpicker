@@ -137,16 +137,19 @@ function importedStep(binding: Binding, step: Step): Step | undefined {
   return { file: target, name: exported, path: [], exported: true };
 }
 
-function nextSteps(step: Step, here: FileFacts): { found?: ClassMeasure; steps: Step[] } {
-  if (!step.exported) {
-    const local = step.path.length === 0 ? here.classes.get(step.name) : undefined;
-    const binding = here.imports.get(step.name);
-    const next =
-      local === undefined && binding !== undefined ? importedStep(binding, step) : undefined;
-    return local === undefined
-      ? { steps: next === undefined ? [] : [next] }
-      : { found: local, steps: [] };
+type Next = { found?: ClassMeasure; steps: Step[] };
+
+function localSteps(step: Step, here: FileFacts): Next {
+  const local = step.path.length === 0 ? here.classes.get(step.name) : undefined;
+  if (local !== undefined) {
+    return { found: local, steps: [] };
   }
+  const binding = here.imports.get(step.name);
+  const next = binding === undefined ? undefined : importedStep(binding, step);
+  return { steps: next === undefined ? [] : [next] };
+}
+
+function exportedSteps(step: Step, here: FileFacts): Next {
   const entry = here.exports.get(step.name);
   if (entry?.kind === 'local') {
     return { steps: [{ file: step.file, name: entry.name, path: [], exported: false }] };
@@ -188,7 +191,8 @@ export function resolveBase(
       continue;
     }
     seen.add(key);
-    const { found, steps } = nextSteps(step, here);
+    const nextOf = step.exported ? exportedSteps : localSteps;
+    const { found, steps } = nextOf(step, here);
     if (found !== undefined) {
       return found;
     }

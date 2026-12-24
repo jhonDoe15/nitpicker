@@ -24,7 +24,10 @@ export function hashConfiguration(texts: readonly string[]): string {
   return String(total);
 }
 
-export function probePython(command: string, run: (command: string) => string | undefined): boolean {
+export function probePython(
+  command: string,
+  run: (command: string) => string | undefined,
+): boolean {
   const output = run(`${command} --version`);
   const version = output?.trim();
   return version !== undefined && version.length > 0 && !version.startsWith('error');

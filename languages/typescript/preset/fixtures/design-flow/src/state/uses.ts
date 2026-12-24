@@ -78,5 +78,5 @@ export interface CtxMaker {
 }
 
 export function constructsBare(maker: CtxMaker): Ctx {
-  return new maker;
+  return new maker();
 }
