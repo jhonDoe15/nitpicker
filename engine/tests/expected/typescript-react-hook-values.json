@@ -1,5 +1,32 @@
 [
  [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  13,
+  "`useListed` returns a new object on every render, so `listed` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useListed`, or depend on the fields the effect reads.",
+  21,
+  19
+ ],
+ [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  21,
+  "`useOwn` returns a new object on every render, so `own` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useOwn`, or depend on the fields the effect reads.",
+  21,
+  24
+ ],
+ [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  7,
+  "`useCast` returns a new object on every render, so `cast` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useCast`, or depend on the fields the effect reads.",
+  21,
+  11
+ ],
+ [
   "app/src/ui/panel.tsx",
   "nitpicker/react-no-unstable-hook-dependency",
   19,

@@ -14,16 +14,45 @@ function writtenValue(sourceCode: SourceCode, callee: TSESTree.Identifier): stri
   });
 }
 
-function writtenBy(sourceCode: SourceCode, node: TSESTree.Node): string[] {
-  if (node.type === AST_NODE_TYPES.CallExpression) {
-    return node.callee.type === AST_NODE_TYPES.Identifier
-      ? writtenValue(sourceCode, node.callee)
-      : [];
+function besideSetter(sourceCode: SourceCode, callee: TSESTree.Identifier): string[] {
+  if (!callee.name.startsWith('set')) {
+    return [];
   }
-  return node.type === AST_NODE_TYPES.AssignmentExpression &&
-    node.left.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(node.left.property) === 'current'
-    ? [nameOf(node.left.object) ?? []].flat()
+  const rest = callee.name.slice('set'.length);
+  const value = rest.charAt(0).toLowerCase() + rest.slice(1);
+  const beside = (variableNamed(sourceCode, callee)?.defs ?? []).some(
+    (definition) =>
+      definition.type === TSESLint.Scope.DefinitionType.Variable &&
+      definition.node.id.type === AST_NODE_TYPES.ObjectPattern &&
+      definition.node.id.properties.some(
+        (property) => property.type === AST_NODE_TYPES.Property && nameOf(property.key) === value,
+      ),
+  );
+  return beside ? [value] : [];
+}
+
+const FILLING = new Set(['add', 'set', 'push']);
+
+function currentOf(node: TSESTree.Node): string[] {
+  return node.type === AST_NODE_TYPES.MemberExpression && nameOf(node.property) === 'current'
+    ? [nameOf(node.object) ?? []].flat()
+    : [];
+}
+
+function writtenBy(sourceCode: SourceCode, node: TSESTree.Node): string[] {
+  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+    return currentOf(node.left);
+  }
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return [];
+  }
+  const { callee } = node;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return [...writtenValue(sourceCode, callee), ...besideSetter(sourceCode, callee)];
+  }
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    FILLING.has(nameOf(callee.property) ?? '')
+    ? currentOf(callee.object)
     : [];
 }
 

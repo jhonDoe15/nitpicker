@@ -16,6 +16,25 @@ fn written_value(scopes: &Scopes, callee: Node) -> Option<String> {
     })
 }
 
+/// The value beside a setter in `{ value, setValue } = hook()`.
+fn beside_setter(scopes: &Scopes, callee: Node) -> Option<String> {
+    let setter = name_of(Some(callee))?;
+    let rest = setter.strip_prefix("set")?;
+    let mut letters = rest.chars();
+    let value = format!("{}{}", letters.next()?.to_ascii_lowercase(), letters.as_str());
+    let definitions = defs_of(scopes, callee)?;
+    let pattern = definitions.iter().find_map(|definition| definition.node.node("id").filter(|id| id.is("ObjectPattern")))?;
+    let beside = pattern.nodes("properties").iter().any(|property| name_of(property.node("key")).as_deref() == Some(value.as_str()));
+    beside.then_some(value)
+}
+
+/// The ref whose content a call such as `seen.current.add(id)` changes.
+fn filled(callee: Node) -> Option<String> {
+    let method = name_of(callee.node("property"))?;
+    let filling = callee.is("MemberExpression") && ["add", "set", "push"].contains(&method.as_str());
+    callee.node("object").filter(|_| filling).and_then(current_of)
+}
+
 fn current_of(node: Node) -> Option<String> {
     let current = node.is("MemberExpression") && name_of(node.node("property")).as_deref() == Some("current");
     current.then(|| name_of(node.node("object"))).flatten()
@@ -24,8 +43,11 @@ fn current_of(node: Node) -> Option<String> {
 fn written<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
     match node.kind() {
         "CallExpression" => {
-            let callee = node.node("callee").filter(|callee| callee.is("Identifier"))?;
-            written_value(scopes, callee)
+            let callee = node.node("callee")?;
+            if !callee.is("Identifier") {
+                return filled(callee);
+            }
+            written_value(scopes, callee).or_else(|| beside_setter(scopes, callee))
         }
         "AssignmentExpression" => node.node("left").and_then(current_of),
         _ => None,

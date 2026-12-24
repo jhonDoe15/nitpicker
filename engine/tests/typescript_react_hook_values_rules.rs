@@ -6,12 +6,17 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const RULE: &str = "react-no-unstable-hook-dependency";
-const FILES: [&str; 5] = [
+const FILES: [&str; 10] = [
     "app/src/hooks/build.ts",
     "app/src/hooks/use-filters.ts",
     "app/src/hooks/use-rows.ts",
     "app/src/hooks/index.ts",
     "app/src/ui/panel.tsx",
+    "app/src/hooks/own-default.ts",
+    "app/src/hooks/shapes.ts",
+    "app/src/hooks/stable.ts",
+    "app/src/hooks/barrel.ts",
+    "app/src/ui/edges.tsx",
 ];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {

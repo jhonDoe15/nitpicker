@@ -42,6 +42,31 @@ function isStateSetter(sourceCode: SourceCode, callee: TSESTree.Identifier): boo
   });
 }
 
+function isList(sourceCode: SourceCode, owner: TSESTree.Node): boolean {
+  if (owner.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return (variableNamed(sourceCode, owner)?.defs ?? []).some((definition) => {
+    if (definition.type !== TSESLint.Scope.DefinitionType.Variable) {
+      return false;
+    }
+    const { init } = definition.node;
+    return (
+      init?.type === AST_NODE_TYPES.ArrayExpression ||
+      (init?.type === AST_NODE_TYPES.MemberExpression && nameOf(init.property) === 'current')
+    );
+  });
+}
+
+function onlyStored(call: TSESTree.Node, callback: TSESTree.Node): boolean {
+  for (let each = call.parent; each !== undefined && each !== callback; each = each.parent) {
+    if (isFunctionNode(each) && each.parent?.type === AST_NODE_TYPES.AssignmentExpression) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
@@ -54,7 +79,8 @@ function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefin
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return REQUESTS.has(name) || isStateSetter(sourceCode, callee) ? name : undefined;
   }
-  const owner = callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.object) : undefined;
+  const object = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
+  const owner = object === undefined || isList(sourceCode, object) ? undefined : nameOf(object);
   const moves = MOVES.has(name) && ROUTERS.has(owner ?? '');
   return moves || MEMBERS.has(name) || REQUESTS.has(name) ? name : undefined;
 }
@@ -77,6 +103,11 @@ function wantedOf(pattern: TSESTree.Node, identifier: TSESTree.Node): { want: Wa
   return key === undefined ? undefined : { want: key };
 }
 
+function atModuleLevel(sourceCode: SourceCode, name: TSESTree.Identifier): boolean {
+  const scope = variableNamed(sourceCode, name)?.scope.type;
+  return scope === undefined || scope === 'module' || scope === 'global';
+}
+
 type HookCall = { readonly hook: string; readonly want: Want };
 
 function hookBehind(sourceCode: SourceCode, dependency: TSESTree.Identifier): HookCall | undefined {
@@ -85,11 +116,13 @@ function hookBehind(sourceCode: SourceCode, dependency: TSESTree.Identifier): Ho
   if (definitions.length !== 1 || definition?.type !== TSESLint.Scope.DefinitionType.Variable) {
     return undefined;
   }
-  const { id, init } = definition.node;
+  const { id, init, parent } = definition.node;
   if (
+    parent.kind !== 'const' ||
     init?.type !== AST_NODE_TYPES.CallExpression ||
     init.callee.type !== AST_NODE_TYPES.Identifier ||
-    !HOOK_NAME.test(init.callee.name)
+    !HOOK_NAME.test(init.callee.name) ||
+    !atModuleLevel(sourceCode, init.callee)
   ) {
     return undefined;
   }
@@ -110,8 +143,12 @@ function actingEffect(sourceCode: SourceCode, node: TSESTree.CallExpression): Ef
   ) {
     return undefined;
   }
-  const inside = descendantsOf(callback);
-  const action = inside.flatMap((each) => actionOf(sourceCode, each) ?? [])[0];
+  const inside = descendantsOf(callback).toSorted(
+    (first, second) => first.range[0] - second.range[0] || second.range[1] - first.range[1],
+  );
+  const action = inside
+    .filter((each) => !onlyStored(each, callback))
+    .flatMap((each) => actionOf(sourceCode, each) ?? [])[0];
   return action === undefined || isLatched(sourceCode, inside, descendantsOf)
     ? undefined
     : {

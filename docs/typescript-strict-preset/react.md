@@ -233,8 +233,8 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   only returns such values, followed through imports and re-exports. It is reported only when the
   effect also acts on the outside: sets state, calls `fetch`, `sendBeacon`, `.then`, `.send`,
   `.subscribe`, `.addEventListener`, `.pushState`, `.replaceState`, or `push` or `replace` of a
-  `router`, `history` or `navigation`. An effect that first checks a state or ref value it writes
-  itself, hooks from packages, `async` hooks, values the hook memoizes and projects with the React
+  `router`, `history` or `navigation`. An effect with a condition that reads a state or ref value
+  the effect writes itself, hooks from packages, `async` hooks, values the hook memoizes and projects with the React
   Compiler are not reported.
 - **No store selector that returns a new value** (`nitpicker/react-no-unstable-selector-result`).
   An inline selector whose returned expression is an object or array literal,

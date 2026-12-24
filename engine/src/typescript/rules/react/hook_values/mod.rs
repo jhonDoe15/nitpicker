@@ -44,6 +44,18 @@ struct Fresh {
     kind: Kind,
 }
 
+/// Whether the name is bound by an import or a top-level statement, not by the component or a function around it.
+fn at_module_level(scopes: &Scopes, identifier: Node) -> bool {
+    let top = |node: Node| {
+        let mut around = node.ancestors().skip_while(|each| each.is("VariableDeclaration"));
+        around.next().is_some_and(|each| each.is("Program") || each.is("ExportNamedDeclaration") || each.is("ExportDefaultDeclaration"))
+    };
+    defs_of(scopes, identifier).unwrap_or_default().iter().all(|definition| {
+        let declared = matches!(definition.kind, DefKind::Variable | DefKind::FunctionName) && top(definition.node);
+        definition.kind == DefKind::ImportBinding || declared
+    })
+}
+
 fn built_each_render(context: &Context, scopes: &Scopes, dependency: Node) -> Option<Fresh> {
     let definitions = defs_of(scopes, dependency)?;
     let [definition] = definitions.as_slice() else { return None };
@@ -51,9 +63,15 @@ fn built_each_render(context: &Context, scopes: &Scopes, dependency: Node) -> Op
         return None;
     }
     let declarator = definition.node;
+    if declarator.parent().and_then(|list| list.text("kind")).as_deref() != Some("const") {
+        return None;
+    }
     let call = declarator.node("init").filter(|init| init.is("CallExpression"))?;
     let callee = call.node("callee").filter(|callee| callee.is("Identifier"))?;
     let hook = name_of(Some(callee)).filter(|name| is_hook_name(name))?;
+    if !at_module_level(scopes, callee) {
+        return None;
+    }
     let want = wanted(declarator.node("id")?, definition.name)?;
     let kind = resolve::hook(context.file, &hook, &want)?;
     Some(Fresh { hook, kind })

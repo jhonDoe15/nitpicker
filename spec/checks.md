@@ -204,7 +204,7 @@ Compiler are left alone.
 React hook dependencies: `nitpicker/react-no-unstable-hook-dependency` (production source in a React project, in
 `eslint-lint`) reports a `useEffect` or `useLayoutEffect` dependency taken from a project hook that returns a new
 object, array or function on every render, when the effect sets state, sends a request, subscribes or navigates and
-does not guard itself with a value it writes. Package hooks, memoized values and projects with the React Compiler are
+has no condition that reads a value it writes. Package hooks, memoized values and projects with the React Compiler are
 left alone.
 
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in

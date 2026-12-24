@@ -5,10 +5,10 @@ import { functionNamed, MAX_DEPTH, plain } from './hook-resolution.mts';
 export type Want = string | number | undefined;
 export type Kind = 'object' | 'array' | 'function';
 type Source = TypeScript.SourceFile;
-type Body = TypeScript.Block | TypeScript.Expression;
 type Scope = {
   readonly source: Source;
   readonly constants: readonly TypeScript.VariableDeclaration[];
+  readonly bindings: ReadonlyMap<string, number>;
   readonly depth: number;
 };
 
@@ -16,43 +16,78 @@ export const HOOK_NAME = /^use[A-Z]/u;
 
 function named(source: Source, name: string, want: Want, depth: number): Kind | undefined {
   const found = functionNamed(source, name, depth);
-  return found === undefined || found.body === null
+  return found === undefined || found.callable === null
     ? undefined
-    : returned(found.source, found.body, want, depth + 1);
+    : returned(found.source, found.callable, want, depth + 1);
 }
 
-type Collected = {
-  readonly returns: (TypeScript.Expression | undefined)[];
-  readonly constants: TypeScript.VariableDeclaration[];
-};
+function bindingsOf(callable: TypeScript.FunctionLikeDeclaration): Map<string, number> {
+  const counts = new Map<string, number>();
+  const count = (name: TypeScript.Node | undefined) => {
+    if (name !== undefined && ts.isIdentifier(name)) {
+      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
+    }
+  };
+  const walk = (node: TypeScript.Node) => {
+    if (
+      ts.isParameter(node) ||
+      ts.isVariableDeclaration(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node)
+    ) {
+      count(node.name);
+    }
+    ts.forEachChild(node, walk);
+  };
+  callable.parameters.forEach(walk);
+  if (callable.body !== undefined) {
+    ts.forEachChild(callable.body, walk);
+  }
+  return counts;
+}
 
-function collect(node: TypeScript.Node, found: Collected): void {
+function collect(node: TypeScript.Node, returns: (TypeScript.Expression | undefined)[]): void {
   if (ts.isFunctionLike(node) || ts.isClassLike(node)) {
     return;
   }
   if (ts.isReturnStatement(node)) {
-    found.returns.push(node.expression);
+    returns.push(node.expression);
   }
-  if (ts.isVariableDeclarationList(node) && (node.flags & ts.NodeFlags.Const) !== 0) {
-    found.constants.push(...node.declarations);
-  }
-  ts.forEachChild(node, (child) => collect(child, found));
+  ts.forEachChild(node, (child) => collect(child, returns));
 }
 
-function returned(source: Source, body: Body, want: Want, depth: number): Kind | undefined {
+function ownConstants(body: TypeScript.Block): TypeScript.VariableDeclaration[] {
+  return body.statements
+    .filter(ts.isVariableStatement)
+    .filter((each) => (each.declarationList.flags & ts.NodeFlags.Const) !== 0)
+    .flatMap((each) => [...each.declarationList.declarations]);
+}
+
+function returned(
+  source: Source,
+  callable: TypeScript.FunctionLikeDeclaration,
+  want: Want,
+  depth: number,
+): Kind | undefined {
+  const { body } = callable;
+  if (body === undefined || depth > MAX_DEPTH) {
+    return undefined;
+  }
+  const bindings = bindingsOf(callable);
   if (!ts.isBlock(body)) {
-    return value({ source, constants: [], depth }, body, want);
+    return value({ source, constants: [], bindings, depth }, body, want);
   }
   const last = body.statements.at(-1);
   if (last === undefined || !(ts.isReturnStatement(last) || ts.isThrowStatement(last))) {
     return undefined;
   }
-  const found: Collected = { returns: [], constants: [] };
-  ts.forEachChild(body, (child) => collect(child, found));
-  const scope = { source, constants: found.constants, depth };
-  const kinds = found.returns.map((each) =>
-    each === undefined ? undefined : value(scope, each, want),
-  );
+  const returns: (TypeScript.Expression | undefined)[] = [];
+  ts.forEachChild(body, (child) => collect(child, returns));
+  const scope = { source, constants: ownConstants(body), bindings, depth };
+  const kinds = returns.map((each) => (each === undefined ? undefined : value(scope, each, want)));
   return kinds.every((kind) => kind !== undefined) ? kinds[0] : undefined;
 }
 
@@ -91,10 +126,10 @@ function elementOf(
 }
 
 function constant(scope: Scope, name: string): TypeScript.Expression | undefined {
-  const found = scope.constants.filter(
-    (each) => ts.isIdentifier(each.name) && each.name.text === name,
-  );
-  return found.length === 1 ? found[0]?.initializer : undefined;
+  return scope.bindings.get(name) === 1
+    ? scope.constants.find((each) => ts.isIdentifier(each.name) && each.name.text === name)
+        ?.initializer
+    : undefined;
 }
 
 function literalValue(
@@ -142,7 +177,7 @@ function value(scope: Scope, expression: TypeScript.Expression, want: Want): Kin
   }
   if (ts.isCallExpression(node)) {
     const callee = plain(node.expression);
-    return ts.isIdentifier(callee) && constant(scope, callee.text) === undefined
+    return ts.isIdentifier(callee) && !scope.bindings.has(callee.text)
       ? named(scope.source, callee.text, want, deeper.depth)
       : undefined;
   }

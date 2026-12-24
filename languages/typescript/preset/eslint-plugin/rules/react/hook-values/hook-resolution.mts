@@ -5,8 +5,10 @@ import { readTextFile } from '../support/file-reads.mts';
 import { readStamped, scriptKindOf, type StampedCache } from '../support/typed-sources.mts';
 
 type Source = TypeScript.SourceFile;
-type Body = TypeScript.Block | TypeScript.Expression;
-export type Found = { readonly source: Source; readonly body: Body | null };
+export type Found = {
+  readonly source: Source;
+  readonly callable: TypeScript.FunctionLikeDeclaration | null;
+};
 type Resolution = { readonly kind: string; readonly path?: string };
 
 const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
@@ -39,20 +41,36 @@ export function plain(expression: TypeScript.Expression): TypeScript.Expression 
   return chain.at(-1) ?? expression;
 }
 
-function bodyOf(fn: TypeScript.FunctionLikeDeclaration): Body | null {
+type Callable = TypeScript.FunctionLikeDeclaration;
+type Seen = Set<string>;
+
+function callableOf(fn: Callable): Callable | null {
   const isAsync = ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Async;
-  return isAsync || fn.asteriskToken !== undefined ? null : (fn.body ?? null);
+  return isAsync || fn.asteriskToken !== undefined || fn.body === undefined ? null : fn;
 }
 
-function functionBodyOfValue(value: TypeScript.Expression): Body | null {
+function callableValue(value: TypeScript.Expression): Callable | null {
   const inner = plain(value);
-  return ts.isArrowFunction(inner) || ts.isFunctionExpression(inner) ? bodyOf(inner) : null;
+  return ts.isArrowFunction(inner) || ts.isFunctionExpression(inner) ? callableOf(inner) : null;
 }
 
-function declared(source: Source, name: string): Body | null | undefined {
+function isExported(statement: TypeScript.Statement): boolean {
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  const has = (kind: TypeScript.SyntaxKind) => modifiers?.some((each) => each.kind === kind);
+  return has(ts.SyntaxKind.ExportKeyword) === true && has(ts.SyntaxKind.DefaultKeyword) !== true;
+}
+
+function declared(source: Source, name: string, exported: boolean): Callable | null | undefined {
   for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
-      return bodyOf(statement);
+    if (exported && !isExported(statement)) {
+      continue;
+    }
+    if (
+      ts.isFunctionDeclaration(statement) &&
+      statement.name?.text === name &&
+      statement.body !== undefined
+    ) {
+      return callableOf(statement);
     }
     if (ts.isVariableStatement(statement)) {
       const isConst = (statement.declarationList.flags & ts.NodeFlags.Const) !== 0;
@@ -60,7 +78,7 @@ function declared(source: Source, name: string): Body | null | undefined {
         (each) => ts.isIdentifier(each.name) && each.name.text === name,
       );
       if (found !== undefined && isConst && found.initializer !== undefined) {
-        return functionBodyOfValue(found.initializer);
+        return callableValue(found.initializer);
       }
     }
   }
@@ -86,55 +104,68 @@ function imported(source: Source, name: string): readonly [string, string] | und
   return undefined;
 }
 
-function inModule(source: Source, name: string): Found | undefined {
-  const body = declared(source, name);
-  return body === undefined ? undefined : { source, body };
+function inModule(source: Source, name: string, exported: boolean): Found | undefined {
+  const callable = declared(source, name, exported);
+  return callable === undefined ? undefined : { source, callable };
 }
 
-export function functionNamed(source: Source, name: string, depth: number): Found | undefined {
+export function functionNamed(
+  source: Source,
+  name: string,
+  depth: number,
+  seen: Seen = new Set(),
+): Found | undefined {
   if (depth > MAX_DEPTH) {
     return undefined;
   }
-  const local = inModule(source, name);
+  const local = inModule(source, name, false);
   if (local !== undefined) {
     return local;
   }
   const from = imported(source, name);
-  return from === undefined ? undefined : fromFile(source, from, depth + 1);
+  return from === undefined ? undefined : fromFile(source, from, depth + 1, seen);
 }
 
 function fromFile(
   source: Source,
   [specifier, name]: readonly [string, string],
   depth: number,
+  seen: Seen,
 ): Found | undefined {
   const target = resolveModuleSpecifier(specifier, source.fileName);
-  if (target.kind !== 'file' || target.path === undefined) {
+  const asked = `${target.path ?? ''}\0${name}`;
+  if (target.kind !== 'file' || target.path === undefined || seen.has(asked)) {
     return undefined;
   }
+  seen.add(asked);
   const module = readStamped(sourceCache, target.path, sourceOfFile);
-  return module === undefined ? undefined : exported(module, name, depth);
+  return module === undefined ? undefined : exported(module, name, depth, seen);
 }
 
-function defaultExport(source: Source, depth: number): Found | undefined {
+function defaultExport(source: Source, depth: number, seen: Seen): Found | undefined {
   for (const statement of source.statements) {
     if (
       ts.isFunctionDeclaration(statement) &&
       ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Default
     ) {
-      return { source, body: bodyOf(statement) };
+      return { source, callable: callableOf(statement) };
     }
     if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
       const value = plain(statement.expression);
       return ts.isIdentifier(value)
-        ? functionNamed(source, value.text, depth)
-        : { source, body: functionBodyOfValue(value) };
+        ? functionNamed(source, value.text, depth, seen)
+        : { source, callable: callableValue(value) };
     }
   }
   return undefined;
 }
 
-function reExported(source: Source, name: string, depth: number): Found | undefined | null {
+function reExported(
+  source: Source,
+  name: string,
+  depth: number,
+  seen: Seen,
+): Found | undefined | null {
   for (const statement of source.statements.filter(ts.isExportDeclaration)) {
     const clause = statement.exportClause;
     const found =
@@ -145,33 +176,33 @@ function reExported(source: Source, name: string, depth: number): Found | undefi
       const local = (found.propertyName ?? found.name).text;
       const from = statement.moduleSpecifier as TypeScript.StringLiteral | undefined;
       return from === undefined
-        ? functionNamed(source, local, depth + 1)
-        : fromFile(source, [from.text, local], depth + 1);
+        ? functionNamed(source, local, depth + 1, seen)
+        : fromFile(source, [from.text, local], depth + 1, seen);
     }
   }
   return null;
 }
 
-function exported(source: Source, name: string, depth: number): Found | undefined {
+function exported(source: Source, name: string, depth: number, seen: Seen): Found | undefined {
   if (depth > MAX_DEPTH) {
     return undefined;
   }
-  const byDefault = name === 'default' ? defaultExport(source, depth) : undefined;
+  const byDefault = name === 'default' ? defaultExport(source, depth, seen) : undefined;
   if (byDefault !== undefined) {
     return byDefault;
   }
-  const listed = reExported(source, name, depth);
+  const listed = reExported(source, name, depth, seen);
   if (listed !== null) {
     return listed;
   }
-  const local = inModule(source, name);
+  const local = inModule(source, name, true);
   if (local !== undefined) {
     return local;
   }
   for (const statement of source.statements.filter(ts.isExportDeclaration)) {
     const from = statement.moduleSpecifier as TypeScript.StringLiteral | undefined;
     if (statement.exportClause === undefined && from !== undefined) {
-      const found = fromFile(source, [from.text, name], depth + 1);
+      const found = fromFile(source, [from.text, name], depth + 1, seen);
       if (found !== undefined) {
         return found;
       }

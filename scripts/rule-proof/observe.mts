@@ -70,11 +70,16 @@ function effectsFindings(found: Checkout, report: unknown): Finding[] {
 
 const PRESET_PREFIX = /^nitpicker\//u;
 
-function reportFindings(found: Checkout, report: unknown): Finding[] {
+function ruleId(proven: readonly string[], reported: string): string {
+  const short = reported.replace(PRESET_PREFIX, '');
+  return proven.includes(short) ? short : reported;
+}
+
+function reportFindings(found: Checkout, report: unknown, rules: readonly string[]): Finding[] {
   return listOf(fieldOf(report, 'findings'))
     .map((row) => ({
       file: reported(found, textOf(fieldOf(row, 'file'))),
-      rule: textOf(fieldOf(row, 'rule')).replace(PRESET_PREFIX, ''),
+      rule: ruleId(rules, textOf(fieldOf(row, 'rule'))),
       line: numberOr(fieldOf(row, 'line'), 0),
       column: numberOr(fieldOf(row, 'column'), 0),
       message: textOf(fieldOf(row, 'message')),
@@ -110,7 +115,7 @@ export function observe(target: Target, selection: Selection): Observation {
     const report = parseJson(readFileSync(out, 'utf8'));
     const read = proof.runner === 'effects' ? effectsFindings : reportFindings;
     const proven = selection === 'proven';
-    const findings = read(found, report).filter(
+    const findings = read(found, report, proof.rules).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
     return { findings, unread: unreadOf(report, proven) };
