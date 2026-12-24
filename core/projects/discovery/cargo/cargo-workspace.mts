@@ -26,6 +26,13 @@ function excluder({ members, exclude }: CargoWorkspaceTable): (folder: string) =
     !members.some((member) => isInside(folder, folderOf(member)));
 }
 
+function dependenciesInside(root: string, folder: string): string[] {
+  const directory = path.join(root, folder);
+  return pathDependencies(directory, readCargoManifest(directory)).map(
+    (dependency) => posixRelative(root, dependency) || '.',
+  );
+}
+
 function withPathDependencies(
   root: string,
   listed: readonly string[],
@@ -33,12 +40,8 @@ function withPathDependencies(
 ): string[] {
   const found = new Set(['.', ...listed]);
   for (const folder of found) {
-    const directory = path.join(root, folder);
-    for (const dependency of pathDependencies(directory, readCargoManifest(directory))) {
-      const inside = posixRelative(root, dependency) || '.';
-      if (accepts(inside)) {
-        found.add(inside);
-      }
+    for (const dependency of dependenciesInside(root, folder).filter(accepts)) {
+      found.add(dependency);
     }
   }
   return [...found].filter((folder) => folder !== '.');

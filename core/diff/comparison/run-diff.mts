@@ -24,7 +24,7 @@ import { withPreparedDependencies } from './snapshots/dependencies.mts';
 import { type AnalyzerRun, analyzerRunOptions, runAnalyzers } from '../execution/run-analyzers.mts';
 import type { ComparisonRun } from './base-red/compare-analyzers.mts';
 import { carried, planOf, runnableOf, stopsEarly, unlessSkipped } from './snapshots/skips.mts';
-import { baselineOf, runWithoutProject } from './snapshots/new-project.mts';
+import { baselineOf, runWithoutProject } from './snapshots/new-project/new-project.mts';
 import type { CaptureHead } from './snapshots/run-types.mts';
 import type { Checkpoints } from '../execution/tasks.mts';
 import type {

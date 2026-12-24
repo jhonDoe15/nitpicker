@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classExpander } from './class-globs.mts';
-import { globMatcher } from './glob.mts';
+import { globMatcher } from '../glob.mts';
 
 const NAMES = ['lib-a', 'lib-b', 'lib-3', 'lib-]', 'lib-,', 'lib-/', 'lib--'];
 

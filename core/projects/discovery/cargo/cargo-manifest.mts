@@ -11,6 +11,7 @@ export type CargoWorkspaceTable = {
   readonly exclude: readonly string[];
 };
 
+const WORKSPACE = 'workspace';
 const DEPENDENCY_TABLES = ['dependencies', 'dev-dependencies', 'build-dependencies'];
 
 function parsedManifest(text: string): { readonly value: unknown; readonly unreadable?: true } {
@@ -26,7 +27,7 @@ export function readCargoManifest(directory: string): unknown {
 }
 
 function workspaceTable(manifest: unknown): unknown {
-  const workspace = fieldOf(manifest, 'workspace');
+  const workspace = fieldOf(manifest, WORKSPACE);
   return isPlainObject(workspace) ? workspace : undefined;
 }
 
@@ -75,9 +76,9 @@ function pathOf(dependency: unknown): string | undefined {
 
 export function pathDependencies(directory: string, manifest: unknown): string[] {
   const entries = dependencyEntries(manifest);
-  const inherited = entries.filter(([, entry]) => fieldOf(entry, 'workspace') === true);
+  const inherited = entries.filter(([, entry]) => fieldOf(entry, WORKSPACE) === true);
   const root = inherited.length === 0 ? undefined : workspaceAround(directory);
-  const shared = fieldOf(fieldOf(root?.manifest, 'workspace'), 'dependencies');
+  const shared = fieldOf(fieldOf(root?.manifest, WORKSPACE), 'dependencies');
   const own = entries.flatMap(([, entry]) => {
     const folder = pathOf(entry);
     return folder === undefined ? [] : [path.resolve(directory, folder)];

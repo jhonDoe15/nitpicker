@@ -82,10 +82,19 @@ describe('clippy', () => {
 
     const { diagnostics } = built('/work/crates/app', { status: 101, stdout, stderr: 'broken' });
 
-    expect(diagnostics.map(({ tool, file, line }) => [tool, file, line])).toEqual([
-      ['build', 'Cargo.toml', 1],
+    expect(diagnostics).toEqual([
+      {
+        tool: 'build',
+        rule: 'compile-error',
+        file: 'Cargo.toml',
+        line: 1,
+        message:
+          'A package this one builds on does not compile, so clippy could not check this one in full: ' +
+          'crates/core/src/lib.rs:2: cannot find value `x` in this scope. ' +
+          'The code does not compile; fix it before anything else is checked.',
+        error: true,
+      },
     ]);
-    expect(diagnostics[0]?.message).toContain('crates/core/src/lib.rs:2: ');
   });
 
   it('fails when the build stops without an error that names a line', () => {

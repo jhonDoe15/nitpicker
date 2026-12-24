@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { analyzerNameOf } from '../../../../shared/values/analyzers.mts';
-import type { AnalyzerRun } from '../../execution/run-analyzers.mts';
+import { analyzerNameOf } from '../../../../../shared/values/analyzers.mts';
+import type { AnalyzerRun } from '../../../execution/run-analyzers.mts';
 
 export function baselineOf(baseProjectRoot: string): string | undefined {
   return existsSync(baseProjectRoot) ? baseProjectRoot : undefined;

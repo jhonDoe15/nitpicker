@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
 import type { CargoPackage, CargoWorkspace, RustContext } from '../rust-types.mts';
 
-export type CargoScope =
+type CargoScope =
   | { readonly kind: 'folder' }
   | {
       readonly kind: 'workspace';
@@ -14,7 +14,7 @@ function namesOf(packages: readonly CargoPackage[]): string[] {
   return packages.map(({ name }) => name).toSorted();
 }
 
-export function cargoScope(context: RustContext, workspace: CargoWorkspace): CargoScope {
+function cargoScope(context: RustContext, workspace: CargoWorkspace): CargoScope {
   const root = path.resolve(context.projectRoot);
   if (path.resolve(workspace.workspaceRoot) !== root) {
     return { kind: 'folder' };

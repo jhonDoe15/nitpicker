@@ -64,20 +64,16 @@ describe('createRustAnalyzers', () => {
   });
 
   it('is told which projects inside this one have a run of their own', () => {
-    const [analyzer] = createRustAnalyzers();
-    if (analyzer === undefined) {
-      throw new Error('expected the rust analyzer');
-    }
+    const args = createRustAnalyzers()
+      .slice(0, 1)
+      .map((analyzer) =>
+        entry.configureAnalyzer(analyzer, { preset: 'rust', nestedProjects: ['crates/a'] }),
+      )
+      .filter(isProfiled)
+      .flatMap(
+        (analyzer) => analyzer.createInvocation({ projectRoot: '/work', toolRoot: '/tool' }).args,
+      );
 
-    const configured = entry.configureAnalyzer(analyzer, {
-      preset: 'rust',
-      nestedProjects: ['crates/a'],
-    });
-
-    if (!isProfiled(configured)) {
-      throw new Error('expected a configured analyzer');
-    }
-    const { args } = configured.createInvocation({ projectRoot: '/work', toolRoot: '/tool' });
     expect(args[args.indexOf('--nested-projects') + 1]).toBe('["crates/a"]');
   });
 

@@ -20,6 +20,7 @@ type Span = {
 const COMPILER_MESSAGE = 'compiler-message';
 const CLIPPY_PREFIX = 'clippy::';
 const ERROR_CODE = /^E\d{4}$/u;
+const MESSAGE = 'message';
 const LEVEL_SET_HERE = 'the lint level is defined here';
 const FROM_WARNINGS = /implied by `(?:#\[(?:deny|forbid)\(warnings\)\]|-[DF] warnings)`/u;
 
@@ -82,7 +83,7 @@ function targetOf(entry: unknown): CargoTarget {
 
 function levelSource(message: unknown): LintLevelSource | undefined {
   const notes = listOf(fieldOf(message, 'children')).map((child) =>
-    textOf(fieldOf(child, 'message')),
+    textOf(fieldOf(child, MESSAGE)),
   );
   if (notes.some((note) => FROM_WARNINGS.test(note))) {
     return 'warnings';
@@ -94,7 +95,7 @@ function diagnosticOf(
   entry: unknown,
   roots: { workspaceRoot: string; projectRoot: string },
 ): Diagnostic | undefined {
-  const message = fieldOf(entry, 'message');
+  const message = fieldOf(entry, MESSAGE);
   const named = toolAndRule(message);
   const spans = listOf(fieldOf(message, 'spans')).map(spanOf);
   const primary = spans.find((span) => span.primary) ?? spans[0];
@@ -102,7 +103,7 @@ function diagnosticOf(
   if (named === undefined || location === undefined) {
     return undefined;
   }
-  const text = textOf(fieldOf(message, 'message'));
+  const text = textOf(fieldOf(message, MESSAGE));
   const level = levelSource(message);
   return {
     ...named,

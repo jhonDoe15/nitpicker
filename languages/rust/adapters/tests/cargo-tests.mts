@@ -87,7 +87,6 @@ function testsOf(
   return existsSync(report) ? parseNextestJunit(readFileSync(report, 'utf8')) : undefined;
 }
 
-/** The coverage report, or nothing when the crate has no function to cover. */
 function coverageReport(context: RustContext, branch: boolean): string | undefined {
   const file = path.join(context.targetDirectory, COVERAGE_FILE);
   rmSync(file, { force: true });

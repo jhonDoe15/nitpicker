@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { DependencyUnit } from '../../../project-types.mts';
 import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import {
