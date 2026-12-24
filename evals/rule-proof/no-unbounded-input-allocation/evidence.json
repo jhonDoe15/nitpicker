@@ -1,0 +1,174 @@
+{
+  "id": "no-unbounded-input-allocation",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 8,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "pgcat-startup-length",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "8ff83cfda51e",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/client.rs",
+          "line": 332,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len as usize - 4` also underflows when the number is too small.",
+          "verdict": "true"
+        },
+        {
+          "key": "8ca3b356e350",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/client.rs",
+          "line": 526,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len - 4` also underflows when the number is too small.",
+          "verdict": "true"
+        },
+        {
+          "key": "8b5decc383bb",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/client.rs",
+          "line": 617,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len - 4` also underflows when the number is too small.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "russh-info-response-count",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "dad73d53c730",
+          "rule": "no-unbounded-input-allocation",
+          "file": "russh/src/server/encrypted.rs",
+          "line": 525,
+          "message": "`u32::decode` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "russh-library",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "41fcfbc879e9",
+          "rule": "no-unbounded-input-allocation",
+          "file": "russh/src/keys/agent/client.rs",
+          "line": 128,
+          "message": "`BigEndian::read_u32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "450c57004d6b",
+          "rule": "no-unbounded-input-allocation",
+          "file": "russh/src/keys/agent/server.rs",
+          "line": 110,
+          "message": "`BigEndian::read_u32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pgcat-pooler",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "337ef5e2b284",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 587,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len - 8` also underflows when the number is too small.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "fd6c18bb81db",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 634,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len - 8` also underflows when the number is too small.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "5fa01716f855",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 661,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len as usize - 8` also underflows when the number is too small.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "47c81587bcf8",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 715,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "2159f37f7025",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 743,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len as usize - 4` also underflows when the number is too small.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "d93076665ff9",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 744,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len as usize - mem::size_of::<i32>()` also underflows when the number is too small.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "b6f06b79808e",
+          "rule": "no-unbounded-input-allocation",
+          "file": "src/server.rs",
+          "line": 792,
+          "message": "`read_i32` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge value makes the process allocate that much: reject a size over a limit first. `len as usize - 4` also underflows when the number is too small.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -144,6 +144,13 @@ const RULES: readonly RuleText[] = [
     why: 'Dropping a transaction rolls it back, so the function returns success and the writes are gone.',
     allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
   },
+  {
+    rule: 'no-unbounded-input-allocation',
+    summary:
+      'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
+    why: 'A peer that sends `0xFFFFFFFF` makes the process allocate gigabytes, or abort, before any payload arrives.',
+    allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
