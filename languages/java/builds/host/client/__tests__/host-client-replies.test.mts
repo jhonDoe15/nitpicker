@@ -132,6 +132,7 @@ describe('the reply of a hosted run', () => {
 
     const result = hostedRun(run(), 1000, ALLOWED);
 
+    const anyError: unknown = expect.any(Error);
     expect(result).toEqual({
       pid: 0,
       output: [null, '', ''],
@@ -139,7 +140,7 @@ describe('the reply of a hosted run', () => {
       stderr: '',
       status: null,
       signal: 'SIGTERM',
-      error: expect.any(Error) as unknown,
+      error: anyError,
     });
     expect(fieldOf(result?.error, 'code')).toBe('ETIMEDOUT');
   });
