@@ -15,6 +15,17 @@ export type EngineRule = {
 };
 type RuleProperty = { readonly type: string; readonly value: string };
 
+/** Engine-only rules about main code; one reads every main file of a module before it reports. */
+export const MAIN_SOURCE_RULES = [
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'HttpClientWithoutBootBuilder',
+  'SelfBuiltClient',
+  'HandBuiltBean',
+  'SpringSecurityShadowedMatcher',
+  'ConfigurationPropertiesNotValidated',
+];
+
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
 const QUERY = 'xpath';
 const SUPPRESS_QUERY = 'violationSuppressXPath';

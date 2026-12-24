@@ -73,7 +73,7 @@ fn a_column_that_may_already_exist_or_be_filled_elsewhere_is_silent() {
             "CREATE DOMAIN app.code AS text DEFAULT 'x';\nALTER TABLE orders ADD r app.code NOT NULL;",
         ),
         (
-            "renamed",
+            "renamed-column",
             "ALTER TABLE orders RENAME COLUMN status TO state;\n\
              ALTER TABLE orders ADD COLUMN IF NOT EXISTS state text NOT NULL;",
         ),

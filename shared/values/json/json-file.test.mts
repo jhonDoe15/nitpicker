@@ -19,3 +19,9 @@ describe('jsonFile', () => {
     expect(() => jsonFile(file)).toThrow(SyntaxError);
   });
 });
+
+describe('a file that cannot be read', () => {
+  it('keeps the file system error', () => {
+    expect(() => jsonFile(import.meta.dirname)).toThrow(/^EISDIR/u);
+  });
+});

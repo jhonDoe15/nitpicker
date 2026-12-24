@@ -1,0 +1,6 @@
+{
+  "39cf84bcdfff": {
+    "verdict": "true",
+    "reason": "insert_bank_balances inserts into payout_sources_balance in the transaction and returns Ok without commit, so the rows are rolled back."
+  }
+}

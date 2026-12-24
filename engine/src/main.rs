@@ -5,6 +5,8 @@ mod engine;
 mod helpers;
 mod java;
 mod migrations;
+mod mirrored;
+mod persisted;
 mod near;
 mod rust;
 mod solver;
@@ -84,6 +86,7 @@ fn run(command: &str, rest: &[String]) {
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
+        "mirrored-expectations" => mirrored::run(rest),
         "helpers" => helpers::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),

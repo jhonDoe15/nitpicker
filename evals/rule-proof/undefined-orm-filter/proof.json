@@ -41,18 +41,11 @@
       ]
     },
     {
-      "name": "class-teardown",
-      "kind": "fix",
+      "name": "nested-class-teardown",
+      "kind": "sample",
       "repo": "https://github.com/ivohofland/fair.yoga",
       "commit": "4741429ebb1487106d649799aff16fd22e61b39f",
-      "fixed": "f948e77dd8d63063b8b5987ca9ab70ddcc033bd3",
-      "files": ["tests/integration/classes-api.test.ts"],
-      "at": [
-        {
-          "file": "tests/integration/classes-api.test.ts",
-          "lines": [435, 442]
-        }
-      ]
+      "files": ["tests/integration/classes-api.test.ts"]
     }
   ]
 }

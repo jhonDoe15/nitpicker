@@ -219,3 +219,34 @@ describe('plain clones next to many renamed ones', () => {
     expect(withoutRenamedCopies(plain, renamed)).toEqual(expected);
   });
 });
+
+describe('renamed clones without source text', () => {
+  const clone = (file: string, line: number, other: string, fragment?: string) => ({
+    first: { file, line },
+    second: { file: other, line: 90 },
+    lines: 3,
+    ...(fragment === undefined ? {} : { fragment }),
+  });
+
+  it('orders by both files, then shape, then line, keeping unreadable clones', () => {
+    const clones = [
+      clone('b.ts', 1, 'c.ts'),
+      clone('a.ts', 20, 'c.ts', 'x = y'),
+      clone('a.ts', 1, 'd.ts', 'a = b'),
+      clone('a.ts', 9, 'c.ts', 'a = b'),
+      clone('a.ts', 2, 'c.ts', 'a = b'),
+    ];
+
+    const found = renamedClones(clones, { projectRoot: '/nowhere', syntax: 'typescript' });
+
+    expect(
+      found.map(({ first, second, original }) => [first.file, first.line, second.file, original]),
+    ).toEqual([
+      ['a.ts', 2, 'c.ts', ''],
+      ['a.ts', 9, 'c.ts', ''],
+      ['a.ts', 20, 'c.ts', ''],
+      ['a.ts', 1, 'd.ts', ''],
+      ['b.ts', 1, 'c.ts', ''],
+    ]);
+  });
+});

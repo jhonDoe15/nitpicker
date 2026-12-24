@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { useTempProjects } from '../../test-support/temp-projects.mts';
 import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.mts';
 import { trackedFiles } from '../tracked-files.mts';
 import { muslAllocatorFindings } from './musl-allocators.mts';
@@ -175,4 +176,28 @@ describe('musl-default-allocator', () => {
       ).toEqual(['src/main.rs Cargo.toml|musl-default-allocator']);
     },
   );
+});
+
+describe('musl-default-allocator sources', () => {
+  const project = useTempProjects('nitpicker-musl-');
+
+  it('reads a shared crate once and passes over missing sources and folders outside the crates', () => {
+    const uses = 'core = { path = "../core" }\ngone = { path = "../gone" }\n';
+    const files = {
+      Makefile: `release:\n\t${MUSL_BUILD}\n`,
+      'one/Cargo.toml': crate('one', uses),
+      'two/Cargo.toml': crate('two', uses),
+      'core/Cargo.toml': crate('core', RAYON),
+      'one/src/main.rs': MAIN,
+      'two/src/main.rs': MAIN,
+    };
+    const root = project({ ...files, 'Cargo.toml': '[workspace]\nmembers = ["one", "two"]\n' });
+    const listed = [...Object.keys(files), 'Cargo.toml', 'core/src/lib.rs'];
+
+    expect(
+      muslAllocatorFindings('repository-hygiene', { projectRoot: root, files: listed }).map(
+        ({ path }) => path,
+      ),
+    ).toEqual(['one/src/main.rs', 'two/src/main.rs']);
+  });
 });

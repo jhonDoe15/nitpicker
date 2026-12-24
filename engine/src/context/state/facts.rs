@@ -141,6 +141,8 @@ pub struct Read {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Method {
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     pub line: usize,
     pub construction: bool,
     pub deferred: bool,
@@ -183,6 +185,7 @@ pub enum Step {
 #[derive(Clone, Debug, Default)]
 pub struct Body {
     pub name: String,
+    pub file: Option<String>,
     pub line: usize,
     pub construction: bool,
     pub deferred: bool,

@@ -19,7 +19,8 @@ impl Lower<'_> {
         match node.kind() {
             "identifier" => {
                 let name = self.text(node);
-                let bare = !self.foreign && self.local(name).is_none() && self.fields.contains(name);
+                let inherited = self.known(node) == Some(true);
+                let bare = inherited || (!self.foreign && self.local(name).is_none() && self.fields.contains(name));
                 bare.then(|| (name.to_string(), None))
             }
             "field_access" => {
@@ -40,9 +41,13 @@ impl Lower<'_> {
         }) && (!self.foreign || object.is_some())
     }
 
+    pub(super) fn own_access(&self, node: Node, object: Option<Node>) -> bool {
+        self.own_object(object) || (object.is_none() && self.known(node) == Some(true))
+    }
+
     fn origin(&self, node: Node) -> Option<Origin> {
         if let Some((field, object)) = self.field_of(node) {
-            return self.own_object(object).then_some(Origin::Field(field));
+            return self.own_access(node, object).then_some(Origin::Field(field));
         }
         let name = self.text(node);
         let stable = node.kind() == "identifier" && self.local(name).is_some() && !self.unstable.contains(name);
@@ -112,7 +117,7 @@ impl Lower<'_> {
             "field_access" => {
                 let name = node.child_by_field_name("field").map_or("", |it| self.text(it));
                 let object = node.child_by_field_name("object");
-                if self.field_of(node).is_some_and(|(_, object)| self.own_object(object)) {
+                if self.field_of(node).is_some_and(|(_, object)| self.own_access(node, object)) {
                     self.derived(node, How::Same).unwrap_or(Value::Opaque)
                 } else if constant(name) || (capital(name) && object.is_some_and(|it| capital(self.text(it)))) {
                     Value::Constant { text: self.text(node).to_string() }

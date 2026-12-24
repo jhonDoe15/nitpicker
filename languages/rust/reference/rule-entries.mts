@@ -114,6 +114,15 @@ const RULES: readonly RuleText[] = [
     allowed: 'Use the field: `self.time.now()`, `self.client.get(..)`.',
   },
   {
+    rule: 'no-boolean-flag-parameter',
+    summary:
+      'A `bool` parameter of a `pub` or `pub(crate)` function that only picks what the function does, where every call writes `true` or `false` and both occur.',
+    why: '`render(&report, true)` does not say what it switches, and the function holds two behaviours.',
+    allowed: 'One function for each behaviour, or an enum that names them.',
+    heldBack:
+      'Not run by the preset: its findings are judged correct, but no real fix yet shows the gain (#5061).',
+  },
+  {
     rule: 'no-handwritten-derive',
     summary:
       'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',
@@ -136,6 +145,29 @@ const RULES: readonly RuleText[] = [
       'A constant `Regex`, `RegexSet` or `Selector` compiled again for every item of a loop or iterator.',
     why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
     allowed: 'Compile it once in a `static` `LazyLock`.',
+  },
+  {
+    rule: 'no-uncommitted-transaction',
+    summary:
+      'A transaction (sqlx, tokio-postgres, postgres, rusqlite) that writes and reaches a success exit without `commit()`.',
+    why: 'Dropping a transaction rolls it back, so the function returns success and the writes are gone.',
+    allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
+  },
+  {
+    rule: 'no-unbounded-input-allocation',
+    summary:
+      'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
+    why: 'A peer that sends `0xFFFFFFFF` makes the process allocate gigabytes, or abort, before any payload arrives.',
+    allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
+  },
+  {
+    rule: 'no-dangling-raw-pointer',
+    summary:
+      'A raw pointer into a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after the owner grew, was replaced or was dropped.',
+    why: 'The buffer may have moved or been freed, and the borrow checker does not follow raw pointers, so this is undefined behaviour.',
+    allowed: 'Take the pointer after the last change, or keep an index.',
+    heldBack:
+      'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
   },
 ];
 

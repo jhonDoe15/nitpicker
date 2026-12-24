@@ -1,0 +1,11 @@
+diff --git a/src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java b/src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java
+index 1d700b3a..f14feb63 100644
+--- a/src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java
++++ b/src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java
+@@ -4,5 +4,5 @@ package de.tum.cit.aet.artemis.notification.domain.push_notification;
+  * The Enum DeviceType used for PushNotificationDeviceConfiguration
+  */
+ public enum PushNotificationDeviceType {
+-    FIREBASE, APNS
++    APNS, FIREBASE
+ }

@@ -1,0 +1,71 @@
+{
+  "issue": 5026,
+  "language": "java",
+  "rules": ["persisted-enum-changed"],
+  "expect": "Reports a change that makes stored rows read as another constant or fail to load, which no other check sees because it needs both revisions. No wrong reports. Not run by the gate: no finding on real code yet (none on the histories since 2024 of Artemis, hertzbeat, thingsboard and halo), so the share of wrong reports is unmeasured.",
+  "runner": "command",
+  "command": [
+    "migrations",
+    "--root",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--base",
+    "{base}",
+    "--base-files",
+    "{baseList}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "inserted-state",
+      "kind": "seeded",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "add33667e4388f053acce6e58cbb326a2857190b",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExport.java",
+        "src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java"
+      ],
+      "patch": "inserted-state.patch",
+      "at": [
+        {
+          "file": "src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java",
+          "lines": [7, 7]
+        }
+      ]
+    },
+    {
+      "name": "reordered-device",
+      "kind": "seeded",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "add33667e4388f053acce6e58cbb326a2857190b",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceConfiguration.java",
+        "src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java"
+      ],
+      "patch": "reordered-device.patch",
+      "at": [
+        {
+          "file": "src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java",
+          "lines": [6, 6]
+        }
+      ]
+    },
+    {
+      "name": "artemis-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/ls1intum/Artemis",
+      "base": "319af4b4bcac1aa9416aaf113894121972f9ab54",
+      "commit": "add33667e4388f053acce6e58cbb326a2857190b",
+      "files": [
+        "src/main/java/de/tum/cit/aet/artemis/admin/domain",
+        "src/main/java/de/tum/cit/aet/artemis/notification/domain",
+        "src/main/java/de/tum/cit/aet/artemis/exam/domain",
+        "src/main/java/de/tum/cit/aet/artemis/text/domain"
+      ]
+    }
+  ]
+}
