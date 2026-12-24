@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
@@ -48,7 +48,9 @@ export function trackedSources(root: string): string[] {
 }
 
 function coveredFiles(file: string): [string, Coverage][] {
-  return Object.entries(fieldsOf(jsonFile(file))).map(([name, data]) => [name, fieldsOf(data)]);
+  return existsSync(file)
+    ? Object.entries(fieldsOf(jsonFile(file))).map(([name, data]) => [name, fieldsOf(data)])
+    : [];
 }
 
 async function writeStrippedCopies(taken: ProcessCoverage, directory: string): Promise<void> {
@@ -61,7 +63,7 @@ async function writeStrippedCopies(taken: ProcessCoverage, directory: string): P
       }
       const ran = `${stripTypeScriptTypes(source, { mode: 'strip' })}${sourceUrlComment(script.url)}`;
       await writeFile(
-        path.join(directory, `${String(index)}.json`),
+        path.join(directory, path.basename(`${String(index)}.json`)),
         JSON.stringify({ url: script.url, source: ran }),
       );
     }),
@@ -82,7 +84,7 @@ async function writeRecording(taken: ProcessCoverage, output: string): Promise<v
   });
   const total = new Map(coveredFiles(childFile));
   const inProcess = path.join(output, 'coverage', 'coverage-final.json');
-  for (const [file, data] of existsSync(inProcess) ? coveredFiles(inProcess) : []) {
+  for (const [file, data] of coveredFiles(inProcess)) {
     total.set(file, mergedCoverage(total.get(file), data));
   }
   await writeFile(path.join(output, RECORDED_FILE), JSON.stringify(Object.fromEntries(total)));

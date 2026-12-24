@@ -31,6 +31,7 @@ function scriptWith(answer: (workflow: string, call: number) => readonly Run[]) 
     },
     headSha: 'abc',
     pollMs: 1,
+    deadlineMs: 1000,
   };
   return { script, warnings, outputs };
 }

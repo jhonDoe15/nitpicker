@@ -47,26 +47,35 @@ async function suiteRun(script: SuiteRunsScript, workflow: string): Promise<Suit
     : { run: String(fieldOf(finished, 'id')), pending: false };
 }
 
-async function finishedRuns(script: SuiteRunsScript, end: number): Promise<string[]> {
-  const suites = await Promise.all(
+async function suiteRuns(script: SuiteRunsScript): Promise<(Suite & { workflow: string })[]> {
+  return await Promise.all(
     SUITE_WORKFLOWS.map(async (workflow) => ({
       workflow,
       ...(await suiteRun(script, workflow)),
     })),
   );
-  const waiting = suites.filter((suite) => suite.pending).map((suite) => suite.workflow);
-  if (waiting.length > 0 && Date.now() < end) {
-    await delay(script.pollMs ?? POLL_MS);
-    return finishedRuns(script, end);
-  }
-  if (waiting.length > 0) {
-    script.core.warning(`Not waiting longer for ${waiting.join(', ')}`);
-  }
-  return suites.flatMap((suite) => suite.run ?? []);
+}
+
+function waitingFor(suites: readonly (Suite & { workflow: string })[]): string[] {
+  return suites.filter((suite) => suite.pending).map((suite) => suite.workflow);
 }
 
 export async function recordedSuiteRuns(script: SuiteRunsScript): Promise<string[]> {
-  const runs = await finishedRuns(script, Date.now() + (script.deadlineMs ?? DEADLINE_MS));
+  const pollMs = script.pollMs ?? POLL_MS;
+  const polls = Math.ceil((script.deadlineMs ?? DEADLINE_MS) / pollMs);
+  let suites = await suiteRuns(script);
+  for (const _poll of Array.from({ length: polls }).keys()) {
+    if (waitingFor(suites).length === 0) {
+      break;
+    }
+    await delay(pollMs);
+    suites = await suiteRuns(script);
+  }
+  const waiting = waitingFor(suites);
+  if (waiting.length > 0) {
+    script.core.warning(`Not waiting longer for ${waiting.join(', ')}`);
+  }
+  const runs = suites.flatMap((suite) => suite.run ?? []);
   script.core.setOutput('runs', runs.join(' '));
   return runs;
 }

@@ -109,6 +109,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-dev-dependency-in-production",
+      "paths": ["scripts/test-coverage/e2e/process-coverage.mts"],
+      "reason": "A CI script that the published package leaves out, so the dependency stays a development one."
+    },
+    {
       "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
       "reason": "A stack frame whose URL has a stray % is kept as written: it only names a file in a report."
