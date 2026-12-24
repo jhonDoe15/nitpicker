@@ -454,3 +454,10 @@ fn a_test_catch_that_only_rethrows_is_not_reported() {
 fn lists_whose_sizes_were_compared_first_may_be_paired() {
     assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
 }
+
+#[test]
+fn a_container_image_with_no_fixed_version_is_reported() {
+    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 20].map(|line| format!("Moving.java:{line}")).to_vec();
+    expected.sort_unstable();
+    assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
+}

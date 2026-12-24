@@ -17,4 +17,27 @@ class Pinned {
             DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor(DockerImageName.parse("postgres")));
     boolean compatible = DockerImageName.parse("postgres:17").isCompatibleWith(POSTGRES);
     String text = "postgres:latest";
+
+    private final String image = "redis";
+    private static final DockerImageName SHARED = DockerImageName.parse("nginx:latest");
+    private static final DockerImageName BASE = DockerImageName.parse("redis:latest");
+    Object retaggedBase = new GenericContainer<>(BASE.withTag("7.4"));
+    String parsed = DockerImageName.parse("redis:latest").toString();
+    Object own = new AppContainer("orders");
+
+    Object shadowed(String image) {
+        return new GenericContainer<>(image);
+    }
+
+    Object reassigned() {
+        String name = "redis";
+        name = name + ":7.4";
+        return new GenericContainer<>(name);
+    }
+}
+
+class AppContainer extends GenericContainer<AppContainer> {
+    AppContainer(String databaseName) {
+        super("acme/app:1.2");
+    }
 }
