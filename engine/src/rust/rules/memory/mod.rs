@@ -1,5 +1,5 @@
 mod allocation;
-mod bound;
+mod guards;
 mod sources;
 #[cfg(test)]
 mod tests;

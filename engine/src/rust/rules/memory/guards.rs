@@ -1,7 +1,8 @@
+use super::sources::{DEPTH, tainted};
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 
-const LIMITS: &[&str] = &["min", "clamp", "contains", "filter", "take"];
+const LIMITS: &[&str] = &["min", "clamp", "contains", "filter"];
 
 const CHECKS: &[&str] = &["check", "valid", "limit", "bound", "verify", "ensure", "guard"];
 
@@ -16,7 +17,8 @@ fn limits(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
     match view.kind(node) {
         "binary_expression" => {
             let operator = view.marks(node);
-            let zero = view.field(node, "right").is_some_and(|right| view.text(right) == "0");
+            let sides = [view.field(node, "left"), view.field(node, "right")];
+            let zero = sides.into_iter().flatten().any(|side| view.text(side) == "0");
             COMPARISONS.contains(&operator.trim()) && !zero && reads(node)
         }
         "call_expression" => {
@@ -24,8 +26,10 @@ fn limits(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
             let given = arguments(view, node);
             let on = receiver(view, node);
             let limiting = LIMITS.contains(&name) && (on.is_some_and(reads) || given.iter().any(|one| reads(*one)));
-            let checking = CHECKS.iter().any(|word| name.contains(word)) && given.iter().any(|one| reads(*one));
-            limiting || checking
+            let checking = !name.starts_with("checked_")
+                && CHECKS.iter().any(|word| name.contains(word))
+                && given.iter().any(|one| reads(*one));
+            limiting || checking || (on.is_none() && refuses(view, node) && given.iter().any(|one| reads(*one)))
         }
         "macro_invocation" => {
             let name = view.field(node, "macro").map_or("", |name| view.text(name));
@@ -41,6 +45,25 @@ fn limits(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
 
 pub fn bounded(view: &View, bindings: &Bindings, body: u32, sink: u32, held: &[u32]) -> bool {
     let before = view.nodes[sink as usize].start;
-    !held.is_empty()
-        && view.below(body).any(|node| view.nodes[node as usize].start < before && limits(view, bindings, node, held))
+    let earlier: Vec<u32> = view.below(body).filter(|node| view.nodes[*node as usize].start < before).collect();
+    if held.is_empty() {
+        return false;
+    }
+    let mut derived = held.to_vec();
+    for node in &earlier {
+        let (Some(pattern), Some(value)) = (view.field(*node, "pattern"), view.field(*node, "value")) else { continue };
+        let computed = view.kind(*node) == "let_declaration"
+            && tainted(view, bindings, value, DEPTH).is_some_and(|found| found.held.iter().any(|id| held.contains(id)));
+        if computed {
+            derived.push(pattern);
+        }
+    }
+    earlier.iter().any(|node| limits(view, bindings, *node, &derived))
+}
+
+fn refuses(view: &View, call: u32) -> bool {
+    view.parent(call)
+        .filter(|tried| view.kind(*tried) == "try_expression")
+        .and_then(|tried| view.parent(tried))
+        .is_some_and(|statement| view.kind(statement) == "expression_statement")
 }

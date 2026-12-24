@@ -71,7 +71,7 @@ impl FileRule for DanglingRawPointer {
     }
 
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        if !file.text.contains("_ptr") && !file.text.contains(" as *") {
+        if !file.text.contains("_ptr") {
             return;
         }
         let view = View::of(file);
@@ -96,7 +96,7 @@ fn owner_of<'b>(view: &View, bindings: &'b Bindings, pointer: &Binding) -> Optio
     if view.kind(pointer.holder) != "let_declaration" || view.field(pointer.holder, "pattern") != Some(pointer.node) {
         return None;
     }
-    let value = view.field(pointer.holder, "value")?;
+    let value = behind(view, view.field(pointer.holder, "value")?)?;
     let taken = view.kind(value) == "call_expression"
         && callee(view, value).is_some_and(|name| POINTS.contains(&name))
         && arguments(view, value).is_empty();
@@ -106,6 +106,18 @@ fn owner_of<'b>(view: &View, bindings: &'b Bindings, pointer: &Binding) -> Optio
     let owner = bindings.resolve(receiver(view, value)?)?;
     let Hint::Written(written) = &owner.hint else { return None };
     (OWNERS.contains(&base(written)) && !reserved(view, bindings, owner, value)).then_some(owner)
+}
+
+fn behind(view: &View, value: u32) -> Option<u32> {
+    let mut at = value;
+    loop {
+        at = match view.kind(at) {
+            "type_cast_expression" => view.field(at, "value")?,
+            "unsafe_block" | "block" | "expression_statement" => *view.children(at).last()?,
+            "call_expression" if callee(view, at).is_some_and(|name| MOVES.contains(&name)) => receiver(view, at)?,
+            _ => return Some(at),
+        };
+    }
 }
 
 fn reserved(view: &View, bindings: &Bindings, owner: &Binding, taken: u32) -> bool {
@@ -182,7 +194,8 @@ fn accesses(view: &View, node: u32) -> bool {
             }
             "arguments" => {
                 let Some(call) = view.parent(outer) else { return false };
-                return callee(view, call).is_some_and(|name| TAKERS.contains(&name) || foreign(view, name));
+                return receiver(view, call).is_none()
+                    && callee(view, call).is_some_and(|name| TAKERS.contains(&name) || foreign(view, name));
             }
             _ => return false,
         }

@@ -69,3 +69,14 @@ fn room_set_aside_and_owners_that_are_not_growable_pass() {
         "fn f(a: &[u8], b: &[u8]) {\n    let mut v = a;\n    let p = v.as_ptr();\n    v = b;\n    unsafe { *p };\n}\n";
     assert_eq!(lines(&DanglingRawPointer, "src/a.rs", slice), NONE);
 }
+
+#[test]
+fn a_pointer_cast_or_moved_along_is_followed_and_a_method_that_stores_it_is_not_a_use() {
+    for taken in ["v.as_ptr() as *const u8", "unsafe { v.as_ptr().add(1) }"] {
+        let text = format!(
+            "fn f() {{\n    let mut v = vec![1u8];\n    let p = {taken};\n    v.push(1);\n    unsafe {{ *p }};\n}}\n"
+        );
+        assert_eq!(lines(&DanglingRawPointer, "src/a.rs", &text), [5], "{taken}");
+    }
+    assert_eq!(found("    v.push(x);\n    slot.write(p);"), NONE);
+}

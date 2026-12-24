@@ -94,7 +94,6 @@ fn sizes_of_data_in_memory_narrow_reads_and_unknown_calls_pass() {
         "buf.get_u8() as usize",
         "config.get_u32(\"size\") as usize",
         "limited(buf.get_u32())",
-        "buf.get_u32().saturating_sub(4) as usize",
         "u32::MAX as usize",
     ] {
         assert_eq!(found(&format!("    let v = Vec::with_capacity({size});")), NONE, "{size}");
@@ -110,4 +109,31 @@ fn a_number_passed_in_and_test_code_pass() {
     );
     let tested = "#[test]\nfn t() {\n    let v = Vec::with_capacity(buf.get_u32() as usize);\n}\n";
     assert_eq!(lines(&UnboundedInputAllocation, "src/a.rs", tested), NONE);
+}
+
+#[test]
+fn values_bounded_by_their_shape_pass_and_derived_or_helper_checks_bound() {
+    for text in [
+        "    let n = u32::from_le_bytes([h[0], h[1], h[2], 0]);",
+        "    let n = u16::try_from(buf.get_u32())?;",
+        "    let n = buf.get_u32() as u8;",
+        "    let n: u16 = buf.get_u32().try_into()?;",
+        "    let n = buf.get_u32();\n    let bytes = n * 8;\n    if bytes > MAX { return Err(TooBig); }",
+        "    let n = buf.get_u32();\n    reject_oversized(n)?;",
+    ] {
+        assert_eq!(found(&format!("{text}\n    let v = Vec::with_capacity(n as usize);")), NONE, "{text}");
+    }
+}
+
+#[test]
+fn lower_bounds_and_calls_that_only_sound_like_checks_do_not_bound() {
+    for text in [
+        "    let n = buf.get_u32().checked_sub(4).ok_or_else(bad)?;",
+        "    let n = buf.get_u32().saturating_sub(4);",
+        "    let n = buf.get_u32();\n    if 0 < n {}",
+        "    let n = buf.get_u32();\n    let total = HEADER.checked_add(n);",
+        "    let n = buf.get_u32();\n    let limited = r.take(n);",
+    ] {
+        assert_eq!(found(&format!("{text}\n    let v = BytesMut::zeroed(n as usize);")).len(), 1, "{text}");
+    }
 }

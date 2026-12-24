@@ -1,5 +1,5 @@
-use super::bound::bounded;
-use super::sources::{Tainted, tainted};
+use super::guards::bounded;
+use super::sources::{DEPTH, Tainted, tainted};
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -13,8 +13,6 @@ const COLLECTIONS: &[&str] = &["Vec", "VecDeque", "String", "BytesMut", "HashMap
 
 const GROWS: &[&str] = &["reserve", "reserve_exact", "resize"];
 
-const DEPTH: usize = 12;
-
 pub struct UnboundedInputAllocation;
 
 fn size(view: &View, node: u32) -> Option<u32> {
@@ -22,7 +20,7 @@ fn size(view: &View, node: u32) -> Option<u32> {
         "call_expression" => {
             let name = callee(view, node)?;
             let given = arguments(view, node);
-            if name == "with_capacity" {
+            if name == "with_capacity" || name == "zeroed" {
                 let function = view.text(view.field(node, "function")?);
                 let mut owners = function.split("::").map(|part| part.split('<').next().unwrap_or_default());
                 return owners.any(|owner| COLLECTIONS.contains(&owner)).then(|| given.first().copied()).flatten();
@@ -56,8 +54,8 @@ impl FileRule for UnboundedInputAllocation {
             }
             let Some(found) = unbounded(&view, &bindings, node, size) else { continue };
             let mut message = format!(
-                "`{}` reads the number that sizes this allocation and nothing bounds it, so a peer that sends a huge \
-                 value makes the process allocate that much: reject a size over a limit first.",
+                "`{}` reads the number that sizes this allocation and nothing bounds it, so a huge value from a \
+                 peer or a damaged file makes the process allocate that much: reject a size over a limit first.",
                 found.source
             );
             if let Some(less) = found.subtracted {

@@ -122,3 +122,43 @@ fn closures_that_commit_tests_and_crates_without_a_driver_pass() {
     assert_eq!(found(&tested), [0usize; 0]);
     assert_eq!(messages(&UncommittedTransaction, &saved("    Ok(())")), [""; 0]);
 }
+
+#[test]
+fn a_begin_behind_error_mapping_is_read_and_a_plain_begin_is_not_a_transaction() {
+    let mapped = saved("    Ok(())").replace("begin().await?", "begin().await.context(\"b\")?");
+    assert_eq!(found(&mapped), [2]);
+    let staged = "fn f(index: &mut Index) -> Result<()> {\n    let mut staged = index.begin();\n\
+                     staged.insert(k, 1);\n    Ok(())\n}\n";
+    assert_eq!(found(staged), [0usize; 0]);
+}
+
+#[test]
+fn exits_that_never_wrote_or_that_answer_what_was_read_pass() {
+    let arms = format!(
+        "async fn f(pool: &PgPool) -> Result<()> {{\n    let mut tx = pool.begin().await?;\n    match a {{\n        \
+         A => {{ {UPDATE} }}\n        B => return Ok(()),\n    }}\n    tx.commit().await?;\n    Ok(())\n}}\n"
+    );
+    assert_eq!(found(&arms), [0usize; 0]);
+    let stock = "    \
+        let stock = sqlx::query(\"SELECT n FROM s\").fetch_one(&mut *tx).await?;\n    if stock < 0 {\n        \
+        return Ok(());\n    }\n    tx.commit().await?;\n    Ok(())";
+    assert_eq!(found(&saved(stock)), [0usize; 0]);
+    assert_eq!(found(&saved("    return Err(Error::Always);")), [0usize; 0]);
+    assert_eq!(found(&saved("    bail!(\"always\")")), [0usize; 0]);
+}
+
+#[test]
+fn statements_that_lock_or_are_not_in_sight_are_not_writes() {
+    for statement in [
+        "sqlx::query(LOCK)",
+        "sqlx::query(queries::LOCK)",
+        "sqlx::query_file!(\"queries/a.sql\")",
+        "sqlx::query(\"WITH a AS (SELECT 1 FOR UPDATE) SELECT 1\")",
+    ] {
+        let body = format!(
+            "async fn f(pool: &PgPool) -> Result<()> {{\n    let mut tx = pool.begin().await?;\n    \
+             {statement}.execute(&mut *tx).await?;\n    Ok(())\n}}\n"
+        );
+        assert_eq!(found(&body), [0usize; 0], "{statement}");
+    }
+}

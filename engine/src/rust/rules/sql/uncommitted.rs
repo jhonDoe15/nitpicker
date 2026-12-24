@@ -15,10 +15,13 @@ const BEGINS: &[&str] = &["begin", "transaction", "unchecked_transaction"];
 
 const BORROWS: &[&str] = &["as_mut", "deref_mut"];
 
+const PASSES: &[&str] = &["unwrap", "expect", "map_err", "context", "with_context"];
+
 pub struct UncommittedTransaction;
 
 #[derive(Default)]
 struct Uses {
+    statements: Vec<u32>,
     writes: Vec<u32>,
     commits: Vec<u32>,
     let_go: bool,
@@ -43,8 +46,7 @@ impl FileRule for UncommittedTransaction {
             }
             let Some(body) = bindings.body(binding.holder) else { continue };
             let uses = uses(&view, &bindings, binding, body.node);
-            let Some(first) = uses.writes.first().copied() else { continue };
-            if uses.let_go {
+            if uses.writes.is_empty() || uses.let_go {
                 continue;
             }
             let name = &binding.name;
@@ -56,7 +58,7 @@ impl FileRule for UncommittedTransaction {
                     );
                     report(&view, begin, ID, message, out);
                 }
-            } else if let Some(exit) = early_success(&view, &bindings, body.node, first, &uses) {
+            } else if let Some(exit) = early_success(&view, &bindings, body.node, &uses) {
                 let line = view.place(&view.file.text, view.nodes[exit as usize].start).0;
                 let message = format!(
                     "The `return Ok` on line {line} leaves before `{name}.commit()`: the transaction rolls back when \
@@ -73,14 +75,23 @@ fn begun(view: &View, binding: &Binding) -> Option<u32> {
         return None;
     }
     let mut at = view.field(binding.holder, "value")?;
+    let mut run = false;
     loop {
         at = match view.kind(at) {
-            "try_expression" | "await_expression" | "parenthesized_expression" => *view.children(at).first()?,
-            "call_expression" if matches!(callee(view, at), Some("unwrap" | "expect")) => receiver(view, at)?,
+            "try_expression" | "await_expression" => {
+                run = true;
+                *view.children(at).first()?
+            }
+            "parenthesized_expression" => *view.children(at).first()?,
+            "call_expression" if callee(view, at).is_some_and(|name| PASSES.contains(&name)) => {
+                run = true;
+                receiver(view, at)?
+            }
             _ => break,
         };
     }
-    let started = view.kind(at) == "call_expression"
+    let started = run
+        && view.kind(at) == "call_expression"
         && callee(view, at).is_some_and(|name| BEGINS.contains(&name))
         && receiver(view, at).is_some()
         && arguments(view, at).is_empty();
@@ -110,6 +121,7 @@ fn classify(view: &View, node: u32, uses: &mut Uses) {
             "commit" => uses.commits.push(call),
             method if BORROWS.contains(&method) => lent(view, call, uses),
             method if RUNS.contains(&method) => {
+                uses.statements.push(call);
                 if writes(view, call, arguments(view, call).first().copied()) {
                     uses.writes.push(call);
                 }
@@ -134,33 +146,56 @@ fn classify(view: &View, node: u32, uses: &mut Uses) {
 fn lent(view: &View, node: u32, uses: &mut Uses) {
     let Some(list) = view.parent(node).filter(|list| view.kind(*list) == "arguments") else { return };
     let Some(call) = view.parent(list) else { return };
-    if callee(view, call).is_some_and(|method| RUNS.contains(&method)) && writes(view, call, receiver(view, call)) {
-        uses.writes.push(call);
+    if callee(view, call).is_some_and(|method| RUNS.contains(&method)) {
+        uses.statements.push(call);
+        if writes(view, call, receiver(view, call)) {
+            uses.writes.push(call);
+        }
     }
 }
 
 fn fails(view: &View, body: u32) -> bool {
     let block = view.field(body, "body").unwrap_or(body);
-    let last = view.children(block).last().copied();
-    last.is_some_and(|last| view.text(last).starts_with("Err(") || view.text(last).starts_with("anyhow::bail!"))
+    let Some(last) = view.children(block).last() else { return false };
+    let text = view.text(*last);
+    let value = text.strip_prefix("return ").unwrap_or(text);
+    let called = value.split(['(', '!']).next().unwrap_or_default();
+    value.starts_with("Err(") || (value[called.len()..].starts_with('!') && called.ends_with("bail"))
 }
 
-fn early_success(view: &View, bindings: &Bindings, body: u32, first: u32, uses: &Uses) -> Option<u32> {
+fn early_success(view: &View, bindings: &Bindings, body: u32, uses: &Uses) -> Option<u32> {
     let start = |node: u32| view.nodes[node as usize].start;
-    let written = view.nodes[first as usize].end;
     let commit = uses.commits.iter().map(|call| start(*call)).min()?;
     view.below(body).find(|node| {
         view.kind(*node) == "return_expression"
-            && start(*node) > written
+            && uses
+                .writes
+                .iter()
+                .any(|call| view.nodes[*call as usize].end < start(*node) && !apart(view, *call, *node))
             && start(*node) < commit
             && bindings.body(*node).is_some_and(|around| around.node == body)
             && view.children(*node).first().is_some_and(|value| view.text(*value).starts_with("Ok("))
-            && !on_purpose(view, *node, body, &uses.writes)
+            && !on_purpose(view, *node, body, &uses.statements)
     })
 }
 
-fn on_purpose(view: &View, exit: u32, body: u32, written: &[u32]) -> bool {
-    let results = results(view, written);
+fn apart(view: &View, one: u32, other: u32) -> bool {
+    let holds = |outer: u32, inner: u32| {
+        let (outer, inner) = (&view.nodes[outer as usize], &view.nodes[inner as usize]);
+        outer.start <= inner.start && inner.end <= outer.end
+    };
+    let mut at = one;
+    while let Some(outer) = view.parent(at) {
+        if holds(outer, other) {
+            return matches!(view.kind(outer), "if_expression" | "match_block");
+        }
+        at = outer;
+    }
+    false
+}
+
+fn on_purpose(view: &View, exit: u32, body: u32, statements: &[u32]) -> bool {
+    let results = results(view, statements);
     let mut at = exit;
     while let Some(outer) = view.parent(at).filter(|_| at != body) {
         let condition = match view.kind(outer) {
@@ -172,7 +207,7 @@ fn on_purpose(view: &View, exit: u32, body: u32, written: &[u32]) -> bool {
         if condition.is_some_and(|condition| {
             let text = view.text(condition);
             condition != at && (text.contains("rows_affected") || text.contains("dry"))
-                || written.iter().any(|call| view.below(condition).any(|inner| inner == *call))
+                || statements.iter().any(|call| view.below(condition).any(|inner| inner == *call))
                 || results.iter().any(|name| reads(view, condition, name))
         }) {
             return true;
@@ -182,9 +217,9 @@ fn on_purpose(view: &View, exit: u32, body: u32, written: &[u32]) -> bool {
     false
 }
 
-fn results(view: &View, written: &[u32]) -> Vec<String> {
+fn results(view: &View, statements: &[u32]) -> Vec<String> {
     let mut names = Vec::new();
-    for call in written {
+    for call in statements {
         let mut at = *call;
         while let Some(outer) = view.parent(at) {
             match view.kind(outer) {
