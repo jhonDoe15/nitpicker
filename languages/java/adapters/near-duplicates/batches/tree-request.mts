@@ -70,7 +70,7 @@ function unitsOf({ parser, unitsOf: convert }: Grammar, root: string, file: stri
 
 type Source = { readonly file: string; readonly text: string };
 
-type Collected = { readonly fixes: unknown[]; readonly notes: unknown[] };
+type Collected = ReturnType<typeof javaExtractions>;
 type Parsed = { readonly rootNode: Node; readonly file: string; readonly text: string };
 type Extract = (parsed: Parsed[]) => Collected;
 
@@ -107,7 +107,7 @@ function isKotlin(file: string): boolean {
   return file.endsWith('.kt');
 }
 
-async function grammarsFor(files: readonly string[]): Promise<Grammars> {
+export async function grammarsFor(files: readonly string[]): Promise<Grammars> {
   const java = await grammarOf('java');
   return { java, kotlin: files.some(isKotlin) ? await grammarOf('kotlin') : java };
 }
@@ -134,7 +134,11 @@ function fixesResult(
   };
 }
 
-function extractionResult(request: TreesRequest, texts: Texts, grammars: Grammars): Collected {
+export function extractionResult(
+  request: TreesRequest,
+  texts: Texts,
+  grammars: Grammars,
+): Collected {
   const { root, mode, files } = request;
   const { java, kotlin } = grammars;
   return joined([

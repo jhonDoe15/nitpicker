@@ -1,3 +1,4 @@
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Node } from 'web-tree-sitter';
 import { depthFirst } from '../jvm-views.mts';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
@@ -86,31 +87,26 @@ function spanOf(arm: Arm): Span {
   return { start: Number(arm.nodes[0]?.startIndex), end: Number(arm.nodes.at(-1)?.endIndex) };
 }
 
-function fixesOf(owner: Switch, arms: readonly Arm[], { file, text }: Source): ShorterFix[] {
-  const [, ...moved] = arms;
+function fixOf(owner: Switch, arms: readonly Arm[], { file, text }: Source): ShorterFix {
+  const [first, ...moved] = arms;
+  const at = insertionAt(owner.kind, present(present(first).labels.at(-1)));
   function edit(start: number, end: number, replacement: string): Edit {
     return { type: 'replace', path: file, start, end, text: replacement };
   }
-  return arms
-    .slice(0, 1)
-    .flatMap(({ labels }) => labels.slice(-1))
-    .map((label) => {
-      const at = insertionAt(owner.kind, label);
-      return {
-        finding: {
-          tool: 'structure',
-          rule: 'duplicate-branch',
-          path: file,
-          line: Number(moved[0]?.nodes[0]?.startPosition.row) + 1,
-        },
-        edits: [
-          edit(at, at, addedLabels(owner.kind, moved)),
-          ...moved
-            .map((arm) => removal(text, spanOf(arm)))
-            .map(({ start, end }) => edit(start, end, '')),
-        ],
-      };
-    });
+  return {
+    finding: {
+      tool: 'structure',
+      rule: 'duplicate-branch',
+      path: file,
+      line: Number(moved[0]?.nodes[0]?.startPosition.row) + 1,
+    },
+    edits: [
+      edit(at, at, addedLabels(owner.kind, moved)),
+      ...moved
+        .map((arm) => removal(text, spanOf(arm)))
+        .map(({ start, end }) => edit(start, end, '')),
+    ],
+  };
 }
 
 function overlaps(left: readonly Edit[], right: readonly Edit[]): boolean {
@@ -137,7 +133,7 @@ export function switchLabelFixes(grammar: Grammar, source: Source): ShorterFix[]
   }
   try {
     const fixes = switchesIn(tree.rootNode).flatMap((owner) =>
-      classesOf(owner).flatMap((arms) => fixesOf(owner, arms, source)),
+      classesOf(owner).map((arms) => fixOf(owner, arms, source)),
     );
     return disjoint(fixes);
   } finally {

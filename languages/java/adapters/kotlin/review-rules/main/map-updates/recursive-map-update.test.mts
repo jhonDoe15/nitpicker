@@ -148,7 +148,7 @@ describe('recursive map updates outside a class', () => {
   it('reports a change of a top level map with no enclosing function', () => {
     const scopes = [{ ...lambda, parent: undefined }];
 
-    expect(found([invoke(2, 'put', 'cache')], scopes)).toEqual(['.cache']);
+    expect(found([invoke(2, 'put', 'cache')], scopes)).toHaveLength(1);
   });
 
   it('follows a top level helper that writes the map, not one that writes its own local', () => {

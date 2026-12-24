@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
-import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
 import { packageScanner } from '../../../../adapters/near-duplicates/extract/cross/shared-class.mts';
 import { urlAndUri } from '../test-support/creation-sources.mts';
 import { family, filesOf } from '../test-support/cross-sources.mts';
