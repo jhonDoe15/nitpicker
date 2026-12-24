@@ -1,3 +1,4 @@
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
@@ -228,4 +229,46 @@ tester.run('no-whole-rows-for-one-value', rule, {
       'const existing = await orderRepo.existsBy({ status: "a" }); return existing ? 1 : 2;',
     ),
   ],
+});
+
+const INTERFACE_ROWS = 'interface Row { status: string } declare const rowRepo: Repository<Row>;';
+const UNKNOWN_DECORATORS = [
+  'declare const decorators: PropertyDecorator[];',
+  'class Tag { @(decorators[0]!) status = ""; }',
+  'declare const tagRepo: Repository<Tag>;',
+].join(' ');
+const unmapped = (callback: string) =>
+  inRun(`const rows = await orderRepo.find(); use(rows.map(${callback}));`);
+
+tester.run('no-whole-rows-for-one-value callbacks that do not read one field', rule, {
+  valid: [
+    unmapped('(row) => { return; }'),
+    unmapped('(row) => { use(row); use(row.status); }'),
+    unmapped('([first]: any) => first'),
+    unmapped('({ status, total }) => status'),
+    unmapped('({ ...rest }) => rest'),
+    unmapped('({ status: { length } }) => length'),
+    unmapped("({ ['status']: status }) => status"),
+    unmapped('({ status }) => status.length'),
+    unmapped('({ 0: first }: any) => first'),
+    unmapped('String'),
+    inRun(
+      `${UNKNOWN_DECORATORS} const rows = await tagRepo.find(); use(rows.map((r) => r.status));`,
+    ),
+  ],
+  invalid: [
+    {
+      ...inRun(
+        `${INTERFACE_ROWS} const rows = await rowRepo.find(); use(rows.map((r) => r.status));`,
+      ),
+      errors: [{ messageId: 'column', data: { field: 'status' } }],
+    },
+  ],
+});
+
+typescriptRuleTester().run('no-whole-rows-for-one-value without type information', rule, {
+  valid: [
+    "import { Repository } from 'typeorm'; export async function run(orderRepo) { const rows = await orderRepo.find(); return rows.map((row) => row.status); }",
+  ],
+  invalid: [],
 });

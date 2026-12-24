@@ -72,3 +72,17 @@ tester.run('react-effect-needs-dependencies', rule, {
     ),
   ],
 });
+
+tester.run('react-effect-needs-dependencies with setters from unusual places', rule, {
+  valid: [
+    'const { setPage } = build()(); useEffect(() => { setPage(1); });',
+    'const { setPage } = store; useEffect(() => { setPage(1); });',
+    'const [setPage] = lists; useEffect(() => { setPage(1); });',
+  ]
+    .map((body) => valid(body))
+    .concat({
+      filename,
+      code: "import { setTitle } from './title'; useEffect(() => { setTitle(1); });",
+    }),
+  invalid: [],
+});

@@ -69,6 +69,32 @@ function finding() {
   return { tool: 'eslint-lint', rule: RULE, path: NAME, classification: 'enforceable' };
 }
 
+describe('writeOutputs on a file ESLint could not finish', () => {
+  function written(reported: Reported, before: ReadonlyMap<string, Buffer>) {
+    const writer = recordingWriter();
+    const outcome = writeOutputs(
+      { selectedRules: [], writer },
+      { before, reported: [reported], budget: newPassBudget() },
+    );
+    return { outcome, entries: writer.entries };
+  }
+
+  const fatal = { name: NAME, messages: [], fatal: true };
+
+  it('writes the output ESLint reached before the fatal error', () => {
+    const { outcome } = written(
+      { ...fatal, output: 'fixed();\n' },
+      new Map([[NAME, Buffer.from('broken();\n')]]),
+    );
+
+    expect(outcome.rewritten).toEqual([NAME]);
+  });
+
+  it('writes nothing for a file it has no text of and ESLint gave no output for', () => {
+    expect(written({ ...fatal, output: undefined }, new Map()).entries).toEqual([]);
+  });
+});
+
 describe('writeOutputs over several passes of one rule', () => {
   it('records no more findings than the first pass reported', () => {
     const runs = runsOf(twoPasses(1));
@@ -82,6 +108,46 @@ describe('writeOutputs over several passes of one rule', () => {
     const after = countFindings([]);
 
     expect(judgeFindings({ runs, before, after, breaking: () => false }).size).toBe(0);
+  });
+
+  it('records nothing for a rule the first pass did not report', () => {
+    const writer = recordingWriter();
+    const settings = { selectedRules: [`eslint-lint/${RULE}`, 'eslint-lint/use-isnan'], writer };
+    const budget = newPassBudget();
+    const later = {
+      name: NAME,
+      output: undefined,
+      messages: [{ ruleId: 'use-isnan', line: 1, fix: { range: [0, 1], text: 'g' } }],
+      fatal: false,
+    };
+    const before = new Map([[NAME, Buffer.from('f(p);\n')]]);
+    writeOutputs(settings, {
+      before,
+      reported: [reportOf(1, { range: [2, 3], text: 'q' })],
+      budget,
+    });
+    writeOutputs(settings, {
+      before,
+      reported: [{ ...later, messages: [{ ruleId: 'use-isnan', suggestions: [] }] }],
+      budget,
+    });
+    writeOutputs(settings, {
+      before,
+      reported: [
+        {
+          ...later,
+          messages: [
+            { ruleId: 'use-isnan', line: 1, suggestions: [{ fix: { range: [0, 1], text: 'g' } }] },
+          ],
+        },
+      ],
+      budget,
+    });
+
+    expect(writer.entries.map(({ recipe, fix }) => [recipe, fix.finding?.rule])).toEqual([
+      [`eslint-suggestion ${RULE} ${NAME}`, RULE],
+      [`eslint-suggestion use-isnan ${NAME}`, undefined],
+    ]);
   });
 
   it('keeps the findings of a first pass that reported several', () => {

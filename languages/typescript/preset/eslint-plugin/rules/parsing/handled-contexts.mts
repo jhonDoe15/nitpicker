@@ -25,18 +25,25 @@ export function isInsideTry(node: TSESTree.Node): boolean {
   );
 }
 
+function hasRejectionHandler(then: TSESTree.CallExpression): boolean {
+  const { parent } = then;
+  return (
+    then.arguments.length > 1 ||
+    (parent.type === AST_NODE_TYPES.MemberExpression && nameOf(parent.property) === 'catch')
+  );
+}
+
 export function isPromiseCaught(node: TSESTree.Node): boolean {
   const handler = ancestorsOf(node).find(isFunctionNode);
   const then = handler?.parent;
   if (then?.type !== AST_NODE_TYPES.CallExpression || then.arguments[0] !== handler) {
     return false;
   }
-  const { callee, parent } = then;
+  const { callee } = then;
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     nameOf(callee.property) === 'then' &&
-    (then.arguments.length > 1 ||
-      (parent.type === AST_NODE_TYPES.MemberExpression && nameOf(parent.property) === 'catch'))
+    hasRejectionHandler(then)
   );
 }
 

@@ -63,7 +63,7 @@ function colorIn(text: string, hexPattern: RegExp): string | undefined {
 
 function declaredColor(text: string, declaration: RegExp): string | undefined {
   for (const match of text.matchAll(declaration)) {
-    const color = colorIn(match[1] ?? '', anyHex);
+    const color = colorIn(String(match[1]), anyHex);
     if (color !== undefined) {
       return color;
     }
@@ -73,7 +73,7 @@ function declaredColor(text: string, declaration: RegExp): string | undefined {
 
 function declaredNamedColor(text: string): string | undefined {
   for (const match of text.matchAll(namedColorDeclaration)) {
-    const color = namedColor(match[1] ?? '');
+    const color = namedColor(String(match[1]));
     if (color !== undefined) {
       return color;
     }
@@ -96,15 +96,18 @@ export function findColor(
   const text = css ? withoutUrls.replaceAll(blockComment, '') : withoutUrls;
   const looseContext = css || style || colorPosition;
   const wholeMatch = whole ? wholeColor(text.trim(), looseContext) : undefined;
-  if (wholeMatch !== undefined) {
-    return wholeMatch;
-  }
+  return wholeMatch ?? innerColor(text, css, looseContext);
+}
+
+function innerColor(text: string, css: boolean, looseContext: boolean): string | undefined {
   const embedded = looseContext ? colorIn(text, css ? cssHex : anyHex) : undefined;
-  const found =
-    embedded ??
-    arbitraryValue.exec(text)?.[1] ??
-    declaredColor(text, css ? cssDeclaration : plainDeclaration);
-  return found ?? (css ? declaredNamedColor(text) : undefined);
+  const found = embedded ?? arbitraryValue.exec(text)?.[1];
+  return found ?? declarationColor(text, css);
+}
+
+function declarationColor(text: string, css: boolean): string | undefined {
+  const declared = declaredColor(text, css ? cssDeclaration : plainDeclaration);
+  return declared ?? (css ? declaredNamedColor(text) : undefined);
 }
 
 export function namedColor(text: string): string | undefined {

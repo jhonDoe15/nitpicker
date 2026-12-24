@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { importedModules, importEdges, longestKnownPrefix } from '../python-coupling.mts';
 import { EDGE_KINDS } from '../../../../../shared/rules/test-runtime/classify.mts';
-import { keptName } from '../../imports/import-names.mts';
+import { keptName } from '../../../libraries/import-names.mts';
 import { INIT } from './pytest/constants.mts';
 import { ancestorDirectories, createFixtureScope } from './pytest/fixture-reach.mts';
 import type {

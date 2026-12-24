@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createToolContext } from '../../test-support/typed/tool-context.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { COVERAGE_REPORT, test as runTests } from '../../test-runs/test-step.mts';
+import { COVERAGE_REPORT, test as runTests } from '../../execution/test-step.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';

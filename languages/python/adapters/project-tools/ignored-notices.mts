@@ -11,11 +11,11 @@ import {
 import { readMypyConfig } from '../configuration/mypy/mypy-config.mts';
 import { detectTypeCheckers } from '../../catalog/python-project.mts';
 import { ignoredMutmutKeys, MUTMUT_TOOL, readMutmutConfig } from './mutmut/mutmut-config.mts';
-import { MYPY_TOOL } from './mypy-layers.mts';
+import { MYPY_TOOL } from './layers/mypy-layers.mts';
 import type { MutmutConfig } from './typed/tool-types.mts';
 import { PYRIGHT_TOOL } from './pyright/pyright-config.mts';
 import { pyrightConfigLabel, readProjectPyright } from './pyright/pyright-project-config.mts';
-import { attempt } from './project-tool-layers.mts';
+import { attempt } from './layers/project-tool-layers.mts';
 import { retriesNotices } from '../test-runs/retries/pytest-retries.mts';
 
 const ENVIRONMENT_NOTE = ' except its environment keys';

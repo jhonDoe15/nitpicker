@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { probe, run } from '../python-process.mts';
+import { probe, run } from './python-process.mts';
 import type { ProcessContext, SpawnResult } from '../typed/process-types.mts';
 
 function contextOf(result: Partial<SpawnResult>): ProcessContext {

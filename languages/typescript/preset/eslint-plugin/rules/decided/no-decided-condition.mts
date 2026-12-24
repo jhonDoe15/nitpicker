@@ -81,18 +81,18 @@ function verdictOf(
   return result === 'true' || result === 'false' ? result : undefined;
 }
 
+function isPartOfAccess(node: TSESTree.Node, parent: TSESTree.Node | undefined): boolean {
+  if (parent?.type === AST_NODE_TYPES.MemberExpression) {
+    return parent.object === node || (parent.property === node && !parent.computed);
+  }
+  return parent?.type === AST_NODE_TYPES.CallExpression && parent.callee === node;
+}
+
 function isValueRead(node: TSESTree.Node): boolean {
-  const parent = node.parent;
   if (node.type !== AST_NODE_TYPES.Identifier && node.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
   }
-  const isObject = parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === node;
-  const isProperty =
-    parent?.type === AST_NODE_TYPES.MemberExpression &&
-    parent.property === node &&
-    !parent.computed;
-  const isCallee = parent?.type === AST_NODE_TYPES.CallExpression && parent.callee === node;
-  return !(isObject || isProperty || isCallee);
+  return !isPartOfAccess(node, node.parent);
 }
 
 function isNarrowed(node: TSESTree.Node, services: ParserServicesWithTypeInformation): boolean {
@@ -252,6 +252,7 @@ export const rule: TSESLint.RuleModule<
     }
     const flow: FlowContext = {
       sourceCode,
+      services,
       mutable: mutableNames(sourceCode),
       effects: new WeakMap(),
       captured: new Map(),

@@ -108,6 +108,53 @@ function modeArguments(options: TestOptions): string[] {
   ];
 }
 
+type VitestPaths = {
+  readonly configPath: string;
+  readonly setupPath: string;
+  readonly reportPath: string;
+  readonly detailsPath: string;
+};
+
+type TimeoutPlan = {
+  readonly policy: Parameters<typeof testTimeouts>[1];
+  readonly configured: boolean;
+};
+
+export function vitestArguments(
+  options: TestOptions,
+  { configPath, reportPath }: Pick<VitestPaths, 'configPath' | 'reportPath'>,
+  {
+    policy,
+    configured,
+    consoleProducer,
+  }: TimeoutPlan & { readonly consoleProducer: string | undefined },
+): string[] {
+  return [
+    'run',
+    '--config',
+    configPath,
+    ...modeArguments(options),
+    ...(configured ? [] : ['--testTimeout', String(testTimeouts(undefined, policy).testTimeoutMs)]),
+    ...vitestRetryArguments(projectTestRetry('vitest', options.environment)),
+    ...reportArguments(options, reportPath),
+    ...(options.rerun?.files ?? []),
+    ...(consoleProducer === undefined ? [] : [REPORTER_OPTION, consoleProducer]),
+  ];
+}
+
+export function vitestEnvironment(
+  options: TestOptions,
+  { setupPath, detailsPath }: Pick<VitestPaths, 'setupPath' | 'detailsPath'>,
+  { policy, configured }: TimeoutPlan,
+): Readonly<Record<string, string>> {
+  return {
+    [KEEP_PROJECT_TYPESCRIPT]: '1',
+    [FAILURE_DETAILS_VARIABLE]: detailsPath,
+    [MOCK_PIN_ENVIRONMENT_VARIABLE]: options.rerun?.withoutMockPin === true ? '1' : '0',
+    ...(configured ? timeoutEnvironment(setupPath, policy) : {}),
+  };
+}
+
 export function runVitest(options: TestOptions): TestRun {
   const policy = readHeadPolicyFile(options.environment);
   const configured = policy.tools?.tests?.timeouts !== undefined;
@@ -122,25 +169,18 @@ export function runVitest(options: TestOptions): TestRun {
     const result = runNodeTool({
       options,
       relativeToolPath: 'vitest/vitest.mjs',
-      arguments_: [
-        'run',
-        '--config',
-        configPath,
-        ...modeArguments(options),
-        ...(configured
-          ? []
-          : ['--testTimeout', String(testTimeouts(undefined, policy).testTimeoutMs)]),
-        ...vitestRetryArguments(projectTestRetry('vitest', options.environment)),
-        ...reportArguments(options, reportPath),
-        ...(options.rerun?.files ?? []),
-        ...(testConsole.enabled ? [REPORTER_OPTION, consoleProducerPath(options, 'vitest')] : []),
-      ],
+      arguments_: vitestArguments(
+        options,
+        { configPath, reportPath },
+        {
+          policy,
+          configured,
+          consoleProducer: testConsole.enabled ? consoleProducerPath(options, 'vitest') : undefined,
+        },
+      ),
       environment: {
         ...testConsole.environment,
-        [KEEP_PROJECT_TYPESCRIPT]: '1',
-        [FAILURE_DETAILS_VARIABLE]: detailsPath,
-        [MOCK_PIN_ENVIRONMENT_VARIABLE]: options.rerun?.withoutMockPin === true ? '1' : '0',
-        ...(configured ? timeoutEnvironment(setupPath, policy) : {}),
+        ...vitestEnvironment(options, { setupPath, detailsPath }, { policy, configured }),
       },
       acceptedStatuses: [0, 1],
     });

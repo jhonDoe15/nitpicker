@@ -257,6 +257,15 @@ const blockers: CaseRow[] = [
 
 tester.run('no-sync-node-api-in-async', rule, {
   valid: [
+    ...[
+      `${FS} export function f(items, method) { items[method](() => readFileSync("a")); }`,
+      `${FS} async function retry() { readFileSync("a"); retry(); } retry();`,
+      `${EXPRESS} export function f(app) { this.app.get("/", () => readFileSync("a")); }`,
+      `${EXPRESS} const app = {}; app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} let app; app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} const app = express(); export function f(method) { app[method]("/", () => readFileSync("a")); }`,
+      `${FS} import { Get } from "@nestjs/common"; export class A { @metrics.count() a() { readFileSync("a"); } }`,
+    ].map((code) => ({ code })),
     `${FS} export const load = (path) => readFileSync(path, "utf8");`,
     `${FS} const config = readFileSync("config.json", "utf8"); export async function handle() { return config; }`,
     'import { readFile } from "node:fs/promises"; export async function load(path) { return readFile(path, "utf8"); }',
@@ -284,7 +293,19 @@ tester.run('no-sync-node-api-in-async', rule, {
     `${WORKER} ${FS} export async function run() { if (!isMainThread) { readFileSync("a"); } }`,
     `${WORKER} ${FS} export async function run() { if (isMainThread) { return 1; } else { readFileSync("a"); } }`,
   ],
-  invalid: blockers.map(([code, errors]) => ({ code, errors })),
+  invalid: [
+    ...blockers.map(([code, errors]) => ({ code, errors })),
+    ...[
+      `${EXPRESS} const app = await express(); app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} export function f(app: express.Application) { app.get("/", () => readFileSync("a")); }`,
+      `${FS} import { Get } from "@nestjs/common"; export class A { @Get a() { readFileSync("a"); } }`,
+    ].map((code) => ({ code, errors: blocking('readFileSync', 'fs', 'a request handler') })),
+    ...[
+      `${FS} export async function f() { if (this.isMainThread) { run(); } else { readFileSync("a"); } }`,
+      `${FS} export async function f(config) { if (config.isMainThread) { run(); } else { readFileSync("a"); } }`,
+      `${FS} import * as threads from "node:worker_threads"; export async function f() { readFileSync("a"); }`,
+    ].map((code) => ({ code, errors: 1 })),
+  ],
 });
 
 describe('the allowed form of each call', () => {

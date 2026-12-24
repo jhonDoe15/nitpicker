@@ -36,7 +36,7 @@ function enclosingOpens(scanned: Scanned, byStart: Map<number, Literal>): Map<nu
       nest(stack, mark, index);
     } else {
       opens.set(index, stack.at(-1) ?? -1);
-      skipUntil = literal.end;
+      skipUntil = literal.template ? index + 1 : literal.end;
     }
   }
   return opens;

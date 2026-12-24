@@ -3,7 +3,7 @@ import { hash } from '../../../../shared/rules/finding-parts.mts';
 import { named, referenceTargets } from './facts-references.mts';
 import { createResolver } from './facts-resolver.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { topPackage } from '../imports/import-names.mts';
+import { topPackage } from '../../libraries/import-names.mts';
 import {
   type Binding,
   type BundleInput,

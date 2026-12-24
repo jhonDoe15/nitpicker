@@ -1,13 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
-import { run } from '../execution/python-process.mts';
+import { run } from '../execution/processes/python-process.mts';
 import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { isFinding } from '../typed/report/finding-guards.mts';
+import { isFinding } from '../typed/views/finding-guards.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { collectionOptions } from '../configuration/pytest/collection-options.mts';

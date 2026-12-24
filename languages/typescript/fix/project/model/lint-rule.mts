@@ -17,7 +17,7 @@ type LintConfig = {
 
 function offsetOf(text: string, line: number, column: number): number {
   const starts = [0, ...Array.from(text.matchAll(/\n/gu), (match) => match.index + 1)];
-  return (starts[line - 1] ?? text.length) + column - 1;
+  return Number(starts[line - 1]) + column - 1;
 }
 
 function configFor(project: Project, { ruleId, options, typed }: LintConfig): Linter.Config[] {

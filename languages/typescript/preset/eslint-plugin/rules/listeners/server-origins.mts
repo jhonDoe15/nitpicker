@@ -74,6 +74,8 @@ type Site = {
   readonly names: ReadonlySet<string>;
 };
 
+type Step = boolean | TSESTree.Node;
+
 function nextOfCall(site: Site, node: TSESTree.CallExpression): boolean | TSESTree.Node {
   const name = calleeNameOf(node.callee);
   const created =
@@ -87,9 +89,9 @@ function nextOfCall(site: Site, node: TSESTree.CallExpression): boolean | TSESTr
     : false;
 }
 
-function nextOfVariable(site: Site, node: TSESTree.Identifier): boolean | TSESTree.Node {
-  const variable = variableOf(site.sourceCode, node);
-  const [definition] = variable?.defs ?? [];
+export function nextOfVariable(sourceCode: SourceCode, node: TSESTree.Identifier): Step {
+  const variable = variableOf(sourceCode, node);
+  const definition = variable?.defs[0];
   if (
     variable?.defs.length === 1 &&
     definition?.node.type === AST_NODE_TYPES.VariableDeclarator &&
@@ -110,7 +112,7 @@ function nextStep(site: Site, node: TSESTree.Node): boolean | TSESTree.Node {
   if (node.type === AST_NODE_TYPES.AwaitExpression) {
     return node.argument;
   }
-  return node.type === AST_NODE_TYPES.Identifier ? nextOfVariable(site, node) : false;
+  return node.type === AST_NODE_TYPES.Identifier ? nextOfVariable(site.sourceCode, node) : false;
 }
 
 function isServerAt(site: Site, start: TSESTree.Node): boolean {

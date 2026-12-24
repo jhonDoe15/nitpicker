@@ -57,6 +57,12 @@ writeFileSync(
     'export function guard(emitter: EventEmitter): void { emitter.on("data", () => {}).on("error", () => {}); }',
     'export function ignore(emitter: EventEmitter): void { emitter.on("data", () => {}); }',
     'export async function copy(input: Readable, output: Writable): Promise<void> { await pipeline(input, output); }',
+    'export async function drain(input: Readable): Promise<void> { for await (const chunk of input) { String(chunk); } }',
+    'export function each(input: Readable): void { for (const chunk of [input]) { String(chunk); } }',
+    'export function relay(emitter: EventEmitter): void { guard(emitter); }',
+    'export function inert(emitter: EventEmitter, hooks: ((value: object) => void)[]): void { once(); new Date; emitter.resume?.(); hooks[0](emitter); }',
+    'declare function once(): void;',
+    'export class Watcher { constructor(private source: EventEmitter) {} start(): void { this.source.on("error", () => {}); } }',
   ].join('\n'),
 );
 
@@ -97,6 +103,18 @@ const PROJECT_SOCKET =
 tester.run('require-error-listener with types', rule, {
   valid: [
     typed(
+      'import { createReadStream } from "node:fs"; import { drain } from "./guards"; export async function read(path: string) { const stream = createReadStream(path); await drain(stream); }',
+    ),
+    typed(
+      'import { createReadStream } from "node:fs"; import { relay } from "./guards"; export function read(path: string) { const stream = createReadStream(path); relay(stream); }',
+    ),
+    typed(
+      'import { createReadStream } from "node:fs"; import { Watcher } from "./guards"; export function read(path: string) { const stream = createReadStream(path); return new Watcher(stream).start(); }',
+    ),
+    typed(
+      'declare const Client: any; export function start() { const client = new Client(); client.run(); }',
+    ),
+    typed(
       'import { createReadStream } from "node:fs"; import { guard } from "./guards"; export function read(path: string) { const stream = createReadStream(path); guard(stream); stream.resume(); }',
     ),
     typed(
@@ -127,6 +145,22 @@ tester.run('require-error-listener with types', rule, {
     ),
   ],
   invalid: [
+    typed(
+      'import { createReadStream } from "node:fs"; declare const opaque: any; export function read(path: string) { const stream = createReadStream(path); opaque(stream); }',
+      'stream',
+    ),
+    typed(
+      'import { createReadStream } from "node:fs"; declare function hidden(value: object): void; export function read(path: string) { const stream = createReadStream(path); hidden(stream); }',
+      'stream',
+    ),
+    typed(
+      'import { createReadStream } from "node:fs"; import { each } from "./guards"; export function read(path: string) { const stream = createReadStream(path); each(stream); }',
+      'stream',
+    ),
+    typed(
+      'import { createReadStream } from "node:fs"; import { inert } from "./guards"; export function read(path: string) { const stream = createReadStream(path); inert(stream, []); }',
+      'stream',
+    ),
     typed(MAILER, 'client'),
     typed(PROJECT_SOCKET, 'link'),
     typed(

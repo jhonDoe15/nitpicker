@@ -30,7 +30,7 @@ function typeImportStyle(text: string): string | undefined {
   const lines = codeLines(text);
   const separate = lines.filter((line) => SEPARATE_IMPORT.test(line)).length;
   const inline = [...lines.join('\n').matchAll(NAMED_IMPORT)].filter(({ 1: specifiers }) =>
-    INLINE_SPECIFIER.test(specifiers ?? ''),
+    INLINE_SPECIFIER.test(String(specifiers)),
   ).length;
   return winner({ separate, inline });
 }

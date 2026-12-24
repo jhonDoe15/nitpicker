@@ -16,6 +16,7 @@ import {
   isStartupFunction,
   isWorkerBranch,
   routeHandlers,
+  type EnclosingContext,
 } from './async-contexts.mts';
 import {
   FRAMEWORK_MODULES,
@@ -140,6 +141,47 @@ function fileScope(program: TSESTree.Program, text: string): FileScope | undefin
   };
 }
 
+type Surroundings = Parameters<typeof enclosingContext>[1] & {
+  readonly workerBindings: FileScope['workerBindings'];
+};
+
+function blockedContext(
+  context: Context,
+  node: TSESTree.CallExpression,
+  surroundings: Surroundings,
+): EnclosingContext | undefined {
+  const found = enclosingContext(node, surroundings);
+  if (
+    found === undefined ||
+    isWorkerBranch(node, surroundings.workerBindings) ||
+    (found.kind === 'async' && isStartupFunction(context, found.fn))
+  ) {
+    return undefined;
+  }
+  return found;
+}
+
+function reportBlocking(
+  context: Context,
+  { node, name, family }: Candidate,
+  found: EnclosingContext,
+): void {
+  const alternative = family.alternative(name);
+  const fix = found.kind === 'async' ? syncFsFix(context, { call: node, fn: found.fn }) : undefined;
+  const descriptor: TSESLint.ReportDescriptor<MessageIds> = {
+    node,
+    messageId: 'blocking',
+    data: {
+      api: name,
+      context: CONTEXT_NAMES[found.kind],
+      alternative: isDirectlyIn(node, found.fn) ? alternative : `${CALLBACK_ADVICE}${alternative}`,
+    },
+  };
+  context.report(
+    suggestible(descriptor, { messageId: fix?.messageId ?? 'awaitTwin', plan: fix?.plan }),
+  );
+}
+
 function reportCandidates(
   context: Context,
   {
@@ -153,32 +195,16 @@ function reportCandidates(
   },
 ): void {
   const handlers = routeHandlers(context, calls, scope.frameworks);
-  for (const { node, name, family } of candidates) {
-    const found = enclosingContext(node, { handlers, nestBindings: scope.nestBindings });
-    if (
-      found === undefined ||
-      isWorkerBranch(node, scope.workerBindings) ||
-      (found.kind === 'async' && isStartupFunction(context, found.fn))
-    ) {
-      continue;
+  const surroundings = {
+    handlers,
+    nestBindings: scope.nestBindings,
+    workerBindings: scope.workerBindings,
+  };
+  for (const candidate of candidates) {
+    const found = blockedContext(context, candidate.node, surroundings);
+    if (found !== undefined) {
+      reportBlocking(context, candidate, found);
     }
-    const alternative = family.alternative(name);
-    const fix =
-      found.kind === 'async' ? syncFsFix(context, { call: node, fn: found.fn }) : undefined;
-    const descriptor: TSESLint.ReportDescriptor<MessageIds> = {
-      node,
-      messageId: 'blocking',
-      data: {
-        api: name,
-        context: CONTEXT_NAMES[found.kind],
-        alternative: isDirectlyIn(node, found.fn)
-          ? alternative
-          : `${CALLBACK_ADVICE}${alternative}`,
-      },
-    };
-    context.report(
-      suggestible(descriptor, { messageId: fix?.messageId ?? 'awaitTwin', plan: fix?.plan }),
-    );
   }
 }
 

@@ -9,6 +9,7 @@ type PairSlot = {
   readonly hook: StateHook;
   readonly call: TSESTree.CallExpression;
   readonly declarator: TSESTree.VariableDeclarator;
+  readonly pattern: TSESTree.ArrayPattern;
   readonly index: number;
 };
 export type SetterPair = {
@@ -33,22 +34,21 @@ function pairSlot(sourceCode: SourceCode, variable: Variable | undefined): PairS
   }
   const declarator = definition.node;
   const init = declarator.init === null ? undefined : unwrapped(declarator.init);
-  if (
-    declarator.id.type !== AST_NODE_TYPES.ArrayPattern ||
-    init?.type !== AST_NODE_TYPES.CallExpression
-  ) {
+  const { id } = declarator;
+  if (id.type !== AST_NODE_TYPES.ArrayPattern || init?.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
   }
-  const hook = stateHookOf(sourceCode, init);
-  const index = declarator.id.elements.indexOf(definition.name);
-  return hook === undefined || index === -1 ? undefined : { hook, call: init, declarator, index };
+  const index = id.elements.indexOf(definition.name);
+  return slotOf(sourceCode, { call: init, declarator, pattern: id, index });
+}
+
+function slotOf(sourceCode: SourceCode, found: Omit<PairSlot, 'hook'>): PairSlot | undefined {
+  const hook = stateHookOf(sourceCode, found.call);
+  return hook === undefined || found.index === -1 ? undefined : { hook, ...found };
 }
 
 function stateVariable(sourceCode: SourceCode, slot: PairSlot): Variable | undefined {
-  const element =
-    slot.declarator.id.type === AST_NODE_TYPES.ArrayPattern
-      ? slot.declarator.id.elements[STATE_INDEX]
-      : undefined;
+  const element = slot.pattern.elements[STATE_INDEX];
   return element?.type === AST_NODE_TYPES.Identifier
     ? variableNamed(sourceCode, element)
     : undefined;

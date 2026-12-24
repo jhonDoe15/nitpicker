@@ -29,7 +29,7 @@ import {
   stringifyToml,
   toolLayers,
   unique,
-} from '../project-tool-layers.mts';
+} from '../layers/project-tool-layers.mts';
 import { optionsBesideNitpicker, optionsOverNitpicker } from './ruff-option-linters.mts';
 import { layoutGlobals, mergeTables, projectLint } from './ruff-project-lint.mts';
 import { resolvedLint } from './ruff-settings.mts';

@@ -49,18 +49,18 @@ function isUrlTyped(context: SourceContext, node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const definitions = findVariable(context, node, node.name)?.defs ?? [];
-  const [only] = definitions;
-  const type = definitions.length === 1 && only !== undefined ? annotatedType(only) : undefined;
+  const definitions = findVariable(context, node, node.name)?.defs;
+  const only = definitions?.length === 1 ? definitions[0] : undefined;
+  const type = only === undefined ? undefined : annotatedType(only);
   return type?.type === AST_NODE_TYPES.TSTypeReference && isUrlIdentifier(type.typeName);
 }
 
-function globalCallName(node: TSESTree.Node): string | undefined {
-  const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
-  if (callee?.type === AST_NODE_TYPES.Identifier) {
+function globalCallName(node: TSESTree.CallExpression): string | undefined {
+  const { callee } = node;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name;
   }
-  return callee?.type === AST_NODE_TYPES.MemberExpression &&
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === 'globalThis' &&
     !callee.computed

@@ -16,6 +16,11 @@ const REJECT_AFTER_CALL = '`rejectAfter(...)`';
 
 tester.run('timeout-abandons-operation', rule, {
   valid: [
+    `${REJECT_AFTER}export const run = (tasks) => Promise.race([Promise.all(tasks), rejectAfter(10)]);`,
+    `${REJECT_AFTER}export const run = (executor) => Promise.race([new Promise(executor), rejectAfter(10)]);`,
+    `${REJECT_AFTER}export const run = (handler) => Promise.race([Promise.resolve(1).then(handler), rejectAfter(10)]);`,
+    `${REJECT_AFTER}export const run = () => Promise.race([Promise.resolve(1).then(() => { return; }), rejectAfter(10)]);`,
+    'const pause = (emitter, name) => new Promise((resolve) => { emitter[name](); setTimeout(resolve, 5); }); export const run = () => Promise.race([sendPayment(), pause(bus, "x")]);',
     'export const run = (ms, signal) => Promise.race([sendPayment({ signal }), new Promise((_, reject) => setTimeout(reject, ms))]);',
     `${REJECT_AFTER}export const run = (controller) => Promise.race([sendPayment({ signal: controller.signal }), rejectAfter(10)]);`,
     `${REJECT_AFTER}export const run = (ms) => Promise.race([sendPayment({ signal: AbortSignal.timeout(ms) }), rejectAfter(ms)]);`,
@@ -55,6 +60,33 @@ tester.run('timeout-abandons-operation', rule, {
     `${REJECT_AFTER}export const run = (...args) => Promise.race([sendPayment(...args), rejectAfter(10)]);`,
   ],
   invalid: [
+    ...[
+      'export const send = ({ url, ...rest }, retries = 1) => post(url); export const run = () => Promise.race([send({}), rejectAfter(10)]);',
+      'export async function run() { try { await Promise.race([sendPayment(), rejectAfter(10)]); } catch (error) { log(error); } other.abort(); }',
+      'export async function run(handle, name) { handle[name](); return Promise.race([sendPayment(), rejectAfter(10)]); }',
+      'await Promise.race([sendPayment(), rejectAfter(10)]);',
+      'export const run = () => Promise.race([Promise.resolve().then(() => { return sendPayment(); }), rejectAfter(10)]);',
+      'export const run = (step, other) => { Promise.race([sendPayment(), rejectAfter(10)])[step](done); other.abort(); };',
+      'export const run = () => Promise.race([new Promise((resolve) => { const id = 1; sendPayment(resolve, id); }), rejectAfter(10)]);',
+    ].map((body) => ({
+      code: `${REJECT_AFTER}${body}`,
+      errors: abandoned(
+        REJECT_AFTER_CALL,
+        body.startsWith('export const send') ? 'send' : 'sendPayment',
+      ),
+    })),
+    {
+      code: `${REJECT_AFTER}export const send = ({ signal }) => post(); export const run = () => Promise.race([send({}), rejectAfter(10)]);`,
+      errors: ignored(REJECT_AFTER_CALL, 'send', 'signal'),
+    },
+    {
+      code: `${REJECT_AFTER}export const run = (step) => Promise.race([sendPayment()[step](), rejectAfter(10)])[step](done);`,
+      errors: abandoned(REJECT_AFTER_CALL, 'sendPayment()[step]'),
+    },
+    {
+      code: 'const pause = ({ ms }) => new Promise((_, reject) => setTimeout(reject, ms)); export const run = () => Promise.race([sendPayment(), pause({ ms: 1 })]);',
+      errors: abandoned('`pause(...)`', 'sendPayment'),
+    },
     {
       code: `${REJECT_AFTER}export const run = (args) => Promise.race([sendPayment(args[0]), rejectAfter(10)]);`,
       errors: abandoned(REJECT_AFTER_CALL, 'sendPayment'),

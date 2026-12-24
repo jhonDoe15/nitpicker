@@ -62,17 +62,21 @@ function checkFallback(checker: Checker, node: TSESTree.LogicalExpression): void
   }
 }
 
-function checkCoercion(checker: Checker, node: TSESTree.UnaryExpression): void {
-  const inner = node.argument;
-  const coerces = inner.type === AST_NODE_TYPES.UnaryExpression && inner.operator === '!';
-  const parent = node.parent;
-  const testPosition =
+function inTestPosition(node: TSESTree.UnaryExpression): boolean {
+  const { parent } = node;
+  return (
     (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === '!') ||
     ((parent.type === AST_NODE_TYPES.IfStatement ||
       parent.type === AST_NODE_TYPES.WhileStatement ||
       parent.type === AST_NODE_TYPES.ConditionalExpression) &&
-      parent.test === node);
-  if (coerces && !testPosition) {
+      parent.test === node)
+  );
+}
+
+function checkCoercion(checker: Checker, node: TSESTree.UnaryExpression): void {
+  const inner = node.argument;
+  const coerces = inner.type === AST_NODE_TYPES.UnaryExpression && inner.operator === '!';
+  if (coerces && !inTestPosition(node)) {
     const target = withoutNegation(inner);
     if (isSource(checker, target)) {
       checker.report(target, TRUTHINESS, checker.code.getText(target));

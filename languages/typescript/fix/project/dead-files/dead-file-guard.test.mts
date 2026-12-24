@@ -40,6 +40,13 @@ describe('guardDeletions', () => {
     );
   });
 
+  it('keeps the deletion of a file that is gone or outside the project', () => {
+    const root = projects.create({ 'src/live.ts': 'export const b = 1;\n' });
+    const planned = [plannedDeletion('src/gone.ts'), plannedDeletion('../outside.ts')];
+
+    expect(guardDeletions(root, planned)).toEqual({ planned, notes: [] });
+  });
+
   it('passes other edits through untouched', () => {
     const planned = [
       { name: 'a.ts', edit: { type: 'write', path: 'a.ts', text: '' }, deleted: false },

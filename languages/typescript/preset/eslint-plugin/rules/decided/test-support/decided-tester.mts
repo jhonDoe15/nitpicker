@@ -7,7 +7,7 @@ export function decidedTester(extraOptions: Record<string, string> = {}): Pick<
   ReturnType<typeof typedCases>,
   'tester' | 'typed'
 > & {
-  error: (messageId: string, condition: string, reason?: string) => ExpectedError;
+  error: (messageId: string, condition: string, reason: string) => ExpectedError;
 } {
   const { tester, typed, cleanup } = typedCases('nitpicker-decided-flow-', {
     allowJs: true,
@@ -15,8 +15,8 @@ export function decidedTester(extraOptions: Record<string, string> = {}): Pick<
     ...extraOptions,
   });
   afterAll(cleanup);
-  function error(messageId: string, condition: string, reason?: string): ExpectedError {
-    return { messageId, data: reason === undefined ? { condition } : { condition, reason } };
+  function error(messageId: string, condition: string, reason: string): ExpectedError {
+    return { messageId, data: { condition, reason } };
   }
   return { tester, typed, error };
 }

@@ -13,6 +13,8 @@ describe('keepsBehaviour', () => {
   it.each([
     '#label = "counter";',
     '#limit = -1;',
+    '#limit = -1n;',
+    '#flags = [true, false, null];',
     '#next = () => register();',
     '#make = function () { return register(); };',
     '#names = ["a", { b: 1, c: undefined }];',
@@ -36,6 +38,16 @@ describe('keepsBehaviour', () => {
     '@tracked #id = 1;',
   ])('keeps the member %s, whose removal changes what runs', (member) => {
     expect(removes(member)).toBe(false);
+  });
+
+  it.each([
+    ['after a quantifier brace', 'const a = /x\\{2/;', false],
+    ['inside a class', 'const a = /[\\]\\{]/;', true],
+    ['outside a regular expression', "const a = '\\{';", true],
+  ])('judges an escape %s', (_name, source, kept) => {
+    const start = source.lastIndexOf('\\');
+
+    expect(keepsBehaviour('no-useless-escape', source, { start, end: start + 1 })).toBe(kept);
   });
 
   it('accepts the suggestions of other rules', () => {

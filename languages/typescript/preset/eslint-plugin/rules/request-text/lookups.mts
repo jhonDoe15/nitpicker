@@ -69,19 +69,37 @@ function isPassThroughCall(parent: TypeScript.Node, current: TypeScript.Node): b
   );
 }
 
-function passesThrough(parent: TypeScript.Node, current: TypeScript.Node): boolean {
+function isWrapper(parent: TypeScript.Node): boolean {
   return (
     ts.isParenthesizedExpression(parent) ||
     ts.isAsExpression(parent) ||
     ts.isNonNullExpression(parent) ||
     ts.isTemplateSpan(parent) ||
-    ts.isTemplateExpression(parent) ||
+    ts.isTemplateExpression(parent)
+  );
+}
+
+function isValueOperand(parent: TypeScript.Node, current: TypeScript.Node): boolean {
+  return (
     (ts.isBinaryExpression(parent) && (parent.left === current || isConcatenation(parent))) ||
-    (ts.isConditionalExpression(parent) && parent.condition !== current) ||
-    (ts.isPropertyAccessExpression(parent) &&
-      parent.expression === current &&
-      PASS_THROUGH.has(parent.name.text) &&
-      ts.isCallExpression(parent.parent)) ||
+    (ts.isConditionalExpression(parent) && parent.condition !== current)
+  );
+}
+
+function isNormalisingAccess(parent: TypeScript.Node, current: TypeScript.Node): boolean {
+  return (
+    ts.isPropertyAccessExpression(parent) &&
+    parent.expression === current &&
+    PASS_THROUGH.has(parent.name.text) &&
+    ts.isCallExpression(parent.parent)
+  );
+}
+
+function passesThrough(parent: TypeScript.Node, current: TypeScript.Node): boolean {
+  return (
+    isWrapper(parent) ||
+    isValueOperand(parent, current) ||
+    isNormalisingAccess(parent, current) ||
     isPassThroughCall(parent, current)
   );
 }
@@ -136,20 +154,21 @@ function inFilterObject(node: TypeScript.Node, key: string | undefined): boolean
   }
   const { keys, call } = filterKeys(node);
   const directArgument =
-    keys.length === 0 && call !== undefined && FILTER_CALL.test(calleeName(call) ?? '');
+    keys.length === 0 && call !== undefined && FILTER_CALL.test(String(calleeName(call)));
   return directArgument || keys.some((outer) => FILTER_KEYS.has(outer));
 }
 
-function inSql(node: TypeScript.Node): boolean {
+function parameterCall(node: TypeScript.Node): TypeScript.CallExpression | undefined {
   const array = node.parent;
   const call = ts.isArrayLiteralExpression(array) ? array.parent : undefined;
-  if (
-    call !== undefined &&
+  return call !== undefined &&
     ts.isCallExpression(call) &&
     call.arguments.some((argument) => argument === array)
-  ) {
-    return SQL_CALL.test(calleeName(call) ?? '') && sqlText(call);
-  }
+    ? call
+    : undefined;
+}
+
+function isTaggedSqlValue(node: TypeScript.Node): boolean {
   const span = node.parent;
   const template = ts.isTemplateSpan(span) ? span.parent.parent : undefined;
   return (
@@ -157,6 +176,14 @@ function inSql(node: TypeScript.Node): boolean {
     ts.isTaggedTemplateExpression(template) &&
     SQL_TAG.test(template.tag.getText())
   );
+}
+
+function inSql(node: TypeScript.Node): boolean {
+  const call = parameterCall(node);
+  if (call !== undefined) {
+    return SQL_CALL.test(String(calleeName(call))) && sqlText(call);
+  }
+  return isTaggedSqlValue(node);
 }
 
 export function reachesLookup(expression: TypeScript.Node): boolean {

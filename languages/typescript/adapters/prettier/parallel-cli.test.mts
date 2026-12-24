@@ -180,3 +180,17 @@ describe('exclusionIgnoreLines', () => {
     },
   );
 });
+
+describe('an exclusion next to a pattern without a glob', () => {
+  it('becomes an ignore line', () => {
+    const projectRoot = project({ 'src/a.ts': '', 'gen/b.ts': '' });
+
+    expect(exclusionIgnoreLines(['gen/**'], { projectRoot, patterns: ['src/a.ts'] })).toEqual([
+      '/gen/**',
+    ]);
+  });
+
+  it('is not translated under a project root that is not absolute', () => {
+    expect(exclusionIgnoreLines(['gen/**'], { projectRoot: '.', patterns: [] })).toBeUndefined();
+  });
+});

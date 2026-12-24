@@ -27,6 +27,9 @@ ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
     `import proxyquire from 'proxyquire'; proxyquire(${internal}, { undici: {} });`,
     "import esmock from 'esmock'; await esmock('../feature.js', { undici: {} });",
     `const sinon = require('sinon'); sinon.stub(${internal}, 'x');`,
+    `const { mock: { fn } } = require('node:test'); fn(${internal});`,
+    `const [first] = require('mock-require'); first(${internal}, {});`,
+    `const runner = require('@jest/globals'); runner.mock(${internal});`,
   ].map((code) => ({ filename, code })),
   invalid: [
     `jest.mock(${internal});`,
@@ -53,6 +56,7 @@ ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
     `const proxyquire = require('proxyquire').noCallThru(); proxyquire.load('../feature.js', { ${internal}: {} });`,
     `import esmock from 'esmock'; await esmock('../feature.js', { ${internal}: {} });`,
     `import esmock from 'esmock'; await esmock.strict('../feature.js', {}, { ${internal}: {} });`,
+    `import proxyquire from 'proxyquire'; proxyquire('../feature.js', { ...stubs, ${internal}: {} });`,
   ].map((code) => ({ filename, code, errors: [{ messageId: 'internalMock' }] })),
 });
 

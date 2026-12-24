@@ -412,6 +412,11 @@ counts code of another workspace package.
   `{ concurrent: false }` opt a block or test out, and a project that sets
   `sequence.concurrent: false` anywhere turns the config flag off. Run the tests that change such
   state in sequence, or keep the state inside the test.
+- `nitpicker/no-moving-image-in-tests`: a container of `testcontainers` or `@testcontainers/*` is not
+  started from an image name with no tag or ending in `:latest`: the registry decides which version runs.
+  The name is a string given to `new ...Container(image)` or to `super(image)` in a subclass, directly or
+  through a `const` of the file. Any other tag, a digest, a `localhost/` name, a name built at run time and
+  a constant of another file are fine, and so are a name this file builds with `fromDockerfile(...).build(name)` and a file that mocks `testcontainers`. Name an image another step builds under `localhost/`. Containers started outside test and setup files are not checked.
 - `nitpicker/no-unhandled-request-passthrough`: a `setupServer()` server of `msw/node`, created in the
   file or imported from a project module, does not `listen()` in test or setup code without
   `onUnhandledRequest`, or with `'warn'` or `'bypass'`: a request no handler matches goes to the real

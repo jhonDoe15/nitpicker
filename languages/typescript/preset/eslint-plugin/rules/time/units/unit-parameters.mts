@@ -25,6 +25,20 @@ function importSource(definition: TSESLint.Scope.Definition): string | undefined
     : undefined;
 }
 
+function localTimerParameter(
+  context: SourceContext,
+  call: CallLike,
+  name: string,
+): ParameterUnit | undefined {
+  const definition = findVariable(context, call.callee, name)?.defs[0];
+  if (definition === undefined) {
+    return { index: 1, unit: 'ms', name: DELAY };
+  }
+  return PROMISE_TIMERS.has(importSource(definition) ?? '')
+    ? { index: 0, unit: 'ms', name: DELAY }
+    : undefined;
+}
+
 function timerParameter(
   context: SourceContext,
   call: CallLike,
@@ -39,16 +53,9 @@ function timerParameter(
   ) {
     return undefined;
   }
-  if (owner !== undefined) {
-    return { index: 1, unit: 'ms', name: DELAY };
-  }
-  const definition = findVariable(context, call.callee, name)?.defs[0];
-  if (definition === undefined) {
-    return { index: 1, unit: 'ms', name: DELAY };
-  }
-  return PROMISE_TIMERS.has(importSource(definition) ?? '')
-    ? { index: 0, unit: 'ms', name: DELAY }
-    : undefined;
+  return owner === undefined
+    ? localTimerParameter(context, call, name)
+    : { index: 1, unit: 'ms', name: DELAY };
 }
 
 function knownParameters(
@@ -68,7 +75,7 @@ function knownParameters(
   if (timer !== undefined) {
     return [timer];
   }
-  const last = text.split('.').at(-1) ?? '';
+  const last = text.slice(text.lastIndexOf('.') + 1);
   const unit = argumentUnitOfCallName(last);
   return unit === undefined ? undefined : [{ index: 0, unit, name: last }];
 }

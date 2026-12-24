@@ -55,3 +55,11 @@ describe('the function identity of a TypeScript source', () => {
     );
   });
 });
+
+describe('nested functions', () => {
+  it('gives a line to the inner function', () => {
+    const source = 'function outer() {\n  function inner() {\n    return 1;\n  }\n}\n';
+
+    expect(functionIdentity(source, 'src/a.ts').functionNameAtLine(3)).toBe('outer.inner');
+  });
+});

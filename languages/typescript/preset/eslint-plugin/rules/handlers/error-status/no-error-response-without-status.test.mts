@@ -101,3 +101,10 @@ tester.run('no-error-response-without-status', rule, {
     },
   ],
 });
+
+tester.run('no-error-response-without-status catches outside a function', rule, {
+  valid: [express('getResponse().json({ error: error.message });'), express('res.json();')],
+  invalid: [
+    { code: 'try { run(); } catch { Response.json({ error: "failed" }); }', errors: SUCCESS },
+  ],
+});

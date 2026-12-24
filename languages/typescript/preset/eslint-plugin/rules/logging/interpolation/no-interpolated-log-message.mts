@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { perPolicyRule, type LibraryChoices } from '../../typed/policy-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
 import { isObjectArgument } from '../argument-kinds.mts';
+import type { Logger } from '../origins/logger-origins.mts';
 import { expandsFully as untypedExpandsFully } from '../../../../../../../shared/traversal.mts';
 import { logReceiver, presentLibraries, presentLogger } from '../logger-calls.mts';
 
@@ -77,23 +78,26 @@ export function noInterpolatedLogMessageRule(
           }
           const structured =
             logger.library !== WINSTON && (isObjectArgument(context, first) || !isTextual(first));
-          const message = structured ? second : first;
-          if (
-            message === undefined ||
-            message.type === AST_NODE_TYPES.SpreadElement ||
-            !isBuilt(message)
-          ) {
-            return;
-          }
-          context.report({
-            node: message,
-            messageId: logger.library === WINSTON ? 'trailingFields' : 'structuredFields',
-            data: { library: logger.library },
-          });
+          reportBuilt(context, logger.library, structured ? second : first);
         },
       };
     },
   };
+}
+
+function reportBuilt(
+  context: Readonly<TSESLint.RuleContext<MessageId, []>>,
+  library: Logger['library'],
+  message: TSESTree.CallExpressionArgument | undefined,
+): void {
+  if (message === undefined || message.type === AST_NODE_TYPES.SpreadElement || !isBuilt(message)) {
+    return;
+  }
+  context.report({
+    node: message,
+    messageId: library === WINSTON ? 'trailingFields' : 'structuredFields',
+    data: { library },
+  });
 }
 
 export const rule = perPolicyRule(noInterpolatedLogMessageRule(undefined), (policy) =>
