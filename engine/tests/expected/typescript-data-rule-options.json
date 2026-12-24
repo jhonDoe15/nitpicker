@@ -376,5 +376,14 @@
   "This writes after `this.userRepository.findOneBy()` decided it with no transaction or lock, so two concurrent callers can both pass the check (a limit is exceeded, a version is overwritten). Take a row lock inside a transaction (`FOR UPDATE`, a pessimistic lock option), or use an atomic statement (`upsert`, `insert ... on conflict`, `update ... where version = ?`). An exception fits only when a concurrent caller cannot reach this code.",
   1,
   218
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v7/0.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  2,
+  9,
+  "This reads `album` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  2,
+  53
  ]
 ]

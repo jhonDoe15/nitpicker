@@ -96,9 +96,8 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
         second.is_some_and(explicit_size)
     }
 
-    fn sized_by_length(&self, node: Option<Node<'v>>) -> bool {
-        let object = node.map(skipped).filter(|object| object.is("ObjectExpression"));
-        let length = object.and_then(|object| object.nodes("properties").into_iter().find(is_length_property));
+    fn sized_by_length(&self, object: Node<'v>) -> bool {
+        let length = object.nodes("properties").into_iter().find(is_length_property);
         let value = length.and_then(|length| self.resolved_value(length.node("value")));
         value.is_some_and(explicit_size)
     }
@@ -137,7 +136,8 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
             return Step::Next(vec![first]);
         }
         if name_of(owner).as_deref() == Some(ARRAY) && name == "from" {
-            return Step::Done(self.sized_by_length(first));
+            let object = self.resolved_value(first).filter(|source| source.is("ObjectExpression"));
+            return object.map_or_else(|| Step::Next(vec![first]), |object| Step::Done(self.sized_by_length(object)));
         }
         if name == ARRAY && arguments.len() == 1 {
             return Step::Done(self.count_of(first));

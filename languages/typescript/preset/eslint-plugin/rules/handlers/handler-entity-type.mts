@@ -139,11 +139,9 @@ function visitMethod(scope: Scope, node: TSESTree.MethodDefinition): void {
   if (ts.isConstructorDeclaration(method) || !nestRoute(scope.checker, method)) {
     return;
   }
-  const owner = method.parent;
-  const ownerName = ts.isClassLike(owner) ? owner.name?.text : undefined;
   reportEntities(scope, {
     node: node.key,
-    site: `${ownerName ?? 'controller'}.${method.name.getText()}`,
+    site: `${node.parent.parent.id?.name ?? 'controller'}.${method.name.getText()}`,
     types: signatureTypes(scope.checker, method),
   });
 }

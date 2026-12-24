@@ -17,6 +17,7 @@ tester.run('no-whole-list-json-text', rule, {
     'export function f(files: string[], out: Stream) { const shownFiles = files.slice(0, 50); out.write(shownFiles.join("\\n")); }',
     'import { MAX } from "./limits"; export function f(findings: string[], out: Stream) { const lines = [...findings.slice(0, MAX).map(String), "more"]; out.write(lines.join("\\n")); }',
     `${FS} writeFileSync(out, JSON.stringify(summary));`,
+    'import { MAX } from "./limits"; export function f(findings: string[], out: Stream) { const rows = findings.slice(0, MAX); out.write(rows.join("\\n")); }',
     `${FS} writeFileSync(out, JSON.stringify(loaders[i + 1]()));`,
     'export function f(findings: string[], out: Stream) { const rows = findings.slice(0, 50).filter(Boolean); out.write(rows.join("\\n")); }',
     `${FS} writeFileSync(out, JSON.stringify(findings.slice(0, 100)));`,
@@ -41,6 +42,9 @@ tester.run('no-whole-list-json-text', rule, {
     `${FS} writeFileSync(out, JSON.stringify([...[...[...[...[...[...[...[...findings]]]]]]]]));`,
   ],
   invalid: [
+    write(
+      `const rows = findings${'.filter(Boolean)'.repeat(9)}; writeFileSync(out, JSON.stringify(rows));`,
+    ),
     {
       code: 'export function f(findings: string[], out: Stream) { const TOTAL = findings.length; const rows = findings.slice(0, TOTAL); out.write(rows.join("\\n")); }',
       errors: [{ messageId: 'wholeWrite' }],

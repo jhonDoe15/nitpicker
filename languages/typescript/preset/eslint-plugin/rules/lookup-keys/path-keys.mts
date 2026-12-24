@@ -1,18 +1,21 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
+  referencesOf,
   resolveConstant,
+  soleDefinition,
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst, functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { onlySpread } from '../typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
 type Variable = TSESLint.Scope.Variable;
 type Extension = { readonly delimiter: string; readonly property: string };
 
 const { DefinitionType } = TSESLint.Scope;
-const KEY_VIEWS = new Set(['entries', 'keys']);
+const KEY_VIEWS: ReadonlySet<string | undefined> = new Set(['entries', 'keys']);
 const EXTENSION_TEXTS = 3;
 
 function plainMember(node: Node | undefined): TSESTree.MemberExpression | undefined {
@@ -40,8 +43,7 @@ function isKeptAs(context: SourceContext, key: Node, property: string): boolean 
   if (key.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const references = findVariable(context, key, key.name)?.references ?? [];
-  return references.some(({ identifier }) => {
+  return referencesOf(context, key, key.name).some(({ identifier }) => {
     const { parent } = identifier;
     return (
       parent.type === AST_NODE_TYPES.Property &&
@@ -82,29 +84,12 @@ function iteratedBy(definition: TSESLint.Scope.Definition): Node | undefined {
 }
 
 function iteratedCollection(iterated: Node | undefined): Node | undefined {
-  const element = iterated?.type === AST_NODE_TYPES.ArrayExpression ? iterated.elements : undefined;
-  const [spread] = element ?? [];
-  const source =
-    element?.length === 1 && spread?.type === AST_NODE_TYPES.SpreadElement
-      ? spread.argument
-      : iterated;
-  const view = source?.type === AST_NODE_TYPES.CallExpression ? plainMember(source.callee) : source;
-  return view?.type === AST_NODE_TYPES.MemberExpression &&
-    source?.type === AST_NODE_TYPES.CallExpression &&
-    KEY_VIEWS.has(nameOf(view.property) ?? '')
-    ? view.object
-    : source;
-}
-
-function boundFunctionName(fn: Node): TSESTree.Identifier | undefined {
-  if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id ?? undefined;
-  }
-  const { parent } = fn;
-  return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
-    parent.id.type === AST_NODE_TYPES.Identifier
-    ? parent.id
-    : undefined;
+  const spread =
+    iterated?.type === AST_NODE_TYPES.ArrayExpression ? onlySpread(iterated) : undefined;
+  const source = spread ?? iterated;
+  const view =
+    source?.type === AST_NODE_TYPES.CallExpression ? plainMember(source.callee) : undefined;
+  return view !== undefined && KEY_VIEWS.has(nameOf(view.property)) ? view.object : source;
 }
 
 function givenVariables(context: SourceContext, variable: Variable): (Variable | undefined)[] {
@@ -114,8 +99,8 @@ function givenVariables(context: SourceContext, variable: Variable): (Variable |
   }
   const { params } = definition.node;
   const index = params.findIndex((parameter) => parameter === definition.name);
-  const name = boundFunctionName(definition.node);
-  const uses = name === undefined ? [] : (findVariable(context, name, name.name)?.references ?? []);
+  const name = functionBinding(definition.node);
+  const uses = name === undefined ? [] : referencesOf(context, name, name.name);
   return uses.flatMap(({ identifier }) => {
     const call = identifier.parent;
     const given =
@@ -159,11 +144,9 @@ function isSplitKey(
   ) {
     return false;
   }
-  const definitions = findVariable(context, callee.object, callee.object.name)?.defs ?? [];
-  const [definition] = definitions;
+  const definition = soleDefinition(context, callee.object);
   return (
     definition !== undefined &&
-    definitions.length === 1 &&
     isSameCollection(context, collection, iteratedCollection(iteratedBy(definition)))
   );
 }

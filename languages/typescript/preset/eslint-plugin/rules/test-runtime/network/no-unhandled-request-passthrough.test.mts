@@ -10,7 +10,7 @@ const project = mkdtempSync(path.join(tmpdir(), 'mock-servers-'));
 mkdirSync(path.join(project, 'mocks'));
 writeFileSync(
   path.join(project, 'mocks', 'server.ts'),
-  "import { setupServer } from 'msw/node';\nexport const server = setupServer();\n",
+  "import * as path from 'node:path';\nimport { setupServer } from 'msw/node';\nexport const server = setupServer();\n",
 );
 writeFileSync(path.join(project, 'mocks', 'app.ts'), 'export const server = createApp();\n');
 writeFileSync(
