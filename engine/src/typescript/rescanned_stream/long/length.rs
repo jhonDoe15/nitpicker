@@ -3,7 +3,7 @@
 use super::super::sources::{Place, Sources, argument, method};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{AssignmentTarget, BinaryExpression, Expression, PropertyKey};
+use oxc_ast::ast::{AssignmentTarget, BinaryExpression, Expression, ObjectPropertyKind, PropertyKey};
 use oxc_span::GetSpan;
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator};
 use std::collections::HashSet;
@@ -26,6 +26,10 @@ pub struct Lengths {
     /// Names of variables and members that hold such a length.
     names: HashSet<String>,
     header: bool,
+}
+
+fn is_measure(name: &str) -> bool {
+    matches!(name, "length" | "byteLength")
 }
 
 pub fn is_relational(compare: &BinaryExpression) -> bool {
@@ -54,8 +58,9 @@ impl Lengths {
         let header = text.to_ascii_lowercase().contains("content-length");
         let mut lengths = Lengths { names: HashSet::new(), header };
         for _ in 0..PASSES {
-            let found: Vec<String> =
-                nodes.semantic.nodes().iter().filter_map(|node| lengths.set_by(node.kind())).collect();
+            let kinds = || nodes.semantic.nodes().iter().map(|node| node.kind());
+            let mut found: Vec<String> = kinds().filter_map(|kind| lengths.set_by(kind)).collect();
+            found.extend(kinds().filter_map(|kind| lengths.member_set_by(nodes, kind)));
             let before = lengths.names.len();
             lengths.names.extend(found);
             if before == lengths.names.len() {
@@ -80,12 +85,28 @@ impl Lengths {
                 (name, &set.right)
             }
             AstKind::ObjectProperty(property) => match &property.key {
-                PropertyKey::StaticIdentifier(key) => (key.name.to_string(), &property.value),
+                PropertyKey::StaticIdentifier(key) if !is_measure(&key.name) => (key.name.to_string(), &property.value),
                 _ => return None,
             },
             _ => return None,
         };
         self.is_length(value).then_some(name)
+    }
+
+    /// `state.length`, where `state` is set to an object whose `length` is a length from the data.
+    fn member_set_by(&self, nodes: &Nodes, kind: AstKind) -> Option<String> {
+        let (target, value) = match kind {
+            AstKind::VariableDeclarator(declarator) => (declarator.id.span(), declarator.init.as_ref()?),
+            AstKind::AssignmentExpression(set) => (set.left.span(), &set.right),
+            _ => return None,
+        };
+        let Expression::ObjectExpression(object) = value.get_inner_expression() else { return None };
+        object.properties.iter().find_map(|property| {
+            let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
+            let PropertyKey::StaticIdentifier(key) = &property.key else { return None };
+            (is_measure(&key.name) && self.is_length(&property.value))
+                .then(|| format!("{}.{}", nodes.text(target), key.name))
+        })
     }
 
     /// Arithmetic on a length that was read from the data.
@@ -94,7 +115,16 @@ impl Lengths {
             Expression::Identifier(name) => self.names.contains(name.name.as_str()),
             Expression::StaticMemberExpression(member) => {
                 let property = member.property.name.as_str();
-                !matches!(property, "length" | "byteLength") && self.names.contains(property)
+                match is_measure(property) {
+                    true => self.names.iter().any(|name| {
+                        name.strip_suffix(property).and_then(|owner| owner.strip_suffix('.')).is_some_and(|owner| {
+                            matches!(&member.object, Expression::Identifier(found) if found.name == owner)
+                                || matches!(&member.object, Expression::StaticMemberExpression(found)
+                                    if owner.ends_with(found.property.name.as_str()) && owner.starts_with("this."))
+                        })
+                    }),
+                    false => self.names.contains(property),
+                }
             }
             Expression::BinaryExpression(sum) => {
                 !is_relational(sum) && (self.is_length(&sum.left) || self.is_length(&sum.right))
@@ -130,8 +160,8 @@ impl Lengths {
     /// A variable that the length of each chunk is added to.
     pub fn is_counter(&self, sources: &Sources, expression: &Expression) -> bool {
         let Some(place) = sources.place(expression) else { return false };
-        sources.nodes.semantic.nodes().iter().any(|node| match node.kind() {
-            AstKind::AssignmentExpression(set) if set.operator == AssignmentOperator::Addition => {
+        sources.index.assignments.iter().any(|set| match set.operator {
+            AssignmentOperator::Addition => {
                 let target = match &set.left {
                     AssignmentTarget::AssignmentTargetIdentifier(name) => sources.named(name),
                     AssignmentTarget::StaticMemberExpression(member) => sources.member(member),
@@ -146,8 +176,8 @@ impl Lengths {
 
     /// Whether what has arrived of a place is compared with a length from the data.
     pub fn awaits(&self, sources: &Sources, place: &Place) -> bool {
-        sources.nodes.semantic.nodes().iter().any(|node| match node.kind() {
-            AstKind::BinaryExpression(compare) if is_relational(compare) => {
+        sources.index.comparisons.iter().any(|compare| match is_relational(compare) {
+            true => {
                 let met = |arrived: &Expression, needed: &Expression| {
                     measures(sources, arrived, place) && !measures(sources, needed, place) && self.is_length(needed)
                 };

@@ -1,5 +1,5 @@
 //! Where a stream is from, by what its name was made of or typed as, with imports resolved.
-use super::{Chunk, Sources};
+use super::Sources;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     Argument, BindingPattern, Expression, IdentifierReference, ImportDeclarationSpecifier, Statement, TSType,
@@ -34,7 +34,7 @@ fn required<'b>(expression: &'b Expression<'b>) -> Option<&'b str> {
 
 impl<'b> Sources<'b> {
     /// The module a name was imported or required from, and the name it has there.
-    fn imported(&self, symbol: SymbolId) -> Option<(&'b str, &'b str)> {
+    pub(super) fn imported(&self, symbol: SymbolId) -> Option<(&'b str, &'b str)> {
         let name = self.nodes.semantic.scoping().symbol_name(symbol);
         let span = self.nodes.semantic.scoping().symbol_span(symbol);
         if let Some(declarator) = self.nodes.declarator(symbol) {
@@ -128,7 +128,8 @@ impl<'b> Sources<'b> {
         {
             return Some(Origin::Local);
         }
-        (matches!(property, "stdout" | "stderr") && self.holds_child(object, depth)).then_some(Origin::Local)
+        let output = matches!(property, "stdout" | "stderr");
+        (output && (self.holds_child(object, depth) || self.declares_stream(object, property))).then_some(Origin::Local)
     }
 
     fn holds_child(&self, holder: &'b Expression<'b>, depth: usize) -> bool {
@@ -152,8 +153,7 @@ impl<'b> Sources<'b> {
 
     /// What a place is set to anywhere in the file.
     fn assigned(&self, place: &Option<super::Place>) -> Vec<&'b Expression<'b>> {
-        let values = self.nodes.semantic.nodes().iter().filter_map(|node| {
-            let AstKind::AssignmentExpression(assignment) = node.kind() else { return None };
+        let values = self.index.assignments.iter().copied().filter_map(|assignment| {
             let target = match &assignment.left {
                 oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(name) => self.named(name),
                 oxc_ast::ast::AssignmentTarget::StaticMemberExpression(member) => self.member(member),
@@ -211,6 +211,16 @@ impl<'b> Sources<'b> {
 
     /// The stream whose chunks a function is handed at a position: as a listener, or by a call that passes one on.
     pub fn handed_origin(&self, function: NodeId, position: usize, depth: usize) -> Option<Origin> {
+        if let Some(found) = self.index.handed.borrow().get(&(function, position)) {
+            return *found;
+        }
+        self.index.handed.borrow_mut().insert((function, position), None);
+        let found = self.look_for_origin(function, position, depth);
+        self.index.handed.borrow_mut().insert((function, position), found);
+        found
+    }
+
+    fn look_for_origin(&self, function: NodeId, position: usize, depth: usize) -> Option<Origin> {
         if depth > MAX_DEPTH {
             return None;
         }
@@ -221,20 +231,15 @@ impl<'b> Sources<'b> {
             return if position == 0 { self.origin(stream) } else { None };
         }
         let name = self.function_name(function)?;
-        nodes.iter().find_map(|node| {
-            let AstKind::CallExpression(call) = node.kind() else { return None };
+        self.index.calls.iter().copied().find_map(|call| {
             if let Some(stream) = listened(call) {
                 let handler = call.arguments.get(1).and_then(Argument::as_expression)?;
                 return (names(bound(handler), name) && position == 0).then(|| self.origin(stream)).flatten();
             }
             names(&call.callee, name).then_some(())?;
             let passed = call.arguments.get(position).and_then(Argument::as_expression)?;
-            self.chunk_passed(passed, depth + 1).and_then(|chunk| chunk.origin)
+            self.chunk_within(passed, depth + 1).and_then(|chunk| chunk.origin)
         })
-    }
-
-    fn chunk_passed(&self, passed: &'b Expression<'b>, depth: usize) -> Option<Chunk> {
-        (depth <= MAX_DEPTH).then(|| self.chunk(passed)).flatten()
     }
 
     fn function_name(&self, function: NodeId) -> Option<&'b str> {

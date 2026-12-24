@@ -19,7 +19,7 @@ impl<'b> Sources<'b> {
         self.chunk_within(expression, 0)
     }
 
-    fn chunk_within(&self, expression: &'b Expression<'b>, depth: usize) -> Option<Chunk> {
+    pub(super) fn chunk_within(&self, expression: &'b Expression<'b>, depth: usize) -> Option<Chunk> {
         if depth > MAX_DEPTH {
             return None;
         }
@@ -28,6 +28,8 @@ impl<'b> Sources<'b> {
             Expression::Identifier(name) => self.named_chunk(name, depth),
             Expression::StaticMemberExpression(member) => next(&member.object),
             Expression::AwaitExpression(wait) => next(&wait.argument),
+            Expression::ConditionalExpression(either) => next(&either.consequent).or_else(|| next(&either.alternate)),
+            Expression::LogicalExpression(either) => next(&either.left).or_else(|| next(&either.right)),
             Expression::TemplateLiteral(template) => template.expressions.iter().find_map(next),
             Expression::CallExpression(call) => self.converted(call, depth),
             _ => None,

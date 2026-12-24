@@ -152,3 +152,97 @@ export function start(receive: (message: unknown) => void) {
     for (const line of lines) receive(JSON.parse(line));
   });
 }
+=== a_length_kept_in_a_member_of_that_name
+--- src/ipc.ts
+import { createConnection } from 'node:net';
+export function ipc(port: number, push: (packet: Buffer) => void) {
+  const socket = createConnection(port);
+  let state: { length: number } | undefined;
+  let buffer = Buffer.alloc(0);
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]); //~ buffer
+    if (!state) {
+      const length = buffer.readUInt32BE(0);
+      state = { length };
+      buffer = buffer.subarray(4);
+    }
+    if (buffer.length >= state.length) push(buffer.subarray(0, state.length));
+  });
+}
+=== the_output_of_a_process_behind_a_type_of_the_file
+--- src/client.ts
+import type { Readable } from 'stream';
+interface Transport {
+  readonly stdout: Readable;
+}
+export class Client {
+  private text = '';
+  constructor(private readonly transport: Transport) {
+    this.transport.stdout.on('data', (chunk: string) => {
+      this.text += chunk; //~ this.text
+      let end: number;
+      while ((end = this.text.indexOf('\n')) >= 0) {
+        const line = this.text.slice(0, end);
+        this.text = this.text.slice(end + 1);
+        JSON.parse(line.trim());
+      }
+    });
+  }
+}
+=== lines_that_are_only_a_number_by_their_type
+--- src/heartbeat.ts
+import { spawn } from 'node:child_process';
+type Tick = { gapMs: number; late: boolean };
+export function watch(seen: (tick: Tick) => void) {
+  let pending = '';
+  spawn('guest').stdout.on('data', (chunk: Buffer) => {
+    pending += chunk.toString();
+    for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+      seen(JSON.parse(pending.slice(0, end)) as Tick);
+      pending = pending.slice(end + 1);
+    }
+  });
+}
+=== lines_typed_with_a_string_can_be_long
+--- src/answers.ts
+import { spawn } from 'node:child_process';
+export function watch(seen: (answer: { id: number; text: string }) => void) {
+  let pending = '';
+  spawn('guest').stdout.on('data', (chunk: Buffer) => {
+    pending += chunk.toString(); //~ pending
+    for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+      seen(JSON.parse(pending.slice(0, end)) as { id: number; text: string });
+      pending = pending.slice(end + 1);
+    }
+  });
+}
+=== functions_that_hand_the_chunk_to_each_other
+--- src/frames.ts
+import type { Socket } from 'node:net';
+let kept = '';
+function first(text: string, more: number) {
+  kept += text; //~ kept
+  const lines = kept.split('\n');
+  kept = lines.pop() ?? '';
+  for (const line of lines) JSON.parse(line);
+  if (more > 0) second(text, more - 1);
+}
+function second(text: string, more: number) {
+  first(text, more);
+}
+export function read(socket: Socket) {
+  socket.on('data', (chunk: Buffer) => first(chunk.toString(), 0));
+}
+=== text_or_bytes_turned_into_text_first
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function read(handle: (value: unknown) => void) {
+  let pending = '';
+  spawn('worker').stdout.on('data', (chunk: Buffer | string) => {
+    const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+    pending += text; //~ pending
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    for (const line of lines) handle(JSON.parse(line));
+  });
+}

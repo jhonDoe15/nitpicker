@@ -560,7 +560,8 @@ then read again for every chunk and the message can be long:
 
 - its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
 - whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
-  `node:tls` socket or a file stream;
+  `node:tls` socket or a file stream, or a `stdout` or `stderr` that a type in the file declares as a stream; a line
+  whose parsed value the code types as numbers and booleans only is short;
 - all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
   where it is emptied afterwards.
 

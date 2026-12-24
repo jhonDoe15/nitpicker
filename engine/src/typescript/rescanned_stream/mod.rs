@@ -21,6 +21,9 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     let lengths = long::Lengths::of(&nodes, parsed.text);
     let mut rows = BTreeMap::new();
     for add in adds::all(&sources) {
+        if add.chunk.origin.is_none() && !lengths.awaits(&sources, &add.place) {
+            continue;
+        }
         let looks = looks::Looks::of(&sources, &lengths, &add);
         let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else { continue };
         if long::is_bounded(&sources, &lengths, &add) {

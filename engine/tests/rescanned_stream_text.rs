@@ -116,4 +116,10 @@ cases! {
     a_text_that_a_function_is_handed_and_returns
     a_length_that_is_known_is_no_limit
     a_child_started_with_cross_spawn
+    a_length_kept_in_a_member_of_that_name
+    the_output_of_a_process_behind_a_type_of_the_file
+    lines_that_are_only_a_number_by_their_type
+    lines_typed_with_a_string_can_be_long
+    functions_that_hand_the_chunk_to_each_other
+    text_or_bytes_turned_into_text_first
 }

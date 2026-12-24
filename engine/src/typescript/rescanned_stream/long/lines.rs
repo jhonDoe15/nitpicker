@@ -131,8 +131,7 @@ impl<'b> Lines<'_, 'b> {
     /// A parameter that is handed a line by a call in the file.
     fn is_passed_one(&self, symbol: SymbolId, depth: usize) -> bool {
         let Some((name, position)) = self.parameter(symbol) else { return false };
-        self.sources.nodes.semantic.nodes().iter().any(|node| {
-            let AstKind::CallExpression(call) = node.kind() else { return false };
+        self.sources.index.calls.iter().copied().any(|call| {
             let called = match call.callee.get_inner_expression() {
                 Expression::Identifier(found) => found.name == name,
                 _ => method(call)
@@ -169,12 +168,21 @@ impl<'b> Lines<'_, 'b> {
     }
 }
 
-pub fn parses_lines(sources: &Sources, place: &Place) -> bool {
+/// Whether the code says the parsed value is only numbers and booleans, so the line is short.
+fn is_short_value<'b>(sources: &Sources<'b>, call: &'b CallExpression<'b>) -> bool {
+    let written = match sources.nodes.semantic.nodes().parent_kind(call.node_id()) {
+        AstKind::TSAsExpression(cast) => Some(&cast.type_annotation),
+        AstKind::VariableDeclarator(into) => into.type_annotation.as_deref().map(|written| &written.type_annotation),
+        _ => None,
+    };
+    written.is_some_and(|written| sources.holds_only_numbers(written))
+}
+
+pub fn parses_lines<'b>(sources: &Sources<'b>, place: &Place) -> bool {
     let lines = Lines { sources, place };
-    sources.nodes.semantic.nodes().iter().any(|node| match node.kind() {
-        AstKind::CallExpression(call) => {
-            sources.is_json_parse(call) && argument(call, 0).is_some_and(|line| lines.one(line, 0))
-        }
-        _ => false,
+    sources.index.calls.iter().copied().any(|call| {
+        sources.is_json_parse(call)
+            && !is_short_value(sources, call)
+            && argument(call, 0).is_some_and(|line| lines.one(line, 0))
     })
 }

@@ -1,5 +1,7 @@
 //! What the names of a file stand for: places that hold text, and the chunks of a stream with where they come from.
 mod chunk;
+mod declared;
+mod index;
 mod origin;
 mod syntax;
 
@@ -24,11 +26,12 @@ pub struct Place {
 
 pub struct Sources<'b> {
     pub nodes: &'b Nodes<'b>,
+    pub index: index::Index<'b>,
 }
 
 impl<'b> Sources<'b> {
     pub fn of(nodes: &'b Nodes<'b>) -> Sources<'b> {
-        Sources { nodes }
+        Sources { nodes, index: index::Index::of(nodes) }
     }
 
     pub fn named(&self, name: &IdentifierReference) -> Option<Place> {
@@ -62,13 +65,8 @@ impl<'b> Sources<'b> {
 
     /// Where the innermost class around a span starts, or nothing for `this` outside a class.
     fn class_around(&self, span: Span) -> u32 {
-        let classes = self.nodes.semantic.nodes().iter().filter_map(|node| match node.kind() {
-            AstKind::Class(class) if class.span.start <= span.start && span.end <= class.span.end => {
-                Some(class.span.start + 1)
-            }
-            _ => None,
-        });
-        classes.max().unwrap_or(0)
+        let around = |class: &&Span| class.start <= span.start && span.end <= class.end;
+        self.index.classes.iter().filter(around).map(|class| class.start + 1).max().unwrap_or(0)
     }
 
     pub fn declared_in(&self, symbol: SymbolId, region: Span) -> bool {

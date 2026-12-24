@@ -79,13 +79,15 @@ fn keeps_last<'b>(sources: &Sources<'b>, add: &Add, set: Span) -> bool {
 }
 
 pub fn is_bounded<'b>(sources: &Sources<'b>, lengths: &Lengths, add: &Add) -> bool {
-    sources.nodes.semantic.nodes().iter().any(|node| match node.kind() {
-        AstKind::IfStatement(branch) => {
-            exceeds(sources, lengths, add, &branch.test) && stops(sources, add, &branch.consequent)
-        }
-        AstKind::AssignmentExpression(set) => {
-            sources.nodes.text(set.left.span()) == add.name && keeps_last(sources, add, set.right.span())
-        }
-        _ => false,
-    })
+    let stopped = sources
+        .index
+        .branches
+        .iter()
+        .any(|branch| exceeds(sources, lengths, add, &branch.test) && stops(sources, add, &branch.consequent));
+    stopped
+        || sources
+            .index
+            .assignments
+            .iter()
+            .any(|set| sources.nodes.text(set.left.span()) == add.name && keeps_last(sources, add, set.right.span()))
 }
