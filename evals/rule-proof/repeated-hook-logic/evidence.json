@@ -24,7 +24,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/consent-element.tsx",
           "line": 33,
-          "message": "The state logic in `startTime`, `handleSubmit` of `ConsentElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `ConsentElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -32,7 +32,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/contact-info-element.tsx",
           "line": 34,
-          "message": "The state logic in `startTime`, `handleSubmit` of `ContactInfoElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `ContactInfoElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -40,7 +40,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/date-element.tsx",
           "line": 38,
-          "message": "The state logic in `startTime`, `handleSubmit` of `DateElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `DateElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -48,7 +48,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/file-upload-element.tsx",
           "line": 39,
-          "message": "The state logic in `startTime`, `handleSubmit` of `FileUploadElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `FileUploadElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -56,7 +56,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/matrix-element.tsx",
           "line": 34,
-          "message": "The state logic in `startTime`, `handleSubmit` of `MatrixElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `MatrixElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -64,7 +64,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/open-text-element.tsx",
           "line": 34,
-          "message": "The state logic in `startTime`, `handleOnSubmit` of `OpenTextElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleOnSubmit` of `OpenTextElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -72,7 +72,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/picture-selection-element.tsx",
           "line": 33,
-          "message": "The state logic in `startTime`, `handleSubmit` of `PictureSelectionElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `PictureSelectionElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -80,7 +80,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/rating-element.tsx",
           "line": 36,
-          "message": "The state logic in `startTime`, `handleChange`, `handleSubmit` of `RatingElement` repeats `NPSElement` (packages/surveys/src/components/elements/nps-element.tsx:34). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleChange`, `handleSubmit` of `RatingElement` repeats `NPSElement` (packages/surveys/src/components/elements/nps-element.tsx:34). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -88,7 +88,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/surveys/src/components/elements/signature-element.tsx",
           "line": 67,
-          "message": "The state logic in `startTime`, `handleSubmit` of `SignatureElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "message": "The state logic in `startTime`, `handleSubmit` of `SignatureElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -109,7 +109,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/app/(app)/workspaces/[workspaceId]/components/workspace-breadcrumb.tsx",
           "line": 60,
-          "message": "The state logic in `isWorkspaceDropdownOpen`, `handleWorkspaceChange` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:310). Move it into one custom hook that both call.",
+          "message": "The state logic in `isWorkspaceDropdownOpen`, `handleWorkspaceChange` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:310). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -117,7 +117,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/app/(app)/workspaces/[workspaceId]/components/workspace-breadcrumb.tsx",
           "line": 61,
-          "message": "The state logic in `openCreateWorkspaceModal`, `openLimitModal`, `handleAddWorkspace` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:322). Move it into one custom hook that both call.",
+          "message": "The state logic in `openCreateWorkspaceModal`, `openLimitModal`, `handleAddWorkspace` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:322). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -125,7 +125,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/modules/ee/sso/components/sso-options.tsx",
           "line": 36,
-          "message": "The state logic in `lastLoggedInWith` of `SSOOptions` repeats `LoginForm` (apps/web/modules/auth/login/components/login-form.tsx:219). Move it into one custom hook that both call.",
+          "message": "The state logic in `lastLoggedInWith` of `SSOOptions` repeats `LoginForm` (apps/web/modules/auth/login/components/login-form.tsx:219). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -146,7 +146,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/remix/app/components/dialogs/document-preferences-reset-dialog.tsx",
           "line": 29,
-          "message": "The state logic in `open`, `isResetting`, `handleResetToDefaults` of `DocumentPreferencesResetDialog` repeats `BrandingPreferencesResetDialog` (apps/remix/app/components/dialogs/branding-preferences-reset-dialog.tsx:29). Move it into one custom hook that both call.",
+          "message": "The state logic in `open`, `isResetting`, `handleResetToDefaults` of `DocumentPreferencesResetDialog` repeats `BrandingPreferencesResetDialog` (apps/remix/app/components/dialogs/branding-preferences-reset-dialog.tsx:29). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -154,7 +154,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/remix/app/routes/_profile+/_layout.tsx",
           "line": 25,
-          "message": "The state logic in `scrollY` of `PublicProfileLayout` repeats `Header` (apps/remix/app/components/general/app-header.tsx:27). Move it into one custom hook that both call.",
+          "message": "The state logic in `scrollY` of `PublicProfileLayout` repeats `Header` (apps/remix/app/components/general/app-header.tsx:27). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -175,7 +175,7 @@
           "rule": "repeated-hook-logic",
           "file": "packages/ui/primitives/template-flow/add-template-placeholder-recipients.tsx",
           "line": 198,
-          "message": "The state logic in `alwaysShowAdvancedSettings`, `showAdvancedSettings` of `AddTemplatePlaceholderRecipientsFormPartial` repeats `AddSignersFormPartial` (packages/ui/primitives/document-flow/add-signers.tsx:155). Move it into one custom hook that both call.",
+          "message": "The state logic in `alwaysShowAdvancedSettings`, `showAdvancedSettings` of `AddTemplatePlaceholderRecipientsFormPartial` repeats `AddSignersFormPartial` (packages/ui/primitives/document-flow/add-signers.tsx:155). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -196,7 +196,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/ui/modals/link-builder/ab-testing/traffic-split-slider.tsx",
           "line": 12,
-          "message": "The state logic in `isDragging`, `containerRef`, `handleMouseDown`, `handleMouseMove`, `handleMouseUp` of `TrafficSplitSlider` repeats `TrafficSplitSlider` (apps/web/ui/modals/link-builder/ab-testing-modal.tsx:570). Move it into one custom hook that both call.",
+          "message": "The state logic in `isDragging`, `containerRef`, `handleMouseDown`, `handleMouseMove`, `handleMouseUp` of `TrafficSplitSlider` repeats `TrafficSplitSlider` (apps/web/ui/modals/link-builder/ab-testing-modal.tsx:570). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -204,7 +204,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/ui/modals/link-builder/password-modal.tsx",
           "line": 41,
-          "message": "The state logic in `inputRef` of `PasswordModalInner` repeats `ExpirationModal` (apps/web/ui/modals/link-builder/expiration-modal.tsx:59). Move it into one custom hook that both call.",
+          "message": "The state logic in `inputRef` of `PasswordModalInner` repeats `ExpirationModal` (apps/web/ui/modals/link-builder/expiration-modal.tsx:59). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -212,7 +212,7 @@
           "rule": "repeated-hook-logic",
           "file": "apps/web/ui/support/embedded-chat.tsx",
           "line": 10,
-          "message": "The state logic in `resetKey`, `handleReset` of `EmbeddedSupportChat` repeats `SupportChatBubble` (apps/web/ui/support/chat-bubble.tsx:14). Move it into one custom hook that both call.",
+          "message": "The state logic in `resetKey`, `handleReset` of `EmbeddedSupportChat` repeats `SupportChatBubble` (apps/web/ui/support/chat-bubble.tsx:14). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -233,7 +233,7 @@
           "rule": "repeated-hook-logic",
           "file": "src/app/(main)/websites/[websiteId]/(reports)/heatmaps/Heatmap.tsx",
           "line": 818,
-          "message": "The state logic in `snapshotReady`, `handleSnapshotReady` of `ScrollHeatmapView` repeats `ClickHeatmapView` (src/app/(main)/websites/[websiteId]/(reports)/heatmaps/Heatmap.tsx:648). Move it into one custom hook that both call.",
+          "message": "The state logic in `snapshotReady`, `handleSnapshotReady` of `ScrollHeatmapView` repeats `ClickHeatmapView` (src/app/(main)/websites/[websiteId]/(reports)/heatmaps/Heatmap.tsx:648). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
@@ -254,7 +254,7 @@
           "rule": "repeated-hook-logic",
           "file": "src/components/charts/DotChart.tsx",
           "line": 6,
-          "message": "The state logic in `shown`, `showTooltip` of `DotChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook that both call.",
+          "message": "The state logic in `shown`, `showTooltip` of `DotChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook and call it for both.",
           "verdict": "true"
         },
         {
@@ -262,7 +262,7 @@
           "rule": "repeated-hook-logic",
           "file": "src/components/charts/PieChart.tsx",
           "line": 10,
-          "message": "The state logic in `tooltip`, `handleTooltip` of `PieChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook that both call.",
+          "message": "The state logic in `tooltip`, `handleTooltip` of `PieChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook and call it for both.",
           "verdict": "true"
         }
       ],
