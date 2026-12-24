@@ -29,6 +29,12 @@ function blockDeclares(statements: readonly TypeScript.Statement[], text: string
   );
 }
 
+function isLoop(
+  scope: TypeScript.Node,
+): scope is TypeScript.ForStatement | TypeScript.ForInOrOfStatement {
+  return ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope);
+}
+
 function scopeBinds(scope: TypeScript.Node, text: string): boolean {
   if (ts.isFunctionLike(scope)) {
     return scope.parameters.some((parameter) => binds(parameter.name, text));
@@ -37,7 +43,7 @@ function scopeBinds(scope: TypeScript.Node, text: string): boolean {
     const declared = scope.variableDeclaration;
     return declared !== undefined && binds(declared.name, text);
   }
-  if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+  if (isLoop(scope)) {
     return declares(scope.initializer, text);
   }
   if (ts.isBlock(scope)) {

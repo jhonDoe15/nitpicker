@@ -37,11 +37,10 @@ import {
   fellBack,
   handBackReason,
   projectStop,
-  spawnedLoadCheck,
   unavailableReason,
   stopBeforeEngine,
-  type LoadCheck,
 } from './pmd-fallback.mts';
+import { spawnedLoadCheck, type LoadCheck } from './load/pmd-load-check.mts';
 import { engineRuleArguments } from './arguments/rule-arguments.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
 import { pmdSafeRulesets } from './safe/pmd-safe.mts';

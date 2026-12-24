@@ -72,6 +72,8 @@ tasks.named('test') {
         include 'expected/cpd.txt', 'expected/java-structure*.json'
     }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('helper-tests/design/expected').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/expected').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.withType(JavaCompile).configureEach {

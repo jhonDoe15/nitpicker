@@ -1927,7 +1927,8 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   second part is cut at the next separator, so a URL, a message with several colons or base64 padding loses its
   tail. Allowed form: `text.partition(":")`, `text.split(":", 1)`, `key, value = text.split(":")` (it raises
   on a third part) or a length check. Not reported: other separators, constant receivers, clock names
-  (`time`, `clock`, `duration`, `hhmm`, `ratio`, `aspect`) and test files.
+  (`time`, `clock`, `duration`, `hhmm`, `ratio`, `aspect`), one part of coordinates split on `:`
+  (`coordinates.split(":")[1]`, a `gav`) and test files.
 - `delimited-lookup-key` reports a key of a dict or set (a name or attribute assigned `{}`, `dict()`, `defaultdict(...)`,
   `set()` or similar in the module, or a parameter or annotation typed `dict`, `set`, `Mapping` and the like) built by
   joining two `str`-annotated names (parameters or annotated locals) with punctuation, as an f-string, `a + ":" + b` or
@@ -2324,7 +2325,7 @@ ids: return`, `if not q:`), a `Q` that is not the Django one and test files. A l
   an f-string placeholder, `+`, `%` or `.format(...)` with a value that is not escaped. Not reported: a
   constant, a number (`int(x)`, `len(x)`, a `%d` or `:.2f` spec), the result of a call with `escape`, `encode`,
   `sanitize`, `html` or `quote` in its name (`html.escape`, `markupsafe.escape`), a name or attribute that says
-  it is markup (`html`, `safe`, `escaped`, `class`), a name annotated `int`, `float` or `bool` or a `range`
+  it is markup (`html`, `safe`, `escaped`, `class`), a `<word>` after a `--flag` in usage text, a name annotated `int`, `float` or `bool` or a `range`
   index, a local whose every assignment is escaped or markup, the text of a `raise` or a logging call, and test
   files. A `+` chain is read like the f-string. Allowed form: `f"<td>{html.escape(name)}</td>"`, or a
   template engine that escapes.

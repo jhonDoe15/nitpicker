@@ -6,33 +6,35 @@ import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
 type Line = { readonly source: string; readonly line: number };
 
-function boundedIn(report: string): Line[] {
-  if (!existsSync(report)) {
-    return [];
-  }
-  return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'boundedThreadLocals')).map(
-    (entry) => ({
-      source: realPath(textOf(fieldOf(entry, 'source'))),
-      line: Number(fieldOf(entry, 'line')),
-    }),
-  );
+const SETTLED = [
+  { tool: 'errorprone', rule: 'ThreadLocalUsage', field: 'boundedThreadLocals' },
+  { tool: 'pmd', rule: 'TestClassWithoutTestCases', field: 'sharedTestBases' },
+];
+
+function linesIn(answers: unknown, field: string): Line[] {
+  return listOf(fieldOf(answers, field)).map((entry) => ({
+    source: realPath(textOf(fieldOf(entry, 'source'))),
+    line: Number(fieldOf(entry, 'line')),
+  }));
 }
 
 export function settledByIndex<Finding extends JavaFinding>(
   findings: readonly Finding[],
   { projectRoot, report }: { readonly projectRoot: string; readonly report: string },
 ): Finding[] {
-  const bounded = boundedIn(report);
+  if (!existsSync(report)) {
+    return [...findings];
+  }
+  const answers = parseJson(readFileSync(report, 'utf8'));
+  const settled = SETTLED.map((entry) => ({ ...entry, lines: linesIn(answers, entry.field) }));
   return findings.filter((finding) => {
-    const line = finding.location?.line;
-    if (
-      finding.tool !== 'errorprone' ||
-      finding.rule !== 'ThreadLocalUsage' ||
-      line === undefined
-    ) {
+    const answer = settled.find(({ tool, rule }) => finding.tool === tool && finding.rule === rule);
+    if (answer === undefined || answer.lines.length === 0) {
       return true;
     }
     const file = realPath(path.resolve(projectRoot, finding.path));
-    return !bounded.some((entry) => entry.source === file && entry.line === line);
+    return !answer.lines.some(
+      ({ source, line }) => source === file && line === finding.location?.line,
+    );
   });
 }

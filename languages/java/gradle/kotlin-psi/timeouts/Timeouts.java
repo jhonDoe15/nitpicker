@@ -1,11 +1,11 @@
 package nitpicker.kotlinpsi.timeouts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.*;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
-import nitpicker.kotlinpsi.common.Lines;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Lines;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -63,12 +63,12 @@ public final class Timeouts {
 
   private static String owner(Frame frame) {
     Frame owner = frame == null ? null : frame.nearest("class");
-    return owner == null ? "" : String.valueOf(owner.data.get("qualified"));
+    return owner == null ? "" : String.valueOf(owner.data().get("qualified"));
   }
 
   private static String function(Frame frame) {
     Frame function = frame == null ? null : frame.nearest("fun");
-    return function == null ? "" : String.valueOf(function.data.get("name"));
+    return function == null ? "" : String.valueOf(function.data().get("name"));
   }
 
   private Map<String, Object> block(KtCallExpression call, String written, String canonical) {

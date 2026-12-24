@@ -1,7 +1,7 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +12,7 @@ import nitpicker.kotlinpsi.bodies.Reads;
 import nitpicker.kotlinpsi.bodies.Throwing;
 import nitpicker.kotlinpsi.catches.Catches;
 import nitpicker.kotlinpsi.bodies.Initializers;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import nitpicker.kotlinpsi.facts.locking.Locking;
 import nitpicker.kotlinpsi.facts.updates.Updates;
 import nitpicker.kotlinpsi.facts.lifetimes.Lifetimes;
@@ -91,7 +91,7 @@ public final class FactsCollector {
 
   private void descend(PsiElement element, Frame outer, Frame inner) {
     if (inner != outer && inner != null) {
-      inner.data.put("frameId", ++frames);
+      inner.data().put("frameId", ++frames);
     }
     for (PsiElement child : element.getChildren()) {
       walk(child, inner);
