@@ -19,7 +19,7 @@ import type { SourceModule } from '../compile-sets/compiler-types.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
 import { javaFiles } from './java-files.mts';
-import { handWrittenRoots } from '../generated/generated-roots.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
 import { checkstyleSteps } from '../../builds/checkstyle/checkstyle-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
@@ -237,7 +237,7 @@ function* checkstyleSetReport(options: CheckstyleOptions, test: boolean): Engine
     timeoutMs,
     environment,
     setup: checkstyleSetup(options, test),
-    roots: handWrittenRoots(module, roots, options.configs),
+    roots: lintedRoots(module, roots, options.configs),
     report: path.join(reportDir, test ? 'checkstyle-test.xml' : CHECKSTYLE_XML),
     always: !test,
   });

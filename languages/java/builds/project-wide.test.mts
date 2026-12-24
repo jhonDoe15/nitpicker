@@ -10,16 +10,17 @@ const temporary = temporaryRootMaker('nitpicker-project-wide-');
 type Module = {
   readonly dir: string;
   readonly files: Readonly<Record<string, readonly string[]>>;
+  readonly manifest?: Readonly<Record<string, readonly string[]>>;
 };
 
 function written(root: string, modules: readonly Module[]) {
-  return modules.map(({ dir, files }) => {
+  return modules.map(({ dir, files, manifest = {} }) => {
     const reportRoot = path.join(root, dir, 'report');
     mkdirSync(reportRoot, { recursive: true });
     for (const [name, lines] of Object.entries(files)) {
       writeFileSync(path.join(reportRoot, name), lines.map((line) => `${line}\n`).join(''));
     }
-    return { reportRoot, key: dir === '' ? 'root' : dir, dir, manifest: {} };
+    return { reportRoot, key: dir === '' ? 'root' : dir, dir, manifest };
   });
 }
 
@@ -88,6 +89,32 @@ describe('projectWideReport over several modules', () => {
 
     expect(run.findings.filter((finding) => finding.tool === 'jdeps')).toEqual([]);
     expect(existsSync(path.join(root, 'merged'))).toBe(false);
+  });
+
+  it('names the file of a class whose source folder is the module folder itself', () => {
+    const root = temporary();
+    const run = reported(
+      root,
+      [
+        {
+          dir: '',
+          files: { [CLASSES]: ['demo.App'], [EDGES]: ['demo.App -> demo.Lib'] },
+          manifest: { sourceRoots: [''] },
+        },
+        {
+          dir: 'lib',
+          files: { [CLASSES]: ['demo.Lib'], [EDGES]: [] },
+          manifest: { sourceRoots: ['lib'] },
+        },
+      ],
+      false,
+    );
+
+    expect([
+      ...new Set(
+        run.findings.filter(({ rule }) => rule === 'module-coupling').map(({ path: file }) => file),
+      ),
+    ]).toEqual(['demo/App.java', 'lib/demo/Lib.java']);
   });
 
   it('merges nothing when no module listed its classes', () => {

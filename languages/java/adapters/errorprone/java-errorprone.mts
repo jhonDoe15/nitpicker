@@ -28,6 +28,7 @@ import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
 import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
 import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
+import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
@@ -179,7 +180,7 @@ function withExceptionRoute(
 }
 
 function inRoots(file: string, roots: readonly string[]): boolean {
-  return roots.some((root) => file.startsWith(`${root}/`));
+  return roots.some((root) => liesUnderRoot(root, file));
 }
 
 function lintedPath(file: string, placement: Placement): string | undefined {
@@ -192,6 +193,6 @@ function lintedPath(file: string, placement: Placement): string | undefined {
     return undefined;
   }
   return relatives.find((relative) =>
-    lintedRoots.some((sourceRoot) => relative.startsWith(`${sourceRoot}/`)),
+    lintedRoots.some((sourceRoot) => liesUnderRoot(sourceRoot, relative)),
   );
 }

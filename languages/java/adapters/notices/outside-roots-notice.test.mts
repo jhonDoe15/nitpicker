@@ -24,6 +24,12 @@ describe('jvmOutsideRootsNotices', () => {
     ]);
   });
 
+  it('counts every source as covered when a declared source folder is the project folder', () => {
+    expect(jvmOutsideRootsNotices(['demo/A.java'], { ...KOTLIN, declaredRoots: ['.'] })).toEqual(
+      [],
+    );
+  });
+
   it('counts a source package named reports like any other package', () => {
     const files = ['src/main/kotlin/app/reports/Monthly.kt', 'reports/Monthly.java'];
 

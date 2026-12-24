@@ -35,6 +35,7 @@ import type {
   SpringProblem,
   UnboundContext,
 } from './typed/spring-types.mts';
+import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
 type RouteInput = {
   rule: string;
@@ -140,7 +141,7 @@ function documentFindings({
     jpaModules === undefined
       ? documents
       : documents.filter(({ path }) =>
-          jpaModules.resourceRoots.some((root) => path.startsWith(`${root}/`)),
+          jpaModules.resourceRoots.some((root) => liesUnderRoot(root, path)),
         );
   const jpa =
     jpaModules === undefined
