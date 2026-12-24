@@ -1,0 +1,89 @@
+{
+  "id": "no-http-client-without-timeout",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "lemmy-federation-client",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "62ad04974323",
+          "rule": "no-http-client-without-timeout",
+          "file": "src/main.rs",
+          "line": 97,
+          "message": "`reqwest::Client::builder` here gives a client with no time limit, so a server that stops answering keeps the request forever. Set `.timeout(..)`, or `.connect_timeout(..)` and `.read_timeout(..)` for long downloads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "crates-io-worker-client",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "cf861ca6a098",
+          "rule": "no-http-client-without-timeout",
+          "file": "crates/crates_io_team_repo/src/lib.rs",
+          "line": 48,
+          "message": "`reqwest::Client::builder` here gives a client with no time limit, so a server that stops answering keeps the request forever. Set `.timeout(..)`, or `.connect_timeout(..)` and `.read_timeout(..)` for long downloads.",
+          "verdict": "true"
+        },
+        {
+          "key": "81a220ce34d4",
+          "rule": "no-http-client-without-timeout",
+          "file": "src/bin/crates-io/background_worker.rs",
+          "line": 87,
+          "message": "`reqwest::Client::builder` here gives a client with no time limit, so a server that stops answering keeps the request forever. Set `.timeout(..)`, or `.connect_timeout(..)` and `.read_timeout(..)` for long downloads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "neon-posthog-client",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "208e5da15363",
+          "rule": "no-http-client-without-timeout",
+          "file": "libs/posthog_client_lite/src/lib.rs",
+          "line": 522,
+          "message": "`reqwest::Client::new` here gives a client with no time limit, so a server that stops answering keeps the request forever. Set `.timeout(..)`, or `.connect_timeout(..)` and `.read_timeout(..)` for long downloads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
