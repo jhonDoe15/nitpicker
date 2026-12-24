@@ -2,6 +2,7 @@ import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts'
 import { quoted } from '../design-finding.mts';
 import { listSites, siteText } from '../design-index.mts';
 import { byText } from '../../../text-order/by-text.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -71,7 +72,7 @@ function pairSites(index: DesignIndex): PairEntry[] {
 
 function sharedFields(sites: readonly PairSite[]): string[] {
   const [first, ...rest] = sites;
-  return (first?.decided ?? []).filter((field) =>
+  return present(first).decided.filter((field) =>
     rest.every(({ decided }) => decided.includes(field)),
   );
 }

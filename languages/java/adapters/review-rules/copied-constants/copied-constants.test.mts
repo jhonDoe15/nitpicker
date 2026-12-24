@@ -57,6 +57,22 @@ function javaTest(body: string, header = 'package shop;') {
 }
 
 describe('copied constants in JVM tests', () => {
+  it('reads a main root that is the project folder without the test constants in it', () => {
+    const root = temporaryRoot('nitpicker-jvm-copied-flat-');
+    const own = 'static final int OWN_LIMIT = 91;';
+    writeFiles(root, {
+      'shop/Limits.java': LIMITS,
+      'tests/shop/Shared.java': `package shop;\nclass Shared {\n${own}\n}`,
+      'tests/shop/LimitsTest.java':
+        'package shop;\nclass LimitsTest {\nvoid a() { check(Limits.of(), 50); check(Shared.of(), 91); }\n}',
+    });
+    const project = { qualifier: '', sourceRoots: [''], testSourceRoots: ['tests'] };
+    const found = readCopiedConstantFindings(root, { projects: [project], kotlin: false });
+    expect(found.map(({ message }) => /MAX_ITEMS|OWN_LIMIT/u.exec(message)?.[0])).toEqual([
+      'MAX_ITEMS',
+    ]);
+  });
+
   it('reports a Java test literal that copies a constant of a class the test uses', () => {
     const found = findings(
       javaTest(

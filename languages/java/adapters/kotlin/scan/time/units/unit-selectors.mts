@@ -14,13 +14,13 @@ const unitOfConstant: (name: string) => string | undefined = untypedUnitOfConsta
 const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
 
 const UNIT_TYPES = new Set(['TimeUnit', 'ChronoUnit', 'DurationUnit']);
-const DURATION_PROPERTIES: Readonly<Record<string, string>> = {
-  nanoseconds: 'ns',
-  microseconds: 'us',
-  milliseconds: 'ms',
-  seconds: 's',
-  minutes: 'min',
-};
+const DURATION_PROPERTIES: ReadonlyMap<string, string> = new Map([
+  ['nanoseconds', 'ns'],
+  ['microseconds', 'us'],
+  ['milliseconds', 'ms'],
+  ['seconds', 's'],
+  ['minutes', 'min'],
+]);
 const PASSING = new Set([
   'toLong',
   'toDouble',
@@ -29,9 +29,12 @@ const PASSING = new Set([
   'coerceAtLeast',
   'coerceAtMost',
 ]);
-const CALL_UNITS: Readonly<Record<string, string>> = { nanoTime: 'ns', measureNanoTime: 'ns' };
+const CALL_UNITS: ReadonlyMap<string, string> = new Map([
+  ['nanoTime', 'ns'],
+  ['measureNanoTime', 'ns'],
+]);
 const EPOCH_CALLS = new Set(['currentTimeMillis']);
-const RECEIVER_CALLS: Readonly<Record<string, string>> = { 'Thread.sleep': 'ms' };
+const RECEIVER_CALLS: ReadonlyMap<string, string> = new Map([['Thread.sleep', 'ms']]);
 const EPOCH_SELECTORS = new Set(['Date.time', 'Date.getTime']);
 
 export function namedValue(name: string, unit: string | undefined, call = false): UnitValue {
@@ -41,7 +44,7 @@ export function namedValue(name: string, unit: string | undefined, call = false)
 }
 
 export function callValue(name: string): UnitValue {
-  return namedValue(name, CALL_UNITS[name] ?? unitOfCallName(name), true);
+  return namedValue(name, CALL_UNITS.get(name) ?? unitOfCallName(name), true);
 }
 
 function unitTypeValue(receiver: UnitValue, name: string, call: boolean): UnitValue | undefined {
@@ -67,7 +70,7 @@ function unitTypeCall(file: UnitBase, { receiver, name, nameIndex, args }: Selec
 }
 
 function durationProperty(file: UnitBase, { receiver, name, nameIndex }: Selector): UnitValue {
-  const unit = DURATION_PROPERTIES[name];
+  const unit = DURATION_PROPERTIES.get(name);
   reportArgument(file, {
     nameIndex,
     callee: `.${name}`,
@@ -126,7 +129,7 @@ function plainSelector(file: UnitBase, selector: Selector): UnitValue {
     return { unit: 'ms', epoch: true };
   }
   if (args !== undefined) {
-    const unit = RECEIVER_CALLS[`${receiver.name ?? ''}.${name}`];
+    const unit = RECEIVER_CALLS.get(`${receiver.name ?? ''}.${name}`);
     checkCall(file, { ...selector, args, unit });
     return callValue(name);
   }
@@ -143,7 +146,7 @@ function unitSelector(file: UnitBase, selector: Selector): UnitValue | undefined
   if (receiver.timeUnit !== undefined && call) {
     return unitTypeCall(file, selector);
   }
-  return !call && DURATION_PROPERTIES[name] !== undefined && hasDurationProperty(file, name)
+  return !call && DURATION_PROPERTIES.has(name) && hasDurationProperty(file, name)
     ? durationProperty(file, selector)
     : undefined;
 }

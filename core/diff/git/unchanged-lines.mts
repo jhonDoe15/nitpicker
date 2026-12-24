@@ -49,7 +49,7 @@ function hunkTokens(
 
 function rootOf(parent: Map<string, string>, node: string): string {
   const path = chainFrom(node, (current) => parent.get(current));
-  const root = path.at(-1) ?? node;
+  const root = path.reduce((_, current) => current, node);
   for (const visited of path.slice(0, -1)) {
     parent.set(visited, root);
   }

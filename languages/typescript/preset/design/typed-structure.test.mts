@@ -1,6 +1,6 @@
 import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
-import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
@@ -236,21 +236,47 @@ it('finishes the design-signals scan when a folder vanishes after its parent lis
       'packages/app/package.json': { name: 'app', private: true },
       'packages/app/src/index.ts': 'export const value = 1;\n',
       'packages/lib/package.json': { name: 'lib', private: true },
-      'packages/lib/reports/quality/duplicates/renamed-race/report/jscpd-report.json': '{}\n',
+      'packages/lib/scratch/run/report/jscpd-report.json': '{}\n',
     },
   });
   folders.push(root);
-  const duplicates = path.join(root, 'packages/lib/reports/quality/duplicates');
-  const scratch = path.join(duplicates, 'renamed-race');
+  const parent = path.join(root, 'packages/lib/scratch');
+  const scratch = path.join(parent, 'run');
   race.afterListing = (directory) => {
-    if (directory === duplicates) {
+    if (directory === parent) {
       rmSync(scratch, { recursive: true, force: true });
     }
   };
 
   try {
     expect(() => findingsOf(root)).not.toThrow();
+    expect(existsSync(scratch)).toBe(false);
   } finally {
     race.afterListing = () => {};
   }
+});
+
+it('does not list the report folder of a workspace package in the design-signals scan', () => {
+  const root = createProject({
+    manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },
+    files: {
+      'packages/lib/package.json': { name: 'lib', private: true },
+      'packages/lib/src/index.ts': 'export const value = 1;\n',
+      'packages/lib/reports/quality/duplicates/jscpd-report.json': '{}\n',
+    },
+  });
+  folders.push(root);
+  const listed: string[] = [];
+  race.afterListing = (directory) => {
+    listed.push(path.relative(root, directory));
+  };
+
+  try {
+    findingsOf(root);
+  } finally {
+    race.afterListing = () => {};
+  }
+
+  expect(listed).toContain(path.join('packages', 'lib', 'reports'));
+  expect(listed.filter((directory) => directory.includes('quality'))).toEqual([]);
 });

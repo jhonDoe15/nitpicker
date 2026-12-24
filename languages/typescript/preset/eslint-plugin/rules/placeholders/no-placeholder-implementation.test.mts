@@ -35,6 +35,18 @@ tester.run('no-placeholder-implementation', rule, {
     lines('// Placeholder implementation', 'export const rates = load();'),
     lines('function send() {', '  log("sent");', '  // placeholder implementation', '}'),
     lines('if (ready) {', '  // placeholder implementation', '}'),
+    ...[
+      'return { [from]: 1 };',
+      'return { ...defaults };',
+      'return [...defaults];',
+      'return !ready;',
+      'return -rate;',
+      `return \`\${from}\`;`,
+    ].map((body) => rate('// In a real app this is fetched', body)),
+    lines('// Mock data for now', 'const users = {};'),
+    lines('// Mock data for now', 'const first = [1], second = [2];'),
+    lines('// Mock data for now', 'let users: User[];'),
+    lines('export const rates = load();', '// placeholder implementation'),
     {
       code: rate('// In a real implementation, this would call the rates API', 'return 1.1;'),
       filename: 'src/rates/rates.test.ts',
@@ -53,6 +65,11 @@ tester.run('no-placeholder-implementation', rule, {
     },
   ],
   invalid: [
+    ...['return -1;', 'return `1.1`;'].map((body) => ({
+      code: rate('// In a real app this is fetched', body),
+      errors: PLACEHOLDER,
+    })),
+    { code: lines('// Mock data for now', 'const users = { id: 1 };'), errors: PLACEHOLDER },
     {
       code: rate('// In a real implementation, this would call the rates API', 'return 1.1;'),
       errors: PLACEHOLDER,

@@ -69,3 +69,13 @@ describe('runTogether', () => {
     );
   });
 });
+
+describe('an insert with no values at all', () => {
+  it('counts none for the empty list', () => {
+    expect(problem('INSERT INTO t (a) VALUES ()', { complete: true })).toEqual({
+      kind: 'count',
+      columns: 1,
+      values: 0,
+    });
+  });
+});

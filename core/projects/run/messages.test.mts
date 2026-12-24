@@ -144,6 +144,7 @@ const ROOT_ONLY: MonorepoPlan = {
   projects: [
     {
       path: '.',
+      folder: '.',
       absolute: '/repo',
       repoPath: '.',
       overlay: undefined,

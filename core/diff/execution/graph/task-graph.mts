@@ -24,6 +24,7 @@ import {
   summarizeOutcomes,
 } from './outcomes.mts';
 import { checkpointed } from './checkpoints.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 import { describeFailure } from '../../../../shared/messages/crashes/internal-error.mts';
 
 type Executor = (task: AnalyzerTask) => unknown;
@@ -93,17 +94,16 @@ export async function runTaskGraph(
       memory: { ...memory, semaphore: chainedSemaphore(memory.semaphore, sharedMemory) },
       groupSemaphores: new Map<string, Semaphore>(),
       maxParallel,
-      execute: memoryLeases === undefined ? execute : (task) => execute({ ...task, memoryLeases }),
+      execute:
+        memoryLeases === undefined
+          ? execute
+          : (task) =>
+              execute({ ...task, memoryLeases, admittedMegabytes: admittedOf(task, memory) }),
       signal,
     },
     onSettled,
   });
-  const outcomes = await Promise.all(
-    taskList.flatMap((task) => {
-      const outcome = taskPromises.get(task.name);
-      return outcome === undefined ? [] : [outcome];
-    }),
-  );
+  const outcomes = await Promise.all(taskList.map((task) => present(taskPromises.get(task.name))));
   return summarizeOutcomes(outcomes);
 }
 
@@ -173,12 +173,15 @@ async function runTask(
   }
 }
 
+function admittedOf(task: AnalyzerTask, { capacity }: { readonly capacity: number }): number {
+  return Math.min(task.memoryMegabytes ?? 0, capacity);
+}
+
 async function acquireSlots(
   task: AnalyzerTask,
   { semaphore, memory, maxParallel }: Pick<TaskRun, 'semaphore' | 'memory' | 'maxParallel'>,
 ): Promise<Release> {
-  const megabytes = Math.min(task.memoryMegabytes ?? 0, memory.capacity);
-  const releaseMemory = await memory.semaphore.acquire(megabytes);
+  const releaseMemory = await memory.semaphore.acquire(admittedOf(task, memory));
   const releaseCapacity = await semaphore.acquire(Math.min(task.concurrencyWeight, maxParallel));
   return () => {
     releaseCapacity();

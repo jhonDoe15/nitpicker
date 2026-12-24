@@ -4,8 +4,8 @@ import type { LoopNode } from '../loops/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { isEstreeConsumed } from '../support/flow/consumed.mts';
 import { callEffects } from '../support/io-effects.mts';
-import { ancestorsOf, contains, isNode, nameOf } from '../typed/node-views.mts';
-import { isCallback } from '../typed/syntax-views.mts';
+import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
+import { isCallback, type Callback } from '../typed/syntax-views.mts';
 
 type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;
 type Work = { readonly call: Call; readonly path: readonly string[] };
@@ -24,23 +24,24 @@ export function itemWork(loop: LoopNode, context: Context): Work[] {
     });
 }
 
-function rethrows(handler: TSESTree.Node): boolean {
-  const body = 'body' in handler ? handler.body : undefined;
-  const statements: unknown[] =
-    isNode(body) && body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
-  return statements.some(
-    (statement) => isNode(statement) && statement.type === AST_NODE_TYPES.ThrowStatement,
+function rethrows(handler: TSESTree.CatchClause | Callback): boolean {
+  const { body } = handler;
+  return (
+    body.type === AST_NODE_TYPES.BlockStatement &&
+    body.body.some((statement) => statement.type === AST_NODE_TYPES.ThrowStatement)
   );
 }
 
 function catchHandler(call: Call): TSESTree.Node | undefined {
   const member = call.parent;
-  const outer = member.type === AST_NODE_TYPES.MemberExpression ? member.parent : undefined;
-  const method =
-    member.type === AST_NODE_TYPES.MemberExpression ? nameOf(member.property) : undefined;
-  if (outer?.type !== AST_NODE_TYPES.CallExpression || outer.callee !== member) {
+  if (member.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
+  const outer = member.parent;
+  if (outer.type !== AST_NODE_TYPES.CallExpression || outer.callee !== member) {
+    return undefined;
+  }
+  const method = nameOf(member.property);
   if (method === 'catch') {
     return outer.arguments[0];
   }

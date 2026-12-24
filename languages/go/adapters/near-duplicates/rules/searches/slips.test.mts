@@ -140,4 +140,36 @@ describe('integer-slip on Go constants and conversions', () => {
       '3: `a - b` is not a valid comparison result: the subtraction overflows for a = N, b = N',
     ]);
   });
+
+  it('takes a length or capacity to be far below the largest int', () => {
+    expect(
+      found(integerSlipFindings, [
+        'func longer(a int8, s []int) bool {',
+        '\treturn len(s)-int(a) > 0',
+        '}',
+        'func roomier(a int8, s []int) bool {',
+        '\treturn cap(s)-int(a) > 0',
+        '}',
+        'func fetched(a int8) bool {',
+        '\treturn len(get())-int(a) > 0',
+        '}',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names a length the way the code writes it', () => {
+    expect(
+      found(integerSlipFindings, [
+        'func shorter(a int32, s []int) bool {',
+        '\treturn int32(len(s))-a > 0',
+        '}',
+        'func fewer(a int32, b box) bool {',
+        '\treturn int32(len(b.items))-a > 0',
+        '}',
+      ]),
+    ).toEqual([
+      '4: `int32(len(s))-a > 0` does not compare the operands: the subtraction overflows for len(s) = 0, a = -2147483648',
+      '7: `int32(len(b.items))-a > 0` does not compare the operands: the subtraction overflows for len(b.items) = 0, a = -2147483648',
+    ]);
+  });
 });

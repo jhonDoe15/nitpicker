@@ -1,5 +1,6 @@
 //! Where javac puts the position of a tree, and small questions about the nodes around a check's match.
 use crate::engine::nodes::java_kinds::Tag;
+pub use crate::engine::source::unparenthesized;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
@@ -40,17 +41,6 @@ pub fn position(node: Node) -> usize {
         "unary_expression" => at(children(node).into_iter().next()),
         _ => node.start_byte(),
     }
-}
-
-/// The node without the parentheses around it.
-pub fn unparenthesized(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match node.named_child(0) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
 }
 
 /// Whether the node is an anonymous class body or a class declaration of kind class.

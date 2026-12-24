@@ -70,6 +70,6 @@ export const UNUSED_API_RULES: RuleEntry[] = [
     id: UNUSED_API_RULE_IDS.testOnlyExport,
     check: 'dead-code',
     limit:
-      'an export, module or main class that only tests use; a re-export is not an import (a published package or library counts its own tests as callers, so it is not judged)',
+      'an export, module or main class that only tests use; a re-export is not an import (a published package or library counts its own tests as callers, so it is not judged; an export a Gradle script calls by name is used)',
   },
 ];

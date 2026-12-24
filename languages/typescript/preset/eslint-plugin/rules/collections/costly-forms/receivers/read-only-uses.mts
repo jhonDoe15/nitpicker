@@ -30,46 +30,51 @@ const COMPARISONS = new Set(['===', '!==', '==', '!=']);
 export function isAssignmentTarget(node: TSESTree.Node): boolean {
   const outer = outerOf(node);
   const { parent } = outer;
+  return isOperatorTarget(parent, outer) || isPatternTarget(parent, outer);
+}
+
+function isOperatorTarget(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
   return (
     (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === outer) ||
-    (parent?.type === AST_NODE_TYPES.UpdateExpression && parent.argument === outer) ||
-    (parent?.type === AST_NODE_TYPES.UnaryExpression &&
-      parent.operator === 'delete' &&
-      parent.argument === outer) ||
-    isPatternTarget(parent, outer)
+    parent?.type === AST_NODE_TYPES.UpdateExpression ||
+    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
+  );
+}
+
+type LeftHolder = TSESTree.AssignmentPattern | TSESTree.ForOfStatement | TSESTree.ForInStatement;
+
+function isLeftHolder(node: TSESTree.Node | undefined): node is LeftHolder {
+  return (
+    node?.type === AST_NODE_TYPES.AssignmentPattern ||
+    node?.type === AST_NODE_TYPES.ForOfStatement ||
+    node?.type === AST_NODE_TYPES.ForInStatement
   );
 }
 
 function isPatternTarget(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
-  if (parent === undefined) {
-    return false;
-  }
-  if (parent.type === AST_NODE_TYPES.ArrayPattern || parent.type === AST_NODE_TYPES.RestElement) {
+  if (parent?.type === AST_NODE_TYPES.ArrayPattern || parent?.type === AST_NODE_TYPES.RestElement) {
     return true;
   }
-  if (
-    parent.type === AST_NODE_TYPES.AssignmentPattern ||
-    parent.type === AST_NODE_TYPES.ForOfStatement ||
-    parent.type === AST_NODE_TYPES.ForInStatement
-  ) {
-    return parent.left === outer;
-  }
+  return isLeftHolder(parent) ? parent.left === outer : isDestructuredValue(parent, outer);
+}
+
+function isDestructuredValue(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
   return (
-    parent.type === AST_NODE_TYPES.Property &&
+    parent?.type === AST_NODE_TYPES.Property &&
     parent.value === outer &&
     parent.parent.type === AST_NODE_TYPES.ObjectPattern
   );
 }
 
-function isCopyingUse(parent: TSESTree.Node, outer: TSESTree.Node): boolean {
-  if (parent.type === AST_NODE_TYPES.ForOfStatement) {
+function isCopyingUse(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
+  if (parent?.type === AST_NODE_TYPES.ForOfStatement) {
     return parent.right === outer;
   }
-  if (parent.type === AST_NODE_TYPES.SpreadElement) {
+  if (parent?.type === AST_NODE_TYPES.SpreadElement) {
     return parent.parent.type === AST_NODE_TYPES.ArrayExpression;
   }
   return (
-    parent.type === AST_NODE_TYPES.VariableDeclarator &&
+    parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === outer &&
     parent.id.type === AST_NODE_TYPES.ArrayPattern
   );
@@ -77,11 +82,7 @@ function isCopyingUse(parent: TSESTree.Node, outer: TSESTree.Node): boolean {
 
 export function isReadOnlyUse(node: TSESTree.Node): boolean {
   const outer = outerOf(node);
-  const { parent } = outer;
-  if (parent === undefined) {
-    return false;
-  }
-  if (isCopyingUse(parent, outer)) {
+  if (isCopyingUse(outer.parent, outer)) {
     return true;
   }
   const method = methodCallOn(node);

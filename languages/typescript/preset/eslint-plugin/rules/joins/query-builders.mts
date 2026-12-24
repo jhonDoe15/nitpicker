@@ -1,14 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, chainOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, type SourceCode } from '../typed/node-views.mts';
 import { memberName, type Context } from '../security/security-values.mts';
 import {
   declaredInPackage,
   instanceOf,
+  keyUnder,
   relationNamed,
   typeArgumentOf,
   type JoinSite,
+  type Relation,
   type Types,
 } from './relation-types.mts';
 
@@ -61,9 +63,10 @@ function heldIn(sourceCode: SourceCode, node: TSESTree.Node): MemberCall[] {
   ) {
     return [];
   }
-  const variable = variableNamed(sourceCode, declarator.id);
   const block = enclosingBlock(declarator);
-  return (variable?.references ?? [])
+  return sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
     .filter((reference) => reference.identifier !== declarator.id && reference.isRead())
     .filter((reference) => enclosingBlock(reference.identifier) === block)
     .map((reference) => callsAfter(reference.identifier))
@@ -94,24 +97,32 @@ function fromAlias(
     : { alias, type: instanceOf(types, source) };
 }
 
+function relationAt(
+  types: Types,
+  aliases: ReadonlyMap<string, AliasEntry>,
+  property: string | undefined,
+): { readonly key: string; readonly relation: Relation } | undefined {
+  const [owner, name, ...rest] = property?.split('.') ?? [];
+  const parent = owner === undefined ? undefined : aliases.get(owner);
+  if (parent === undefined || name === undefined || rest.length > 0) {
+    return undefined;
+  }
+  const relation = relationNamed(types, parent.type, name);
+  return relation === undefined ? undefined : { key: keyUnder(parent.key, name), relation };
+}
+
 function joinedRelation(
   types: Types,
   aliases: Map<string, AliasEntry>,
   call: MemberCall,
 ): Join | undefined {
   const [property, alias] = call.arguments.map((argument) => stringValue(argument));
-  const [owner, name, ...rest] = property?.split('.') ?? [];
-  const parent = owner === undefined ? undefined : aliases.get(owner);
-  const relation =
-    parent === undefined || name === undefined || rest.length > 0
-      ? undefined
-      : relationNamed(types, parent.type, name);
-  if (parent === undefined || name === undefined || relation === undefined || alias === undefined) {
+  const found = relationAt(types, aliases, property);
+  if (found === undefined || alias === undefined) {
     return undefined;
   }
-  const key = parent.key === '' ? name : `${parent.key}.${name}`;
-  aliases.set(alias, { key, type: relation.target });
-  return [key, relation.many];
+  aliases.set(alias, { key: found.key, type: found.relation.target });
+  return [found.key, found.relation.many];
 }
 
 function visit(types: Types, aliases: Map<string, AliasEntry>, call: MemberCall): Join | undefined {

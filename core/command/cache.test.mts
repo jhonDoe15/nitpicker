@@ -337,4 +337,84 @@ ${linkSentence('cachePublishFails')}
       await remote.close();
     }
   });
+  it('analyzes the head without resuming when only a remote cache can be written', async () => {
+    const { remote, repository, snapshots } = await setup();
+    const blocked = path.join(repository.root, 'package.json', 'cache');
+    try {
+      const output = captureOutput();
+      const analyzer = fakeAnalyzer();
+      const createInvocation = analyzer.createInvocation.bind(analyzer);
+      analyzer.createInvocation = (context) => {
+        snapshots.push(context.snapshot ?? '');
+        return createInvocation(context);
+      };
+      const exitCode = await runCli({
+        arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
+        environment: { NITPICKER_CACHE_URL: remote.url, NITPICKER_CACHE_DIR: blocked },
+        currentProjectRoot: repository.root,
+        analyzers: [analyzer],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect([exitCode, snapshots]).toEqual([1, ['base', 'head']]);
+    } finally {
+      await remote.close();
+    }
+  });
+  it('publishes only the analyzers of the shard it was given', async () => {
+    const { remote, repository } = await setup();
+    try {
+      const output = captureOutput();
+      const exitCode = await runCli({
+        arguments_: ['cache', 'publish', '--shard-count', '2', '--shard-index', '0'],
+        environment: { NITPICKER_CACHE_URL: remote.url },
+        currentProjectRoot: repository.root,
+        analyzers: [fakeAnalyzer(), fakeAnalyzer('second')],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(output.stderrText).toBe('');
+      expect(exitCode).toBe(0);
+      expect(output.stdoutText).toEqual(
+        expect.stringMatching(
+          exactText`Published 1 of 1 base snapshots for ${/[a-f0-9]{40}/}: fake-quality-analyzer
+`,
+        ),
+      );
+    } finally {
+      await remote.close();
+    }
+  });
+  it('refuses to publish when no analyzer is configured', async () => {
+    const { remote, repository } = await setup();
+    try {
+      const output = captureOutput();
+      const exitCode = await runCli({
+        arguments_: ['cache', 'publish'],
+        environment: { NITPICKER_CACHE_URL: remote.url },
+        currentProjectRoot: repository.root,
+        analyzers: [],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(exitCode).toBe(2);
+      expect(output.stderrText).toBe('nitpicker failed: No quality analyzers are configured.\n');
+    } finally {
+      await remote.close();
+    }
+  });
+  it('rejects a word after publish', async () => {
+    const { remote, execute } = await setup();
+    try {
+      const { exitCode, output } = await execute(['cache', 'publish', 'now']);
+
+      expect(exitCode).toBe(2);
+      expect(output.stderrText).toEqual(expect.stringMatching(/Unknown argument: now\./u));
+    } finally {
+      await remote.close();
+    }
+  });
 });

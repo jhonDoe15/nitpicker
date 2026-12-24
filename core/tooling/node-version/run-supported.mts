@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { textOf } from '../../../shared/values/readers.mts';
 import { parseManifest } from './run-supported-types.mts';
 import type { Cli, Loaded, Stderr } from './run-supported-types.mts';
 import { bunMessage, unloadableNodeMessage, unsupportedNodeMessage } from './node-version.mts';
@@ -14,13 +15,17 @@ async function loadCli(load: () => Promise<Cli>): Promise<Loaded> {
   }
 }
 
-export async function runSupported(stderr: Stderr, load: () => Promise<Cli>): Promise<unknown> {
+export async function runSupported(
+  stderr: Stderr,
+  load: () => Promise<Cli>,
+  versions: Readonly<Partial<Record<string, string>>> = process.versions,
+): Promise<unknown> {
   const manifest = parseManifest(
     await readFile(new URL('../../../package.json', import.meta.url), 'utf8'),
   );
-  const nodeVersion = process.versions.node;
+  const nodeVersion = textOf(versions['node']);
   const unsupported =
-    bunMessage(process.versions['bun'], manifest.engines.node) ??
+    bunMessage(versions['bun'], manifest.engines.node) ??
     unsupportedNodeMessage(nodeVersion, manifest.engines.node);
   if (unsupported !== undefined) {
     stderr.write(`${unsupported}\n`);

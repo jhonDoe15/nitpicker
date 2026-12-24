@@ -30,6 +30,7 @@ export type AnalyzerTask = {
   readonly memoryMegabytes?: number | undefined;
   readonly ownProcessMegabytes?: number | undefined;
   readonly memoryLeases?: string | undefined;
+  readonly admittedMegabytes?: number | undefined;
   readonly configuredTimeout?: unknown;
   readonly acceptedExitCodes: readonly number[];
   readonly reportedTools?: readonly string[] | undefined;

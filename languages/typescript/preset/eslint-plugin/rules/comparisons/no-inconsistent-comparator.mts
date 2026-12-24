@@ -20,23 +20,34 @@ import {
 const SORT_METHODS = new Set(['sort', 'toSorted']);
 const MIN_OUTCOMES = 2;
 
-function sortedWith(
-  context: SourceContext,
-  node: TSESTree.CallExpression,
-): FunctionNode | undefined {
+type Sorted = { readonly receiver: TSESTree.Node; readonly argument: TSESTree.Node };
+
+function sortArgument(node: TSESTree.CallExpression): Sorted | undefined {
   const { callee, arguments: args } = node;
   const [argument] = args;
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
-    !SORT_METHODS.has(nameOf(callee.property) ?? '') ||
+    !SORT_METHODS.has(String(nameOf(callee.property))) ||
     args.length !== 1 ||
     argument === undefined
   ) {
     return undefined;
   }
+  return { receiver: callee.object, argument };
+}
+
+function sortedWith(
+  context: SourceContext,
+  node: TSESTree.CallExpression,
+): { readonly receiver: TSESTree.Node; readonly fn: FunctionNode } | undefined {
+  const sorted = sortArgument(node);
+  if (sorted === undefined) {
+    return undefined;
+  }
+  const { receiver, argument } = sorted;
   const resolved = isFunction(argument) ? argument : resolveFunction(context, argument);
-  return resolved !== undefined && isFunction(resolved) ? resolved : undefined;
+  return resolved !== undefined && isFunction(resolved) ? { receiver, fn: resolved } : undefined;
 }
 
 function neverEqual(comparator: Comparator): boolean {
@@ -74,14 +85,13 @@ export const rule: TSESLint.RuleModule<'neverEqual' | 'asymmetric'> = {
   create(context) {
     return {
       CallExpression(node: TSESTree.CallExpression) {
-        const fn = sortedWith(context, node);
-        const comparator = fn === undefined ? undefined : comparatorOf(fn);
-        if (comparator === undefined) {
+        const sorted = sortedWith(context, node);
+        const comparator = sorted === undefined ? undefined : comparatorOf(sorted.fn);
+        if (sorted === undefined || comparator === undefined) {
           return;
         }
-        const receiver =
-          node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.object : node;
-        const unique = sortsUniqueItems(receiver, context.sourceCode.getText(comparator.fn));
+        const text = context.sourceCode.getText(comparator.fn);
+        const unique = sortsUniqueItems(sorted.receiver, text);
         if (!unique && neverEqual(comparator)) {
           context.report({ node: comparator.fn, messageId: 'neverEqual' });
           return;

@@ -3,7 +3,7 @@ import { acceptFixes, checkFix, fixOrder } from './edits/check-fixes.mts';
 import { createSnapshot } from './edits/snapshot.mts';
 import { isTracked } from './edits/untrack.mts';
 import { activeRecipes, ruleName } from './recipes.mts';
-import { fieldOf, listOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf as textValue, textsOf } from '../../../shared/values/readers.mts';
 import { recipeFixesOf } from '../typed/recipe-fixes.mts';
 import type { Snapshot } from '../typed/edit-types.mts';
 import type { FixFile, FixRecipe, FixWriter, RecipeEdit } from '../typed/fix-types.mts';
@@ -23,7 +23,7 @@ function changesText(edit: RecipeEdit, snapshot: Snapshot, projectRoot: string):
     return isTracked(projectRoot, edit.path);
   }
   if (edit.type === 'replace') {
-    return (snapshot.read(edit.path) ?? '').slice(edit.start, edit.end) !== edit.text;
+    return textValue(snapshot.read(edit.path)).slice(edit.start, edit.end) !== edit.text;
   }
   return edit.type !== 'write' || snapshot.read(edit.path) !== edit.text;
 }
@@ -40,7 +40,7 @@ function selectedFixes(planned: unknown, recipe: FixRecipe, run: Run): unknown[]
   return listOf(fixes).filter(
     (fix) =>
       run.selected.size === 0 ||
-      [fieldOf(fix, 'finding') ?? {}, ...listOf(fieldOf(fix, 'alsoFixes'))].some((named) =>
+      [fieldOf(fix, 'finding'), ...listOf(fieldOf(fix, 'alsoFixes'))].some((named) =>
         run.selected.has(namedRule(named)),
       ),
   );

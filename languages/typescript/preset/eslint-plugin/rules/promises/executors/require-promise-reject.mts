@@ -107,7 +107,9 @@ export const rule: TSESLint.RuleModule<keyof typeof MESSAGES> = {
           const source = unguardedSource(context, services, found);
           if (source !== undefined) {
             context.report({
-              node: executor.params[1] ?? executor.params[0] ?? executor,
+              node: executor.params
+                .slice(0, 2)
+                .reduce<TSESTree.Node>((_first, parameter) => parameter, executor),
               messageId: 'missingReject',
               data: { source: source.text },
             });

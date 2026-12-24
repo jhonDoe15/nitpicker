@@ -127,3 +127,28 @@ tester.run('no-sql-string-building with types', rule, {
     ),
   ],
 });
+
+const builders =
+  'declare class SelectQueryBuilder { where(text: string): unknown }\n' +
+  'declare const selection: SelectQueryBuilder;\n' +
+  'declare const users: { where(text: string): unknown };\n' +
+  'declare const loose: any;\n';
+const clause = (receiver: string) =>
+  `${builders}export const find = (id: string) => ${receiver}.where(\`id = \${id}\`);`;
+
+tester.run('no-sql-string-building on typed lists and builders', rule, {
+  valid: [
+    typed(clause('users')),
+    typed(clause('loose')),
+    typed(
+      'export const many = (ids: (number | boolean)[]) => pool.query(`SELECT * FROM users WHERE id IN (${ids.join()})`);',
+    ),
+  ],
+  invalid: [
+    typed(clause('selection'), built),
+    typed(
+      'export const many = (ids: string[]) => pool.query(`SELECT * FROM users WHERE id IN (${Array.from(new Set(ids)).join()})`);',
+      built,
+    ),
+  ],
+});

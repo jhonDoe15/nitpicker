@@ -1,4 +1,5 @@
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
+import { textOf } from '../../values/readers.mts';
 import type { NearFinding, NearHole, NearPair, NearSide } from './near-types.mts';
 
 const CONTRACT_METHOD = /^(?<owner>.+)\.(?<method>equals|hashCode|toString)\(/u;
@@ -14,12 +15,12 @@ function contractOf({ file, name }: NearSide): Contract | undefined {
 }
 
 function simpleName(qualified: string): string {
-  return qualified.split(/[.$]/u).at(-1) ?? qualified;
+  return qualified.slice(qualified.search(/[^.$]*$/u));
 }
 
 function ownMember(node: TreeNode, { owner }: Contract): string | undefined {
   const [holder, member] = (node.value ?? '').split('#');
-  return node.kind === 'name' && member !== undefined && simpleName(holder ?? '') === owner
+  return node.kind === 'name' && member !== undefined && simpleName(textOf(holder)) === owner
     ? member
     : undefined;
 }

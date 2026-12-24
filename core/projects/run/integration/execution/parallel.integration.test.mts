@@ -10,6 +10,7 @@ import {
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { statusList } from '../../test-support/status-list.mts';
+import { diskHint } from '../../../../../shared/messages/disk/disk-hint.mts';
 import { loadLanguages } from '../../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
@@ -129,6 +130,21 @@ describe('projects run at once', () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe('nitpicker failed: progress stream closed\n');
+  });
+
+  it('says what to free when a launch broke on a full disk', async () => {
+    const root = monorepo();
+    writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
+    const full = new Error('ENOSPC: No space left on device');
+    const progress = {
+      write: () => {
+        throw full;
+      },
+    };
+
+    const result = await run(root, ['--jobs', '2'], { projectWorker: WORKER, progress });
+
+    expect(result.err).toBe(`nitpicker failed: ${full.message}\n${String(diskHint(full))}\n`);
   });
 
   it('refuses a --jobs value that is not a whole number of projects', async () => {

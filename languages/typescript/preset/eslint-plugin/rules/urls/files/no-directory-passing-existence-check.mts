@@ -45,7 +45,7 @@ function isHandled(read: TSESTree.Node): boolean {
 }
 
 function methodName(node: TSESTree.Node): string {
-  return node.type === AST_NODE_TYPES.MemberExpression ? (nameOf(node.property) ?? '') : '';
+  return node.type === AST_NODE_TYPES.MemberExpression ? String(nameOf(node.property)) : '';
 }
 
 function filteredCallback(node: TSESTree.CallExpression): TSESTree.Node | undefined {

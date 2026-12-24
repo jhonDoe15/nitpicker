@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { docsRootUrl } from '../messages/docs-url.mts';
 import { repositoryUrl } from './facts.mts';
@@ -10,6 +11,8 @@ import { smallest as untypedSmallest } from '../lists/items.mjs';
 import { fieldOf } from '../values/readers.mts';
 import { isEncodedPage, isEntryFields } from './typed/entry-fields.mts';
 import type {
+  BuildOptions,
+  BuildResult,
   EncodedPage,
   EntryIndex,
   FindingKey,
@@ -83,19 +86,31 @@ export function decodePage(page: string, { fields, values, entries }: EncodedPag
   });
 }
 
-function missingDataFiles(): boolean {
-  return PAGE_IDS.some((page) => !existsSync(new URL(`${page}.json`, REFERENCE_DATA)));
+function pageFile(page: string, folder: URL): string {
+  return path.join(fileURLToPath(folder), `${page}.json`);
 }
 
-function buildMissingDataInCheckout(): void {
-  if (!(missingDataFiles() && existsSync(GENERATOR))) {
-    return;
-  }
-  const result = spawnSync(process.execPath, [fileURLToPath(GENERATOR), '--data'], {
+function missingDataFiles(data: URL): boolean {
+  return PAGE_IDS.some((page) => !existsSync(pageFile(page, data)));
+}
+
+function runGenerator(generator: URL): BuildResult {
+  return spawnSync(process.execPath, [fileURLToPath(generator), '--data'], {
     encoding: 'utf8',
     stdio: ['ignore', 'ignore', 'pipe'],
     timeout: TOOL_TIMEOUT_MS,
   });
+}
+
+export function buildMissingDataInCheckout({
+  data = REFERENCE_DATA,
+  generator = GENERATOR,
+  run = runGenerator,
+}: BuildOptions = {}): void {
+  if (!(missingDataFiles(data) && existsSync(generator))) {
+    return;
+  }
+  const result = run(generator);
   if (result.status !== 0) {
     throw new Error(
       `Building the rule reference failed (npm run gen:rules -- --data): ${result.error?.message ?? result.stderr}`,
@@ -103,8 +118,8 @@ function buildMissingDataInCheckout(): void {
   }
 }
 
-function readPageData(page: string): EncodedPage {
-  const file = new URL(`${page}.json`, REFERENCE_DATA);
+export function readPageData(page: string, folder: URL = REFERENCE_DATA): EncodedPage {
+  const file = pageFile(page, folder);
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));
@@ -195,7 +210,7 @@ export function lookupEntries(index: EntryIndex, query: string): RuleEntry[] {
 }
 
 function cell(row: readonly number[], index: number): number {
-  return row[index] ?? Number.NaN;
+  return Number(row[index]);
 }
 
 export function distance(left: string, right: string): number {

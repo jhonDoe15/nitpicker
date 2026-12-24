@@ -1,3 +1,4 @@
+import { textsOf } from '../../../../shared/values/readers.mts';
 import { locate } from '../../dry-run/journal.mts';
 import type { Journal, JournalEvent, LeftOutFix } from '../../dry-run/journal-types.mts';
 import { addedFindings, findingKeyOf, ownersOf, unfixedFindings } from '../judge-findings.mts';
@@ -8,10 +9,11 @@ const SLACK = 1;
 
 export type Blame = Judgement & {
   readonly journal: Journal;
-  readonly blocks?: Map<string, readonly Block[] | undefined>;
   readonly lines: FindingLines;
   readonly reasons: ReadonlyMap<string, readonly string[]>;
 };
+
+type Cached = Blame & { readonly blocks: Map<string, readonly Block[] | undefined> };
 
 type Located = JournalEvent & {
   readonly recipe: string;
@@ -41,11 +43,11 @@ function blocksOf(journal: Journal, name: string): readonly Block[] | undefined 
     : changedBlocks(original, fixed, withoutLayout);
 }
 
-function cachedBlocks(blame: Blame, name: string): readonly Block[] | undefined {
-  if (blame.blocks?.has(name) !== true) {
-    blame.blocks?.set(name, blocksOf(blame.journal, name));
+function cachedBlocks(blame: Cached, name: string): readonly Block[] | undefined {
+  if (!blame.blocks.has(name)) {
+    blame.blocks.set(name, blocksOf(blame.journal, name));
   }
-  return blame.blocks?.get(name) ?? blocksOf(blame.journal, name);
+  return blame.blocks.get(name);
 }
 
 function unfixedBy(run: RecipeRun, events: readonly Located[], blame: Blame): Located[] {
@@ -60,7 +62,7 @@ function unfixedBy(run: RecipeRun, events: readonly Located[], blame: Blame): Lo
 function addedBy(
   added: CountedFinding,
   events: readonly Located[],
-  blame: Blame,
+  blame: Cached,
 ): Located[] | undefined {
   const lines = blame.lines.get(findingKeyOf(added)) ?? [];
   const blocks = cachedBlocks(blame, added.path) ?? [];
@@ -78,7 +80,7 @@ function addedBy(
     : owners.flat();
 }
 
-function blamedIn(name: string, rolled: readonly RecipeRun[], blame: Blame): Located[] {
+function blamedIn(name: string, rolled: readonly RecipeRun[], blame: Cached): Located[] {
   const runs = rolled.filter((run) => run.files.has(name));
   const events = blame.journal.events.filter(
     ({ recipe, files }) => recipe !== undefined && files.includes(name),
@@ -100,7 +102,7 @@ function blamedIn(name: string, rolled: readonly RecipeRun[], blame: Blame): Loc
 function reasonOf(event: Located, rolled: readonly RecipeRun[], blame: Blame): string {
   const reasons = rolled
     .filter((run) => run.files.has(event.finding.path))
-    .flatMap((run) => blame.reasons.get(run.key) ?? [])
+    .flatMap((run) => textsOf(blame.reasons.get(run.key)))
     .filter((reason) => !reason.startsWith('shares a file'));
   return [...new Set(reasons)].join('; ');
 }

@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applySkillSection, applySnippetSections } from './fix-loop.mts';
+import { applySkillSection, applySnippetSections, renderGateSection } from './fix-loop.mts';
 import { SLOTS } from './fix-loop-slots.mts';
+import { NO_PIPE } from './fix-loop-text.mts';
 import { SUPPORTED_PRESETS } from '../configuration/validate.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -56,4 +57,30 @@ describe('the fix loop', () => {
       );
     },
   );
+});
+
+describe('the gate section of a preset with a format step and no fixer', () => {
+  it('runs the plain gate after the format step and names no rewritten files', () => {
+    const rendered = renderGateSection({
+      preset: 'plain',
+      hasFix: false,
+      hasQuick: false,
+      recipes: false,
+      fixers: '',
+      tests: 'Run the tests.',
+      formatStep: 'Format the files.',
+      runDetail: 'It checks the change.',
+      exit2Cause: 'a missing tool',
+      suppress: 'no suppressions.',
+      tail: [],
+    });
+
+    const section = rendered.replaceAll(/\s+/gu, ' ');
+
+    expect([
+      section.includes('2. Format the files.'),
+      section.includes(`run \`npx nitpicker\` ${NO_PIPE}`),
+      section.includes('--fix'),
+    ]).toEqual([true, true, false]);
+  });
 });

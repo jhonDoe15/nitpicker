@@ -72,17 +72,14 @@ export const rule: TSESLint.RuleModule<'ambiguousKey', [], Docs> = {
     },
   },
   create(context) {
-    function check(key: TSESTree.Node | undefined): void {
-      const source = key === undefined ? undefined : resolveConstant(context, key);
-      const parts =
-        key === undefined ||
-        source === undefined ||
-        GENERATED.test(context.sourceCode.getText(source))
-          ? undefined
-          : compositeParts(context, key);
+    function check(key: TSESTree.Node): void {
+      const source = resolveConstant(context, key);
+      const parts = GENERATED.test(context.sourceCode.getText(source))
+        ? undefined
+        : compositeParts(context, key);
       const kinds = (parts ?? []).map((part) => partKind(context, part));
       const strings = kinds.filter((kind) => kind === 'string').length;
-      if (key !== undefined && (kinds.includes('object') || strings >= MIN_STRING_PARTS)) {
+      if (kinds.includes('object') || strings >= MIN_STRING_PARTS) {
         context.report({ node: key, messageId: 'ambiguousKey' });
       }
     }

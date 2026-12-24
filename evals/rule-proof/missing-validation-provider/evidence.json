@@ -1,0 +1,237 @@
+{
+  "id": "missing-validation-provider",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 11,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "memory-store-without-provider",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "628dd3bd219c",
+          "rule": "ValidationProviderMissing",
+          "file": "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
+          "line": 7,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `store` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "cfc0cd91661b",
+          "rule": "PrivateConstructorForUtilityClass",
+          "file": "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
+          "line": 7,
+          "message": "[PrivateConstructorForUtilityClass] Classes which are not intended to be instantiated should be made non-instantiable with a private constructor. This includes utility classes (classes with only static members), and the main class.\n  Did you mean 'public final class AgentMemoryStoreApplication {'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6d1ce2890ae0",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
+          "line": 7,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "booking-requests-unchecked",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ba993a426793",
+          "rule": "ValidationProviderMissing",
+          "file": "shifting/src/main/java/com/shifting/ShiftingApplication.java",
+          "line": 9,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `updateBookingStatus` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "12a5157d1450",
+          "rule": "PrivateConstructorForUtilityClass",
+          "file": "shifting/src/main/java/com/shifting/ShiftingApplication.java",
+          "line": 9,
+          "message": "[PrivateConstructorForUtilityClass] Classes which are not intended to be instantiated should be made non-instantiable with a private constructor. This includes utility classes (classes with only static members), and the main class.\n  Did you mean 'public final class ShiftingApplication {'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cb45e1939221",
+          "rule": "RequireExplicitNullMarking",
+          "file": "shifting/src/main/java/com/shifting/ShiftingApplication.java",
+          "line": 9,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "kafka-events-unchecked",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a69c3d876fe5",
+          "rule": "ValidationProviderMissing",
+          "file": "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
+          "line": 7,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `createEvent` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "445e0073aa16",
+          "rule": "PrivateConstructorForUtilityClass",
+          "file": "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
+          "line": 7,
+          "message": "[PrivateConstructorForUtilityClass] Classes which are not intended to be instantiated should be made non-instantiable with a private constructor. This includes utility classes (classes with only static members), and the main class.\n  Did you mean 'public final class ThomasCupKafkaApplication {'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "db26944b7c68",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
+          "line": 7,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "request-dtos-never-checked",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a866d7ca094b",
+          "rule": "ValidationProviderMissing",
+          "file": "server/src/main/java/com/project/server/ServerApplication.java",
+          "line": 7,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `createCollege` and 1 more ask for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "5d280a2f9ec8",
+          "rule": "PrivateConstructorForUtilityClass",
+          "file": "server/src/main/java/com/project/server/ServerApplication.java",
+          "line": 7,
+          "message": "[PrivateConstructorForUtilityClass] Classes which are not intended to be instantiated should be made non-instantiable with a private constructor. This includes utility classes (classes with only static members), and the main class.\n  Did you mean 'public final class ServerApplication {'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a5477726bc96",
+          "rule": "RequireExplicitNullMarking",
+          "file": "server/src/main/java/com/project/server/ServerApplication.java",
+          "line": 7,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "provider-of-the-old-namespace",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ce7f5f0a7fb4",
+          "rule": "ValidationProviderMissing",
+          "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+          "line": 22,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `requestsCreatePost` asks for it): `3933596d1db14963aa381f188037cd8018c08351d2d27af31a023e9d429f5d41.jar` provides only `javax.validation`, and this Spring version looks for a `jakarta.validation` provider. Use the version that `spring-boot-starter-validation` brings.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "72a3e33b0202",
+          "rule": "IdentifierName",
+          "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+          "line": 22,
+          "message": "[IdentifierName] Classes should be named in UpperCamelCase, with acronyms treated as words (https://google.github.io/styleguide/javaguide.html#s5.3-camel-case); did you mean 'PgrApp'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "655e0c3a3447",
+          "rule": "RequireExplicitNullMarking",
+          "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+          "line": 22,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "14a22bb5ce03",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.naming.AbbreviationAsWordInNameCheck",
+          "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+          "line": 22,
+          "message": "Abbreviation in name 'PGRApp' must contain no more than '1' consecutive capital letters.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "quiz-answers-unchecked",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0feebb4a2b25",
+          "rule": "ValidationProviderMissing",
+          "file": "src/main/java/org/example/springboot_project_first/SpringBootProjectFirstApplication.java",
+          "line": 7,
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `submitQuiz` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

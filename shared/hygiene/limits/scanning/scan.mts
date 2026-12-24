@@ -1,4 +1,5 @@
 import type { Literal, ParsedArguments } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 import { BLOCK_COMMENT } from '../../../patterns/text-patterns.mts';
 
 type MaskState = { braces: number; parens: number };
@@ -34,7 +35,7 @@ export function blankComments(text: string, { hash }: { hash: boolean } = { hash
 }
 
 export function closingIndex(text: string, open: number): number {
-  const opener = text[open] ?? '';
+  const opener = text.charAt(open);
   const closer = PAIRS[opener];
   let depth = 0;
   for (const token of text.slice(open).matchAll(BRACKET_TOKEN)) {
@@ -97,7 +98,7 @@ export function parseArguments(text: string): ParsedArguments {
   for (const { text: part } of splitTopLevel(text)) {
     const assignment = QUOTED_START.test(part) ? undefined : (ASSIGNMENT.exec(part) ?? undefined);
     if (assignment !== undefined) {
-      named.set(assignment[1] ?? '', literalValue(part.slice(assignment[0].length)));
+      named.set(textOf(assignment[1]), literalValue(part.slice(assignment[0].length)));
     } else if (part.trim() !== '') {
       positional.push(literalValue(part));
     }

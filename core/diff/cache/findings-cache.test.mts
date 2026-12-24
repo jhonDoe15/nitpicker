@@ -210,3 +210,36 @@ describe('findings cache', () => {
     expect(cache.read(crap)).toBeUndefined();
   });
 });
+
+describe('checkpoint recovery', () => {
+  it('recovers nothing for an analyzer whose key cannot be made', () => {
+    const cache = createFindingsCache({
+      store: undefined,
+      directory: import.meta.dirname,
+      mergeBaseSha: 'base',
+      projectRelativePath: '',
+    });
+    const analyzer = {
+      name: 'lint',
+      resolveConfigurationHash: () => {
+        throw new Error('no configuration');
+      },
+    };
+
+    expect(cache.recover?.(analyzer)).toBeUndefined();
+  });
+
+  it('recovers nothing from a checkpoint whose report cannot be read', () => {
+    const cache = createFindingsCache({
+      store: undefined,
+      directory: temporaryRoot(),
+      mergeBaseSha: 'base',
+      projectRelativePath: '',
+    });
+    const analyzer = { name: 'lint', version: '1', configurationHash: 'hash' };
+    const checkpoint = cache.checkpointOf?.(analyzer);
+    writeFileSync(textOf(checkpoint?.file), JSON.stringify({ key: checkpoint?.key }));
+
+    expect(cache.recover?.(analyzer)).toBeUndefined();
+  });
+});

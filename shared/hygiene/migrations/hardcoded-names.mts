@@ -12,6 +12,7 @@ import { lineAt } from '../../conventions/lines.mts';
 import { readSource } from './revision-graph.mts';
 import type { RepositoryContext } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
+import { textOf } from '../../values/readers.mts';
 
 type Groups = Readonly<Record<string, string | undefined>>;
 type Details = {
@@ -96,7 +97,7 @@ const FORMS: readonly Form[] = [
   {
     key: 'owner-name',
     pattern: new RegExp(String.raw`\bOWNER\s+TO\s+${NAMED}`, 'giu'),
-    accepts: (groups) => !CURRENT_ROLES.has((nameOf(groups) ?? '').toLowerCase()),
+    accepts: (groups) => !CURRENT_ROLES.has(textOf(nameOf(groups)).toLowerCase()),
     skippedIn: [PG_DUMP_NAME],
     text: ({ file, line, name }) =>
       [
@@ -155,7 +156,7 @@ function formFinding(
   },
 ): Finding | undefined {
   const matches = [...code.matchAll(form.pattern)].filter((match) =>
-    form.accepts(match.groups ?? {}),
+    form.accepts({ ...match.groups }),
   );
   const [first] = matches;
   if (first === undefined) {
@@ -168,7 +169,7 @@ function formFinding(
     count: matches.length,
     line: lineAt(text, first.index),
     snippet: snippetAt(text, first.index),
-    name: nameOf(first.groups ?? {}) ?? '',
+    name: nameOf({ ...first.groups }) ?? '',
   };
   return {
     tool,

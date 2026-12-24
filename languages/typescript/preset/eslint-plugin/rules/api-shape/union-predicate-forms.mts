@@ -36,9 +36,9 @@ function withoutTypeWrappers(node: TSESTree.Node): TSESTree.Node {
   return unwrapOf(node, TYPE_ASSERTIONS);
 }
 
-function literalElements(node: TSESTree.Node): LiteralValue[] | undefined {
-  const list = withoutTypeWrappers(node);
-  if (list.type !== AST_NODE_TYPES.ArrayExpression || list.elements.length < MINIMUM_ELEMENTS) {
+function literalElements(node: TSESTree.Node | undefined): LiteralValue[] | undefined {
+  const list = unwrapOf(node, TYPE_ASSERTIONS);
+  if (list?.type !== AST_NODE_TYPES.ArrayExpression || list.elements.length < MINIMUM_ELEMENTS) {
     return undefined;
   }
   const literals = list.elements.flatMap((element) =>
@@ -65,25 +65,34 @@ function listedElements(callee: TSESTree.MemberExpression): LiteralValue[] | und
   if (method !== 'has' || !isNewSet(receiver)) {
     return undefined;
   }
-  const [list] = receiver.arguments;
-  return list === undefined ? undefined : literalElements(list);
+  return literalElements(receiver.arguments[0]);
 }
 
-export function membershipComparisons(node: TSESTree.Node): Comparison[] | undefined {
+function testedMembership(node: TSESTree.Node) {
   if (node.type !== AST_NODE_TYPES.CallExpression || node.optional || node.arguments.length !== 1) {
     return undefined;
   }
   const { callee } = node;
-  const [subject] = node.arguments;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.computed ||
-    subject === undefined ||
-    !isPlainReference(subject)
-  ) {
+  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
+    ? { callee, subject: node.arguments[0] }
+    : undefined;
+}
+
+export function membershipComparisons(node: TSESTree.Node): Comparison[] | undefined {
+  const tested = testedMembership(node);
+  const subject = tested?.subject;
+  if (tested === undefined || subject === undefined || !isPlainReference(subject)) {
     return undefined;
   }
-  return listedElements(callee)?.map((element) => ({ subject, value: element.value }));
+  return listedElements(tested.callee)?.map((element) => ({ subject, value: element.value }));
+}
+
+function booleanReturned(statement: TSESTree.Statement | undefined): Returned {
+  return statement?.type === AST_NODE_TYPES.ReturnStatement &&
+    statement.argument?.type === AST_NODE_TYPES.Literal &&
+    typeof statement.argument.value === 'boolean'
+    ? statement.argument.value
+    : undefined;
 }
 
 function returnedBoolean(statements: readonly TSESTree.Statement[]): Returned {
@@ -95,16 +104,7 @@ function returnedBoolean(statements: readonly TSESTree.Statement[]): Returned {
   if (body.length === 0) {
     return FALLS_THROUGH;
   }
-  const [only] = body;
-  if (
-    body.length === 1 &&
-    only?.type === AST_NODE_TYPES.ReturnStatement &&
-    only.argument?.type === AST_NODE_TYPES.Literal &&
-    typeof only.argument.value === 'boolean'
-  ) {
-    return only.argument.value;
-  }
-  return undefined;
+  return body.length === 1 ? booleanReturned(body[0]) : undefined;
 }
 
 function effectiveValues(values: readonly Returned[]): Returned[] {

@@ -13,6 +13,7 @@ import { JAVAC_EXPORTS, javaFiles } from '../maven-lint.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
 
 type FormatOptions = Readonly<Record<string, unknown>> & {
   readonly reportDir: string;
@@ -25,7 +26,7 @@ export function runFormat(options: FormatOptions): void {
   writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), '');
   writeFileSync(path.join(options.reportDir, FORMAT_FILES), '0');
   const roots = [...textsOf(module['sourceRoots']), ...textsOf(module['testSourceRoots'])];
-  const files = textsOf(javaFiles(roots));
+  const files = textsOf(javaFiles(walkedRoots(module, roots)));
   const formatter: unknown = fieldOf(JAVA_FORMATTERS, options.javaStyle ?? 'google');
   if (files.length === 0 || formatter === undefined) {
     writeFileSync(report, '');

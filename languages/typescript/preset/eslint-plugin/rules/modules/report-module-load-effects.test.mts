@@ -135,6 +135,7 @@ tester.run('report-module-load-effects for main guards', rule, {
       'if (import.meta.url === [process.argv[1], import.meta.url][1]) { fetch("x"); }',
       'if (import.meta.url === (process.argv[1] ? import.meta.url : import.meta.url)) { fetch("x"); }',
       'if (import.meta.url === process.argv[2]) { fetch("x"); }',
+      'if (import.meta.url === toHref(process.argv[1]).href) { fetch("x"); }',
       'if (import.meta.url === `${process.argv[1]}`) { fetch("x"); }',
       [
         'const cfg = { process: { argv: [0, import.meta.url] } };',
@@ -159,4 +160,22 @@ tester.run('report-module-load-effects for main guards', rule, {
       ].join(' '),
     ].map((code) => ({ code, errors: control })),
   ].map((entry) => ({ filename: script, ...entry })),
+});
+
+const commonJs = { filename: '/repo/lib/config.js', options: [{ commonJsExports: true }] };
+
+tester.run('report-module-load-effects with CommonJS export assignments allowed', rule, {
+  valid: [
+    'module.exports = value;',
+    'module.exports.name = value;',
+    'exports.name = value;',
+    'function build() { class Cache { static { warm(); } } return Cache; }',
+  ].map((code) => ({ ...commonJs, code })),
+  invalid: [
+    'module.loaded = true;',
+    'exports = value;',
+    'registry.name = value;',
+    'module.exports += value;',
+    'register(value);',
+  ].map((code) => ({ ...commonJs, code, errors: [{ messageId: 'topLevelExpression' }] })),
 });

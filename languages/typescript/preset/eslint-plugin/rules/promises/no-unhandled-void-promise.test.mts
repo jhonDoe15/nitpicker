@@ -262,3 +262,27 @@ tester.run('no-unhandled-void-promise', rule, {
     ),
   ],
 });
+
+tester.run('no-unhandled-void-promise function shapes', rule, {
+  valid: [
+    typed(
+      `${catching('const later = () => { return report(id); }; await later();')}\nvoid send('a');\nexport {};`,
+    ),
+  ],
+  invalid: [
+    typed("function plain(id: string) { return report(id); }\nvoid plain('a');", { invalid: true }),
+    typed(
+      `${catching('await report(id);').replace('logger.error(error);', 'for await (const item of [1]) { logger.error(item); }')}\nvoid send('a');\nexport {};`,
+      { invalid: true },
+    ),
+    typed(
+      'declare const jobs: Record<string, () => Promise<void>>; declare const name: string;\nvoid jobs[name]();',
+      { invalid: true },
+    ),
+  ],
+});
+
+typescriptRuleTester().run('no-unhandled-void-promise without types', rule, {
+  valid: [{ code: 'export function start(report) { void report(); }' }],
+  invalid: [],
+});

@@ -147,6 +147,20 @@ type Precondition = {
   at: Node;
 };
 
+function isExplained(
+  context: SourceContext,
+  { at, names, named }: { readonly at: Node; readonly names: string[]; readonly named: string },
+): boolean {
+  return (
+    names
+      .filter((name) => name !== 'this')
+      .slice(0, 1)
+      .some((checked) => isDerivedFrom(context, at, { checked, named })) ||
+    names.some((name) => headWord(name) === headWord(named)) ||
+    names.map(normalized).includes(normalized(named))
+  );
+}
+
 function mismatchData(
   context: SourceContext,
   { checked, message, at }: Precondition,
@@ -156,12 +170,7 @@ function mismatchData(
   if (names.length === 0 || named === undefined || message === undefined) {
     return undefined;
   }
-  const subject = names.find((name) => name !== 'this') ?? '';
-  const redundant =
-    messageNames(message, names) || isDerivedFrom(context, at, { checked: subject, named });
-  const describing = names.some((name) => headWord(name) === headWord(named));
-  const known = names.map(normalized).includes(normalized(named));
-  return redundant || describing || known
+  return messageNames(message, names) || isExplained(context, { at, names, named })
     ? undefined
     : { checked: names.filter((name) => name !== 'this').join('.'), named };
 }

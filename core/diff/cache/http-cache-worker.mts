@@ -1,11 +1,20 @@
 import { realpathSync } from 'node:fs';
 import { readStandardInput } from '../../../shared/processes/standard-input.mts';
+import { messageOf } from '../../../shared/values/readers.mts';
 
 const MISSING_EXIT_CODE = 3;
 
-function requestHeaders(): Record<string, string> {
+type CacheHost = {
+  readonly environment: NodeJS.ProcessEnv;
+  readonly fetch: typeof fetch;
+  readonly readInput: () => Promise<Buffer>;
+  readonly stdout: { write(chunk: Buffer): unknown };
+  readonly stderr: { write(text: string): unknown };
+};
+
+function requestHeaders(environment: NodeJS.ProcessEnv): Record<string, string> {
   const headers: Record<string, string> = { 'user-agent': 'nitpicker-findings-cache' };
-  const rawHeader = process.env['NITPICKER_CACHE_AUTH_HEADER_VALUE'];
+  const rawHeader = environment['NITPICKER_CACHE_AUTH_HEADER_VALUE'];
   if (rawHeader !== undefined && rawHeader !== '') {
     const separator = rawHeader.indexOf(':');
     if (separator > 0) {
@@ -15,43 +24,60 @@ function requestHeaders(): Record<string, string> {
   return headers;
 }
 
-async function finishResponse(method: string | undefined, response: Response): Promise<void> {
+async function finishResponse(
+  method: string,
+  response: Response,
+  stdout: CacheHost['stdout'],
+): Promise<number> {
   if (method === 'GET' && (response.status === 404 || response.status === 403)) {
-    process.exit(MISSING_EXIT_CODE);
+    return MISSING_EXIT_CODE;
   }
   if (!response.ok) {
-    process.exit(1);
+    return 1;
   }
   if (method === 'GET') {
-    process.stdout.write(Buffer.from(await response.arrayBuffer()));
+    stdout.write(Buffer.from(await response.arrayBuffer()));
   }
+  return 0;
 }
 
-async function requestCache(commandArguments: readonly string[]): Promise<void> {
+export async function requestCache(
+  commandArguments: readonly string[],
+  host: CacheHost,
+): Promise<number> {
   const [method, url, timeoutText] = commandArguments;
-  const headers = requestHeaders();
+  const headers = requestHeaders(host.environment);
   try {
     let body: string | undefined;
     if (method === 'PUT') {
-      body = (await readStandardInput()).toString('utf8');
+      body = (await host.readInput()).toString('utf8');
       headers['content-type'] = 'application/json';
     }
-    const response = await fetch(String(url), {
-      ...(method === undefined ? {} : { method }),
+    const response = await host.fetch(String(url), {
+      method: String(method),
       headers,
       ...(body === undefined ? {} : { body }),
       redirect: 'follow',
       signal: AbortSignal.timeout(Number(timeoutText)),
     });
-    await finishResponse(method, response);
+    return await finishResponse(String(method), response, host.stdout);
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-    process.exit(1);
+    host.stderr.write(`${messageOf(error)}\n`);
+    return 1;
   }
 }
 
 const invokedPath = process.argv[1];
 
 if (invokedPath !== undefined && realpathSync(invokedPath) === import.meta.filename) {
-  await requestCache(process.argv.slice(2));
+  const status = await requestCache(process.argv.slice(2), {
+    environment: process.env,
+    fetch,
+    readInput: readStandardInput,
+    stdout: process.stdout,
+    stderr: process.stderr,
+  });
+  if (status !== 0) {
+    process.exit(status);
+  }
 }

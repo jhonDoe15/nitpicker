@@ -15,6 +15,7 @@ import {
   isReassignedToCopy,
 } from './parameter-copies.mts';
 import { isOffPath } from './aliases/off-path.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type CrossesProperty = (member: TSESTree.MemberExpression) => boolean;
@@ -70,15 +71,15 @@ function chainRoot(
   return root?.type === AST_NODE_TYPES.Identifier ? root : undefined;
 }
 
+function fallbackSource(node: TSESTree.Node): TSESTree.Node | undefined {
+  const inner = withoutAssertion(node);
+  return inner.type === AST_NODE_TYPES.LogicalExpression && ['??', '||'].includes(inner.operator)
+    ? inner.left
+    : undefined;
+}
+
 function aliasSource(node: TSESTree.Node): TSESTree.Identifier | undefined {
-  const chain = [node];
-  for (const current of chain) {
-    const inner = withoutAssertion(current);
-    if (inner.type === AST_NODE_TYPES.LogicalExpression && ['??', '||'].includes(inner.operator)) {
-      chain.push(inner.left);
-    }
-  }
-  const source = withoutAssertion(chain.at(-1) ?? node);
+  const source = withoutAssertion(chainEnd(node, fallbackSource));
   return source.type === AST_NODE_TYPES.Identifier ? source : undefined;
 }
 
@@ -129,27 +130,34 @@ function isNamedReducer(sourceCode: SourceCode, owner: TSESTree.FunctionDeclarat
   );
 }
 
+function firstNameOf(owner: FunctionNode): TSESTree.Parameter | TSESTree.BindingName | undefined {
+  const [first] = owner.params;
+  return first?.type === AST_NODE_TYPES.AssignmentPattern ? first.left : first;
+}
+
+function isInlineReducer(owner: FunctionNode): boolean {
+  const call = owner.parent;
+  return (
+    call.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments.some((argument) => argument === owner) &&
+    ACCUMULATING_CALLEES.has(calleeName(call))
+  );
+}
+
 function isAccumulator(
   sourceCode: SourceCode,
   owner: FunctionNode,
   name: TSESTree.BindingName,
 ): boolean {
-  const call = owner.parent;
-  const [first] = owner.params;
-  const firstName = first?.type === AST_NODE_TYPES.AssignmentPattern ? first.left : first;
   const initial = name.parent;
-  const defaulted =
-    initial.type === AST_NODE_TYPES.AssignmentPattern && isFreshContainer(initial.right);
-  const inlineReducer =
-    call.type === AST_NODE_TYPES.CallExpression &&
-    call.arguments.some((argument) => argument === owner) &&
-    ACCUMULATING_CALLEES.has(calleeName(call)) &&
-    firstName === name;
-  const namedReducer =
-    firstName === name &&
-    owner.type === AST_NODE_TYPES.FunctionDeclaration &&
-    isNamedReducer(sourceCode, owner);
-  return defaulted || inlineReducer || namedReducer;
+  if (initial.type === AST_NODE_TYPES.AssignmentPattern && isFreshContainer(initial.right)) {
+    return true;
+  }
+  return (
+    firstNameOf(owner) === name &&
+    (isInlineReducer(owner) ||
+      (owner.type === AST_NODE_TYPES.FunctionDeclaration && isNamedReducer(sourceCode, owner)))
+  );
 }
 
 function isDraft(owner: FunctionNode): boolean {
@@ -181,30 +189,46 @@ export function isInternalFunction(owner: FunctionNode): boolean {
   );
 }
 
+function rootVariable(walk: Walk, target: TSESTree.Node, mutation: Ranged): Variable | undefined {
+  const { sourceCode, crossesProperty } = walk;
+  const root = chainRoot(target, crossesProperty);
+  const named = root === undefined ? undefined : variableNamed(sourceCode, root);
+  return named === undefined ? undefined : aliasedParameter(sourceCode, named, mutation);
+}
+
+type ParameterDefinition = TSESLint.Scope.Definitions.ParameterDefinition;
+
+type Owned = { readonly definition: ParameterDefinition; readonly owner: FunctionNode };
+
+function parameterDefinition(variable: Variable): Owned | undefined {
+  const definition = variable.defs.at(0);
+  return definition?.type === DefinitionType.Parameter &&
+    isFunction(definition.node) &&
+    definition.name.parent.type !== AST_NODE_TYPES.RestElement
+    ? { definition, owner: definition.node }
+    : undefined;
+}
+
+function isExempt(walk: Walk, { definition, owner }: Owned): boolean {
+  const { sourceCode, includeInternal } = walk;
+  return (
+    (includeInternal === undefined && isInternalFunction(owner)) ||
+    isAccumulator(sourceCode, owner, definition.name) ||
+    isDraft(owner) ||
+    isContextParameter(definition.name)
+  );
+}
+
 export function changedParameter(
   walk: Walk,
   target: TSESTree.Node,
   mutation: Ranged,
-): TSESLint.Scope.Definitions.ParameterDefinition | undefined {
-  const { sourceCode, crossesProperty, includeInternal } = walk;
-  const root = chainRoot(target, crossesProperty);
-  const named = root === undefined ? undefined : variableNamed(sourceCode, root);
-  const variable = named === undefined ? undefined : aliasedParameter(sourceCode, named, mutation);
-  const definition = variable?.defs.at(0);
-  if (
-    variable === undefined ||
-    definition?.type !== DefinitionType.Parameter ||
-    !isFunction(definition.node) ||
-    definition.name.parent.type === AST_NODE_TYPES.RestElement
-  ) {
+): ParameterDefinition | undefined {
+  const variable = rootVariable(walk, target, mutation);
+  const owned = variable === undefined ? undefined : parameterDefinition(variable);
+  if (variable === undefined || owned === undefined) {
     return undefined;
   }
-  const owner = definition.node;
-  const exempt =
-    (includeInternal === undefined && isInternalFunction(owner)) ||
-    isAccumulator(sourceCode, owner, definition.name) ||
-    isDraft(owner) ||
-    isContextParameter(definition.name) ||
-    isReassignedToCopy(variable, mutation);
-  return exempt ? undefined : definition;
+  const exempt = isExempt(walk, owned) || isReassignedToCopy(variable, mutation);
+  return exempt ? undefined : owned.definition;
 }

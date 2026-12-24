@@ -53,6 +53,7 @@ tester.run('no-costly-collection-form map suggestion declines', rule, {
   valid: [],
   invalid: [
     lookup(LOAD, 'users.find((u) => u.code === o.n)', 'find', 'code'),
+    lookup('declare const users: User[];', 'users.find((u) => u.id === o.userId)'),
     lookup(LOAD, 'users.find((u) => u.id === o.maybe)'),
     lookup(LOAD, 'users.find((u) => u.nick === o.userId)', 'find', 'nick'),
     lookup(LOAD, 'users.find((u) => u.id === makeId(o))'),

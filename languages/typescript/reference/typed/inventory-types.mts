@@ -1,4 +1,11 @@
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  textOf,
+  textsOf,
+  mappedFields,
+} from '../../../../shared/values/readers.mts';
 
 export type RuleForm = { readonly label?: string; readonly message: string };
 
@@ -39,16 +46,10 @@ function factsOf(value: unknown): RuleFacts {
   };
 }
 
-function recordOf<T>(value: unknown, read: (entry: unknown) => T): Readonly<Record<string, T>> {
-  return Object.fromEntries(
-    Object.entries(fieldsOf(value)).map(([key, entry]) => [key, read(entry)]),
-  );
-}
-
 export function variantInventoryOf(value: unknown): VariantInventory {
-  return recordOf(value, factsOf);
+  return mappedFields(value, factsOf);
 }
 
 export function inventoryOf(value: unknown): EslintInventory {
-  return recordOf(value, variantInventoryOf);
+  return mappedFields(value, variantInventoryOf);
 }

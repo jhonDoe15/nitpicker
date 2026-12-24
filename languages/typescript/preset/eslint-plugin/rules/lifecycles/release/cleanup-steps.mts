@@ -11,7 +11,7 @@ type Step =
   | TSESTree.Statement
   | { readonly type: AST_NODE_TYPES.ExpressionStatement; readonly expression: TSESTree.Expression };
 
-const RELEASE_METHODS = new Set<string>([
+const RELEASE_METHODS = new Set<string | undefined>([
   'close',
   'disconnect',
   'destroy',
@@ -22,9 +22,9 @@ const RELEASE_METHODS = new Set<string>([
   'unsubscribe',
   'dispose',
 ]);
-const TEST_HOOKS = new Set<string>(['afterAll', 'afterEach', 'after']);
-const SHUTDOWN_HOOKS = new Set<string>(['onClose', 'onShutdown', 'onExit']);
-const SIGNALS = new Set<string>(['SIGTERM', 'SIGINT', 'SIGHUP', 'beforeExit']);
+const TEST_HOOKS = new Set<string | undefined>(['afterAll', 'afterEach', 'after']);
+const SHUTDOWN_HOOKS = new Set<string | undefined>(['onClose', 'onShutdown', 'onExit']);
+const SIGNALS = new Set<string | undefined>(['SIGTERM', 'SIGINT', 'SIGHUP', 'beforeExit']);
 const RESET_VALUES = new Set<string>([
   AST_NODE_TYPES.Literal,
   AST_NODE_TYPES.NewExpression,
@@ -36,24 +36,28 @@ function calleeName(callee: TSESTree.Node): string | undefined {
   return nameOf(callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee);
 }
 
+const SIGNAL_LISTENERS = new Set<string | undefined>(['on', 'once']);
+
+function isLiteralIn(node: TSESTree.Node | undefined, values: Set<string | undefined>): boolean {
+  return (
+    node?.type === AST_NODE_TYPES.Literal &&
+    typeof node.value === 'string' &&
+    values.has(node.value)
+  );
+}
+
 function hookCallback(fn: FunctionNode): boolean {
   const call = fn.parent;
   if (call.type !== AST_NODE_TYPES.CallExpression || !call.arguments.some((each) => each === fn)) {
     return false;
   }
-  const name = calleeName(call.callee) ?? '';
+  const name = calleeName(call.callee);
   const [first] = call.arguments;
   return (
     TEST_HOOKS.has(name) ||
     SHUTDOWN_HOOKS.has(name) ||
-    (name === 'addHook' &&
-      first?.type === AST_NODE_TYPES.Literal &&
-      typeof first.value === 'string' &&
-      SHUTDOWN_HOOKS.has(first.value)) ||
-    (['on', 'once'].includes(name) &&
-      first?.type === AST_NODE_TYPES.Literal &&
-      typeof first.value === 'string' &&
-      SIGNALS.has(first.value))
+    (name === 'addHook' && isLiteralIn(first, SHUTDOWN_HOOKS)) ||
+    (SIGNAL_LISTENERS.has(name) && isLiteralIn(first, SIGNALS))
   );
 }
 
@@ -71,15 +75,17 @@ export function releaseCall(expression: TSESTree.Node): TSESTree.CallExpression 
   const callee = unwrapExpression(call.callee);
   return callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    RELEASE_METHODS.has(nameOf(callee.property) ?? '')
+    RELEASE_METHODS.has(nameOf(callee.property))
     ? call
     : undefined;
 }
 
 function singleStatement(statement: TSESTree.Statement): TSESTree.Statement {
-  return statement.type === AST_NODE_TYPES.BlockStatement && statement.body.length === 1
-    ? (statement.body[0] ?? statement)
-    : statement;
+  if (statement.type !== AST_NODE_TYPES.BlockStatement) {
+    return statement;
+  }
+  const [only, ...rest] = statement.body;
+  return only !== undefined && rest.length === 0 ? only : statement;
 }
 
 const NESTING = [0, 1, 2, 3];

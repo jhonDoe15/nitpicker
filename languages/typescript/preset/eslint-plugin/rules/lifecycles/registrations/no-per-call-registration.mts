@@ -1,14 +1,15 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../scope/close-scopes.mts';
-import { nameOf } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
 import { calleeProperty, callsIn, nearestClass } from '../shared/scopes.mts';
-import { perItemMethod } from '../shared/per-item.mts';
+import { perItemMethod, type PerItemMethod } from '../shared/per-item.mts';
 import {
   clearsStore,
   isLazyInit,
   registrationOf,
   removesItself,
   replacesPrevious,
+  type Registration,
 } from './registration-calls.mts';
 
 type MessageId = 'store' | 'process';
@@ -16,7 +17,11 @@ type MessageId = 'store' | 'process';
 const PROCESS = 'process';
 
 const EXCEPTION = ' An exception fits only when the method is meant to run once.';
-const PROCESS_RELEASES = new Set<string>(['off', 'removeListener', 'removeAllListeners']);
+const PROCESS_RELEASES = new Set<string | undefined>([
+  'off',
+  'removeListener',
+  'removeAllListeners',
+]);
 
 function isCreatedHandler(node: TSESTree.Node | undefined): boolean {
   return node !== undefined && isFunctionNode(node);
@@ -36,10 +41,42 @@ function processListener(call: TSESTree.CallExpression): boolean {
 function removesProcessListener(method: TSESTree.Node): boolean {
   return callsIn(method).some(
     (call) =>
-      PROCESS_RELEASES.has(calleeProperty(call) ?? '') &&
+      PROCESS_RELEASES.has(calleeProperty(call)) &&
       call.callee.type === AST_NODE_TYPES.MemberExpression &&
       nameOf(call.callee.object) === PROCESS,
   );
+}
+
+function isReleased(
+  found: {
+    readonly registration: Registration;
+    readonly classBody: TSESTree.ClassBody;
+    readonly sourceCode: SourceCode;
+  },
+  call: TSESTree.CallExpression,
+  method: TSESTree.Node,
+): boolean {
+  const { registration, classBody, sourceCode } = found;
+  return (
+    replacesPrevious(call, method) ||
+    removesItself(registration, sourceCode) ||
+    clearsStore(registration, classBody, sourceCode)
+  );
+}
+
+function leakOf(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  classBody: TSESTree.ClassBody,
+): { registration: Registration | undefined; perItem: PerItemMethod } | undefined {
+  const registration = registrationOf(sourceCode, call, classBody);
+  if (registration === undefined && !processListener(call)) {
+    return undefined;
+  }
+  const perItem = perItemMethod(call);
+  return perItem === undefined || isLazyInit(perItem.method)
+    ? undefined
+    : { registration, perItem };
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {
@@ -63,26 +100,22 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         if (classBody === undefined) {
           return;
         }
-        const registration = registrationOf(sourceCode, call, classBody);
-        const process = registration === undefined && processListener(call);
-        const perItem = registration === undefined && !process ? undefined : perItemMethod(call);
-        if (perItem === undefined || isLazyInit(perItem.method)) {
+        const leak = leakOf(sourceCode, call, classBody);
+        if (leak === undefined) {
           return;
         }
+        const { registration, perItem } = leak;
         const data = { method: perItem.name };
-        if (
-          registration !== undefined &&
-          !replacesPrevious(call, perItem.method) &&
-          !removesItself(registration, sourceCode) &&
-          !clearsStore(registration, classBody, sourceCode)
-        ) {
+        if (registration === undefined) {
+          if (!removesProcessListener(perItem.method)) {
+            context.report({ node: call, messageId: PROCESS, data });
+          }
+        } else if (!isReleased({ registration, classBody, sourceCode }, call, perItem.method)) {
           context.report({
             node: call,
             messageId: 'store',
             data: { ...data, store: registration.label },
           });
-        } else if (process && !removesProcessListener(perItem.method)) {
-          context.report({ node: call, messageId: PROCESS, data });
         }
       },
     };

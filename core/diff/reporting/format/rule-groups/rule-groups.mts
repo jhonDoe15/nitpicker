@@ -6,14 +6,13 @@ import {
 import { inPriorityOrder } from './finding-order.mts';
 import { singleLine } from '../text.mts';
 import type { ReportEntry } from '../../../../../shared/values/findings.mts';
-import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
+import { present } from '../../../../../shared/near-duplicates/tree/nodes.mts';
 
 type Entry = Readonly<Record<string, unknown>>;
 
 type RoutePart = { readonly body: string; readonly entry?: Entry; readonly list?: string };
-
-type ParsedEntry = { readonly kind: 'entry'; readonly entry: Entry } | { readonly kind: string };
 
 type Routed = RoutePart & { readonly entry: Entry; readonly path: unknown };
 
@@ -33,17 +32,8 @@ const parseJson: (text: string) => unknown = JSON.parse;
 
 const SENTENCE_END = /[.!?](?=\s|$)/gu;
 const ABBREVIATION = /\b(?:e\.g|i\.e)\.$/iu;
-const LIST_KEY = /to "(?<list>(?:python\.)?exceptions)" in nitpicker\.config\.json\.$/u;
 const COLUMN_FIELD = 'column';
 const TAG_KEYS = ['function', 'name', 'packages'];
-
-function isEntry(value: unknown): value is Entry {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isParsedEntry(parsed: ParsedEntry): parsed is { kind: 'entry'; entry: Entry } {
-  return parsed.kind === 'entry';
-}
 
 export function ruleGroupLines(
   findings: readonly ReportEntry[],
@@ -128,8 +118,8 @@ function locationLines(
 ): string[] {
   const rows = new Map<string, Row>();
   for (const [index, finding] of members.entries()) {
-    const detail = details[index] ?? '';
-    const tag = tags[index] ?? '';
+    const detail = present(details[index]);
+    const tag = present(tags[index]);
     const key = JSON.stringify([textOf(finding.path), detail, tag]);
     const row = rows.get(key) ?? {
       path: finding.path,
@@ -183,22 +173,19 @@ function splitRoute(text: string): RoutePart {
   if (route === null) {
     return { body: text };
   }
-  const parsed = parseEntry(route.groups?.['entry'] ?? '');
-  if (!isParsedEntry(parsed)) {
-    return { body: text };
-  }
-  const list = LIST_KEY.exec(route[0])?.groups?.['list'];
-  return {
-    body: text.slice(0, route.index).trim(),
-    entry: parsed.entry,
-    ...(list === undefined ? {} : { list }),
-  };
+  const parsed = parseEntry(present(route.groups?.['entry']));
+  return 'entry' in parsed
+    ? {
+        body: text.slice(0, route.index).trim(),
+        entry: parsed.entry,
+        list: present(route.groups?.['list']),
+      }
+    : { body: text };
 }
 
-function parseEntry(text: string): ParsedEntry {
+function parseEntry(text: string): { readonly entry: Entry } | { readonly kind: string } {
   try {
-    const entry = parseJson(text);
-    return isEntry(entry) ? { kind: 'entry', entry } : { kind: 'not-an-object' };
+    return { entry: fieldsOf(parseJson(text)) };
   } catch {
     return { kind: 'malformed-json' };
   }

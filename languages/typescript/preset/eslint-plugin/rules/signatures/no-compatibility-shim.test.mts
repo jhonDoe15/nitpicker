@@ -59,5 +59,15 @@ tester.run('no-compatibility-shim', rule, {
       'fetchUser',
       'load',
     ),
+    alias(
+      "export function load() { return 1; }\nexport { load as 'fetch-user' };",
+      'fetch-user',
+      'load',
+    ),
+    alias(
+      'export const { a } = source;\nexport function load() {}\nexport const fetchUser = load;',
+      'fetchUser',
+      'load',
+    ),
   ],
 });

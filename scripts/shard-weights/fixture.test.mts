@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { CONSUMER_SOURCE, convertToTypeScript, generatedModule } from './fixture-sources.mts';
+import { CONSUMER_SOURCE, generatedModule } from './fixture-sources.mts';
 import { buildFixture, shellWith } from './fixture.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-fixture-test-'));
@@ -61,6 +61,32 @@ describe('the fixture a measurement runs on', () => {
     );
     expect(read('generated', 'src/main/feature2/rules.ts')).toBe(generatedModule(2));
   });
+
+  it('copies its own sources, without the tests that need the package around them', () => {
+    buildFixture('self', path.join(root, 'self'), recordingShell().shell);
+
+    const copied = 'src/main/nitpicker';
+    const edited = [
+      'core/diff/sharding/sharding.mts',
+      'languages/typescript/preset/layout.mts',
+      'core/tooling/policy-links.mts',
+    ];
+    expect(edited.map((file) => read('self', `${copied}/${file}`))).toEqual(
+      edited.map(
+        (file, index) =>
+          `${readFileSync(path.join(import.meta.dirname, '../..', file), 'utf8')}\nexport const measuredChange${String(index)} = ${String(index)};\n`,
+      ),
+    );
+    const present = [
+      'core/diff/sharding/sharding.test.mts',
+      'scripts/json/fields.mts',
+      'core/installed.test.mts',
+      'core/snapshot/run-snapshot.test.mts',
+      'languages/typescript/preset/coupling/coupling-policy.test.mts',
+      'languages/typescript/preset/fixtures',
+    ].map((file) => existsSync(path.join(root, 'self', copied, file)));
+    expect(present).toEqual([true, true, false, false, false, false]);
+  });
 });
 
 describe('the shell of a measurement', () => {
@@ -78,19 +104,5 @@ describe('the shell of a measurement', () => {
 
   it('fails when the command cannot start', () => {
     expect(() => shell.run(root, path.join(root, 'missing'), [])).toThrow('ENOENT');
-  });
-});
-
-describe('turning the sources into TypeScript', () => {
-  it('renames the .mjs files and the imports that name them', () => {
-    const sources = path.join(root, 'sources');
-    mkdirSync(path.join(sources, 'inner'), { recursive: true });
-    writeFileSync(path.join(sources, 'inner', 'a.mjs'), "import './b.mjs';\n");
-    writeFileSync(path.join(sources, 'kept.json'), '"a.mjs"\n');
-
-    convertToTypeScript(sources);
-
-    expect(read('sources', 'inner/a.ts')).toBe("import './b.ts';\n");
-    expect(read('sources', 'kept.json')).toBe('"a.mjs"\n');
   });
 });

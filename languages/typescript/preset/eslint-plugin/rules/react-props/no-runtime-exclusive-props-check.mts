@@ -43,13 +43,19 @@ function isAbsentValue(node: TSESTree.Node): boolean {
   );
 }
 
+const PRESENCE_BY_OPERATOR: ReadonlyMap<string, boolean> = new Map([
+  ['!==', true],
+  ['!=', true],
+  ['===', false],
+  ['==', false],
+]);
+
 function comparisonPresence(node: TSESTree.BinaryExpression, propOf: PropOf): Presence | undefined {
-  const present = node.operator === '!==' || node.operator === '!=';
-  const absent = node.operator === '===' || node.operator === '==';
+  const present = PRESENCE_BY_OPERATOR.get(node.operator);
   const leftProp = propOf(node.left);
   const prop = leftProp ?? propOf(node.right);
   const other = leftProp === undefined ? node.left : node.right;
-  return (present || absent) && prop !== undefined && isAbsentValue(other)
+  return present !== undefined && prop !== undefined && isAbsentValue(other)
     ? { prop, present }
     : undefined;
 }

@@ -109,7 +109,7 @@ function selfCalls(fn: FunctionNode, name: string): TSESTree.CallExpression[] {
       callee?.type === AST_NODE_TYPES.Identifier &&
       callee.name === name &&
       ancestorsOf(node).find(isFunction) === fn &&
-      !DISCARDED.has(outerOf(node).parent?.type ?? '')
+      !DISCARDED.has(String(outerOf(node).parent?.type))
     ) {
       calls.push(node);
     }

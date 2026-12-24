@@ -60,6 +60,27 @@ function returnTypeOf(
   return signature === undefined ? undefined : checker.getReturnTypeOfSignature(signature);
 }
 
+function declaresPredicate(
+  own: TypeScript.MethodDeclaration,
+  target: TypeScript.MethodDeclaration,
+): boolean {
+  return ts.isTypePredicateNode(own.type ?? target) || ts.isTypePredicateNode(target.type ?? own);
+}
+
+function sameParameterLists(
+  checker: Checker,
+  own: TypeScript.MethodDeclaration,
+  target: TypeScript.MethodDeclaration,
+): boolean {
+  return (
+    own.parameters.length === target.parameters.length &&
+    own.parameters.every((parameter, index) => {
+      const other = target.parameters[index];
+      return other !== undefined && sameParameter(checker, parameter, other);
+    })
+  );
+}
+
 export function hasSameSignature(
   checker: Checker,
   own: TypeScript.MethodDeclaration,
@@ -67,15 +88,10 @@ export function hasSameSignature(
 ): boolean {
   const ownReturn = returnTypeOf(checker, own);
   return (
-    !ts.isTypePredicateNode(own.type ?? target) &&
-    !ts.isTypePredicateNode(target.type ?? own) &&
+    !declaresPredicate(own, target) &&
     own.typeParameters === undefined &&
     target.typeParameters === undefined &&
-    own.parameters.length === target.parameters.length &&
-    own.parameters.every((parameter, index) => {
-      const other = target.parameters[index];
-      return other !== undefined && sameParameter(checker, parameter, other);
-    }) &&
+    sameParameterLists(checker, own, target) &&
     ownReturn !== undefined &&
     ownReturn === returnTypeOf(checker, target)
   );
@@ -113,6 +129,15 @@ function isMerged(checker: Checker, tsClass: TypeScript.ClassDeclaration, name: 
   return (property?.declarations ?? []).some((declaration) => declaration.parent !== tsClass);
 }
 
+function implementedTypes(
+  checker: Checker,
+  tsClass: TypeScript.ClassDeclaration,
+): TypeScript.Type[] {
+  return (effectiveHeritage().getEffectiveImplementsTypeNodes(tsClass) ?? []).map((node) =>
+    checker.getTypeFromTypeNode(node),
+  );
+}
+
 export function inheritsMember(
   checker: Checker,
   tsClass: TypeScript.ClassDeclaration,
@@ -122,11 +147,10 @@ export function inheritsMember(
   if (heritage.length === 0) {
     return isMerged(checker, tsClass, name);
   }
-  const own = checker.getTypeAtLocation(tsClass);
-  const extended = own.isClassOrInterface() ? checker.getBaseTypes(own) : [];
-  const implemented = (effectiveHeritage().getEffectiveImplementsTypeNodes(tsClass) ?? []).map(
-    (node) => checker.getTypeFromTypeNode(node),
-  );
+  const extended = [checker.getTypeAtLocation(tsClass)]
+    .filter((type): type is TypeScript.InterfaceType => type.isClassOrInterface())
+    .flatMap((type) => checker.getBaseTypes(type));
+  const implemented = implementedTypes(checker, tsClass);
   const unresolved =
     (effectiveHeritage().getEffectiveBaseTypeNode(tsClass) !== undefined &&
       extended.length === 0) ||
@@ -162,24 +186,23 @@ function parameterShape(
   };
 }
 
+function isSameShape(mine: ParameterShape, theirs: ParameterShape | undefined): boolean {
+  return (
+    mine.type === theirs?.type && mine.optional === theirs.optional && mine.rest === theirs.rest
+  );
+}
+
 function sameParameters(
   checker: TypeScript.TypeChecker,
   own: TypeScript.Signature,
   target: TypeScript.Signature,
 ): boolean {
+  const theirs = target.parameters.map((parameter) => parameterShape(checker, parameter));
   return (
-    own.parameters.length === target.parameters.length &&
-    own.parameters.every((parameter, index) => {
-      const mine = parameterShape(checker, parameter);
-      const other = target.parameters[index];
-      const theirs = other === undefined ? undefined : parameterShape(checker, other);
-      return (
-        theirs !== undefined &&
-        mine.type === theirs.type &&
-        mine.optional === theirs.optional &&
-        mine.rest === theirs.rest
-      );
-    })
+    own.parameters.length === theirs.length &&
+    own.parameters.every((parameter, index) =>
+      isSameShape(parameterShape(checker, parameter), theirs[index]),
+    )
   );
 }
 

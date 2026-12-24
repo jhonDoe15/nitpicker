@@ -9,6 +9,7 @@ import { JVM_MARKERS, isBuildModule } from './jvm-builds.mts';
 import { PYTHON_MARKERS } from './python-projects.mts';
 import { directoriesWith, isInside, outermost, statInside } from './repository-files.mts';
 import { detectProjects } from './detect.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Matcher = { test(path: string): boolean };
 const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
@@ -128,7 +129,7 @@ function isRepeat(entry: ProjectEntry, kept: readonly ProjectEntry[]): boolean {
 function withIdentities(entries: readonly ProjectEntry[]): ProjectEntry[] {
   const byPath = Map.groupBy(entries, (entry) => entry.path);
   return entries.map((entry) => {
-    const sharers = byPath.get(entry.path) ?? [];
+    const sharers = present(byPath.get(entry.path));
     if (sharers.length === 1) {
       return entry;
     }

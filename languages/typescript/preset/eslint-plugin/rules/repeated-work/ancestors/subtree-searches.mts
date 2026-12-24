@@ -36,7 +36,7 @@ function isLevel(node: TSESTree.Node, name: string): boolean {
 function childList(node: TSESTree.Node, name: string): boolean {
   const value = unwrapped(node);
   if (value.type === AST_NODE_TYPES.MemberExpression) {
-    return CHILD_LISTS.has(memberName(value) ?? '') && isLevel(value.object, name);
+    return CHILD_LISTS.has(String(memberName(value))) && isLevel(value.object, name);
   }
   if (value.type !== AST_NODE_TYPES.CallExpression) {
     return false;
@@ -44,7 +44,7 @@ function childList(node: TSESTree.Node, name: string): boolean {
   const callee = unwrapped(value.callee);
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
-    CHILD_CALLS.has(memberName(callee) ?? '') &&
+    CHILD_CALLS.has(String(memberName(callee))) &&
     isLevel(callee.object, name)
   );
 }
@@ -63,11 +63,25 @@ function iteratedList(node: TSESTree.Node): TSESTree.Node | undefined {
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
-  const method = memberName(callee) ?? '';
+  const method = String(memberName(callee));
   if (method === 'from' && isLevel(callee.object, 'Array')) {
     return node.arguments[0];
   }
   return ITERATIONS.has(method) ? callee.object : undefined;
+}
+
+function searchesFrom(
+  call: TSESTree.CallExpression,
+  callee: TSESTree.MemberExpression,
+  name: string,
+): boolean {
+  const method = String(memberName(callee));
+  return (
+    SUBTREE_CALLS.has(method) &&
+    (isLevel(callee.object, name) ||
+      (method === 'forEachChild' &&
+        call.arguments.slice(0, 1).some((first) => isLevel(first, name))))
+  );
 }
 
 function subtreeCall(node: TSESTree.Node, name: string): boolean {
@@ -75,16 +89,7 @@ function subtreeCall(node: TSESTree.Node, name: string): boolean {
     return false;
   }
   const callee = unwrapped(node.callee);
-  if (callee.type === AST_NODE_TYPES.MemberExpression) {
-    const method = memberName(callee) ?? '';
-    const [first] = node.arguments;
-    return (
-      SUBTREE_CALLS.has(method) &&
-      (isLevel(callee.object, name) ||
-        (method === 'forEachChild' && first !== undefined && isLevel(first, name)))
-    );
-  }
-  return false;
+  return callee.type === AST_NODE_TYPES.MemberExpression && searchesFrom(node, callee, name);
 }
 
 function isSubtreeSearch(node: TSESTree.Node, name: string): boolean {
@@ -104,8 +109,8 @@ export function subtreeSearches(body: TSESTree.Node, name: string): TSESTree.Nod
 }
 
 export function searchShown(node: TSESTree.Node): TSESTree.Node {
-  if (node.type === AST_NODE_TYPES.ForOfStatement || node.type === AST_NODE_TYPES.SpreadElement) {
-    return iteratedList(node) ?? node;
+  if (node.type === AST_NODE_TYPES.ForOfStatement) {
+    return node.right;
   }
-  return node;
+  return node.type === AST_NODE_TYPES.SpreadElement ? node.argument : node;
 }

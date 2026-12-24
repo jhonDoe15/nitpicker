@@ -48,3 +48,28 @@ tester.run('no-growing-process-arguments', rule, {
     ),
   ],
 });
+
+const growing = (code: string) => invalid(`${CP} ${code}`, 'spreadListing');
+
+tester.run('no-growing-process-arguments list sources', rule, {
+  valid: [
+    `${CP} spawnSync('tool', args);`,
+    `${CP} execSync('ls');`,
+    `${CP} spawnSync('tool', [...[${Array.from({ length: 40 }, (_, index) => `...part${String(index)}`).join()}]]);`,
+    `${CP} spawnSync('tool', ['a', , 'b']);`,
+    `${CP} spawnSync('tool', [...[readdirSync(dir).length]]);`,
+    `${CP} spawnSync('tool', [...listFiles()]);`,
+    `${CP} spawnSync('tool', [...readdirSync(dir).join()]);`,
+    `${CP} spawnSync('tool', [...items.find(Boolean)]);`,
+    `${CP} spawnSync('tool', [items.join()]);`,
+    `${CP} import delimiter from 'node:path'; spawnSync('tool', [items.join(delimiter)]);`,
+    `${CP} spawnSync('tool', [items.join(other.delimiter)]);`,
+    `${CP} spawnSync('tool', [items.join(path.sep)]);`,
+  ],
+  invalid: [
+    growing("spawnSync('tool', [...Array.from(readdirSync(dir))]);"),
+    growing("spawnSync('tool', [...['a', ...readdirSync(dir)]]);"),
+    growing("spawnSync('tool', [...readdirSync(dir).sort()]);"),
+    invalid(`${CP} spawnSync('tool', [items.join(posix.delimiter)]);`),
+  ],
+});

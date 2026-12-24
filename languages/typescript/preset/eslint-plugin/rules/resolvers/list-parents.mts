@@ -55,9 +55,7 @@ function literalText(node: TypeScript.Node): string | undefined {
 
 function sdlListNames(node: TypeScript.Node): string[] {
   const text = literalText(node);
-  return text === undefined
-    ? []
-    : [...text.matchAll(SDL_LIST)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
+  return text === undefined ? [] : [...text.matchAll(SDL_LIST)].map((match) => String(match[1]));
 }
 
 function collect(sourceFile: TypeScript.SourceFile): Set<string> {

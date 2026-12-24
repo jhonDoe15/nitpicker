@@ -50,7 +50,7 @@ function viaPromisesProperty(callee: TSESTree.MemberExpression, fs: ModuleBindin
     !object.computed &&
     nameOf(object.property) === 'promises' &&
     nameOf(object.object) !== undefined &&
-    fs.namespaces.has(nameOf(object.object) ?? '')
+    fs.namespaces.has(String(nameOf(object.object)))
   );
 }
 
@@ -101,7 +101,7 @@ function isProcessStream(node: TSESTree.Node): boolean {
     node.type === AST_NODE_TYPES.MemberExpression &&
     node.object.type === AST_NODE_TYPES.MemberExpression &&
     nameOf(node.object.object) === 'process' &&
-    ['stdout', 'stderr'].includes(nameOf(node.object.property) ?? '')
+    ['stdout', 'stderr'].includes(String(nameOf(node.object.property)))
   );
 }
 
@@ -135,7 +135,7 @@ export function handleUse(identifier: TSESTree.Node): 'close' | 'use' | 'other' 
   ) {
     return 'other';
   }
-  const name = nameOf(member.property) ?? '';
+  const name = String(nameOf(member.property));
   if (name === CLOSE && member.parent.type === AST_NODE_TYPES.CallExpression) {
     return CLOSE;
   }

@@ -12,6 +12,7 @@ import {
 import { ancestorsOf, chainOf } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { standInShape, type Shape } from './stand-in-shapes.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Found = { readonly node: TSESTree.Node; readonly shape: Shape };
 
@@ -29,13 +30,10 @@ const SHAPE_TEXT: Readonly<Record<Shape, string>> = {
 };
 
 function statementAt(code: TSESLint.SourceCode, token: TSESTree.Token): TSESTree.Node | undefined {
-  const inner = code.getNodeByRangeIndex(token.range[0]) ?? undefined;
-  if (inner === undefined) {
-    return undefined;
-  }
-  return [inner, ...ancestorsOf(inner)].find(
-    (node) => node.parent !== undefined && STATEMENT_HOLDERS.has(node.parent.type),
-  );
+  return [code.getNodeByRangeIndex(token.range[0])]
+    .filter((inner) => inner !== null)
+    .flatMap((inner) => [inner, ...ancestorsOf(inner)])
+    .find((node) => node.parent !== undefined && STATEMENT_HOLDERS.has(node.parent.type));
 }
 
 function isComment(token: TSESTree.Token): token is TSESTree.Comment {
@@ -44,12 +42,12 @@ function isComment(token: TSESTree.Token): token is TSESTree.Comment {
 
 function lastOfRun(code: TSESLint.SourceCode, first: TSESTree.Comment): TSESTree.Comment {
   const run = chainOf(first, (comment) => {
-    const next = code.getTokenAfter(comment, { includeComments: true }) ?? undefined;
-    return next !== undefined && isComment(next) && next.loc.start.line <= comment.loc.end.line + 1
+    const next = code.getTokenAfter(comment, { includeComments: true });
+    return next && isComment(next) && next.loc.start.line <= comment.loc.end.line + 1
       ? next
       : undefined;
   });
-  return run.at(-1) ?? first;
+  return lastOf(run, first);
 }
 
 function emptyFunction(
@@ -60,7 +58,7 @@ function emptyFunction(
   if (before?.value !== '{' || after.value !== '}') {
     return undefined;
   }
-  const block = code.getNodeByRangeIndex(before.range[0]) ?? undefined;
+  const block = code.getNodeByRangeIndex(before.range[0]);
   return block?.type === AST_NODE_TYPES.BlockStatement && isFunction(block.parent)
     ? { node: block.parent, shape: 'empty' }
     : undefined;
@@ -72,7 +70,7 @@ function standInAt(
   edge: 0 | 1,
 ): Found | undefined {
   const statement = statementAt(code, token);
-  const shape = statement === undefined ? undefined : standInShape(statement);
+  const shape = statement && standInShape(statement);
   return statement !== undefined &&
     shape !== undefined &&
     statement.range[edge] === token.range[edge]
@@ -86,8 +84,8 @@ function standInUnder(code: TSESLint.SourceCode, comment: TSESTree.Comment): Fou
     return standInAt(code, before, 1);
   }
   const last = lastOfRun(code, comment);
-  const after = code.getTokenAfter(last) ?? undefined;
-  if (after === undefined || after.loc.start.line > last.loc.end.line + 1) {
+  const after = code.getTokenAfter(last);
+  if (!after || after.loc.start.line > last.loc.end.line + 1) {
     return undefined;
   }
   return emptyFunction(code, before, after) ?? standInAt(code, after, 0);

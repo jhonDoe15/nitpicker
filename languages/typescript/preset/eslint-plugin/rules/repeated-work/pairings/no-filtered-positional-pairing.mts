@@ -26,11 +26,24 @@ function pairingStep(call: TSESTree.CallExpression): PairingStep | undefined {
   const member = calledMember(call);
   const [callback] = call.arguments;
   return member !== undefined &&
-    PAIRING_STEPS.has(memberName(member) ?? '') &&
+    PAIRING_STEPS.has(String(memberName(member))) &&
     callback !== undefined &&
     isFunction(callback)
     ? { member, callback }
     : undefined;
+}
+
+function isOtherList(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  [receiver, other]: readonly [TSESTree.Node, TSESTree.Node],
+): boolean {
+  return (
+    sourceCode.getText(other) !== sourceCode.getText(receiver) &&
+    !isDealtFromPool(sourceCode, receiver, other) &&
+    !isMappedFrom(sourceCode, other, receiver) &&
+    !isSequenceEquality(sourceCode, call, other)
+  );
 }
 
 function callbackPairing(
@@ -45,13 +58,7 @@ function callbackPairing(
   const receiver = unwrapped(step.member.object);
   for (const other of indexedLists(sourceCode, index.name, step.callback)) {
     const filtered = filteredOneSide(sourceCode, receiver, other, call);
-    if (
-      filtered !== undefined &&
-      sourceCode.getText(other) !== sourceCode.getText(receiver) &&
-      !isDealtFromPool(sourceCode, receiver, other) &&
-      !isMappedFrom(sourceCode, other, receiver) &&
-      !isSequenceEquality(sourceCode, call, other)
-    ) {
+    if (filtered !== undefined && isOtherList(sourceCode, call, [receiver, other])) {
       return { node: call, filtered };
     }
   }
@@ -74,11 +81,8 @@ function loopPairing(sourceCode: SourceCode, loop: TSESTree.ForStatement): Pairi
   }
   const lists = indexedLists(sourceCode, counted.index, loop);
   const filtered = lists
-    .flatMap((first, position) => lists.slice(position + 1).map((second) => [first, second]))
-    .map(([first, second]) =>
-      first === undefined || second === undefined
-        ? undefined
-        : filteredOneSide(sourceCode, first, second, loop),
+    .flatMap((first, position) =>
+      lists.slice(position + 1).map((second) => filteredOneSide(sourceCode, first, second, loop)),
     )
     .find((side) => side !== undefined);
   return filtered === undefined ? undefined : { node: loop, filtered };

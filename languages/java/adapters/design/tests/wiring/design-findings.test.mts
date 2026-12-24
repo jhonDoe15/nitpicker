@@ -195,6 +195,16 @@ describe('design sources', () => {
     ).toEqual(['src/main/java/broken/Broken.java']);
   });
 
+  it('leaves the test sources out of a root that is the project folder', () => {
+    const root = brokenProject('class A {}');
+
+    expect(
+      designSourceFiles(root, [
+        { dir: '', sourceRoots: [''], testSourceRoots: ['src/main'], published: false },
+      ]),
+    ).toEqual([]);
+  });
+
   it('marks the exported types of a published module, and only those, as published', () => {
     const type = (file: string, exported: boolean) => ({ id: `${file}#T`, file, exported });
 

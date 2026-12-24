@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
 import {
@@ -160,5 +162,34 @@ describe('cloneDepth', () => {
 
   it('names why it cannot tell outside a git repository', () => {
     expect(cloneDepth(temporaryRoot('nitpicker-no-git-depth-'))).toBe('not-a-repository');
+  });
+});
+
+describe('a git that fails without saying why', () => {
+  const fakeGit = (mode: number) => {
+    const folder = temporaryRoot('nitpicker-silent-git-');
+    writeFileSync(path.join(folder, 'git'), '#!/bin/sh\nexit 3\n', { mode });
+    vi.stubEnv('PATH', folder);
+    return readHistory({ projectRoot: folder, commits: 300 });
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('is unreadable with the failed command as its detail', () => {
+    expect(fakeGit(0o755)).toEqual({
+      available: false,
+      reason: 'unreadable',
+      detail: 'Command failed: git rev-parse --is-shallow-repository',
+    });
+  });
+
+  it('is unreadable with the failure to start it when it cannot run at all', () => {
+    expect(fakeGit(0o644)).toEqual({
+      available: false,
+      reason: 'unreadable',
+      detail: 'spawnSync git EACCES',
+    });
   });
 });

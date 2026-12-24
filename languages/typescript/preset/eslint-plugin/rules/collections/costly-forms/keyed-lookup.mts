@@ -167,38 +167,71 @@ function isDedupe(sourceCode: SourceCode, call: TSESTree.CallExpression): boolea
   });
 }
 
+type LookupCall = {
+  readonly callee: TSESTree.MemberExpression;
+  readonly method: string;
+  readonly argument: TSESTree.Node;
+};
+
+function lookupCall(call: TSESTree.CallExpression): LookupCall | undefined {
+  const callee = unwrapped(call.callee);
+  const method = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
+  const [argument] = call.arguments;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    method !== undefined &&
+    LOOKUPS.has(method) &&
+    argument !== undefined &&
+    call.arguments.length === 1
+    ? { callee, method, argument }
+    : undefined;
+}
+
+function groupsPerElement(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { boundary, compared }: { boundary: TSESTree.Node; compared: TSESTree.Node | undefined },
+): boolean {
+  return (
+    !onlyFixedRepeats(call, boundary) &&
+    compared !== undefined &&
+    readsElement(sourceCode, compared, call)
+  );
+}
+
+function isRepeatedLookup(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  found: {
+    readonly boundary: TSESTree.Node;
+    readonly compared: TSESTree.Node | undefined;
+    readonly method: string;
+  },
+): boolean {
+  const role = repeatedRole(call, found.boundary);
+  return (
+    role !== undefined &&
+    role !== 'handler' &&
+    !isDedupe(sourceCode, call) &&
+    (found.method !== FILTER || groupsPerElement(sourceCode, call, found))
+  );
+}
+
 export function keyedLookup(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
 ): Finding | undefined {
-  const callee = unwrapped(call.callee);
-  const method = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
-  const [argument] = call.arguments;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    method === undefined ||
-    !LOOKUPS.has(method) ||
-    argument === undefined ||
-    call.arguments.length !== 1
-  ) {
+  const lookup = lookupCall(call);
+  if (lookup === undefined) {
     return undefined;
   }
+  const { callee, method, argument } = lookup;
   const [key, compared] = lookupKey(argument) ?? [];
   const receiver = unwrapped(callee.object);
   const boundary = key === undefined ? undefined : receiverBoundary(sourceCode, receiver);
   if (key === undefined || boundary === undefined) {
     return undefined;
   }
-  const role = repeatedRole(call, boundary);
-  if (
-    role === undefined ||
-    role === 'handler' ||
-    isDedupe(sourceCode, call) ||
-    (method === FILTER &&
-      (onlyFixedRepeats(call, boundary) ||
-        compared === undefined ||
-        !readsElement(sourceCode, compared, call)))
-  ) {
+  if (!isRepeatedLookup(sourceCode, call, { boundary, compared, method })) {
     return undefined;
   }
   return {

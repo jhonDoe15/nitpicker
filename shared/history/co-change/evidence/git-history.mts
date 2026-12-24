@@ -1,6 +1,6 @@
 import { CO_CHANGE_LIMITS } from '../../../project-rules/hygiene-rules.mts';
 import { git } from '../../../hygiene/tracked-files.mts';
-import { fieldOf } from '../../../values/readers.mts';
+import { fieldOf, messageOf } from '../../../values/readers.mts';
 import type {
   HistoryCommit,
   HistoryEntry,
@@ -59,8 +59,8 @@ export function parseLog(output: string): HistoryCommit[] {
 function failureText(error: unknown): string {
   const failed = fieldOf(error, 'stderr');
   const stderr = typeof failed === 'string' ? failed.trim() : '';
-  const text = stderr === '' ? String(fieldOf(error, 'message') ?? error) : stderr;
-  return text.split(/\r?\n/u)[0] ?? '';
+  const text = stderr === '' ? messageOf(error) : stderr;
+  return text.split(/\r?\n/u, 1).join('');
 }
 
 function unavailable(error: unknown): UnavailableHistory {

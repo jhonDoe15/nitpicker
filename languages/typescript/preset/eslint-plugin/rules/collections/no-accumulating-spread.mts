@@ -62,11 +62,15 @@ function staticPropertyName(member: TSESTree.MemberExpression): string | undefin
   if (!member.computed) {
     return property.type === AST_NODE_TYPES.Identifier ? property.name : undefined;
   }
+  return constantKey(property);
+}
+
+function constantKey(property: TSESTree.Expression | TSESTree.PrivateIdentifier) {
   if (property.type === AST_NODE_TYPES.Literal) {
     return typeof property.value === 'string' ? property.value : undefined;
   }
   return property.type === AST_NODE_TYPES.TemplateLiteral && property.expressions.length === 0
-    ? (property.quasis[0]?.value.cooked ?? undefined)
+    ? String(property.quasis[0]?.value.cooked)
     : undefined;
 }
 
@@ -151,12 +155,18 @@ function resolvedVariable(
   );
 }
 
+function bareIdentifier(
+  node: TSESTree.Expression,
+  sourceCode: SourceCode,
+): TSESTree.Identifier | undefined {
+  return node.type === AST_NODE_TYPES.Identifier && sourceCode.getTokenBefore(node)?.value !== '('
+    ? node
+    : undefined;
+}
+
 function spreadReport(spread: TSESTree.SpreadElement, sourceCode: SourceCode): Report | undefined {
-  const { argument } = spread;
-  if (
-    argument.type !== AST_NODE_TYPES.Identifier ||
-    sourceCode.getTokenBefore(argument)?.value === '('
-  ) {
+  const argument = bareIdentifier(spread.argument, sourceCode);
+  if (argument === undefined) {
     return undefined;
   }
   const variable = resolvedVariable(sourceCode, argument);

@@ -4,7 +4,6 @@ import {
   HISTORY_KEYS,
   HISTORY_THRESHOLD_KEYS,
   WHOLE_NUMBER_BOUNDS,
-  isWholeNumberKey,
 } from '../scopes/history-settings.mts';
 import type {
   ChoiceConvention,
@@ -98,12 +97,12 @@ function bounded(key: keyof typeof WHOLE_NUMBER_BOUNDS): JsonSchema {
   };
 }
 
-function historySetting(key: string): JsonSchema {
+function historySetting(key: (typeof HISTORY_THRESHOLD_KEYS)[number]): JsonSchema {
   const description = `${String(HISTORY_DESCRIPTIONS[key])} (default ${String(CO_CHANGE_DEFAULTS[key])}). Needs "coChange".`;
   if (key === 'minConfidence') {
     return { description, type: 'number', exclusiveMinimum: 0, maximum: 1 };
   }
-  return isWholeNumberKey(key) ? { description, ...bounded(key) } : { description };
+  return { description, ...bounded(key) };
 }
 
 const historyProperties: SchemaTable = {

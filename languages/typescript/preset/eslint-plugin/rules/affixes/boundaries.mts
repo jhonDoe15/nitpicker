@@ -13,7 +13,7 @@ const SEPARATOR_WORDS = new Set(['sep', 'separator', 'slash', 'delimiter']);
 const MAX_DEPTH = 6;
 
 function endsWithBoundaryCharacter(text: string): boolean {
-  return text === '' || BOUNDARY_CHARACTERS.includes(text.at(-1) ?? '');
+  return BOUNDARY_CHARACTERS.includes(text.slice(-1));
 }
 
 function namesSeparator(node: TSESTree.Node): boolean {
@@ -28,12 +28,14 @@ const PLAIN_STEP: Step = { ends: false, next: [] };
 const JOINING_CALLS = new Set(['concat', 'join', 'resolve']);
 
 function templateStep(node: TSESTree.TemplateLiteral): Step {
-  const last = node.quasis.at(-1)?.value.cooked ?? '';
-  const expression = node.expressions.at(-1);
+  const last = node.quasis
+    .slice(-1)
+    .map((quasi) => String(quasi.value.cooked))
+    .join('');
   if (last !== '') {
     return { ends: endsWithBoundaryCharacter(last), next: [] };
   }
-  return expression === undefined ? SEPARATOR_STEP : { ends: false, next: [expression] };
+  return { ends: node.expressions.length === 0, next: node.expressions.slice(-1) };
 }
 
 function callStep(node: TSESTree.CallExpression): Step {

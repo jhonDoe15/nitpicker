@@ -17,6 +17,8 @@ tester.run('no-whole-list-json-text', rule, {
     'export function f(files: string[], out: Stream) { const shownFiles = files.slice(0, 50); out.write(shownFiles.join("\\n")); }',
     'import { MAX } from "./limits"; export function f(findings: string[], out: Stream) { const lines = [...findings.slice(0, MAX).map(String), "more"]; out.write(lines.join("\\n")); }',
     `${FS} writeFileSync(out, JSON.stringify(summary));`,
+    `${FS} writeFileSync(out, JSON.stringify(loaders[i + 1]()));`,
+    'export function f(findings: string[], out: Stream) { const rows = findings.slice(0, 50).filter(Boolean); out.write(rows.join("\\n")); }',
     `${FS} writeFileSync(out, JSON.stringify(findings.slice(0, 100)));`,
     `${FS} writeFileSync(out, JSON.stringify({ total: findings.length }));`,
     `${FS} writeFileSync(out, ['a', 'b'].join('\\n'));`,
@@ -56,6 +58,7 @@ tester.run('no-whole-list-json-text', rule, {
       errors: [{ messageId: 'wholeWrite' }],
     },
     write('writeFileSync(out, JSON.stringify(report.findings));'),
+    write('writeFileSync(out, "header\\n" + JSON.stringify(report.findings));'),
     write(`process.stdout.write(\`\${JSON.stringify({ findings })}\\n\`);`),
     write(
       'export function f(results) { writeFileSync(out, JSON.stringify(results, null, 2) + "\\n"); }',

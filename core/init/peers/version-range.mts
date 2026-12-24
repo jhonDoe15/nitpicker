@@ -1,3 +1,5 @@
+import { textOf } from '../../../shared/values/readers.mts';
+
 const VERSION =
   /(?<major>\d+)(?:\.(?<minor>\d+|[xX*]))?(?:\.(?<patch>\d+|[xX*]))?(?<pre>-[0-9A-Za-z.-]+)?/u;
 const COMPARATOR = /^(?<operator>>=|<=|>|<|=|\^|~)?\s*(?<version>\S.*)$/u;
@@ -34,7 +36,7 @@ function partsOf(text: string): { readonly version: Version; readonly given: num
 
 function compare(left: Version, right: Version): number {
   const index = left.findIndex((part, position) => part !== right[position]);
-  return index === -1 ? 0 : Math.sign((left[index] ?? 0) - (right[index] ?? 0));
+  return index === -1 ? 0 : Math.sign(Number(left[index]) - Number(right[index]));
 }
 
 function upperBound(version: Version, given: number, operator: string | undefined): Version {
@@ -46,9 +48,6 @@ function upperBound(version: Version, given: number, operator: string | undefine
   }
   if (operator === '^' && given > 2) {
     return [0, 0, version[2] + 1, 1];
-  }
-  if (operator === '~' && given > 1) {
-    return [version[0], version[1] + 1, 0, 1];
   }
   return given > 1 ? [version[0], version[1] + 1, 0, 1] : [version[0] + 1, 0, 0, 1];
 }
@@ -65,8 +64,10 @@ function within(version: Version, floor: Version, upper: Version): boolean {
 }
 
 function matches(version: Version, comparator: string): boolean {
-  const { operator, version: text } = COMPARATOR.exec(comparator.trim())?.groups ?? {};
-  const bound = partsOf(text ?? '');
+  const groups = COMPARATOR.exec(comparator.trim())?.groups;
+  const operator = groups?.['operator'];
+  const text = textOf(groups?.['version']);
+  const bound = partsOf(text);
   if (bound === undefined || wildcard(text)) {
     return true;
   }

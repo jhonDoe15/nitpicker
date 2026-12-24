@@ -8,6 +8,7 @@ import { lineText, scanKotlinSource } from './kotlin-source.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
 import { isConfigurationRoot } from './configuration/configuration-roots.mts';
 import { hasCallbackAnnotation, UNUSED_PARAMETER_RULE } from './parameters/declaration-header.mts';
+import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 
 type FrameworkFinding = {
   rule: string;
@@ -65,7 +66,7 @@ function isMainOnly(finding: FrameworkFinding): boolean {
 }
 
 function isMainOnlyInTest(finding: FrameworkFinding, testRoots: string[]): boolean {
-  return isMainOnly(finding) && testRoots.some((root) => finding.path.startsWith(`${root}/`));
+  return isMainOnly(finding) && testRoots.some((root) => liesUnderRoot(root, finding.path));
 }
 
 function isAllowed(finding: FrameworkFinding, source: SourceOf, spring: boolean): boolean {

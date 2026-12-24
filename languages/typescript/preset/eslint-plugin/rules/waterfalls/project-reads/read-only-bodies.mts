@@ -7,6 +7,7 @@ import {
   nodesWithoutNested,
   type FunctionNode,
 } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry.mts';
 
 export type IsRead = (call: TSESTree.CallExpression) => boolean;
 
@@ -123,10 +124,6 @@ function readsBody(call: TSESTree.CallExpression): boolean {
   );
 }
 
-function within(node: TSESTree.Node, outer: TSESTree.Node): boolean {
-  return node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
-}
-
 function awaitsRead(node: TSESTree.Node, isRead: IsRead): boolean {
   return (
     node.type !== AST_NODE_TYPES.AwaitExpression ||
@@ -145,7 +142,7 @@ export function isReadOnlyBody(fn: FunctionNode, isRead: IsRead): boolean {
   return (
     reads.length > 0 &&
     calls.every(
-      (call) => transforms(call) || readsBody(call) || reads.some((read) => within(call, read)),
+      (call) => transforms(call) || readsBody(call) || reads.some((read) => contains(read, call)),
     ) &&
     !nodes.some(
       (node) =>

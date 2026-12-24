@@ -1,5 +1,6 @@
 import { appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
 
 type Edges = ReadonlyMap<string, readonly object[]>;
@@ -149,7 +150,7 @@ function countCategories(
     counts.set(category, (counts.get(category) ?? 0) + 1);
   }
   return Object.fromEntries(
-    [...counts.keys()].sort().map((category) => [category, counts.get(category) ?? 0]),
+    [...counts.keys()].sort().map((category) => [category, present(counts.get(category))]),
   );
 }
 

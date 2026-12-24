@@ -55,7 +55,7 @@ export type Inspection = {
 
 export type PlanProject = {
   readonly path: string;
-  readonly folder?: string;
+  readonly folder: string;
   readonly absolute: string;
   readonly repoPath: string;
   readonly origin?: unknown;

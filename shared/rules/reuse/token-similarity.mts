@@ -26,7 +26,7 @@ type Search = {
 type Sequences = { readonly left: Uint32Array; readonly right: Uint32Array };
 
 function slotAt(furthest: Int32Array, slot: number): number {
-  return furthest[slot] ?? 0;
+  return Number(furthest[slot]);
 }
 
 export function createSimilarityCache(workBudget = RUN_WORK_BUDGET): SimilarityCache {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { normalize } from '../normalize.mts';
 import { print } from '../print.mts';
-import { term } from '../terms.mts';
+import { simplerForms } from '../simplify/simpler-forms.mts';
+import { term, withRange } from '../terms.mts';
+import { exactFixText } from '../fixes/exact-fix.mts';
 import { and, binary, name, not, or } from '../test-support/build.mts';
 import type { Term } from '../typed/term-types.mts';
 
@@ -57,5 +59,22 @@ describe('normalizing statements', () => {
     expect(normalize(node).rewrites).toEqual([
       { rewrite: 'boolean-literal-return', range: undefined },
     ]);
+  });
+});
+
+describe('suggesting simpler forms', () => {
+  it('suggests nothing for a term that has no place in a file', () => {
+    const twice = not(not(binary('>', x, y)));
+
+    expect(simplerForms(twice, { booleanContext: false })).toEqual([]);
+  });
+});
+
+describe('writing a fix from the source text', () => {
+  it('finds a leaf of the form that has no place in the file by its text', () => {
+    const root = withRange(not(withRange(name('a'), [1, 2])), [0, 2]);
+    const form = withRange(not(name('a')), [0, 2]);
+
+    expect(exactFixText({ root, form, source: '!a' })).toBe('!a');
   });
 });

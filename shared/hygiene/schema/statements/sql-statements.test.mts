@@ -88,3 +88,16 @@ describe('sqlSchema definitions', () => {
     expect(sqlSchema(sql).indexes).toEqual(indexes);
   });
 });
+
+describe('sqlSchema quoted punctuation', () => {
+  it.each([
+    ['a semicolon', 'ALTER TABLE t ADD COLUMN ";" int, ADD COLUMN b int REFERENCES c(id);'],
+    ['a comma', 'ALTER TABLE t ADD COLUMN "," int, ADD COLUMN b int REFERENCES c(id);'],
+    ['a parenthesis', 'ALTER TABLE t ADD COLUMN "(" int, ADD COLUMN b int REFERENCES c(id);'],
+    ['a parenthesis in a definition', 'CREATE TABLE t (")" int, b int REFERENCES c(id));'],
+  ])('reads past a column quoted as %s', (_name, sql) => {
+    expect(sqlSchema(sql).foreignKeys.map(({ table, columns }) => ({ table, columns }))).toEqual([
+      { table: 't', columns: ['b'] },
+    ]);
+  });
+});

@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import type { SourceCode } from '../../typed/node-views.mts';
 import { nearestClass, nearestFunction } from '../shared/scopes.mts';
 import { typeCheckedRule } from '../shared/type-checked-rule.mts';
 import {
@@ -8,6 +9,25 @@ import {
   releasingClass,
   subscribingName,
 } from './subscription-handles.mts';
+
+function isLongLived(
+  statement: TSESTree.ExpressionStatement,
+  classBody: TSESTree.ClassBody | undefined,
+): boolean {
+  return classBody === undefined
+    ? nearestFunction(statement) === undefined
+    : releasingClass(classBody);
+}
+
+function isExempt(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  classBody: TSESTree.ClassBody | undefined,
+): boolean {
+  return (
+    boundedReceiver(sourceCode, call) || (classBody !== undefined && ownedEmitter(classBody, call))
+  );
+}
 
 export const rule = typeCheckedRule({
   description:
@@ -24,15 +44,11 @@ export const rule = typeCheckedRule({
       if (call.type !== AST_NODE_TYPES.CallExpression) {
         return;
       }
-      const name = subscribingName(call);
       const classBody = nearestClass(statement);
-      const moduleLevel = nearestFunction(statement) === undefined && classBody === undefined;
-      const longLived = moduleLevel || (classBody !== undefined && releasingClass(classBody));
       if (
-        name === undefined ||
-        !longLived ||
-        boundedReceiver(sourceCode, call) ||
-        (classBody !== undefined && ownedEmitter(classBody, call))
+        subscribingName(call) === undefined ||
+        !isLongLived(statement, classBody) ||
+        isExempt(sourceCode, call, classBody)
       ) {
         return;
       }

@@ -39,7 +39,9 @@ function declaredFunctions(statement: TSESTree.Node): Declared[] {
       ? (statement.declaration ?? undefined)
       : statement;
   if (declaration?.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return declaration.id === null ? [] : [{ name: declaration.id.name, value: declaration }];
+    return [declaration.id]
+      .filter((id) => id !== null)
+      .map(({ name }) => ({ name, value: declaration }));
   }
   if (declaration?.type !== AST_NODE_TYPES.VariableDeclaration) {
     return [];

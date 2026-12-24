@@ -1,6 +1,7 @@
 import { type Socket, createServer } from 'node:net';
 import {
   type ImmediateLease,
+  type KeptLease,
   type LastingLease,
   type Release,
   type Semaphore,
@@ -33,7 +34,7 @@ type Lease = {
 
 /** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
 export type Ledger = {
-  readonly semaphore: Semaphore & Partial<ImmediateLease>;
+  readonly semaphore: Semaphore & Partial<ImmediateLease & KeptLease>;
   readonly capacity: number;
   readonly resident?: { megabytes: number };
 };
@@ -83,20 +84,25 @@ async function admit(
   return { kind: 'granted' };
 }
 
+type Immediate = { readonly weight: number; readonly kept: boolean };
+
 async function acquireNow(
   ledger: Ledger,
-  weight: number,
+  { weight, kept }: Immediate,
   revoke: () => void,
 ): Promise<Release | undefined> {
-  return weight <= admissible(ledger)
-    ? await ledger.semaphore.tryAcquire?.(weight, revoke)
-    : undefined;
+  if (weight > admissible(ledger)) {
+    return undefined;
+  }
+  return kept
+    ? await ledger.semaphore.tryAcquireKept?.(weight)
+    : await ledger.semaphore.tryAcquire?.(weight, revoke);
 }
 
 async function admitNow(
   { socket, id, lease }: Request,
   ledger: Ledger,
-  weight: number,
+  asked: Immediate,
 ): Promise<Admission> {
   const answer = { written: false, revoked: false };
   function revoke(): void {
@@ -105,7 +111,7 @@ async function admitNow(
       socket.write(`${JSON.stringify({ id, revoke: true })}\n`);
     }
   }
-  const release = await acquireNow(ledger, weight, revoke);
+  const release = await acquireNow(ledger, asked, revoke);
   if (release !== undefined && (lease.cancelled || socket.destroyed)) {
     release();
     return { kind: 'cancelled' };
@@ -140,7 +146,7 @@ export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequest
       const request = { socket, id, lease };
       lease.granting =
         fieldOf(message, 'now') === true
-          ? admitNow(request, ledger, weight)
+          ? admitNow(request, ledger, { weight, kept: fieldOf(message, 'kept') === true })
           : admit(request, ledger, weight);
       return;
     }

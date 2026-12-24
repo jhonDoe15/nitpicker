@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../diff/git/repository/command.mts';
 import { byText } from '../../../shared/text-order/by-text.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 const SKIPPED_SEGMENTS = new Set([
   'node_modules',
@@ -117,7 +118,7 @@ export function listSubmodules(repositoryRoot: string): string[] {
   const text = readTextInside(repositoryRoot, '.gitmodules');
   return [...text.matchAll(SUBMODULE_PATH)]
     .map((match) =>
-      (match.groups?.['folder'] ?? '')
+      present(match.groups?.['folder'])
         .trim()
         .replace(/^"(.*)"$/u, '$1')
         .replace(/\/+$/u, ''),

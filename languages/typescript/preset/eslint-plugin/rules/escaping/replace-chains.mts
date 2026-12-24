@@ -8,6 +8,7 @@ const QUOTED = ['"', "'", '`', '{', '}'];
 
 export type Replacement = {
   readonly call: TSESTree.CallExpression;
+  readonly receiver: TSESTree.Node;
   readonly test: (text: string) => boolean;
   readonly source: string;
   readonly text: string | undefined;
@@ -34,7 +35,7 @@ export function replacementOf(
   const [pattern, replacement] = call.arguments;
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
-    !REPLACERS.has(memberName(callee) ?? '') ||
+    !REPLACERS.has(String(memberName(callee))) ||
     pattern === undefined ||
     replacement === undefined
   ) {
@@ -43,7 +44,12 @@ export function replacementOf(
   const matcher = patternTest(context, pattern);
   return matcher === undefined
     ? undefined
-    : { call, ...matcher, text: stringValue(resolveConstant(context, replacement)) };
+    : {
+        call,
+        receiver: unwrapped(callee.object),
+        ...matcher,
+        text: stringValue(resolveConstant(context, replacement)),
+      };
 }
 
 export function chainOf(context: Context, outermost: TSESTree.CallExpression): Replacement[] {
@@ -54,19 +60,17 @@ export function chainOf(context: Context, outermost: TSESTree.CallExpression): R
       break;
     }
     const replacement = replacementOf(context, current);
-    const callee: TSESTree.Node = unwrapped(current.callee);
-    if (replacement === undefined || callee.type !== AST_NODE_TYPES.MemberExpression) {
+    if (replacement === undefined) {
       break;
     }
     chain.unshift(replacement);
-    pending.push(unwrapped(callee.object));
+    pending.push(replacement.receiver);
   }
   return chain;
 }
 
 export function chainRoot(chain: readonly Replacement[]): TSESTree.Node | undefined {
-  const callee = chain[0] === undefined ? undefined : unwrapped(chain[0].call.callee);
-  return callee?.type === AST_NODE_TYPES.MemberExpression ? unwrapped(callee.object) : undefined;
+  return chain[0]?.receiver;
 }
 
 export function isOutermost(context: Context, call: TSESTree.CallExpression): boolean {
@@ -95,11 +99,16 @@ export function insertsBackslash(step: Replacement): boolean {
   ) {
     return false;
   }
-  const matched = QUOTED.filter((character) => step.test(character));
-  if (!matched.some((character) => step.test(BACKSLASH + character))) {
-    return false;
-  }
-  const rest = text.slice(1);
+  return matchesEscapedQuote(step) && standsForMatch(step, text.slice(1));
+}
+
+function matchesEscapedQuote(step: Replacement): boolean {
+  return QUOTED.filter((character) => step.test(character)).some((character) =>
+    step.test(BACKSLASH + character),
+  );
+}
+
+function standsForMatch(step: Replacement, rest: string): boolean {
   return /^\$[&\d]$/u.test(rest) || (rest.length === 1 && rest !== BACKSLASH && step.test(rest));
 }
 

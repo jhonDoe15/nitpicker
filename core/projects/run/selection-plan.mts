@@ -16,6 +16,7 @@ import type {
   ProjectRow,
   SelectionCli,
 } from '../project-types.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Analyzers = ReadonlyMap<string, readonly string[]>;
 export type PlannedSelection = {
@@ -48,7 +49,7 @@ const impactOfLockfiles: (request: {
 }) => ToolchainImpact = lockfileImpact;
 
 function foldersOf(plan: MonorepoPlan): ReadonlyMap<string, string> {
-  return new Map(plan.projects.map((project) => [project.path, project.folder ?? project.path]));
+  return new Map(plan.projects.map((project) => [project.path, project.folder]));
 }
 
 function choose(plan: MonorepoPlan, cli: SelectionCli, comparison: Comparison): Selected {
@@ -117,9 +118,9 @@ export function selectionOf(plan: MonorepoPlan, cli: SelectionCli): PlannedSelec
   const { selection, outside: unclaimed } = choose(plan, cli, comparison);
   const submodules = submodulePaths(plan);
   const outside = unclaimed.filter((file) => !submodules.includes(file));
-  const rows = plan.projects.flatMap((project, index) => {
-    const entry = selection[index];
-    return entry === undefined ? [] : [{ project, selection: entry }];
-  });
+  const rows = plan.projects.map((project, index) => ({
+    project,
+    selection: present(selection[index]),
+  }));
   return { comparison, rows, outside };
 }

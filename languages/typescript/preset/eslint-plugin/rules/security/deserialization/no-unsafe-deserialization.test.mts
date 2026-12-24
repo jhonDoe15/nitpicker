@@ -82,3 +82,17 @@ tester.run('no-unsafe-deserialization', noUnsafeDeserialization, {
     },
   ],
 });
+
+tester.run('no-unsafe-deserialization on indirect imports', noUnsafeDeserialization, {
+  valid: [
+    'import shapes = Models.Shapes; export const all = shapes;',
+    'declare const { FULL_SCHEMA }: Schemas;',
+    'export const run = (list) => { for (const { FULL_SCHEMA } of list) use(FULL_SCHEMA); };',
+  ],
+  invalid: [
+    {
+      code: 'import { "DEFAULT_FULL_SCHEMA" as schema } from "js-yaml"; export const options = { schema };',
+      errors: code('yamlFullSchema', 'DEFAULT_FULL_SCHEMA'),
+    },
+  ],
+});

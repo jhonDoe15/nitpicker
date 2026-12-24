@@ -9,6 +9,7 @@ import { depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { isDirectoryName, nameText } from './names.mts';
+import { ancestorsOf, outermostWrapper } from '../analysis/ancestry.mts';
 
 type MessageId = 'suffix' | 'prefix';
 type Node = TSESTree.Node;
@@ -57,53 +58,32 @@ const STATEMENT_STEPS = new Set<string>([
 ]);
 
 function enclosingIf(node: Node): Node | undefined {
-  const first = node.parent ?? undefined;
-  const pending: Node[] = first === undefined ? [] : [first];
-  for (const current of pending) {
-    if (!STATEMENT_STEPS.has(current.type)) {
-      return current.type === AST_NODE_TYPES.IfStatement ? current : undefined;
-    }
-    const next = current.parent ?? undefined;
-    if (next !== undefined) {
-      pending.push(next);
-    }
-  }
-  return undefined;
+  const holder = ancestorsOf(node).find((ancestor) => !STATEMENT_STEPS.has(ancestor.type));
+  return holder?.type === AST_NODE_TYPES.IfStatement ? holder : undefined;
 }
 
 function guardRoot(node: Node): Node {
-  const chain = [node];
-  for (const item of chain) {
-    const { parent } = item;
-    if (parent !== undefined && TRANSPARENT.has(parent.type)) {
-      chain.push(parent);
-    }
-  }
-  const current = chain.at(-1) ?? node;
+  const current = outermostWrapper(node, TRANSPARENT);
   return current.type === AST_NODE_TYPES.IfStatement ? current : (enclosingIf(current) ?? current);
 }
 
-function filteredSources(call: Node): Node[] {
-  const ancestors = [call];
-  for (const current of ancestors) {
-    const parent = current.parent ?? undefined;
-    if (parent !== undefined) {
-      ancestors.push(parent);
-    }
-  }
-  return ancestors.flatMap((current) => {
+function filteredSources(context: SourceContext, call: Node): Node[] {
+  return context.sourceCode.getAncestors(call).flatMap((current) => {
     const source = isFunctionNode(current) ? callbackReceiverOf(current) : undefined;
     return source === undefined ? [] : [source];
   });
 }
 
-function guardRoots(call: TSESTree.CallExpression): Node[] {
-  return [guardRoot(call), ...filteredSources(call)];
+function guardRoots(context: SourceContext, call: TSESTree.CallExpression): Node[] {
+  return [guardRoot(call), ...filteredSources(context, call)];
 }
 
 function tailText(built: Node): string | undefined {
   if (built.type === AST_NODE_TYPES.TemplateLiteral) {
-    return built.quasis.at(-1)?.value.cooked ?? undefined;
+    return built.quasis
+      .slice(-1)
+      .map((quasi) => String(quasi.value.cooked))
+      .join('');
   }
   return built.type === AST_NODE_TYPES.BinaryExpression && built.operator === '+'
     ? stringValue(built.right)
@@ -119,7 +99,7 @@ function endsWithText(context: SourceContext, receiver: Node, pattern: Node): bo
 
 function isGuarded(context: SourceContext, call: TSESTree.CallExpression, pattern: Node): boolean {
   const text = context.sourceCode.getText(pattern);
-  return guardRoots(call).some((root) =>
+  return guardRoots(context, call).some((root) =>
     [...depthFirst<Node>(root, nodeChildren)].some((node) => {
       if (node === call || node.type !== AST_NODE_TYPES.CallExpression) {
         return false;
@@ -148,6 +128,30 @@ function messageFor(
   return isPrefixValue(pattern) ? 'prefix' : undefined;
 }
 
+type Replacing = {
+  readonly receiver: Node;
+  readonly pattern: TSESTree.Expression;
+  readonly replacement: TSESTree.Expression;
+};
+
+function isValue(
+  argument: TSESTree.CallExpressionArgument | undefined,
+): argument is TSESTree.Expression {
+  return argument !== undefined && argument.type !== AST_NODE_TYPES.SpreadElement;
+}
+
+function replaceCall(node: TSESTree.CallExpression): Replacing | undefined {
+  const callee = unwrapped(node.callee);
+  const [pattern, replacement] = node.arguments;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    nameText(callee) === 'replace' &&
+    node.arguments.length === 2 &&
+    isValue(pattern) &&
+    isValue(replacement)
+    ? { receiver: callee.object, pattern, replacement }
+    : undefined;
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -165,22 +169,13 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   create(context) {
     return {
       CallExpression(node) {
-        const callee = unwrapped(node.callee);
-        const [pattern, replacement] = node.arguments;
-        if (
-          callee.type !== AST_NODE_TYPES.MemberExpression ||
-          nameText(callee) !== 'replace' ||
-          node.arguments.length !== 2 ||
-          pattern === undefined ||
-          replacement === undefined ||
-          pattern.type === AST_NODE_TYPES.SpreadElement ||
-          replacement.type === AST_NODE_TYPES.SpreadElement ||
-          isRegularExpression(resolveConstant(context, pattern))
-        ) {
+        const found = replaceCall(node);
+        if (found === undefined || isRegularExpression(resolveConstant(context, found.pattern))) {
           return;
         }
+        const { receiver, pattern, replacement } = found;
         const messageId = messageFor(context, pattern, replacement);
-        const built = endsWithText(context, callee.object, pattern);
+        const built = endsWithText(context, receiver, pattern);
         if (messageId !== undefined && !built && !isGuarded(context, node, pattern)) {
           context.report({ node, messageId });
         }

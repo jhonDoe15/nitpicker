@@ -46,15 +46,13 @@ export async function formattedText(
   text: string,
 ): Promise<string> {
   const target = insideRepository(repositoryRoot, file);
-  const options = (await prettier.resolveConfig(target)) ?? {};
-  return prettier.format(text, { ...options, filepath: target });
+  return prettier.format(text, { ...(await prettier.resolveConfig(target)), filepath: target });
 }
 
 function dataFiles(entries: readonly ReferenceEntry[]): [string, string][] {
-  const byPage = Map.groupBy(entries, ({ page }) => page);
   return pageIds.map(({ id }) => [
     `${dataDirectory}/${id}.json`,
-    JSON.stringify(pageData(byPage.get(id) ?? [])),
+    JSON.stringify(pageData(entries.filter(({ page }) => page === id))),
   ]);
 }
 

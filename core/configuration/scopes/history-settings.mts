@@ -3,7 +3,14 @@ import { isPlainObject } from '../views/config-views.mts';
 import { CO_CHANGE_LIMITS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 
-export const HISTORY_THRESHOLD_KEYS = ['commits', 'minSupport', 'minConfidence', 'maxCommitFiles'];
+type ThresholdKey = keyof typeof WHOLE_NUMBER_BOUNDS | 'minConfidence';
+
+export const HISTORY_THRESHOLD_KEYS: readonly ThresholdKey[] = [
+  'commits',
+  'minSupport',
+  'minConfidence',
+  'maxCommitFiles',
+];
 export const HISTORY_KEYS = ['coChange', ...HISTORY_THRESHOLD_KEYS];
 
 type Bounds = { readonly min: number; readonly max: number };
@@ -13,10 +20,6 @@ export const WHOLE_NUMBER_BOUNDS = {
   minSupport: { min: CO_CHANGE_LIMITS.minSupport, max: Number.MAX_SAFE_INTEGER },
   maxCommitFiles: { min: CO_CHANGE_LIMITS.minCommitFiles, max: CO_CHANGE_LIMITS.maxCommitFiles },
 };
-
-export function isWholeNumberKey(key: string): key is keyof typeof WHOLE_NUMBER_BOUNDS {
-  return Object.hasOwn(WHOLE_NUMBER_BOUNDS, key);
-}
 
 function validateWholeNumber(
   history: Record<string, unknown>,
@@ -61,15 +64,14 @@ export function validateHistory(input: unknown): void {
   }
   const history = validateShape(input);
   const settings = HISTORY_THRESHOLD_KEYS.filter((key) => Object.hasOwn(history, key));
-  if (settings.length > 0 && history['coChange'] === undefined) {
-    throw configError(
-      `"history.${settings[0] ?? ''}" has no effect until "history.coChange" is true`,
-    );
+  const [first] = settings;
+  if (first !== undefined && history['coChange'] === undefined) {
+    throw configError(`"history.${first}" has no effect until "history.coChange" is true`);
   }
   for (const key of settings) {
     if (key === 'minConfidence') {
       validateConfidence(history[key]);
-    } else if (isWholeNumberKey(key)) {
+    } else {
       validateWholeNumber(history, key);
     }
   }
