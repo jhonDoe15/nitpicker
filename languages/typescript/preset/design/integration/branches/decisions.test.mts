@@ -20,7 +20,8 @@ export function keywords(p: Point) {
 }
 export interface Wrap { point: Point }
 export function through(wrap: Wrap) { if (wrap.point.kind === 'a') return 1; return 0; }
-export function nested(color: shades.Shade) { if (color === shades.Shade.Light || color === shades.Shade.Dark) return 1; return 0; }
+export function nested(color: shades.Shade) {
+  if (color === shades.Shade.Light || color === shades.Shade.Dark) return 1; return 0; }
 export function colors(color: Color) { switch (color) { case Color.Red: return 1; case Color.Green: } return 0; }
 export function calls(p: Point, list: string[], other: string) {
   if (list.indexOf('a')) return 1;
@@ -69,18 +70,18 @@ describe('decisions on unusual subjects and constants', () => {
     ],
     [
       'src/decide.ts#nested',
-      [{ subject: 'src/decide.ts#shades.Shade', groups: [['Light', 'Dark']], line: 19 }],
+      [{ subject: 'src/decide.ts#shades.Shade', groups: [['Light', 'Dark']], line: 20 }],
     ],
     [
       'src/decide.ts#colors',
-      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 20 }],
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 21 }],
     ],
     [
       'src/decide.ts#calls',
       [
-        { subject: KIND, groups: [['a']], line: 23 },
         { subject: KIND, groups: [['a']], line: 24 },
         { subject: KIND, groups: [['a']], line: 25 },
+        { subject: KIND, groups: [['a']], line: 26 },
       ],
     ],
     ['src/decide.ts#unknownOwner', undefined],

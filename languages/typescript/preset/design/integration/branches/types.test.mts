@@ -15,7 +15,16 @@ export type Outer = ns.Inner;
 export type Unknown = Missing;
 export enum Spaced { 'a b' = 1, c }
 export interface Loose extends Record<'key', string> {}
-export class Held { list = [1] as const; other = [2] as number[]; later; plain = 1; keep: number[] = []; constructor() { this.later = []; this.plain += 1; } }
+export class Held {
+  list = [1] as const;
+  other = [2] as number[];
+  later;
+  plain = 1;
+  keep: number[] = [];
+  constructor() {
+  this.later = [];
+  this.plain += 1;
+  } }
 export const frozen = [1] as const;
 export const cast = [1] as number[];
 export const [one, , two] = [1, 2, 3];

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 import { analyzeParsableSource, analyzeProductionFiles, analyzeSource } from './analyze.mts';
 
 const fixtureRoot = path.join(
