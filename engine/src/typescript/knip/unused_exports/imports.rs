@@ -6,7 +6,7 @@ use super::collect::SIDE_EFFECTS;
 /// Which loop of `getImportsAndExports` adds an import; knip runs `staticImports`, then `staticExports`, then walks
 /// the syntax tree.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub(super) enum Phase {
+pub(in crate::typescript::knip) enum Phase {
     Import,
     Export,
     Walk,
