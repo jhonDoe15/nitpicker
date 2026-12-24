@@ -99,7 +99,7 @@ only, never by glibc version. Before it uses a native tool, nitpicker starts it 
 it uses the next working option and prints one line naming the tool, the loader error and what runs
 instead:
 
-- **tsrs**: the static musl build, then `tsgo`.
+- **tsrs**: the static musl build, then `tsgo`, and `tsgolint` for the type-aware lint rules.
 - **jscpd**: the static musl build. With no working build the duplicates analyzer reports a tool
   error that names the loader error. The pinned jscpd publishes no arm64 musl build, so there
   nitpicker downloads the one of jscpd 5.1.2. On x64, 5.1.2 and the pinned version report the same

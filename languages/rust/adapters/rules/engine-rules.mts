@@ -7,7 +7,11 @@ import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
-import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
+import {
+  RUST_PRESET_RULE_IDS,
+  RUST_REPORT_ONLY_RULE_IDS,
+  RUST_TEST_RULE_IDS,
+} from '../../reference/rule-entries.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
 import { rustBoundaryFindings } from './boundary-rules.mts';
 import { rustDepthFindings } from './depth-rules.mts';
@@ -93,7 +97,7 @@ function rows(
         path: file,
         identity: `${subject}:occurrence:${String(occurrence)}`,
         message: `${message} ${EXCEPTION_HINT}`,
-        classification: 'enforceable',
+        classification: RUST_REPORT_ONLY_RULE_IDS.includes(rule) ? 'descriptive' : 'enforceable',
         location: { line, column },
       },
     ];

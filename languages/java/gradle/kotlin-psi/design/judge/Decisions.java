@@ -9,41 +9,58 @@ import java.util.Set;
 import nitpicker.kotlinpsi.design.judge.Comparisons.Equality;
 import nitpicker.kotlinpsi.design.judge.Comparisons.Subject;
 import nitpicker.kotlinpsi.design.model.Fun;
+import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Source;
-import nitpicker.kotlinpsi.design.model.Ty;
 import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtWhenCondition;
+import org.jetbrains.kotlin.psi.KtWhenConditionInRange;
+import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern;
+import org.jetbrains.kotlin.psi.KtWhenConditionWithExpression;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
+import org.jetbrains.kotlin.psi.KtWhenExpression;
 
 public final class Decisions {
-  private static final class Tally {
-    public final List<List<String>> groups = new ArrayList<>();
-    public final Comparisons comparisons;
-    public Subject subject;
-    public String text;
-    public boolean otherwise;
+  private final class Tally {
+    private final List<List<String>> groups = new ArrayList<>();
+    private @Nullable Subject subject;
+    private @Nullable String text;
+    private boolean otherwise;
 
-    public Tally(Comparisons comparisons, Subject subject) {
-      this.comparisons = comparisons;
+    private Tally(@Nullable Subject subject) {
       this.subject = subject;
     }
 
-    public boolean accept(Equality found) {
-      String current = comparisons.normalized(found.subject);
-      if (text != null && !text.equals(current)) {
+    private boolean accept(Equality found) {
+      if (!continues(found)) {
         return false;
       }
-      text = current;
-      subject = subject != null ? subject : comparisons.subject(found.subject);
+      text = found.text();
+      subject = subject != null ? subject : comparisons.subject(found.subject());
       return subject != null;
+    }
+
+    private boolean continues(Equality found) {
+      return text == null || text.equals(found.text());
+    }
+
+    private boolean decides() {
+      return !groups.isEmpty()
+          && (otherwise
+              || groups.size() > 1
+              || groups.stream().anyMatch(group -> group.size() > 1));
     }
   }
 
   private final Ctx ctx;
   private final Fun function;
   private final Source source;
+  private final Constants constants;
   private final Comparisons comparisons;
   private final List<Object> facts = new ArrayList<>();
   private final Set<KtIfExpression> consumed = new HashSet<>();
@@ -52,15 +69,15 @@ public final class Decisions {
     this.ctx = ctx;
     this.function = function;
     this.source = function.owner.source;
-    this.comparisons = new Comparisons(ctx);
+    this.constants = new Constants(ctx);
+    this.comparisons = new Comparisons(ctx, constants);
   }
 
   public List<Object> run() {
     for (PsiElement root : function.roots) {
-      if (root instanceof KtWhenExpression || root instanceof KtIfExpression) {
-        decide(root);
-      }
-      for (PsiElement node : PsiTreeUtil.findChildrenOfAnyType(root, KtWhenExpression.class, KtIfExpression.class)) {
+      decide(root);
+      for (PsiElement node :
+          PsiTreeUtil.findChildrenOfAnyType(root, KtWhenExpression.class, KtIfExpression.class)) {
         decide(node);
       }
     }
@@ -68,120 +85,107 @@ public final class Decisions {
   }
 
   private void decide(PsiElement node) {
-    if (node instanceof KtWhenExpression) {
-      when((KtWhenExpression) node);
-    } else {
-      chain((KtIfExpression) node);
+    if (node instanceof KtWhenExpression choice) {
+      choice(choice);
+    } else if (node instanceof KtIfExpression head && !consumed.contains(head)) {
+      emit(head, chain(head));
     }
   }
 
   private void emit(PsiElement node, Tally tally) {
-    boolean wide = tally.groups.stream().anyMatch(group -> group.size() > 1);
-    if (tally.groups.isEmpty() || !(tally.otherwise || tally.groups.size() > 1 || wide)) {
+    if (tally.subject == null || !tally.decides()) {
       return;
-    }
-    List<Object> listed = new ArrayList<>();
-    for (List<String> group : tally.groups) {
-      listed.add(new ArrayList<Object>(group));
     }
     facts.add(
         m(
-            "subject", tally.subject.id, "groups", listed, "line", source.line(node),
-            "otherwise", tally.otherwise ? Boolean.TRUE : null));
+            "subject",
+            tally.subject.id(),
+            "groups",
+            tally.groups,
+            "line",
+            source.line(node),
+            "otherwise",
+            tally.otherwise ? Boolean.TRUE : null));
   }
 
-  private void when(KtWhenExpression when) {
-    KtExpression subjectExpression = when.getSubjectExpression();
-    Subject fixed = subjectExpression == null ? null : comparisons.subject(subjectExpression);
-    if (subjectExpression != null && fixed == null) {
+  private void choice(KtWhenExpression choice) {
+    KtExpression subject = choice.getSubjectExpression();
+    Subject fixed = subject == null ? null : comparisons.subject(subject);
+    if (subject != null && fixed == null) {
       return;
     }
-    Tally tally = new Tally(comparisons, fixed);
-    for (KtWhenEntry entry : when.getEntries()) {
+    Tally tally = new Tally(fixed);
+    for (KtWhenEntry entry : choice.getEntries()) {
       if (entry.isElse()) {
         tally.otherwise = true;
       } else if (!arm(entry, fixed, tally)) {
         return;
       }
     }
-    if (tally.subject != null) {
-      emit(when, tally);
-    }
+    emit(choice, tally);
   }
 
-  private boolean arm(KtWhenEntry entry, Subject fixed, Tally tally) {
-    List<String> constants = new ArrayList<>();
+  private boolean arm(KtWhenEntry entry, @Nullable Subject fixed, Tally tally) {
+    List<String> group = new ArrayList<>();
     for (KtWhenCondition condition : entry.getConditions()) {
-      Equality found = fixed == null ? subjectLess(condition) : forSubject(condition, fixed);
-      if (found == null || fixed == null && !tally.accept(found)) {
+      List<String> found =
+          fixed == null ? withoutSubject(condition, tally) : withSubject(condition, fixed);
+      if (found == null) {
         return false;
       }
-      constants.addAll(found.constants);
+      group.addAll(found);
     }
-    tally.groups.add(constants);
+    tally.groups.add(group);
     return true;
   }
 
-  private Equality subjectLess(KtWhenCondition condition) {
-    return condition instanceof KtWhenConditionWithExpression
-        ? comparisons.equality(((KtWhenConditionWithExpression) condition).getExpression())
-        : null;
+  private @Nullable List<String> withoutSubject(KtWhenCondition condition, Tally tally) {
+    Equality found =
+        condition instanceof KtWhenConditionWithExpression plain
+            ? comparisons.equality(plain.getExpression())
+            : null;
+    return found != null && tally.accept(found) ? found.constants() : null;
   }
 
-  private Equality forSubject(KtWhenCondition condition, Subject subject) {
-    if (condition instanceof KtWhenConditionWithExpression) {
-      String constant = comparisons.constant(((KtWhenConditionWithExpression) condition).getExpression(), subject);
-      return constant == null ? null : new Equality(null, List.of(constant));
+  private @Nullable List<String> withSubject(KtWhenCondition condition, Subject subject) {
+    if (condition instanceof KtWhenConditionWithExpression plain) {
+      return single(constants.of(plain.getExpression(), subject));
     }
-    if (condition instanceof KtWhenConditionInRange && !((KtWhenConditionInRange) condition).isNegated()) {
-      KtExpression range = ((KtWhenConditionInRange) condition).getRangeExpression();
-      List<String> constants = comparisons.collection(range, subject);
-      return constants == null ? null : new Equality(null, constants);
+    if (condition instanceof KtWhenConditionInRange range) {
+      return range.isNegated() ? null : constants.all(range.getRangeExpression(), subject);
     }
-    if (condition instanceof KtWhenConditionIsPattern && !((KtWhenConditionIsPattern) condition).isNegated()) {
-      Ty type = ctx.names.resolve(((KtWhenConditionIsPattern) condition).getTypeReference(), source);
-      boolean fits = type.project() && type.owner.caseOf() != null && type.owner.caseOf() == subject.enumOwner;
-      return fits ? new Equality(null, List.of(type.owner.name)) : null;
-    }
-    return null;
+    KtWhenConditionIsPattern pattern = (KtWhenConditionIsPattern) condition;
+    return pattern.isNegated() ? null : single(caseOf(pattern, subject));
   }
 
-  private void chain(KtIfExpression head) {
-    if (consumed.contains(head)) {
-      return;
-    }
-    Tally tally = new Tally(comparisons, null);
-    if (collect(head, tally) && tally.subject != null) {
-      emit(head, tally);
-    }
+  private static @Nullable List<String> single(@Nullable String constant) {
+    return constant == null ? null : List.of(constant);
   }
 
-  private boolean collect(KtIfExpression head, Tally tally) {
-    KtIfExpression current = head;
-    while (current != null) {
+  private @Nullable String caseOf(KtWhenConditionIsPattern pattern, Subject subject) {
+    Owner type = ctx.names.resolve(pattern.getTypeReference(), source).owner;
+    if (type == null || type.listed()) {
+      return null;
+    }
+    return type.caseOf() == subject.enumOwner() ? type.name : null;
+  }
+
+  private Tally chain(KtIfExpression head) {
+    Tally tally = new Tally(null);
+    KtExpression rest = head;
+    while (rest instanceof KtIfExpression current) {
       Equality found = comparisons.equality(current.getCondition());
-      String currentText = found == null ? null : comparisons.normalized(found.subject);
-      if (found == null || tally.text != null && !tally.text.equals(currentText)) {
-        tally.otherwise = current != head;
+      if (found == null || !tally.continues(found)) {
         break;
       }
-      consumed.add(current);
       if (!tally.accept(found)) {
-        consumed.remove(current);
-        return false;
+        return tally;
       }
-      tally.groups.add(found.constants);
-      current = next(current, tally);
+      consumed.add(current);
+      tally.groups.add(found.constants());
+      rest = Ps.parens(current.getElse());
     }
-    return true;
-  }
-
-  private KtIfExpression next(KtIfExpression current, Tally tally) {
-    KtExpression next = Ps.parens(current.getElse());
-    if (next instanceof KtIfExpression) {
-      return (KtIfExpression) next;
-    }
-    tally.otherwise |= next != null;
-    return null;
+    tally.otherwise = rest != null;
+    return tally;
   }
 }

@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 /// The rest of the comment, further comments, and what stands before the `:`, `(` or `=` of the declaration.
 static DECLARED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@deprecated(?s-u:.*?)\*/((?-u:\s|/\*(?s:.*?)\*/|//[^\n]*\n)*)([^:(={};,<]{1,200})").expect("pattern"));
-static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{ID_Start}$_][\p{ID_Continue}$]*").expect("pattern"));
+static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#""([^"\n]+)"|'([^'\n]+)'|([\p{ID_Continue}$]+)"#).expect("pattern"));
 
 #[derive(Default)]
 pub struct Names {
@@ -17,12 +17,14 @@ pub struct Names {
 }
 
 fn is_library(path: &str) -> bool {
-    path.rsplit('/').next().is_some_and(|name| name.starts_with("lib.") && name.ends_with(".d.ts"))
+    let mut parts = path.rsplit('/');
+    let is_named = parts.next().is_some_and(|name| name.starts_with("lib.") && name.ends_with(".d.ts"));
+    is_named && parts.next().is_some_and(|folder| folder == "lib" || folder == "libs")
 }
 
 fn names_in(text: &[u8]) -> impl Iterator<Item = String> + '_ {
     let declared = DECLARED.captures_iter(text).filter_map(|found| found.get(2)).map(|place| place.as_bytes());
-    declared.flat_map(|before| WORD.find_iter(before)).map(|word| String::from_utf8_lossy(word.as_bytes()).into_owned())
+    declared.flat_map(|before| WORD.captures_iter(before)).filter_map(|word| word.iter().skip(1).flatten().next()).map(|word| String::from_utf8_lossy(word.as_bytes()).into_owned())
 }
 
 impl Names {
@@ -44,13 +46,26 @@ impl Names {
 
 #[cfg(test)]
 mod tests {
-    use super::names_in;
+    use super::{is_library, names_in};
 
     #[test]
     fn takes_the_name_after_the_comment() {
         let text = "/** @deprecated */ one: 1;\n/**\n * @deprecated use b\n * @see b\n */\n// note\n/* more */ readonly 'two'?: 2;\n/** @deprecated */\nthree(): void;\n/** kept */ four: 4;";
         let names: Vec<String> = names_in(text.as_bytes()).collect();
         assert_eq!(names, ["one", "readonly", "two", "three"]);
+    }
+
+    #[test]
+    fn takes_quoted_and_numeric_names_whole() {
+        let names: Vec<String> = names_in(b"/** @deprecated */ 'aria-label': 1;\n/** @deprecated */ [\"a b\"]: 1;\n/** @deprecated */ 0: 1;").collect();
+        assert_eq!(names, ["aria-label", "a b", "0"]);
+    }
+
+    #[test]
+    fn leaves_out_only_the_libraries_of_the_compiler() {
+        assert!(is_library("bundled:///libs/lib.dom.d.ts"));
+        assert!(is_library("/app/node_modules/typescript/lib/lib.es5.d.ts"));
+        assert!(!is_library("/app/src/lib.types.d.ts"));
     }
 
     #[test]
