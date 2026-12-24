@@ -207,6 +207,7 @@ function resolveInto(
     maven,
     spawn,
     timeoutMs,
+    shortRun: true,
     args: [
       '--quiet',
       '--file',
