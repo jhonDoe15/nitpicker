@@ -9,9 +9,9 @@ mod members;
 mod namespaces;
 mod scopes;
 
-use super::imports::{Package, Phase, Site, identifier_of};
+use super::imports::{Named, Names, Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, Resolution, with_named_parsed};
+use crate::typescript::resolve::{Modules, Resolution, is_builtin, with_named_parsed};
 use calls::Callers;
 use declarators::spread_names;
 use members::Last;
@@ -157,6 +157,7 @@ pub(in crate::typescript::knip) struct Facts {
     pub scripts: Vec<String>,
     /// What the import list does not cover, so the dependency checks go back to knip.
     pub unclassified: Vec<String>,
+    pub names: Names,
 }
 
 impl Facts {
@@ -342,6 +343,7 @@ struct Collector<'s> {
     containers: HashMap<String, HashMap<String, String>>,
     accessed_containers: HashSet<(String, String)>,
     package_locals: HashSet<String>,
+    exportable: HashMap<String, (String, Site)>,
     member_refs: HashSet<(String, String)>,
     trouble: Option<String>,
 }
@@ -383,6 +385,7 @@ impl<'s> Collector<'s> {
             containers: HashMap::new(),
             accessed_containers: HashSet::new(),
             package_locals: HashSet::new(),
+            exportable: HashMap::new(),
             member_refs: HashSet::new(),
             trouble: None,
         }
@@ -391,6 +394,24 @@ impl<'s> Collector<'s> {
     fn unsure(&mut self, reason: &str) {
         if self.trouble.is_none() {
             self.trouble = Some(format!("{reason} in {}", self.file.display()));
+        }
+    }
+
+    fn name(&mut self, specifier: &str, site: Site) {
+        let spot = self.lines.spot(self.text, "", site.at);
+        let type_only = self.dts || site.type_only;
+        let (pos, line, col, phase) = (spot.pos, spot.line, spot.col, site.phase);
+        self.facts.names.named.push(Named { specifier: specifier.to_string(), pos, line, col, type_only, phase });
+    }
+
+    /// `export { a }` of an imported name: the parser lists it with the module of the import, so knip's
+    /// `staticExports` loop imports that module once more, where the import names it and as type-only as the import.
+    fn name_exported_imports(&mut self, export: &ExportNamedDeclaration) {
+        for specifier in &export.specifiers {
+            let found = identifier_name(&specifier.local).and_then(|local| self.exportable.get(&local).cloned());
+            if let Some((module, site)) = found {
+                self.name(&module, site);
+            }
         }
     }
 
@@ -412,6 +433,9 @@ impl<'s> Collector<'s> {
     ) {
         if specifier.is_empty() {
             return;
+        }
+        if !is_builtin(specifier) {
+            self.name(specifier, site);
         }
         let target = match self.modules.classify(specifier, self.file) {
             Resolution::Builtin => return,
@@ -520,6 +544,10 @@ impl<'s> Collector<'s> {
                 || matches!(entry, ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type());
             let site = Site::new(import.source.span.start, type_only, Phase::Import);
             self.add_import(specifier, Some(&imported), alias, None, How::Plain, site);
+            if imported != STAR && !is_builtin(specifier) {
+                let exported = Site::new(site.at, type_only, Phase::Export);
+                self.exportable.insert(local.clone(), (specifier.to_string(), exported));
+            }
             if of_package {
                 self.package_locals.insert(local.clone());
             }
@@ -903,8 +931,10 @@ impl<'s> Collector<'s> {
         }
         if !self.facts.scripts.is_empty() {
             self.facts.unclassified.push("a script of a call".to_string());
+            self.facts.names.gaps.push("a script of a call");
         }
         self.facts.packages.sort_by_key(|item| item.phase);
+        self.facts.names.named.sort_by_key(|item| item.phase);
         self.facts.duplicates = self.aliased.into_iter().map(|(_, spots)| spots).collect();
         Ok(self.facts)
     }
@@ -927,6 +957,7 @@ impl<'a> Visit<'a> for Collector<'_> {
     fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
         if !self.in_namespace(it.span.start, it.span.end) {
             self.recorded_exports(it);
+            self.name_exported_imports(it);
         }
         if self.reads_exports(it.span) {
             self.export_specifiers(it);

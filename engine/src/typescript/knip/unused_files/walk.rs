@@ -181,7 +181,10 @@ impl Walk<'_> {
                 continue;
             }
             let (plain, skipped) = (self.facts_of(&path, false)?, self.facts_of(&path, true)?);
-            if plain.packages != skipped.packages || plain.unclassified != skipped.unclassified {
+            if plain.names != skipped.names
+                || plain.packages != skipped.packages
+                || plain.unclassified != skipped.unclassified
+            {
                 return hand(format!("packages of {entry}, an entry of a call"));
             }
             let has_exports = !plain.exports.is_empty() && self.start.entry_exports;

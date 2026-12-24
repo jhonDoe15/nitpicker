@@ -193,6 +193,8 @@ nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-unused-exports", "knip's unused exports, types, enum and namespace members and duplicates of a workspace", "\
 nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
+    internal("typescript-knip-dependencies", "knip's dependency, binary and unresolved import issues of a workspace", "\
+nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

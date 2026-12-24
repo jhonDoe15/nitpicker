@@ -40,6 +40,25 @@ pub(in crate::typescript::knip) struct Package {
     pub phase: Phase,
 }
 
+/// A module name as it is written, for the dependency checks, which resolve it with knip's own resolver: every
+/// `addImport` call for a name that is no Node module, project files included.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::typescript::knip) struct Named {
+    pub specifier: String,
+    pub pos: usize,
+    pub line: usize,
+    pub col: usize,
+    pub type_only: bool,
+    pub(super) phase: Phase,
+}
+
+/// The modules a file names, in knip's order, and the constructs that name more than is listed here.
+#[derive(Default, Debug, PartialEq)]
+pub(in crate::typescript::knip) struct Names {
+    pub named: Vec<Named>,
+    pub gaps: Vec<&'static str>,
+}
+
 pub(super) fn identifier_of(identifier: Option<&str>) -> String {
     identifier.unwrap_or(SIDE_EFFECTS).to_string()
 }

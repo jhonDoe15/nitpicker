@@ -4,7 +4,7 @@
 //! Whatever this port does not follow exactly hands the workspace back to knip.
 mod collect;
 mod explore;
-mod imports;
+pub(super) mod imports;
 mod refs;
 
 #[cfg(test)]
@@ -15,7 +15,7 @@ mod package_tests;
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Hand, analysed, hand, ignore_matchers, is_ignored};
+use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
 pub(super) use collect::{Facts, Reading, comments_import, facts};
 use collect::{Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
@@ -73,6 +73,13 @@ fn issue(spot: &Spot) -> Value {
 
 fn member_issue(parent: &str, spot: &Spot) -> Value {
     json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
+}
+
+/// The modules named by every project file the entries reach, for the dependency checks.
+pub(super) fn module_names(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, imports::Names>), Hand> {
+    let mut analysed = analysed(dir, config, false)?;
+    let facts = std::mem::take(&mut analysed.facts);
+    Ok((analysed, facts.into_iter().map(|(path, found)| (path, found.names)).collect()))
 }
 
 /// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
