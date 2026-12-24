@@ -35,18 +35,25 @@ pub fn is_callback_of(function: Node) -> bool {
         })
 }
 
+/// `HandlerFacts`: what tells that a function handles requests.
+pub struct HandlerFacts<'a> {
+    pub handlers: &'a HashSet<u32>,
+    pub nest_bindings: &'a Bindings,
+    pub types: &'a FrameworkTypes,
+}
+
+/// `isRequestHandler`.
+pub fn is_request_handler(function: Node, facts: &HandlerFacts) -> bool {
+    facts.handlers.contains(&function.index) || is_nest_handler(function, facts.nest_bindings) || is_typed_handler(facts.types, function)
+}
+
 /// `enclosingContext`.
-pub fn enclosing_context<'v>(
-    call: Node<'v>,
-    handlers: &HashSet<u32>,
-    nest_bindings: &Bindings,
-    types: &FrameworkTypes,
-) -> Option<Enclosing<'v>> {
+pub fn enclosing_context<'v>(call: Node<'v>, facts: &HandlerFacts) -> Option<Enclosing<'v>> {
     for function in call.ancestors().filter(|ancestor| FUNCTIONS.contains(&ancestor.kind())) {
         if function.flag("async") {
             return Some(Enclosing { is_async: true, function });
         }
-        if handlers.contains(&function.index) || is_nest_handler(function, nest_bindings) || is_typed_handler(types, function) {
+        if is_request_handler(function, facts) {
             return Some(Enclosing { is_async: false, function });
         }
         if !is_callback_of(function) {

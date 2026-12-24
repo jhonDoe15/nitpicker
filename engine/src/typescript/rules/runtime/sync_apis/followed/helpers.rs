@@ -1,10 +1,11 @@
-//! `request-handlers/helper-calls.mts`: a function of the file that blocks and is called where blocking matters.
-use super::super::contexts::{Enclosing, bound_variable, is_callback_of};
+//! `request-handlers/helper-calls.mts`: a function of the file that blocks and that a request handler reaches.
+use super::super::contexts::{Enclosing, HandlerFacts, bound_variable, is_callback_of, is_request_handler};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::react::{is_function, name_of};
 use crate::typescript::rules::runtime::processes::resolve::symbol_references;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashSet;
 
 const KEEPING_OPERATORS: [&str; 2] = ["??=", "||="];
 
@@ -43,25 +44,58 @@ fn writes_state<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> bool {
     function.descendants().into_iter().any(|node| written(node).is_some_and(|target| is_outside(env, target, function)))
 }
 
-/// `reachedThroughCall`: whether the calling side is an async function, and the function that blocks.
-pub fn reached_through_call<'v>(
-    env: Env<'_, '_, 'v>,
-    node: Node<'v>,
-    blocked: impl Fn(Node<'v>) -> Option<Enclosing<'v>>,
-) -> Option<Enclosing<'v>> {
-    let helper = node.ancestors().filter(|ancestor| is_function(*ancestor)).find(|function| !is_callback_of(*function))?;
-    if helper.flag("async") {
-        return None;
+struct Step<'v> {
+    handled: bool,
+    function: Node<'v>,
+}
+
+fn owner_of<'v>(node: Node<'v>, facts: &HandlerFacts) -> Option<Step<'v>> {
+    for function in node.ancestors().filter(|ancestor| is_function(*ancestor)) {
+        if is_request_handler(function, facts) {
+            return Some(Step { handled: true, function });
+        }
+        if !is_callback_of(function) {
+            return Some(Step { handled: false, function });
+        }
     }
-    let variable = bound_variable(env, helper)?;
-    if is_kept_in_place(node) || writes_state(env, helper) {
-        return None;
+    None
+}
+
+fn callers_of<'v>(env: Env<'_, '_, 'v>, function: Node<'v>, facts: &HandlerFacts, ignored: &impl Fn(Node<'v>) -> bool) -> Vec<Step<'v>> {
+    let Some(variable) = bound_variable(env, function) else { return Vec::new() };
+    if writes_state(env, function) {
+        return Vec::new();
     }
-    let found = symbol_references(env, helper, variable)
+    symbol_references(env, function, variable)
         .into_iter()
         .map(|reference| reference.identifier)
         .filter_map(|identifier| identifier.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(identifier)))
-        .filter(|call| !is_kept_in_place(*call))
-        .find_map(blocked)?;
-    Some(Enclosing { is_async: found.is_async, function: helper })
+        .filter(|call| !is_kept_in_place(*call) && !ignored(*call))
+        .filter_map(|call| owner_of(call, facts))
+        .collect()
+}
+
+/// `reachedFromHandler`: the function that blocks, when a request handler reaches it through calls of the file.
+pub fn reached_from_handler<'v>(
+    env: Env<'_, '_, 'v>,
+    node: Node<'v>,
+    facts: &HandlerFacts,
+    ignored: impl Fn(Node<'v>) -> bool,
+) -> Option<Enclosing<'v>> {
+    let start = owner_of(node, facts).filter(|step| !step.handled && !is_kept_in_place(node))?;
+    let mut pending = vec![start.function];
+    let mut seen = HashSet::from([start.function.index]);
+    let mut index = 0;
+    while index < pending.len() {
+        for caller in callers_of(env, pending[index], facts, &ignored) {
+            if caller.handled {
+                return Some(Enclosing { is_async: false, function: start.function });
+            }
+            if seen.insert(caller.function.index) {
+                pending.push(caller.function);
+            }
+        }
+        index += 1;
+    }
+    None
 }

@@ -169,13 +169,10 @@ const blockers: CaseRow[] = [
   ],
   [
     `${FS} export async function load(path) { const read = () => readFileSync(path); return await Promise.all([read(), writeFileSync("a.txt", "")]); }`,
-    [
-      ...blocking('readFileSync'),
-      ...suggested(
-        'writeFileSync',
-        `${FS}\nimport { writeFile } from "node:fs/promises"; export async function load(path) { const read = () => readFileSync(path); return await Promise.all([read(), await writeFile("a.txt", "")]); }`,
-      ),
-    ],
+    suggested(
+      'writeFileSync',
+      `${FS}\nimport { writeFile } from "node:fs/promises"; export async function load(path) { const read = () => readFileSync(path); return await Promise.all([read(), await writeFile("a.txt", "")]); }`,
+    ),
   ],
   [
     'import express from "express"; import { readFileSync } from "node:fs"; const app = express(); app.get("/", (req, res) => { res.send(readFileSync("a")); });',

@@ -48,3 +48,18 @@ export function use(request: Req, response: Response) {
 }
 export async function load(id: string) { const local = () => readFileSync(id); return [settings(), local()]; }
 export const start = (state: object) => setInterval(() => writeFileSync('state.json', JSON.stringify(state)), 1000);
+function deep() { return readFileSync('aa'); }
+const shallow = () => deep();
+async function awaited() { return inAsync(); }
+function inAsync() { return readFileSync('bb'); }
+function fromRoute() { return readFileSync('cc'); }
+let page: Buffer | undefined;
+function behindCache() { return readFileSync('dd'); }
+function cache() { if (!page) page = behindCache(); return page; }
+function never() { return readFileSync('ee'); }
+export async function send() { return never(); }
+function round(n: number): unknown { return n > 0 ? square(n - 1) : readFileSync('ff'); }
+function square(n: number): unknown { return round(n); }
+const app = express();
+app.get('/', async (request, response) => { response.send(fromRoute()); });
+export async function chain(request: Req, response: Response) { response.send([shallow(), await awaited(), cache()]); }

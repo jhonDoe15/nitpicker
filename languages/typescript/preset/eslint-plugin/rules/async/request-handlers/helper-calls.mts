@@ -2,11 +2,18 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { findVariable, isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { ancestorsOf, nodesWithoutNested, nodeChildren } from '../../typed/node-views.mts';
 import type { Context } from '../../security/security-values.mts';
-import { boundVariable, isCallbackOf, type EnclosingContext } from '../async-contexts.mts';
+import {
+  boundVariable,
+  isCallbackOf,
+  isRequestHandler,
+  type EnclosingContext,
+  type HandlerFacts,
+} from '../async-contexts.mts';
 import { SYNCHRONOUS_CALLBACK_METHODS } from '../sync-node-apis.mts';
 
 type FunctionNode = EnclosingContext['fn'];
-export type Reached = { readonly kind: EnclosingContext['kind']; readonly helper: FunctionNode };
+type Step = { readonly handled: boolean; readonly fn: FunctionNode };
+export type Reached = { readonly helper: FunctionNode };
 
 const CALLBACK_METHOD_NAMES = new Set(SYNCHRONOUS_CALLBACK_METHODS);
 const KEEPING_OPERATORS = new Set(['??=', '||=']);
@@ -61,25 +68,52 @@ function calls(variable: TSESLint.Scope.Variable): TSESTree.CallExpression[] {
   });
 }
 
-export function reachedThroughCall(
+function ownerOf(node: TSESTree.Node, facts: HandlerFacts): Step | undefined {
+  for (const fn of ancestorsOf(node).filter(isFunctionNode)) {
+    if (isRequestHandler(fn, facts)) {
+      return { handled: true, fn };
+    }
+    if (!isCallbackOf(fn, CALLBACK_METHOD_NAMES)) {
+      return { handled: false, fn };
+    }
+  }
+  return undefined;
+}
+
+type Reach = HandlerFacts & { readonly ignored: (call: TSESTree.Node) => boolean };
+
+function callersOf(context: Context, fn: FunctionNode, facts: Reach): Step[] {
+  const variable = boundVariable(context, fn);
+  if (variable === undefined || writesState(context, fn)) {
+    return [];
+  }
+  return calls(variable)
+    .filter((call) => !isKeptInPlace(call) && !facts.ignored(call))
+    .map((call) => ownerOf(call, facts))
+    .filter((owner) => owner !== undefined);
+}
+
+export function reachedFromHandler(
   context: Context,
   node: TSESTree.Node,
-  blocked: (call: TSESTree.Node) => EnclosingContext | undefined,
+  facts: Reach,
 ): Reached | undefined {
-  const helper = ancestorsOf(node)
-    .filter(isFunctionNode)
-    .find((fn) => !isCallbackOf(fn, CALLBACK_METHOD_NAMES));
-  const variable =
-    helper === undefined || helper.async ? undefined : boundVariable(context, helper);
-  if (helper === undefined || variable === undefined) {
+  const start = ownerOf(node, facts);
+  if (start === undefined || start.handled || isKeptInPlace(node)) {
     return undefined;
   }
-  if (isKeptInPlace(node) || writesState(context, helper)) {
-    return undefined;
+  const pending = [start.fn];
+  const seen = new Set(pending);
+  for (const current of pending) {
+    for (const caller of callersOf(context, current, facts)) {
+      if (caller.handled) {
+        return { helper: start.fn };
+      }
+      if (!seen.has(caller.fn)) {
+        seen.add(caller.fn);
+        pending.push(caller.fn);
+      }
+    }
   }
-  const found = calls(variable)
-    .filter((call) => !isKeptInPlace(call))
-    .map((call) => blocked(call))
-    .find((each) => each !== undefined);
-  return found === undefined ? undefined : { kind: found.kind, helper };
+  return undefined;
 }

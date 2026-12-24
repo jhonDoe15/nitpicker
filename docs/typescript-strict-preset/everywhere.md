@@ -2023,9 +2023,10 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `express`, `fastify` or `next` (`Request` and `Response`, `FastifyRequest` and `FastifyReply`,
   `NextApiRequest` and `NextApiResponse`), or it is typed, or returned by a function typed to
   return, `RequestHandler`, `ErrorRequestHandler` or `NextApiHandler`. A function of the same file
-  that makes the call and is called from a handler or an `async` function is followed one call
-  deep, unless the call is the right side of `??=` or `||=` or the function writes state outside
-  itself (it keeps what it read). Not reported: module top level, an `async`
+  that makes the call is reported when a request handler reaches it, directly or through other
+  functions of the file, async or not, unless a call on the way is the right side of `??=` or `||=`
+  or a function on the way writes state outside itself (it keeps what it read). A function that only
+  an `async` function other than a handler calls is not reported. Not reported: module top level, an `async`
   function invoked in place at module top level (`(async () => { ... })()`), a file that has a
   shebang, a worker script (a file that reads `parentPort` or `workerData` from
   `node:worker_threads`), the worker branch of an `isMainThread` test

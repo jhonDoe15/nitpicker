@@ -18,7 +18,7 @@ import {
   routeHandlers,
   type EnclosingContext,
 } from './async-contexts.mts';
-import { reachedThroughCall } from './request-handlers/helper-calls.mts';
+import { reachedFromHandler } from './request-handlers/helper-calls.mts';
 import { frameworkTypes, type FrameworkTypes } from './request-handlers/typed-handlers.mts';
 import {
   FRAMEWORK_MODULES,
@@ -217,9 +217,12 @@ function reportCandidates(
     }
     const reached = isWorkerBranch(candidate.node, scope.workerBindings)
       ? undefined
-      : reachedThroughCall(context, candidate.node, blocked);
+      : reachedFromHandler(context, candidate.node, {
+          ...surroundings,
+          ignored: (call) => isWorkerBranch(call, scope.workerBindings),
+        });
     if (reached !== undefined) {
-      const found = { kind: reached.kind, fn: reached.helper };
+      const found = { kind: 'handler', fn: reached.helper } as const;
       reportBlocking(context, candidate, { found, inHelper: true });
     }
   }

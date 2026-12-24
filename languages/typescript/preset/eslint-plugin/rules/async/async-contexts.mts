@@ -229,23 +229,28 @@ export function isStartupFunction(context: Context, fn: FunctionNode): boolean {
   return true;
 }
 
+export type HandlerFacts = {
+  readonly handlers: ReadonlySet<Handler>;
+  readonly nestBindings: ModuleBindings;
+  readonly types: FrameworkTypes;
+};
+
+export function isRequestHandler(
+  fn: FunctionNode,
+  { handlers, nestBindings, types }: HandlerFacts,
+): boolean {
+  return handlers.has(fn) || isNestHandler(fn, nestBindings) || isTypedHandler(types, fn);
+}
+
 export function enclosingContext(
   call: TSESTree.Node,
-  {
-    handlers,
-    nestBindings,
-    types,
-  }: {
-    readonly handlers: ReadonlySet<Handler>;
-    readonly nestBindings: ModuleBindings;
-    readonly types: FrameworkTypes;
-  },
+  facts: HandlerFacts,
 ): EnclosingContext | undefined {
   for (const fn of ancestorsOf(call).filter(isFunctionNode)) {
     if (fn.async) {
       return { kind: 'async', fn };
     }
-    if (handlers.has(fn) || isNestHandler(fn, nestBindings) || isTypedHandler(types, fn)) {
+    if (isRequestHandler(fn, facts)) {
       return { kind: 'handler', fn };
     }
     if (!isCallbackOf(fn, CALLBACK_METHOD_NAMES)) {
