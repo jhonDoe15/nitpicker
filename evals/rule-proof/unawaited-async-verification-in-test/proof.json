@@ -1,0 +1,140 @@
+{
+  "issue": 4968,
+  "language": "java",
+  "rules": ["UnawaitedAsyncVerificationInTest"],
+  "expect": "Reports a verify in a Spring context test that does not wait for a method the code calls only on another thread. Silent once it waits. No wrong reports.",
+  "cases": [
+    {
+      "name": "recovery-mail-on-virtual-thread",
+      "kind": "fix",
+      "repo": "https://github.com/financas-ia/financas-ia-backend-java",
+      "commit": "fd1b9e617ac0e9af48eac88150dcc637bfc962b2",
+      "fixed": "b59421017600c7154b54f99922a68ee7f7e5688c",
+      "files": [
+        "src/main/java/com/example/financas/shared/mail/MailService.java",
+        "src/main/java/com/example/financas/auth/service/PasswordRecoveryService.java",
+        "src/test/java/com/example/financas/support/PostgresIT.java",
+        "src/test/java/com/example/financas/db/NormalizeEmailCpfIT.java",
+        "src/test/java/com/example/financas/db/RlsHttpIT.java"
+      ],
+      "at": [
+        {
+          "file": "src/test/java/com/example/financas/db/NormalizeEmailCpfIT.java",
+          "lines": [104, 104]
+        },
+        {
+          "file": "src/test/java/com/example/financas/db/RlsHttpIT.java",
+          "lines": [268, 269]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/mockito/mockito-core/5.14.2/mockito-core-5.14.2.jar",
+          "sha256": "2296141c1e1f2e1ae35c08d36a9ab4563ecd66e03533fe82630a764e7aa49182"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-test/7.0.8/spring-test-7.0.8.jar",
+          "sha256": "6ffb7796075a204915edc4bb9e54dc420183cecb520d753004f660f153763c8e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.8/spring-web-7.0.8.jar",
+          "sha256": "4d4ed7ecb0453d25d735ea27d025ea36b003c3d29cb7d006bedd6d5188a2f5c0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.8/spring-core-7.0.8.jar",
+          "sha256": "726ba2a5130833644bdf267a55ff26e1f52e8dcc9aa1ffa06904ca9c14619f25"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/7.0.8/spring-beans-7.0.8.jar",
+          "sha256": "6ec2e361a8872a71d8b1ff66f1bcb8cfa29fcc437931998919da7cecfb59b45b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/7.0.8/spring-context-7.0.8.jar",
+          "sha256": "1eb7d552414ebac00e30ab3e809138d810785f6d2c4271db77cdf0181f308f19"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/7.0.8/spring-tx-7.0.8.jar",
+          "sha256": "57e8fdb6de949e7ec2617683fec03af0253bdbdf4bf3d2651a926a94413df283"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jdbc/7.0.8/spring-jdbc-7.0.8.jar",
+          "sha256": "7d6bbf130ed919d5f4f01ec0ea771ab59ac3936ab29f50fd3a705c0119871e32"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-test/4.0.7/spring-boot-test-4.0.7.jar",
+          "sha256": "8879b4a336972eb498ca6606266e6ecdae911964c0a480d3f4bf37a6c2455b33"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.7/spring-boot-4.0.7.jar",
+          "sha256": "edb984d0bc80d209bed271e6d334fbfbfcf11cc4c1ef5059adc31c5bde7b1d7c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-webmvc-test/4.0.7/spring-boot-webmvc-test-4.0.7.jar",
+          "sha256": "06180d3ee7f9019880b0528cc93164f8f038e35007bd99a40fbe52892d96a955"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-client-chat/2.0.0/spring-ai-client-chat-2.0.0.jar",
+          "sha256": "cb0e199611d1397eec67f8992c0b16a626d316547cf709d483a90d73fc47aeba"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-model/2.0.0/spring-ai-model-2.0.0.jar",
+          "sha256": "23d91239aa950445d25e269faaed53facf66ff48dcba5284659e59ca62e5e9dc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-model-chat-memory-repository-redis/2.0.0/spring-ai-model-chat-memory-repository-redis-2.0.0.jar",
+          "sha256": "72094c9d343be2245eeefe4a12fd5440d780ac63dd7731a713c53724e73045e8"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/jayway/jsonpath/json-path/2.9.0/json-path-2.9.0.jar",
+          "sha256": "11a9ee6f88bb31f1450108d1cf6441377dec84aca075eb6bb2343be157575bea"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/tools/jackson/core/jackson-databind/3.0.4/jackson-databind-3.0.4.jar",
+          "sha256": "bd2159939b413651415bb9c4e08f14aac75748008af9bb95855918a3bd92474d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/tools/jackson/core/jackson-core/3.0.4/jackson-core-3.0.4.jar",
+          "sha256": "e07428df3c608f90a39f030d14755cea514b944e8148b2f95c9521e082c6959b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar",
+          "sha256": "ab83ef9e51ac4597d59d26b4b58812129550e2f579a404c8af7d09f5ce5b4293"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/assertj/assertj-core/3.26.3/assertj-core-3.26.3.jar",
+          "sha256": "4c2f86418ff47ee6b67fbc6adb194e80219b793281b3bda28799d4425bc9a0bd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/1.20.4/testcontainers-1.20.4.jar",
+          "sha256": "bb5701004c1c867350f56297b0b34343e3be31fdc7e86fd4683b7d8e3e1f8178"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/postgresql/1.20.4/postgresql-1.20.4.jar",
+          "sha256": "ae060152e5e41fbb71693b5fad5b92ef33deef9663063a4db355de8b4eaa6e76"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/jdbc/1.20.4/jdbc-1.20.4.jar",
+          "sha256": "e22fddee3f7e9b402276052935fa2884350e96038b19ccd5cb808b3945719671"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/database-commons/1.20.4/database-commons-1.20.4.jar",
+          "sha256": "e6be29a38d86a7afa4b77d8726e1a32250e8746fe810f8c26b354cc265b8202f"
+        }
+      ]
+    },
+    {
+      "name": "financas-later",
+      "kind": "sample",
+      "repo": "https://github.com/financas-ia/financas-ia-backend-java",
+      "commit": "5530c6163b02b57086a53e0b6d96cc2abd0acff0",
+      "files": ["src"]
+    },
+    {
+      "name": "jhipster-mocked-async-mail",
+      "kind": "sample",
+      "repo": "https://github.com/jhipster/jhipster-sample-app",
+      "commit": "cd6f935f6733d51b7051d1f50d418263ebc0dcd2",
+      "files": ["src/main/java", "src/test/java"]
+    }
+  ]
+}
