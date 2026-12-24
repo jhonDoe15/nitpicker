@@ -1,11 +1,10 @@
 use super::{Declared, Source, Traits, Visibility, names, tokens};
 use crate::near::canonical::canonical_tree;
 use crate::near::keys::{Bound, KeyMode, digest, key_of};
-use crate::near::search::parse_tree;
-use crate::near::tree::{Node, Tree, contains, make, none, pre_order};
+use crate::near::tree::{Node, Tree, contains, from_unit, make, none, pre_order};
 use crate::near::units::{TreeNode, Unit};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -30,6 +29,8 @@ pub struct Row {
     pub exact_key: String,
     pub origins: Vec<String>,
     pub operations: usize,
+    #[serde(skip)]
+    pub reads: usize,
     pub distinct: bool,
     pub shape: BodyShape,
     pub visibility: Visibility,
@@ -42,6 +43,8 @@ pub struct Row {
     pub tree: Tree,
     #[serde(skip)]
     pub names: Vec<String>,
+    #[serde(skip)]
+    pub returns: Option<String>,
 }
 
 const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
@@ -85,37 +88,40 @@ fn distinct(node: &Node) -> bool {
 }
 
 fn shape(body: &Node) -> BodyShape {
-    let [only] = body.children.as_slice() else { return BodyShape::Logic };
+    let [only] = body.children.as_slice() else {
+        return BodyShape::Logic;
+    };
     let value = if only.is("return") || only.is("evaluate") { only.child(0) } else { only };
-    if value.is("literal") || (value.is("name") && !value.is_bound()) {
+    if value.is("literal") || value.is("name") {
         return BodyShape::Constant;
     }
     if value.is("member") && value.child(0).category() == "expression" && value.child(0).children.is_empty() {
         return BodyShape::FieldRead;
     }
-    let plain = |node: &std::rc::Rc<Node>| node.is_bound() || node.is("literal") || node.is("this");
-    let simple = |node: &std::rc::Rc<Node>| !contains(node, &|inner| inner.is("call"), &|_| false);
+    let plain = |node: &std::sync::Arc<Node>| node.is_bound() || node.is("literal") || node.is("this");
+    let simple = |node: &std::sync::Arc<Node>| !contains(node, &|inner| inner.is("call"), &|_| false);
     let forwards = (value.is("call") || value.is("new"))
         && value.children.first().is_some_and(simple)
         && value.children.iter().skip(1).all(plain);
     if forwards { BodyShape::Forward } else { BodyShape::Logic }
 }
 
-pub fn canonical(source: &Source, unit: &Unit) -> Option<Tree> {
+pub fn canonical(source: &Source, unit: &Unit) -> Tree {
     let scope = names::fallback(source, &unit.name);
-    let json = serde_json::to_string(&resolved(&unit.tree, source, scope.as_deref())).ok()?;
-    Some(canonical_tree(parse_tree(&json).ok()?).tree)
+    canonical_tree(from_unit(&resolved(&unit.tree, source, scope.as_deref()))).tree
 }
 
-fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
-    let tree = canonical(source, unit)?;
-    let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
+fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Option<Row> {
+    let tree = canonical(source, unit);
+    let [_, parameters, _] = unit.tree.children.as_slice() else {
+        return None;
+    };
     let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
     let mut bound = HashSet::new();
     bound_names(&unit.tree, &mut bound);
     let (start, end) = (unit.start?, unit.end?);
-    let lines = source.text.lines().skip(start as usize - 1).take((end - start) as usize + 1);
-    let written = lines.collect::<Vec<_>>().join("\n");
+    let lines = text.iter().skip(start as usize - 1).take((end - start) as usize + 1);
+    let written = lines.copied().collect::<Vec<_>>().join("\n");
     let fallback = names::fallback(source, &unit.name);
     let body = tokens::body(&tokens::Scope { source, fallback, bound: &bound, parameters: &names }, &written);
     let types: Vec<Option<String>> =
@@ -128,7 +134,11 @@ fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
     let mut inner = Vec::new();
     pre_order(block, &mut inner);
     let modifiers = unit.tree.value.as_deref().unwrap_or("");
-    let signature = format!("{types:?}|{:?}|{modifiers}|{}", body.origins, declared.extra);
+    let scope = names::fallback(source, &unit.name);
+    let qualified = |written: &str| names::qualified(source, scope.as_deref(), written);
+    let resolved: Vec<Option<String>> = types.iter().map(|one| one.as_deref().map(qualified)).collect();
+    let signature = format!("{resolved:?}|{:?}|{modifiers}|{}", body.origins, qualified(&declared.extra));
+    let returns = unit.tree.children.first().and_then(text_of).map(|written| qualified(&written));
     let uses_this = inner.iter().any(|node| node.is("this"));
     let mut traits = declared.traits.clone();
     traits.instance |= uses_this;
@@ -144,6 +154,7 @@ fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
         parameters: types,
         origins: body.origins.into_iter().collect(),
         operations,
+        reads: inner.iter().filter(|node| node.is("member")).count(),
         distinct: inner.iter().any(|node| distinct(node)),
         shape: shape(block),
         visibility: declared.visibility,
@@ -152,14 +163,14 @@ fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
         traits,
         tree: block.clone(),
         names,
+        returns,
     })
 }
 
-fn alone(source: &Source, declared: &Declared) -> bool {
-    source.units.iter().filter(|(_, other)| other.line == declared.line).count() == 1
-}
-
 pub fn rows(source: &Source) -> Vec<Row> {
-    let units = source.units.iter().filter(|(_, declared)| alone(source, declared));
-    units.filter_map(|(unit, declared)| row(source, unit, declared)).collect()
+    let mut starting: HashMap<u32, usize> = HashMap::new();
+    source.units.iter().for_each(|(_, declared)| *starting.entry(declared.line).or_default() += 1);
+    let text: Vec<&str> = source.text.lines().collect();
+    let alone = source.units.iter().filter(|(_, declared)| starting[&declared.line] == 1);
+    alone.filter_map(|(unit, declared)| row(source, &text, unit, declared)).collect()
 }

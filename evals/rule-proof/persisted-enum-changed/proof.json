@@ -2,7 +2,7 @@
   "issue": 5026,
   "language": "java",
   "rules": ["persisted-enum-changed"],
-  "expect": "Reports a change that makes stored rows read as another constant or fail to load, which no other check sees because it needs both revisions. No wrong reports.",
+  "expect": "Reports a change that makes stored rows read as another constant or fail to load, which no other check sees because it needs both revisions. No wrong reports. Not run by the gate: no finding on real code yet (none on the histories since 2024 of Artemis, hertzbeat, thingsboard and halo), so the share of wrong reports is unmeasured.",
   "runner": "command",
   "command": [
     "migrations",

@@ -45,7 +45,7 @@ export function createCheckAnalyzer({
   command,
   runner,
   entryPath,
-  extraArguments = () => [],
+  extraArguments,
   environmentToken,
 }: CheckAnalyzerOptions): CheckAnalyzer {
   const sourceHash = hashConfiguration(runner);

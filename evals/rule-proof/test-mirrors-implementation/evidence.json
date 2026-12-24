@@ -1,0 +1,116 @@
+{
+  "id": "test-mirrors-implementation",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 8,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "copied-formula",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "09228a798c62",
+          "rule": "test-mirrors-implementation",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "The expected value repeats how celsiusToFahrenheit computes it, so a wrong formula passes. Write the value the test expects, or derive it another way.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "0ba90d6824fb",
+          "rule": "MagicNumber",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'1e-9' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6a842d6032f1",
+          "rule": "MagicNumber",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'9.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b8005b12af99",
+          "rule": "MagicNumber",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'5.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e613d7d4d161",
+          "rule": "MagicNumber",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'32.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "063caeb561c4",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MagicNumberCheck",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'1e-9' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1883f602c0e4",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MagicNumberCheck",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'5.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8485291fbb24",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MagicNumberCheck",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'32.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c24375f185f7",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MagicNumberCheck",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "'9.0' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "algorithms-conversions",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

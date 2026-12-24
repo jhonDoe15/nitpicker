@@ -23,6 +23,7 @@ export const MAIN_SOURCE_RULES = [
   'SelfBuiltClient',
   'HandBuiltBean',
   'SpringSecurityShadowedMatcher',
+  'ConfigurationPropertiesNotValidated',
 ];
 
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';

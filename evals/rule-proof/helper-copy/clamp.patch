@@ -1,0 +1,15 @@
+diff --git a/packages/math/src/segment.ts b/packages/math/src/segment.ts
+index 514abc8..75825c4 100644
+--- a/packages/math/src/segment.ts
++++ b/packages/math/src/segment.ts
+@@ -19,6 +19,10 @@ import {
+ 
+ import type { GlobalPoint, LineSegment, LocalPoint, Radians } from "./types";
+ 
++const bounded = (value: number, min: number, max: number) => {
++  return Math.min(Math.max(value, min), max);
++};
++
+ /**
+  * Create a line segment from two points.
+  *

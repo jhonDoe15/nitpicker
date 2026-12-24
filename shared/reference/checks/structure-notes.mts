@@ -152,11 +152,6 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
-  'persisted-enum-changed': [
-    'An enum stored by a JPA entity whose constants move, disappear or are renamed.',
-    'Rows already stored read as another constant, or fail to load, and no test on an empty database sees it.',
-    'Append new constants at the end, or add a migration that rewrites the stored values.',
-  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',
@@ -203,9 +198,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Return a copy or a read-only view, or add an operation to the owner that makes the change.',
   ],
   'context-threading': [
-    'A parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read at most a third of its fields.',
-    'Passing a whole context for a few of its fields makes every caller build all of it and hides what the code really needs.',
-    'Pass the values that are read, or a small type with just them.',
+    'A parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read one field of it.',
+    'Passing a whole context for one of its fields makes every caller build all of it and hides what the code really needs.',
+    'Pass only that field, or a narrower type that has it.',
   ],
   'caller-protocol': [
     'The same 3 or more steps on one value of a project class, repeated by 3 or more callables in 2 or more modules.',
@@ -223,9 +218,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Call the last function directly, or give the middle layers work of their own.',
   ],
   'disjoint-consumer-groups': [
-    'The exported members of one module or class, used from other modules, that split into 2 or more groups no caller module uses together and that share no field or helper.',
-    'A module that serves unrelated groups of callers is several modules in one, so a change for one group touches the others.',
-    'Split the module along the groups.',
+    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper and that each use a field.',
+    'A class that serves unrelated groups of callers with separate state is several classes in one, so a change for one group touches the others.',
+    'Split the class along the groups.',
   ],
   'data-clump': [
     'The same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules.',
@@ -256,6 +251,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'helper-copy': [
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
+    'A fix or a new case reaches one copy and not the others.',
+    'Delete the copy and call the named function.',
   ],
   'second-library': [
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
