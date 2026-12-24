@@ -1,4 +1,6 @@
 use super::failure_signals::{is_boolean_failure_return, records_failure_state};
+use super::super::silent::logs::Logs;
+use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, tells_listener};
 use super::shapes::{in_catch_scope, last_name, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -32,8 +34,8 @@ pub fn is_failure_return(statement: Node) -> bool {
     let Some(value) = statement.node("argument").map(unwrap) else { return false };
     match value.kind() {
         "CallExpression" => value.node("callee").and_then(last_name).is_some_and(|name| FAILURE_RESULT.is_match(&name)),
-        "NewExpression" => true,
-        "ObjectExpression" => !value.nodes("properties").is_empty(),
+        "NewExpression" => !is_empty_collection(value),
+        "ObjectExpression" => !is_empty_object(value),
         _ => false,
     }
 }
@@ -82,13 +84,20 @@ fn declared_names(handler: Node) -> Vec<String> {
     names
 }
 
-pub fn handles_in_body(handler: Node) -> bool {
+pub fn handles_in_body<'s>(logs: &Logs<'_, '_, 's>, handler: Node<'s>) -> bool {
     let scoped: Vec<Node> = handler.subtree().filter(|node| in_catch_scope(*node, handler)).collect();
     let declared = declared_names(handler);
-    scoped.into_iter().any(|node| match node.kind() {
+    only_parses_text(handler) || scoped.into_iter().any(|node| match node.kind() {
         "ThrowStatement" => true,
-        "ReturnStatement" => is_failure_return(node) || is_boolean_failure_return(node),
-        "CallExpression" => is_error_response(node) || passes_new_error(node) || records_failure_state(node),
+        "ReturnStatement" => is_failure_return(node) || is_boolean_failure_return(node) || recovers(logs, node),
+        "ExpressionStatement" => recovers(logs, node),
+        "CallExpression" => {
+            is_error_response(node)
+                || passes_new_error(node)
+                || records_failure_state(node)
+                || keeps_failure(node)
+                || tells_listener(node)
+        }
         "AssignmentExpression" | "UpdateExpression" => records_outside(node, &declared),
         _ => false,
     })

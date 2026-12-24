@@ -86,3 +86,10 @@ fn every_form_of_a_logger_is_a_log() {
 fn a_default_in_disguise_is_reported() {
     assert_marked("disguised-defaults.ts");
 }
+
+/// A value that is kept in something the catch did not make, told apart by a flag, or handed on by a helper is not
+/// only logged. A formatter inside a log call and a logger under another spelling are.
+#[test]
+fn what_a_catch_does_not_own_is_not_a_log() {
+    assert_marked("fetched-and-flags.ts");
+}
