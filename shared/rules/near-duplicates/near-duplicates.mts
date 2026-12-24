@@ -221,7 +221,7 @@ function nearDuplicateFinding(
       difference: differenceOf(finding, pair),
       fix:
         fixOf(finding).replace('{run}', () => String(run)) +
-        localValueAdvice(finding.parameters ?? [], here),
+        localValueAdvice(finding.parameters ?? [], pair),
     },
   });
 }

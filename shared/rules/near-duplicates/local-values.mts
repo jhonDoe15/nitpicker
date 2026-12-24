@@ -37,16 +37,21 @@ function parameterNames(tree: TreeNode): string[] {
   return list === undefined ? [] : boundNames(list);
 }
 
-export function localValueAdvice(parameters: readonly NearHole[], copy: NearSide): string {
+function unreachableNames(holes: readonly NearHole[], copy: NearSide): string[] {
   const callerHas = new Set(parameterNames(copy.tree));
-  const unreachable = parameters
-    .filter(({ passable }) => passable)
-    .flatMap(({ a, b }) => {
-      const value = copy.side === 0 ? a : b;
-      const own = new Set(declaredWithin(value));
-      return boundNames(value).filter((name) => !(own.has(name) || callerHas.has(name)));
-    });
-  const names = [...new Set(unreachable)];
+  return holes.flatMap(({ a, b }) => {
+    const value = copy.side === 0 ? a : b;
+    const own = new Set(declaredWithin(value));
+    return boundNames(value).filter((name) => !(own.has(name) || callerHas.has(name)));
+  });
+}
+
+export function localValueAdvice(
+  parameters: readonly NearHole[],
+  copies: readonly NearSide[],
+): string {
+  const passable = parameters.filter((hole) => hole.passable);
+  const names = [...new Set(copies.flatMap((copy) => unreachableNames(passable, copy)))];
   return names.length === 0
     ? ''
     : ` Pass the value that reads ${listNames(names)} as a function, ` +

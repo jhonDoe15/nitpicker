@@ -105,6 +105,15 @@ describe('the advice for values that a caller cannot pass', () => {
     expect(advice).toBe(asFunction('total and chosen'));
   });
 
+  it('asks for a function where only the other copy reads a variable of its own', () => {
+    const advice = adviceFor(
+      functionOf('openTotals(orders, sink)', totals("'open'", 'orders.length')) +
+        functionOf('paidTotals(orders, sink)', totals("'paid'", 'total')),
+    );
+
+    expect(advice).toBe(asFunction('total'));
+  });
+
   it('keeps the short advice where the value reads only parameters, which the caller has', () => {
     const advice = adviceFor(
       functionOf('zoomIn(elements, state)', zoom('state.zoom + STEP')) +
