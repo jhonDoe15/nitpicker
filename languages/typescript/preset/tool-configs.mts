@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JAVASCRIPT_COMPILER_OPTIONS } from '../../javascript/preset/javascript-preset.mts';
-import { parsedTsconfig, projectLibs, projectRootFiles } from './modules/tsconfig-files.mts';
+import { libNames, parsedTsconfig, projectRootFiles } from './modules/tsconfig-files.mts';
 import {
   POLICY_COMPILER_OPTIONS,
   extendedProjectTsconfig,
@@ -270,7 +270,7 @@ function projectLayeredTsconfig(
     ...(withRootFiles ? projectRootFiles(projectDirectory, extended) : []),
     ...(forTypecheck ? runnerTypeFiles(runner, { projectDirectory, extended }) : []),
   ];
-  const lib = libsWithTestDom(projectLibs(projectDirectory, extended), QUALITY_TSCONFIG, {
+  const lib = libsWithTestDom(libNames(path.join(projectDirectory, extended)), QUALITY_TSCONFIG, {
     projectDirectory,
     layout,
   });

@@ -36,6 +36,16 @@ describe('codeFixStep', () => {
 });
 
 describe('createFixService', () => {
+  it('reads the newest target only TypeScript 7 knows', () => {
+    const root = temporaryRoot('nitpicker-code-fix-target-');
+    writeFileSync(path.join(root, 'tsconfig.json'), '{"compilerOptions":{"target":"es2026"}}');
+
+    const fixService = createFixService({ projectRoot: root, javascript: false, names: [] });
+
+    expect(fixService.host.getCompilationSettings().target).toBe(99);
+    fixService.dispose();
+  });
+
   it('has no snapshot of a file that does not exist', () => {
     const fixService = createFixService({
       projectRoot: '/nitpicker-no-such-project',

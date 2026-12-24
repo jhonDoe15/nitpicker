@@ -5,12 +5,12 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import {
   baseUrlOf,
-  knownToTypescript7,
   optionOverrides,
   refusedByTypescript7,
   removedOptions,
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
+import { parsedByOlderApi } from '../../../typescript-api/older-config/older-config.mts';
 import { olderDefaults } from '../project-defaults/older-defaults.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
@@ -27,16 +27,12 @@ function parsedOptions(
   if (config.error !== undefined) {
     return undefined;
   }
-  const { options, errors } = ts.parseJsonConfigFileContent(
+  const { options, errors } = parsedByOlderApi(
+    ts,
     { ...fieldsOf(config.config), include: [], files: [] },
-    ts.sys,
-    path.dirname(configPath),
-    undefined,
-    configPath,
+    { directory: path.dirname(configPath), configPath },
   );
-  return knownToTypescript7(ts, errors).every(({ code }) => NO_INPUT_CODES.has(code))
-    ? options
-    : undefined;
+  return errors.every(({ code }) => NO_INPUT_CODES.has(code)) ? options : undefined;
 }
 
 export function typescript7Overrides(
