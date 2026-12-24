@@ -177,3 +177,34 @@ dev = [{ name = "pytest" }]
     ]);
   });
 });
+
+describe('lockfile entries without a version or a descriptor range', () => {
+  it('reads them by name', () => {
+    const pnpm = lockOf('pnpm-lock.yaml', 'packages:\n  plain: {}\n  "@acme/x": {}\n');
+    const yarn = lockOf('yarn.lock', 'bare:\n  version "1.0.0"\n');
+    const uv = lockOf('uv.lock', '[[package]]\nname = "a"\n');
+
+    expect([versionsOf(pnpm), versionsOf(yarn), versionsOf(uv)]).toEqual([
+      { plain: [''], '@acme/x': [''] },
+      { bare: ['1.0.0'] },
+      { a: [''] },
+    ]);
+  });
+
+  it('gives no lock for a uv lock without packages or a file of another name', () => {
+    expect([
+      parseLockfile('uv.lock', 'version = 1').lock,
+      parseLockfile('poetry.lock', '').lock,
+    ]).toEqual([undefined, undefined]);
+  });
+
+  it('says which side lacks an added or removed package', () => {
+    const none = lockOf('yarn.lock', '');
+    const one = lockOf('yarn.lock', 'bare:\n  version "1.0.0"\n');
+
+    expect([changedPackages(none, one), changedPackages(one, none)]).toEqual([
+      new Map([['bare', 'bare none -> 1.0.0']]),
+      new Map([['bare', 'bare 1.0.0 -> none']]),
+    ]);
+  });
+});

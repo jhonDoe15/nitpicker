@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { applyFixes, createSnapshot } from '../../test-support/engine-views.mts';
+import { holds, removed } from './file-records.mts';
+import { snapshotOf } from './snapshot.mts';
+import type { WholeEdit } from '../../typed/edit-types.mts';
 import type { Edit } from '../../test-support/engine-views.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -100,5 +103,39 @@ describe('applyFixes', () => {
       changedMeanwhile: [],
       errors: [`blocker/n.txt: blocker/n.txt is inside blocker, which is not a folder`],
     });
+  });
+});
+
+describe('the file records under an edit', () => {
+  it('holds no missing or unexpected file, and says why a folder cannot be read', () => {
+    const { root } = project({ 'a.txt': 'a' });
+    const file = path.join(root, 'a.txt');
+
+    expect([
+      holds(file, Buffer.from('a')),
+      holds(file, undefined),
+      holds(path.join(root, 'gone'), Buffer.from('a')),
+    ]).toEqual([true, false, false]);
+    expect(() => holds(root, Buffer.from('a'))).toThrow('EISDIR');
+  });
+
+  it('moves nothing onto a file that exists, or from a file that changed', () => {
+    const { root } = project({ 'a.txt': 'a', 'b.txt': 'b' });
+    const move: Extract<WholeEdit, { type: 'move' }> = { type: 'move', from: 'a.txt', to: 'b.txt' };
+    const source = { projectRoot: root, file: path.join(root, 'a.txt') };
+
+    expect(removed({ ...source, expected: Buffer.from('other') }, move)).toBeUndefined();
+    expect(() => removed({ ...source, expected: Buffer.from('a') }, move)).toThrow('EEXIST');
+    expect([read(root, 'a.txt'), read(root, 'b.txt')]).toEqual(['a', 'b']);
+  });
+
+  it('snapshots a name without bytes as read but absent', () => {
+    const snapshot = snapshotOf(new Map([['gone.txt', undefined]]));
+
+    expect([snapshot.files, snapshot.read('gone.txt'), snapshot.isRead('gone.txt')]).toEqual([
+      [],
+      undefined,
+      true,
+    ]);
   });
 });

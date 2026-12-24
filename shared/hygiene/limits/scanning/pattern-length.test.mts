@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { patternLength } from './pattern-length.mts';
 
+const UNBOUNDED = Number.POSITIVE_INFINITY;
+
 describe('the length a pattern allows', () => {
   it.each([
     [String.raw`^\p{L}{1,50}$`, 1, 50],
@@ -53,5 +55,31 @@ describe('the length a pattern allows', () => {
 
   it('gives no length for a pattern whose spaces are ignored', () => {
     expect(patternLength('^(?x)a b$')).toBeUndefined();
+  });
+});
+
+describe('the lengths a regular expression admits', () => {
+  it.each([
+    ['^a{3}$', 3, 3],
+    ['^a{2,}$', 2, UNBOUNDED],
+    ['^a{2,5}?$', 2, 5],
+    ['^a*b+c?$', 1, UNBOUNDED],
+    ['^(ab|c){2}$', 2, 4],
+    ['^(?=abc)x(?<!q)$', 1, 1],
+    ['^(?:ab)(?<tail>c)$', 3, 3],
+    ['^[a-z\\]]{4}\\b\\.$', 5, 5],
+    ['\\Aab\\Z', 2, 2],
+    ['^ab)c$', 3, 3],
+    ['^((ab$', 2, 2],
+  ])('reads %s', (pattern, min, max) => {
+    expect(patternLength(pattern)).toStrictEqual({ min, max });
+  });
+
+  it.each(['ab', '^ab', 'ab$', '^ab\\$'])('gives no range to the unanchored %s', (pattern) => {
+    expect(patternLength(pattern)).toBeUndefined();
+  });
+
+  it('anchors a pattern that the framework matches as a whole', () => {
+    expect(patternLength('ab|c', { implicitAnchors: true })).toStrictEqual({ min: 1, max: 2 });
   });
 });

@@ -2149,11 +2149,11 @@ remove it. The same rules run on every preset whose column in the
 [checks table](../spec/checks.md#custom-rules) says so; a language only extracts the facts.
 
 - `context-threading`: a broad project type (5 or more fields) passed whole through two or more
-  functions, one in another module, that together read a third of its fields or fewer.
+  functions, one in another module, that together read one field of it.
 - `forwarding-chain`: two or more forwarding hops in a row across modules that change nothing
   (same parameters in order, same types, result returned as is).
-- `disjoint-consumer-groups`: one module or class whose callers split into separate groups that
-  share no state or helper inside it.
+- `disjoint-consumer-groups`: one class whose callers split into separate groups that each use
+  fields of their own and share no field or helper.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
   two or more modules (coordinates and other numeric kernels are left out).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same

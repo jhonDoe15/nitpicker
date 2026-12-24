@@ -299,3 +299,13 @@ describe('the lowest clause of a supported range', () => {
     expect(lowestClause(range)).toBe(clause);
   });
 });
+
+describe('a Vite that is declared but not installed', () => {
+  it('blocks a new Vitest when no supported Vitest can run with it', () => {
+    const root = project({ 'package.json': '{"devDependencies":{"vite":"^4.0.0"}}' });
+
+    expect(nodePeerNeeds(root, ['vitest']).add).toEqual([]);
+    expect(nodePeerNeeds(root, ['vitest']).blockers).toHaveLength(1);
+    expect(nodePeerNeeds(project(installed('vite', '4.0.0')), ['vitest']).blockers).toHaveLength(1);
+  });
+});
