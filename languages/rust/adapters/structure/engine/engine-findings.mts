@@ -2,10 +2,16 @@ import { structureFindings } from '../../../../../shared/ingest/structure-report
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
+import { withChangingNames } from './changing-names.mts';
 import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';
+const CONDITION_RULES = [
+  RULE_IDS.decidedCondition,
+  RULE_IDS.duplicateBranch,
+  RULE_IDS.shorterCondition,
+];
 const STRUCTURE_HINTS = {
   maxControlNesting:
     'An `else if` chain counts as one level; return early, use `?` or `let ... else`, or move what nests inside a branch into a helper function.',
@@ -39,10 +45,10 @@ export function rustFunctionFindings(
 export { engineFunctions };
 
 /**
- * `near-duplicate` for the Rust production sources, from the engine's `rust-reuse` command and
- * the shared proofs.
+ * `near-duplicate`, `decided-condition`, `duplicate-branch` and `shorter-condition` for the Rust
+ * production sources, from the engine's `rust-reuse` command and the shared proofs.
  */
-export function rustNearDuplicateFindings(
+export function rustUnitFindings(
   context: RustContext,
   sources: readonly RustSource[],
   { policy, functions }: { policy: RustPolicy; functions: readonly RustFunction[] },
@@ -51,13 +57,19 @@ export function rustNearDuplicateFindings(
   if (units === undefined || units.length === 0) {
     return [];
   }
-  return sharedFactFindings(
-    { nearDuplicateUnits: units },
-    {
-      language: LANGUAGE,
-      analyzerName: STRUCTURE_TOOL,
-      rules: [RULE_IDS.nearDuplicate],
-      policy: { exceptions: policy.exceptions ?? [] },
-    },
-  );
+  const options = {
+    language: LANGUAGE,
+    analyzerName: STRUCTURE_TOOL,
+    policy: { exceptions: policy.exceptions ?? [] },
+  };
+  return [
+    ...sharedFactFindings(
+      { nearDuplicateUnits: units },
+      { ...options, rules: [RULE_IDS.nearDuplicate] },
+    ),
+    ...sharedFactFindings(
+      { nearDuplicateUnits: units.map(withChangingNames) },
+      { ...options, rules: CONDITION_RULES },
+    ),
+  ];
 }

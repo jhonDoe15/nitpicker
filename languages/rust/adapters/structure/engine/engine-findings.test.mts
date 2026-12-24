@@ -4,11 +4,7 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { readRustSources } from '../rust-sources.mts';
 import type { RustContext } from '../../rust-types.mts';
-import {
-  engineFunctions,
-  rustFunctionFindings,
-  rustNearDuplicateFindings,
-} from './engine-findings.mts';
+import { engineFunctions, rustFunctionFindings, rustUnitFindings } from './engine-findings.mts';
 
 const tree = scratchTrees('nitpicker-rust-engine-structure-');
 const hasEngine = findEngine({}) !== undefined;
@@ -83,7 +79,7 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
   });
 
   it('reports a pair of near-duplicate functions once, as near-duplicate', () => {
-    const found = rustNearDuplicateFindings(context(root, engine), sources, {
+    const found = rustUnitFindings(context(root, engine), sources, {
       policy: {},
       functions: engineFunctions(context(root, engine), sources) ?? [],
     });
@@ -108,7 +104,75 @@ describe.skipIf(!hasEngine)('test code and odd file names', () => {
     const given = context(root, engine);
     const functions = engineFunctions(given, sources) ?? [];
 
-    expect(rustNearDuplicateFindings(given, sources, { policy: {}, functions })).toEqual([]);
+    expect(rustUnitFindings(given, sources, { policy: {}, functions })).toEqual([]);
+  });
+});
+
+const CONDITIONS = `pub fn settle(state: &str, total: u32) -> u32 {
+    if state == "new" {
+        return total;
+    }
+    if state == "new" && total > 1 {
+        return 0;
+    }
+    total
+}
+
+pub fn pick(ready: bool, forced: bool, total: u32) -> u32 {
+    if ready || (!ready && forced) {
+        return total;
+    }
+    0
+}
+`;
+
+const CHANGING = `pub fn retry(mut ready: bool) -> u32 {
+    let mut total = 0;
+    let mut flip = || ready = !ready;
+    if ready {
+        return total;
+    }
+    flip();
+    if ready {
+        total = 1;
+    }
+    total
+}
+
+pub fn opaque(queue: &Queue) -> u32 {
+    if queue.len() == 0 {
+        return 0;
+    }
+    if queue.len() == 0 {
+        return 1;
+    }
+    if check!(queue) {
+        return 2;
+    }
+    if check!(queue) {
+        return 3;
+    }
+    4
+}
+`;
+
+describe.skipIf(!hasEngine)('Rust condition rules from the engine', () => {
+  const engine = findEngine({}) ?? '';
+
+  function conditions(source: string): string[] {
+    const root = tree({ 'src/lib.rs': source });
+    const sources = readRustSources(root);
+    return rustUnitFindings(context(root, engine), sources, { policy: {}, functions: [] }).map(
+      ({ rule, location }) => `${rule} ${String(location?.line)}`,
+    );
+  }
+
+  it('reports a condition the branches above decide, and one with a shorter form', () => {
+    expect(conditions(CONDITIONS)).toEqual(['decided-condition 5', 'shorter-condition 12']);
+  });
+
+  it('stays silent when a value can change, and on calls and macros', () => {
+    expect(conditions(CHANGING)).toEqual([]);
   });
 });
 
@@ -120,8 +184,8 @@ describe('without the engine', () => {
     expect(
       rustFunctionFindings(context(root, 'off'), engineFunctions(context(root, 'off'), sources)),
     ).toEqual([]);
-    expect(
-      rustNearDuplicateFindings(context(root, 'off'), sources, { policy: {}, functions: [] }),
-    ).toEqual([]);
+    expect(rustUnitFindings(context(root, 'off'), sources, { policy: {}, functions: [] })).toEqual(
+      [],
+    );
   });
 });

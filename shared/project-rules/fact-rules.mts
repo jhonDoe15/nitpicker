@@ -76,8 +76,9 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     ...JVM,
     python: true,
     go: true,
+    rust: true,
   },
-  'duplicate-branch': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
+  'duplicate-branch': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true, rust: true },
   'result-slip': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
   'integer-slip': {
     typescript: false,
@@ -94,6 +95,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     ...JVM,
     python: true,
     go: true,
+    rust: true,
   },
   'shared-used-by-one-feature': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
   'feature-internal-import': { ...FEATURE_BOUNDARY_LANGUAGES },

@@ -28,10 +28,7 @@ function singleFileModules(checked: readonly RustSource[]): string[] {
     .filter((module) => !folders.has(module));
 }
 
-function rustLayout(
-  checked: readonly RustSource[],
-  configured: unknown,
-): Record<string, unknown> {
+function rustLayout(checked: readonly RustSource[], configured: unknown): Record<string, unknown> {
   const layout: Record<string, unknown> = { ...objectOf(configured) };
   return {
     ...layout,
