@@ -131,7 +131,7 @@ describe('loadDependencyGraph', () => {
   it('cruises a project with an option only TypeScript 7 knows', async () => {
     const root = project();
     writeFileTree(root, {
-      'base.json': '{ "compilerOptions": { "checkers": 4 } }',
+      'base.json': '{ "compilerOptions": { "checkers": 4, "target": "es2026" } }',
       'tsconfig.json':
         '{ "extends": "./base.json", "files": [], "references": [{ "path": "./sub" }] }',
     });

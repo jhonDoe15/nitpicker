@@ -14,7 +14,7 @@ import {
   json,
 } from '../test-support/solution-fixtures.mts';
 import { coveringAncestorTsconfig } from './ancestor-tsconfig.mts';
-import { extendedProjectTsconfig } from './typescript-project-options.mts';
+import { extendedProjectTsconfig, solutionCompilerOptions } from './typescript-project-options.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-ts-solution-', { resolveSymlinks: true });
 
@@ -59,6 +59,21 @@ describe('a solution tsconfig', () => {
 
     expect(extendedProjectTsconfig(root, LAYOUT)).toBe('./tsconfig.spec.json');
     expect(await diagnostics(root)).toEqual([]);
+  });
+
+  it('keeps the names of libraries only TypeScript 7 knows', () => {
+    const root = withSources({
+      'tsconfig.json': refs('tsconfig.app.json', 'tsconfig.spec.json'),
+      'tsconfig.app.json': json({
+        compilerOptions: { lib: ['es2022', 'es2026.array'] },
+        include: ['src'],
+      }),
+      'tsconfig.spec.json': json({ compilerOptions: { lib: ['dom'] }, include: ['src'] }),
+    });
+
+    const { lib } = solutionCompilerOptions(root, LAYOUT);
+
+    expect(lib).toEqual(['es2022', 'es2026.array', 'dom']);
   });
 
   it('stops at references that point back to a config it has seen', () => {

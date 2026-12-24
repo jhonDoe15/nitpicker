@@ -101,6 +101,14 @@ const PROJECTS = [
     },
   },
   {
+    name: 'an edition only TypeScript 7 knows',
+    files: {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { ...PINNED_OPTIONS, target: 'es2026', lib: ['ES2026'] },
+      }),
+    },
+  },
+  {
     name: 'a solution config with an option only TypeScript 7 knows',
     files: {
       'tsconfig.json': JSON.stringify({
