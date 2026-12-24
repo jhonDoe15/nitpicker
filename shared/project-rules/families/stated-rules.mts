@@ -11,6 +11,7 @@ export const STATED_RULE_IDS = {
   repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
   repeatedConversion: 'repeated-conversion',
+  repeatedHookLogic: 'repeated-hook-logic',
 };
 
 function helperCopy(id: string): RuleEntry {
@@ -19,6 +20,25 @@ function helperCopy(id: string): RuleEntry {
     check: CHECK,
     limit:
       'report-only: a small function with the same body, parameter types and free names as one in another file, under another name or in another package, when it can call that one: in its own or an enclosing folder, in a package it depends on, or in a folder its own folder already imports from (and, unless that folder is a shared one, that does not import back); tests, fixtures, generated, decorated, overloaded and `use client` or `use server` functions, files that run code when imported, parameters without a type, `equals`, `hashCode` and `toString`, bodies with fewer than two operations or member reads or with no literal or outside name, and type guards that do not check a built-in type are left alone',
+    enforcedBy: {
+      typescript: true,
+      javascript: true,
+      java: false,
+      kotlin: false,
+      python: false,
+      go: false,
+      rust: false,
+    },
+    reportOnly: true,
+  };
+}
+
+function repeatedHookLogic(id: string): RuleEntry {
+  return {
+    id,
+    check: CHECK,
+    limit:
+      'report-only: state, refs, handlers and effects of a top-level React component or custom hook that are linked by data flow and written again in the same package, in a file that imports React or Preact hooks: equal token for token once their own names are set aside, in any order of the statements other than effects, while props and other values from the component may differ; a group has 30 tokens or more, state or a ref, and an effect or a handler of two or more statements (not only calls of its own setters) or a `try`; left alone are a group that renders JSX, writes anything outside itself, needs a value computed from its own state or declared after an early return, has effects with another effect or hook call between them or uses a name declared at the top of one of the files, a group split across packages, and tests and stories',
     enforcedBy: {
       typescript: true,
       javascript: true,
@@ -150,6 +170,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       },
       reportOnly: true,
     },
+    repeatedHookLogic(ids.repeatedHookLogic),
     conflictingDefault(ids.conflictingDefault),
   ];
 }

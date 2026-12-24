@@ -2203,6 +2203,8 @@ remove it. The same rules run on every preset whose column in the
   or enum it could be derived from.
 - `repeated-condition` (Java): one condition on a type of the project written in several files.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
+- `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
+  component written again in another. One custom hook can hold them.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
   infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under

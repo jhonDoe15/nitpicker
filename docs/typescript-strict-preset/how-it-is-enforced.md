@@ -104,7 +104,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `mutant-nocoverage`, `stability-direction`, and the dead-code findings `files`,
   `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
-  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
+  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
   `second-library`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
   the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
@@ -127,7 +127,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   the rules take exceptions like the file limits.
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
-  `repeated-format`, `restated-list`, `restated-schema`,
+  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
   `second-library`, `helper-copy`, `redefined-library-component`,
   `new-icon-asset`) and
   `list-item-fetch` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
