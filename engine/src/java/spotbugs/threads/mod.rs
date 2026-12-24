@@ -8,6 +8,7 @@
 //! reads and writes that `entries.rs` puts on one job's thread do not count against each other, and a read of an object
 //! the reading method made and kept to itself (`owned.rs`) does not count at all.
 mod atomicity;
+mod elsewhere;
 mod entries;
 mod locks;
 mod order;

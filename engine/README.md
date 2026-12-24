@@ -1972,7 +1972,9 @@ fixture and a still-reported twin for each.
   - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
   - no class of the file extends the job class, which could call its `run()` through `super`;
   - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
-    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+    and the top-level class names it nowhere but bare or on `this` in the job class itself. A package-private field
+    counts too when no class of the run extends the job class and no other file of its package or of a package below it
+    takes a field of that name from the job class or from an object of unknown type (`elsewhere.rs`).
 
   The rest of the file is read once per top-level class, and only for a class that has a job entry.
 
