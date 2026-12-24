@@ -29,6 +29,8 @@ type CheckstyleSetup = { readonly config: string; readonly properties: string };
 type EngineSetup = CheckstyleSetup & {
   readonly bundled: string;
   readonly guards: readonly string[];
+  readonly suppressions: string;
+  readonly configFolder: string;
 };
 type CheckstyleOptions = {
   readonly module: SourceModule;
@@ -91,6 +93,7 @@ function checkstyleSetup(
   const declared = fieldsOf(fieldOf(configs, CHECKSTYLE));
   const directory = path.join(reportDir, test ? 'checkstyle-test-config' : 'checkstyle-config');
   const guards = ['checkstyle-all.xml', ...(test ? [] : ['checkstyle-main.xml'])];
+  const project = optionalText(declared['project']);
   const setup = writeCheckstyleSetup({
     directory,
     nitpickerConfig: textOf(
@@ -103,12 +106,18 @@ function checkstyleSetup(
       ),
     ),
     suppressions: suppressionsFile(formatting),
-    project: optionalText(declared['project']),
+    project,
     projectWins: declared['projectWins'] !== false,
   });
   const bundledFile = path.join(directory, GOOGLE_CHECKS);
   writeFileSync(bundledFile, google);
-  return { ...setup, bundled: bundledFile, guards };
+  return {
+    ...setup,
+    bundled: bundledFile,
+    guards,
+    suppressions: path.join(GRADLE_DIRECTORY, suppressionsFile(formatting)),
+    configFolder: project === undefined ? '' : path.dirname(project),
+  };
 }
 
 export function writeCheckstyleSetup({
@@ -216,6 +225,8 @@ function* leftByEngine(
       left: path.join(directory, 'left.txt'),
       leftConfig: leftConfigOf(setup),
       version: pinned.checkstyle,
+      suppressions: setup.suppressions,
+      configFolder: setup.configFolder,
     },
     environment,
   );
