@@ -270,3 +270,11 @@ describe('method alias identity and generated sources', () => {
     expect(withoutGenerated(findings, root).map(({ path: found }) => found)).toEqual([handWritten]);
   });
 });
+
+describe('method alias facts without annotations', () => {
+  it('reports an alias recorded without an annotation list', () => {
+    const findings = findingsFor([sum(), total({ annotations: undefined })]);
+
+    expect(summary(findings)).toEqual([`${METHOD_ALIAS_RULE} Cart.total 5`]);
+  });
+});

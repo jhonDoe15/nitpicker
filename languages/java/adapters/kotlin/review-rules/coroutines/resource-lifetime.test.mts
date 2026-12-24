@@ -5,6 +5,7 @@ import type { UseLaunchFact } from '../test-support/facts.mts';
 import { run, sourceRouted, summary } from '../test-support/facts.mts';
 import { file, fn, importOf, klass, useLaunch } from '../test-support/loose-facts.mts';
 import { childLifetimeFindings } from './resource-lifetime.mts';
+import { coroutineType, importResolver } from './coroutine-names.mts';
 
 const COROUTINES = importOf('kotlinx.coroutines', { all: true });
 const childMessage = (resource: string, builder = 'launch', scope = '`scope`') =>
@@ -137,5 +138,20 @@ describe('use blocks the rule leaves alone', () => {
 
   it('reads files without use facts', () => {
     expect(run(childLifetimeFindings, [file()])).toEqual([]);
+  });
+});
+
+describe('coroutine names', () => {
+  const resolves = importResolver(file({ imports: [COROUTINES] }));
+
+  it('names a type written in full and nothing for no type', () => {
+    expect(coroutineType(resolves, 'kotlinx.coroutines.Deferred')).toBe('Deferred');
+    expect(coroutineType(resolves, undefined)).toBeUndefined();
+  });
+
+  it('names the launch of a function outside any class by the function', () => {
+    const findings = findingsFor([useLaunch({ owner: undefined })]);
+
+    expect(findings.map(({ symbol }) => symbol)).toEqual(['copy:source:launch']);
   });
 });

@@ -191,3 +191,16 @@ describe('singular and plural members in Kotlin', () => {
     expect(run(singularPluralFindings, [test])).toEqual([]);
   });
 });
+
+describe('a member two groups hold', () => {
+  it('reports the plural of a data class with default values once', () => {
+    const findings = findingsFor([
+      dataClass([
+        member('tag', 'String', { default: true }),
+        member('tags', 'List<String>', { line: 7, default: true }),
+      ]),
+    ]);
+
+    expect(summary(findings)).toEqual([`${SINGULAR_PLURAL_RULE} Query.tags 7`]);
+  });
+});

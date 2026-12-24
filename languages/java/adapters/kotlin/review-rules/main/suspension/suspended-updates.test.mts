@@ -4,47 +4,19 @@ import {
 } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { FileFacts, PropertyFact } from '../../test-support/facts.mts';
-import { run, summary } from '../../test-support/facts.mts';
+import { summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { file, fn, klass, parameter, property } from '../../test-support/loose-facts.mts';
-import { suspendedUpdateFindings } from './suspended-updates.mts';
-
-const suspendFun = (name: string, owner = 'Ledger', overrides: Loose = {}) =>
-  fn(name, { owner, modifiers: ['suspend'], ...overrides });
-const plainFun = (name: string, owner = 'Ledger') => fn(name, { owner });
-const call = (name: string, receiver: Loose = { kind: 'none' }) => ({ k: 'call', name, receiver });
-const read = (name: string, viaThis = false) => ({ k: 'read', name, viaThis });
-const scopes = (extra: Loose[] = [], supers: string[] = []) => [
-  { k: 'fun', name: 'add' },
-  { k: 'class', name: 'Ledger', qualified: 'Ledger', supers, visibility: 'public' },
-  ...extra,
-];
-const update = (value: unknown[], overrides: Loose = {}) => ({
-  line: 9,
-  operator: '+=',
-  target: 'total',
-  viaThis: false,
-  value,
-  branching: false,
-  locals: [],
-  scopes: scopes(),
-  ...overrides,
-});
-const ledger = (overrides = {}) =>
-  file({
-    classes: [
-      klass('Ledger', {
-        primaryParameters: [parameter('repository', 'Repository', { property: 'val' })],
-      }),
-    ],
-    properties: [property('total', 'Ledger', { var: true })],
-    functions: [suspendFun('add'), suspendFun('load')],
-    updates: [update([call('load')])],
-    topLevelProperties: [],
-    ...overrides,
-  });
-const findingsFor = (files: FileFacts[], declaredIn: FileFacts[] = files) =>
-  run(suspendedUpdateFindings, files, { declaredIn });
+import {
+  suspendFun,
+  plainFun,
+  call,
+  read,
+  scopes,
+  update,
+  ledger,
+  findingsFor,
+} from '../../test-support/suspension-facts.mts';
 
 describe('updates across a suspension in Kotlin', () => {
   it('reports a property updated from a suspend function of its class, with the exception route', () => {
@@ -352,5 +324,176 @@ describe('updates across a suspension in Kotlin', () => {
     expect(findingsFor([companion])).toEqual([]);
     expect(findingsFor([topLevel])).toEqual([]);
     expect(findingsFor([wide])).toHaveLength(1);
+  });
+});
+
+describe('updates across a suspension outside the plain class shape', () => {
+  const imported = (path: string) => ({ path, alias: undefined, all: false });
+  const topTotal = { name: 'total', var: true, delegated: false };
+  const topScopes = (extra: Loose[] = []) => [{ k: 'fun', name: 'add' }, ...extra];
+  const topLevel = (entry: Loose, overrides: Loose = {}) =>
+    ledger({
+      classes: [],
+      properties: [],
+      functions: [suspendFun('add', ''), suspendFun('load', '')],
+      updates: [{ ...entry, scopes: topScopes() }],
+      topLevelProperties: [topTotal],
+      ...overrides,
+    });
+  const symbols = (declared: FileFacts) => findingsFor([declared]).map(({ symbol }) => symbol);
+  const reportedInLedger = ['Ledger.total in add'];
+  const awaited = update([call('await', { kind: 'name', name: 'deferred' })]);
+  const add = (type: string) =>
+    suspendFun('add', 'Ledger', { parameters: [parameter('deferred', type)] });
+  const gated = (qualifier: string | undefined) =>
+    scopes([{ k: 'lambda', host: 'withPermit', qualifier }]);
+
+  it('reports a top level var updated by a top level function', () => {
+    expect(symbols(topLevel(update([call('load')])))).toEqual(['total in add']);
+  });
+
+  it('reports a call written without a receiver fact', () => {
+    const entry = update([{ k: 'call', name: 'load' }]);
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual(reportedInLedger);
+  });
+
+  it('follows the parameter of a top level function', () => {
+    const declared = topLevel(awaited, {
+      imports: [imported('kotlinx.coroutines.Deferred')],
+      functions: [suspendFun('add', '', { parameters: [parameter('deferred', 'Deferred<Int>')] })],
+    });
+
+    expect(symbols(declared)).toEqual(['total in add']);
+  });
+
+  it('does not guess the type of a parameter that overloads declare differently', () => {
+    const declared = ledger({
+      imports: [imported('kotlinx.coroutines.Deferred')],
+      updates: [awaited],
+      functions: [add('Deferred<Int>'), add('Job')],
+    });
+
+    expect(symbols(declared)).toEqual([]);
+  });
+
+  it('does not follow a receiver that is a local of the function', () => {
+    const entry = { ...awaited, locals: ['deferred'] };
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual([]);
+  });
+
+  it.each([
+    ['the Flow import', 'kotlinx.coroutines.flow.Flow'],
+    ['another import of the flow package', 'kotlinx.coroutines.flow.map'],
+  ])('follows a Flow terminal with %s', (_name, path) => {
+    const declared = ledger({
+      imports: [imported(path)],
+      updates: [update([call('first', { kind: 'name', name: 'deferred' })])],
+      functions: [add('Flow<Int>')],
+    });
+
+    expect(symbols(declared)).toEqual(reportedInLedger);
+  });
+
+  it('treats a class scope without supertypes recorded as having none', () => {
+    const entry = update([call('loadTotal')], {
+      scopes: [
+        { k: 'fun', name: 'add' },
+        { k: 'class', name: 'Ledger', qualified: 'Ledger' },
+      ],
+    });
+    const declared = ledger({
+      updates: [entry],
+      functions: [suspendFun('add'), suspendFun('loadTotal', '')],
+    });
+
+    expect(symbols(declared)).toEqual(reportedInLedger);
+  });
+
+  it('does not treat a class without a qualified name as the owner of a member', () => {
+    const entry = update([call('load')], {
+      scopes: [
+        { k: 'fun', name: 'add' },
+        { k: 'class', name: 'Ledger' },
+      ],
+    });
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual([]);
+  });
+
+  it('allows a val of the primary constructor', () => {
+    const declared = ledger({
+      classes: [
+        klass('Ledger', { primaryParameters: [parameter('total', 'Int', { property: 'val' })] }),
+      ],
+      properties: [],
+    });
+
+    expect(symbols(declared)).toEqual([]);
+  });
+
+  it('allows an unknown target in a file without recorded top level properties', () => {
+    const declared = ledger({ properties: [], topLevelProperties: undefined });
+
+    expect(symbols(declared)).toEqual([]);
+  });
+
+  it('names the initializer when no function encloses the update', () => {
+    const entry = update([call('load')], {
+      scopes: [{ k: 'class', name: 'Ledger', qualified: 'Ledger', supers: [] }],
+    });
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual(['Ledger.total in <init>']);
+  });
+
+  it.each([
+    [
+      'a local that was never saved',
+      {
+        locals: ['current'],
+        properties: ['current'],
+        steps: [{ local: 'current', value: [read('current'), call('load')], writes: [] }],
+      },
+    ],
+    [
+      'a local saved from a value that is not a property',
+      {
+        locals: ['current', 'other'],
+        properties: ['current'],
+        steps: [{ local: 'current', value: [read('other'), call('load')], writes: [] }],
+      },
+    ],
+  ])('allows an assignment from %s', (_name, overrides) => {
+    const entry = update([read('current')], { operator: '=', ...overrides });
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual([]);
+  });
+
+  it('does not count a withPermit that names no semaphore', () => {
+    const entry = update([call('load')], { scopes: gated(undefined) });
+
+    expect(symbols(ledger({ updates: [entry] }))).toEqual(reportedInLedger);
+  });
+
+  it('accepts a top level one-permit semaphore around a top level update', () => {
+    const gate = { name: 'gate', var: false, initializer: 'Semaphore', argument: '1' };
+    const declared = topLevel(update([call('load')]), {
+      updates: [
+        update([call('load')], {
+          scopes: topScopes([{ k: 'lambda', host: 'withPermit', qualifier: 'gate' }]),
+        }),
+      ],
+      topLevelProperties: [topTotal, gate],
+    });
+
+    expect(symbols(declared)).toEqual([]);
+  });
+
+  it('reports under a semaphore that is declared nowhere', () => {
+    const entry = update([call('load')], { scopes: gated('gate') });
+    const declared = ledger({ updates: [entry], topLevelProperties: undefined });
+
+    expect(symbols(declared)).toEqual(reportedInLedger);
   });
 });

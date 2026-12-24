@@ -80,10 +80,14 @@ const TAGS = [
 ];
 const MARKUP = new RegExp(`(?<![\\w)\\]])<\\/?(?:${TAGS.join('|')})(?=[\\s>/]|$)`, 'u');
 
+const OPTION_PLACEHOLDER = /--[\w-]+[ =]<[\w-]+>/gu;
 const COMPONENT_TAG = /<[A-Z][\w.]*(?=[\s>/]|$)/u;
 
 export function isMarkup(texts: readonly string[]): boolean {
-  return texts.some((text) => MARKUP.test(text)) && !texts.some((text) => COMPONENT_TAG.test(text));
+  return (
+    texts.some((text) => MARKUP.test(text.replaceAll(OPTION_PLACEHOLDER, ''))) &&
+    !texts.some((text) => COMPONENT_TAG.test(text))
+  );
 }
 
 export function fragmentOf(node: Node): Fragment | undefined {

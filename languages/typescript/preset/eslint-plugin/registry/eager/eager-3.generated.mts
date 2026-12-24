@@ -34,6 +34,7 @@ import { rule as ruleNoUnguardedJsonParse } from '../../rules/parsing/no-unguard
 import { rule as ruleNoUnguardedOptionList } from '../../rules/processes/arguments/no-unguarded-option-list.mts';
 import { rule as ruleNoUnguardedRecursionEntry } from '../../rules/recursion/guards/no-unguarded-recursion-entry.mts';
 import { rule as ruleNoUnguardedRegistryDelete } from '../../rules/lifecycles/registry/no-unguarded-registry-delete.mts';
+import { rule as ruleNoUnhandledRequestPassthrough } from '../../rules/test-runtime/network/no-unhandled-request-passthrough.mts';
 import { rule as ruleNoUnhandledUrlParse } from '../../rules/parsing/no-unhandled-url-parse.mts';
 import { rule as ruleNoUnhandledVoidPromise } from '../../rules/promises/no-unhandled-void-promise.mts';
 import { rule as ruleNoUnindexedForeignKey } from '../../rules/foreign-keys/no-unindexed-foreign-key.mts';
@@ -97,7 +98,6 @@ import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-pro
 import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
 import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
 import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
-import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
 
 export const partRules = {
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
@@ -136,6 +136,7 @@ export const partRules = {
   'no-unguarded-option-list': ruleNoUnguardedOptionList,
   'no-unguarded-recursion-entry': ruleNoUnguardedRecursionEntry,
   'no-unguarded-registry-delete': ruleNoUnguardedRegistryDelete,
+  'no-unhandled-request-passthrough': ruleNoUnhandledRequestPassthrough,
   'no-unhandled-url-parse': ruleNoUnhandledUrlParse,
   'no-unhandled-void-promise': ruleNoUnhandledVoidPromise,
   'no-unindexed-foreign-key': ruleNoUnindexedForeignKey,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
   'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
   'react-pure-state-updater': ruleReactPureStateUpdater,
-  'react-single-styling-approach': ruleReactSingleStylingApproach,
 };

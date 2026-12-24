@@ -1,0 +1,58 @@
+{
+  "issue": 4972,
+  "language": "typescript",
+  "rules": ["no-unhandled-request-passthrough"],
+  "expect": "A test setup whose mock server lets unmatched requests reach the network is reported; one that fails them is not.",
+  "cases": [
+    {
+      "name": "leaked-fetches",
+      "kind": "fix",
+      "repo": "https://github.com/frankieramirez/comicarr",
+      "commit": "2656b224d95f27f81cb60b9f8c6efd0fb368b90a",
+      "fixed": "23d7647434756074ee8894cb5bc3a4ee3ba80464",
+      "files": [
+        "frontend/tests/setup.ts",
+        "frontend/tests/mocks",
+        "frontend/package.json",
+        "frontend/tsconfig.json"
+      ],
+      "at": [
+        {
+          "file": "frontend/tests/setup.ts",
+          "lines": [17, 22]
+        }
+      ]
+    },
+    {
+      "name": "setups-that-fail-unmatched-requests",
+      "kind": "sample",
+      "repo": "https://github.com/alan2207/bulletproof-react",
+      "commit": "9506629ed003a561c6627735480cce4994244bb4",
+      "files": [
+        "apps/react-vite/src/testing",
+        "apps/react-vite/package.json",
+        "apps/react-vite/tsconfig.json"
+      ]
+    },
+    {
+      "name": "examples-listening-with-defaults",
+      "kind": "sample",
+      "repo": "https://github.com/mswjs/examples",
+      "commit": "81e537662f4e0e5dc1b7035c01e46f6178aaf349",
+      "files": [
+        "examples/with-jest/jest.setup.ts",
+        "examples/with-jest/mocks",
+        "examples/with-jest/package.json",
+        "examples/with-jest/tsconfig.json",
+        "examples/with-jest-jsdom/jest.setup.ts",
+        "examples/with-jest-jsdom/mocks",
+        "examples/with-jest-jsdom/package.json",
+        "examples/with-jest-jsdom/tsconfig.json",
+        "examples/with-angular/src/test-setup.ts",
+        "examples/with-angular/src/mocks",
+        "examples/with-angular/package.json",
+        "examples/with-angular/tsconfig.json"
+      ]
+    }
+  ]
+}

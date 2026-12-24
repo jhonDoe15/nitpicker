@@ -1,6 +1,7 @@
 {
   "issue": 5028,
   "language": "java",
+  "gate": ["repository-hygiene"],
   "rules": ["migration-not-null"],
   "expect": "Reports a new migration that fails on a table with rows, which no other check finds: the migration passes on the empty database of a test run. No wrong reports.",
   "runner": "command",

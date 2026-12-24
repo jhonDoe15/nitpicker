@@ -19,34 +19,35 @@ compiles them with `javac`, and by `gate`, which runs tools that run code. It ne
 
 Write it before building the rule.
 
-| Field        | Meaning                                                                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue`      | The issue number, for readers.                                                                                                                                                                                   |
-| `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                           |
-| `fact`       | `true` for an engine fact that several rules read. Its rows are judged, nothing is compared, and a `gate` is refused.                                                                                            |
-| `rules`      | Rule ids under proof.                                                                                                                                                                                            |
-| `expect`     | What should improve, for readers.                                                                                                                                                                                |
-| `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.         |
-| `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
-| `gate`       | Analyzer names of the gate, such as `eslint-lint`, `typescript-typecheck` or `rust` (clippy), to compare with as well.                                                                                           |
-| `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                   |
-| `cases`      | See below.                                                                                                                                                                                                       |
+| Field        | Meaning                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issue`      | The issue number, for readers.                                                                                                                                                                                                                    |
+| `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                                                            |
+| `fact`       | `true` for an engine fact that several rules read. Its rows are judged, nothing is compared, and a `gate` is refused.                                                                                                                             |
+| `rules`      | Rule ids under proof.                                                                                                                                                                                                                             |
+| `expect`     | What should improve, for readers.                                                                                                                                                                                                                 |
+| `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.                                          |
+| `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{classpath}` (the pinned jars), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
+| `gate`       | Analyzer names of the gate, such as `eslint-lint`, `typescript-typecheck` or `rust` (clippy), to compare with as well.                                                                                                                            |
+| `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                                                    |
+| `cases`      | See below.                                                                                                                                                                                                                                        |
 
 A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folders at that commit). Optional:
 `classpath` (`[{"url", "sha256"}]`), `processors: true` (`effects` runs the annotation processors of the
 `classpath`, such as Lombok, which runs code from those pinned jars), and `base` (a commit, `command` and `script` runners only) for rules that compare two
 versions, and `gateFiles` (more files or folders the gate needs, such as `.` for a whole Rust workspace).
 
-With `gate`, each `fix` and `seeded` case also runs nitpicker itself on a copy of the case's files
-(`--all --quick --analyzer ...`, so what needs a full test run, such as coverage or
-mutation, is left out and cannot be named in `gate`), and its findings on the `at` lines are judged `same` or `unrelated` like those of other
-rules. The copy gets the language's default preset in place of the project's `nitpicker.config.json`, so its
-exceptions hide nothing. For TypeScript every folder is a source root and `tsconfig.json` is a plain strict one; a
-problem under an example, docs, benchmark or build output folder counts as not checked. Without its own
-`node_modules` a TypeScript case borrows this repository's, so types from the project's dependencies are missing. A
-Java case uses `gate: ["java"]` and needs `gateFiles` that build, such as `["pom.xml", "src"]`; without the
-build wrapper files, the installed Maven or Gradle builds it. The tools may run code from the case, such as a Rust build script, with
-your environment variables: use `gate` only on repositories you trust with them.
+With `gate`, each `fix` and `seeded` case also runs nitpicker itself on a copy of the case's files (`--all --quick
+--analyzer ...`, so what needs a full test run, such as coverage or mutation, is left out and cannot be named in
+`gate`), and its findings on the `at` lines are judged `same` or `unrelated` like those of other rules. The copy
+gets the language's default preset in place of the project's `nitpicker.config.json`, so its exceptions hide
+nothing. For TypeScript every folder is a source root and `tsconfig.json` is a plain strict one; a problem under an
+example, docs, benchmark or build output folder counts as not checked. Without its own `node_modules` a TypeScript
+case borrows this repository's, so types from the project's dependencies are missing. A Java case with no build file
+gets an empty `pom.xml` when `gate` does not name `java`. To compare with the Java tools, a case uses `gate:
+["java"]` and needs `gateFiles` that build, such as `["pom.xml", "src"]`; without the build wrapper files, the
+installed Maven or Gradle builds it. The tools may run code from the case, such as a Rust build script, with your
+environment variables: use `gate` only on repositories you trust with them.
 
 | Kind     | Needs                                | Passes when                                     |
 | -------- | ------------------------------------ | ----------------------------------------------- |

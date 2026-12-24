@@ -1,7 +1,7 @@
 import { tableKey } from '../../../preset/eslint-plugin/rules/support/orm/table-names.mts';
+import { CLASS_DECLARATION_NAME } from '../../../../../shared/patterns/text-patterns.mts';
 
 const LOOKBEHIND = 200;
-const CLASS_START = /\bclass\s+(\w+)/gu;
 const ENTITY_NAME = /@Entity\(\s*['"`]([\w.]+)['"`]/u;
 const SOFT_DELETE_DECORATOR = /@DeleteDateColumn\b/u;
 const PARANOID = /\bparanoid\s*:\s*true\b/u;
@@ -15,7 +15,7 @@ type ClassSegment = {
 };
 
 function classSegments(text: string): ClassSegment[] {
-  const starts = [...text.matchAll(CLASS_START)];
+  const starts = [...text.matchAll(CLASS_DECLARATION_NAME)];
   return starts.map((match, index) => ({
     name: match[1],
     body: text.slice(match.index, starts[index + 1]?.index ?? text.length),

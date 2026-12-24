@@ -19,6 +19,7 @@ export function testConsoleCheckFor(exclusions: CheckExclusions): QualityCheck {
       'languages/typescript/adapters/quality-areas/runners/tooling.mjs',
       'languages/typescript/adapters/test-runners/test-console-run.mjs',
       'languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs',
+      'languages/typescript/adapters/patterns/node-patterns.cjs',
       'languages/typescript/preset/head-policy.mjs',
       'languages/typescript/preset/test-console/console-report.mjs',
       'languages/typescript/preset/test-console/runners/jest-reporter.config.mjs',

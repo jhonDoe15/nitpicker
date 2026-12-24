@@ -68,6 +68,7 @@ function ownCall({ engine, proof, found }: Target, scratch: string): Call {
     '{list}': writeList(path.join(scratch, 'files.txt'), found.every),
     '{out}': out,
     '{dir}': found.dir,
+    '{classpath}': found.jars.join(path.delimiter),
     '{base}': found.base?.dir ?? '',
     '{baseList}': writeList(path.join(scratch, 'base-files.txt'), found.base?.every ?? []),
   };

@@ -123,14 +123,15 @@ function memberEdges(classes: ClassIndex, kind: MemberKind): MemberEdge[] {
       kotlinTypeReferences(parameter.type).flatMap(({ name, many: nested }) => {
         const many = nested || parameter.vararg;
         const target = resolveKotlinClass(name, { classes, file, owner: klass.qualified });
-        return target === undefined || !generated.has(target)
+        const reached = target === undefined ? undefined : generated.get(target);
+        return reached === undefined
           ? []
           : [
               {
                 from: qualified,
-                to: target,
+                to: reached.qualified,
                 fromName: klass.qualified,
-                toName: generated.get(target)?.klass.qualified ?? '',
+                toName: reached.klass.qualified,
                 field: parameter.name,
                 file: file.file,
                 line: parameter.line,

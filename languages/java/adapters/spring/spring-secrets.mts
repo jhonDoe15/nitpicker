@@ -1,3 +1,5 @@
+import { LOWER_TO_UPPER_CASE } from '../../../../shared/patterns/text-patterns.mts';
+
 const SECRET_WORDS = new Set([
   'password',
   'passwd',
@@ -63,7 +65,7 @@ function keyWords(key: string): string[] {
 function segmentWords(segment: string): string[] {
   return segment
     .replaceAll(/\[\d+\]/g, '')
-    .replaceAll(/([a-z\d])([A-Z])/g, '$1-$2')
+    .replaceAll(LOWER_TO_UPPER_CASE, '$1-$2')
     .replaceAll(/([A-Z])([A-Z][a-z])/g, '$1-$2')
     .toLowerCase()
     .split(/[-_]+/)

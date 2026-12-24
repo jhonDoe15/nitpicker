@@ -5,6 +5,7 @@ import {
 } from '../../../../shared/conventions/lines.mts';
 import type { Optional } from '../typed/optional.mts';
 import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
+import { COMMENT_LINE } from '../../../../shared/patterns/text-patterns.mts';
 
 type BracketGroup = { opener: string; inner: string[]; closer: string };
 export type LengthOptions = {
@@ -30,7 +31,6 @@ const GROUP_CLOSER = /^\s*\)/;
 const INNER_SKIP = /[({]\s*$|^\s*(?:\/\/|\/\*|\*)/;
 const RAW_STRING = /"""/g;
 const TRAILING_COMMA = /,$/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 
 export function withoutRawStrings(lines: string[]): string[] {
   return withoutMultilineStrings(lines, RAW_STRING, '//');

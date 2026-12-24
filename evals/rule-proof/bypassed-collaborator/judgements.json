@@ -1,0 +1,14 @@
+{
+  "8f6826a7f8da": {
+    "verdict": "true",
+    "reason": "The class passes the injected ObjectMapper to its superclass and builds another one here; the fix commit uses the injected one."
+  },
+  "ddc45ec66257": {
+    "verdict": "unrelated",
+    "reason": "Same line, another problem: it asks to build the mapper once, and a static constant would follow it while still ignoring the injected mapper."
+  },
+  "40fd6ab462eb": {
+    "verdict": "unrelated",
+    "reason": "A naming style finding on the same line; importing the class keeps the second mapper."
+  }
+}

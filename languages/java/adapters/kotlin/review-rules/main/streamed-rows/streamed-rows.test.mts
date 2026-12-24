@@ -3,7 +3,8 @@ import { run, summary } from '../../test-support/facts.mts';
 import { file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
 import { streamedRowsFindings } from './streamed-rows.mts';
 
-function streamed(after: unknown, { returnType = 'Stream<Row>', supers = ['JpaRepository'] } = {}) {
+function streamed(after: unknown, options: { returnType?: string | null; supers?: string[] } = {}) {
+  const { returnType = 'Stream<Row>', supers = ['JpaRepository'] } = options;
   const facts = file({
     imports: [importOf('org.springframework.data.jpa.repository.JpaRepository')],
     classes: [
@@ -11,7 +12,11 @@ function streamed(after: unknown, { returnType = 'Stream<Row>', supers = ['JpaRe
       klass('Exports', { primaryParameters: [parameter('rows', 'Rows', { property: true })] }),
     ],
     functions: [
-      fn('streamAllBy', { owner: 'Rows', hasBody: false, returnType }),
+      fn('streamAllBy', {
+        owner: 'Rows',
+        hasBody: false,
+        ...(returnType === null ? {} : { returnType }),
+      }),
       fn('paths', { owner: 'Exports', line: 3 }),
     ],
     scopes: [
@@ -46,5 +51,11 @@ describe('StreamedRowsCollected', () => {
   it('allows a list result and a stream of a type that is not a repository', () => {
     expect(streamed(['toList'], { returnType: 'List<Row>' })).toEqual([]);
     expect(streamed(['toList'], { supers: [] })).toEqual([]);
+  });
+});
+
+describe('StreamedRowsCollected without a declared result', () => {
+  it('allows a repository function whose result type is not recorded', () => {
+    expect(streamed(['toList'], { returnType: null })).toEqual([]);
   });
 });

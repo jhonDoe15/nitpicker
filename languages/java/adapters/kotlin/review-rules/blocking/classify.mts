@@ -48,7 +48,7 @@ function staticCall(
     ) {
       return {
         subject: `${entry.label}.${call.name}`,
-        basis: `${lastSegment(entry.owners[0] ?? '')} is a blocking API`,
+        basis: `${lastSegment(String(entry.owners[0]))} is a blocking API`,
       };
     }
   }

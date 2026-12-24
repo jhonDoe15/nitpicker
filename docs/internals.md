@@ -755,11 +755,21 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `Outer.Inner.method`, `exported` is a public or protected method, `rest` marks a varargs parameter and `returnType`
   is `null` for `void`, and its `shared` means the simple type name is written more than once in the sources.
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
-- `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
-  `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
-  `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+- A method and the methods that implement or override it, all declared in the sources, are one family with one row:
+  the interface method, or the topmost declaration, lists the calls to every member, and the others are `judged with
+the method it implements`. A reason on any member stands for the whole family. Members match by name and parameter
+  types, or by name and count where a type variable stands.
+- `incomplete` reasons: `overrides` (the method, or one a subclass adds through it, is also declared outside the
+  sources), `overloaded and overridden`, `implemented by a generated method` (a record or Lombok accessor), `unknown supertype`, `annotated` (any annotation but nullness, deprecation
+  and similar markers), `published`, `called by a framework or tool` (`main`, serialization methods, JUnit 3 tests,
+  `--entries` and non-private methods of a class with a framework annotation), `used by a record pattern`, `bean
+accessor` (a public getter or setter, any getter or setter of a persisted class), `used as a value` (a method reference), `named in a string`, `named in
+another file`, `named by a file that was not read`, `a call to it does not resolve`, `only tests call it` and
+  `judged with the method it implements`.
+- A class annotation that only registers or describes the class (`@Service`, `@Repository`, `@Component`,
+  `@Controller`, `@Configuration`, `@Entity`, `@Transactional`, Lombok's and the like) does not make its plain
+  methods framework-called. `close` and `shutdown` with no parameters, JAXB's marshal callbacks and the written
+  methods of a `@Mapper` type stay so.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 
@@ -768,7 +778,8 @@ listed neither in `--files` nor in `--other` are not seen.
 
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
-of its calls, and every listed call must have an instruction.
+of its calls, and every listed call must have an instruction. A call to a joined method must be listed by a family row
+of the same name and parameter count.
 
 ### Rust call sites
 
@@ -781,10 +792,10 @@ Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is c
   block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
   value is `opaque`; one that binds nothing is a `check`.
 - `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
-  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
-  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
   `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
-  it`.
+it`.
 - `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
   `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
   dependencies.
@@ -929,9 +940,30 @@ enum, record, struct with named fields, or a function that calls `useState`.
   class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
   one of the known mutating names, which list it as `changed`.
 
-Limits: only the file that declares the type is read, so a field other files can write is `visible` and open. A Java
-superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a cast are not seen.
-A Rust type with an out-of-line child module is open (`child-module`).
+Without `--whole-project` only the file that declares a type is read, so a field other files can write is `visible`
+and open. A Java superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a
+cast are not seen. A Rust type with an out-of-line child module is open (`child-module`).
+
+### The whole project (`--whole-project`, Java)
+
+The caller states that `--files` lists every Java source that can write the fields. `--other` lists the files that are
+not read (Kotlin, XML and the like), `--published` the files of a public API, and `--classpath`, `--jdk` and the other
+Java settings resolve types as in `call-sites`.
+
+- Each access to a field name in any listed file is resolved to the declaring class. A method of another class that
+  writes it is listed with its `file`, `deferred`, and never as `construction`.
+- A receiver that does not resolve opens every field of that name (`unknown-receiver`), or marks it `shared` when the
+  access is not a write. A write in a place that is not lowered, such as a field initializer of another class or a
+  local class, opens the field (`unrecognised`).
+- A field stays `visible` when a file that was not read names it, or when it is public or protected in a published
+  file. A non-private field named in a string literal, or of a class named by a file that uses reflection, is
+  `reflective`. A private field is `reflective` when a file that uses reflection names its class, and only the accesses
+  of its own file can open it through a receiver that does not resolve.
+- The fields of a class that a framework or data binder can fill are `serialized`: parameters of annotated methods, of
+  annotated parameters and of types annotated `*Mapper` (with the return types of such methods), type tokens, mapper calls, and, in a project that names a binding
+  library, class literals that are passed on; with the classes their fields hold.
+
+Not seen: a library that writes a field by reflection from a name it builds at run time.
 
 ## Collection sizes (`engine/src/java/effects/size/`)
 
@@ -1292,7 +1324,7 @@ The TypeScript steps run in the analyzer's own process, so they hand their notic
 `noteMissingEngine` and `noteFailedEngine` (`shared/engine/notices/notice-scope.mts`) add it to the scope that
 `withEngineNotices` opens with `AsyncLocalStorage` (one store per process, kept on `globalThis`, so a policy module
 loaded from another path shares it), one per step (failed wins). `writeAdapterReport`
-(`languages/typescript/adapters/typed/static-checks.mts`) opens that scope around every analyzer report, names each
+(`languages/typescript/adapters/typed/output/adapter-output.mts`) opens that scope around every analyzer report, names each
 notice after the analyzer (`--analyzer-name`), and adds them to the report's `runNotes` and as `engine-unavailable`
 tool errors, like the Java run. Every ESLint analyzer runs its own lint pass, so each one reports its own notice. The
 steps are `typescript-lint` (the lint pass answers every file for the engine's rules with no findings, so neither the

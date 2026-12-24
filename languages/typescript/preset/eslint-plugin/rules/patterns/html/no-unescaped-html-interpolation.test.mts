@@ -14,6 +14,7 @@ function flagged(code: string, ...values: string[]) {
 
 tester.run('no-unescaped-html-interpolation', rule, {
   valid: [
+    `export const a = (names: string) => \`usage: [--preset <\${names}>] [--label <label>]...\`;`,
     `export const a = (p: string) => \`did you mean to visit <a href="\${escapeHtml(p)}">\${escapeHtml(p)}</a>?\`;`,
     `export const a = (t: string) => \`<img alt="\${escapeAttribute(t)}">\`;`,
     `export const a = (t: string) => \`<p>\${_.escape(t)}</p>\`;`,
@@ -53,6 +54,7 @@ tester.run('no-unescaped-html-interpolation', rule, {
     `export const a = (nonce: string) => \`<script nonce="\${nonce}">x</script>\`;`,
   ],
   invalid: [
+    flagged('export const a = (name: string) => `<label>${name}</label>`;', 'name'),
     flagged(
       `export const a = (p: string) => \`did you mean to visit <a href="\${p}">\${p}</a>?\`;`,
       'p',

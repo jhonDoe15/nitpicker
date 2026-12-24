@@ -37,17 +37,21 @@ const FIXED_CONTEXTS = new Set([
   'element_value_pair',
 ]);
 
+function declaredFlow(declarator: Node): Node | undefined {
+  const declaration = parentOf(declarator);
+  const hasDimensions = field(declarator, 'dimensions') !== undefined;
+  const open =
+    declaration.type === 'local_variable_declaration' && !hasModifier(declaration, 'final');
+  return open && !hasDimensions ? field(declaration, 'type') : undefined;
+}
+
 function flowOf(node: Node, method: Node): Node | string | undefined {
   if (isNestedInUnit(node, method)) {
     return undefined;
   }
   const parent = parentOf(node);
   if (parent.type === 'variable_declarator' && field(parent, 'value')?.id === node.id) {
-    const declaration = parentOf(parent);
-    const hasDimensions = field(parent, 'dimensions') !== undefined;
-    const open =
-      declaration.type === 'local_variable_declaration' && !hasModifier(declaration, 'final');
-    return open && !hasDimensions ? field(declaration, 'type') : undefined;
+    return declaredFlow(parent);
   }
   if (parent.type === 'return_statement') {
     return field(method, 'type');

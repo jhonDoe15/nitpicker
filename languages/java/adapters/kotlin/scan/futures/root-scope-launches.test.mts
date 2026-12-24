@@ -56,6 +56,14 @@ describe('unhandledRootCoroutines', () => {
       `${IMPORTS}private val scope = CoroutineScope(\n    SupervisorJob() + CoroutineExceptionHandler { _, error -> log(error) },\n)\n\nfun start() {\n    scope.launch { work() }\n}\n`,
     ],
     [
+      'a handler added to the scope on the next line',
+      `${IMPORTS}private val scope = CoroutineScope(Job())\n    .plus(Dispatchers.IO)\n    .plus(CoroutineExceptionHandler { _, e -> log(e) })\n\nfun start() {\n    scope.launch { work() }\n}\n`,
+    ],
+    [
+      'a handler added after a plain context element',
+      `${IMPORTS}private val scope = CoroutineScope(Job())\n    + Dispatchers.IO\n    + CoroutineExceptionHandler { _, e -> log(e) }\n\nfun start() {\n    scope.launch { work() }\n}\n`,
+    ],
+    [
       'a handler passed to the launch',
       `${ROOT}    fun start(handler: CoroutineExceptionHandler) {\n        scope.launch(handler) { work() }\n        scope.launch(CoroutineExceptionHandler { _, e -> log(e) }) { work() }\n    }\n}\n`,
     ],

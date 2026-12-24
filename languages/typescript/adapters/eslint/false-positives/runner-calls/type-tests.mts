@@ -2,12 +2,12 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { commentAt } from '../../syntax.mts';
 import { type Report, dottedName } from '../report-nodes.mts';
+import { TYPE_TEST_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 
 type Node = TypeScript.Node;
 
 const ts = typescriptApi();
 
-const TYPE_TEST_FILE = /\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
 const RUNTIME_TEST_CALLS = new Set(['it', 'test', 'describe', 'suite', 'context', 'bench']);
 const EXPECTED_ERROR = /^\/*\s*@ts-expect-error(?<description>.*)/su;
 const MINIMUM_DESCRIPTION_LENGTH = 3;

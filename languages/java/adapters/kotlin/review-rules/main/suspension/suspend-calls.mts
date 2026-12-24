@@ -84,7 +84,7 @@ function declaredType(
 }
 
 function suspendsThroughType(call: string, type: string, { file, view }: SuspensionSite): boolean {
-  const simple = simpleTypeName(type) ?? '';
+  const simple = simpleTypeName(type);
   const projectClass = view.classNamed(simple);
   if (projectClass !== undefined) {
     return allSuspend(view.members(projectClass.qualified, call));

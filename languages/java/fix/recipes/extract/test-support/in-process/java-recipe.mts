@@ -1,0 +1,25 @@
+import { Parser } from 'web-tree-sitter';
+import { extractionRecipe } from '../../extraction-recipe.mts';
+import {
+  extractionResult,
+  grammarsFor,
+} from '../../../../../adapters/near-duplicates/batches/tree-request.mts';
+import { present } from '../../../../../adapters/near-duplicates/tree/nodes.mts';
+import type { RecipePlan } from '../../../../../../../core/fix/typed/fix-types.mts';
+
+await Parser.init();
+const grammars = await grammarsFor([]);
+
+function read(
+  projectRoot: string | undefined,
+  texts: Readonly<Record<string, string>>,
+  mode: string,
+): RecipePlan {
+  const request = { root: present(projectRoot), files: Object.keys(texts), texts, mode };
+  return extractionResult(request, texts, grammars);
+}
+
+export const javaExtractInProcess = extractionRecipe(
+  { id: 'java-extract-near-duplicate', mode: 'whole' },
+  read,
+);

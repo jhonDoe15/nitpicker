@@ -63,3 +63,14 @@ describe('ignored results of one method across the tests', () => {
     expect(grouped([...main, ...other])).toEqual([...main, ...other]);
   });
 });
+
+describe('ignored results without a line', () => {
+  it('are ordered as line zero', () => {
+    const findings = sites(IGNORED_RESULT_FLOOD, () => `${TESTS}/A.java`).map((finding) => ({
+      ...finding,
+      location: {},
+    }));
+
+    expect(grouped(findings).map(({ location }) => location)).toEqual([{}]);
+  });
+});

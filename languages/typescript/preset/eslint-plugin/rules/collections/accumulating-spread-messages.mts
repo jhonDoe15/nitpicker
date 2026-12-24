@@ -1,8 +1,8 @@
+import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patterns.mts';
+
 export type SpreadKind = 'reduce' | 'reduceObject' | 'reduceArray' | 'loopObject' | 'loopArray';
 export type SpreadMessageId = keyof typeof accumulatingSpreadMessages;
 export type RuleMessageId = SpreadMessageId | keyof typeof spreadSuggestionMessages;
-
-const DOMAIN_PATH = /(?:^|\/)features\/[^/]+\/domain\//u;
 
 const LEAD = 'Spreading the accumulator copies it on every step, which is quadratic';
 const NO_LOOPS = `${LEAD}, and domain/ has no loops`;
@@ -50,7 +50,7 @@ const DOMAIN_IDS: Readonly<Record<SpreadKind, SpreadMessageId>> = {
 };
 
 export function accumulatingSpreadMessageId(kind: SpreadKind, filePath: string): SpreadMessageId {
-  return DOMAIN_PATH.test(filePath.replaceAll('\\', '/')) ? DOMAIN_IDS[kind] : kind;
+  return DOMAIN_FOLDER_PATH.test(filePath.replaceAll('\\', '/')) ? DOMAIN_IDS[kind] : kind;
 }
 
 export const spreadSuggestionMessages = {

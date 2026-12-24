@@ -87,3 +87,29 @@ describe('Lombok generated code', () => {
     ]).toStrictEqual([false, false, false]);
   });
 });
+
+describe('an annotation name resolved without a sibling file', () => {
+  it.each<[string, string, string | undefined, string | undefined]>([
+    [
+      'a nested name of an imported annotation',
+      'import lombok.Builder;\n@Builder.Default int a;',
+      undefined,
+      'lombok.Builder.Default',
+    ],
+    [
+      'a name declared nowhere, without a file',
+      'import lombok.*;\n@Data class A {}',
+      undefined,
+      'lombok.Data',
+    ],
+    [
+      'a name without a sibling file',
+      'import lombok.*;\n@Data class A {}',
+      'A.java',
+      'lombok.Data',
+    ],
+    ['a place without an annotation', 'class A {}', undefined, undefined],
+  ])('reads %s', (_name, text, file, expected) => {
+    expect(lombokAnnotationAt(text, text.indexOf('@'), file)).toBe(expected);
+  });
+});

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
 import { BASE, appliedFiles, filesOf } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
 

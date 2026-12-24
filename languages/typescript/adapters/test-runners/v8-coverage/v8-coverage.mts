@@ -17,6 +17,7 @@ import { type Coverage, mergedCoverage } from './merge-coverage.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
+import { PLAIN_SCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 type SourceType = 'script' | 'module';
 
@@ -27,7 +28,6 @@ export type V8CoverageFiles = {
   readonly outputFile: string;
 };
 
-const NODE_RUNNABLE_FILE = /\.[cm]?[jt]s$/u;
 const COMMONJS_FILE = /\.c[jt]s$/u;
 
 const PARSE_OPTIONS: Pick<Options, 'ecmaVersion' | 'locations' | 'allowHashBang'> = {
@@ -151,7 +151,7 @@ export async function writeV8Coverage({
     loadedScripts(coverageDirectory, sourcesDirectory, (file) => wanted.has(file)),
   );
   const untouched = sourceFiles
-    .filter((file) => !coverage.has(file) && NODE_RUNNABLE_FILE.test(file))
+    .filter((file) => !coverage.has(file) && PLAIN_SCRIPT_FILE.test(file))
     .map((file) => ({ file, functions: undefined }));
   for (const [file, data] of await convertedCoverage(untouched)) {
     coverage.set(file, data);

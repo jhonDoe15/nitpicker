@@ -89,8 +89,32 @@ export function f(args: number[], wanted: number[], strict: boolean) { const kep
   if (strict || wanted.length != kept.length) throw new Error(); for (let i = 0; i < kept.length; i++) {
   use(kept[i], wanted[i]); } }
 declare function use(...xs: unknown[]): void;
+
+export function f(entries: number[]) { const blobs = entries.filter((x) => x > 0);
+  const input = blobs.map(String).join(); const sizes = read(input).split(",");
+  return blobs.map((x, i) => [x, sizes[i]]); }
+declare function read(input: string): string;
+
+export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
+  return kept.length === atoms.length && kept.every((node, i) => node === atoms[i]); }
 `),
   invalid: [
+    {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const count = blobs.map(String).length; const sizes = names.slice(count); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const skip = blobs.map(String); const sizes = load(names, skip); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const hashes = blobs.map(Number); const sizes = load(names, hashes.length); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0); return kept.every((node, i) => node === atoms[i]); }',
+      errors: [PAIRED('kept')],
+    },
     ...[
       'if (kept.length !== wanted.length) { warn(); }',
       'if (strict) { if (kept.length !== wanted.length) return; }',

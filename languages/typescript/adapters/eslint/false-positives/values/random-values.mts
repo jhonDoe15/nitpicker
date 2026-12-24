@@ -1,6 +1,10 @@
 import type TypeScript from 'typescript';
 import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
 import { type Report, ancestorsOf, calleeName } from '../report-nodes.mts';
+import {
+  ACRONYM_TO_WORD,
+  LOWER_TO_UPPER_CASE,
+} from '../../../../../../shared/patterns/text-patterns.mts';
 
 type Node = TypeScript.Node;
 
@@ -71,8 +75,8 @@ type Outcome = 'drop' | 'keep' | Node;
 
 function wordsOf(name: string): string[] {
   return name
-    .replaceAll(/([a-z\d])([A-Z])/gu, '$1 $2')
-    .replaceAll(/([A-Z]+)([A-Z][a-z])/gu, '$1 $2')
+    .replaceAll(LOWER_TO_UPPER_CASE, '$1 $2')
+    .replaceAll(ACRONYM_TO_WORD, '$1 $2')
     .toLowerCase()
     .split(/[^a-z\d]+/u);
 }
