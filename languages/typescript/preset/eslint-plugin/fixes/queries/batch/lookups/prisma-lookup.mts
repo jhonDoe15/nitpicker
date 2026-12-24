@@ -3,7 +3,8 @@ import type TypeScript from 'typescript';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { isReference } from '../../../../rules/typed/typescript-views.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';
-import { isAtLeast, packageVersion } from '../../orm/project-files.mts';
+import { packageVersion } from '../../../../../dependency-versions/library-behaviour.mts';
+import { isAtLeast } from '../../orm/project-files.mts';
 import { isTypeScriptFile, printedType } from '../text.mts';
 import {
   keyedWhere,

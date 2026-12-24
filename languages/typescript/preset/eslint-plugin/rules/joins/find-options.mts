@@ -1,9 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/filesystem.mts';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { nearestManifest } from '../dependencies/package-manifest.mts';
+import { configuredStrategy, findJoinsByDefault } from './load-strategy.mts';
 import {
   memberName,
   propertyNamed,
@@ -12,7 +10,7 @@ import {
   type Context,
 } from '../security/security-values.mts';
 import {
-  declaredInPackage,
+  declaringFile,
   joinPaths,
   resultEntity,
   type JoinSite,
@@ -23,20 +21,10 @@ import { appendAll } from '../../../../../../shared/lists/lists.mts';
 type MaybeNode = TSESTree.Node | undefined;
 type PathEntry = { readonly path: readonly string[]; readonly value: MaybeNode };
 
-const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
-  untypedFirstFileIn;
-
 const TYPEORM_FINDS = new Set(['find', 'findOne', 'findOneOrFail', 'findAndCount']);
 const MIKRO_ORM_FINDS = new Set(['find', 'findOne', 'findOneOrFail', 'findAll', 'findAndCount']);
 const MIKRO_ORM_WILDCARDS = new Set(['*', '$infer']);
 const JOINED = 'joined';
-const SELECT_IN = 'select-in';
-const MIKRO_ORM_CORE = 'node_modules/@mikro-orm/core/package.json';
-const MIKRO_ORM_CONFIGS = ['', 'src/'].flatMap((folder) =>
-  ['ts', 'js', 'mjs', 'cjs'].map((extension) => `${folder}mikro-orm.config.${extension}`),
-);
-const SELECT_IN_DEFAULT = /\bloadStrategy\s*:\s*(?:['"]select-in['"]|LoadStrategy\.SELECT_IN\b)/u;
-const JOINED_SINCE_MAJOR = 6;
 
 function calledName(call: TSESTree.CallExpression): string | undefined {
   return call.callee.type === AST_NODE_TYPES.MemberExpression ? memberName(call.callee) : undefined;
@@ -110,54 +98,30 @@ function isQueryStrategy(context: Context, options: MaybeNode): boolean {
   );
 }
 
-function textIn(directory: string, name: string): string {
-  const file = firstFileIn(directory, [name]);
-  return file === undefined ? '' : readFileSync(file, 'utf8');
+function ownStrategyJoins(context: Context, given: TSESTree.Node): boolean {
+  const strategy = resolvedValue(context, given);
+  return strategy?.type === AST_NODE_TYPES.MemberExpression
+    ? memberName(strategy) === 'JOINED'
+    : stringValue(strategy) === JOINED;
 }
 
-function majorVersion(directory: string): number | undefined {
-  const text = textIn(directory, MIKRO_ORM_CORE);
-  const manifest: unknown = text === '' ? undefined : JSON.parse(text);
-  const version: unknown =
-    typeof manifest === 'object' && manifest !== null
-      ? Reflect.get(manifest, 'version')
-      : undefined;
-  return typeof version === 'string' ? Number.parseInt(version, 10) : undefined;
+function isUndefined(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
 
-export function joinsByDefault(fileDirectory: string): boolean {
-  const manifest = nearestManifest(fileDirectory);
-  if (manifest?.kind !== 'manifest') {
-    return true;
-  }
-  const directory = path.dirname(manifest.file);
-  const major = majorVersion(directory);
-  if (major !== undefined && major < JOINED_SINCE_MAJOR) {
-    return false;
-  }
-  return !MIKRO_ORM_CONFIGS.some((file) => SELECT_IN_DEFAULT.test(textIn(directory, file)));
-}
-
-function strategyOf(context: Context, options: MaybeNode): string | undefined {
-  const strategy = resolvedValue(context, propertyNamed(context, options, 'strategy'));
-  if (strategy?.type === AST_NODE_TYPES.MemberExpression) {
-    return memberName(strategy) === 'JOINED' ? JOINED : SELECT_IN;
-  }
-  return stringValue(strategy);
-}
-
-function isJoinedStrategy(context: Context, options: MaybeNode): boolean {
-  const strategy = strategyOf(context, options);
-  return strategy === undefined
-    ? joinsByDefault(path.dirname(context.filename))
-    : strategy === JOINED;
+function mikroOrmJoins(context: Context, options: MaybeNode, declaredIn: string): boolean {
+  const given = propertyNamed(context, options, 'strategy');
+  const directory = path.dirname(context.filename);
+  return given === undefined || isUndefined(given)
+    ? findJoinsByDefault(directory, declaredIn)
+    : ownStrategyJoins(context, given) && configuredStrategy(directory) !== 'never-joined';
 }
 
 type OrmShape = {
   readonly orm: JoinSite['orm'];
   readonly option: string;
   readonly packageName: string;
-  readonly joins: (context: Context, options: MaybeNode) => boolean;
+  readonly joins: (context: Context, options: MaybeNode, declaredIn: string) => boolean;
 };
 
 const TYPEORM: OrmShape = {
@@ -171,7 +135,7 @@ const MIKRO_ORM: OrmShape = {
   orm: 'mikroOrm',
   option: 'populate',
   packageName: '@mikro-orm',
-  joins: isJoinedStrategy,
+  joins: mikroOrmJoins,
 };
 
 function ormJoins(
@@ -180,11 +144,11 @@ function ormJoins(
   { orm, option, packageName, joins }: OrmShape,
 ): JoinSite | undefined {
   const options = optionsWith(context, call, option);
-  if (
-    options === undefined ||
-    !joins(context, options) ||
-    !declaredInPackage(types, call, [packageName])
-  ) {
+  if (options === undefined) {
+    return undefined;
+  }
+  const file = declaringFile(types, call, [packageName]);
+  if (file === undefined || !joins(context, options, file)) {
     return undefined;
   }
   const paths = listedPaths(context, propertyNamed(context, options, option));

@@ -28,6 +28,7 @@ const MAVEN_ENGINE_NOTICES = [
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ),
+  engineOffNotice('The shallow-module rule', 'another check'),
 ];
 
 describe.skipIf(!enabled)('a default Maven run of the legacy parser fixture', () => {
