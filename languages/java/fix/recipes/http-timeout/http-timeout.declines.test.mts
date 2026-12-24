@@ -92,6 +92,40 @@ public final class Remote {
     expect(run(PATH, text)).toEqual({ notes: [], errors: [], text });
   });
 
+  const inMethod = (header: string, lines: string[]) => `package shop;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public final class Remote {
+  void open(URL url) {
+    ${header} {
+${lines.map((line) => `      ${line}\n`).join('')}    }
+  }
+}
+`;
+  const OPEN = 'HttpURLConnection c = (HttpURLConnection) url.openConnection();';
+
+  it.each([
+    'Object o = new Object()',
+    'Object o = new Base<String>(name(url), 1)',
+    'class Local extends Base implements Runnable',
+    'record Local(int size)',
+  ])('leaves a field in the body of %s', (header) => {
+    const text = inMethod(header, [OPEN]);
+
+    expect(run(PATH, text)).toEqual({ notes: [], errors: [], text });
+  });
+
+  it.each(['if (new Check(url).passes())', 'for (Object o : new Items(url))', 'try'])(
+    'sets the timeouts of a connection inside %s',
+    (header) => {
+      expect(run(PATH, inMethod(header, [OPEN])).text).toBe(
+        inMethod(header, [OPEN, 'c.setConnectTimeout(10_000);', 'c.setReadTimeout(10_000);']),
+      );
+    },
+  );
+
   it('gives a finished JAX-RS builder both timeouts', () => {
     const text = `package shop;
 

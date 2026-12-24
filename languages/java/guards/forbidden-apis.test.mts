@@ -56,6 +56,25 @@ const locate = (packageDirectory: string, fileName: string): string | undefined 
   packageDirectory === 'demo' ? `src/main/java/demo/${fileName}` : undefined;
 
 describe('parseForbiddenApiUses', () => {
+  it('keeps a violation waiting past a line that names no class', () => {
+    const report = [
+      'ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time.]',
+      'WARNING: The class path does not hold demo.Missing',
+      'ERROR:   in demo.Legacy (Legacy.java:11)',
+    ].join('\n');
+
+    expect(parseForbiddenApiUses(report)).toEqual([
+      {
+        signature: 'java.util.Date',
+        rule: 'legacy-date-time',
+        text: 'Use java.time.',
+        className: 'demo.Legacy',
+        fileName: 'Legacy.java',
+        line: 11,
+      },
+    ]);
+  });
+
   it('pairs each violation with the class and line that follows it', () => {
     const use = (
       signature: string,

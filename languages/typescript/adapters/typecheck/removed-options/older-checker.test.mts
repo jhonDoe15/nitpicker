@@ -28,6 +28,15 @@ describe('the mutation checker of a project on an older TypeScript', () => {
     expect(checksWithNewerTypeScript(projectOn(undefined), true)).toBe(false);
   });
 
+  it('fails where the installed TypeScript cannot be looked up for another reason', () => {
+    const root = projectOn('5.6.3');
+    writeFileSync(path.join(root, 'node_modules/typescript/package.json'), '{');
+
+    expect(() => checksWithNewerTypeScript(root, true)).toThrow(
+      path.join(root, 'node_modules/typescript/package.json'),
+    );
+  });
+
   it('keeps the config and the defaults and options of the older TypeScript', async () => {
     const root = projectOn(undefined);
     writeFileSync(

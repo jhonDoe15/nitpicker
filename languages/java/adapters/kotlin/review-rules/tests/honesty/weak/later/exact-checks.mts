@@ -1,5 +1,5 @@
 import type { Span, TestScanned } from '../../../typed/discovery-types.mts';
-import { closingIndex, enclosingOpen } from '../../../../../scan/kotlin-brackets.mts';
+import { closingIndex, openBrackets } from '../../../../../scan/kotlin-brackets.mts';
 import { closeOf, escapeRegExp, trimmedEnd } from '../../../discovery/text-scan.mts';
 import { groupOf } from '../../../typed/indexing.mts';
 
@@ -79,8 +79,8 @@ function statements(code: string): string[] {
 }
 
 function blockEnd(scanned: TestScanned, { start, end }: Span): number {
-  const open = enclosingOpen(scanned.code, start);
-  return open < 0 ? end : Math.min(end, closeOf(scanned, open));
+  const innermost = openBrackets(scanned.code, start).slice(-1);
+  return innermost.reduce((bound, open) => Math.min(bound, closeOf(scanned, open)), end);
 }
 
 function reassignedAt(scanned: TestScanned, { start, end }: Span, name: string): number {

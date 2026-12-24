@@ -109,6 +109,10 @@ function removeMember(project: Project, declaration: TypeScript.Node): ReplaceEd
   return replaceEdit(name, [start, declaration.end], '');
 }
 
+function propertyText(name: TypeScript.Node): string {
+  return ts.isStringLiteral(name) ? name.text : name.getText();
+}
+
 export function destructuringEdit(
   project: Project,
   { target, member }: { readonly target: UnusedTarget; readonly member: string },
@@ -118,7 +122,7 @@ export function destructuringEdit(
   const patterns = (fn?.parameters ?? []).map(({ name }) => name).filter(ts.isObjectBindingPattern);
   for (const pattern of patterns) {
     const element = pattern.elements.find(
-      ({ name, propertyName }) => (propertyName ?? name).getText() === member,
+      ({ name, propertyName }) => propertyText(propertyName ?? name) === member,
     );
     if (element !== undefined) {
       const kept = pattern.elements
@@ -185,15 +189,18 @@ export function locatedMember(
   readonly member: string;
   readonly memberDeclaration: TypeScript.Node;
 }[] {
-  const [name = '', member = ''] = finding.symbol.split('.');
   const target = targets.find(
     (candidate) =>
-      candidate.name === name && candidate.path === finding.path && candidate.kind === kind,
+      finding.symbol.startsWith(`${candidate.name}.`) &&
+      candidate.path === finding.path &&
+      candidate.kind === kind,
   );
-  const memberDeclaration = target?.members.get(member);
-  return target === undefined || memberDeclaration === undefined
-    ? []
-    : [{ target, member, memberDeclaration }];
+  if (target === undefined) {
+    return [];
+  }
+  const member = finding.symbol.slice(target.name.length + 1);
+  const memberDeclaration = target.members.get(member);
+  return memberDeclaration === undefined ? [] : [{ target, member, memberDeclaration }];
 }
 
 function recipeFor(rule: string, kind: string): ProjectRecipe {

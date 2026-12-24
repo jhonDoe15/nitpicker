@@ -48,6 +48,29 @@ describe('the TypeScript config typescript-eslint reads', () => {
   });
 });
 
+describe('a policy file the project layout does not change', () => {
+  it('is installed with the text it has in the policy', () => {
+    const policyRoot = temporaryDirectory('nitpicker-plain-policy-');
+    const projectRoot = temporaryDirectory('nitpicker-plain-project-');
+    writeFileSync(path.join(policyRoot, 'rules.txt'), 'as written\n');
+
+    const installed = installPolicyFiles({
+      policyFiles: ['rules.txt'],
+      policyRoot,
+      projectRoot,
+    });
+    const written = installed.map(({ targetPath }) => [
+      targetPath,
+      readFileSync(targetPath, 'utf8'),
+    ]);
+    restorePolicyFiles(installed);
+
+    expect(written).toEqual([
+      [path.join(projectRoot, '.nitpicker-diff-policy-0.txt'), 'as written\n'],
+    ]);
+  });
+});
+
 describe('linking the dependencies of the analyzers', () => {
   it('links a root once and removes only that link', () => {
     const { dependencyRoot, project, link } = roots();

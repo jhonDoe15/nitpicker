@@ -180,6 +180,21 @@ describe('awaitSessionEffects when a finished build gives up', () => {
   });
 });
 
+describe('awaitSessionEffects after the session ended', () => {
+  it.each([
+    ['removes the sessions folder with its last session', [], false],
+    ['keeps the sessions folder while it holds another session', ['other/.keep'], true],
+  ])('%s', (_name, others, kept) => {
+    const files = ['sessions/one/finish', ...others.map((other) => `sessions/${other}`)];
+    const root = projectWith(Object.fromEntries(files.map((file) => [file, ''])));
+    const session = path.join(root, 'sessions', 'one');
+
+    awaitSessionEffects(session, []);
+
+    expect([existsSync(session), existsSync(path.dirname(session))]).toEqual([false, kept]);
+  });
+});
+
 describe('startGradleEffects with an engine session', () => {
   it('starts no engine when the session wrote every report', () => {
     const { root, session, environment } = setup();

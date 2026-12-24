@@ -332,3 +332,19 @@ describe('opening the environment of a snapshot', () => {
     });
   });
 });
+
+describe('a base installer that cannot be started', () => {
+  it('reports the spawn error and no output', () => {
+    const base = temporaryRoot();
+    const head = temporaryRoot();
+    write(base, 'uv.lock', 'new');
+    write(head, 'uv.lock', 'old');
+    withTools((tools: string) => {
+      write(tools, 'uv', '#!/bin/sh\n');
+    });
+
+    expect(() =>
+      baseEnvironment({ projectRoot: base, liveRoot: head, setting: undefined, virtualenv }),
+    ).toThrow(/^uv sync [^(]+\([^)]*EACCES\): no output\. The base needs/u);
+  });
+});
