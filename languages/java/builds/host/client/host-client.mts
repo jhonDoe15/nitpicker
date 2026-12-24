@@ -149,9 +149,7 @@ function exchange(job: ExchangeJob, command: string): SpawnSyncReturns<string> |
       stopHost(job.dir, job.key);
       return timedOut(command);
     }
-    return answer.kind === 'answer'
-      ? outcomeReply(fieldOf(answer.reply, 'outcome'), command)
-      : undefined;
+    return outcomeReply(fieldOf(fieldOf(answer, 'reply'), 'outcome'), command);
   } finally {
     removeQuietly(lease.value);
   }

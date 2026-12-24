@@ -15,8 +15,9 @@ type Bridge = {
   next: number;
   isDead: boolean;
 };
+type Wait = { readonly id: number; readonly timeoutMs: number; readonly startMs: number };
 type BridgeOptions = Pick<WorkerOptions, 'env'> & { readonly startMs?: number };
-export type BridgeAnswer =
+type BridgeAnswer =
   { readonly kind: 'answer'; readonly reply: unknown } | { readonly kind: 'timeout' | 'died' };
 export type WorkerBridge = {
   readonly ask: (request: object, timeoutMs: number) => BridgeAnswer;
@@ -79,7 +80,7 @@ function replyTo(bridge: Bridge, id: number): BridgeAnswer | undefined {
   return undefined;
 }
 
-function awaitReply(bridge: Bridge, id: number, timeoutMs: number, startMs: number): BridgeAnswer {
+function awaitReply(bridge: Bridge, { id, timeoutMs, startMs }: Wait): BridgeAnswer {
   const startBy = Date.now() + startMs;
   for (const left of remainingMs(Date.now() + timeoutMs)) {
     const seen = Atomics.load(bridge.signal, 0);
@@ -93,6 +94,14 @@ function awaitReply(bridge: Bridge, id: number, timeoutMs: number, startMs: numb
     Atomics.wait(bridge.signal, 0, seen, Math.min(WAIT_STEP_MS, left));
   }
   return { kind: 'timeout' };
+}
+
+async function ended(worker: Worker): Promise<void> {
+  try {
+    await worker.terminate();
+  } catch {
+    return;
+  }
 }
 
 function isUsable(bridge: Bridge | undefined): bridge is Bridge {
@@ -109,7 +118,9 @@ export function workerBridge(
   };
 
   function drop(): void {
-    void held.bridge?.worker.terminate();
+    if (held.bridge !== undefined) {
+      void ended(held.bridge.worker);
+    }
     held.bridge = undefined;
   }
 
@@ -132,7 +143,7 @@ export function workerBridge(
       }
       bridge.next += 1;
       bridge.worker.postMessage({ ...request, id: bridge.next });
-      const answer = awaitReply(bridge, bridge.next, timeoutMs, startMs);
+      const answer = awaitReply(bridge, { id: bridge.next, timeoutMs, startMs });
       if (answer.kind !== 'answer') {
         held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
         drop();

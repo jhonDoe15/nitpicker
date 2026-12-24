@@ -1,10 +1,5 @@
-import { MessagePort, parentPort, workerData } from 'node:worker_threads';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
-import {
-  signalFrom,
-  WORKER_DIED,
-  WORKER_READY,
-} from '../../../../../shared/processes/workers/worker-bridge.mts';
+import { serveBridge } from '../../../../../shared/processes/workers/worker-service.mts';
 import {
   fieldOf,
   listOf,
@@ -68,11 +63,6 @@ export async function runBatch(batch: ToolCallBatch): Promise<ToolCallOutcome[]>
   return outcomes;
 }
 
-function markDied(signal: Int32Array): void {
-  pool.stop();
-  signalFrom(signal, WORKER_DIED);
-}
-
 async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
   try {
     return await runBatch(batch);
@@ -81,38 +71,9 @@ async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
   }
 }
 
-async function answer(batch: ToolCallBatch, port: MessagePort, signal: Int32Array): Promise<void> {
-  try {
-    port.postMessage({ id: batch.id, outcomes: await outcomesOf(batch) });
-    signalFrom(signal, batch.id);
-  } catch (error) {
-    process.stderr.write(`the tool calls cannot be answered: ${messageOf(error)}\n`);
-    markDied(signal);
-  }
-}
-
-function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void {
-  function died(): void {
-    markDied(signal);
-  }
-  process.on('uncaughtException', died);
-  process.on('unhandledRejection', died);
-  process.on('exit', died);
-  parent.on('message', (message: ToolCallBatch | { readonly stop: true }) => {
-    if ('stop' in message) {
-      pool.stop();
-      parent.close();
-      port.close();
-      return;
-    }
-    void answer(message, port, signal);
-  });
-  signalFrom(signal, WORKER_READY);
-}
-
-const signal: unknown = fieldOf(workerData, 'signal');
-const replies: unknown = fieldOf(workerData, 'replies');
-
-if (parentPort !== null && signal instanceof Int32Array && replies instanceof MessagePort) {
-  serve(parentPort, replies, signal);
-}
+serveBridge({
+  answer: async (batch: ToolCallBatch) => ({ outcomes: await outcomesOf(batch) }),
+  end() {
+    pool.stop();
+  },
+});

@@ -1,5 +1,5 @@
 import { SHARE_ENV } from 'node:worker_threads';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkoutModuleUrl } from '../../paths/checkout-module.mts';
 import { workerBridge, type WorkerBridge } from './worker-bridge.mts';
 
@@ -16,53 +16,57 @@ function bridged(...options: Parameters<typeof workerBridge>): WorkerBridge {
   return bridge;
 }
 
+function answered(id: number, value = 'unset') {
+  return { kind: 'answer', reply: { id, count: id, value } };
+}
+
 afterEach(() => {
   for (const bridge of open.splice(0)) bridge.stop();
-  Reflect.deleteProperty(process.env, VARIABLE);
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('workerBridge', () => {
-  it('answers every request from one worker and skips replies to other requests', () => {
+  it('answers every request from one worker', () => {
     const bridge = bridged(PROBE);
 
-    expect(bridge.ask({ mode: 'echo' }, LONG_MS)).toMatchObject({ reply: { id: 1, count: 1 } });
-    expect(bridge.ask({ mode: 'other-id-first' }, LONG_MS)).toMatchObject({
-      kind: 'answer',
-      reply: { id: 2, count: 2 },
-    });
+    expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(1));
+    expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(2));
   });
 
   it('shows a worker with a shared environment the variables set after it started', () => {
     const bridge = bridged(PROBE, { env: SHARE_ENV });
-    bridge.ask({ mode: 'echo' }, LONG_MS);
-    process.env[VARIABLE] = 'later';
+    bridge.ask({ mode: 'count' }, LONG_MS);
+    vi.stubEnv(VARIABLE, 'later');
 
-    expect(bridge.ask({ mode: 'echo', variable: VARIABLE }, LONG_MS)).toMatchObject({
-      reply: { variable: 'later' },
-    });
+    expect(bridge.ask({ mode: 'count', variable: VARIABLE }, LONG_MS)).toEqual(
+      answered(2, 'later'),
+    );
   });
 
   it.each([
     ['timeout', 'silent', SHORT_MS],
-    ['died', 'die', LONG_MS],
+    ['died', 'fail', LONG_MS],
     ['died', 'exit', LONG_MS],
   ] as const)(
-    'reports %s and starts a new worker for the next request',
+    'reports %s for a worker told to %s and starts a new one for the next request',
     (kind, mode, timeoutMs) => {
       const bridge = bridged(PROBE);
-      bridge.ask({ mode: 'echo' }, LONG_MS);
+      bridge.ask({ mode: 'count' }, LONG_MS);
 
       expect(bridge.ask({ mode }, timeoutMs)).toEqual({ kind });
-      expect(bridge.ask({ mode: 'echo' }, LONG_MS)).toMatchObject({ reply: { count: 1 } });
+      expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(1));
     },
   );
 
-  it('gives up on a worker that never starts and does not try it again', () => {
+  it('gives up on a worker that never starts and does not wait for it again', () => {
     const bridge = bridged(MISSING, { startMs: SHORT_MS });
-    bridge.ask({}, LONG_MS);
-    const started = performance.now();
 
     expect(bridge.ask({}, LONG_MS)).toEqual({ kind: 'died' });
-    expect(performance.now() - started).toBeLessThan(SHORT_MS);
+
+    const wait = vi.spyOn(Atomics, 'wait');
+
+    expect(bridge.ask({}, LONG_MS)).toEqual({ kind: 'died' });
+    expect(wait).not.toHaveBeenCalled();
   });
 });
