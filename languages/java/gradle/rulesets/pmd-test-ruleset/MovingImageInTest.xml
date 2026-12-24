@@ -1,0 +1,57 @@
+  <rule name="MovingImageInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.">
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $unpinned := function($s) {
+      exists($s/self::StringLiteral[not(contains(@ConstValue, '@'))][not(starts-with(@ConstValue, 'localhost/'))]
+               [matches(@ConstValue, ':latest$')
+                or matches(@ConstValue,
+                     '^([a-zA-Z0-9.-]+(:[0-9]+)?/)?([a-z0-9._-]+/)*[a-z][a-z0-9._-]*$')])
+    },
+    $isName := function($e) {
+      exists($e/self::MethodCall[@MethodName = 'parse'][*[1][pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+      or exists($e/self::ConstructorCall[ClassType[pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+    },
+    $direct := function($e) {
+      let $base := $e/descendant-or-self::*
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]]
+      return $base/self::StringLiteral
+        | $base[$isName(.)]/ArgumentList[@Size = 1]/StringLiteral
+        | $base/self::MethodCall[@MethodName = 'withTag']/ArgumentList/StringLiteral[@ConstValue = 'latest']
+    },
+    $declared := function($v) {
+      let $n := $v/@Name,
+          $locals := $v/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
+                                    or self::LambdaExpression or self::Initializer][1]
+                       //VariableDeclarator[VariableId[@Name = $n]][parent::LocalVariableDeclaration]
+      return if (exists($locals)) then $locals
+             else $v/ancestor::ClassBody/FieldDeclaration[pmd-java:modifiers() = 'final']
+                    /VariableDeclarator[VariableId[@Name = $n]]
+    },
+    $held := function($e) {
+      for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[$isName(.) or self::ArgumentList
+                             or self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]],
+          $d in $declared($v)
+      return $direct($d/*[not(self::VariableId)][1])
+    },
+    $started := //ConstructorCall[ClassType[pmd-java:typeIs('org.testcontainers.containers.GenericContainer')]]
+                  /ArgumentList[@Size = 1]/*[1]
+return (
+  (for $image in $started
+   return ($direct($image) | $held($image))
+     [$unpinned(.)])
+  | //MethodCall[@MethodName = 'parse'][$isName(.)]
+      [not(ancestor::MethodCall[@MethodName = ('isCompatibleWith', 'assertCompatibleWith', 'asCompatibleSubstituteFor')]
+             /ArgumentList//MethodCall[@MethodName = 'parse'][$isName(.)])]
+      [not(parent::MethodCall[@MethodName = ('withTag', 'isCompatibleWith', 'assertCompatibleWith')])]
+      /ArgumentList[@Size = 1]/StringLiteral[matches(@ConstValue, ':latest$')]
+)
+]]></value>
+      </property>
+    </properties>
+  </rule>
