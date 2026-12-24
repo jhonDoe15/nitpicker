@@ -1,0 +1,98 @@
+=== mongoose_document_changed_and_saved @mongoose
+export async function order(req, res) {
+  for (const item of req.body.items) {
+    const product = await Product.findById(item.productId);
+    if (product.stock < item.quantity) return res.status(400).json({ error: 'Sold out' });
+    «product.stock -= item.quantity;
+    await product.save();
+  }
+  res.status(201).end();
+}
+=== mongoose_update_by_id_with_the_finished_number @mongoose
+export async function buy(userId, price) {
+  const user = await User.findById(userId);
+  await User.findByIdAndUpdate(userId, { «balance: user.balance - price });
+}
+=== mongoose_set_with_the_finished_number @mongoose
+export async function view(slug) {
+  const article = await Article.findOne({ slug }).lean();
+  await Article.updateOne({ _id: article._id }, { $set: { «views: article.views + 1 } });
+}
+=== mongoose_plus_plus_on_the_signed_in_user @mongoose
+export async function generate(req, res) {
+  «req.user.usage++;
+  await req.user.save();
+  res.json({ ok: true });
+}
+=== mongoose_document_inside_another @mongoose
+export async function checkout(userId) {
+  const cart = await Cart.findOne({ userId }).populate('items.product');
+  for (const item of cart.items) {
+    const { product } = item;
+    «product.stock = product.stock - item.quantity;
+    await product.save();
+  }
+}
+=== mongoose_number_in_a_nested_field @mongoose
+export async function pay(userId, amount) {
+  const user = await User.findById(userId);
+  «user.wallet.balance -= amount;
+  user.wallet.history.push({ amount });
+  await user.save();
+}
+=== mongoose_read_outside_the_session_of_the_transaction @mongoose
+export async function pay(userId, amount) {
+  const user = await User.findById(userId);
+  const session = await mongoose.startSession();
+  await session.withTransaction(async () => {
+    «user.balance -= amount;
+    await user.save({ session });
+    await Payment.create([{ userId, amount }], { session });
+  });
+}
+=== mongodb_driver
+import { MongoClient } from 'mongodb';
+const db = new MongoClient(process.env.MONGO_URL!).db();
+export async function hit(key: string) {
+  const page = await db.collection('pages').findOne({ key });
+  await db.collection('pages').updateOne({ key }, { $set: { «hits: (page?.hits ?? 0) + 1 } }, { upsert: true });
+}
+=== supabase_select_and_update @supabase
+export async function spend(userId: string) {
+  const { data: profile } = await supabase.from('profiles').select('credits').eq('id', userId).single();
+  if (!profile || profile.credits <= 0) throw new Error('No credits');
+  const { error } = await supabase.from('profiles').update({ «credits: profile.credits - 1 }).eq('id', userId);
+  if (error) throw error;
+}
+=== supabase_upsert @supabase
+export async function count(userId: string, day: string) {
+  const { data } = await supabase.from('usage').select('*').eq('user_id', userId).eq('day', day).maybeSingle();
+  await supabase.from('usage').upsert({ user_id: userId, day, «requests: (data?.requests || 0) + 1 });
+}
+=== supabase_from_a_component_with_the_number_on_the_screen
+--- src/like-button.tsx
+import { supabase } from './supabase';
+export function LikeButton({ post }: { post: { id: string; likes: number } }) {
+  const like = async () => {
+    await supabase.from('posts').update({ «likes: post.likes + 1 }).eq('id', post.id);
+  };
+  return <button onClick={like}>{post.likes}</button>;
+}
+--- src/supabase.ts
+import { createClient } from '@supabase/supabase-js';
+export const supabase = createClient(import.meta.env.VITE_URL, import.meta.env.VITE_KEY);
+=== firestore_get_and_update
+import { doc, getDoc, getFirestore, updateDoc } from 'firebase/firestore';
+export async function join(roomId: string) {
+  const ref = doc(getFirestore(), 'rooms', roomId);
+  const room = await getDoc(ref);
+  await updateDoc(ref, { «members: room.data()!.members + 1 });
+}
+=== firestore_admin_get_and_update
+import { getFirestore } from 'firebase-admin/firestore';
+export async function spend(uid: string, amount: number) {
+  const ref = getFirestore().collection('users').doc(uid);
+  const user = (await ref.get()).data();
+  if (user.tokens < amount) throw new Error('Too few');
+  await ref.update({ «tokens: user.tokens - amount });
+}

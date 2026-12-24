@@ -214,3 +214,79 @@ describe('the message of the reloaded entity rule', () => {
     );
   });
 });
+
+describe('the message of the lost update rule', () => {
+  const start = [
+    'Two requests at once lose one change of `Account.credits`: `Accounts.spend()` reads the number, changes it in the',
+    'code and writes it back, over what the other request wrote.',
+  ].join(' ');
+  const fix = [
+    'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
+    '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or add a `@Version` column and try again when',
+    'the save fails.',
+  ].join(' ');
+  const found = { method: 'Accounts.spend', value: 'Account.credits', library: 'jpa' } as const;
+
+  it('names the number, the harm and the fix', () => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, reason: 'none' });
+
+    expect(message).toBe(`${start} ${fix}`);
+  });
+
+  it.each([
+    [
+      { reason: 'defaultLevel', database: 'PostgreSQL' } as const,
+      'At its default isolation level, a PostgreSQL transaction does not prevent this.',
+    ],
+    [
+      { reason: 'level', level: 'REPEATABLE_READ', database: 'MySQL' } as const,
+      'A transaction with `REPEATABLE_READ` does not prevent this on MySQL.',
+    ],
+    [
+      { reason: 'ownCall', level: 'SERIALIZABLE' } as const,
+      '`SERIALIZABLE` has no effect, because a call from the same class skips the transaction proxy.',
+    ],
+    [
+      { reason: 'joined', level: 'SERIALIZABLE', outer: 'Orders.pay' } as const,
+      '`SERIALIZABLE` has no effect, because the method joins the transaction of `Orders.pay()`.',
+    ],
+    [
+      { reason: 'lateLock' } as const,
+      'The lock does not help, because the number was read before it.',
+    ],
+    [
+      { reason: 'lockWithoutTransaction' } as const,
+      'The lock does not help, because without a transaction it ends with its own query.',
+    ],
+    [
+      { reason: 'queryIgnoresVersion' } as const,
+      'The `@Version` column does not help, because an update query does not compare it.',
+    ],
+    [
+      { reason: 'columnIgnoresVersion' } as const,
+      'The `@Version` column does not help, because this column is excluded with `@OptimisticLock`.',
+    ],
+    [
+      { reason: 'readAgainOnSave' } as const,
+      '`@OptimisticLocking` does not help, because `save` reads the row again outside a transaction.',
+    ],
+    [
+      { reason: 'limitOnly' } as const,
+      'The condition only checks the limit, and the old number can pass it twice.',
+    ],
+  ])('says why the code does not prevent it: %o', (reason, sentence) => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, ...reason });
+
+    expect(message).toBe(`${start} ${sentence} ${fix}`);
+  });
+
+  it.each([
+    ['jdbc', 'set number = number - ?'],
+    ['mybatis', 'setSql("number = number - {0}", amount)'],
+    ['mongodb', 'new Update().inc("number", amount)'],
+  ] as const)('gives the fix in the words of %s', (library, words) => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, library, reason: 'none' });
+
+    expect(message).toContain(`Let the database do the sum (\`${words}\`)`);
+  });
+});

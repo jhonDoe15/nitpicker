@@ -1,0 +1,90 @@
+=== a_nest_wallet_service @nest
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { LedgerService } from './ledger.service';
+
+@Injectable()
+export class WalletService {
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {}
+
+  async deposit(id: string, amount: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const wallet = await tx.wallet.update({ where: { id }, data: { balance: { increment: amount } } });
+      await this.ledger.write(tx, id, amount, wallet.balance);
+      return wallet;
+    });
+  }
+
+  async withdraw(id: string, amount: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const wallet = await tx.wallet.findUnique({ where: { id } });
+      if (!wallet || wallet.balance < amount) throw new BadRequestException('Too little');
+      const balance = wallet.balance - amount;
+      await tx.wallet.update({ where: { id }, data: { «balance, withdrawals: { increment: 1 } } });
+      await this.ledger.write(tx, id, -amount, balance);
+      return balance;
+    });
+  }
+
+  async withdrawSafely(id: string, amount: number) {
+    const { count } = await this.prisma.wallet.updateMany({
+      where: { id, balance: { gte: amount } },
+      data: { balance: { decrement: amount } },
+    });
+    if (count === 0) throw new BadRequestException('Too little');
+  }
+
+  async transfer(from: string, to: string, amount: number) {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const [sender, receiver] = await Promise.all([
+          tx.wallet.findUniqueOrThrow({ where: { id: from } }),
+          tx.wallet.findUniqueOrThrow({ where: { id: to } }),
+        ]);
+        if (sender.balance < amount) throw new BadRequestException('Too little');
+        await tx.wallet.update({ where: { id: from }, data: { balance: sender.balance - amount } });
+        await tx.wallet.update({ where: { id: to }, data: { balance: receiver.balance + amount } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async transferQuickly(from: string, to: string, amount: number) {
+    const [sender, receiver] = await Promise.all([
+      this.prisma.wallet.findUniqueOrThrow({ where: { id: from } }),
+      this.prisma.wallet.findUniqueOrThrow({ where: { id: to } }),
+    ]);
+    await this.prisma.$transaction([
+      this.prisma.wallet.update({ where: { id: from }, data: { «balance: sender.balance - amount } }),
+      this.prisma.wallet.update({ where: { id: to }, data: { «balance: receiver.balance + amount } }),
+    ]);
+  }
+
+  async adjust(id: string, change: number) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const wallet = await this.prisma.wallet.findUniqueOrThrow({ where: { id } });
+      const { count } = await this.prisma.wallet.updateMany({
+        where: { id, version: wallet.version },
+        data: { balance: wallet.balance + change, version: wallet.version + 1 },
+      });
+      if (count === 1) return;
+    }
+    throw new ConflictException();
+  }
+
+  async rename(id: string, name: string) {
+    const wallet = await this.prisma.wallet.findUniqueOrThrow({ where: { id } });
+    return this.prisma.wallet.update({ where: { id }, data: { name, renames: { increment: 1 }, old: wallet.name } });
+  }
+}
+--- src/ledger.service.ts
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+@Injectable()
+export class LedgerService {
+  async write(tx: Prisma.TransactionClient, walletId: string, amount: number, balance: number) {
+    const last = await tx.entry.findFirst({ where: { walletId }, orderBy: { number: 'desc' } });
+    await tx.entry.create({ data: { walletId, amount, balance, number: (last?.number ?? 0) + 1 } });
+  }
+}

@@ -1,0 +1,86 @@
+=== an_express_shop_with_mongoose
+--- src/orders.js
+import express from 'express';
+import mongoose from 'mongoose';
+import { Cart, Coupon, Order, Product, User } from './models.js';
+
+export const orders = express.Router();
+
+orders.post('/', async (req, res) => {
+  const user = await User.findById(req.userId);
+  const cart = await Cart.findOne({ user: user._id }).populate('items.product');
+  let total = 0;
+  for (const item of cart.items) {
+    if (item.product.stock < item.quantity) return res.status(400).json({ error: 'Sold out' });
+    total += item.product.price * item.quantity;
+  }
+  const order = await Order.create({ user: user._id, items: cart.items, total });
+  for (const item of cart.items) {
+    «item.product.stock -= item.quantity;
+    item.product.sold += item.quantity;
+    await item.product.save();
+  }
+  cart.items = [];
+  await cart.save();
+  «user.points += Math.floor(total / 10);
+  user.lastOrder = order._id;
+  await user.save();
+  res.status(201).json(order);
+});
+
+orders.post('/:id/cancel', async (req, res) => {
+  const order = await Order.findOneAndUpdate({ _id: req.params.id, state: 'open' }, { state: 'canceled' });
+  if (!order) return res.status(409).end();
+  await Promise.all(
+    order.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })),
+  );
+  res.json(order);
+});
+
+orders.post('/:id/pay', async (req, res) => {
+  const session = await mongoose.startSession();
+  await session.withTransaction(async () => {
+    const order = await Order.findById(req.params.id).session(session);
+    const user = await User.findById(order.user).session(session);
+    if (user.balance < order.total) throw new Error('Too little');
+    user.balance -= order.total;
+    order.state = 'paid';
+    await user.save({ session });
+    await order.save({ session });
+  });
+  res.end();
+});
+
+orders.post('/coupon', async (req, res) => {
+  const coupon = await Coupon.findOne({ code: req.body.code });
+  if (!coupon || coupon.used >= coupon.maximum) return res.status(400).json({ error: 'Not valid' });
+  await Coupon.findByIdAndUpdate(coupon._id, { «used: coupon.used + 1 });
+  res.json({ percent: coupon.percent });
+});
+--- src/cart.js
+import { Cart } from './models.js';
+
+export function totals(cart) {
+  const sum = { count: 0, total: 0 };
+  for (const item of cart.items) {
+    sum.count += item.quantity;
+    sum.total += item.quantity * item.product.price;
+  }
+  return sum;
+}
+
+export async function rename(id, name) {
+  const cart = await Cart.findById(id);
+  cart.name = name;
+  await cart.save();
+}
+--- src/models.js
+import mongoose from 'mongoose';
+const { model, Schema } = mongoose;
+const { ObjectId } = Schema.Types;
+const items = [{ product: { type: ObjectId, ref: 'Product' }, quantity: Number }];
+export const Cart = model('Cart', new Schema({ user: ObjectId, name: String, items }));
+export const Coupon = model('Coupon', new Schema({ code: String, used: Number, maximum: Number, percent: Number }));
+export const Order = model('Order', new Schema({ user: ObjectId, items, total: Number, state: String }));
+export const Product = model('Product', new Schema({ price: Number, stock: Number, sold: Number }));
+export const User = model('User', new Schema({ points: Number, balance: Number, lastOrder: ObjectId }));

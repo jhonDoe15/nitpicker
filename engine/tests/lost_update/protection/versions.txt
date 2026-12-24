@@ -1,0 +1,179 @@
+=== typeorm_never_compares_its_version_column @typeorm
+export const book = async (id: string) => {
+  const flight = await flights.findOneByOrFail({ id });
+  «flight.seats -= 1;
+  await flights.save(flight);
+};
+=== typeorm_version_column_in_a_major_that_was_not_checked @typeorm
+export const book = async (id: string) => {
+  const flight = await flights.findOneByOrFail({ id });
+  flight.seats -= 1;
+  await flights.save(flight);
+};
+--- package.json
+{ "name": "shop", "dependencies": { "typeorm": "^2.0.0", "pg": "^8.13.0" } }
+=== typeorm_version_column_without_a_known_library_version @typeorm
+export const book = async (id: string) => {
+  const flight = await flights.findOneByOrFail({ id });
+  flight.seats -= 1;
+  await flights.save(flight);
+};
+--- package.json
+{ "name": "shop" }
+=== typeorm_optimistic_lock_compares_only_while_reading @typeorm
+export const book = async (id: string, version: number) => {
+  const flight = await flights.findOneOrFail({ where: { id }, lock: { mode: 'optimistic', version } });
+  «flight.seats -= 1;
+  await flights.save(flight);
+};
+=== typeorm_update_with_the_old_version_in_its_condition @typeorm
+export const book = async (id: string) => {
+  const flight = await flights.findOneByOrFail({ id });
+  const { affected } = await flights.update({ id, version: flight.version }, { seats: flight.seats - 1 });
+  if (!affected) throw new Error('Somebody else was faster');
+};
+=== sequelize_compares_the_version_when_the_row_is_saved @sequelize
+export async function take(id) {
+  const ticket = await Ticket.findByPk(id);
+  ticket.left -= 1;
+  await ticket.save();
+}
+export async function give(id) {
+  const ticket = await Ticket.findByPk(id);
+  await ticket.update({ left: ticket.left + 1 });
+}
+=== sequelize_does_not_compare_it_in_an_update_of_the_model @sequelize
+export async function take(id) {
+  const ticket = await Ticket.findByPk(id);
+  await Ticket.update({ «left: ticket.left - 1 }, { where: { id } });
+}
+=== mikro_orm_compares_its_version @mikro
+import { Seat } from './seat';
+export async function take(id: number) {
+  const em = orm.em.fork();
+  const seat = await em.findOneOrFail(Seat, id);
+  seat.left -= 1;
+  await em.flush();
+}
+--- src/seat.ts
+import { Entity, PrimaryKey, Property } from '@mikro-orm/core';
+@Entity()
+export class Seat {
+  @PrimaryKey() id: number;
+  @Property() left: number;
+  @Property({ version: true }) version: number;
+}
+=== mongoose_compares_only_when_told_to @mongoose
+import { Ledger, Purse } from './purses';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  purse.coins -= amount;
+  await purse.save();
+}
+export async function book(id, amount) {
+  const ledger = await Ledger.findById(id);
+  «ledger.coins -= amount;
+  await ledger.save();
+}
+--- src/purses.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+export const Ledger = mongoose.model('Ledger', new mongoose.Schema({ coins: Number }, { versionKey: '__v' }));
+=== mongoose_does_not_compare_in_an_update_of_the_model @mongoose
+import { Purse } from './purse';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  await Purse.updateOne({ _id: id }, { «coins: purse.coins - amount });
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+=== mongoose_before_5_10_ignores_the_option @mongoose
+import { Purse } from './purse';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  «purse.coins -= amount;
+  await purse.save();
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+--- package.json
+{ "name": "shop", "dependencies": { "mongoose": "5.9.29" } }
+=== mongoose_range_that_admits_versions_that_compare @mongoose
+import { Purse } from './purse';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  purse.coins -= amount;
+  await purse.save();
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+--- package.json
+{ "name": "shop", "dependencies": { "mongoose": "^5.9.0" } }
+=== mongoose_list_of_compared_fields_differs_between_versions @mongoose
+import { Purse } from './purse';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  purse.coins -= amount;
+  await purse.save();
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+const options = { optimisticConcurrency: ['items'] };
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number, items: [String] }, options));
+=== typeorm_0_3_does_not_compare_it_either @typeorm
+export const book = async (id: string) => {
+  const flight = await flights.findOneByOrFail({ id });
+  «flight.seats -= 1;
+  await flights.save(flight);
+};
+--- package.json
+{ "name": "shop", "dependencies": { "typeorm": "^0.3.20", "pg": "^8.13.0" } }
+=== the_lockfile_says_which_version_runs @mongoose
+import { Purse } from './purse';
+export async function pay(id, amount) {
+  const purse = await Purse.findById(id);
+  «purse.coins -= amount;
+  await purse.save();
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+--- package.json
+{ "name": "shop", "dependencies": { "mongoose": "^5.9.0" } }
+--- package-lock.json
+{ "name": "shop", "lockfileVersion": 3, "packages": {
+  "": { "name": "shop", "dependencies": { "mongoose": "^5.9.0" } },
+  "node_modules/mongoose": { "version": "5.9.29" }
+} }
+=== mongoose_compares_when_the_same_save_replaces_a_list @mongoose
+export async function remove(cartId, itemId, price) {
+  const cart = await Cart.findById(cartId);
+  cart.total -= price;
+  cart.items = cart.items.filter((item) => item.id !== itemId);
+  await cart.save();
+}
+export async function shift(cartId, price) {
+  const cart = await Cart.findById(cartId);
+  cart.total -= price;
+  cart.items.splice(0, 1);
+  await cart.save();
+}
+=== mongoose_does_not_compare_when_something_is_added_to_a_list @mongoose
+export async function add(cartId, product, price) {
+  const cart = await Cart.findById(cartId);
+  «cart.total += price;
+  cart.items.push({ product, quantity: 1 });
+  await cart.save();
+}
+=== the_signed_in_user_is_compared @mongoose
+export async function generate(req, res) {
+  req.user.usage++;
+  await req.user.save();
+  res.end();
+}
+--- src/models.js
+import mongoose from 'mongoose';
+export const User = mongoose.model('User', new mongoose.Schema({ usage: Number }, { optimisticConcurrency: true }));

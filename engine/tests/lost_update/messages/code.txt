@@ -1,0 +1,169 @@
+=== prisma @prisma
+export async function a(id: string) {
+  const post = await prisma.post.findUniqueOrThrow({ where: { id } });
+  await prisma.post.update({ where: { id }, data: { likes: post.likes + 1 } });
+}
+export async function b(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  if (wallet.balance < amount) throw new Error('Too little');
+  await prisma.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+}
+export const c = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const item = await tx.item.findUniqueOrThrow({ where: { id } });
+    await tx.item.update({ where: { id }, data: { stock: item.stock - amount, sold: item.sold + amount } });
+  });
+export async function d(id: string, stars: number) {
+  const book = await prisma.book.findUniqueOrThrow({ where: { id } });
+  await prisma.book.update({ where: { id }, data: { rating: (book.rating * 9 + stars) / 10 } });
+}
+=== drizzle @drizzle
+export async function a(id: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  await db.update(users).set({ credits: user.credits - 1 }).where(eq(users.id, id));
+}
+=== typeorm @typeorm
+export async function a(id: string) {
+  const wallet = await wallets.findOneByOrFail({ id });
+  wallet.balance += 1;
+  await wallets.save(wallet);
+}
+export async function b(id: string) {
+  const flight = await flights.findOneByOrFail({ id });
+  flight.seats -= 1;
+  await flights.save(flight);
+}
+=== sequelize @sequelize
+export async function a(id) {
+  const product = await Product.findByPk(id, { lock: true });
+  await product.update({ stock: product.stock - 1 });
+}
+export async function b(id) {
+  const ticket = await Ticket.findByPk(id);
+  await Ticket.update({ left: ticket.left - 1 }, { where: { id } });
+}
+=== mikro @mikro
+export async function a(id: number) {
+  const em = orm.em.fork();
+  const account = await em.findOneOrFail(Account, id);
+  account.balance += 1;
+  await em.flush();
+}
+=== mongoose @mongoose
+export async function a(id) {
+  const user = await User.findById(id);
+  user.usage++;
+  await user.save();
+}
+=== knex @knex
+export async function a(id: number) {
+  const account = await knex('accounts').where({ id }).first();
+  await knex('accounts').where({ id }).update({ balance: account.balance + 1 });
+}
+=== kysely @kysely
+export async function a(id: string) {
+  const coupon = await db.selectFrom('coupon').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+  await db.updateTable('coupon').set({ used: coupon.used + 1 }).where('id', '=', id).execute();
+}
+=== supabase @supabase
+export async function a(id: string) {
+  const { data } = await supabase.from('posts').select('likes').eq('id', id).single();
+  await supabase.from('posts').update({ likes: data.likes + 1 }).eq('id', id);
+}
+=== firestore
+import { doc, getDoc, getFirestore, updateDoc } from 'firebase/firestore';
+export async function a(id: string) {
+  const ref = doc(getFirestore(), 'rooms', id);
+  const room = await getDoc(ref);
+  await updateDoc(ref, { members: room.data()!.members + 1 });
+}
+=== sql @pg
+export async function a(id: string) {
+  const { rows } = await pool.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  await pool.query('UPDATE accounts SET balance = $1 WHERE id = $2', [rows[0].balance - 1, id]);
+}
+=== helper @prisma
+export async function a(id: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  await store(id, user.credits - 1);
+}
+const store = (id: string, credits: number) => prisma.user.update({ where: { id }, data: { credits } });
+=== prisma_reasons @prisma
+export async function late(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+    },
+    { isolationLevel: 'Serializable' },
+  );
+}
+export const lockedLate = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id = ${id} FOR UPDATE`;
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - 1 } });
+  });
+export async function limited(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  const where = { id, balance: { gte: amount } };
+  await prisma.wallet.updateMany({ where, data: { balance: wallet.balance - amount } });
+}
+export async function handedOut(id: string) {
+  const counter = await prisma.counter.findUniqueOrThrow({ where: { id } });
+  const next = counter.value + 1;
+  await prisma.counter.update({ where: { id }, data: { value: next } });
+  return next;
+}
+export async function clamped(id: string, amount: number) {
+  const item = await prisma.item.findUniqueOrThrow({ where: { id } });
+  await prisma.item.update({ where: { id }, data: { reserved: Math.max(0, item.reserved - amount) } });
+}
+=== mysql_reason
+import { Sequelize, DataTypes } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'mysql' });
+const Account = sequelize.define('Account', { balance: DataTypes.INTEGER });
+export const pay = (id) =>
+  sequelize.transaction({ isolationLevel: 'REPEATABLE READ' }, async (transaction) => {
+    const account = await Account.findByPk(id, { transaction });
+    await account.update({ balance: account.balance - 1 }, { transaction });
+  });
+=== typeorm_reason @typeorm
+export async function book(id: string, version: number) {
+  const flight = await flights.findOneOrFail({ where: { id }, lock: { mode: 'optimistic', version } });
+  flight.seats -= 1;
+  await flights.save(flight);
+}
+=== mongoose_reasons @mongoose
+import { Purse } from './purse';
+export async function pay(id) {
+  const purse = await Purse.findById(id);
+  await Purse.updateOne({ _id: id }, { coins: purse.coins - 1 });
+}
+export async function payInSession(id) {
+  const user = await User.findById(id);
+  const session = await mongoose.startSession();
+  await session.withTransaction(async () => {
+    user.balance -= 1;
+    await user.save({ session });
+  });
+}
+export async function visit(id) {
+  const user = await User.findById(id);
+  await User.updateOne({ _id: id }, { usage: Math.max(0, user.usage - 1) });
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+=== old_mongoose_reason @mongoose
+import { Purse } from './purse';
+export async function pay(id) {
+  const purse = await Purse.findById(id);
+  purse.coins -= 1;
+  await purse.save();
+}
+--- src/purse.js
+import mongoose from 'mongoose';
+export const Purse = mongoose.model('Purse', new mongoose.Schema({ coins: Number }, { optimisticConcurrency: true }));
+--- package.json
+{ "name": "shop", "dependencies": { "mongoose": "5.9.29" } }
