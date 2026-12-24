@@ -86,5 +86,6 @@ export async function engineKnipReports(
   const said = stderr.trim().slice(-SAID_LIMIT);
   const ended =
     status === undefined ? 'ended without a status' : `ended with status ${String(status)}`;
-  return giveToKnip(environment, `${COMMAND} ${ended}${said === '' ? '' : `: ${said}`}`);
+  const reason = [`${COMMAND} ${ended}`, said].filter((part) => part !== '').join(': ');
+  return giveToKnip(environment, reason);
 }

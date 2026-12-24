@@ -15,13 +15,17 @@ const SWITCH = 'NITPICKER_DEAD_CODE_ENGINE';
 const REPORT = { issues: [{ file: 'src/lib.ts', files: [{ name: 'src/lib.ts' }] }] };
 const FROM_KNIP: unknown = { issues: [], from: 'knip' };
 
-function engineText(answer: string, status: number): string {
+function engineText(answer: string, status: number | 'killed'): string {
   return `#!/usr/bin/env node
 const { writeFileSync } = require('node:fs');
 writeFileSync(__dirname + '/seen.json', JSON.stringify(process.argv.slice(2)));
 process.stdout.write(${JSON.stringify(answer)});
-process.stderr.write('engine words');
-process.exitCode = ${String(status)};
+${
+  status === 'killed'
+    ? "process.kill(process.pid, 'SIGKILL');"
+    : `process.stderr.write('engine words');
+process.exitCode = ${String(status)};`
+}
 `;
 }
 
@@ -41,7 +45,7 @@ function sortedRows(outcomes: readonly KnipOutcome[]): unknown[] {
 
 type Run = {
   readonly answer?: string;
-  readonly status?: number;
+  readonly status?: number | 'killed';
   readonly environment?: Environment;
   readonly configs?: readonly Record<string, unknown>[];
 };
@@ -122,6 +126,11 @@ describe("knip's reports from the engine", () => {
 
   it.each([
     ['it fails', { status: 2 }, 'typescript-knip-report ended with status 2: engine words'],
+    [
+      'it is killed',
+      { status: 'killed' as const },
+      'typescript-knip-report ended without a status',
+    ],
     ['it writes no JSON', { answer: '' }, 'typescript-knip-report wrote no JSON: '],
     [
       'a report is missing',
