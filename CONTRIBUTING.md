@@ -482,6 +482,8 @@ arguments pass through) and rewrites the times of the files it ran.
 node scripts/test-shards/record-durations.mts --maxWorkers=100%
 ```
 
+`scripts/test-shards/README.md` says how to take the times from a CI run instead.
+
 Java end-to-end CI uses 4 isolated runner shards and Kotlin uses 3, with files run serially in
 each shard. Independent behavior groups have separate fixture trees; the full 233 Java and 261
 Kotlin cases remain selected. The final `java` or `kotlin` check passes only when all its shards
