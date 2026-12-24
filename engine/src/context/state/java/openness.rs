@@ -23,7 +23,7 @@ const INERT_ON_TYPE: &[&str] = &[
     "Profile",
     "Transactional",
 ];
-const REFLECTION: &[&str] =
+pub(super) const REFLECTION: &[&str] =
     &["getDeclaredField", "getDeclaredFields", "VarHandle", "FieldUpdater", "MethodHandles", "setAccessible"];
 const IMMUTABLE: &[&str] = &[
     "boolean",
@@ -74,8 +74,8 @@ fn annotated(file: &SourceFile, declaration: Node) -> bool {
     false
 }
 
-pub fn declared(file: &SourceFile, declaration: Node, field: Node) -> Option<Open> {
-    if !has_modifier(field, "private") {
+pub fn declared(file: &SourceFile, declaration: Node, field: Node, project: bool) -> Option<Open> {
+    if !project && !has_modifier(field, "private") {
         Some(Open::Visible)
     } else if !only(file, field, INERT_ON_FIELD) || annotated(file, declaration) {
         Some(Open::Annotated)
@@ -90,7 +90,7 @@ pub fn immutable(declared: &str) -> bool {
     IMMUTABLE.contains(&declared.rsplit('.').next().unwrap_or(declared))
 }
 
-fn written(file: &SourceFile, node: Node) -> bool {
+pub(super) fn written(file: &SourceFile, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     let is = |field: &str| holder.child_by_field_name(field) == Some(node);
     match holder.kind() {
