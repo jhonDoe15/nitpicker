@@ -103,6 +103,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Add @Validated to the class. Spring Boot checks the constraints of a @ConfigurationProperties class only when it is @Validated, so without it the application starts with a blank secret or an out-of-range number.',
   },
   {
+    rule: 'NestedConstraintsNotCascaded',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Valid to the field, or to the element type of the list. Validation goes into a nested object only where @Valid is written, so its constraints are never checked.',
+  },
+  {
     rule: 'BypassedCollaborator',
     scope: MAIN_SOURCES_ONLY,
     spring: false,

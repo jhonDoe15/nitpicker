@@ -24,6 +24,7 @@ export const MAIN_SOURCE_RULES = [
   'HandBuiltBean',
   'SpringSecurityShadowedMatcher',
   'ConfigurationPropertiesNotValidated',
+  'NestedConstraintsNotCascaded',
 ];
 
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
