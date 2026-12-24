@@ -31,5 +31,5 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
 #[test]
 fn only_a_class_whose_constraints_boot_skips_is_reported() {
     let expected: Vec<(String, u64)> = [5, 11, 14].iter().map(|line| ("Reported.java".to_string(), *line)).collect();
-    assert_eq!(lines(&["Reported.java", "Kept.java", "Old.java"]), expected);
+    assert_eq!(lines(&["Reported.java", "Kept.java", "Old.java", "Unsure.java"]), expected);
 }

@@ -20,7 +20,7 @@ const PROPERTIES: &str = "org.springframework.boot.context.properties.Configurat
 const BINDER: &str = "org.springframework.boot.context.properties.bind.Binder";
 const VALIDATED: &str = "org.springframework.validation.annotation.Validated";
 /// A bean of this name is applied to every properties class, and may well check the constraints itself.
-const OWN_VALIDATOR: &str = "configurationPropertiesValidator";
+const OWN_VALIDATOR: [&str; 2] = ["configurationPropertiesValidator", "VALIDATOR_BEAN_NAME"];
 /// Constraint names no other common annotation has, read as constraints under an on-demand import.
 const SHARED_NAMES: [&str; 14] = [
     "NotNull",
@@ -46,7 +46,10 @@ const CONSTRAINTS: [&str; 3] = [
 
 #[derive(Default)]
 pub struct ConfigurationPropertiesNotValidated {
-    pending: Mutex<Vec<Finding>>,
+    /// Each finding with the simple name of its class.
+    pending: Mutex<Vec<(String, Finding)>>,
+    /// Return types of `@Validated` methods: a `@Bean` method turns validation on for what it builds.
+    validated_beans: Mutex<Vec<String>>,
     own_validator: AtomicBool,
 }
 
@@ -84,27 +87,51 @@ fn constraint<'f>(scope: &FileScope, written: &'f str) -> Option<(&'f str, bool)
     (imported || on_demand).then_some((simple, jakarta))
 }
 
-/// Whether the class, a superclass or an annotation on either turns validation on.
-fn validated(index: &TypeIndex, scope: &FileScope, written: &[&str], superclass: Option<String>) -> bool {
-    let turns_on = |listed: &[String]| {
-        listed.iter().any(|name| {
-            name.ends_with("Validated")
-                || index
-                    .get(name)
-                    .is_some_and(|found| found.class_annotations.iter().any(|meta| meta == VALIDATED))
-        })
+/// Whether an annotation is `@Validated` or carries it, however deep.
+fn turns_on(index: &TypeIndex, annotation: &str, depth: usize) -> bool {
+    annotation == VALIDATED
+        || depth < 5
+            && index.get(annotation).is_some_and(|found| {
+                found
+                    .class_annotations
+                    .iter()
+                    .any(|meta| turns_on(index, meta, depth + 1))
+            })
+}
+
+/// Whether the class or anything it extends or implements turns validation on.
+fn validated(index: &TypeIndex, scope: &FileScope, written: &[&str], class: Option<String>) -> bool {
+    let on_itself = |name: &&str| {
+        names(scope, name, VALIDATED) || turns_on(index, scope.single.get(*name).map_or(name, String::as_str), 0)
     };
-    let full: Vec<String> = written
-        .iter()
-        .map(|name| scope.single.get(*name).cloned().unwrap_or_else(|| name.to_string()))
-        .collect();
-    written.iter().any(|name| names(scope, name, VALIDATED))
-        || turns_on(&full)
-        || std::iter::successors(superclass.and_then(|name| index.get(&name)), |info| {
-            info.superclass.as_deref().and_then(|name| index.get(name))
-        })
-        .take(8)
-        .any(|info| turns_on(&info.class_annotations))
+    if written.iter().any(on_itself) {
+        return true;
+    }
+    let mut open: Vec<String> = class.into_iter().collect();
+    let mut seen = 0;
+    while let Some(info) = open.pop().and_then(|name| index.get(&name)) {
+        if info.class_annotations.iter().any(|name| turns_on(index, name, 0)) {
+            return true;
+        }
+        seen += 1;
+        if seen < 32 {
+            open.extend(info.superclass.iter().chain(&info.interfaces).cloned());
+        }
+    }
+    false
+}
+
+fn simple(written: &str) -> &str {
+    let bare = written.split('<').next().unwrap_or(written);
+    bare.rsplit('.').next().unwrap_or(bare).trim()
+}
+
+fn is_getter(file: &SourceFile, method: Node) -> bool {
+    let name = method.child_by_field_name("name").map_or("", |name| file.text_of(name));
+    let takes_nothing = method
+        .child_by_field_name("parameters")
+        .is_some_and(|list| named_children(list).is_empty());
+    takes_nothing && (name.starts_with("get") || name.starts_with("is"))
 }
 
 /// The first field, record component or getter that carries a constraint, and the constraint.
@@ -122,6 +149,7 @@ fn constrained<'f>(file: &'f SourceFile, scope: &FileScope, class: Node) -> Opti
             member.kind(),
             "formal_parameter" | "field_declaration" | "method_declaration"
         ) || has_modifier(member, "static")
+            || member.kind() == "method_declaration" && !is_getter(file, member)
         {
             return None;
         }
@@ -157,28 +185,66 @@ impl FileRule for ConfigurationPropertiesNotValidated {
         let Some(project) = project.downcast_ref::<JavaProject>() else {
             return;
         };
-        if file.text.contains(OWN_VALIDATOR) {
-            self.own_validator.store(true, Ordering::Relaxed);
-        }
-        if !file.text.contains("ConfigurationProperties")
-            || !in_main(project, &file.path)
-            || file.text.contains(".validate(")
-        {
+        if !in_main(project, &file.path) {
             return;
         }
+        if OWN_VALIDATOR.iter().any(|name| file.text.contains(name)) {
+            self.own_validator.store(true, Ordering::Relaxed);
+        }
+        if file.text.contains("Validated") {
+            self.remember_validated_methods(file);
+        }
+        if file.text.contains("ConfigurationProperties") && !file.text.contains(".validate(") {
+            self.candidates(file, project);
+        }
+    }
+    fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
+        let silenced = self.own_validator.swap(false, Ordering::Relaxed);
+        let Ok(mut pending) = self.pending.lock() else { return };
+        if silenced {
+            pending.clear();
+        }
+        let beans = self
+            .validated_beans
+            .lock()
+            .map(|mut beans| std::mem::take(&mut *beans))
+            .unwrap_or_default();
+        out.extend(
+            pending
+                .drain(..)
+                .filter(|(class, _)| !beans.contains(class))
+                .map(|(_, finding)| finding),
+        );
+    }
+}
+
+impl ConfigurationPropertiesNotValidated {
+    fn remember_validated_methods(&self, file: &SourceFile) {
+        walk(file.tree.root_node(), |node| {
+            if node.kind() != "method_declaration"
+                || !annotation_names(file, node)
+                    .iter()
+                    .any(|name| simple(name) == "Validated")
+            {
+                return;
+            }
+            if let (Some(returns), Ok(mut beans)) = (node.child_by_field_name("type"), self.validated_beans.lock()) {
+                beans.push(simple(file.text_of(returns)).to_string());
+            }
+        });
+    }
+
+    fn candidates(&self, file: &SourceFile, project: &JavaProject) {
         let scope = FileScope::of(file);
         let mut found = Vec::new();
         walk(file.tree.root_node(), |node| {
-            if !matches!(node.kind(), "class_declaration" | "record_declaration") {
+            if !matches!(node.kind(), "class_declaration" | "record_declaration") || has_modifier(node, "abstract") {
                 return;
             }
             let annotations = annotation_names(file, node);
-            let superclass = class_at(&scope, node, node)
-                .and_then(|name| project.index.get(&name))
-                .and_then(|info| info.superclass.clone());
             let bound = annotations.iter().any(|name| names(&scope, name, PROPERTIES))
                 && !bound_through_outer(file, &scope, node);
-            if !bound || validated(&project.index, &scope, &annotations, superclass) {
+            if !bound || validated(&project.index, &scope, &annotations, class_at(&scope, node, node)) {
                 return;
             }
             let (Some(name), Some((member, (constraint, jakarta)))) =
@@ -194,18 +260,12 @@ impl FileRule for ConfigurationPropertiesNotValidated {
                  class only when it is `@Validated`. Add `@Validated` to `{}`.",
                 file.text_of(name)
             );
-            report(&mut found, file, name, ID, message);
+            let mut one = Vec::new();
+            report(&mut one, file, name, ID, message);
+            found.extend(one.into_iter().map(|finding| (file.text_of(name).to_string(), finding)));
         });
         if let Ok(mut pending) = self.pending.lock() {
             pending.append(&mut found);
         }
-    }
-    fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
-        let silenced = self.own_validator.swap(false, Ordering::Relaxed);
-        let Ok(mut pending) = self.pending.lock() else { return };
-        if silenced {
-            pending.clear();
-        }
-        out.append(&mut pending);
     }
 }
