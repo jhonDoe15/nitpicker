@@ -129,3 +129,14 @@ export type PageKey = 'java' | 'jvm' | 'typescript' | 'spring' | 'python' | 'go'
 export type Group = Readonly<Partial<Record<PageKey | 'sharedConcept', string>>>;
 
 export type CounterpartEntry = readonly [string, readonly DocsLink[]];
+
+export type BuildResult = {
+  readonly status: number | null;
+  readonly error?: Error | undefined;
+  readonly stderr: string;
+};
+export type BuildOptions = {
+  readonly data?: URL;
+  readonly generator?: URL;
+  readonly run?: (generator: URL) => BuildResult;
+};

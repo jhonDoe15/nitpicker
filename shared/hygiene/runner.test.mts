@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../core/diff/git/test-support/git-repository.mts';
 import { HEAD_POLICY_ENV } from '../head-policy.mts';
 import { configurationFiles, createHygieneAnalyzers } from './analyzers.mts';
@@ -284,6 +284,8 @@ describe('the hygiene configuration hash', () => {
       'lists/items.mjs',
       'lists/lists.mts',
       'lists/match-pairs.mts',
+      'logic/typed/term-parts.mts',
+      'logic/typed/term-types.mts',
       'messages/docs-url.mts',
       'messages/error-chain.mts',
       'messages/exception-sentence.mts',
@@ -306,5 +308,16 @@ describe('the hygiene configuration hash', () => {
       'values/parse-module.mts',
       'values/readers.mts',
     ]);
+  });
+});
+
+describe('runHygieneCheck without a project root', () => {
+  it('checks the current directory', () => {
+    const { root } = createGitRepository(FILES);
+    const current = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const findings = runHygieneCheck({ check: 'repository-hygiene' });
+    current.mockRestore();
+
+    expect(findings.map(({ path: findingPath }) => findingPath)).toEqual(['.env', 'vendor/.env']);
   });
 });

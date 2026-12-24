@@ -12,6 +12,7 @@ import type {
   SarifLocation,
   SarifOptions,
 } from './typed/sarif-types.mts';
+import { byText } from '../text-order/by-text.mts';
 
 export { prepareSarif, projectRelative } from './sarif/prepare.mts';
 export { normalizeUri } from './sarif/uri.mts';
@@ -131,13 +132,6 @@ function locationOf(result: Record<string, unknown>): SarifLocation | undefined 
   return location;
 }
 
-function compareKeys(left: string, right: string): number {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
-}
-
 function identityOf({
   result,
   rule,
@@ -150,7 +144,7 @@ function identityOf({
     .flatMap(([key, value]): [string, string][] =>
       typeof value === 'string' && value !== '' ? [[key, value]] : [],
     )
-    .sort(([left], [right]) => compareKeys(left, right));
+    .sort(([left], [right]) => byText(left, right));
   if (entries.length > 0) {
     return `fp:${entries.map(([key, value]) => `${key}=${value}`).join(';')}`;
   }

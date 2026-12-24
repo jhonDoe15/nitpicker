@@ -1,5 +1,6 @@
 import { commaParts } from './comma-parts.mts';
 import type { SchemaFacts } from '../schema-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Token = { readonly value: string; readonly string: boolean; readonly at: number };
 type Call = {
@@ -98,7 +99,9 @@ function argumentsOf(
   return {
     positional: parts.filter((part) => !isNamed(part)),
     keywords: Object.fromEntries(
-      parts.filter(isNamed).map((part): [string, Token[]] => [part[0]?.value ?? '', part.slice(2)]),
+      parts
+        .filter(isNamed)
+        .map((part): [string, Token[]] => [textOf(part[0]?.value), part.slice(2)]),
     ),
   };
 }
@@ -133,7 +136,7 @@ function columnCall({ table, part, call, schema }: FactArguments): void {
 }
 
 function foreignKeyConstraint({ table, part, call, schema }: FactArguments): void {
-  schema.foreignKeys.push({ table, columns: strings(call.positional[0]), at: part[0]?.at ?? 0 });
+  schema.foreignKeys.push({ table, columns: strings(call.positional[0]), at: Number(part[0]?.at) });
 }
 
 function keyConstraint({ table, call, schema }: FactArguments): void {
@@ -220,7 +223,7 @@ function scanCall(scan: SchemaScan, index: number): void {
       ...call,
       batch: owner === 'batch_op',
       batchTable: batches.at(-1),
-      at: tokens[index]?.at ?? 0,
+      at: Number(tokens[index]?.at),
       schema,
     });
   }

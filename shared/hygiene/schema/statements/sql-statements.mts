@@ -10,6 +10,7 @@ import {
   tokensOf,
 } from './sql-tokens.mts';
 import type { ColumnName, SchemaChange, SchemaFacts } from '../schema-types.mts';
+import { required } from '../../../logic/typed/term-parts.mts';
 
 const TABLE_MODIFIERS = new Set([
   'or',
@@ -61,10 +62,7 @@ function tableConstraint(
   part: readonly Token[],
   schema: SchemaFacts,
 ): boolean {
-  const [first] = part;
-  if (first === undefined) {
-    return false;
-  }
+  const first = required(part[0], 'constraint token');
   if (isWord(first, 'foreign') && isWord(part[1], 'key')) {
     schema.foreignKeys.push({ table, columns: keyedColumns(part), at: first.at, name });
     return true;

@@ -3,6 +3,7 @@ import { readSource } from '../migrations/revision-graph.mts';
 import { ancestorFolders } from './database-kind.mts';
 import { leadsWith } from './migration-schema.mts';
 import type { ColumnName, PrismaRelation } from './schema-types.mts';
+import { textOf } from '../../values/readers.mts';
 
 type Block = {
   readonly kind: string;
@@ -25,7 +26,7 @@ const MYSQL = 'mysql';
 function names(list: string): string[] {
   return list
     .split(',')
-    .map((entry) => (entry.trim().split('(')[0] ?? '').trim())
+    .map((entry) => entry.trim().split('(', 1).join('').trim())
     .filter(Boolean);
 }
 
@@ -35,7 +36,7 @@ function blocksOf(text: string): Block[] {
   for (const [index, line] of text.split(/\r?\n/u).entries()) {
     const start = BLOCK_START.exec(line);
     if (start !== null) {
-      const block: Block = { kind: start[1] ?? '', name: start[2] ?? '', lines: [] };
+      const block: Block = { kind: textOf(start[1]), name: textOf(start[2]), lines: [] };
       blocks.push(block);
       open = line.includes('}', start[0].length) ? undefined : block;
     } else if (BLOCK_END.test(line)) {
@@ -60,7 +61,7 @@ function isChecked(body = ''): boolean {
 }
 
 function modelIndexes(block: Block): ColumnName[][] {
-  const listed = [...bodyOf(block).matchAll(BLOCK_INDEX)].map(([, list]) => names(list ?? ''));
+  const listed = [...bodyOf(block).matchAll(BLOCK_INDEX)].map(([, list]) => names(textOf(list)));
   const keyed = block.lines
     .filter(({ text }) => KEYED_FIELD.test(text))
     .map(({ text }): ColumnName[] => [FIELD.exec(text)?.[1]]);

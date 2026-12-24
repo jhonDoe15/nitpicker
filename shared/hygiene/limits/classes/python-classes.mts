@@ -3,6 +3,7 @@ import { makeFact } from '../scanning/facts.mts';
 import { blankComments, lineAt } from '../scanning/scan.mts';
 import { patternLength } from '../scanning/pattern-length.mts';
 import type { Bounds, Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Statement = { text: string; readonly line: number };
 type ClassBody = {
@@ -31,12 +32,6 @@ function numberFrom(pattern: RegExp, text: string): number | undefined {
   return found === undefined ? undefined : Number(found);
 }
 
-function appendContinuation(last: Statement | undefined, line: string): void {
-  if (last !== undefined) {
-    last.text += ` ${line.trim()}`;
-  }
-}
-
 function statementsOf(lines: readonly string[], startLine: number): Statement[] {
   const firstLine = lines.find((line) => line.trim() !== '');
   const indent = firstLine === undefined ? 0 : leadingSpaces(firstLine);
@@ -46,7 +41,9 @@ function statementsOf(lines: readonly string[], startLine: number): Statement[] 
     if (open === 0 && line.trim() !== '' && leadingSpaces(line) === indent) {
       statements.push({ text: line.trim(), line: startLine + offset });
     } else if (open > 0) {
-      appendContinuation(statements.at(-1), line);
+      for (const last of statements.slice(-1)) {
+        last.text += ` ${line.trim()}`;
+      }
     }
     open += (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
     open = Math.max(open, 0);
@@ -60,12 +57,12 @@ function classBodies(text: string): ClassBody[] {
     const start = lineAt(text, match.index);
     const bodyLines: string[] = [];
     for (const line of lines.slice(start)) {
-      if (line.trim() !== '' && leadingSpaces(line) <= (match[1] ?? '').length) {
+      if (line.trim() !== '' && leadingSpaces(line) <= textOf(match[1]).length) {
         break;
       }
       bodyLines.push(line);
     }
-    return { name: match[2] ?? '', bases: match[3] ?? '', start, bodyLines };
+    return { name: textOf(match[2]), bases: match[3] ?? '', start, bodyLines };
   });
 }
 

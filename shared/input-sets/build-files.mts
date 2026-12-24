@@ -1,3 +1,4 @@
+import { textOf } from '../values/readers.mts';
 const GLOBAL_NAMES = [
   /^nitpicker\./u,
   /^package(?:-lock)?\.json$/u,
@@ -25,10 +26,10 @@ const ROOT_GLOBAL_FOLDERS = new Set(['config']);
 
 export function isGlobalInput(file: string): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = parts.slice(-1).join('');
   return (
     parts.slice(0, -1).some((folder: string) => GLOBAL_FOLDERS.has(folder)) ||
-    (parts.length > 1 && ROOT_GLOBAL_FOLDERS.has(parts[0] ?? '')) ||
+    (parts.length > 1 && ROOT_GLOBAL_FOLDERS.has(textOf(parts[0]))) ||
     GLOBAL_NAMES.some((pattern) => pattern.test(name))
   );
 }

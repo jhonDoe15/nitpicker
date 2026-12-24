@@ -58,7 +58,7 @@ const CLOSERS = new Set([')', ']', '}']);
 
 export function scan(text: string, syntax: RegExp): Token[] {
   return [...text.matchAll(syntax)].map((match) => {
-    const groups: Readonly<Record<string, string | undefined>> = match.groups ?? {};
+    const groups: Readonly<Record<string, string | undefined>> = { ...match.groups };
     const found = Object.entries(groups).find(([, value]) => value !== undefined);
     if (found === undefined) {
       throw new TypeError('A scanned token matched none of its groups');

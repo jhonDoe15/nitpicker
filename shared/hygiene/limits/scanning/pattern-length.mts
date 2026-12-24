@@ -1,5 +1,6 @@
 import { largest, smallest } from '../../../lists/lists.mts';
 import type { LengthRange } from '../fact-types.mts';
+import { required } from '../../../logic/typed/term-parts.mts';
 
 type Range = readonly [number, number];
 type Frame = {
@@ -48,7 +49,7 @@ function product(left: number, right: number): number {
 function quantifierRange(token: string): Range {
   const braces = BRACES.exec(token);
   if (braces === null) {
-    return SYMBOLS[token[0] ?? ''] ?? ONE;
+    return required(SYMBOLS[token.charAt(0)], 'quantifier symbol');
   }
   const min = Number(braces[1]);
   if (braces[2] === undefined) {
@@ -62,8 +63,7 @@ function newFrame(lookaround = false): Frame {
 }
 
 function flush(frame: Frame): void {
-  const branch = frame.branches.at(-1);
-  if (branch !== undefined) {
+  for (const branch of frame.branches.slice(-1)) {
     branch[0] += frame.pending?.[0] ?? 0;
     branch[1] += frame.pending?.[1] ?? 0;
   }
@@ -79,8 +79,7 @@ function rangeOf(frame: Frame): Range {
 
 function attach(stack: Frame[], closed: Frame): void {
   const range = rangeOf(closed);
-  const parent = stack.at(-1);
-  if (parent !== undefined) {
+  for (const parent of stack.slice(-1)) {
     parent.pending = closed.lookaround ? NONE : range;
   }
 }
@@ -99,8 +98,7 @@ function applyQuantifier(frame: Frame, token: string): void {
 
 function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
   if (token === ')' && stack.length > 1) {
-    const closed = stack.pop();
-    if (closed !== undefined) {
+    for (const closed of stack.splice(-1)) {
       attach(stack, closed);
     }
   } else if (token === '|') {
@@ -115,10 +113,7 @@ function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
 }
 
 function handleToken(token: string, stack: Frame[]): void {
-  const frame = stack.at(-1);
-  if (frame === undefined) {
-    return;
-  }
+  const frame = required(stack.at(-1), 'pattern frame');
   if (QUANTIFIER.test(token)) {
     applyQuantifier(frame, token);
     return;

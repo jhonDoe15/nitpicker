@@ -16,7 +16,7 @@ function reachable(
 ): Set<string> {
   const seen = new Set([start]);
   for (const node of seen) {
-    const targets = [...(next.get(node) ?? [])].filter((target) => within?.has(target) ?? true);
+    const targets = [...new Set(next.get(node))].filter((target) => within?.has(target) ?? true);
     for (const target of targets) {
       seen.add(target);
     }

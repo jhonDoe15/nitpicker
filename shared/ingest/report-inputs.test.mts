@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ingestFormatCheck } from './format-check.mts';
-import { createLineIdentity, hashIdentity, parseXml } from './report-records.mts';
+import { childrenAt, createLineIdentity, hashIdentity, parseXml } from './report-records.mts';
+import { ingestCrapRows } from './lizard-crap.mts';
 import { readStructureFunctions } from './structure-report.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-inputs-'));
@@ -48,5 +49,35 @@ describe('report records', () => {
     expect(identity({ file: 'other.txt', line: undefined, parts: ['rule'] })).toBe(
       hashIdentity('x', ['rule', '']),
     );
+  });
+});
+
+describe('parseXml on broken documents', () => {
+  it.each([
+    ['<a><b></b>', 'XML element <a> is not closed'],
+    ['<?xml version="1.0"?>', 'XML document has no root element'],
+  ])('refuses %s', (text, message) => {
+    expect(() => parseXml(text)).toThrow(new TypeError(message));
+  });
+});
+
+describe('childrenAt', () => {
+  const document = parseXml('<a><b><c id="1"/></b></a>');
+
+  it('finds the children at a path and nothing below a missing element', () => {
+    expect(childrenAt(document, 'b', 'c').map(({ attrs }) => attrs)).toEqual([{ id: '1' }]);
+    expect(childrenAt(document, 'missing', 'c')).toEqual([]);
+  });
+});
+
+describe('ingestCrapRows', () => {
+  it('names a function after its long name, or nothing, when the coverage names none', () => {
+    const rows = [
+      { ccn: 9, file: 'a.go', longName: 'long', start: 1, end: 2 },
+      { ccn: 9, file: 'a.go', start: 3, end: 4 },
+    ];
+    const { findings } = ingestCrapRows(rows, {}, () => ({ coverage: 0 }));
+
+    expect(findings.map(({ symbol }) => symbol)).toEqual(['long', '']);
   });
 });
