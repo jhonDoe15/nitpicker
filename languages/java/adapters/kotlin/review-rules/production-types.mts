@@ -2,13 +2,18 @@ import { existsSync } from 'node:fs';
 import { pathInside } from '../../review-rules/java-sources.mts';
 import type { KotlinFile } from './typed/kotlin-fact-types.mts';
 
+type DeclaringFile = Pick<KotlinFile, 'test' | 'package'> & {
+  classes: readonly { readonly qualified: string }[];
+};
+type ImportingFile = Pick<KotlinFile, 'package' | 'imports'>;
+
 type ProductionOptions = {
-  files: KotlinFile[];
+  files: DeclaringFile[];
   projectRoot: string;
   javaRoots?: string[];
 };
 
-function qualifiedNames(files: KotlinFile[]): Set<string> {
+function qualifiedNames(files: DeclaringFile[]): Set<string> {
   return new Set(
     files
       .filter(({ test }) => !test)
@@ -33,7 +38,7 @@ function javaDeclares(projectRoot: string, javaRoots: string[]): (qualified: str
   };
 }
 
-function candidatesOf(name: string, file: KotlinFile): string[] {
+function candidatesOf(name: string, file: ImportingFile): string[] {
   const [first, ...rest] = name.split('.');
   const imported = file.imports.find(
     ({ path: target, alias, all }) => !all && (alias ?? target.split('.').at(-1)) === first,
@@ -51,7 +56,7 @@ export function productionTypeResolver({
   files,
   projectRoot,
   javaRoots = [],
-}: ProductionOptions): (name: string, file: KotlinFile) => boolean {
+}: ProductionOptions): (name: string, file: ImportingFile) => boolean {
   const kotlin = qualifiedNames(files);
   const java = javaDeclares(projectRoot, javaRoots);
   return (name, file) =>

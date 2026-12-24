@@ -7,7 +7,7 @@ import {
   siteOf,
 } from '../extract/creation/exceptions/catches.mts';
 import { resultProblem, throwsProblem } from '../extract/creation/factory-problems.mts';
-import { withUsage } from '../extract/creation/occurrences.mts';
+import { DECLARED, withUsage } from '../extract/creation/occurrences.mts';
 import { boundsOf } from '../extract/creation/result/bounds.mts';
 import { rewritten } from '../extract/creation/rewrite.mts';
 import { present } from '../tree/nodes.mts';
@@ -69,12 +69,12 @@ const CAUGHT = 'try { } catch (T e) { }';
 describe('how the code uses a differing type', () => {
   it.each([
     ['a construction', 'new T();', [['creation'], 'type']],
-    ['a construction with type arguments', 'new <Integer>T();', [['declared'], 'type']],
-    ['an anonymous class', 'new T() {};', [['declared'], 'type']],
-    ['a type argument of a construction', 'new A<T>();', [['declared'], 'type']],
-    ['a declaration', 'T t;', [['declared'], 'type']],
+    ['a construction with type arguments', 'new <Integer>T();', [[DECLARED], 'type']],
+    ['an anonymous class', 'new T() {};', [[DECLARED], 'type']],
+    ['a type argument of a construction', 'new A<T>();', [[DECLARED], 'type']],
+    ['a declaration', 'T t;', [[DECLARED], 'type']],
     ['a catch clause', CAUGHT, [['catch'], 'exception']],
-    ['a union catch clause', 'try { } catch (T | U e) { }', [['declared'], 'type']],
+    ['a union catch clause', 'try { } catch (T | U e) { }', [[DECLARED], 'type']],
   ])('reads %s', (_name, body, expected) => {
     expect(usageOf(body)).toEqual(expected);
   });

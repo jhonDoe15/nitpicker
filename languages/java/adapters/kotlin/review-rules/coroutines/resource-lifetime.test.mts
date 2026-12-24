@@ -142,9 +142,7 @@ describe('use blocks the rule leaves alone', () => {
 });
 
 describe('coroutine names', () => {
-  const resolves: ReturnType<typeof importResolver> = Reflect.apply(importResolver, undefined, [
-    file({ imports: [COROUTINES] }),
-  ]);
+  const resolves = importResolver(file({ imports: [COROUTINES] }));
 
   it('names a type written in full and nothing for no type', () => {
     expect(coroutineType(resolves, 'kotlinx.coroutines.Deferred')).toBe('Deferred');

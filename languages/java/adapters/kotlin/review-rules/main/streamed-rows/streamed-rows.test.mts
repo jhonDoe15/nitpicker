@@ -3,10 +3,8 @@ import { run, summary } from '../../test-support/facts.mts';
 import { file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
 import { streamedRowsFindings } from './streamed-rows.mts';
 
-function streamed(
-  after: unknown,
-  { returnType = 'Stream<Row>' as string | null, supers = ['JpaRepository'] } = {},
-) {
+function streamed(after: unknown, options: { returnType?: string | null; supers?: string[] } = {}) {
+  const { returnType = 'Stream<Row>', supers = ['JpaRepository'] } = options;
   const facts = file({
     imports: [importOf('org.springframework.data.jpa.repository.JpaRepository')],
     classes: [

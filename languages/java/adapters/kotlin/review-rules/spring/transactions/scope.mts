@@ -59,16 +59,6 @@ function writingJakarta(annotation: Annotation): boolean {
   return !NO_TRANSACTION.test(argumentOf(annotation, 'value', { positional: true }) ?? '');
 }
 
-function declaredWriting(
-  spring: Annotation | undefined,
-  jakarta: Annotation | undefined,
-): boolean | undefined {
-  if (spring !== undefined) {
-    return writingSpring(spring);
-  }
-  return jakarta === undefined ? undefined : writingJakarta(jakarta);
-}
-
 function inheritedWriting({ inherited, inheritedJakarta }: TransactionOf): boolean {
   return (
     (inherited !== undefined && writingSpring(inherited)) ||
@@ -78,10 +68,13 @@ function inheritedWriting({ inherited, inheritedJakarta }: TransactionOf): boole
 
 export function runsInTransaction(view: SpringView, fn: FunctionFact): boolean {
   const transaction = transactionOf(view, fn);
-  return (
-    declaredWriting(transaction.own, transaction.jakarta) ??
-    (fn.visibility === PUBLIC && inheritedWriting(transaction))
-  );
+  if (transaction.own !== undefined) {
+    return writingSpring(transaction.own);
+  }
+  if (transaction.jakarta !== undefined) {
+    return writingJakarta(transaction.jakarta);
+  }
+  return fn.visibility === PUBLIC && inheritedWriting(transaction);
 }
 
 function templateLambda(view: SpringView, scope: ScopeFact): boolean {

@@ -1,5 +1,6 @@
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { chainFrom, depthFirst } from '../typed/typed-scan.mts';
+import { depthFirst } from '../typed/typed-scan.mts';
 import { expressionRanges } from './expression-ranges.mts';
 import { rangeTree } from './expression-trees.mts';
 import { closingTokens, kotlinTokens } from './kotlin-tokens.mts';
@@ -119,10 +120,7 @@ export function expressionForest(scanned: Scanned): Forest {
 }
 
 export function unwrapped(forest: Forest, node: Tree): Tree {
-  return chainFrom<Tree>(node, (current: Tree) => soleGroup(forest, current)).reduce(
-    (_, current) => current,
-    node,
-  );
+  return chainEnd(node, (current: Tree) => soleGroup(forest, current));
 }
 
 function nodeTokens(forest: Forest, node: Tree): Token[] {

@@ -54,9 +54,10 @@ describe('Kotlin fact helpers', () => {
       package: 'shop',
       classes: [klass('Order', { qualified: 'Order' })],
     });
-    const isProduction = Reflect.apply(productionTypeResolver, undefined, [
-      { files: [declared], projectRoot: '/nonexistent' },
-    ]);
+    const isProduction = productionTypeResolver({
+      files: [declared],
+      projectRoot: '/nonexistent',
+    });
     const importing = (path: string) =>
       file({ package: 'tests', imports: [{ path, alias: undefined, all: false }] });
 

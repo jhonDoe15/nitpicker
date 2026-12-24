@@ -227,7 +227,7 @@ describe('where a generator target is resolved', () => {
     const first = project({ 'generatorConfig.xml': generator('src', 'a') });
     configuredGeneratedDirectories(first);
     const others = project({});
-    for (let index = 0; index < 64; index += 1) {
+    for (const index of Array.from({ length: 64 }).keys()) {
       configuredGeneratedDirectories(path.join(others, String(index)));
     }
     writeFileSync(path.join(first, 'generatorConfig.xml'), generator('src', 'b'));

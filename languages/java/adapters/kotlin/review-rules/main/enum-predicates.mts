@@ -3,6 +3,7 @@ import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { PredicateComparison, PredicateFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
 import { readEnums as untypedReadEnums } from '../../../review-rules/enum-predicates.mts';
+import { lastSegment } from '../../scan/typed/last-segment.mts';
 
 type EnumDeclaration = { packageName: string; constants: string[] };
 type EnumIndex = Map<string, EnumDeclaration[]>;
@@ -62,10 +63,6 @@ function declarationFor(
   );
   const candidates = visible.length > 0 ? visible : declarations;
   return new Set(candidates.map(constantsKey)).size === 1 ? candidates[0] : undefined;
-}
-
-function lastSegment(path: string): string {
-  return path.slice(path.lastIndexOf('.') + 1);
 }
 
 function importedConstant(text: string, file: KotlinFile, enums: EnumIndex): Reference | undefined {

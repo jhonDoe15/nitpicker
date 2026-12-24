@@ -265,7 +265,7 @@ describe('switches at the edges', () => {
     const source = { file: 'A.java', text: '' };
 
     expect(
-      [switchLabelFixes, shorterFixes].map((fixes) =>
+      [switchLabelFixes, shorterFixes].map((fixes): unknown =>
         Reflect.apply(fixes, undefined, [grammar, source]),
       ),
     ).toEqual([[], []]);

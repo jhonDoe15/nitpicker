@@ -7,7 +7,6 @@ import {
   fixtureFacts,
   fn,
   klass,
-  parameter,
   property,
   springFindings,
   type Loose,

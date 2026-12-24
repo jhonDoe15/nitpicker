@@ -1,6 +1,5 @@
 import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../../catalog/kotlin/rules/kotlin-rule-list.mts';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_TOOLS, readCatalog } from '../../messages/rule-messages.mts';
@@ -9,6 +8,7 @@ import { fieldOf, fieldsOf, parseJson, textsOf } from '../../../../shared/values
 import {
   matchesRule,
   overlapPairs,
+  pairsOf,
   withoutOverlaps,
   type OverlapPair,
 } from './static-overlaps.mts';
@@ -221,12 +221,9 @@ describe('overlap pairs', () => {
 
 describe('overlap pairs that cannot be applied', () => {
   it('refuses a data file that names an unknown scope', () => {
-    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-overlaps-'));
-    const file = path.join(folder, 'overlap-pairs.json');
-    writeFileSync(file, JSON.stringify([{ primary: [], secondary: [], scope: 'module' }]));
-
-    expect(() => overlapPairs(file)).toThrow('overlap-pairs.json names an unknown scope: module');
-    rmSync(folder, { recursive: true, force: true });
+    expect(() => pairsOf([{ primary: [], secondary: [], scope: 'module' }])).toThrow(
+      'overlap-pairs.json names an unknown scope: module',
+    );
   });
 
   const pairAt = (scope: OverlapPair['scope']): [string, string] => {

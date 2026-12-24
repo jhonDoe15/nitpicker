@@ -86,15 +86,17 @@ export function heldLocks(
   const held: string[] = [];
   const hosts = site.file.lockHosts ?? DEFAULT_HOSTS;
   for (const scope of item.scopes) {
-    if (scope.k === 'lambda') {
-      const source = lockSource(scope, hosts);
-      if (source === undefined) {
-        return { held, opaque: true };
-      }
-      held.push(heldKey(scope[source], { klass, locals: item.locals, site }));
-    } else if (scope.k !== 'loop' && scope.k !== 'foreach') {
+    if (scope.k === 'loop' || scope.k === 'foreach') {
+      continue;
+    }
+    if (scope.k !== 'lambda') {
       break;
     }
+    const source = lockSource(scope, hosts);
+    if (source === undefined) {
+      return { held, opaque: true };
+    }
+    held.push(heldKey(scope[source], { klass, locals: item.locals, site }));
   }
   if (item.synchronizedFunction) {
     held.push('this');

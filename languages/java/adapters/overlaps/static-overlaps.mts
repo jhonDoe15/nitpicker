@@ -42,15 +42,18 @@ function scopeOf(value: unknown): Scope {
   return scope;
 }
 
-const PAIRS_FILE = path.join(import.meta.dirname, 'overlap-pairs.json');
-
-export function overlapPairs(file: string = PAIRS_FILE): OverlapPair[] {
-  const pairs: unknown = JSON.parse(readFileSync(file, 'utf8'));
+export function pairsOf(pairs: unknown): OverlapPair[] {
   return listOf(pairs).map((pair) => ({
     primary: textsOf(fieldOf(pair, 'primary')),
     secondary: textsOf(fieldOf(pair, 'secondary')),
     scope: scopeOf(fieldOf(pair, 'scope')),
   }));
+}
+
+export function overlapPairs(): OverlapPair[] {
+  return pairsOf(
+    JSON.parse(readFileSync(path.join(import.meta.dirname, 'overlap-pairs.json'), 'utf8')),
+  );
 }
 
 function ruleOf(finding: JavaFinding): string {

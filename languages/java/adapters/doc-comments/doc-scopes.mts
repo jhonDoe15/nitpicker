@@ -135,11 +135,11 @@ export function bracePairs(code: string): Pair[] {
     if (brace === '{') {
       const pair = { open: index, close: code.length, parent: open.at(-1)?.at ?? -1 };
       open.push({ pair, at: pairs.push(pair) - 1 });
-    } else {
-      const top = open.pop();
-      if (top !== undefined) {
-        top.pair.close = index;
-      }
+      continue;
+    }
+    const top = open.pop();
+    if (top !== undefined) {
+      top.pair.close = index;
     }
   }
   return pairs;

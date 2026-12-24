@@ -95,7 +95,7 @@ function declaredInPackage(simpleName: string, text: string, file: unknown): boo
     return false;
   }
   const directory = path.resolve(path.dirname(file));
-  return existsSync(path.resolve(directory, `${simpleName}.java`));
+  return existsSync(path.resolve(directory, path.basename(`${simpleName}.java`)));
 }
 
 function candidates(name: string, text: string, file: unknown): string[] {

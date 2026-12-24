@@ -79,6 +79,16 @@ function literalBranch(code: string): Branch | undefined {
   };
 }
 
+function elsePair(code: string, tail: string, first: Branch): Pair | undefined {
+  const second = literalBranch(tail);
+  if (second === undefined) {
+    return undefined;
+  }
+  const valid = second.returns === first.returns && ends(tail.slice(second.length));
+  const end = code.length - tail.length + second.length;
+  return valid ? { first, second, returns: first.returns, end } : undefined;
+}
+
 function literalPair(
   code: string,
   { start, close }: { start: number; close: number },
@@ -91,14 +101,7 @@ function literalPair(
   const afterFirst = rest.slice(first.length);
   const elseMatch = ELSE.exec(afterFirst);
   if (elseMatch !== null) {
-    const tail = afterFirst.slice(elseMatch[0].length);
-    const second = literalBranch(tail);
-    if (second === undefined) {
-      return undefined;
-    }
-    const valid = second.returns === first.returns && ends(tail.slice(second.length));
-    const end = code.length - tail.length + second.length;
-    return valid ? { first, second, returns: first.returns, end } : undefined;
+    return elsePair(code, afterFirst.slice(elseMatch[0].length), first);
   }
   const next =
     first.returns && isBlockStatement(code, start)
