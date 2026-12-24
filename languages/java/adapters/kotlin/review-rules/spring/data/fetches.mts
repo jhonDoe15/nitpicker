@@ -15,7 +15,7 @@ import {
   JPA_QUERY,
   NAMED_GRAPHS,
   NAMED_QUERIES,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { relations } from '../typed/entity-relations.mts';
 import { simpleName } from '../view/member-types.mts';
 import { lastSegment } from '../../../scan/typed/last-segment.mts';

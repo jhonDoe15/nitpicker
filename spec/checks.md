@@ -923,7 +923,8 @@ JavaScript presets reports `res.json()` on a `fetch` response that nothing has r
 (`res.ok`, `res.status`, headers, a helper given `res`). `unchecked-response-json` (script) in Python reports `.json()` on a
 `requests` or `httpx` response before `raise_for_status()` or a status read; `pmd/UncheckedResponseBody` (Java and Kotlin) reports
 a JDK `HttpClient` or OkHttp body passed to a JSON parser before the status is read; `go-rules/unchecked-response-json` reports
-`json.NewDecoder(resp.Body).Decode` before `resp.StatusCode` is read. A read inside `try` with a handler is allowed.
+`json.NewDecoder(resp.Body).Decode` before `resp.StatusCode` is read. A read inside `try` with a handler is allowed. `rust-rules/no-unchecked-response-json`
+(Rust) reports `.json()` on a `reqwest` response before the status is read, when the decoded type cannot hold an error.
 
 NaN-only checks: `nitpicker/no-nan-only-check` (production source, in `eslint-lint`) in the TypeScript and JavaScript
 presets reports `isNaN(x)` or `Number.isNaN(x)` as a guard on a number from `Number(...)`, `parseFloat`, a unary `+`, a

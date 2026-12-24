@@ -5,7 +5,7 @@ import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { argumentFileTokens } from '../../builds/lint/javac-options.mts';
+import { argumentFileTokens } from '../../builds/javac/javac-options.mts';
 import { checkstyleXml, fileElements } from '../../builds/checkstyle/checkstyle-xml.mts';
 import { runCheckstyle } from './maven-checkstyle.mts';
 

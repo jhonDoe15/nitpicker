@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catchLogViolations } from './catch-logging.mts';
 import { maskJavaSource } from './java-masking.mts';
-import { maskKotlinSource } from '../adapters/kotlin/rules/kotlin-literals.mts';
+import { maskKotlinSource } from './kotlin/kotlin-literals.mts';
 
 const kotlin = (source: string) => catchLogViolations(maskKotlinSource(source).code, 'kotlin');
 const java = (source: string) => catchLogViolations(maskJavaSource(source), 'java');

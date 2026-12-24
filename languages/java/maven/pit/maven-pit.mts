@@ -11,7 +11,7 @@ import {
 } from '../../builds/pit-failure/pit-skipped.mts';
 import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/retry-stopped.mts';
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
-import { pitRunTargets } from '../module/pit-scope.mts';
+import { pitRunTargets } from './pit-scope.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import {
   fieldOf,

@@ -1,5 +1,5 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-import { QUERY_TYPES } from '../data/data-types.mts';
+import { QUERY_TYPES } from '../types/data-types.mts';
 import { typeArguments, typeName } from '../spring-names.mts';
 import { acceptsArguments, factoryType, returnTypeOf } from '../spring-scopes.mts';
 import { ENTITY_MANAGER } from '../spring-types.mts';

@@ -1,0 +1,644 @@
+{
+  "id": "rust-unchecked-response-json",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 51,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "openepaperlink-responses",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6ca2eca2abb0",
+          "rule": "no-unchecked-response-json",
+          "file": "src/system.rs",
+          "line": 8,
+          "message": "`SystemInfo` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "938b74e0b87f",
+          "rule": "no-unchecked-response-json",
+          "file": "src/tags.rs",
+          "line": 25,
+          "message": "`TagDatabasePage` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a630afd8e85",
+          "rule": "no-unchecked-response-json",
+          "file": "src/tags.rs",
+          "line": 117,
+          "message": "`TagDatabasePage` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gitlab-runner-list",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "495b3cacb998",
+          "rule": "no-unchecked-response-json",
+          "file": "src/client/mod.rs",
+          "line": 61,
+          "message": "`Vec<Runner>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "katana-ollama-chat",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "13cd29e16def",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/katana-acp-client/src/ollama.rs",
+          "line": 94,
+          "message": "`OllamaTagsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "247fbc8e96a3",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/katana-acp-client/src/ollama.rs",
+          "line": 171,
+          "message": "`OllamaChatResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "joy-flutter-releases",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c2cc8748b24b",
+          "rule": "no-unchecked-response-json",
+          "file": "src/releases.rs",
+          "line": 218,
+          "message": "`FlutterReleasesResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pps-auth-google-token",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6ba5a9407474",
+          "rule": "no-unchecked-response-json",
+          "file": "src/auth/google.rs",
+          "line": 81,
+          "message": "`Value` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "convergio-ceo-inference",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "04230e1738db",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/convergio-ceo/src/lib.rs",
+          "line": 224,
+          "message": "`Value` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "predlab-paper-key",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1cbea30adbb3",
+          "rule": "no-unchecked-response-json",
+          "file": "ratatui-admin/src/main.rs",
+          "line": 515,
+          "message": "`serde_json::Value` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "harnesskit-marketplace",
+      "kind": "fix",
+      "total": 8,
+      "findings": [
+        {
+          "key": "0c4507bddbff",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 206,
+          "message": "`SkillsShSearchResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "20615da8d39b",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 242,
+          "message": "`SkillsShSearchResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dfc27e07738d",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 276,
+          "message": "`SmitheryServersResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "aed8fbe6e903",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 312,
+          "message": "`SmitheryServersResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "608c2aff2a70",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 345,
+          "message": "`SmitherySkillsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f358c7de3d1d",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 391,
+          "message": "`SmitheryServersResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "00421cce92f3",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 422,
+          "message": "`SmitherySkillsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "358a12fe4771",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/hk-core/src/marketplace.rs",
+          "line": 463,
+          "message": "`SmitheryServersResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "vita-sources",
+      "kind": "sample",
+      "total": 10,
+      "findings": [
+        {
+          "key": "0d3eeff43e0c",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/alienvault.rs",
+          "line": 53,
+          "message": "`AlienvaultResult` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "afc82a21d77f",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/certspotter.rs",
+          "line": 46,
+          "message": "`Option<Vec<CertSpotterResult>>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "82cb1220686c",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/crtsh.rs",
+          "line": 41,
+          "message": "`Option<Vec<CrtshResult>>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0595a6dd76c1",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/facebook.rs",
+          "line": 51,
+          "message": "`Option<AuthResp>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "bd90aae6e499",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/facebook.rs",
+          "line": 108,
+          "message": "`Option<FacebookResult>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "885056e96f02",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/intelx.rs",
+          "line": 123,
+          "message": "`SearchId` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "ca48ae209c51",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/threatcrowd.rs",
+          "line": 48,
+          "message": "`ThreatCrowdResult` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "15381768cd80",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/threatminer.rs",
+          "line": 45,
+          "message": "`Option<ThreatminerResult>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "158269c05625",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/urlscan.rs",
+          "line": 54,
+          "message": "`Option<UrlScanResult>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "87ebc5924d36",
+          "rule": "no-unchecked-response-json",
+          "file": "src/sources/virustotal.rs",
+          "line": 56,
+          "message": "`VirustotalResult` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "polymarket-client",
+      "kind": "sample",
+      "total": 18,
+      "findings": [
+        {
+          "key": "bd1e5bbc8d07",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 158,
+          "message": "`ApiCreds` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "bdfdf1c1c0a4",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 169,
+          "message": "`ApiCreds` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d7dc8bf26b5b",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 188,
+          "message": "`ApiKeysResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "18b85c916667",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 208,
+          "message": "`MidpointResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "afe7d57d44bb",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 227,
+          "message": "`HashMap<String, Decimal>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d5ffa74db204",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 239,
+          "message": "`PriceResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c68c3846ee81",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 262,
+          "message": "`HashMap<String, HashMap<Side, Decimal>>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "12347e6d8777",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 273,
+          "message": "`SpreadResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "94ec352e361f",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 292,
+          "message": "`HashMap<String, Decimal>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1babb6883c13",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 304,
+          "message": "`TickSizeResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "780c24ef1839",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 316,
+          "message": "`NegRiskResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0337124ea8d6",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 417,
+          "message": "`OrderBookSummary` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3efc03a54305",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 436,
+          "message": "`Vec<OrderBookSummary>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "284bcf961b73",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 832,
+          "message": "`HashMap<String, bool>` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f8b975ef9dd",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 845,
+          "message": "`MarketsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e22e2a0d2d0c",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 861,
+          "message": "`SimplifiedMarketsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e6f7141f6ebf",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 874,
+          "message": "`MarketsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "748664e113f0",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 890,
+          "message": "`SimplifiedMarketsResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shai-mcp-oauth",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "300649c41c41",
+          "rule": "no-unchecked-response-json",
+          "file": "shai-core/src/tools/mcp/mcp_oauth.rs",
+          "line": 67,
+          "message": "`ClientRegistrationResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2fedd9aa51fb",
+          "rule": "no-unchecked-response-json",
+          "file": "shai-llm/src/providers/mistral.rs",
+          "line": 163,
+          "message": "`MistralListModelResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jup-ag-routes",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c6e5a1059d94",
+          "rule": "no-unchecked-response-json",
+          "file": "src/lib.rs",
+          "line": 368,
+          "message": "`IndexedRouteMap` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "zksync-solc-versions",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "afa911c99fa6",
+          "rule": "no-unchecked-response-json",
+          "file": "core/lib/contract_verifier/src/etherscan/solc_versions_fetcher.rs",
+          "line": 175,
+          "message": "`Response` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "arnis-wikidata",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cinette-iptv",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b2242a1aafdb",
+          "rule": "no-unchecked-response-json",
+          "file": "crates/core/src/iptv/xtream.rs",
+          "line": 266,
+          "message": "`XtreamSeriesInfoResponse` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "atuin-client",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "windmill-api-lib",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

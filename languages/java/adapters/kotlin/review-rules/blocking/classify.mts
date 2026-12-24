@@ -1,18 +1,18 @@
 import {
   EVERY,
-  EVIDENCE_CALLS,
   MEMBER_CALLS,
   OBJECT_METHODS,
   STANDARD_INPUT,
   STATIC_CALLS,
 } from './blocking-catalog.mts';
+import { EVIDENCE_CALLS } from '../../scan/futures/evidence-calls.mts';
 import type {
   BlockingClassification,
   CoroutineCall,
   BlockingProject,
   BlockingResolver,
 } from '../typed/kotlin-flow-types.mts';
-import { lastSegment } from './type-names.mts';
+import { lastSegment } from '../spring/types/type-names.mts';
 
 const TYPE_ALIASES = new Map<string, string[]>([['java.nio.file.Path', ['kotlin.io.path.Path']]]);
 
