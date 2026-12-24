@@ -113,12 +113,12 @@ function derivedFrom(
   return derived;
 }
 
-function usedOnlyInside(
-  check: Check,
-  guard: Node,
-  derived: readonly TSESLint.Scope.Variable[],
-  resolved: Node,
-): boolean {
+type ResolvedPath = {
+  readonly resolved: Node;
+  readonly derived: readonly TSESLint.Scope.Variable[];
+};
+
+function usedOnlyInside(check: Check, guard: Node, { resolved, derived }: ResolvedPath): boolean {
   if (
     guard.type !== AST_NODE_TYPES.IfStatement ||
     !proves(check, guard.test, INSIDE) ||
@@ -135,6 +135,20 @@ function usedOnlyInside(
   return elsewhere.every(({ identifier }) => within(identifier, consequent));
 }
 
+function isCheckedNext(check: Check, resolved: Node, statements: readonly Node[]): boolean {
+  const later = statements.slice(statements.indexOf(resolved) + 1);
+  const at = later.findIndex((statement) => !onlyDerivesPaths(check, statement));
+  const guard = later[at];
+  if (guard === undefined) {
+    return false;
+  }
+  if (exitsWhenOutside(check, guard)) {
+    return !usesBeforeKnownInside(check, guard);
+  }
+  const derived = derivedFrom(check, check.variable, later.slice(0, at));
+  return usedOnlyInside(check, guard, { resolved, derived });
+}
+
 export function isCheckedOnceResolved(
   scope: ContainmentScope,
   sink: TSESTree.CallExpression,
@@ -145,19 +159,9 @@ export function isCheckedOnceResolved(
   }
   const bound = boundOnce(scope, sink);
   const statements = bound && statementsIn(bound.statement.parent);
-  if (bound === undefined || statements === undefined) {
-    return false;
-  }
-  const later = statements.slice(statements.indexOf(bound.statement) + 1);
-  const at = later.findIndex((statement) => !onlyDerivesPaths(scope, statement));
-  const guard = later[at];
-  if (guard === undefined) {
-    return false;
-  }
-  const check = { ...scope, variable: bound.variable };
-  if (exitsWhenOutside(check, guard)) {
-    return !usesBeforeKnownInside(check, guard);
-  }
-  const derived = derivedFrom(scope, bound.variable, later.slice(0, at));
-  return usedOnlyInside(check, guard, derived, bound.statement);
+  return (
+    bound !== undefined &&
+    statements !== undefined &&
+    isCheckedNext({ ...scope, variable: bound.variable }, bound.statement, statements)
+  );
 }
