@@ -126,9 +126,7 @@ final class Reports {
 
   private Object factsOf(ParsedSource source, Set<String> nothing) {
     try {
-      FactsCollector collector =
-          new FactsCollector(
-              source.file(), source.text(), source.relative(), source.test(), nothing);
+      FactsCollector collector = new FactsCollector(source, nothing);
       collector.collect();
       return collector.result();
     } catch (StackOverflowError | PatternSyntaxException tooDeep) {
