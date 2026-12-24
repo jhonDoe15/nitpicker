@@ -72,6 +72,19 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_is_replaced_is_walked_again() {
+        let (root, entry) = folder("replaced");
+        let stamps = Stamps::default();
+        assert_eq!(stamps.of(&entry).1.0, 3);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::remove_dir_all(&root).expect("removed");
+        std::fs::create_dir_all(root.join("a")).expect("folder");
+        std::fs::write(root.join("a/B.class"), "longer").expect("class");
+        assert_eq!(stamps.of(&entry).1.0, 6);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_jar_that_changes_and_an_entry_that_appears_are_read_again() {
         let (root, entry) = folder("jar");
         let stamps = Stamps::default();
