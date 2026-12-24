@@ -1,6 +1,12 @@
-import { AST_NODE_TYPES as AST, ASTUtils, type TSESTree } from '@typescript-eslint/utils';
-import { childNodes, isFunctionNode, parentOf, type Bindings, type Keys } from './syntax.mts';
+import {
+  AST_NODE_TYPES as AST,
+  ASTUtils,
+  type TSESLint,
+  type TSESTree,
+} from '@typescript-eslint/utils';
+import { childNodes, isFunctionNode, parentOf, type Bindings } from './syntax.mts';
 
+const ROUTE = 'route';
 const METHODS: ReadonlySet<string> = new Set([
   'all',
   'delete',
@@ -10,13 +16,13 @@ const METHODS: ReadonlySet<string> = new Set([
   'patch',
   'post',
   'put',
-  'route',
+  ROUTE,
   'use',
 ]);
 
 export type Step =
   | { kind: 'parser'; call: TSESTree.CallExpression }
-  | { kind: 'route'; call: TSESTree.CallExpression; handlers: TSESTree.Node[] }
+  | { kind: typeof ROUTE; call: TSESTree.CallExpression; handlers: TSESTree.Node[] }
   | { kind: 'use'; handlers: TSESTree.Node[] }
   | { kind: 'scoped' }
   | { kind: 'passed'; callee: TSESTree.Node };
@@ -26,13 +32,20 @@ export type App = { router: boolean; parserElsewhere: boolean; steps: Step[] };
 type Placed = { call: TSESTree.CallExpression; step: Step };
 
 function isPath(node: TSESTree.Node): boolean {
-  if (node.type === AST.Literal) {
-    return typeof node.value === 'string' && (node.value.startsWith('/') || node.value === '*');
-  }
-  if (node.type === AST.ArrayExpression) {
-    return node.elements.every((element) => element !== null && isPath(element));
-  }
-  return node.type === AST.TemplateLiteral;
+  const pending = [node];
+  return pending.every((next) => {
+    if (next.type === AST.Literal) {
+      return typeof next.value === 'string' && (next.value.startsWith('/') || next.value === '*');
+    }
+    if (next.type === AST.ArrayExpression) {
+      const elements = next.elements.filter((element) => element !== null);
+      for (const element of elements) {
+        pending.push(element);
+      }
+      return elements.length === next.elements.length;
+    }
+    return next.type === AST.TemplateLiteral;
+  });
 }
 
 function propertyName(callee: TSESTree.Node): string | undefined {
@@ -65,8 +78,8 @@ function stepOf(call: TSESTree.CallExpression, method: string, parsers: Readonly
   const first = call.arguments[0];
   const pathed = first !== undefined && isPath(first);
   const handlers: TSESTree.Node[] = call.arguments.slice(pathed ? 1 : 0);
-  if (method === 'route') {
-    return { kind: 'route', call, handlers: [call] };
+  if (method === ROUTE) {
+    return { kind: ROUTE, call, handlers: [call] };
   }
   const parsing = handlers.filter((handler) => parses(handler, parsers)).length;
   if (method === 'use' && parsing > 0 && (pathed || parsing < handlers.length)) {
@@ -76,7 +89,7 @@ function stepOf(call: TSESTree.CallExpression, method: string, parsers: Readonly
     (handler) => handler.type === AST.Identifier && handler.name.toLowerCase().includes('rout'),
   );
   if (method !== 'use' || pathed || router) {
-    return { kind: 'route', call, handlers };
+    return { kind: ROUTE, call, handlers };
   }
   return handlers.some((handler) => parses(handler, parsers))
     ? { kind: 'parser', call }
@@ -92,8 +105,7 @@ function registration(
   if (callee.type === AST.MemberExpression && !callee.computed && objectName(callee) === app) {
     const method = propertyName(callee) ?? '';
     const registers =
-      METHODS.has(method) &&
-      call.arguments.length > (method === 'use' || method === 'route' ? 0 : 1);
+      METHODS.has(method) && call.arguments.length > (method === 'use' || method === ROUTE ? 0 : 1);
     return registers ? stepOf(call, method, parsers) : undefined;
   }
   const handed = call.arguments.some(
@@ -104,45 +116,43 @@ function registration(
   return handed && !serves ? { kind: 'passed', callee } : undefined;
 }
 
-function blockOf(call: TSESTree.Node): TSESTree.Node | undefined {
-  let at = parentOf(call);
-  while (
-    at?.type === AST.AwaitExpression ||
-    at?.type === AST.VariableDeclarator ||
-    at?.type === AST.VariableDeclaration
-  ) {
-    at = parentOf(at);
-  }
+type Source = Readonly<TSESLint.SourceCode>;
+
+function ancestorsOf(source: Source, node: TSESTree.Node): TSESTree.Node[] {
+  return source.getAncestors(node).toReversed();
+}
+
+function blockOf(source: Source, call: TSESTree.Node): TSESTree.Node | undefined {
+  const at = ancestorsOf(source, call).find(
+    (up) =>
+      up.type !== AST.AwaitExpression &&
+      up.type !== AST.VariableDeclarator &&
+      up.type !== AST.VariableDeclaration,
+  );
   const block = at?.type === AST.ExpressionStatement ? parentOf(at) : at;
   return block?.type === AST.Program || block?.type === AST.BlockStatement ? block : undefined;
 }
 
-function isAbove(node: TSESTree.Node, other: TSESTree.Node): boolean {
-  for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
-    if (up === other) {
-      return true;
-    }
+function isConditional(up: TSESTree.Node): boolean {
+  const statement =
+    up.type.endsWith('Statement') &&
+    up.type !== AST.ExpressionStatement &&
+    up.type !== AST.BlockStatement;
+  if (statement || !isFunctionNode(up)) {
+    return statement;
   }
-  return false;
+  const parent = parentOf(up);
+  return parent?.type !== AST.CallExpression || parent.callee !== up;
 }
 
-function inOrder(call: TSESTree.Node, home: TSESTree.Node): boolean {
-  const block = blockOf(call);
-  if (block === undefined || (block !== home && !isAbove(block, home))) {
+function inOrder(source: Source, call: TSESTree.Node, home: TSESTree.Node): boolean {
+  const block = blockOf(source, call);
+  if (block === undefined || (block !== home && !ancestorsOf(source, block).includes(home))) {
     return false;
   }
-  for (let up = parentOf(call); up !== undefined && up !== home; up = parentOf(up)) {
-    const conditional =
-      up.type.endsWith('Statement') &&
-      up.type !== AST.ExpressionStatement &&
-      up.type !== AST.BlockStatement;
-    const parent = parentOf(up);
-    const invoked = parent?.type === AST.CallExpression && parent.callee === up;
-    if (conditional || (isFunctionNode(up) && !invoked)) {
-      return false;
-    }
-  }
-  return true;
+  const ancestors = ancestorsOf(source, call);
+  const end = ancestors.indexOf(home);
+  return !ancestors.slice(0, end === -1 ? ancestors.length : end).some(isConditional);
 }
 
 function createsApp(init: TSESTree.Node | null, express: ReadonlySet<string>): boolean {
@@ -200,7 +210,8 @@ function createsRouter(init: TSESTree.Node | null): boolean {
   return name === 'Router';
 }
 
-export function apps(program: TSESTree.Program, bindings: Bindings, keys: Keys): App[] {
+export function apps(source: Source, program: TSESTree.Program, bindings: Bindings): App[] {
+  const keys = source.visitorKeys;
   const boundTo = (module: string): string[] =>
     [...bindings].filter(([, bound]) => bound === module).map(([name]) => name);
   const express = new Set(boundTo('express'));
@@ -228,7 +239,9 @@ export function apps(program: TSESTree.Program, bindings: Bindings, keys: Keys):
         return step === undefined ? [] : [{ call, step }];
       })
       .toSorted((left, right) => left.call.range[0] - right.call.range[0]);
-    const ordered = placed.every(({ call, step }) => step.kind === 'passed' || inOrder(call, home));
+    const ordered = placed.every(
+      ({ call, step }) => step.kind === 'passed' || inOrder(source, call, home),
+    );
     const steps = placed.map(({ step }) => step);
     return ordered ? [{ router: createsRouter(node.init), parserElsewhere, steps }] : [];
   });

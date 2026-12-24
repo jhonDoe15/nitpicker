@@ -15,6 +15,9 @@ import { apps, type App, type Step } from './registrations.mts';
 import { importedBindings } from './syntax.mts';
 
 type Messages = 'lateParser' | 'earlyHandler' | 'threeParameters';
+const HANDLER_PARAMETERS = 3;
+const ERROR_PARAMETERS = 4;
+
 type Context = Readonly<TSESLint.RuleContext<Messages, []>>;
 
 function readerBefore(sources: Sources, before: readonly Step[]): TSESTree.Node | undefined {
@@ -81,7 +84,7 @@ function checkParsers(context: Context, sources: Sources, app: App): void {
 function namedLikeAnErrorHandler(names: readonly string[]): boolean {
   const [error, request, response] = names;
   return (
-    names.length === 3 &&
+    names.length === HANDLER_PARAMETERS &&
     /^(?:err|error)$/u.test(error ?? '') &&
     /^_*(?:req|request)$/u.test(request ?? '') &&
     /^_*(?:res|response)$/u.test(response ?? '')
@@ -95,28 +98,43 @@ function ownsTheFailure(sources: Sources, previous: Step | undefined): boolean {
   return previous?.kind === 'parser' || previous?.kind === 'scoped';
 }
 
+function catchesNothingAfter(sources: Sources, steps: readonly Step[], at: number): boolean {
+  const handler = steps[at];
+  const later = steps.slice(at + 1);
+  return (
+    handler?.kind === 'use' &&
+    !steps.slice(0, at).some((earlier) => isRouted(sources, earlier)) &&
+    !ownsTheFailure(sources, steps[at - 1]) &&
+    later.some((next) => next.kind === 'route' || next.kind === 'passed') &&
+    !later.some((next) => mayCatch(sources, next))
+  );
+}
+
+function checkHandler(
+  context: Context,
+  sources: Sources,
+  { steps, at }: { steps: readonly Step[]; at: number },
+): void {
+  const step = steps[at];
+  const handlers = step?.kind === 'use' ? step.handlers : [];
+  for (const handler of handlers) {
+    if (namedLikeAnErrorHandler(parameters(sources, handler))) {
+      context.report({ node: handler, messageId: 'threeParameters' });
+    }
+  }
+  const catching = handlers.find((given) => parameters(sources, given).length === ERROR_PARAMETERS);
+  if (
+    catching !== undefined &&
+    catchesEverything(sources, catching) &&
+    catchesNothingAfter(sources, steps, at)
+  ) {
+    context.report({ node: catching, messageId: 'earlyHandler' });
+  }
+}
+
 function checkHandlers(context: Context, sources: Sources, steps: readonly Step[]): void {
-  for (const [at, step] of steps.entries()) {
-    if (step.kind !== 'use') {
-      continue;
-    }
-    for (const handler of step.handlers) {
-      if (namedLikeAnErrorHandler(parameters(sources, handler))) {
-        context.report({ node: handler, messageId: 'threeParameters' });
-      }
-    }
-    const handler = step.handlers.find((given) => parameters(sources, given).length === 4);
-    const later = steps.slice(at + 1);
-    if (
-      handler !== undefined &&
-      !steps.slice(0, at).some((earlier) => isRouted(sources, earlier)) &&
-      catchesEverything(sources, handler) &&
-      !ownsTheFailure(sources, steps[at - 1]) &&
-      later.some((next) => next.kind === 'route' || next.kind === 'passed') &&
-      !later.some((next) => mayCatch(sources, next))
-    ) {
-      context.report({ node: handler, messageId: 'earlyHandler' });
-    }
+  for (const at of steps.keys()) {
+    checkHandler(context, sources, { steps, at });
   }
 }
 
@@ -137,13 +155,12 @@ export const rule: TSESLint.RuleModule<Messages> = {
         'skip it, and the first parameter receives the request. Add `next` as the fourth.',
     },
   },
-  defaultOptions: [],
   create: (context) => ({
     'Program:exit': (program) => {
       const keys = context.sourceCode.visitorKeys;
       const bindings = importedBindings(program, keys);
       const sources = { source: context.sourceCode, filename: context.filename, bindings };
-      for (const app of apps(program, bindings, keys)) {
+      for (const app of apps(context.sourceCode, program, bindings)) {
         checkParsers(context, sources, app);
         checkHandlers(context, sources, app.steps);
       }

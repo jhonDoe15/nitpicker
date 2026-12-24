@@ -21,20 +21,25 @@ function isNode(value: unknown): value is TSESTree.Node {
 
 export function* childNodes(root: TSESTree.Node, keys: Keys): Generator<TSESTree.Node> {
   const pending: TSESTree.Node[] = [root];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+  for (const node of pending) {
     yield node;
     for (const key of keys[node.type] ?? []) {
       const child: unknown = Reflect.get(node, key);
-      pending.push(...[child].flat().filter(isNode));
+      for (const found of [child].flat().filter(isNode)) {
+        pending.push(found);
+      }
     }
   }
 }
 
 function requiredModule(init: TSESTree.Node | null): string | undefined {
-  let call = init;
-  while (call?.type === AST.MemberExpression) {
-    call = call.object;
+  const chain = [init];
+  for (const node of chain) {
+    if (node?.type === AST.MemberExpression) {
+      chain.push(node.object);
+    }
   }
+  const call = chain.at(-1);
   if (call?.type !== AST.CallExpression || call.callee.type !== AST.Identifier) {
     return undefined;
   }
@@ -50,32 +55,27 @@ function declaredNames(pattern: TSESTree.Node, keys: Keys): string[] {
   );
 }
 
-export function importedBindings(program: TSESTree.Program, keys: Keys): Bindings {
-  const found = new Map<string, string>();
-  for (const statement of program.body) {
-    if (statement.type === AST.ImportDeclaration) {
-      for (const specifier of statement.specifiers) {
-        found.set(specifier.local.name, statement.source.value);
-      }
-    }
-    if (
-      statement.type === AST.TSImportEqualsDeclaration &&
-      statement.moduleReference.type === AST.TSExternalModuleReference
-    ) {
-      const { value } = statement.moduleReference.expression;
-      found.set(statement.id.name, String(value));
-    }
-    if (statement.type === AST.VariableDeclaration) {
-      for (const { id, init } of statement.declarations) {
-        const module = requiredModule(init);
-        if (module === undefined) {
-          continue;
-        }
-        for (const name of declaredNames(id, keys)) {
-          found.set(name, module);
-        }
-      }
-    }
+function importedBy(statement: TSESTree.Statement, keys: Keys): (readonly [string, string])[] {
+  if (statement.type === AST.ImportDeclaration) {
+    return statement.specifiers.map((specifier) => [specifier.local.name, statement.source.value]);
   }
-  return found;
+  if (
+    statement.type === AST.TSImportEqualsDeclaration &&
+    statement.moduleReference.type === AST.TSExternalModuleReference
+  ) {
+    return [[statement.id.name, statement.moduleReference.expression.value]];
+  }
+  if (statement.type !== AST.VariableDeclaration) {
+    return [];
+  }
+  return statement.declarations.flatMap(({ id, init }) => {
+    const module = requiredModule(init);
+    return module === undefined
+      ? []
+      : declaredNames(id, keys).map((name) => [name, module] as const);
+  });
+}
+
+export function importedBindings(program: TSESTree.Program, keys: Keys): Bindings {
+  return new Map(program.body.flatMap((statement) => importedBy(statement, keys)));
 }

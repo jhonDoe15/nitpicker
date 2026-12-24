@@ -1527,11 +1527,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   instead of an inline callback is not judged, a loop that assigns the flag is skipped, and undo, trash, restore and sync code takes the exception. Without a type
   program (no `tsconfig`) the rule is silent, so JavaScript projects without type information are not covered.
 - `nitpicker/no-misplaced-middleware`: Express middleware that never takes effect. A JSON or form parser registered
-  on an app after a route that reads `req.body` and parses nothing itself, an error handler registered before the
-  routes with none after them, and an `(error, req, res)` function passed to `use`. Silent when the order is not
-  known: registrations in a condition, loop or callback, an app used in a way that is not followed, a parser made
-  away from its registration, a body read by hand, or middleware from a package that is not known. An error handler
-  is left alone right after middleware that can fail, and when it picks out one kind of error.
+  on an app after a route that reads `req.body` and parses nothing itself, a catch-all error handler (it answers 500
+  and picks out no kind of error) registered before the routes with none after them, and an `(error, req, res)`
+  function passed to `use`. Silent when the order is not known: registrations in a condition, loop or callback, an
+  app used in a way that is not followed, a parser made away from its registration or applied to some paths, a body
+  read by hand, or middleware from a package that is not known. An error handler is also left alone right after
+  middleware that can fail.
 - Route handlers without the project's auth requirement (`nitpicker/no-route-without-auth`, syntactic): the followed
   convention `typescript.routeAuth` records how routes declare auth, measured from non-test source at the merge base.
   A NestJS handler is a method with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Options` or `@Head` (from

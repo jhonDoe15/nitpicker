@@ -28,7 +28,8 @@ static READS: LazyLock<Regex> = LazyLock::new(|| {
 static PARSES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(",
-        r#"|body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\("#
+        r#"|body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy"#,
+        r#"|formidable|raw-body|\.on\(\s*['"]data['"]|\.pipe\("#
     ))
     .expect("pattern")
 });
