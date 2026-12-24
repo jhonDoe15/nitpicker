@@ -1,0 +1,1 @@
+import OpenAI from "openai"; let current = 0; async function run() { for (let attempt = 0; attempt < keys.length; attempt++) { const apiKey = keys[current]; const client = new OpenAI({ apiKey }); try { return await client.chat.completions.create({ model, messages }); } catch (error) { if (error.status === 429) { current = current + 1; continue; } throw error; } } }

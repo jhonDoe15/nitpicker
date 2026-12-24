@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); client.maxRetries = 0; await pRetry(() => client.chat.completions.create({ model, messages }));

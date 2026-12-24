@@ -1,0 +1,121 @@
+{
+  "issue": 4978,
+  "language": "typescript",
+  "rules": ["no-nested-client-retry"],
+  "gate": ["eslint-lint"],
+  "expect": "A retry around an OpenAI, Anthropic or AWS call whose client still retries by itself is reported; a client with its retries off, or an outer retry for failures the client does not retry, is not.",
+  "cases": [
+    {
+      "name": "tag-picker-nine-calls",
+      "kind": "fix",
+      "repo": "https://github.com/jm4293/dev-blog",
+      "commit": "8bd70689109dcc4e197baac9903bd402fe57e31b",
+      "fixed": "bd2cc23f13bc4d623bfccbc2a8d1f5e8b1aaa4d9",
+      "files": ["features/ai/services/openai.ts"],
+      "at": [
+        {
+          "file": "features/ai/services/openai.ts",
+          "lines": [29, 32]
+        }
+      ]
+    },
+    {
+      "name": "chat-loop-over-default-retries",
+      "kind": "fix",
+      "repo": "https://github.com/WilliamJiH/wechat-knowledge-base",
+      "commit": "def61f01fb7c3058d6957ad9f0ad90307a421bbc",
+      "fixed": "ac3a49ede366d1c9361da52d69e93aa24aac2f27",
+      "files": ["src/agents/llm.ts"],
+      "at": [
+        {
+          "file": "src/agents/llm.ts",
+          "lines": [99, 102]
+        }
+      ]
+    },
+    {
+      "name": "throttled-conversation",
+      "kind": "sample",
+      "repo": "https://github.com/apify/tester-mcp-client",
+      "commit": "81c5ba8008fde02e8f9ce8d4d798798979e4e14c",
+      "files": ["src/conversationManager.ts"]
+    },
+    {
+      "name": "rate-limited-embeddings",
+      "kind": "sample",
+      "repo": "https://github.com/betagouv/betabot",
+      "commit": "76cc5d2e1ab2ffda583c3158df2dc51a1a870257",
+      "files": ["src/embed.ts"]
+    },
+    {
+      "name": "bedrock-throttling-loop",
+      "kind": "sample",
+      "repo": "https://github.com/amazon-connect/ai-agents-lab-amazon-connect",
+      "commit": "003610e50859c82729fe77651713de22e03e09c8",
+      "files": ["src/evaluations/bedrock-client.ts"]
+    },
+    {
+      "name": "paced-embedder",
+      "kind": "sample",
+      "repo": "https://github.com/mmnto-ai/totem",
+      "commit": "d8d5da29d86479eab15e9b28cdd30f26ff3c9c4f",
+      "files": ["packages/core/src/embedders/openai-embedder.ts"]
+    },
+    {
+      "name": "agents-in-p-retry",
+      "kind": "sample",
+      "repo": "https://github.com/holma91/autolectures",
+      "commit": "da7d61792735b15e4d0c1a2c3af8d240e015cf2d",
+      "files": ["src/agents"]
+    },
+    {
+      "name": "rate-limit-aborting-wrapper",
+      "kind": "sample",
+      "repo": "https://github.com/lukvo-pixel/AutoRAY",
+      "commit": "f96c07f1cc3570b5da5d54886e692c813b50e69e",
+      "files": ["server/receipt-analyzer.ts"]
+    },
+    {
+      "name": "plain-loops",
+      "kind": "sample",
+      "repo": "https://github.com/baydemirs/Aivora",
+      "commit": "1e132fa860d1feddc2a8e060f669ef80bb3ab368",
+      "files": ["src/openai/openai.service.ts"]
+    },
+    {
+      "name": "clients-with-retries-off",
+      "kind": "sample",
+      "repo": "https://github.com/ArtificialAnalysis/StirrupJS",
+      "commit": "516208963f0a6255bbae5eb8894651a53bd535da",
+      "files": ["src/clients"]
+    },
+    {
+      "name": "worker-with-retries-off",
+      "kind": "sample",
+      "repo": "https://github.com/sudip358/okara",
+      "commit": "c972a3190bc9bf91982b33a7404b38914e66ae32",
+      "files": ["src/worker/chat/model-anthropic.ts"]
+    },
+    {
+      "name": "one-layer-by-design",
+      "kind": "sample",
+      "repo": "https://github.com/razvanstatescu/kraterion",
+      "commit": "87c95f912623f79caf8633b875c7814188907ee5",
+      "files": ["packages/embeddings-client/src/index.ts"]
+    },
+    {
+      "name": "retry-on-transaction-conflict",
+      "kind": "sample",
+      "repo": "https://github.com/fil-one/fil-one",
+      "commit": "6d2c50de13fb1848a9336f1ef3e8ca2950373c31",
+      "files": ["packages/backend/src/lib/deletion-confirm-transaction.ts"]
+    },
+    {
+      "name": "retries-off-per-request",
+      "kind": "sample",
+      "repo": "https://github.com/hienhng/prepetual-app",
+      "commit": "0eba9d4b2b3039b9d7ba414359e3886df28f7a89",
+      "files": ["server/rag.ts"]
+    }
+  ]
+}

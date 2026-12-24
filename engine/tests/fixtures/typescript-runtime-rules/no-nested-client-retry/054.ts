@@ -1,0 +1,1 @@
+import { OpenAI } from "openai"; import pRetry, { AbortError } from "p-retry"; let client: OpenAI | null = null; function getClient() { if (!client) { client = new OpenAI({ apiKey }); } return client; } await pRetry(() => getClient().embeddings.create({ input }));

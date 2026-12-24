@@ -382,6 +382,22 @@
       "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+      ],
+      "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
+    },
+    {
+      "rule": "nitpicker/no-unguarded-recursion-entry",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
+      ],
+      "reason": "Every turn goes through functionAnswer or answerOf, which count steps and calls against MAX_STEPS and the budget; the EXITS check only ends a statement."
+    },
+    {
       "rule": "nitpicker/require-promise-reject",
       "paths": [
         "shared/engine/typed-server/test-support/exchange.mts",
