@@ -53,7 +53,7 @@ function readText(file: string): string | undefined {
 }
 
 function matchesOf(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].flatMap(([, value]) => (value === undefined ? [] : [value]));
+  return [...text.matchAll(pattern)].map(([, value]) => String(value));
 }
 
 type Related = { readonly file: string; readonly text: string };
@@ -117,11 +117,15 @@ function manifestClears(text: string): boolean {
 }
 
 function configClears(file: string, projectRoot: string): boolean {
-  const text = readText(file) ?? '';
-  if (path.basename(file) === MANIFEST) {
-    return manifestClears(text);
-  }
-  return clears(text) || hasUnknownBase(text) || relatedTexts(file, text, projectRoot).some(clears);
+  return [readText(file)]
+    .filter((text) => text !== undefined)
+    .some((text) =>
+      path.basename(file) === MANIFEST
+        ? manifestClears(text)
+        : clears(text) ||
+          hasUnknownBase(text) ||
+          relatedTexts(file, text, projectRoot).some(clears),
+    );
 }
 
 function isRunnerConfig(file: string): boolean {

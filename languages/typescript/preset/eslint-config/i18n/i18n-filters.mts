@@ -18,8 +18,6 @@ const chainOf: (
 ) => TSESTree.Node[] = untypedChainOf;
 
 const JSX_ATTRIBUTE = 'JSXAttribute';
-const HEXADECIMAL_RADIX = 16;
-const DECIMAL_RADIX = 10;
 
 const SYMBOL_ENTITIES: Readonly<Record<string, string>> = {
   nbsp: ' ',
@@ -83,10 +81,7 @@ function decodeEntity(match: string, { decimal, hexadecimal, name }: Groups): st
   if (name !== undefined) {
     return SYMBOL_ENTITIES[name.toLowerCase()] ?? match;
   }
-  const codePoint = Number.parseInt(
-    decimal ?? hexadecimal ?? '',
-    decimal === undefined ? HEXADECIMAL_RADIX : DECIMAL_RADIX,
-  );
+  const codePoint = Number(decimal ?? `0x${String(hexadecimal)}`);
   return codePoint > MAX_CODE_POINT ? match : String.fromCodePoint(codePoint);
 }
 
@@ -228,9 +223,7 @@ export function dropSpacelessScriptMessages(context: Rule.RuleContext): Filter {
 export function reportOncePerNode(): Filter {
   const reported = new Set<unknown>();
   return (descriptor) => {
-    const key =
-      ('node' in descriptor ? descriptor.node : undefined) ??
-      JSON.stringify('loc' in descriptor ? descriptor.loc : undefined);
+    const key = fieldOf(descriptor, 'node') ?? JSON.stringify(fieldOf(descriptor, 'loc'));
     if (reported.has(key)) {
       return undefined;
     }

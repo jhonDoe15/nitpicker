@@ -116,4 +116,29 @@ describe.skipIf(!pythonE2eEnabled)('near-duplicate over Python functions', () =>
       `near-duplicate:${file}#spelled_out|${file}#via_helper`,
     ]);
   });
+
+  it('advises a shared type for copies that differ in annotations', () => {
+    const load = (name: string, item: string) =>
+      [
+        `def ${name}(rows: list[${item}], log):`,
+        '    total = 0',
+        '    for row in rows:',
+        '        total = total + weigh(row, log)',
+        '        log.write(row.owner, total)',
+        '    record(total, rows, log)',
+        '    return total',
+        '',
+        '',
+      ].join('\n');
+    const file = 'src/shop/a.py';
+    const found = nearDuplicates({ [file]: load('one', 'Alpha') + load('two', 'Beta') });
+
+    expect(found.map(({ message }) => message)).toEqual([
+      [
+        `two is a copy of one (${file}:1) apart from 1 type (list[Beta] / list[Alpha]).`,
+        'Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor.',
+        exceptionHint('near-duplicate', file),
+      ].join(' '),
+    ]);
+  });
 });

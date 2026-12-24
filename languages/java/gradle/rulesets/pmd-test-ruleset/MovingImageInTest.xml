@@ -24,10 +24,10 @@ let $unpinned := function($s) {
     },
     $declared := function($v) {
       let $n := $v/@Name,
-          $ids := $v/ancestor::CompilationUnit//VariableId[@Name = $n]
-      return $ids[count($ids) = 1]/parent::VariableDeclarator
+          $ids := $v/ancestor::CompilationUnit//VariableId[@Name = $n],
+          $assigned := $v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n]
+      return $ids[count($ids) = 1 and empty($assigned)]/parent::VariableDeclarator
         [parent::LocalVariableDeclaration or parent::FieldDeclaration[pmd-java:modifiers() = 'final']]
-        [empty($v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n])]
     },
     $held := function($e) {
       for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]

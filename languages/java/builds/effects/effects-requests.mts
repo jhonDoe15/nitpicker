@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import {
   serving,
@@ -34,9 +35,13 @@ export function requestIdOf(module: string): string {
   return `effects-${hash.slice(0, ID_LENGTH)}`;
 }
 
+function sessionFile(folder: string, module: string, suffix: string): string {
+  return path.join(folder, path.basename(`${requestIdOf(module)}.${suffix}`));
+}
+
 export function effectsSession(
   { javaHome, environment }: Jdk,
-  variables: NodeJS.ProcessEnv = process.env,
+  variables: NodeJS.ProcessEnv = engineEnvironment(),
 ): string | undefined {
   const binary = findEngine(environment);
   return binary === undefined || !engineReadsJdk(javaHome)
@@ -46,8 +51,8 @@ export function effectsSession(
 
 export function submitEffectsModule(folder: string, module: SessionModule): void {
   const id = requestIdOf(module.id);
-  const request = path.join(folder, `${id}.${REQUEST_SUFFIX}`);
-  rmSync(path.join(folder, `${id}.${ANSWER_SUFFIX}`), { force: true });
+  const request = sessionFile(folder, module.id, REQUEST_SUFFIX);
+  rmSync(sessionFile(folder, module.id, ANSWER_SUFFIX), { force: true });
   rmSync(module.output, { force: true });
   writeFileSync(
     `${request}.part`,
@@ -79,7 +84,7 @@ function removeEnded(folder: string): void {
 }
 
 export function awaitSessionEffects(folder: string, modules: readonly EffectsModuleRun[]): boolean {
-  const answers = modules.map(({ id }) => path.join(folder, `${requestIdOf(id)}.${ANSWER_SUFFIX}`));
+  const answers = modules.map(({ id }) => sessionFile(folder, id, ANSWER_SUFFIX));
   waitUntil(
     () => answers.every((answer) => existsSync(answer)) || !serving(folder),
     TOOL_RUN_CEILING_MS,

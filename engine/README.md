@@ -284,7 +284,9 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 #### The build index
 
 The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
-the class files and, for names only the source shows, from the source files. No runner sends it yet.
+the class files and, for names only the source shows, from the source files. Gradle and Maven runs build it once the
+build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). No rule
+reads it yet.
 
 One request per module, `<id>.index-module.json`:
 
@@ -526,8 +528,10 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
+  `UnawaitedAsyncVerificationInTest` runs the same way and reads the main sources for how they call what a
+  `@SpringBootTest` class verifies.
 - Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
@@ -1186,8 +1190,8 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.
 - `rust-structure`: per `fn` (free functions, methods of `impl` and `trait` blocks, a `fn` inside another named
-  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (`self`
-  included), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
+  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (without
+  `self`), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
   `if`'s depth), cyclomatic complexity (one per branch, loop, `&&`/`||`, match arm past the first and guard) and
   cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
   of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.

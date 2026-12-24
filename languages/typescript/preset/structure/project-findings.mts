@@ -20,7 +20,7 @@ export function typescriptStructureProjectFindings(
     readonly analyzerName: string;
     readonly snapshot: string;
     readonly baselineRoot?: string | undefined;
-    readonly baselinePaths?: unknown;
+    readonly baselinePaths?: ReadonlyMap<string, string> | undefined;
   },
   environment: NodeJS.ProcessEnv = process.env,
 ): Finding[] {

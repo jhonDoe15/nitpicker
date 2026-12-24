@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { ts, chainOf } from '../../syntax/typed.mts';
+import { ts, chainEnd } from '../../syntax/typed.mts';
 import { wrappedFunction } from '../../syntax/function-values.mts';
 import { isAssignmentOperator, isWrapper, outsideClosures } from '../../syntax/nodes.mts';
 import { symbolOf } from '../scope.mts';
@@ -18,34 +18,31 @@ const COMPARISONS = new Set([
   ts.SyntaxKind.InstanceOfKeyword,
 ]);
 
-function isNamePosition(node: Node): boolean {
-  const { parent } = node;
-  if (ts.isShorthandPropertyAssignment(parent)) {
-    return false;
-  }
-  if (ts.isPropertyAccessExpression(parent) || ts.isQualifiedName(parent)) {
-    return (
-      (ts.isPropertyAccessExpression(parent) && parent.name === node) || ts.isQualifiedName(parent)
-    );
-  }
+function isClauseName(parent: Node): boolean {
   return (
     ts.isImportSpecifier(parent) ||
     ts.isExportSpecifier(parent) ||
     ts.isImportClause(parent) ||
     ts.isNamespaceImport(parent) ||
     ts.isLabeledStatement(parent) ||
-    ts.isBreakOrContinueStatement(parent) ||
-    fieldOf(parent, 'name') === node
+    ts.isBreakOrContinueStatement(parent)
   );
 }
 
+function isNamePosition(node: Node): boolean {
+  const { parent } = node;
+  if (ts.isShorthandPropertyAssignment(parent)) {
+    return false;
+  }
+  if (ts.isPropertyAccessExpression(parent) || ts.isQualifiedName(parent)) {
+    return ts.isQualifiedName(parent) || parent.name === node;
+  }
+  return isClauseName(parent) || fieldOf(parent, 'name') === node;
+}
+
 function outermost(node: Node): Node {
-  return (
-    chainOf(node, (current) =>
-      isWrapper(current.parent) && current.parent.expression === current
-        ? current.parent
-        : undefined,
-    ).at(-1) ?? node
+  return chainEnd(node, (current) =>
+    isWrapper(current.parent) && current.parent.expression === current ? current.parent : undefined,
   );
 }
 

@@ -1,5 +1,5 @@
 pub mod bytecode;
-pub mod conditions;
+pub mod repeats;
 pub mod context;
 pub mod errorprone;
 pub mod checkstyle;
@@ -22,6 +22,7 @@ mod annotations_run;
 mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
+mod async_verify;
 mod flow;
 pub(crate) mod helpers;
 pub mod javac;
@@ -64,6 +65,7 @@ impl Java {
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(private_reflection::ReflectionOnPrivateMemberInTest));
+        rules.push(Box::new(async_verify::UnawaitedAsyncVerificationInTest::default()));
         rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(wiring::SelfBuiltClient));

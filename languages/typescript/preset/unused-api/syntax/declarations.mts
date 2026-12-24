@@ -36,12 +36,13 @@ function exportedDeclarations(
 ): Set<TypeScript.Declaration> {
   const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
   const symbols = moduleSymbol === undefined ? [] : checker.getExportsOfModule(moduleSymbol);
+  const exported = symbols.map((symbol) =>
+    symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol,
+  );
   return new Set(
-    symbols.flatMap(
-      (symbol) =>
-        (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol)
-          .declarations ?? [],
-    ),
+    exported
+      .flatMap(({ declarations }) => [declarations].flat())
+      .filter((declaration) => declaration !== undefined),
   );
 }
 
@@ -96,10 +97,7 @@ function targetFor({
 }): Target | undefined {
   const fileName = candidate.fn.getSourceFile().fileName;
   if (isComponentCandidate({ candidate, fileName, react: context.react })) {
-    const target =
-      candidate.fn.parameters.length === 0
-        ? undefined
-        : parameterTarget({ candidate, file, context, index: 0 });
+    const target = parameterTarget({ candidate, file, context, index: 0 });
     return target && { ...target, kind: 'component' };
   }
   const index = candidate.fn.parameters.findIndex(isOptionsParameter);
@@ -118,15 +116,15 @@ function fileTargets({
   readonly file: FileInfo;
   readonly context: TargetContext;
 }): TargetEntry[] {
-  const sourceFile = context.program.getSourceFile(fileName);
-  if (sourceFile === undefined) {
-    return [];
-  }
-  const exported = exportedDeclarations(sourceFile, context.checker);
-  return candidatesOf(sourceFile, context.checker).flatMap((candidate) => {
-    const target = targetFor({ candidate, file, context, exported });
-    return target === undefined ? [] : [{ target, keyNodes: candidate.keyNodes }];
-  });
+  return [context.program.getSourceFile(fileName)]
+    .filter((sourceFile) => sourceFile !== undefined)
+    .flatMap((sourceFile) => {
+      const exported = exportedDeclarations(sourceFile, context.checker);
+      return candidatesOf(sourceFile, context.checker).flatMap((candidate) => {
+        const target = targetFor({ candidate, file, context, exported });
+        return target === undefined ? [] : [{ target, keyNodes: candidate.keyNodes }];
+      });
+    });
 }
 
 function withoutSharedMembers(

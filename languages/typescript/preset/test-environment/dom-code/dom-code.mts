@@ -53,8 +53,8 @@ function resolvedImport(
 }
 
 function importedFiles(projectRoot: string, file: string, known: ReadonlySet<string>): string[] {
-  const specifiers = [...projectText(projectRoot, file).matchAll(RELATIVE_IMPORT)].flatMap(
-    ({ groups }) => (groups?.['specifier'] === undefined ? [] : [groups['specifier']]),
+  const specifiers = [...projectText(projectRoot, file).matchAll(RELATIVE_IMPORT)].map(
+    ({ groups }) => String(groups?.['specifier']),
   );
   return specifiers.flatMap((specifier) => {
     const imported = resolvedImport(known, file, specifier);

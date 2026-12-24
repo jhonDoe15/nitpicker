@@ -6,13 +6,13 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const UNTYPED: [&str; 8] =
-    ["affix.ts", "parse.ts", "prefix.ts", "processes.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
+const UNTYPED: [&str; 9] =
+    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
 const UNTYPED_RULES: &str = "no-unanchored-affix-replace,no-prefix-without-boundary,no-unguarded-json-parse,\
                              no-accumulating-group-spread,no-raised-test-timeout,\
                              require-promise-reject,no-filtered-positional-pairing,\
                              no-unescaped-html-interpolation,no-whole-list-json-text,no-truncating-pair-split,\
-                             no-unguarded-recursion-entry";
+                             no-unguarded-recursion-entry,no-unsafe-path-join";
 const TIMEOUT_SETTINGS: &str = "\tno-raised-test-timeout.test-ceiling=30000\tno-raised-test-timeout.hook-ceiling=10000";
 const TYPED: [&str; 3] = ["keys.ts", "replacements.ts", "widening.ts"];
 const TYPED_RULES: &str = "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening";

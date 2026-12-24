@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COPIES } from '../../near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../near-duplicates/test-support/javascript.mts';
+import { rebuild } from '../../near-duplicates/tree/nodes.mts';
+import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { exceptionHint } from '../exceptions.mts';
 import { sharedFactFindings } from '../facts/evaluate.mts';
 import { firstOf } from '../facts/test-support/fact-fixtures.mts';
@@ -50,6 +52,14 @@ function messageOf(name: string) {
   return findings(unitsOf()).find(({ symbol }) => symbol === name)?.message;
 }
 
+function withoutClassValues(tree: TreeNode): TreeNode {
+  return rebuild(tree, ({ text, ...node }: TreeNode, children: TreeNode[]) => ({
+    ...node,
+    ...(text === undefined || node.kind === 'type' ? {} : { text }),
+    children,
+  }));
+}
+
 function hint() {
   return exceptionHint(RULE, FILE);
 }
@@ -84,6 +94,18 @@ describe('near-duplicate over near-duplicate units', () => {
     );
     expect(messageOf('readUrl')).toBe(
       `readUrl is a copy of readUri (${FILE}:10) apart from 1 value (URL / URI). Extract one function that takes the differing values as parameters, and call it from both places. ${hint()}`,
+    );
+  });
+
+  it('advises a generic where the differing part is a type that cannot be passed', () => {
+    const units = unitsOf(COPIES.split('\n').slice(0, 20).join('\n'));
+    const [found] = findings(
+      units.map((unit) => ({ ...unit, tree: withoutClassValues(unit.tree) })),
+    );
+
+    expect(found?.message).toContain('apart from 1 type (URL / URI).');
+    expect(found?.message).toContain(
+      'Extract one function for both types, generic or over a shared trait or supertype, and call it',
     );
   });
 

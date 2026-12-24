@@ -1,4 +1,5 @@
 import { nodesOf } from '../../../near-duplicates/tree/nodes.mts';
+import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
 import type { Arm } from '../arm-types.mts';
 import { hasNoSideEffects } from './side-effects.mts';
 
@@ -15,7 +16,44 @@ function inputsOf({ condition }: Arm): string[] | undefined {
   });
 }
 
+const EQUALITY = new Set<string | undefined>(['==', '===']);
+
+type Comparison = { readonly subject: string; readonly literal: string };
+
+const CHAIN_KINDS = new Set<string>(['name', 'member', 'this']);
+
+function subjectOf(node: TreeNode): string | undefined {
+  const chain = nodesOf(node);
+  return chain.every(({ kind }) => CHAIN_KINDS.has(kind))
+    ? chain.map(({ kind, value }) => `${kind}:${value ?? ''}`).join()
+    : undefined;
+}
+
+function comparisonOf({ condition }: Arm): Comparison | undefined {
+  if (condition?.kind !== 'binary' || !EQUALITY.has(condition.value)) {
+    return undefined;
+  }
+  const [left, right] = condition.children;
+  const subject = left === undefined ? undefined : subjectOf(left);
+  return subject === undefined || right?.kind !== 'literal' || right.value === undefined
+    ? undefined
+    : { subject, literal: right.value };
+}
+
+function exclusive(left: readonly Arm[], right: readonly Arm[]): boolean {
+  return left.every((arm) => {
+    const own = comparisonOf(arm);
+    return right.every((other) => {
+      const theirs = comparisonOf(other);
+      return own !== undefined && own.subject === theirs?.subject && own.literal !== theirs.literal;
+    });
+  });
+}
+
 function independent(left: readonly Arm[], right: readonly Arm[]): boolean {
+  if (exclusive(left, right)) {
+    return true;
+  }
   const inputs = new Set<string>();
   for (const arm of left) {
     const names = inputsOf(arm);

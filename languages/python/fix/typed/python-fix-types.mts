@@ -24,7 +24,11 @@ export type RunSettings = PythonFixSettings & {
   readonly accepts: (name: string) => boolean;
 };
 
-export type FormatterInfo = { readonly operation: string; readonly label: string };
+export type FormatterInfo = {
+  readonly operation: string;
+  readonly label: string;
+  readonly rule: string;
+};
 
 export type StepInput = {
   readonly context: ToolContext;

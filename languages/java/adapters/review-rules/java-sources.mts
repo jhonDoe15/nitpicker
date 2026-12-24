@@ -73,6 +73,12 @@ export function withoutGenerics(text: string): string {
   return withoutNested(text, '<', '>');
 }
 
+const TYPE_ARGUMENTS = /<[\w\s.,?*:&@[\]]*>/gu;
+
+export function withoutTypeArguments(text: string): string {
+  return text.split('<').reduce((flat) => flat.replaceAll(TYPE_ARGUMENTS, ''), text);
+}
+
 function blankedBlocks(text: string, keeps: (depth: number, character: string) => boolean): string {
   let depth = 0;
   let kept = '';

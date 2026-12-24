@@ -142,3 +142,17 @@ function classFinding(
   );
   return { ...finding, location: { line: numberOr(fieldOf(entry, 'start'), Number.NaN) } };
 }
+
+export function inheritanceDepth<Entry extends { readonly extends?: string | undefined }>(
+  entry: Entry,
+  parentOf: (child: Entry) => Entry | undefined,
+): number {
+  const chain = new Set([entry]);
+  for (const current of chain) {
+    const parent = current.extends === undefined ? undefined : parentOf(current);
+    if (parent !== undefined) {
+      chain.add(parent);
+    }
+  }
+  return [...chain].filter((link) => link.extends !== undefined).length;
+}

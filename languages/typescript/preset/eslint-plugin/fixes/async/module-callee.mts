@@ -64,38 +64,55 @@ function namespaceModule(definition: TSESLint.Scope.Definition): string | undefi
   return whole ? valueImport(node.parent) : undefined;
 }
 
+function plainMember(
+  callee: TSESTree.MemberExpression,
+): { readonly object: TSESTree.Identifier; readonly property: TSESTree.Identifier } | undefined {
+  const { object, property } = callee;
+  return callee.computed ||
+    callee.optional ||
+    object.type !== AST_NODE_TYPES.Identifier ||
+    property.type !== AST_NODE_TYPES.Identifier
+    ? undefined
+    : { object, property };
+}
+
+function soleModule(context: Context, object: TSESTree.Identifier): string | undefined {
+  const variable = findVariable(context, object, object.name);
+  const definition = variable?.defs[0];
+  return variable === undefined || definition === undefined || isReassigned(variable)
+    ? undefined
+    : namespaceModule(definition);
+}
+
 function memberCallee(
   context: Context,
   callee: TSESTree.MemberExpression,
 ): ModuleCallee | undefined {
-  const { object, property } = callee;
-  if (
-    callee.computed ||
-    callee.optional ||
-    object.type !== AST_NODE_TYPES.Identifier ||
-    property.type !== AST_NODE_TYPES.Identifier
-  ) {
+  const parts = plainMember(callee);
+  if (parts === undefined) {
     return undefined;
   }
-  const variable = findVariable(context, object, object.name);
-  const definition = variable?.defs[0];
-  const module =
-    variable === undefined || definition === undefined || isReassigned(variable)
-      ? undefined
-      : namespaceModule(definition);
+  const { object, property } = parts;
+  const module = soleModule(context, object);
   return module === undefined
     ? undefined
     : { kind: 'member', module, object: object.name, method: property.name };
 }
 
-function namedCallee(context: Context, callee: TSESTree.Identifier): ModuleCallee | undefined {
-  const definition = findVariable(context, callee, callee.name)?.defs[0];
+function valueSpecifier(
+  definition: TSESLint.Scope.Definition | undefined,
+): TSESTree.ImportSpecifier | undefined {
   const node = definition?.node;
-  if (
-    definition?.type !== DefinitionType.ImportBinding ||
-    node?.type !== AST_NODE_TYPES.ImportSpecifier ||
-    node.importKind === 'type'
-  ) {
+  return definition?.type === DefinitionType.ImportBinding &&
+    node?.type === AST_NODE_TYPES.ImportSpecifier &&
+    node.importKind !== 'type'
+    ? node
+    : undefined;
+}
+
+function namedCallee(context: Context, callee: TSESTree.Identifier): ModuleCallee | undefined {
+  const node = valueSpecifier(findVariable(context, callee, callee.name)?.defs[0]);
+  if (node === undefined) {
     return undefined;
   }
   const module = valueImport(node.parent);

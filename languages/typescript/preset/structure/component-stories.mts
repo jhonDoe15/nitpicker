@@ -102,7 +102,7 @@ function scanProject(projectRoot: string, layout: StructureLayout, isExcepted: I
   const stories = new Set(
     entries
       .map(({ directory, story }) =>
-        story === null ? undefined : storyKey(directory, story[1] ?? ''),
+        story === null ? undefined : storyKey(directory, String(story[1])),
       )
       .filter((key) => key !== undefined),
   );

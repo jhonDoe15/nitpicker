@@ -98,6 +98,10 @@ differs from the original tool's:
 - **Fall-through relief comments in any case.** Checkstyle's FallThrough check excuses a fall-through only for a
   comment that matches its lowercase relief pattern. Nitpicker matches the pattern case-insensitively, so `// FALL THROUGH`
   and `// Fall through` also excuse it (#4241). A comment that names no fall-through still reports.
+- **Fall-through relief comments that mean it.** Checkstyle accepts its relief pattern anywhere in the comment. Nitpicker
+  takes `fall through`, `falls through`, `fallthru` or `fall-through` only as words of their own, so
+  `// Waterfall through the pipe` still reports. So does a comment that denies it (`// NOT fall through`,
+  `// must never fall through`, `// no fallthrough`) or that uses the idiom `fall through the cracks` (#4602).
 - **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a

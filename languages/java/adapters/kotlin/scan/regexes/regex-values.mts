@@ -15,6 +15,7 @@ import {
   splitArguments,
 } from '../kotlin-source.mts';
 import type { Scanned, Literal, Subjected } from '../typed/scan-shapes.mts';
+import { plusOperands, trimmed } from '../templates/plus-operands.mts';
 import { REGEX_MESSAGES } from './regex-messages.mts';
 import { endsWithEscape, isManuallyEscaped } from './manual-escapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
@@ -48,22 +49,6 @@ const ESCAPES: Readonly<Record<string, string>> = {
   '\\': '\\',
   $: '$',
 };
-
-export function trimmed(code: string, { start, end }: Span): Span {
-  const text = code.slice(start, end);
-  const from = start + text.length - text.trimStart().length;
-  return { start: from, end: from + text.trim().length };
-}
-
-export function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
-  const level = depths[part.start];
-  const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
-    .map(({ index }) => part.start + index)
-    .filter((index) => depths[index] === level);
-  const starts = [part.start, ...pluses.map((index) => index + 1)];
-  const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
-}
 
 function closingBrace(text: string, open: number): number {
   return closingOrEnd(text, open, BRACE_DEPTH);
@@ -180,7 +165,7 @@ function unquotedIn(
   depths: Int32Array,
   part: Span,
 ): { text: string; offset: number } | undefined {
-  const operands = plusOperands(scanned.code, depths, trimmed(scanned.code, part));
+  const operands = plusOperands(scanned, depths, trimmed(scanned.code, part));
   const alone = operands.length === 1;
   return operands
     .filter((_, at) => !endsWithEscape(scanned, operands[at - 1]))

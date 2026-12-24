@@ -70,7 +70,8 @@ export function targetOfSymbol(
   registry: Registry,
   symbol: TypeScript.Symbol | undefined,
 ): Target | undefined {
-  for (const declaration of symbol?.declarations ?? []) {
+  const declarations = [symbol?.declarations].flat().filter((found) => found !== undefined);
+  for (const declaration of declarations) {
     const target = registry.byDeclaration.get(declaration);
     if (target !== undefined) {
       return target;

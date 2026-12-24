@@ -174,8 +174,9 @@ function isStrictLink(node: TSESTree.Node): node is NamedMember {
 }
 
 function isAssertOwner(node: TSESTree.Node, bindings: Bindings): boolean {
-  const base =
-    chainOf(node, (current) => (isStrictLink(current) ? current.object : undefined)).at(-1) ?? node;
+  const base = chainOf(node, (current) =>
+    isStrictLink(current) ? current.object : undefined,
+  ).reduce((_, link) => link, node);
   if (base.type === AST_NODE_TYPES.Identifier) {
     return (
       base.name === ASSERT ||

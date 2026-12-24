@@ -85,6 +85,27 @@ describe('security facts', () => {
     expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios', 'fetch']);
   });
 
+  it('finds the default of an axios instance loaded with require', () => {
+    const root = projectWith({
+      ...manifest({ axios: '1.0.0' }),
+      'src/http.js': "const http = require('axios');\nhttp.defaults.timeout = 5_000;\n",
+    });
+
+    expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios']);
+  });
+
+  it('passes the SQL library and the YAML major to their rules', () => {
+    const rules = securityRules({ react: false, security: { sqlLibrary: 'pg', yamlMajor: 3 } });
+
+    expect([
+      rules['nitpicker/no-sql-string-building'],
+      rules['nitpicker/no-unsafe-deserialization'],
+    ]).toEqual([
+      ['error', { sqlLibrary: 'pg' }],
+      ['error', { yamlMajor: 3 }],
+    ]);
+  });
+
   it('ignores a zero timeout, other objects and test files', () => {
     const root = projectWith({
       ...manifest({ axios: '1.0.0' }),

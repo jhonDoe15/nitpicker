@@ -39,4 +39,8 @@ describe('pnpm workspace packages', () => {
       'apps/*',
     ]);
   });
+
+  it('reads an empty list when the packages key has no value', () => {
+    expect(pnpmPackagePatterns('packages:\n')).toEqual([]);
+  });
 });

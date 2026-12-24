@@ -68,10 +68,8 @@ function projectTarget(target: ModuleResolution, source: string | undefined): Mo
   if (target.kind !== 'package') {
     return target;
   }
-  return (
-    located ??
-    (target.name === undefined ? { kind: 'package' } : { kind: 'package', name: target.name })
-  );
+  const { path: _outside, ...unlocated } = target;
+  return located ?? unlocated;
 }
 
 function projectResolver(projectRoot: string): Resolve {
@@ -129,6 +127,26 @@ function isReactInScope(projectRoot: string, enabled: unknown): boolean {
     : Boolean(enabled);
 }
 
+function reuseFactFindings(
+  facts: NeutralFacts,
+  {
+    analyzerName,
+    policy,
+    baseline,
+  }: { readonly analyzerName: string; readonly policy: unknown; readonly baseline: unknown },
+): Finding[] {
+  const shared = { language: 'typescript', analyzerName, policy };
+  return [
+    ...sharedFactFindings(facts, {
+      ...shared,
+      rules: REUSE_RULES,
+      baseline,
+      withoutEngine: 'notice',
+    }),
+    ...sharedFactFindings(facts, { ...shared, rules: FEATURE_RULES }),
+  ];
+}
+
 export function reuseFindings(
   {
     projectRoot,
@@ -158,23 +176,11 @@ export function reuseFindings(
       : { readFile: baselineFileReader({ projectRoot, baselineRoot, baselinePaths }) };
   const neutral = neutralReuseFacts(facts, resolve);
   const featureLayout = typescriptFeatureLayout(configured, layout.sourceRoots);
+  const policy = { exceptions, layout: featureLayout };
   const files = facts.map((fact) => fact.path);
   const sources = { projectRoot, files, environment, analyzerName, exceptions };
   return uniqueFindings([
-    ...sharedFactFindings(neutral, {
-      language: 'typescript',
-      analyzerName,
-      rules: REUSE_RULES,
-      policy: { exceptions, layout: featureLayout },
-      baseline,
-      withoutEngine: 'notice',
-    }),
-    ...sharedFactFindings(neutral, {
-      language: 'typescript',
-      analyzerName,
-      rules: FEATURE_RULES,
-      policy: { exceptions, layout: featureLayout },
-    }),
+    ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
     ...statedValueFindings(sources),
     ...listItemFetchFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)

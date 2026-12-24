@@ -104,7 +104,9 @@ export function startMavenEffects(context: BuildContext): EffectsJoin {
     return () => undefined;
   }
   const javaHome = javaHomeOf(java, context.environment);
-  const start = () => startEffectsOnEngine(runs, { javaHome, environment: context.environment });
+  function start(): EffectsJoin {
+    return startEffectsOnEngine(runs, { javaHome, environment: context.environment });
+  }
   const session = sentToSession(context, runs, javaHome);
   if (session === undefined) {
     return start();

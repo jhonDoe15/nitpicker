@@ -35,8 +35,10 @@ function boundName(call: TSESTree.CallExpression): TSESTree.Identifier | undefin
 
 function isUsedUnderDeadline(context: Context, name: TSESTree.Identifier): boolean {
   const variable = findVariable(context, name, name.name);
-  return (variable?.references ?? []).some(
-    (reference) => !reference.init && underDeadlineCall(context, reference.identifier),
+  return (
+    variable?.references.some(
+      (reference) => !reference.init && underDeadlineCall(context, reference.identifier),
+    ) === true
   );
 }
 

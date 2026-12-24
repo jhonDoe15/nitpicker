@@ -38,6 +38,31 @@ function isBounded(name: string, options: TSESTree.ObjectExpression): boolean {
   return name.startsWith('findOne') || valueOf(options, 'take') !== undefined;
 }
 
+type Query = {
+  readonly join: JoinSite;
+  readonly call: TSESTree.CallExpression;
+  readonly options: TSESTree.ObjectExpression;
+};
+
+function isSupportedFind({ call, options }: Query, name: string): boolean {
+  return (
+    FINDS.has(name) &&
+    call.arguments.includes(options) &&
+    hasOnlyKeys(options, KEYS) &&
+    isBounded(name, options)
+  );
+}
+
+function loadsSafely(types: Types, { join, call, options }: Query): boolean {
+  const relations = new Set([...join.joined.keys()].map((path) => path.split('.', 1).join('')));
+  const eager = joinedTypes(types, resultEntity(types, call), join.joined.keys()).some(isEagerType);
+  return (
+    !eager &&
+    avoidsRelations(valueOf(options, 'where'), relations) &&
+    avoidsRelations(valueOf(options, 'order'), relations)
+  );
+}
+
 export function typeormStrategyFix(
   context: Context,
   types: Types,
@@ -49,19 +74,12 @@ export function typeormStrategyFix(
   if (
     options.type !== AST_NODE_TYPES.ObjectExpression ||
     name === undefined ||
-    !FINDS.has(name) ||
-    !call.arguments.includes(options) ||
-    !hasOnlyKeys(options, KEYS) ||
-    !isBounded(name, options)
+    !isSupportedFind({ join, call, options }, name)
   ) {
     return undefined;
   }
-  const relations = new Set([...join.joined.keys()].map((path) => path.split('.')[0] ?? ''));
-  const eager = joinedTypes(types, resultEntity(types, call), join.joined.keys()).some(isEagerType);
   const clean =
-    !eager &&
-    avoidsRelations(valueOf(options, 'where'), relations) &&
-    avoidsRelations(valueOf(options, 'order'), relations) &&
+    loadsSafely(types, { join, call, options }) &&
     propertyNamed(context, options, 'relations') !== undefined &&
     optionAccepts(context, options, { key: 'relationLoadStrategy', literal: 'query' });
   return clean

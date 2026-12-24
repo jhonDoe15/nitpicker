@@ -15,20 +15,34 @@ function mapped(site: WriteSite, data: TSESTree.Expression): string {
   return `(${item}) => ${body}`;
 }
 
+function insertedData(call: TSESTree.CallExpression): TSESTree.Expression | undefined {
+  const [data] = call.arguments;
+  return call.arguments.length === 1 &&
+    data !== undefined &&
+    data.type !== AST_NODE_TYPES.SpreadElement &&
+    data.type !== AST_NODE_TYPES.ArrayExpression
+    ? data
+    : undefined;
+}
+
+function canInsertTogether(site: WriteSite, data: TSESTree.Expression): boolean {
+  const { orm, context } = site;
+  return (
+    isModernTypeorm(orm.version) &&
+    isSupportedDriver(context.filename) &&
+    hasArrayType(context, data) === 'no' &&
+    isRowData(site, data)
+  );
+}
+
 export function typeormInsert(site: WriteSite): Insertion | undefined {
   const { call, orm, context } = site;
-  const [data] = call.arguments;
+  const data = insertedData(call);
   if (
     orm.orm !== 'typeorm' ||
     orm.method !== 'insert' ||
-    call.arguments.length !== 1 ||
     data === undefined ||
-    data.type === AST_NODE_TYPES.SpreadElement ||
-    data.type === AST_NODE_TYPES.ArrayExpression ||
-    !isModernTypeorm(orm.version) ||
-    !isSupportedDriver(context.filename) ||
-    hasArrayType(context, data) !== 'no' ||
-    !isRowData(site, data)
+    !canInsertTogether(site, data)
   ) {
     return undefined;
   }

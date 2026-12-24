@@ -73,6 +73,25 @@ describe('the supertypes of a Java interface', () => {
     ]);
   });
 
+  it.each([
+    ['type arguments', 'interface Orders extends CrudRepository<Order, Long> {}'],
+    ['a comment', 'interface Orders /* id -> order */ extends CrudRepository<Order, Long> {}'],
+    ['nested ones', 'interface Orders extends CrudRepository<Order, Map<Long, List<Id>>> {}'],
+    [
+      'a bounded type parameter',
+      'interface Orders<T extends Base, I> extends CrudRepository<T, I> {}',
+    ],
+    [
+      'a permits clause',
+      'sealed interface Orders extends CrudRepository<Order, Long> permits Big, Small {}',
+    ],
+  ])('splits the list at the top level only, with %s', (_form, text) => {
+    expect(javaSupers(context(text), 'demo.Orders').map(({ name }) => name)).toEqual([
+      'org.springframework.data.repository.CrudRepository',
+      'demo.CrudRepository',
+    ]);
+  });
+
   it.each([undefined, 'interface Orders {}'])('reads none from the source %s', (text) => {
     expect(javaSupers(context(text), 'demo.Orders')).toEqual([]);
   });
