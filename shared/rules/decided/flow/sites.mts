@@ -4,6 +4,7 @@ import { nodeText } from './exits.mts';
 import { textOf } from '../../../values/readers.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
+import { depthFirst } from '../../../traversal.mts';
 import type { Fact, Flow, FlowNode, Site } from '../typed/decided-types.mts';
 
 type Pending = {
@@ -16,6 +17,14 @@ const CHAINS = new Set(['&&', '||']);
 
 export function isChain(node: FlowNode): boolean {
   return node.kind === 'binary' && isOneOf(CHAINS, node.value);
+}
+
+export function chainOperands(chain: FlowNode): FlowNode[] {
+  return [
+    ...depthFirst(chain, (node: FlowNode) =>
+      node.kind === 'binary' && node.value === chain.value ? node.children : [],
+    ),
+  ].filter((node) => node.kind !== 'binary' || node.value !== chain.value);
 }
 
 function whenArms(node: FlowNode): FlowNode[] {

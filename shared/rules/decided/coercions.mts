@@ -1,13 +1,13 @@
 import { literal, logical, term } from '../../logic/terms.mts';
-import { conditionTerm, fact, isBooleanConversion } from './facts.mts';
+import { conditionTerm, isBooleanConversion } from './facts.mts';
 import { isChain } from './flow/sites.mts';
+import { factsAt, type Place, type Step } from './coercions/guard-facts.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
-import type { Fact, FlowNode, FlowScope } from './typed/decided-types.mts';
+import type { Fact, Flow, FlowNode, FlowScope } from './typed/decided-types.mts';
 
-type Guard = { readonly test: FlowNode; readonly holds: boolean };
-type Guarded = { readonly child: FlowNode; readonly guard?: Guard };
+type Guarded = { readonly child: FlowNode; readonly step?: Step };
 type CoercionSite = { readonly node: FlowNode; readonly query: Term; readonly facts: Fact[] };
 
 const REFERENCES = new Set(['name', 'member', 'index']);
@@ -74,8 +74,8 @@ function branchGuards(node: FlowNode): Guarded[] {
   }
   return [
     { child: present(first) },
-    { child: present(second), guard: { test: present(first), holds: true } },
-    { child: present(third), guard: { test: present(first), holds: false } },
+    { child: present(second), step: { siblings: node.children, ran: 1, outcome: 'holds' } },
+    { child: present(third), step: { siblings: node.children, ran: 1, outcome: 'fails' } },
   ];
 }
 
@@ -83,7 +83,10 @@ function chainGuards(node: FlowNode): Guarded[] {
   const [first, second] = node.children;
   return [
     { child: present(first) },
-    { child: present(second), guard: { test: present(first), holds: node.value === '&&' } },
+    {
+      child: present(second),
+      step: { siblings: node.children, ran: 1, outcome: node.value === '&&' ? 'holds' : 'fails' },
+    },
   ];
 }
 
@@ -94,29 +97,28 @@ function guarded(node: FlowNode): Guarded[] {
   if (isChain(node) && node.children.length === 2) {
     return chainGuards(node);
   }
-  return node.children
-    .filter(({ kind }) => kind !== 'block' && kind !== 'lambda')
-    .map((child) => ({ child }));
+  const parts = node.children.filter(({ kind }) => kind !== 'block' && kind !== 'lambda');
+  return parts.map((child, index) => ({
+    child,
+    step: { siblings: parts, ran: index, outcome: 'untested' },
+  }));
 }
 
-export function coercionSites(root: FlowNode, scope: FlowScope): CoercionSite[] {
+export function coercionSites(root: FlowNode, flow: Flow): CoercionSite[] {
   const sites: CoercionSite[] = [];
-  const pending: { node: FlowNode; guards: readonly Guard[] }[] = [{ node: root, guards: [] }];
-  for (const { node, guards } of pending) {
-    const query = coercedTerm(node, scope);
+  const pending: { node: FlowNode; place: Place | undefined }[] = [
+    { node: root, place: undefined },
+  ];
+  for (const { node, place } of pending) {
+    const query = coercedTerm(node, flow.scope);
     if (query !== undefined) {
-      const facts = guards.flatMap(({ test, holds }) => {
-        const reason = `it is only reached when \`${test.text ?? 'the test before it'}\` is ${String(holds)}`;
-        const known = fact(test, scope, { holds, reason });
-        return known === undefined ? [] : [known];
-      });
-      sites.push({ node, query, facts });
+      sites.push({ node, query, facts: factsAt(place, flow) });
     }
     appendAll(
       pending,
-      guarded(node).map(({ child, guard }) => ({
+      guarded(node).map(({ child, step }) => ({
         node: child,
-        guards: guard === undefined ? guards : [...guards, guard],
+        place: step === undefined ? place : { step, above: place },
       })),
     );
   }

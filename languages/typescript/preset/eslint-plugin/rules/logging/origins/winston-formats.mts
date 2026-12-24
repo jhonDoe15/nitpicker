@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { calleeName } from '../../analysis/node/call-text.mts';
+import { calleeName, literalText } from '../../analysis/node/call-text.mts';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { type Context, unwrapped } from '../../security/security-values.mts';
 import { moduleReference } from './module-references.mts';
@@ -23,10 +23,8 @@ type Step = { readonly node: TSESTree.Node; readonly sensitive: boolean };
 const SENSITIVE_KEYS = new Set(['format', 'transports']);
 
 function keyName(property: TSESTree.Property): string | undefined {
-  if (property.computed) {
-    return undefined;
-  }
-  return property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : undefined;
+  const { computed, key } = property;
+  return !computed && key.type === AST_NODE_TYPES.Identifier ? key.name : literalText(key);
 }
 
 function isWinstonCall(context: Context, call: TSESTree.CallExpression): boolean {

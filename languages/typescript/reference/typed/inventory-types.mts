@@ -1,6 +1,5 @@
 import {
   fieldOf,
-  fieldsOf,
   listOf,
   textOf,
   textsOf,

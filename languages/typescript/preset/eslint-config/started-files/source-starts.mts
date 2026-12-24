@@ -10,8 +10,8 @@ const SHEBANG = /^#!.*\b(?:node|nodejs|tsx|ts-node|bun|deno)\b/u;
 const MAIN_GUARD = [
   /\bimport\.meta\.main\b/u,
   /\brequire\.main\s*===?\s*module\b/u,
-  /\bprocess\.argv\[1\]\s*===?\s*(?:fileURLToPath\(\s*)?import\.meta\.(?:url|filename)\b/u,
-  /\bimport\.meta\.(?:url|filename)\b[^\n]*===?\s*(?:pathToFileURL\(\s*)?process\.argv\[1\]/u,
+  /\bprocess\.argv\[1\]\s*===?\s*(?:(?:[\w$]+\.)?fileURLToPath\(\s*)?import\.meta\.(?:url|filename)\b/u,
+  /\bimport\.meta\.(?:url|filename)\b[^\n]*===?\s*(?:(?:[\w$]+\.)?pathToFileURL\(\s*)?process\.argv\[1\]/u,
 ];
 const LAUNCH_CALL = /\b(?:new\s+Worker|fork|spawn|spawnSync|execFile|execFileSync)\s*\(/gu;
 const URL_LITERAL = /new\s+URL\(\s*(['"])([^'"]+)\1\s*,\s*import\.meta\.url/gu;
