@@ -1,6 +1,7 @@
 import { addToGroup } from '../../../lists/lists.mts';
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { quoted } from '../design-finding.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import { listSites, siteText } from '../design-index.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
@@ -107,7 +108,7 @@ function candidateSets(sites: readonly ClumpSite[]): string[][] {
   }
   const sets = new Map<string, string[]>();
   for (const group of supporters.values()) {
-    const shared = (group[0]?.keys ?? []).filter((key) =>
+    const shared = present(group[0]).keys.filter((key) =>
       group.every((site) => site.keys.includes(key)),
     );
     sets.set(shared.join('\0'), shared);
@@ -120,7 +121,7 @@ function supportOf(keys: readonly string[], sites: readonly ClumpSite[]): ClumpS
 }
 
 function existingOwner(keys: readonly string[], index: DesignIndex): DesignType | undefined {
-  const names = keys.map((key) => key.split(': ')[0] ?? '');
+  const names = keys.map((key) => key.slice(0, key.indexOf(': ')));
   return index.types.find(({ kind, fields = [], supertypes = [] }) => {
     const fieldNames = new Set(fields.map((field) => field.name));
     return (
@@ -141,10 +142,7 @@ function clumpFinding(
       left.callable.file.localeCompare(right.callable.file) ||
       left.callable.line - right.callable.line,
   );
-  const [first] = ordered;
-  if (first === undefined) {
-    return [];
-  }
+  const first = present(ordered[0]);
   const owner = existingOwner(keys, index);
   const ownerText =
     owner === undefined

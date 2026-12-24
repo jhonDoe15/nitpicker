@@ -2,6 +2,7 @@ import type { PresetId } from '../../languages/presets.mts';
 import { declaredTypes, isCollectionKind, kindOfType } from '../decided/models/types.mts';
 import { nodesOf } from '../../near-duplicates/tree/nodes.mts';
 import { chainOf } from '../../traversal.mts';
+import { textOf } from '../../values/readers.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 
 type Language = Extract<PresetId, 'kotlin' | 'java' | 'go' | 'python' | 'typescript'>;
@@ -96,7 +97,7 @@ function numberOf(node: TreeNode): number | undefined {
 function calleeName(call: TreeNode): string {
   const [callee] = call.children;
   return callee?.kind === 'member' || callee?.kind === 'name'
-    ? (callee.text ?? callee.value ?? '')
+    ? textOf(callee.text ?? callee.value)
     : '';
 }
 
@@ -116,7 +117,7 @@ function relationOf(node: TreeNode): Relation[] {
   if (call.kind !== 'call' || number === undefined) {
     return [];
   }
-  const written = node.value ?? '';
+  const written = textOf(node.value);
   const operator = isCallLeft ? written : (FLIPPED.get(written) ?? written);
   return [{ node, call, operator, number }];
 }
@@ -149,17 +150,17 @@ function isSignOnlyMisuse({ operator, number }: Relation): boolean {
 
 function receiverType(call: TreeNode, types: Types): string | undefined {
   const receiver = call.children[0]?.children[0];
-  const type = receiver?.kind === 'name' ? types.get(receiver.value ?? '') : undefined;
+  const type = receiver?.kind === 'name' ? types.get(textOf(receiver.value)) : undefined;
   return type === undefined ? undefined : kindOfType(type);
 }
 
 function isTypedComparator(call: TreeNode, types: Types): boolean {
   const callee = call.children[0];
-  const type = callee?.kind === 'name' ? types.get(callee.value ?? '') : undefined;
+  const type = callee?.kind === 'name' ? types.get(textOf(callee.value)) : undefined;
   return (
     type !== undefined &&
     COMPARATOR_FUNCTION.test(type) &&
-    COMPARATOR_NAME.test(callee?.value ?? '')
+    COMPARATOR_NAME.test(textOf(callee?.value))
   );
 }
 
@@ -204,7 +205,7 @@ function signOnlyFindings(
 function isKnownReceiver(call: TreeNode, language: Language, types: Types): boolean {
   if (language === 'go') {
     const owner = call.children[0]?.children[0];
-    return owner?.kind === 'name' && GO_PACKAGES.has(owner.value ?? '');
+    return owner?.kind === 'name' && GO_PACKAGES.has(textOf(owner.value));
   }
   return language !== 'java' || isCollectionKind(receiverType(call, types));
 }
@@ -221,8 +222,9 @@ function isFirstIndex(node: TreeNode): boolean {
   if (node.kind !== 'call' || callee?.kind !== 'member') {
     return false;
   }
-  const isLookup = LOOKUPS.has(callee.value ?? '');
-  return FIRST_ELEMENT.has(callee.value ?? '') && (isLookup ? isZero(first) : first === undefined);
+  const name = textOf(callee.value);
+  const isLookup = LOOKUPS.has(name);
+  return FIRST_ELEMENT.has(name) && (isLookup ? isZero(first) : first === undefined);
 }
 
 function handlesFirst(tree: TreeNode, call: TreeNode): boolean {
@@ -233,7 +235,7 @@ function handlesFirst(tree: TreeNode, call: TreeNode): boolean {
     (node) =>
       isFirstIndex(node) ||
       (node.kind === 'binary' &&
-        ZERO_TESTS.has(node.value ?? '') &&
+        ZERO_TESTS.has(textOf(node.value)) &&
         node.children.some((child) => same(child)) &&
         node.children.some((child) => numberOf(child) === 0)),
   );

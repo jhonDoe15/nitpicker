@@ -2,6 +2,8 @@ import { isIntegerType } from '../../../../near-duplicates/proof/terms.mts';
 import { fact } from '../../facts.mts';
 import { isPlainLiteral } from '../arms/arms.mts';
 import { sourceOf, valueEqualOf } from '../exits.mts';
+import { isBound } from '../../../../near-duplicates/tree/nodes.mts';
+import type { BoundName } from '../../../../near-duplicates/tree/tree-types.mts';
 import type { Fact, Flow, FlowNode, FlowScope } from '../../typed/decided-types.mts';
 
 type Assignment = { readonly target: FlowNode | undefined; readonly value: FlowNode | undefined };
@@ -21,18 +23,17 @@ function assignmentOf(node: FlowNode): Assignment | undefined {
   return undefined;
 }
 
-function isExactType(name: FlowNode, scope: FlowScope): boolean {
-  const text = name.value === undefined ? undefined : scope.types.get(name.value);
+function isExactType(name: BoundName, scope: FlowScope): boolean {
+  const text = scope.types.get(name.value);
   return (
     text !== undefined &&
     (EXACT_TYPES.has(text) || isIntegerType({ kind: 'type', value: text, children: [] }))
   );
 }
 
-function isCopy(target: FlowNode, value: FlowNode, scope: FlowScope): boolean {
+function isCopy(target: BoundName, value: FlowNode, scope: FlowScope): boolean {
   return (
-    value.kind === 'name' &&
-    value.binding === 'bound' &&
+    isBound(value) &&
     value.value !== target.value &&
     isExactType(target, scope) &&
     isExactType(value, scope)
@@ -42,7 +43,7 @@ function isCopy(target: FlowNode, value: FlowNode, scope: FlowScope): boolean {
 export function assignedFacts(node: FlowNode, flow: Flow): Fact[] {
   const found = assignmentOf(node);
   const { target, value } = found ?? { target: undefined, value: undefined };
-  if (target?.kind !== 'name' || target.binding !== 'bound') {
+  if (!isBound(target)) {
     return [];
   }
   if (value === undefined || !(isPlainLiteral(value) || isCopy(target, value, flow.scope))) {

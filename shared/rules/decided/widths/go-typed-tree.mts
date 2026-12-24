@@ -36,12 +36,12 @@ function fits(value: bigint, { bits, signed }: Tag): boolean {
 }
 
 function numberValue(text: string): bigint | undefined {
-  const [pattern, prefix] = RADIX.find(([form]) => form.test(text)) ?? [];
-  return pattern === undefined
-    ? undefined
-    : BigInt(
-        `${prefix ?? ''}${present(pattern.exec(text)?.groups?.['digits']).replaceAll('_', '')}`,
-      );
+  const found = RADIX.find(([form]) => form.test(text));
+  if (found === undefined) {
+    return undefined;
+  }
+  const [pattern, prefix] = found;
+  return BigInt(`${prefix}${present(pattern.exec(text)?.groups?.['digits']).replaceAll('_', '')}`);
 }
 
 function isSign(node: FlowNode): boolean {

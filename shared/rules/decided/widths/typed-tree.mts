@@ -68,14 +68,15 @@ function tagged(node: FlowNode, label: WidthLabel | undefined, fields: Fields = 
 function numberLabel(text: string): { label: WidthLabel; value: string } | undefined {
   const isLong = LONG_SUFFIX.test(text);
   const bare = text.replace(LONG_SUFFIX, '');
-  const [pattern, prefix] = RADIX.find(([form]) => form.test(bare)) ?? [];
-  if (pattern === undefined) {
+  const found = RADIX.find(([form]) => form.test(bare));
+  if (found === undefined) {
     return undefined;
   }
+  const [pattern, prefix] = found;
   const digits = present(pattern.exec(bare)?.groups?.['digits']);
-  const value = BigInt(`${prefix ?? ''}${digits.replaceAll('_', '')}`);
+  const value = BigInt(`${prefix}${digits.replaceAll('_', '')}`);
   const label: WidthLabel = isLong ? 'long' : 'int';
-  const isHex = prefix !== undefined && prefix !== '';
+  const isHex = prefix !== '';
   const unsigned = rangeOfTag({ bits: widthTag(label).bits, signed: false });
   const limit = isHex ? unsigned.max : maximumOf(label) + BigInt(1);
   return value <= limit ? { label, value: String(value) } : undefined;

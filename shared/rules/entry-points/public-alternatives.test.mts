@@ -167,3 +167,44 @@ describe('public-alternative-bypass over facts', () => {
     expect(run({ exceptions: [{ rule: RULE, paths: [CART] }] })).toEqual([]);
   });
 });
+
+describe('the entry point a bypass names', () => {
+  const outer = 'app/__init__.py';
+  const inner = 'app/billing/core/__init__.py';
+  const deep = 'app/billing/core/rates.py';
+  const report = 'lib/report.py';
+
+  it('is the outermost one, by its file when it has no entry name', () => {
+    const modules: FactModule[] = [
+      { file: outer, role: 'production', publicNames: ['Rate'] },
+      { file: ENTRY, role: 'production', publicNames: ['Rate'] },
+      { file: inner, role: 'production', publicNames: ['Rate'] },
+      ...plain(deep, report),
+    ];
+    const imports = [
+      reexport(inner, deep, ['Rate']),
+      reexport(ENTRY, inner, ['Rate']),
+      reexport(outer, ENTRY, ['Rate']),
+      reexport(inner, ENTRY, ['Rate']),
+      edge(report, deep, ['Rate']),
+    ];
+
+    expect(bypasses(imports, modules).map(({ entry, entryName }) => [entry, entryName])).toEqual([
+      [outer, outer],
+    ]);
+  });
+
+  it('orders the imports of one file by their targets', () => {
+    const other = 'app/billing/total.py';
+    const imports = [
+      reexport(ENTRY, INVOICE, ['Invoice']),
+      reexport(ENTRY, other, ['Total']),
+      edge(CART, other, ['Total']),
+      edge(CART, INVOICE, ['Invoice']),
+    ];
+    const billing = entry(ENTRY, ['Invoice', 'Total'], 'app.billing');
+    const modules = [billing, ...plain(INVOICE, other, CART)];
+
+    expect(bypasses(imports, modules).map(({ target }) => target)).toEqual([INVOICE, other]);
+  });
+});

@@ -1,6 +1,7 @@
 import { afterEffects, effectsOf, fact } from '../facts.mts';
 import { isOneOf, placed, present } from '../../../near-duplicates/tree/nodes.mts';
 import { binaryOf, sourceOf, nodeText } from './exits.mts';
+import { textOf } from '../../../values/readers.mts';
 import type { Fact, Flow, FlowNode } from '../typed/decided-types.mts';
 
 type Range = { readonly low: FlowNode; readonly high: FlowNode; readonly shape: string };
@@ -67,7 +68,7 @@ function kotlinRange(iter: FlowNode): Range | undefined {
   const callee = iter.children[0];
   const shape =
     iter.kind === 'call' && callee?.kind === 'member'
-      ? KOTLIN_RANGES.get(callee.value ?? '')
+      ? KOTLIN_RANGES.get(textOf(callee.value))
       : undefined;
   if (shape === undefined || callee === undefined || iter.children.length !== 2) {
     return undefined;

@@ -1,5 +1,6 @@
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { listSites, siteText } from '../design-index.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -37,7 +38,7 @@ function answers(member: DesignCallable, declared: DesignCallable, index: Design
     return true;
   }
   const overloads = [declared.owner, member.owner].map(
-    (owner) => named(index.members(owner ?? ''), declared.name).length,
+    (owner) => named(index.members(present(owner)), declared.name).length,
   );
   const arity = (member.params ?? []).length;
   return overloads.every((count) => count === 1) && arity <= (declared.params ?? []).length;

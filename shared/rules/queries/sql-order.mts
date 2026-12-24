@@ -1,5 +1,6 @@
 import { appendAll } from '../../lists/lists.mts';
 import { DYNAMIC } from '../security/sql-text.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 
 const PAGE = 'page';
 
@@ -72,11 +73,7 @@ const FUNCTION_NAME = /([\w$]+)\s*$/u;
 const EXISTS = 'exists';
 
 function top(stack: readonly Scope[]): Scope {
-  const scope = stack.at(-1);
-  if (scope === undefined) {
-    throw new TypeError('The scope stack is empty');
-  }
-  return scope;
+  return present(stack.at(-1));
 }
 
 function masked(text: string): string {
@@ -99,8 +96,7 @@ function selectionOf(text: string): string | undefined {
     return undefined;
   }
   const rest = text.slice(start.index + start[0].length).replace(MODIFIER, '');
-  const end = rest.search(SELECTION_END);
-  return end === -1 ? rest : rest.slice(0, end);
+  return rest.split(SELECTION_END, 1).join('');
 }
 
 function isConstantSelection(text: string): boolean {
