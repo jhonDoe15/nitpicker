@@ -96,6 +96,14 @@ describe('pmdRulesNotRun', () => {
     ]);
   });
 
+  it('keeps what PMD says of a ruleset when it marked no cause', () => {
+    const log = `[main] ERROR ${CLI} - Cannot load ruleset two.xml: 2 XML validation errors occurred`;
+
+    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
+      'PMD did not load the ruleset two.xml, so none of its rules ran: 2 XML validation errors occurred',
+    ]);
+  });
+
   it('ignores the same words in the source PMD prints for a crashed rule', () => {
     const log = [
       `[main] WARN net.sourceforge.pmd.lang.rule.internal.RuleApplicator - Exception applying rule X on file B.java, continuing with next rule`,
