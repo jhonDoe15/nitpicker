@@ -70,6 +70,28 @@ function isWritten(part: TypeScript.Expression): boolean {
   );
 }
 
+function onlyCompares(name: TypeScript.Identifier, parent: TypeScript.BinaryExpression): boolean {
+  const { kind } = parent.operatorToken;
+  return READING_OPERATORS.has(kind) || (parent.left === name && CHOOSING_OPERATORS.has(kind));
+}
+
+function onlyDeclares(
+  name: TypeScript.Identifier,
+  { name: declared }: TypeScript.VariableDeclaration,
+): boolean {
+  return declared === name || !ts.isIdentifier(declared);
+}
+
+function onlyTests(name: TypeScript.Identifier): boolean {
+  const { parent } = name;
+  return (
+    ts.isPrefixUnaryExpression(parent) ||
+    ts.isIfStatement(parent) ||
+    ts.isSpreadElement(parent) ||
+    (ts.isConditionalExpression(parent) && parent.condition === name)
+  );
+}
+
 function onlyReads(name: TypeScript.Identifier): boolean {
   const { parent } = name;
   if (ts.isPropertyAccessExpression(parent)) {
@@ -79,23 +101,15 @@ function onlyReads(name: TypeScript.Identifier): boolean {
     return parent.expression !== name || !isWritten(parent);
   }
   if (ts.isBinaryExpression(parent)) {
-    const { kind } = parent.operatorToken;
-    return READING_OPERATORS.has(kind) || (parent.left === name && CHOOSING_OPERATORS.has(kind));
+    return onlyCompares(name, parent);
   }
-  return ts.isVariableDeclaration(parent)
-    ? parent.name === name ||
-        ts.isObjectBindingPattern(parent.name) ||
-        ts.isArrayBindingPattern(parent.name)
-    : ts.isPrefixUnaryExpression(parent) ||
-        ts.isIfStatement(parent) ||
-        ts.isSpreadElement(parent) ||
-        (ts.isConditionalExpression(parent) && parent.condition === name);
+  return ts.isVariableDeclaration(parent) ? onlyDeclares(name, parent) : onlyTests(name);
 }
 
 function checkerOf(sourceFile: TypeScript.SourceFile): TypeScript.TypeChecker {
   const options = { noLib: true, noResolve: true, allowJs: true, types: [] };
   const host: TypeScript.CompilerHost = {
-    getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
+    getSourceFile: () => sourceFile,
     getDefaultLibFileName: () => '',
     writeFile: () => undefined,
     getCurrentDirectory: () => '',

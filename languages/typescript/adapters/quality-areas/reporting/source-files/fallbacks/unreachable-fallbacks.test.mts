@@ -31,6 +31,10 @@ describe('the arm of a ?? whose left side is always present', () => {
     `const PAIR = /(a)/u; const match = text.match(PAIR); if (!match) { return; } use(match[1] ?? '');`,
     `for (const match of text.matchAll(/(a)/g)) { use(match[1] ?? ''); }`,
     `use(text.split('/')[0] ?? '');`,
+    `${MATCH} const [, first] = match; use(match[1] ?? '');`,
+    `const match = /(a)/.exec(text); use(match ? (match[1] ?? '') : 'none');`,
+    `const match = /(a)/.exec(text); if (match) { use(match[1] ?? ''); }`,
+    `const match = /(a)/.exec(text); use(match && (match[1] ?? ''));`,
     `use(text.split(/\\n/u)[0] ?? '');`,
     `const lines = text.split('\\n'); log(lines.length, ...lines); use(lines[0] ?? '');`,
   ])('is not counted: %s', (body) => {
@@ -41,6 +45,13 @@ describe('the arm of a ?? whose left side is always present', () => {
     `${MATCH} use(match[2] ?? '');`,
     `${MATCH} use(match[9] ?? '');`,
     `${MATCH} use(match[index] ?? '');`,
+    `use(other ?? '');`,
+    `${MATCH} match[1]++; use(match[1] ?? '');`,
+    `${MATCH} --match[1]; use(match[1] ?? '');`,
+    `for (const match of rows) { use(match[1] ?? ''); }`,
+    `for (const match of text.matchAll(PATTERN)) { use(match[1] ?? ''); }`,
+    `const match = text.match(); use(match[1] ?? '');`,
+    `const match = /(a)/.exec(text); const chosen = other || match; clear(chosen); use(match[1] ?? '');`,
     `${MATCH} use(match.index ?? '');`,
     `${MATCH} use(match.groups?.other ?? '');`,
     `const match = /(a)/.exec(text); use(match?.[1] ?? '');`,
@@ -80,6 +91,10 @@ describe('the arm of a ?? whose left side is always present', () => {
     const coverage = { b: { '0': [1, 0] }, branchMap };
     expect(withoutUnreachableFallbacks(coverage, source, FILE)).toBe(coverage);
     expect(withoutUnreachableFallbacks({}, source, FILE)).toEqual({});
+    const unplaced = { b: { '0': [1, 0] }, branchMap: { '0': { type: 'binary-expr' } } };
+    expect(withoutUnreachableFallbacks(unplaced, source, FILE).b).toEqual(unplaced.b);
+    const uncounted = { branchMap: { '0': { type: 'binary-expr' } } };
+    expect(withoutUnreachableFallbacks(uncounted, source, FILE)).toBe(uncounted);
   });
 
   it('drops every later arm of a chain', () => {
@@ -105,6 +120,7 @@ describe('requiredGroups', () => {
     [String.raw`\((a)[()|](\d)[\])]\|`, [0, 1, 2]],
     ['(?<year>a)(?<month>b)?(?i:(c))', [0, 1, 'year', 3]],
     ['(a)??', [0]],
+    [')(a)', [0, 1]],
   ])('%s', (pattern, expected) => {
     expect([...requiredGroups(pattern)]).toEqual(expected);
   });

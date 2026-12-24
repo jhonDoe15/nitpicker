@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { childrenOf, typescriptApi } from '../../../../typed/typescript-program.mts';
 import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
-import type { FileCoverage, Span } from '../../../typed/reporting.mts';
+import type { BranchMapEntry, FileCoverage, Span } from '../../../typed/reporting.mts';
 import { constantReader, type ConstantReader } from './source-constants.mts';
 import { requiredGroups } from './required-groups.mts';
 
@@ -34,22 +34,25 @@ function methodCall(node: TypeScript.Expression): MethodCall | undefined {
     : { receiver: node.expression.expression, method: node.expression.name.text, argument };
 }
 
+function argumentRegex(
+  constants: ConstantReader,
+  call: MethodCall | undefined,
+  method: 'match' | 'matchAll',
+): Regex | undefined {
+  const isCalled = call?.method === method && call.argument !== undefined;
+  const regex = isCalled ? regexOf(constants.valueOf(call.argument)) : undefined;
+  return regex?.flags.includes('g') === (method === 'matchAll') ? regex : undefined;
+}
+
 function matchedRegex(constants: ConstantReader, node: TypeScript.Expression): Regex | undefined {
   const repeated = constants.iterated(node);
-  const call = methodCall(repeated ?? constants.valueOf(node));
-  if (call === undefined) {
-    return undefined;
+  if (repeated !== undefined) {
+    return argumentRegex(constants, methodCall(repeated), 'matchAll');
   }
-  const { receiver, method, argument } = call;
-  if (repeated === undefined && method === 'exec') {
-    return regexOf(constants.valueOf(receiver));
-  }
-  const regex = argument && regexOf(constants.valueOf(argument));
-  const isGlobal = regex?.flags.includes('g') === true;
-  return method === (repeated === undefined ? 'match' : 'matchAll') &&
-    isGlobal === (repeated !== undefined)
-    ? regex
-    : undefined;
+  const call = methodCall(constants.valueOf(node));
+  return call?.method === 'exec'
+    ? regexOf(constants.valueOf(call.receiver))
+    : argumentRegex(constants, call, 'match');
 }
 
 function groupsOf(
@@ -87,28 +90,35 @@ function accessedKey(
   return ts.isStringLiteralLike(key) ? key.text : undefined;
 }
 
+function hasNamedGroup(
+  constants: ConstantReader,
+  holder: TypeScript.Expression,
+  name: string,
+): boolean {
+  return (
+    ts.isPropertyAccessExpression(holder) &&
+    holder.name.text === 'groups' &&
+    constants.isOnlyRead(holder.expression) &&
+    groupsOf(constants, holder.expression).has(name)
+  );
+}
+
+function hasElement(constants: ConstantReader, list: TypeScript.Expression, at: number): boolean {
+  return groupsOf(constants, list).has(at) || (at === 0 && alwaysHasFirstPart(constants, list));
+}
+
 function isAlwaysPresent(constants: ConstantReader, node: TypeScript.Expression): boolean {
   if (!(ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node))) {
     return false;
   }
   const key = accessedKey(node);
   const holder = constants.valueOf(node.expression);
-  if (key === undefined || ts.isOptionalChain(holder) || !constants.isOnlyRead(node.expression)) {
+  if (ts.isOptionalChain(holder) || !constants.isOnlyRead(node.expression)) {
     return false;
   }
-  if (typeof key === 'string') {
-    return (
-      ts.isPropertyAccessExpression(holder) &&
-      holder.name.text === 'groups' &&
-      constants.isOnlyRead(holder.expression) &&
-      groupsOf(constants, holder.expression).has(key)
-    );
-  }
-  return (
-    !ts.isOptionalChain(node) &&
-    (groupsOf(constants, node.expression).has(key) ||
-      (key === 0 && alwaysHasFirstPart(constants, node.expression)))
-  );
+  return typeof key === 'number'
+    ? !ts.isOptionalChain(node) && hasElement(constants, node.expression, key)
+    : key !== undefined && hasNamedGroup(constants, holder, key);
 }
 
 function isFallback(node: TypeScript.Node): node is TypeScript.BinaryExpression {
@@ -148,36 +158,49 @@ function startOf(span: Span | undefined): string {
   return `${String(span?.start?.line)}:${String(span?.start?.column)}`;
 }
 
+type MissedBranch = {
+  readonly id: string;
+  readonly branch: BranchMapEntry;
+  readonly hits: readonly number[];
+};
+
+function missedChoices({ b: hits = {}, branchMap = {} }: FileCoverage): MissedBranch[] {
+  return Object.entries(branchMap)
+    .filter(([, { type }]) => type === 'binary-expr')
+    .map(([id, branch]) => ({ id, branch, hits: hits[id] ?? [] }))
+    .filter((missed) => missed.hits.includes(0));
+}
+
+function reachableArms(missed: MissedBranch, unreachable: ReadonlySet<string>): MissedBranch {
+  const { id, branch, hits } = missed;
+  const { locations = [] } = branch;
+  function isReachable(index: number): boolean {
+    return index === 0 || hits[index] !== 0 || !unreachable.has(startOf(locations[index]));
+  }
+  return {
+    id,
+    hits: hits.filter((_, index) => isReachable(index)),
+    branch: { ...branch, locations: locations.filter((_, index) => isReachable(index)) },
+  };
+}
+
 export function withoutUnreachableFallbacks(
   coverage: FileCoverage,
   source: string,
   file: string,
 ): FileCoverage {
-  const { b: hits = {}, branchMap = {} } = coverage;
-  const missed = Object.entries(branchMap).filter(
-    ([id, { type }]) => type === 'binary-expr' && hits[id]?.includes(0) === true,
-  );
+  const missed = missedChoices(coverage);
   if (missed.length === 0 || !source.includes('??')) {
     return coverage;
   }
   const unreachable = unreachableStarts(source, file);
-  const counted = missed.map(([id, branch]) => {
-    const locations = branch.locations ?? [];
-    const kept = (hits[id] ?? []).flatMap((count, index) =>
-      count === 0 && index > 0 && unreachable.has(startOf(locations[index])) ? [] : [index],
-    );
-    return {
-      id,
-      hits: kept.map((index) => hits[id]?.[index] ?? 0),
-      branch: { ...branch, locations: kept.flatMap((index) => locations[index] ?? []) },
-    };
-  });
+  const counted = missed.map((branch) => reachableArms(branch, unreachable));
   return {
     ...coverage,
-    b: { ...hits, ...Object.fromEntries(counted.map((entry) => [entry.id, entry.hits])) },
+    b: { ...coverage.b, ...Object.fromEntries(counted.map(({ id, hits }) => [id, hits])) },
     branchMap: {
-      ...branchMap,
-      ...Object.fromEntries(counted.map((entry) => [entry.id, entry.branch])),
+      ...coverage.branchMap,
+      ...Object.fromEntries(counted.map(({ id, branch }) => [id, branch])),
     },
   };
 }
