@@ -1,0 +1,66 @@
+## one format before the loop
+    void show(List<Order> orders) {
+        NumberFormat format = NumberFormat.getCurrencyInstance(Locale.US);
+        for (Order order : orders) {
+            use(format.format(order.total()));
+        }
+    }
+## one format for one value
+    String show(Order order) {
+        return NumberFormat.getCurrencyInstance(Locale.US).format(order.total());
+    }
+## the locale depends on the element
+    void show(List<Order> orders) {
+        for (Order order : orders) {
+            use(NumberFormat.getCurrencyInstance(order.locale()).format(order.total()));
+        }
+    }
+## the locale is worked out from the element
+    void show(List<Order> orders) {
+        for (Order order : orders) {
+            Locale locale = Locale.forLanguageTag(order.currency());
+            use(NumberFormat.getNumberInstance(locale).format(order.total()));
+        }
+    }
+## the pattern depends on the element
+    void parse(List<String> patterns, String text) throws Exception {
+        for (String pattern : patterns) {
+            use(new SimpleDateFormat(pattern).parse(text));
+        }
+    }
+## a few turns that are written in the source
+    void two(Order order) {
+        for (int at = 0; at < 2; at++) {
+            use(NumberFormat.getInstance(Locale.US).format(order.total()));
+        }
+    }
+## a new format is kept for every element
+    Map<String, NumberFormat> formats(List<Order> orders) {
+        Map<String, NumberFormat> formats = new HashMap<>();
+        for (Order order : orders) {
+            formats.put(order.id(), NumberFormat.getInstance(Locale.US));
+        }
+        return formats;
+    }
+## one format for each thread
+    static final ThreadLocal<DateFormat> DAY = ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd"));
+## built only when the parsing failed
+    void read(List<String> texts) {
+        for (String text : texts) {
+            try {
+                use(Double.parseDouble(text));
+            } catch (NumberFormatException failure) {
+                use(NumberFormat.getInstance(Locale.GERMANY));
+            }
+        }
+    }
+## a decimal format costs little more than its use
+    void show(List<Order> orders) {
+        for (Order order : orders) {
+            use(new DecimalFormat("0.00").format(order.total()));
+        }
+    }
+## a lambda that is not a step of a loop
+    Runnable later(Order order) {
+        return () -> use(NumberFormat.getCurrencyInstance(Locale.US).format(order.total()));
+    }
