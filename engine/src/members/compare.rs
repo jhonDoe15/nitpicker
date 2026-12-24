@@ -24,7 +24,8 @@ fn grown<'r>(base: &'r [ClosedSet], head: &'r [ClosedSet]) -> Vec<Grown<'r>> {
     }
     let mut found = Vec::new();
     for now in head {
-        let Some([before]) = old.get(&(now.file.as_str(), now.name.as_str(), &now.tag)).map(Vec::as_slice) else { continue };
+        let key = (now.file.as_str(), now.name.as_str(), &now.tag);
+        let Some([before]) = old.get(&key).map(Vec::as_slice) else { continue };
         let added: Vec<String> =
             now.members.iter().filter(|member| !before.members.contains(member)).cloned().collect();
         if !added.is_empty() && before.members.len() > 1 {
