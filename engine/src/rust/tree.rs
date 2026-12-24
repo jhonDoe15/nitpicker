@@ -6,9 +6,11 @@
 //! branches of `select!`, the fields of `tracing` macros and `#[instrument(..)]`, and the `{name}`
 //! captures of format strings (see `format`).
 mod format;
+mod select;
 mod shapes;
 mod tokens;
 
+pub use select::{Arm, select_arms};
 use crate::engine::source::SourceFile;
 use std::cell::RefCell;
 use std::rc::Rc;

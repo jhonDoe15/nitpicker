@@ -1277,7 +1277,9 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
   of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.
   Branches inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as
-  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `test` is set inside `#[cfg(test)]` modules
+  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `select!` and `select_biased!` (with any
+  path) count like a `match` with the same branches: the body of a branch counts like other code, a guard is a
+  condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
   name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
