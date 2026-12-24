@@ -27,6 +27,7 @@ const scriptPreloadsBesideTests: (command: string) => string[] = untypedScriptPr
 const withoutComments: (text: string, file: string) => string = untypedWithoutComments;
 
 const VITEST = 'vitest';
+const SETUP_FILES = 'setupFiles';
 
 const CODE_EXTENSIONS = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'];
 
@@ -46,8 +47,8 @@ type SetupOptions = {
 
 const BESIDE_TESTS: SetupOptions = {
   keys: {
-    vitest: ['setupFiles'],
-    jest: ['setupFiles', 'setupFilesAfterEnv'],
+    vitest: [SETUP_FILES],
+    jest: [SETUP_FILES, 'setupFilesAfterEnv'],
     mocha: ['require', 'file'],
   },
   preloads: scriptPreloadsBesideTests,
@@ -55,8 +56,8 @@ const BESIDE_TESTS: SetupOptions = {
 const ALL_SETUP: SetupOptions = {
   keys: {
     ...BESIDE_TESTS.keys,
-    vitest: ['setupFiles', 'globalSetup'],
-    jest: ['setupFiles', 'setupFilesAfterEnv', 'globalSetup', 'globalTeardown'],
+    vitest: [SETUP_FILES, 'globalSetup'],
+    jest: [SETUP_FILES, 'setupFilesAfterEnv', 'globalSetup', 'globalTeardown'],
   },
   preloads: scriptPreloads,
 };
