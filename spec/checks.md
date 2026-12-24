@@ -1318,8 +1318,9 @@ Case-mixed header merges: `nitpicker/no-case-mixed-header-merge` (production sou
 headers and also has a literal key for a known header name, so a caller key in another case is sent twice. `new Headers(init)` with `set`, lowercased keys, and a lowercase key next to `req.headers`, are allowed.
 
 Inconsistent comparators: `nitpicker/no-inconsistent-comparator` (production source, in `eslint-lint`) reports a
-`sort` or `toSorted` comparator whose every result is a non-zero number literal (equal items are never `0`), and a
-branch that returns one constant for both a missing `a` and a missing `b`. `a - b`, `localeCompare`, a `0` result and
+`sort` or `toSorted` comparator whose every result is a non-zero number literal (equal items are never `0`), a
+branch that returns one constant for both a missing `a` and a missing `b`, and a first condition that gives `(a, b)` and
+`(b, a)` the same sign. `a - b`, `localeCompare`, a `0` result and
 separate null checks per side are allowed.
 
 Prototype keys: `nitpicker/no-prototype-key-access` (production source, in `eslint-lint`) reports a merge loop that

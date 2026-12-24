@@ -71,9 +71,13 @@ fn raw_text<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Option<String> {
     value.or_else(|| string_value(resolved_value(scopes, Some(target))))
 }
 
+/// The text of a part of a template, or its source when it has an escape JavaScript does not know.
 fn cooked(quasi: Node) -> String {
     match quasi.get("value") {
-        Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()).unwrap_or_default(),
+        Value::Node(index) => {
+            let value = quasi.view.at(index);
+            value.text("cooked").or_else(|| value.text("raw")).map(|text| text.into_owned()).unwrap_or_default()
+        }
         _ => String::new(),
     }
 }
