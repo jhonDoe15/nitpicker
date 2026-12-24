@@ -13,3 +13,8 @@ export function shapeNodesOf(tree: ShapeNode): ShapeNode[] {
   }
   return pending;
 }
+
+export function shownShape({ kind, value, children }: ShapeNode): string {
+  const head = value === undefined ? kind : `${kind}=${value}`;
+  return children.length === 0 ? head : `${head}(${children.map(shownShape).join(' ')})`;
+}

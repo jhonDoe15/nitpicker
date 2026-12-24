@@ -103,17 +103,11 @@ function argumentRole(parent: Node, node: Node): Role {
   return parent.child(1)?.type === '=' && parent.child(0)?.id === node.id ? OTHER : REFERENCE;
 }
 
-export function roleOf(node: Node): Role {
-  const parent = parentOf(node);
-  if (field(parent, 'label')?.id === node.id || NAMELESS_ROLES.has(parent.type)) {
-    return OTHER;
-  }
-  if (parent.type === 'navigation_expression') {
-    return parent.child(0)?.id === node.id ? REFERENCE : 'member';
-  }
-  if (parent.type === 'call_expression') {
-    return parent.child(0)?.id === node.id ? 'callee' : REFERENCE;
-  }
+function navigationRole(parent: Node, node: Node): Role {
+  return parent.child(0)?.id === node.id ? REFERENCE : 'member';
+}
+
+function namedRole(parent: Node, node: Node): Role {
   if (DECLARING_PARENTS.has(parent.type)) {
     return declarationRole(parent, node);
   }
@@ -121,6 +115,17 @@ export function roleOf(node: Node): Role {
     return argumentRole(parent, node);
   }
   return NAMING_PARENTS.has(parent.type) ? OTHER : REFERENCE;
+}
+
+export function roleOf(node: Node): Role {
+  const parent = parentOf(node);
+  if (field(parent, 'label')?.id === node.id || NAMELESS_ROLES.has(parent.type)) {
+    return OTHER;
+  }
+  if (parent.type === 'navigation_expression') {
+    return navigationRole(parent, node);
+  }
+  return parent.type === 'call_expression' ? 'callee' : namedRole(parent, node);
 }
 
 export function isWritten(node: Node): boolean {
@@ -156,7 +161,7 @@ export function modifiersProblem(fn: Node): string | undefined {
 
 export function parameterNodes(fn: Node): Node[] {
   const list = codeParts(fn).find(({ type }) => type === 'function_value_parameters');
-  return list === undefined ? [] : codeParts(list).filter(({ type }) => type === 'parameter');
+  return codeParts(present(list)).filter(({ type }) => type === 'parameter');
 }
 
 function isPlainParameter(part: Node): boolean {

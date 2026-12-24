@@ -7,7 +7,7 @@ import {
   validationMethod,
   validationPair,
 } from '../test-support/partial-sources.mts';
-import { javaExtractPartialRunRecipe as recipe } from './partial-run-extract.mts';
+import { javaPartialInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
 
 type Span = { readonly start: number; readonly end: number };
 

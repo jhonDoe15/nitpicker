@@ -23,3 +23,8 @@ export const javaExtractInProcess = extractionRecipe(
   { id: 'java-extract-near-duplicate', mode: 'whole' },
   read,
 );
+
+export const javaPartialInProcess = extractionRecipe(
+  { id: 'java-extract-partial-run', mode: 'partial' },
+  read,
+);
