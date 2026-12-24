@@ -1,7 +1,6 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
-#[cfg(test)]
-mod clients;
+pub mod clients;
 pub mod crates;
 pub mod files;
 pub mod flags;
@@ -70,6 +69,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(unused::UnusedPublicItem::default()),
         Box::new(locks::LockTakenTwice::default()),
         Box::new(files::UnbufferedFileIo::default()),
+        Box::new(clients::HttpClientPerCall::default()),
     ]
 }
 

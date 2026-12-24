@@ -1592,6 +1592,21 @@ and Go rules for I/O in a loop do report them and do not share these limits.
   by `Read` or `Write`. A function of the same file is found by its name when the name is declared once.
   Methods of another value are not followed.
 
+## Client per call, Rust (`engine/src/rust/rules/clients/`)
+
+`no-http-client-per-call` finds where a client is made and then asks whether the code shows that it runs again.
+
+- **Made** (`site.rs`): `new`, `default` or a builder chain that ends in `build`, and the shortcuts that make a client
+  for one request. A setting that reads a parameter, a loop variable or a closure parameter, also through a `let`,
+  an assignment or the condition around it, makes it a client of that call only, and so does a cookie store.
+- **Kept** (`site.rs`): a client that is stored, pushed, put in a struct or given to another call by value is left. One
+  that is returned counts only where a caller uses it at once.
+- **Again** (`context.rs`): a loop or per-item closure that is not over a few written-out items, a function registered
+  as an axum or actix route or marked with an actix route attribute, a `&self` or `&mut self` method, or a function
+  that one of these calls. Calls are followed one level deep, to a path or to a method of `self`.
+- **Not followed**: methods of other values, retry helpers that run a closure again, and the pools of database and
+  cloud libraries.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

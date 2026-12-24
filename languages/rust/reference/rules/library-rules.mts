@@ -98,6 +98,15 @@ export const LIBRARY_RULES: readonly RuleText[] = [
     reportOnly: true,
   },
   {
+    rule: 'no-http-client-per-call',
+    summary:
+      'A `reqwest` or `ureq` client built and used on every pass of a loop, in an iterator or stream closure, in an axum or actix handler, in a method, or in a function one of these calls.',
+    why: 'Each client has its own connection pool, so every request opens a new connection and repeats the TLS handshake.',
+    allowed:
+      'Build the client once and keep it in a field, the application state or a `LazyLock`. Left alone: constructors, `main`, command types, settings that come from a parameter or the item, cookie stores, a few fixed items and tests.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-cancel-unsafe-select-in-loop',
     summary:
       'A `tokio::select!` in a loop with a branch that reads or writes in several steps, such as `read_exact` or `read_line`, on a value that outlives the turn.',
