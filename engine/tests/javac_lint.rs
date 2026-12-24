@@ -4,6 +4,8 @@
 //! It runs once per javac major the engine matches (`MAJORS`), with that JDK as `--jdk`, against the rows
 //! `parity/javac/lint.sh` wrote with the same JDK. Rows are compared as a multiset of file, line, rule and text, except
 //! the categories a file is handed back for, which must be the ones `HANDED_BACK` lists.
+//! The `lombok` folder has a test of its own: the engine does not stand in for a lint compile with Lombok yet, and the
+//! test keeps the list of what is still different (`LOMBOK_DIFFERENCES`).
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -71,11 +73,36 @@ fn jdk_of(major: u32) -> Option<PathBuf> {
     named.iter().filter_map(|name| std::env::var(name).ok()).map(PathBuf::from).find(|home| major_of(home) == Some(major))
 }
 
-fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32)) -> (Vec<Row>, BTreeSet<(String, String)>) {
+const LOMBOK: &str = "lombok";
+
+/// What the engine answers otherwise than the lint compile with Lombok (`lint.sh --lombok`): a file and category it
+/// hands back, a row it does not have, and a row only it has.
+const LOMBOK_DIFFERENCES: &[&str] = &[
+    "handed back: lombok/l/Entity.java deprecation",
+    "handed back: lombok/l/Entity.java removal",
+    "handed back: lombok/l/Entity.java unchecked",
+    "handed back: lombok/l/Service.java unchecked",
+    "missed: lombok/l/Entity.java:57 unchecked unchecked conversion",
+    "missed: lombok/l/Entity.java:57 unchecked unchecked method invocation: method hosts in class SettingsBuilder is applied to given types",
+    "missed: lombok/l/Entity.java:58 unchecked unchecked call to add(E) as a member of the raw type List",
+    "missed: lombok/l/Service.java:18 rawtypes found raw type: @lombok.NonNull Entity",
+    "missed: lombok/l/Service.java:23 unchecked unchecked conversion",
+    "missed: lombok/l/Service.java:23 unchecked unchecked method invocation: constructor <init> in class Service is applied to given types",
+    "missed: lombok/l/Service.java:30 unchecked unchecked call to add(E) as a member of the raw type List",
+    "missed: lombok/l/Service.java:31 unchecked unchecked call to setPayload(T) as a member of the raw type @lombok.NonNull Entity",
+    "missed: lombok/l/Service.java:41 unchecked unchecked call to add(E) as a member of the raw type List",
+    "missed: lombok/l/Service.java:42 unchecked unchecked conversion",
+    "missed: lombok/l/Service.java:42 unchecked unchecked method invocation: method count in class Legacy is applied to given types",
+    "extra: lombok/l/Service.java:18 rawtypes found raw type: Entity",
+    "extra: lombok/l/Service.java:20 rawtypes found raw type: List",
+    "extra: lombok/l/Service.java:20 unchecked unchecked call to ArrayList(Collection<? extends E>) as a member of the raw type ArrayList",
+];
+
+fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32), more: &[&str]) -> (Vec<Row>, BTreeSet<(String, String)>) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-{major}-{name}-{}.json", std::process::id()));
     let digits: String = name.strip_prefix("release").unwrap_or_default().chars().take_while(char::is_ascii_digit).collect();
     let release = digits.parse::<u32>().unwrap_or(major).to_string();
-    let engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--jdk"]).arg(jdk).arg("--out").arg(&out).status();
+    let engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--jdk"]).arg(jdk).arg("--out").arg(&out).args(more).status();
     let status = engine.expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
@@ -129,10 +156,10 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
     for case in std::fs::read_dir(root.join("fixtures").join("javac-lint")).expect("fixtures") {
         let case = case.expect("entry").path();
         let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
-        if major < 21 && NEEDS_21.contains(&name.as_str()) {
+        if name == LOMBOK || (major < 21 && NEEDS_21.contains(&name.as_str())) {
             continue;
         }
-        let (rows, files) = found_in(&case, &name, (jdk, major));
+        let (rows, files) = found_in(&case, &name, (jdk, major), &[]);
         found.extend(rows);
         handed.extend(files);
         names.insert(name);
@@ -155,4 +182,36 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
     let extra: Vec<_> = diff.iter().filter(|(_, count)| **count < 0).collect();
     assert!(missed.is_empty() && extra.is_empty(), "javac {major}: missed {missed:?}, extra {extra:?}");
     assert!(expected.len() > 200);
+}
+
+/// The annotations of Lombok as class files, which a build has on its class path.
+fn lombok_api(jdk: &Path, to: &Path) {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/javac-lint-lombok-api/lombok");
+    let folders = [from.clone(), from.join("extern/slf4j")];
+    let files = folders.iter().flat_map(|folder| std::fs::read_dir(folder).expect("folder")).map(|entry| entry.expect("entry").path());
+    let sources: Vec<PathBuf> = files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect();
+    let status = Command::new(jdk.join("bin").join("javac")).arg("-d").arg(to).args(sources).status().expect("javac runs");
+    assert!(status.success());
+}
+
+#[test]
+fn lombok_sources_differ_from_the_lint_compile_only_where_listed() {
+    let Some(jdk) = jdk_of(21) else {
+        assert!(std::env::var_os("CI").is_none(), "no JDK 21");
+        return;
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let api = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-lombok-{}", std::process::id()));
+    lombok_api(&jdk, &api);
+    let flags = ["--lombok", "--lombok-version", "1.18.46", "--classpath", api.to_str().expect("path")];
+    let (found, handed) = found_in(&root.join("fixtures/javac-lint").join(LOMBOK), LOMBOK, (&jdk, 21), &flags);
+    let _ = std::fs::remove_dir_all(&api);
+    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected/javac-lint-lombok.json")).expect("expected")).expect("rows");
+    let (expected, found): (BTreeSet<Row>, BTreeSet<Row>) = (expected.into_iter().collect(), found.into_iter().collect());
+    let shown = |(file, line, rule, text): &Row| format!("{file}:{line} {rule} {text}");
+    let mut differences: Vec<String> = handed.iter().map(|(file, rule)| format!("handed back: {file} {rule}")).collect();
+    differences.extend(expected.difference(&found).map(|row| format!("missed: {}", shown(row))));
+    differences.extend(found.difference(&expected).map(|row| format!("extra: {}", shown(row))));
+    println!("javac-lint with Lombok, {} of {} rows equal:\n{}", expected.intersection(&found).count(), expected.len(), differences.join("\n"));
+    assert_eq!(differences, LOMBOK_DIFFERENCES);
 }
