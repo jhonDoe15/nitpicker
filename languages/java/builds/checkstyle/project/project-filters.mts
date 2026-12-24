@@ -59,7 +59,7 @@ function anyOf(tests: readonly (RowTest | undefined)[]): RowTest | undefined {
 }
 
 function suppressionFile(module: XmlElement, configFolder: string): RowTest | undefined {
-  const file = textOf(propertyOf(module, 'file')).replaceAll(CONFIG_FOLDER, configFolder);
+  const file = textOf(propertyOf(module, 'file')).replaceAll(CONFIG_FOLDER, () => configFolder);
   if (file.includes(`\${`) || !path.isAbsolute(file)) {
     return undefined;
   }
