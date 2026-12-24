@@ -2,6 +2,7 @@ import type { SarifLog, SarifResult } from '../../../jpa/jpa-types.mts';
 import { byText } from '../../../../../../shared/text-order/by-text.mts';
 import type { SourceReader } from '../../../typed/java-values.mts';
 import { fingerprintsOf } from './init-cycles.mts';
+import { uriOf } from '../result-uri.mts';
 
 const RULE = 'GenericPackageName';
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu;
@@ -12,10 +13,6 @@ const MODULE_FOLDER = /^(?:(.*?)\/)?src\//u;
 const LISTED_FILES = 5;
 
 type Site = { readonly result: SarifResult; readonly uri: string; readonly name: string };
-
-function uriOf(result: SarifResult): string | undefined {
-  return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
-}
 
 function declaredPackage(text: string | undefined): string | undefined {
   const declared =
