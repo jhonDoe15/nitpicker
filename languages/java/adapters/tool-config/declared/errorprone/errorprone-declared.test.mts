@@ -211,3 +211,58 @@ describe('the notice about Error Prone flags', () => {
     );
   });
 });
+
+describe('Error Prone settings at the edges', () => {
+  const inBlock = (body: string) =>
+    flagsOf({
+      'build.gradle': `tasks.withType(JavaCompile) {\n    options.errorprone {\n${body}\n    }\n}\n`,
+    });
+
+  it('reads a check without a severity, and drops a check or option not named by a literal', () => {
+    expect(
+      inBlock(`check('MissingOverride', CheckSeverity.DEFAULT)
+check(checkName, CheckSeverity.ERROR)
+option(optionName)
+option('Var:Strict')`),
+    ).toEqual(['-Xep:MissingOverride', '-XepOpt:Var:Strict=true']);
+  });
+
+  it('reads a boolean setting only when it is true, in parentheses or not', () => {
+    expect(
+      inBlock(`disableAllChecks = false
+allErrorsAsWarnings = (true)
+enabled = true`),
+    ).toEqual(['-XepAllErrorsAsWarnings']);
+    expect(inBlock('enabled = false')).toEqual(['errorprone.enabled = false']);
+  });
+
+  it('reads no NullAway option from a switch that is off', () => {
+    expect(flagsOf({ 'build.gradle': 'nullaway { checkContracts = false }\n' })).toEqual([]);
+  });
+
+  it('skips an unreadable flag and one that only repeats how nitpicker reports', () => {
+    const declared = ['-Xep:Var:$level', '-XepAllErrorsAsWarnings'].map((setting) => ({
+      setting,
+      file: 'build.gradle',
+    }));
+
+    expect(errorproneLayers(declared, { projectWins: true })).toEqual({
+      flags: [],
+      notApplied: declared.slice(0, 1),
+    });
+  });
+
+  it('runs an opted-in build with the flags it declares', () => {
+    const build = readDeclaredBuild(
+      sourceOf({
+        'build.gradle':
+          "tasks.withType(JavaCompile) { options.errorprone { enable 'ReturnMissingNullable' } }\n",
+      }),
+    );
+
+    expect(ERRORPRONE.choice(build, { layers: { nitpickerFirst: false }, root: '' })).toEqual({
+      arguments: ['-Xep:ReturnMissingNullable:WARN'],
+      files: [],
+    });
+  });
+});

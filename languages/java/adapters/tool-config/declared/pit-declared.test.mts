@@ -15,6 +15,8 @@ const declarationsOf = (files: Readonly<Record<string, string>>) =>
     value,
     file,
   }));
+const declarationsDeclared = (files: Readonly<Record<string, string>>) =>
+  pitDeclarations(readDeclaredBuild(sourceOf(files)));
 
 const GROOVY = `plugins { id 'java'; id 'info.solidsoft.pitest' version '1.15.0' }
 pitest {
@@ -180,5 +182,49 @@ describe('the PIT settings each precedence runs with', () => {
     expect(() => PIT.choice(build, { layers: { nitpickerFirst: false }, root: '' })).toThrow(
       /^"tools\.pit\.precedence" lists "project" but PIT settings in the build .* is missing: .*$/u,
     );
+  });
+});
+
+describe('PIT values the build writes another way', () => {
+  const pom = (configuration: string) =>
+    `<project><build><plugins><plugin><artifactId>pitest-maven</artifactId>
+<configuration>${configuration}</configuration></plugin></plugins></build></project>`;
+
+  it('keeps each jvmArgs argument whole and reads an empty element as no value', () => {
+    const files = {
+      'pom.xml': pom(
+        '<mutators><mutator></mutator></mutators><jvmArgs><jvmArg>-Xss1m,-Xmx1g</jvmArg></jvmArgs>',
+      ),
+    };
+
+    expect(declarationsOf(files)).toEqual([
+      { setting: 'mutators', value: [], file: 'pom.xml' },
+      { setting: 'jvmArgs', value: ['-Xss1m,-Xmx1g'], file: 'pom.xml' },
+    ]);
+  });
+
+  it('shows a list it does not apply joined by commas, and a number as written', () => {
+    const files = {
+      'build.gradle': "pitest { targetClasses = ['a.*', 'b.*']\n timeoutConstInMillis = 10 }\n",
+    };
+
+    expect(PIT.notice(declarationsDeclared(files), { nitpickerFirst: false })).toEqual([
+      expect.stringMatching(
+        /not applied from your build: targetClasses a\.\*,b\.\* \(build\.gradle\), timeoutConst 10 \(build\.gradle\)$/u,
+      ),
+    ]);
+  });
+
+  it('runs an opted-in build with its settings, and fails when it declares none', () => {
+    const choose = (files: Readonly<Record<string, string>>) =>
+      PIT.choice(readDeclaredBuild(sourceOf(files)), {
+        layers: { nitpickerFirst: false },
+        root: '',
+      });
+
+    expect(choose({ 'build.gradle': 'pitest { threads = 4 }\n' }).arguments).toEqual(
+      expect.arrayContaining(['--threads', '4']),
+    );
+    expect(() => choose({})).toThrow('"tools.pit.precedence" lists "project" but PIT settings');
   });
 });

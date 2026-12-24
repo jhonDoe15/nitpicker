@@ -65,14 +65,14 @@ function flagged(found: FoundSetting, flags: readonly string[]): Declaration[] {
 function severityFlags(found: FoundSetting): string[] {
   if (found.name === 'check') {
     const [name] = literals(found.value);
-    const words = found.value.toLowerCase().match(/[a-z]+/gu) ?? [];
+    const words = [...found.value.toLowerCase().matchAll(/[a-z]+/gu)].map(([word]) => word);
     const severity = words.findLast((word) => SEVERITIES.includes(word));
     const level =
       severity === undefined || severity === 'default' ? '' : `:${severity.toUpperCase()}`;
     return name === undefined ? [] : [`-Xep:${name}${level}`];
   }
   return literals(found.value).map(
-    (name) => `-Xep:${name}:${SEVERITY_CALLS.get(found.name) ?? ''}`,
+    (name) => `-Xep:${name}:${String(SEVERITY_CALLS.get(found.name))}`,
   );
 }
 

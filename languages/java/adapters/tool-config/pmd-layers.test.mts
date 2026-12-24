@@ -321,3 +321,62 @@ describe('layering the project ruleset over nitpicker', () => {
 `);
   });
 });
+
+describe('layering rules written in unusual forms', () => {
+  const ruleset = (rules: string) =>
+    `<ruleset name="r" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">${rules}</ruleset>`;
+
+  it('takes the project rule whole when only one of the two is a reference', () => {
+    const projectText = ruleset('<rule ref="rulesets/own.xml/OwnRule"/>');
+
+    expect(layer({ projectText }).project).toContain('<rule ref="rulesets/own.xml/OwnRule"/>');
+  });
+
+  it('keeps an exclusion the project adds to a rule and writes no empty properties', () => {
+    const projectText = ruleset(`<rule ref="category/java/design.xml/AvoidCatchingGenericException">
+<properties/><exclude name="Kept"/></rule>`);
+    const { project, nitpicker } = layer({ projectText });
+    const merged = `${nitpicker}${String(project)}`;
+
+    expect([merged.includes('<exclude name="Kept"/>'), merged.includes('<properties/>')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('overlays a main-only rule the project names on the main ruleset', () => {
+    const merged = layerPmdRulesets({
+      nitpickerPath: NITPICKER_PATH,
+      nitpickerText: NITPICKER,
+      testText: TESTS,
+      mainPath: '/nitpicker/main.xml',
+      mainText: ruleset('<rule ref="category/java/security.xml/HardCodedCryptoKey"/>'),
+      projectText: ruleset(
+        '<rule ref="category/java/security.xml/HardCodedCryptoKey"><priority>1</priority></rule>',
+      ),
+      projectWins: true,
+    });
+
+    expect([merged.overlaid, merged.main]).toEqual([
+      ['HardCodedCryptoKey'],
+      expect.stringContaining('<priority>1</priority>'),
+    ]);
+  });
+
+  it('gives the assertion rule the helpers when nitpicker lists none yet', () => {
+    const { nitpicker } = layerPmdRulesets({
+      nitpickerPath: NITPICKER_PATH,
+      nitpickerText:
+        ruleset(`<rule ref="category/java/bestpractices.xml/UnitTestShouldIncludeAssert">
+<properties><property name="extraAssertMethodNames"/></properties></rule>`),
+      testText: TESTS,
+      mainPath: '/nitpicker/main.xml',
+      mainText: MAIN,
+      projectText: undefined,
+      projectWins: true,
+      assertionHelpers: ['expectOk'],
+    });
+
+    expect(nitpicker).toContain('<property name="extraAssertMethodNames" value="expectOk"/>');
+  });
+});

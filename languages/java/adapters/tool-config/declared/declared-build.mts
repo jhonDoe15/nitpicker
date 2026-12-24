@@ -171,7 +171,7 @@ export function gradleSettings(
           {
             file: script.file,
             directory: script.directory,
-            name: match[1] ?? '',
+            name: String(match[1]),
             conditional: segments.some((segment) => CONDITIONAL.test(segment.trim())),
             text: statement.text,
             value: statement.text.slice(match.index + match[0].length),
@@ -202,7 +202,7 @@ export function gradlePath({
   if (literal === undefined) {
     return undefined;
   }
-  const fromRoot = ROOT_PREFIX.test(literal) || ROOT_RECEIVER.test(value.split(literal)[0] ?? '');
+  const fromRoot = ROOT_PREFIX.test(literal) || ROOT_RECEIVER.test(String(value.split(literal)[0]));
   const relative = literal.replace(ROOT_PREFIX, '').replace(PROJECT_PREFIX, '');
   const inside = insideProject(relative);
   if (inside === undefined) {
@@ -240,22 +240,10 @@ function marked(poms: readonly Pom[], pom: Pom, text: string): string {
   return interpolated(poms, pom, interpolated(poms, pom, text.trim()));
 }
 
-export function mavenText(poms: readonly Pom[], pom: Pom, text: string): string;
-export function mavenText(
-  poms: readonly Pom[],
-  pom: Pom,
-  text: string | undefined,
-): string | undefined;
-export function mavenText(
-  poms: readonly Pom[],
-  pom: Pom,
-  text: string | undefined,
-): string | undefined {
-  return text === undefined
-    ? undefined
-    : marked(poms, pom, text)
-        .replaceAll(MODULE_MARK, () => pom.directory)
-        .replaceAll(ROOT_MARK, '.');
+export function mavenText(poms: readonly Pom[], pom: Pom, text: string): string {
+  return marked(poms, pom, text)
+    .replaceAll(MODULE_MARK, () => pom.directory)
+    .replaceAll(ROOT_MARK, '.');
 }
 
 function withoutMark(value: string, mark: string): string {

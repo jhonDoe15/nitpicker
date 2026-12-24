@@ -66,7 +66,7 @@ const MAVEN_DROPPING = new Map([
 ]);
 
 function choiceIn(value: string, names: readonly string[]): string | undefined {
-  const words = value.toLowerCase().match(/[a-z]+/gu) ?? [];
+  const words = [...value.toLowerCase().matchAll(/[a-z]+/gu)].map(([word]) => word);
   return words.findLast((word) => names.includes(word));
 }
 
