@@ -3,7 +3,7 @@ use crate::engine::source::{SourceFile, parent};
 use super::Lint;
 use super::shown::{class_shown, outer};
 use crate::java::types::index::TypeIndex;
-use crate::java::types::scope::Resolver;
+use crate::java::types::scope::{Resolver, type_parameter};
 use tree_sitter::Node;
 
 pub fn check(lint: &Lint) {
@@ -114,9 +114,13 @@ fn whole_type(node: Node) -> bool {
 
 /// The name javac prints for a raw type at `node`, when it is one: the simple name, with the classes around
 /// it for a class that is not static. A class that is not static also counts as raw when it is written through
-/// a generic outer class without type arguments, `Outer.Inner`.
+/// a generic outer class without type arguments, `Outer.Inner`. A type parameter in scope hides a class of its name.
 pub(super) fn raw_name(index: &TypeIndex, resolver: &Resolver, file: &SourceFile, node: Node) -> Option<String> {
-    let class = resolver.class_name(node, file.text_of(node))?;
+    let text = file.text_of(node);
+    if type_parameter(file, node, text).is_some() {
+        return None;
+    }
+    let class = resolver.class_name(node, text)?;
     index.get(&class)?;
     let through_raw_outer = node.kind() == "scoped_type_identifier"
         && node.child(0).is_some_and(|first| first.kind() != "generic_type")
