@@ -302,6 +302,7 @@
   "pmd/SwitchStmtsShouldHaveDefault": ["bug"],
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
+  "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
   "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
   "pmd/SelfBuiltClient": ["maintainability"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
