@@ -407,6 +407,57 @@ jobs:
           path: reports/self-gate-tests
           if-no-files-found: ignore
 
+  # Coverage and CRAP of the whole checkout, for the `coverageClean` folders of
+  # scripts/keep-clean/clean-areas.json. The keep-clean workflow has no test results, so it is done here,
+  # on the results of the shards of this commit. The counts of the end-to-end suites are left out: a
+  # suite that was cancelled would make a clean folder read as uncovered. Not on pull requests, which
+  # can run a part of the suite. Slow tests are not judged: that runs each of them again.
+  keep-clean-coverage:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+    needs: [changes, test-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: test-blob-*
+          path: reports/test-blobs
+          merge-multiple: true
+      - name: Merge the results and coverage of the test shards
+        run: >-
+          npx vitest --merge-reports=reports/test-blobs
+          --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/test-results
+          --reporter=json --outputFile=reports/test-results/test-report.json
+      - name: Leave slow tests to the self-gate
+        run: |
+          node -e "const fs = require('node:fs'); const file = 'nitpicker.config.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.exceptions = [...(config.exceptions ?? []), { rule: 'slow-test', paths: ['**'], reason: 'The self-gate judges slow tests.' }]; fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\\n');"
+          npx prettier --write nitpicker.config.json
+      # Findings make the run exit 1, so the step below judges its reports instead.
+      - name: nitpicker coverage and CRAP on the whole repository
+        env:
+          NITPICKER_TEST_RESULTS: reports/test-results
+        run: >-
+          node core/cli.mts --all --no-cache --analyzer coverage --analyzer crap
+          --output reports/keep-clean-coverage || true
+      - name: The covered areas have no finding
+        run: node scripts/keep-clean/keep-clean.mts reports/keep-clean-coverage
+      # Kept on success too: it lists what is left to cover.
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: keep-clean-coverage-report
+          path: reports/keep-clean-coverage
+          if-no-files-found: ignore
+
   # The helpers this repository ships in other languages are projects of their own with their own
   # preset (a nitpicker.config.json in each folder), held to the changed code like the gate above.
   # A project runs only when its folder changed. Mutation testing is off, as for the rest.

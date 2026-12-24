@@ -405,8 +405,11 @@ checks the whole checkout with `--all` and fails on a finding outside the folder
 folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
 subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
 It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
-and then takes the newest push. Its run has no test results, so coverage and CRAP are off there and
-`coverageClean` has to stay empty until #5477 is done.
+and then takes the newest push. It has no test results, so the `keep-clean-coverage` job of the
+`typescript` workflow checks the `coverageClean` folders, on what the test shards of the same commit
+recorded. It runs only when those shards finished, which a newer push often prevents. It leaves out
+what the end-to-end suites reach, so a folder is clean only when faster tests cover it, and its report,
+the `keep-clean-coverage-report` artifact, lists what is left.
 
 ### Which tests a pull request runs
 
