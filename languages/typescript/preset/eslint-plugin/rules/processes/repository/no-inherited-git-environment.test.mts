@@ -251,6 +251,7 @@ tester.run('no-inherited-git-environment: a call is judged by its own environmen
       "vi.stubEnv(); use('GIT_DIR');",
       "Object.assign(process.env, { PATH: '' }); use('GIT_DIR');",
       "use(process.env); note('GIT_DIR');",
+      "(() => note('GIT_DIR'))(process.env);",
       "const held = withoutGitEnv(process.env); note('GIT_DIR');",
       'delete held; delete held.GIT_DIR;',
       'function withoutGitEnvironment() { return {}; }',
