@@ -1,6 +1,6 @@
 use crate::rust::bindings::{Binding, Bindings, Hint, Typer, head};
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::support::{View, arguments, callee, holder_value, receiver};
+use crate::rust::rules::support::{View, arguments, bound, callee, declaration, holder_value, receiver};
 use crate::rust::rules::tokio::in_tokio;
 
 const STD_TYPES: &[&str] = &["std::fs::File", "fs_err::File", "tempfile::NamedTempFile"];
@@ -100,19 +100,54 @@ fn creates(view: &View, call: u32) -> Option<Kind> {
     (opens && options).then_some(kind)
 }
 
+fn tail(view: &View, mut at: u32) -> Option<u32> {
+    while matches!(view.kind(at), "block" | "else_clause") {
+        at = *view.children(at).last()?;
+    }
+    Some(at)
+}
+
+fn hands_on(view: &View, matched: u32) -> bool {
+    view.below(matched).filter(|node| view.kind(*node) == "match_arm").any(|arm| {
+        let names = view.field(arm, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default();
+        let value = view.field(arm, "value").and_then(|value| tail(view, value));
+        value.is_some_and(|value| names.iter().any(|name| name == view.text(value)))
+    })
+}
+
 pub fn made(view: &View, value: u32) -> Option<Kind> {
     let mut at = value;
     loop {
         at = match view.kind(at) {
             "try_expression" | "await_expression" | "parenthesized_expression" => *view.children(at).first()?,
             "reference_expression" => view.field(at, "value")?,
-            "match_expression" => view.field(at, "value")?,
+            "block" | "else_clause" => tail(view, at)?,
+            "if_expression" => {
+                let other = made(view, view.field(at, "alternative")?);
+                return made(view, view.field(at, "consequence")?).filter(|kind| other == Some(*kind));
+            }
+            "match_expression" if hands_on(view, at) => view.field(at, "value")?,
             "call_expression" if callee(view, at).is_some_and(|name| PASSES.contains(&name)) => receiver(view, at)?,
             "call_expression" => break,
             _ => return None,
         };
     }
     creates(view, at).filter(|_| !of_the_system(view, at))
+}
+
+fn assigned_to(view: &View, field: &str) -> Vec<u32> {
+    let value_of = |node: u32| match view.kind(node) {
+        "field_initializer" => {
+            let named = view.field(node, "field").or_else(|| view.field(node, "name"));
+            named.filter(|name| view.text(*name) == field).and_then(|_| view.field(node, "value"))
+        }
+        "assignment_expression" => {
+            let left = view.field(node, "left").filter(|left| view.text(*left).ends_with(field));
+            left.and_then(|_| view.field(node, "right"))
+        }
+        _ => None,
+    };
+    view.all().filter_map(value_of).collect()
 }
 
 fn of_the_system(view: &View, opened: u32) -> bool {
@@ -124,7 +159,12 @@ fn of_the_system(view: &View, opened: u32) -> bool {
                 && says(node)
         })
     };
-    says(opened) || view.below(opened).any(|node| view.kind(node) == "identifier" && named(view.text(node)))
+    let earlier = |node: u32| {
+        let held = declaration(view, node, view.text(node)).and_then(|held| view.field(held, "value"));
+        held.is_some_and(says)
+    };
+    says(opened)
+        || view.below(opened).any(|node| view.kind(node) == "identifier" && (named(view.text(node)) || earlier(node)))
 }
 
 impl<'v, 'f> Context<'v, 'f> {
@@ -161,8 +201,16 @@ impl<'v, 'f> Context<'v, 'f> {
                 text.starts_with("Ok(") || text.starts_with("Some(")
             })
         };
+        let otherwise = view.field(holder, "alternative").is_some();
         match view.kind(holder) {
-            "let_declaration" if pattern == Some(binding.node) => made(view, view.field(holder, "value")?),
+            "let_declaration" if pattern == Some(binding.node) || otherwise && found() => {
+                let value = view.field(holder, "value")?;
+                let renamed = bare(view, value);
+                if view.kind(renamed) == "identifier" {
+                    return self.bound_to(self.bindings.resolve(renamed)?);
+                }
+                made(view, value)
+            }
             "let_condition" | "match_arm" if found() => made(view, holder_value(view, holder)?),
             "closure_parameters" => {
                 let list = view.parent(view.parent(holder)?)?;
@@ -187,7 +235,10 @@ impl<'v, 'f> Context<'v, 'f> {
         if view.kind(at) == "field_expression" {
             let known = |node: u32| self.bindings.resolve(node).map_or(Hint::Unknown, |found| found.hint.clone());
             let Hint::Written(written) = self.typer.value(at, &known) else { return None };
-            return Some(File { subject: self.subject(at)?, kind: of_type(&written)?, borrowed: false });
+            let subject = self.subject(at)?;
+            let name = subject.name.clone().unwrap_or_default();
+            let device = assigned_to(view, &name).into_iter().any(|value| of_the_system(view, bare(view, value)));
+            return Some(File { subject, kind: of_type(&written).filter(|_| !device)?, borrowed: false });
         }
         let kind = made(view, expression)?;
         let subject = Subject { key: Key::Made(at), born: Some(at), name: None };

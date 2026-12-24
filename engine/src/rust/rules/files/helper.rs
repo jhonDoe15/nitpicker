@@ -1,4 +1,4 @@
-use super::loops::{around, placed_on_purpose, waits};
+use super::loops::{around, persists, placed_on_purpose, waits};
 use super::ops;
 use super::value::{Context, Key};
 use crate::rust::rules::per_item::graph::{declared, in_file};
@@ -37,6 +37,9 @@ fn takes(context: &Context, function: u32, binding: u32) -> Option<Takes> {
     let view = context.view;
     let body = view.field(function, "body")?;
     let key = Key::Binding(binding);
+    if persists(context, body, &key) {
+        return None;
+    }
     let uses = view.below(body).filter_map(|node| {
         let (on, op) = ops::of(context, node)?;
         context.subject(on).filter(|on| on.key == key)?;

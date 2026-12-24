@@ -1,4 +1,5 @@
 use super::value::{Context, bare};
+use crate::rust::bindings::Hint;
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, callee, holder_value, receiver};
 
@@ -56,6 +57,9 @@ fn small_piece(context: &Context, written: u32) -> bool {
     let at = bare(view, written);
     match view.kind(at) {
         "string_literal" | "raw_string_literal" => true,
+        "binary_expression" => {
+            view.marks(at) == "+" && view.children(at).iter().any(|side| small_piece(context, *side))
+        }
         "array_expression" => record(view, at),
         "macro_invocation" => view.field(at, "macro").is_some_and(|name| view.text(name).ends_with("format")),
         "identifier" => a_line(context, at),
@@ -83,8 +87,8 @@ fn method(context: &Context, call: u32, on: u32) -> Option<(u32, Op)> {
     let name = callee(view, call)?;
     let given = context.arguments(call);
     let first = given.first().copied();
-    let op = if name == "write_all" && first.is_some_and(|piece| small_piece(context, piece)) || number(name, "write_")
-    {
+    let text = name == "write_all" && first.is_some_and(|piece| small_piece(context, piece));
+    let op = if text || name == "write_fmt" || number(name, "write_") {
         Op::Write(name.to_string())
     } else if name == "read_exact" && first.is_some_and(|buffer| small_record(context, buffer)) || number(name, "read_")
     {
@@ -93,6 +97,27 @@ fn method(context: &Context, call: u32, on: u32) -> Option<(u32, Op)> {
         return None;
     };
     Some((on, op))
+}
+
+const PRIMITIVES: &[&str] =
+    &["u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64", "u128", "i128", "usize", "isize", "f32", "f64", "bool"];
+
+fn a_single_value(context: &Context, value: u32) -> bool {
+    let view = context.view;
+    let at = bare(view, value);
+    match view.kind(at) {
+        "integer_literal" | "float_literal" | "boolean_literal" | "unit_expression" => true,
+        "array_expression" => view.children(at).is_empty(),
+        "macro_invocation" => {
+            let text: String = view.text(at).split_whitespace().collect();
+            text.ends_with("json!({})") || text.ends_with("json!([])")
+        }
+        "type_cast_expression" => view.field(at, "type").is_some_and(|kind| PRIMITIVES.contains(&view.text(kind))),
+        "identifier" => context.bindings.resolve(at).is_some_and(|binding| {
+            matches!(&binding.hint, Hint::Written(written) if PRIMITIVES.contains(&written.trim_start_matches('&')))
+        }),
+        _ => false,
+    }
 }
 
 fn library(context: &Context, call: u32) -> Option<(u32, Op)> {
@@ -114,7 +139,12 @@ fn library(context: &Context, call: u32) -> Option<(u32, Op)> {
         ("rmp_serde", "write" | "write_named") => (0, true),
         _ => return None,
     };
-    let subject = *context.arguments(call).get(at)?;
+    let given = context.arguments(call);
+    let written = given.get(usize::from(at == 0)).copied().filter(|_| writes);
+    if written.is_some_and(|value| a_single_value(context, value)) {
+        return None;
+    }
+    let subject = *given.get(at)?;
     let op = if writes { Op::Encode(path) } else { Op::Decode(path) };
     Some((subject, op))
 }
