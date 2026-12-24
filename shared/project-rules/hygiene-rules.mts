@@ -21,6 +21,7 @@ export const HYGIENE_RULE_IDS = {
   muslDefaultAllocator: 'musl-default-allocator',
   lintCheckSuppressedEverywhere: 'lint-check-suppressed-everywhere',
   pmdXpathRuleMistake: 'pmd-xpath-rule-mistake',
+  onlyEndToEndCovered: 'only-end-to-end-covered',
 };
 
 export const PACKAGE_RULE_IDS = {
@@ -171,6 +172,14 @@ export const HYGIENE_RULES: RuleEntry[] = [
     limit:
       'a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`...) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path',
     enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.onlyEndToEndCovered,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a line that end-to-end tests run and unit and integration tests measure and never run, read from the coverage reports in `NITPICKER_TEST_LAYERS`; never fails',
+    enforcedBy: EVERY_LANGUAGE,
+    reportOnly: true,
   },
   {
     id: PACKAGE_RULE_IDS.unusedDependency,

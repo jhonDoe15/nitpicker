@@ -55,6 +55,7 @@ export type RepositoryContext = {
   readonly baselineRoot?: string | undefined;
   readonly baseFiles?: readonly string[] | undefined;
   readonly parseYaml?: ParseYaml | undefined;
+  readonly testLayers?: string | undefined;
 };
 
 export type InvocationContext = {
@@ -94,4 +95,5 @@ export type HygieneCheck = {
   readonly policy?: HygienePolicy | undefined;
   readonly baselineRoot?: string | undefined;
   readonly parseYaml?: ParseYaml | undefined;
+  readonly testLayers?: string | undefined;
 };

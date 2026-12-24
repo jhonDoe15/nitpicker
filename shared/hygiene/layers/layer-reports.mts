@@ -1,0 +1,169 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { childrenNamed, parseXml, type XmlElement } from '../../ingest/report-records.mts';
+import { normalizeReportPath } from '../../ingest/paths/report-path.mts';
+import { fieldOf, isPlainObject, parseJson } from '../../values/readers.mts';
+
+export const TEST_LAYERS_VARIABLE = 'NITPICKER_TEST_LAYERS';
+export const LAYERS = ['unit', 'integration', 'end-to-end'] as const;
+
+export type Layer = (typeof LAYERS)[number];
+export type FileLines = { readonly measured: Set<number>; readonly ran: Set<number> };
+export type LayerCoverage = Map<string, FileLines>;
+
+type Hit = { readonly file: string; readonly line: number; readonly ran: boolean };
+
+const REPORT_FILE = /\.(?:json|info|xml)$/u;
+
+function reportFiles(folder: string): string[] {
+  if (!existsSync(folder)) {
+    return [];
+  }
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && REPORT_FILE.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort();
+}
+
+function istanbulHits(text: string): Hit[] {
+  const report = parseJson(text);
+  if (!isPlainObject(report)) {
+    throw new TypeError('not an Istanbul coverage report');
+  }
+  return Object.entries(report).flatMap(([file, record]) => {
+    const statements = fieldOf(record, 'statementMap');
+    const counts = fieldOf(record, 's');
+    if (!(isPlainObject(statements) && isPlainObject(counts))) {
+      throw new TypeError('not an Istanbul coverage report');
+    }
+    return Object.entries(statements).map(([id, statement]) => ({
+      file,
+      line: Number(fieldOf(fieldOf(statement, 'start'), 'line')),
+      ran: Number(counts[id]) > 0,
+    }));
+  });
+}
+
+function lcovHits(text: string): Hit[] {
+  let file = '';
+  const hits: Hit[] = [];
+  for (const line of text.split(/\r?\n/u)) {
+    if (line.startsWith('SF:')) {
+      file = line.slice('SF:'.length).trim();
+    } else if (line.startsWith('DA:')) {
+      const [number, count] = line.slice('DA:'.length).split(',');
+      hits.push({ file, line: Number(number), ran: Number(count) > 0 });
+    }
+  }
+  return hits;
+}
+
+function jacocoPackages(element: XmlElement): XmlElement[] {
+  return [
+    ...childrenNamed(element, 'package'),
+    ...childrenNamed(element, 'group').flatMap(jacocoPackages),
+  ];
+}
+
+function jacocoHits(text: string): Hit[] {
+  const report = parseXml(text);
+  if (report.name !== 'report') {
+    throw new TypeError('not a JaCoCo XML report');
+  }
+  return jacocoPackages(report).flatMap((pkg) =>
+    childrenNamed(pkg, 'sourcefile').flatMap((source) => {
+      const file = [pkg.attrs['name'], source.attrs['name']].filter(Boolean).join('/');
+      return childrenNamed(source, 'line').map((line) => ({
+        file,
+        line: Number(line.attrs['nr']),
+        ran: Number(line.attrs['ci']) > 0,
+      }));
+    }),
+  );
+}
+
+function hitsOf(report: string): Hit[] {
+  const text = readFileSync(report, 'utf8');
+  try {
+    if (report.endsWith('.info')) {
+      return lcovHits(text);
+    }
+    return report.endsWith('.xml') ? jacocoHits(text) : istanbulHits(text);
+  } catch (error) {
+    throw new Error(`${TEST_LAYERS_VARIABLE}: ${report} cannot be read`, { cause: error });
+  }
+}
+
+function trackedPathResolver(
+  projectRoot: string,
+  files: readonly string[],
+): (reported: string) => string | undefined {
+  const roots = [...new Set([projectRoot, realpathSync(projectRoot)])];
+  const byName = Map.groupBy(files, (file) => path.posix.basename(file));
+  const resolved = new Map<string, string | undefined>();
+  const resolve = (reported: string): string | undefined => {
+    const absolute = path.isAbsolute(reported);
+    const relative = roots
+      .map((root) => normalizeReportPath(reported, root))
+      .find((candidate) => candidate !== undefined);
+    if (relative === undefined) {
+      return undefined;
+    }
+    const matches = (byName.get(path.posix.basename(relative)) ?? []).filter(
+      (file) => file === relative || (!absolute && file.endsWith(`/${relative}`)),
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  return (reported) => {
+    if (!resolved.has(reported)) {
+      resolved.set(reported, resolve(reported));
+    }
+    return resolved.get(reported);
+  };
+}
+
+export function readLayers(
+  folder: string,
+  projectRoot: string,
+  files: readonly string[],
+): ReadonlyMap<Layer, LayerCoverage> {
+  const resolve = trackedPathResolver(projectRoot, files);
+  const layers = new Map<Layer, LayerCoverage>();
+  for (const layer of LAYERS) {
+    const reports = reportFiles(path.join(folder, layer));
+    if (reports.length === 0) {
+      continue;
+    }
+    const coverage: LayerCoverage = new Map();
+    for (const hit of reports.flatMap(hitsOf)) {
+      const file = resolve(hit.file);
+      if (file === undefined || !Number.isInteger(hit.line)) {
+        continue;
+      }
+      const lines = coverage.get(file) ?? { measured: new Set(), ran: new Set() };
+      coverage.set(file, lines);
+      lines.measured.add(hit.line);
+      if (hit.ran) {
+        lines.ran.add(hit.line);
+      }
+    }
+    layers.set(layer, coverage);
+  }
+  return layers;
+}
+
+export function layerReportsDigest(folder: string): string {
+  const hash = createHash('sha256');
+  for (const layer of LAYERS) {
+    for (const report of reportFiles(path.join(folder, layer))) {
+      hash.update(`${path.relative(folder, report)}\0`);
+      hash.update(readFileSync(report));
+    }
+  }
+  return hash.digest('hex');
+}
+
+export function layersFolder(projectRoot: string, value: string | undefined): string | undefined {
+  return value === undefined || value === '' ? undefined : path.resolve(projectRoot, value);
+}

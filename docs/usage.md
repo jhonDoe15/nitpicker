@@ -1708,6 +1708,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `musl-default-allocator`           | a Rust binary crate that runs work on several threads (`rayon`, `threadpool`, `tokio` with the `rt-multi-thread` or `full` feature, or `std::thread::spawn`, `scope` or `Builder` in its own or its path dependencies' sources) and is built for a `*-musl` target (a target such as `x86_64-unknown-linux-musl` in a workflow, Dockerfile, Makefile, justfile, shell script or `package.json` that runs `cargo build`, `cargo zigbuild` or `cross build`, in `.cargo/config.toml`, or a Dockerfile `FROM rust:*-alpine` that runs `cargo build`), with no `#[global_allocator]` in its sources or path dependencies (one under `#[cfg(not(target_env = "musl"))]` does not count). A build line that names crates (`-p`, `--package`, `--bin`, `--manifest-path`) covers only those. musl's allocator takes one lock for every allocation; declare a scalable allocator such as mimalloc for the musl target |
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
+| `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -1744,6 +1745,22 @@ or an Atlas `atlas.sum`, and the schema and owners in a pg_dump baseline. Like e
 `repository-hygiene` rule it fails only what the change adds, so migrations already on the base are
 left alone. A project that pins its schema, database or roles on purpose adds an exception for its
 migrations folder, as the message shows.
+
+`only-end-to-end-covered` lists code that has no cheaper test. It reads the coverage reports your
+test layers already write and runs no test itself: set `NITPICKER_TEST_LAYERS` to a folder with
+`unit/`, `integration/` and `end-to-end/` subfolders (`unit/` or `integration/` is enough next to
+`end-to-end/`), each holding Istanbul `*.json`, LCOV `*.info` or JaCoCo `*.xml` reports of the same
+commit. A line is listed when an end-to-end report ran it, a unit or integration report measured
+it and none of them ran it. Have the lower layers report files they never load (Vitest
+`coverage.include`, c8 `--all`, a JaCoCo report over all classes), or those files are not judged.
+Give every layer that has tests: a missing `integration/` folder makes lines that only integration
+tests run look end-to-end only. Test files are left out, as is a report path that does not match
+exactly one tracked file. In a comparison only files the change touched are listed. A line listed
+here is a candidate, not a proof that a cheaper test can check the same thing.
+
+```bash
+NITPICKER_TEST_LAYERS=coverage-layers npx nitpicker
+```
 
 `foreign-key-index` reads the migration files (Flyway, Prisma, Liquibase XML, YAML and SQL
 changelogs, Alembic, and the SQL in TypeORM, MikroORM, Kysely, Knex and goose migrations, skipping their down part

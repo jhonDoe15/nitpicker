@@ -13,6 +13,8 @@ import { lintSuppressedEverywhereFindings } from './java-lint/everywhere-finding
 import { minifiedBundleFindings } from './bundles/minified-bundles.mts';
 import { pmdXPathMistakeFindings } from './pmd-xpath/xpath-findings.mts';
 import { muslAllocatorFindings } from './rust/musl-allocators.mts';
+import { endToEndOnlyFindings } from './layers/end-to-end-only.mts';
+import { layersFolder, TEST_LAYERS_VARIABLE } from './layers/layer-reports.mts';
 import type {
   CheckCliInput,
   CheckOptions,
@@ -35,6 +37,7 @@ function collectRepositoryHygiene(context: RepositoryContext): Finding[] {
     ...minifiedBundleFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...lintSuppressedEverywhereFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...pmdXPathMistakeFindings(REPOSITORY_HYGIENE_TOOL, context),
+    ...endToEndOnlyFindings(REPOSITORY_HYGIENE_TOOL, context),
   ];
 }
 
@@ -57,6 +60,7 @@ export function runHygieneCheck({
   policy = {},
   baselineRoot,
   parseYaml,
+  testLayers,
 }: HygieneCheck): Finding[] {
   const collect = check !== undefined && Object.hasOwn(CHECKS, check) ? CHECKS[check] : undefined;
   if (collect === undefined) {
@@ -66,7 +70,14 @@ export function runHygieneCheck({
   const files = withoutExcluded(trackedFiles(root), policy.exclude);
   const baseFiles = baseFilesOf(baselineRoot, policy.exclude);
   return withoutExcepted(
-    collect({ projectRoot: root, files, baselineRoot, baseFiles, parseYaml }),
+    collect({
+      projectRoot: root,
+      files,
+      baselineRoot,
+      baseFiles,
+      parseYaml,
+      testLayers: layersFolder(root, testLayers),
+    }),
     policy.exceptions,
   );
 }
@@ -76,7 +87,12 @@ export function runHygieneCli(
 ): number {
   return runCheckCli({
     ...cli,
-    runCheck: (options: CheckOptions) => runHygieneCheck({ ...options, parseYaml: cli.parseYaml }),
+    runCheck: (options: CheckOptions) =>
+      runHygieneCheck({
+        ...options,
+        parseYaml: cli.parseYaml,
+        testLayers: cli.environment[TEST_LAYERS_VARIABLE],
+      }),
     label: 'Hygiene',
   });
 }
