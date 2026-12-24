@@ -9,4 +9,22 @@ suspend fun load(scope: CoroutineScope, factory: () -> () -> Unit) {
     scope.(factory())()
   }
   scope.(factory())()
+  withContext(factory()()) { price.await() }
+  factory()().map { price.await() }
+}
+
+val made = factory()() { price.await() }
+
+val passed = keep(factory()())
+
+val chained = factory()().size
+
+fun keep(value: Int) = value
+
+class Unnamed {
+  val field = factory()
+
+  companion object {
+    val made = factory()()
+  }
 }
