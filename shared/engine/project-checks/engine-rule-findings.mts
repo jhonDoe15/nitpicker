@@ -38,6 +38,10 @@ export type ProjectCheckRules = {
   readonly subjectOf: (row: unknown) => string;
 };
 
+export function messageOf(row: unknown): string {
+  return textOf(fieldOf(row, 'message'));
+}
+
 function engineRows(
   { projectRoot, environment }: ProjectCheckRequest,
   { step, command, files }: ProjectCheckRun,
@@ -77,7 +81,7 @@ function ruleFindings(
       path: textOf(fieldOf(row, 'file')),
       identity: `${rule}:${hash(subjectOf(row))}`,
       line: numberOr(fieldOf(row, 'line'), 1),
-      message: textOf(fieldOf(row, 'message')),
+      message: messageOf(row),
     });
   });
 }

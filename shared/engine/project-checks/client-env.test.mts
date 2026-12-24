@@ -1,37 +1,24 @@
-import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { EngineHooks } from '../engine-run.mts';
 import { clientEnvFindings } from './client-env.mts';
+import { answering, requestFor } from './test-support/engine-answer.mts';
 
-const REQUEST = {
-  projectRoot: '/project',
-  files: ['src/env.ts'],
-  environment: { NITPICKER_ENGINE: process.execPath },
-  analyzerName: 'structure',
-  exceptions: undefined,
-};
-
-function answering(output: unknown): EngineHooks {
-  return {
-    run: (argumentList) => {
-      const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      writeFileSync(out, JSON.stringify(output));
-      return { status: 0, stdout: '', stderr: '' };
-    },
-  };
-}
-
+const REQUEST = requestFor(['src/env.ts']);
 const ROW = { rule: 'undefined-client-env', file: 'src/env.ts', line: 2, message: 'undefined' };
 
 describe('clientEnvFindings', () => {
   it('reports each read the engine names', () => {
     const found = clientEnvFindings(REQUEST, answering({ findings: [ROW] }));
-    expect(found).toMatchObject([
+    expect(found).toEqual([
       {
         tool: 'structure',
         rule: 'undefined-client-env',
+        classification: 'descriptive',
+        identity: expect.any(String),
         path: 'src/env.ts',
         location: { line: 2 },
+        message:
+          'undefined If this is intended, add {"rule":"undefined-client-env","paths":["src/env.ts"],' +
+          '"reason":"..."} to "exceptions" in nitpicker.config.json.',
       },
     ]);
   });
