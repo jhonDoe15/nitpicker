@@ -1,5 +1,5 @@
 use super::sites::Site;
-use crate::context::calls::Argument;
+use crate::context::calls::{Argument, Constant};
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use tree_sitter::Node;
 
@@ -22,9 +22,9 @@ pub fn listed(arguments: Node) -> Vec<Node> {
     parts.filter(|part| !part.kind().ends_with("comment") && part.kind() != "attribute_item").collect()
 }
 
-pub fn constant(site: &Site, expression: Node) -> Option<String> {
+pub fn constant(site: &Site, expression: Node) -> Option<Constant> {
     if let Some(value) = literal(site.file, expression) {
-        return Some(value);
+        return Some(value.into());
     }
     if !matches!(expression.kind(), "identifier" | "scoped_identifier") {
         return None;
@@ -35,10 +35,11 @@ pub fn constant(site: &Site, expression: Node) -> Option<String> {
     }
     let path = site.model.resolve(expression)?;
     if let Some(value) = site.table.constants.get(&path) {
-        return Some(value.clone());
+        return Some(value.clone().into());
     }
     let variant = site.table.variants.contains(&path);
-    variant.then(|| path.rsplit("::").take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("::"))
+    let shown = || path.rsplit("::").take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("::");
+    variant.then(|| Constant::member(shown(), path.clone()))
 }
 
 fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
