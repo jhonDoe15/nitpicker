@@ -30,7 +30,7 @@ export async function formattedOrUnparsed(format: () => Promise<string>): Promis
     if (!isSyntaxError(error)) {
       throw error;
     }
-    return { reason: messageOf(error).split('\n')[0] ?? '' };
+    return { reason: messageOf(error).replace(/\n[^]*$/u, '') };
   }
 }
 

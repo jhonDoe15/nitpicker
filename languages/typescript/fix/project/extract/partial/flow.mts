@@ -4,9 +4,16 @@ import {
   childrenOf,
   typescriptApi,
 } from '../../../../adapters/typed/typescript-program.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 import { declarationsOf, isInRegion, isLocalSymbol, isWithin } from '../scope.mts';
 import { descendants, symbolAt } from '../syntax.mts';
-import type { Region, RunOutput, RunSide, SymbolSet } from '../typed/extract-types.mts';
+import {
+  bodyOf,
+  type Region,
+  type RunOutput,
+  type RunSide,
+  type SymbolSet,
+} from '../typed/extract-types.mts';
 import { writesOf } from '../writes.mts';
 import { isFunctionLike, lastStatement } from './runs.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -63,18 +70,9 @@ function enclosingWithin(
   node: TypeScript.Node,
   statements: readonly TypeScript.Node[],
 ): TypeScript.Node[] {
-  if (statements.includes(node)) {
-    return [];
-  }
-  const found: TypeScript.Node[] = [];
-  const pending = [node.parent];
-  for (const current of pending) {
-    found.push(current);
-    if (!statements.includes(current)) {
-      pending.push(current.parent);
-    }
-  }
-  return found;
+  return chainOf<TypeScript.Node>(node.parent, (current) =>
+    statements.includes(current) ? undefined : current.parent,
+  );
 }
 
 function hasTarget(node: TypeScript.Node, statements: readonly TypeScript.Node[]): boolean {
@@ -89,6 +87,14 @@ function isSuspending(node: TypeScript.Node): boolean {
   return awaitsLoop || SUSPENDING.includes(node.kind);
 }
 
+function exitProblem(
+  node: TypeScript.BreakOrContinueStatement,
+  statements: readonly TypeScript.Node[],
+): string | undefined {
+  const inside = node.label === undefined && hasTarget(node, statements);
+  return inside ? undefined : 'the run jumps out of itself';
+}
+
 function jumpProblem(
   node: TypeScript.Node,
   statements: readonly TypeScript.Node[],
@@ -98,8 +104,7 @@ function jumpProblem(
     return final ? undefined : EARLY;
   }
   if (ts.isBreakStatement(node) || ts.isContinueStatement(node)) {
-    const inside = node.label === undefined && hasTarget(node, statements);
-    return inside ? undefined : 'the run jumps out of itself';
+    return exitProblem(node, statements);
   }
   return isSuspending(node) ? 'the run awaits or yields' : undefined;
 }
@@ -175,14 +180,13 @@ function callProblem(side: RunSide): string | undefined {
 }
 
 function isConstDeclaration(declaration: TypeScript.Node): boolean {
-  const node =
-    chainOf<TypeScript.Node>(declaration, (current) =>
-      ts.isBindingElement(current) ||
-      ts.isObjectBindingPattern(current) ||
-      ts.isArrayBindingPattern(current)
-        ? current.parent
-        : undefined,
-    ).at(-1) ?? declaration;
+  const node = chainEnd<TypeScript.Node>(declaration, (current) =>
+    ts.isBindingElement(current) ||
+    ts.isObjectBindingPattern(current) ||
+    ts.isArrayBindingPattern(current)
+      ? current.parent
+      : undefined,
+  );
   return ts.isVariableDeclaration(node) && (node.parent.flags & ts.NodeFlags.Const) !== 0;
 }
 
@@ -233,7 +237,7 @@ function declaredByRun(
 }
 
 function usedAfter({ statements, unit, checker, region }: RunSide): Used[] {
-  const references = descendants(unit.body ?? unit).filter(
+  const references = descendants(bodyOf(unit)).filter(
     (node) => ts.isIdentifier(node) && !isWithin(node, region),
   );
   const symbols = new Set(references.map((node) => symbolAt(node, checker)));

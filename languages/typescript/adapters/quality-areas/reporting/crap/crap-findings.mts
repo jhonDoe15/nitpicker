@@ -52,10 +52,14 @@ function crapSourceHash(entry: Report.CrapEntry): string {
 function compareCrapSites(left: Report.CrapEntry, right: Report.CrapEntry): number {
   return (
     left.source.localeCompare(right.source) ||
-    (left.lines?.start ?? 0) - (right.lines?.start ?? 0) ||
-    (left.lines?.end ?? 0) - (right.lines?.end ?? 0) ||
+    lineOf(left, 'start') - lineOf(right, 'start') ||
+    lineOf(left, 'end') - lineOf(right, 'end') ||
     left.function.localeCompare(right.function)
   );
+}
+
+function lineOf(entry: Report.CrapEntry, side: 'start' | 'end'): number {
+  return entry.lines?.[side] ?? 0;
 }
 
 function addCrapFunction(

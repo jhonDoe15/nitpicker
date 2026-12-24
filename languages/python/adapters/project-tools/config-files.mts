@@ -3,7 +3,7 @@ import path from 'node:path';
 import { projectFormatConfigFiles } from '../formatting/project-format-config.mts';
 import { readCoverageSettings } from '../configuration/coverage-config/python-coverage-config.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { attempt } from './project-tool-layers.mts';
+import { attempt } from './layers/project-tool-layers.mts';
 import { PYRIGHT_JSON, readProjectPyright } from './pyright/pyright-project-config.mts';
 
 const PYTEST_CONFIG_FILES = ['pytest.toml', '.pytest.toml', 'pytest.ini', '.pytest.ini', 'tox.ini'];

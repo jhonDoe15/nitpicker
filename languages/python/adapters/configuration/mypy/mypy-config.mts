@@ -29,8 +29,12 @@ import {
   MYPY_TOOL,
   mypyLayers,
   mypyOwnModules,
-} from '../../project-tools/mypy-layers.mts';
-import { attempt, parseToml, stringifyToml } from '../../project-tools/project-tool-layers.mts';
+} from '../../project-tools/layers/mypy-layers.mts';
+import {
+  attempt,
+  parseToml,
+  stringifyToml,
+} from '../../project-tools/layers/project-tool-layers.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,

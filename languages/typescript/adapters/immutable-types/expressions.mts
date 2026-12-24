@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { chainEnd } from '../../../../shared/traversal.mts';
 import { baseIdentifier } from '../../typescript-api/syntax/base-identifier.mts';
 import type { Kind } from './kinds.mts';
 import { kindOfTypeName } from './types.mts';
@@ -30,20 +31,18 @@ const ARRAY_PRODUCING_STATICS = new Set([
   'Object.values',
 ]);
 
+function wrappedExpression(expression: Expression): Expression | undefined {
+  return ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression) ||
+    ts.isAwaitExpression(expression)
+    ? expression.expression
+    : undefined;
+}
+
 export function unwrapExpression(expression: Expression): Expression {
-  const chain = [expression];
-  for (const current of chain) {
-    if (
-      ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isNonNullExpression(current) ||
-      ts.isAwaitExpression(current)
-    ) {
-      chain.push(current.expression);
-    }
-  }
-  return chain.at(-1) ?? expression;
+  return chainEnd(expression, wrappedExpression);
 }
 
 export function kindOfExpression(expression: Expression): Kind | undefined {

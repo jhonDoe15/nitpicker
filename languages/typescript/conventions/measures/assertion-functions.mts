@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { followedHelpers } from '../../../../shared/conventions/detect.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { chainEnd } from '../../../../shared/traversal.mts';
 import { descendants, parsedSource } from '../typed/measure-views.mts';
 
 type Ts = typeof TypeScript;
@@ -42,18 +43,16 @@ export function assertionFunctionNames(conventions: object = {}): string[] {
   ];
 }
 
+function accessedExpression(ts: Ts, node: Node): Node | undefined {
+  return ts.isCallExpression(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node)
+    ? node.expression
+    : undefined;
+}
+
 function rootName(ts: Ts, expression: Node): string | undefined {
-  const chain = [expression];
-  for (const node of chain) {
-    const isChain =
-      ts.isCallExpression(node) ||
-      ts.isPropertyAccessExpression(node) ||
-      ts.isElementAccessExpression(node);
-    if (isChain) {
-      chain.push(node.expression);
-    }
-  }
-  const root = chain.at(-1) ?? expression;
+  const root = chainEnd(expression, (node) => accessedExpression(ts, node));
   return ts.isIdentifier(root) ? root.text : undefined;
 }
 
@@ -64,24 +63,13 @@ function headLink(ts: Ts, node: Node): Node | undefined {
   if (ts.isTaggedTemplateExpression(node)) {
     return node.tag;
   }
-  if (ts.isPropertyAccessExpression(node) && TEST_MODIFIERS.has(node.name.text)) {
-    return node.expression;
-  }
-  return ts.isIdentifier(node) ? node : undefined;
+  return ts.isPropertyAccessExpression(node) && TEST_MODIFIERS.has(node.name.text)
+    ? node.expression
+    : undefined;
 }
 
 function isTestHead(ts: Ts, expression: Node): boolean {
-  const chain = [expression];
-  for (const node of chain) {
-    const next = headLink(ts, node);
-    if (next === undefined) {
-      return false;
-    }
-    if (next !== node) {
-      chain.push(next);
-    }
-  }
-  const root = chain.at(-1) ?? expression;
+  const root = chainEnd(expression, (node) => headLink(ts, node));
   return ts.isIdentifier(root) && TEST_ROOTS.has(root.text);
 }
 
@@ -106,20 +94,22 @@ function assertsInside(ts: Ts, root: Node, { throwing }: { readonly throwing: bo
   );
 }
 
-function declaration(ts: Ts, node: Node): { name: string; body: Node } | undefined {
+type Declared = { name: string; body: Node };
+
+function named(name: string, body: Node | undefined): Declared | undefined {
+  return body === undefined || name === '' ? undefined : { name, body };
+}
+
+function declaration(ts: Ts, node: Node): Declared | undefined {
   if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
-    return node.body === undefined || node.name.text === ''
-      ? undefined
-      : { name: node.name.text, body: node.body };
+    return named(node.name.text, node.body);
   }
   if (
     ts.isVariableDeclaration(node) &&
     ts.isIdentifier(node.name) &&
     isFunction(ts, node.initializer)
   ) {
-    return node.name.text === ''
-      ? undefined
-      : { name: node.name.text, body: node.initializer.body };
+    return named(node.name.text, node.initializer.body);
   }
   return undefined;
 }
@@ -133,18 +123,16 @@ function definedAssertions(ts: Ts, nodes: Node[]): string[] {
   });
 }
 
+function wrappedExpression(ts: Ts, node: Node): Node | undefined {
+  return ts.isAwaitExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node)
+    ? node.expression
+    : undefined;
+}
+
 function unwrapped(ts: Ts, expression: Node): Node {
-  const chain = [expression];
-  for (const node of chain) {
-    const isWrapper =
-      ts.isAwaitExpression(node) ||
-      ts.isParenthesizedExpression(node) ||
-      ts.isNonNullExpression(node);
-    if (isWrapper) {
-      chain.push(node.expression);
-    }
-  }
-  return chain.at(-1) ?? expression;
+  return chainEnd(expression, (node) => wrappedExpression(ts, node));
 }
 
 function terminalExpression(ts: Ts, callback: Callback): Node | undefined {

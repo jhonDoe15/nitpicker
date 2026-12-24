@@ -10,7 +10,7 @@ import type {
 import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
 import { aliases } from '../imports/import-aliases.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
-import { topPackage } from '../imports/import-names.mts';
+import { topPackage } from '../../libraries/import-names.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const escapeRegExp: (value: string) => string = untypedEscape;

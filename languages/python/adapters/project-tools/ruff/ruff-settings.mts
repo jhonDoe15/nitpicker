@@ -1,7 +1,7 @@
 import { realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseJson, textOf } from '../../../../../shared/values/readers.mts';
-import { execute } from '../../execution/python-process.mts';
+import { execute } from '../../execution/processes/python-process.mts';
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
 import type { IgnoreEntry, LintSettings, SnapshotRoots } from '../typed/ruff-types.mts';
 

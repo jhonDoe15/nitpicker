@@ -1,20 +1,20 @@
 import {
   missingProjectConfig,
   precedenceLayers,
-} from '../../../../shared/conventions/tool-precedence.mts';
+} from '../../../../../shared/conventions/tool-precedence.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
-} from '../../../../shared/messages/troubleshooting.mts';
-import { fieldsOf, textOf } from '../../../../shared/values/readers.mts';
+} from '../../../../../shared/messages/troubleshooting.mts';
+import { fieldsOf, textOf } from '../../../../../shared/values/readers.mts';
 import type {
   Attempt,
   ProjectConfigRequest,
   TomlTable,
   ToolContext,
   ToolLayers,
-} from './typed/tool-types.mts';
-import { parseTomlText, stringifyTomlValue } from './typed/toml-module.mts';
+} from '../typed/tool-types.mts';
+import { parseTomlText, stringifyTomlValue } from '../typed/toml-module.mts';
 
 export function parseToml(text: string): TomlTable {
   return fieldsOf(parseTomlText(text));

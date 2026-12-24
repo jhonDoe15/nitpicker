@@ -151,10 +151,16 @@ function entryFindings({
     identity: `name:${name}|occurrence:${String(occurrence)}${sourceSuffix}`,
     ...deadCodeMessage({ category, name, entry, file }),
     symbol: name,
-    classification: declaration || PACKAGE_RULES.has(category) ? 'enforceable' : 'descriptive',
+    classification: classificationOf(category),
     ...entryLocation(entry),
   };
   return [{ name, finding }];
+}
+
+function classificationOf(category: string): string {
+  return DECLARATION_CATEGORIES.has(category) || PACKAGE_RULES.has(category)
+    ? 'enforceable'
+    : 'descriptive';
 }
 
 function entryLocation(entry: unknown): Pick<Finding, 'location'> {

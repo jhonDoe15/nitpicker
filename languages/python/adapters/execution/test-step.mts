@@ -2,22 +2,22 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { TESTS_NOT_RUN_RULE } from '../../../../shared/rules/finding-parts.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { failure, run } from '../execution/python-process.mts';
+import { failure, run } from './processes/python-process.mts';
 import {
   NO_TESTS_EXIT,
   testCommand,
   testDirectory,
   testEnvironment,
   testsRan,
-} from '../execution/python-test-runner.mts';
+} from './python-test-runner.mts';
 import { insideProject } from '../../libraries/project-files.mts';
 import { writeCoverageConfig } from '../configuration/coverage-config/python-coverage-config.mts';
-import { failedTests, readJunit } from './junit-results.mts';
-import { unittestFailures } from './test-failures.mts';
+import { failedTests, readJunit } from '../test-runs/junit-results.mts';
+import { unittestFailures } from '../test-runs/test-failures.mts';
 import { consoleReportEnvironment } from '../test-results/console-output.mts';
-import type { SpawnResult } from '../execution/typed/process-types.mts';
+import type { SpawnResult } from './typed/process-types.mts';
 import type { ToolContext, ToolOutcome } from '../typed/context/tool-context-types.mts';
-import type { TestFailure } from './typed/run-types.mts';
+import type { TestFailure } from '../test-runs/typed/run-types.mts';
 
 export const COVERAGE_REPORT = 'coverage.json';
 const COVERAGE_DATA = '.coverage';

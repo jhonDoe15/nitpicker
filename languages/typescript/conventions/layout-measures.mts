@@ -112,6 +112,6 @@ export function winner(counts: Readonly<Record<string, number>>): string | undef
   return first[0];
 }
 
-function indentOf(line: string): number {
+export function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }

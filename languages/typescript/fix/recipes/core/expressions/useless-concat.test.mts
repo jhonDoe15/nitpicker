@@ -34,6 +34,18 @@ describe('uselessConcatRecipe', () => {
     expect(valueOf(fixed.text)).toBe(valueOf(text));
   });
 
+  it('joins two literals on a last line without a newline', () => {
+    expect(applied(uselessConcatRecipe, "export const value = 'a' + 'b';").text).toBe(
+      "export const value = 'ab';",
+    );
+  });
+
+  it('escapes a control character that has no short escape', () => {
+    expect(applied(uselessConcatRecipe, "export const value = '\\x01' + 'a';\n").text).toBe(
+      "export const value = '\\u0001a';\n",
+    );
+  });
+
   it.each([
     [
       `const x = 1;\nexport const value = \`a\${x}\` + 'b';\n`,

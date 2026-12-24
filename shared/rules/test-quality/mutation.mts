@@ -1,11 +1,10 @@
-import { excerpt } from '../../values/text/cut.mts';
 import { ENFORCED_MUTATION_STATUSES, mutantRuleId } from '../../policy.mts';
 import { exceptionHint } from '../exceptions.mts';
+import { shownCode } from '../../messages/format/shown-code.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldsOf, textOf } from '../../values/readers.mts';
 import { locationFrom, positiveInteger } from '../finding-parts.mts';
 
-const REPLACEMENT_LIMIT = 80;
 const HIDDEN_BY_COMMENT_PROBLEM = 'an ignore comment hides this code from mutation testing.';
 const HIDDEN_BY_COMMENT_FORM =
   'Remove the comment and test the code; an ignore comment is not an exception route.';
@@ -66,7 +65,7 @@ function mutantLocation({ line, column }: Mutant): ReturnType<typeof locationFro
 const EMPTY_STRING_FORMS = new Set(['', "''", '""', '``']);
 
 function inlineCode(value: unknown): string {
-  const shown = excerpt(value, REPLACEMENT_LIMIT);
+  const shown = shownCode(value);
   if (EMPTY_STRING_FORMS.has(shown)) {
     return "`''` (an empty string)";
   }

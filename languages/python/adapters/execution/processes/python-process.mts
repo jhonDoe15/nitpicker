@@ -1,9 +1,9 @@
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
-} from '../../../../shared/messages/troubleshooting.mts';
-import { diagnosticTail, minutesOf } from '../../../../shared/processes/process-failure.mts';
-import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
+} from '../../../../../shared/messages/troubleshooting.mts';
+import { diagnosticTail, minutesOf } from '../../../../../shared/processes/process-failure.mts';
+import { spawnSyncWithOutputFile } from '../../../../../core/tooling/output-file/output-file.mts';
 
 import type {
   Accepted,
@@ -13,8 +13,8 @@ import type {
   RunOptions,
   SpawnFunction,
   SpawnResult,
-} from './typed/process-types.mts';
-import { processEnvironment } from './process-environment.config.mts';
+} from '../typed/process-types.mts';
+import { processEnvironment } from '../process-environment.config.mts';
 
 const troubleshoot: (message: string, anchor: string) => string = withTroubleshooting;
 function isSpawn(value: unknown): value is SpawnFunction {

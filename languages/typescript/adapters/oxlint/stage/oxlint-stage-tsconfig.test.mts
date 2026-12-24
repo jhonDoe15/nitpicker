@@ -88,11 +88,15 @@ const PROJECTS = [
     name: 'options TypeScript 5.5 removed along an extends chain',
     files: {
       'configs/base.json': JSON.stringify({
-        compilerOptions: { importsNotUsedAsValues: 'error', paths: { '@gen/*': ['../gen/*'] } },
+        compilerOptions: {
+          ...PINNED_OPTIONS,
+          importsNotUsedAsValues: 'error',
+          paths: { '@gen/*': ['../gen/*'] },
+        },
       }),
       'configs/shared.json': JSON.stringify({
         extends: './base',
-        compilerOptions: { suppressImplicitAnyIndexErrors: true },
+        compilerOptions: { ...PINNED_OPTIONS, suppressImplicitAnyIndexErrors: true },
       }),
       'tsconfig.json': JSON.stringify({
         extends: './configs/shared.json',

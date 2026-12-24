@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { passedRuns } from './report-runs.mts';
 import { readSlowTestFindings } from './slow-tests.mts';
 import type { TestOptions, TestReport } from '../test-runners/typed/runner-types.mts';
 import type { Finding } from '../static-checks/shared.mts';
@@ -191,6 +192,14 @@ describe('slow tests from a runner report', () => {
     expect(await findingsOf(options(), report)).toEqual([]);
   });
 
+  it('counts a slow test whose file cannot be read as added', async () => {
+    write({ 'base/src/gone.test.ts': TEST_FILE, 'head/src/keep.ts': '' });
+    const report = reportOf('src/gone.test.ts', [['orders pays', 9000]]);
+    const baselined = options({ baselineRoot: path.join(directory, 'base') });
+
+    expect(identities(await findingsOf(baselined, report))).toEqual(['test:orders pays']);
+  });
+
   it('reports nothing on the base snapshot and counts every slow test without a baseline', async () => {
     const report = reportOf('src/orders.test.ts', [['orders pays', 9000]]);
     expect(await findingsOf(options({ snapshot: 'base' }), report)).toEqual([]);
@@ -308,5 +317,21 @@ describe('the timing run without coverage', () => {
     expect((await findingsOf(options(), slow(), slower)).map(({ message }) => message)).toEqual([
       unitMessage({ seconds: '7.3', file: 'src/orders.test.ts', name: 'orders pays' }),
     ]);
+  });
+});
+
+describe('runs of files that are not there', () => {
+  it('are read by their name under a project that does not exist', () => {
+    const projectRoot = path.resolve('/nitpicker-no-such-project');
+    const report = {
+      testResults: [
+        {
+          name: path.join(projectRoot, 'a.test.ts'),
+          assertionResults: [{ fullName: 'a', status: 'passed', duration: 1000 }],
+        },
+      ],
+    };
+
+    expect(passedRuns(report, projectRoot)).toEqual([{ file: 'a.test.ts', name: 'a', seconds: 1 }]);
   });
 });

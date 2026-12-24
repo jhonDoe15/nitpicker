@@ -10,7 +10,7 @@ import {
 import type { ProcessContext } from '../../../adapters/execution/typed/process-types.mts';
 import type { ToolContext } from '../../../adapters/typed/context/tool-context-types.mts';
 import type { DependencyInputs } from '../../typed/fix-types.mts';
-import { run } from '../../../adapters/execution/python-process.mts';
+import { run } from '../../../adapters/execution/processes/python-process.mts';
 
 type VersionsContext = ProcessContext & { readonly reportRoot: string };
 

@@ -8,7 +8,7 @@ import {
 } from './python-mutation-data.mts';
 import { seedMutantsFromBase } from './python-mutation-reuse.mts';
 import { writeMutmutConfig } from '../project-tools/mutmut/mutmut-config.mts';
-import { probeVersion, run } from '../execution/python-process.mts';
+import { probeVersion, run } from '../execution/processes/python-process.mts';
 import { mutationMarkerFindings } from './mutation-markers.mts';
 import {
   DISABLE_HINT,

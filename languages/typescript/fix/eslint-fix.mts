@@ -152,10 +152,7 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
   let failure: unknown;
   const worker = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-eslint-fix-')));
   try {
-    const [policyFile] = eslintPolicy.policyFiles;
-    if (policyFile === undefined) {
-      throw new Error('The eslint-lint check names no policy file');
-    }
+    const policyFile = String(eslintPolicy.policyFiles[0]);
     linked = linkPolicyFile(
       path.join(PACKAGE_ROOT, policyFile),
       path.join(projectRoot, `${RUN_FILE_PREFIX}fix-tsconfig.json`),

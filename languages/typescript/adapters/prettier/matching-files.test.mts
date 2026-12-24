@@ -64,3 +64,9 @@ describe('Prettier formatting candidates', () => {
     ]);
   });
 });
+
+describe('a pattern that leaves the project', () => {
+  it('matches nothing', async () => {
+    await expect(matchingFiles(project(), ['../**/*.ts'])).resolves.toEqual([]);
+  });
+});
