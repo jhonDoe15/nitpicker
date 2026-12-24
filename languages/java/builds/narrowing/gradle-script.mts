@@ -40,6 +40,10 @@ function flush(state: ScriptState): void {
   state.buffer = '';
 }
 
+function endsStatement(state: ScriptState, token: string): boolean {
+  return token === ';' || (token === '\n' && state.depth === 0 && !CONTINUES.test(state.buffer));
+}
+
 function consume(state: ScriptState, token: string): void {
   if (token === '{') {
     state.path.push(normalized(state.buffer));
@@ -47,10 +51,7 @@ function consume(state: ScriptState, token: string): void {
   } else if (token === '}') {
     flush(state);
     state.path.pop();
-  } else if (
-    token === ';' ||
-    (token === '\n' && state.depth === 0 && !CONTINUES.test(state.buffer))
-  ) {
+  } else if (endsStatement(state, token)) {
     flush(state);
   } else {
     state.depth += OPENERS.has(token) ? 1 : -Number(CLOSERS.has(token) && state.depth > 0);
