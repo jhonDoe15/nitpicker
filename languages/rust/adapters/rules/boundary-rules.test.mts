@@ -8,12 +8,11 @@ const INVOICE = 'src/features/billing/invoice.rs';
 const STORE = 'src/features/billing/db/store.rs';
 const ORDERS = 'src/features/orders/mod.rs';
 
-const SOURCES: RustSource[] = [SHARED, BILLING, INVOICE, STORE, ORDERS].map((path) => ({
-  path,
-  text: '',
-  test: false,
-  testLines: [],
-}));
+function source(path: string): RustSource {
+  return { path, text: '', test: false, testLines: [] };
+}
+
+const SOURCES = [SHARED, BILLING, INVOICE, STORE, ORDERS].map(source);
 
 function edge(from: string, to: string): Record<string, unknown> {
   return { from, to, names: [{ name: 'Row' }], reexport: false };
@@ -43,7 +42,7 @@ describe('rustBoundaryFindings', () => {
   it('counts neither a single file in a features folder nor a crate source folder', () => {
     const helper = 'src/features/error.rs';
     const flags = 'crates/features/src/parse/flags.rs';
-    const sources = [...SOURCES, ...[helper, flags].map((path) => ({ ...SOURCES[0]!, path }))];
+    const sources = [...SOURCES, source(helper), source(flags)];
     const imports = [edge(helper, BILLING), edge(BILLING, helper), edge(ORDERS, flags)];
     expect(rustBoundaryFindings({ imports }, sources, {})).toEqual([]);
   });
