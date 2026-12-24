@@ -24,7 +24,7 @@ mod tests;
 
 pub use scope::plain as plain_name;
 pub use manifest::{Dependency, Package};
-pub use resolve::Model;
+pub use resolve::{Import, Model};
 pub use scope::plain;
 
 pub fn imports(
@@ -61,6 +61,10 @@ pub fn module_name(file: &Path) -> Option<String> {
 
 /// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.
 const DEPTH: usize = 32;
+
+pub(in crate::rust) fn normal_path(path: &Path) -> PathBuf {
+    normal(path)
+}
 
 /// The absolute form of a path with `.` and `..` taken out by their text, so the same file has one key however
 /// it was reached (`#[path = "../x.rs"]`, a relative run root).

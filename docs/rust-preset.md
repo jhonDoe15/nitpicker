@@ -115,6 +115,7 @@ diagnostics for workspace members.
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
 | Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
@@ -124,6 +125,23 @@ diagnostics for workspace members.
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
 | nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
+
+## Feature boundaries
+
+The three rules the other presets have run on the crate's module graph: `feature-internal-import`,
+`shared-imports-feature` and `feature-cycle`. A direct subfolder of a `features` folder is a
+feature and a `shared` folder is shared; `layout.featureRoots` and `layout.sharedRoots` change
+both. Top-level modules of a crate are not features by default.
+
+- `a.rs` and `a/mod.rs` are the same module, so `features/billing.rs` is the `billing` feature.
+- A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
+  directly under it. Anything deeper is internal.
+- The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
+  child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
+  not followed.
+- Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
+  inside a macro call.
+- A source-only run has them too. Without the engine they do not run.
 
 ## Format check
 

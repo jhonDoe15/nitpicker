@@ -42,7 +42,7 @@ const FEATURE_BOUNDARY_LANGUAGES: LanguageColumns = {
   python: true,
   kotlin: true,
   go: true,
-  rust: false,
+  rust: true,
 };
 
 const FEATURE_LAYOUT_SETTINGS = ['layout.sharedRoots', 'layout.featureRoots'];
