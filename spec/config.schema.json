@@ -563,6 +563,8 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "mixed-condition",
+                        "structure/mixed-condition",
                         "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
@@ -1827,6 +1829,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "mixed-condition",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2136,6 +2139,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "mixed-condition",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2295,6 +2299,8 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "mixed-condition",
+                          "structure/mixed-condition",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -2710,6 +2716,8 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "mixed-condition",
+                          "structure/mixed-condition",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -4272,6 +4280,8 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "mixed-condition",
+        "structure/mixed-condition",
         "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"

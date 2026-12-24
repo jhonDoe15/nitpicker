@@ -330,7 +330,7 @@ describe('StructureMetrics.java', () => {
       'Initializers.<clinit> 19-25 s4 n1 p0 c2 initializer',
       'Initializers.<clinit>.r 23-23 s1 n0 p0 c1 lambda',
       'Initializers.<init> 30-32 s1 n0 p0 c1 initializer',
-      'Initializers.run 34-49 s5 n1 p1 c3',
+      'Initializers.run 34-49 s5 n2 p1 c3',
       'Initializers.run.<lambda> 35-39 s2 n1 p1 c2 lambda',
       'Initializers.run.<lambda>.<lambda> 37-37 s1 n0 p1 c2 lambda',
       'Initializers.run.local 40-40 s1 n0 p1 c1 lambda',
