@@ -4,7 +4,7 @@ import { SourceCode as ParsedSourceCode } from 'eslint';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
 import { readTextFile } from '../../react/support/file-reads.mts';
 import { readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
-import type { FileContext } from '../../typed/node-views.mts';
+import { nameOf, type FileContext } from '../../typed/node-views.mts';
 import { findVariable, soleDefinition } from '../constant-resolution.mts';
 
 type Resolution = { readonly kind: string; readonly path?: string };
@@ -29,46 +29,46 @@ function isSourceCode(value: unknown): value is TSESLint.SourceCode {
   return value instanceof ParsedSourceCode;
 }
 
-function parsedModule(filename: string): FileContext | undefined {
-  const read = readTextFile(filename);
-  if (read.kind !== 'read') {
-    return undefined;
-  }
+type ParsedText =
+  { readonly kind: 'parsed'; readonly sourceCode: unknown } | { readonly kind: 'malformed' };
+
+function parsedText(text: string, filename: string): ParsedText {
   try {
-    const parsed = parseForESLint(read.text, {
+    const parsed = parseForESLint(text, {
       filePath: TYPED_FILE.test(filename) ? filename : `${filename}.tsx`,
       ecmaFeatures: { jsx: !PLAIN_TYPED_FILE.test(filename) },
       comment: true,
       loc: true,
       range: true,
       tokens: true,
-      warnOnUnsupportedTypeScriptVersion: false,
+      onUnsupportedTypeScriptVersion: 'ignore',
     });
-    const sourceCode: unknown = Reflect.construct(ParsedSourceCode, [
-      { ...parsed, text: read.text },
-    ]);
-    return isSourceCode(sourceCode) ? { sourceCode, filename } : undefined;
+    const sourceCode: unknown = Reflect.construct(ParsedSourceCode, [{ ...parsed, text }]);
+    return { kind: 'parsed', sourceCode };
   } catch {
-    return undefined;
+    return { kind: 'malformed' };
   }
+}
+
+function parsedModule(filename: string): FileContext | undefined {
+  const read = readTextFile(filename);
+  const parsed = read.kind === 'read' ? parsedText(read.text, filename) : undefined;
+  return parsed?.kind === 'parsed' && isSourceCode(parsed.sourceCode)
+    ? { sourceCode: parsed.sourceCode, filename }
+    : undefined;
 }
 
 const modules: StampedCache<FileContext | undefined> = new Map();
 
 function moduleName(node: TSESTree.Node): string | undefined {
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return node.name;
-  }
-  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
-    ? node.value
-    : undefined;
+  return node.type === AST_NODE_TYPES.Literal ? String(node.value) : nameOf(node);
 }
 
 function importOf({ node, type, parent }: TSESLint.Scope.Definition): Import | undefined {
   if (
     type !== DefinitionType.ImportBinding ||
     node.type !== AST_NODE_TYPES.ImportSpecifier ||
-    parent?.type !== AST_NODE_TYPES.ImportDeclaration
+    parent.type !== AST_NODE_TYPES.ImportDeclaration
   ) {
     return undefined;
   }
@@ -79,11 +79,10 @@ function importOf({ node, type, parent }: TSESLint.Scope.Definition): Import | u
 type NamedExport = { readonly local: string; readonly source: string | undefined };
 
 function namedExport({ sourceCode }: FileContext, name: string): NamedExport | undefined {
-  for (const statement of sourceCode.ast.body) {
-    const { specifiers, source } =
-      statement.type === AST_NODE_TYPES.ExportNamedDeclaration
-        ? statement
-        : { specifiers: [], source: null };
+  const statements = sourceCode.ast.body.filter(
+    (statement) => statement.type === AST_NODE_TYPES.ExportNamedDeclaration,
+  );
+  for (const { specifiers, source } of statements) {
     const found = specifiers.find(({ exported }) => moduleName(exported) === name);
     if (found !== undefined) {
       return { local: moduleName(found.local) ?? name, source: source?.value };
@@ -131,11 +130,16 @@ function followed(module: FileContext, { specifier, name }: Import): Followed {
 
 export function declarationOf(module: FileContext, identifier: TSESTree.Identifier): Declared {
   const definition = soleDefinition(module, identifier);
-  let current = definition === undefined ? declared(undefined) : definedAs(module, definition);
-  for (let hop = 0; hop < MAX_HOPS && current.kind === 'import'; hop += 1) {
-    current = followed(current.module, current.wanted);
+  const hops = [definition === undefined ? declared(undefined) : definedAs(module, definition)];
+  for (const hop of hops) {
+    if (hop.kind === 'declared') {
+      return hop.declared;
+    }
+    if (hops.length <= MAX_HOPS) {
+      hops.push(followed(hop.module, hop.wanted));
+    }
   }
-  return current.kind === 'declared' ? current.declared : undefined;
+  return undefined;
 }
 
 export function declarationAt(module: FileContext, node: TSESTree.Node): Declaration | undefined {

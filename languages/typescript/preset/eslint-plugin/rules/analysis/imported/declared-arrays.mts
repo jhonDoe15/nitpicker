@@ -16,15 +16,33 @@ import { constantValue, declarationAt, type Place } from './source-modules.mts';
 type Candidate = Place & { readonly awaited: boolean };
 type Shape = 'array' | 'other' | readonly Candidate[];
 
+type Wrapper =
+  | TSESTree.ChainExpression
+  | TSESTree.TSAsExpression
+  | TSESTree.TSNonNullExpression
+  | TSESTree.TSSatisfiesExpression
+  | TSESTree.TSTypeAssertion;
+
 const { DefinitionType } = TSESLint.Scope;
 const ARRAY = 'array';
 const OTHER = 'other';
 const MAX_CANDIDATES = 200;
+const WRAPPERS = new Set<string>([
+  'ChainExpression',
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
 const FUNCTIONS = new Set<string>([
   'ArrowFunctionExpression',
   'FunctionDeclaration',
   'FunctionExpression',
 ]);
+
+function isWrapper(node: TSESTree.Node): node is Wrapper {
+  return WRAPPERS.has(node.type);
+}
 
 function shapeOfAll(candidate: Candidate, nodes: readonly TSESTree.Node[]): Shape {
   return nodes.length === 0 ? OTHER : nodes.map((node) => ({ ...candidate, node }));
@@ -51,24 +69,21 @@ function referenceShape(candidate: Candidate, type: TSESTree.TSTypeReference): S
 
 function typeShape(candidate: Candidate): Shape | undefined {
   const { node } = candidate;
-  switch (node.type) {
-    case AST_NODE_TYPES.TSArrayType:
-    case AST_NODE_TYPES.TSTupleType:
-      return ARRAY;
-    case AST_NODE_TYPES.TSTypeOperator:
-      return node.operator === 'readonly' && node.typeAnnotation !== undefined
-        ? [{ ...candidate, node: node.typeAnnotation }]
-        : OTHER;
-    case AST_NODE_TYPES.TSUnionType:
-      return shapeOfAll(
-        candidate,
-        node.types.filter((member) => !EMPTY_TYPES.has(member.type)),
-      );
-    case AST_NODE_TYPES.TSTypeReference:
-      return referenceShape(candidate, node);
-    default:
-      return undefined;
+  if (node.type === AST_NODE_TYPES.TSArrayType || node.type === AST_NODE_TYPES.TSTupleType) {
+    return ARRAY;
   }
+  if (node.type === AST_NODE_TYPES.TSTypeOperator) {
+    return node.operator === 'readonly' && node.typeAnnotation !== undefined
+      ? [{ ...candidate, node: node.typeAnnotation }]
+      : OTHER;
+  }
+  if (node.type === AST_NODE_TYPES.TSUnionType) {
+    return shapeOfAll(
+      candidate,
+      node.types.filter((member) => !EMPTY_TYPES.has(member.type)),
+    );
+  }
+  return node.type === AST_NODE_TYPES.TSTypeReference ? referenceShape(candidate, node) : undefined;
 }
 
 function splitsText(node: TSESTree.Node): boolean {
@@ -122,26 +137,22 @@ function nameShape(candidate: Candidate, identifier: TSESTree.Identifier): Shape
 
 function valueShape(candidate: Candidate): Shape {
   const { node } = candidate;
-  switch (node.type) {
-    case AST_NODE_TYPES.ArrayExpression:
-      return ARRAY;
-    case AST_NODE_TYPES.Identifier:
-      return nameShape(candidate, node);
-    case AST_NODE_TYPES.CallExpression:
-      return callShape(candidate, node);
-    case AST_NODE_TYPES.AwaitExpression:
-      return [{ ...candidate, node: node.argument, awaited: true }];
-    case AST_NODE_TYPES.ConditionalExpression:
-      return shapeOfAll(candidate, [node.consequent, node.alternate]);
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSNonNullExpression:
-    case AST_NODE_TYPES.TSSatisfiesExpression:
-    case AST_NODE_TYPES.TSTypeAssertion:
-      return [{ ...candidate, node: node.expression }];
-    default:
-      return OTHER;
+  if (node.type === AST_NODE_TYPES.ArrayExpression) {
+    return ARRAY;
   }
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return nameShape(candidate, node);
+  }
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return callShape(candidate, node);
+  }
+  if (node.type === AST_NODE_TYPES.AwaitExpression) {
+    return [{ ...candidate, node: node.argument, awaited: true }];
+  }
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return shapeOfAll(candidate, [node.consequent, node.alternate]);
+  }
+  return isWrapper(node) ? [{ ...candidate, node: node.expression }] : OTHER;
 }
 
 export function isDeclaredArray(module: FileContext, node: TSESTree.Node | undefined): boolean {
