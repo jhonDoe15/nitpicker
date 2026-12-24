@@ -65,12 +65,9 @@ function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | und
 }
 
 function followsBoundary(tokens: readonly Token[], at: number, member: boolean): boolean {
-  const before = tokens[at - 1];
-  if (before === undefined) {
-    return false;
-  }
-  const annotated = before.kind === 'identifier' && textAt(tokens, at - 2) === '@';
-  return BEFORE_DECLARATION.has(before.text) || annotated || (member && MODIFIERS.has(before.text));
+  const before = textAt(tokens, at - 1);
+  const annotated = tokens[at - 1]?.kind === 'identifier' && textAt(tokens, at - 2) === '@';
+  return BEFORE_DECLARATION.has(before) || annotated || (member && MODIFIERS.has(before));
 }
 
 function declarationAt(source: SourceFile, index: number, member = false): Declared | undefined {

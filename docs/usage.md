@@ -2195,7 +2195,8 @@ remove it. The same rules run on every preset whose column in the
   public functions only forward to one other class or module of the project, which other code
   already calls directly.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
-  own the whole operation.
+  own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
+  calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
 - `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
   passes it or every call passes the same constant that the body branches on.
 - `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
@@ -2835,7 +2836,7 @@ runs only when `--fix --rule` names one of its rules.
 | kotlin | `catch-log-without-exception`, `CommentedOutCode`, `GeneratedOnHandWrittenCode`, `FocusedTest`, `ValidationAnnotationTarget` | `kotlin-catch-log-without-exception` and its siblings | passes the exception to the logger, deletes commented-out code, drops the marker or focus, writes `@field:` |
 | kotlin | `LogStringConcatenation`, `MayBeConst` on non-private properties, `UseIsNullOrEmpty`, `UseOrEmpty`, `UnusedPrivateProperty`, `UnusedPrivateMember`, `ExplicitGarbageCollectionCall`, `JvmSyntheticOnHandWrittenCode`, `MutationIgnoreMarker`, `SortForExtreme` (the `first()` forms only when the build files declare Kotlin 1.7 or later), `PlainTextRegex`, `SpringDataNoSaveInLoop`, `SleepInsteadOfDelay`, `EntityLoadedForExistence` (`findById` forms) | `kotlin-use-is-null-or-empty` and its siblings | `review`, `SortForExtreme`, `PlainTextRegex`, `SpringDataNoSaveInLoop` recipes: they run only when their rule is selected, because the text does not prove them |
 | kotlin | `test-runtime/test-not-run` | `kotlin-unrun-test-rename` | `review` recipe: renames a Kotlin `IT` test class and its file to `Test` in a Maven build that configures neither Failsafe nor Surefire, so Surefire collects it; Gradle builds, taken names and referenced classes stay |
-| kotlin | `kotlin-source/HttpWithoutTimeout` | `kotlin-http-timeout` | `review` recipe: adds a ten-second timeout to a java.net.http request, a JAX-RS client builder or an HttpURLConnection; other clients stay |
+| kotlin | `kotlin-source/HttpWithoutTimeout` | `kotlin-http-timeout` | `review` recipe: adds a ten-second timeout to a java.net.http request, a JAX-RS client builder or an HttpURLConnection in a local variable; a connection held in a property and other clients stay |
 | kotlin | `pmd/StaticForwardingWrapper` | `kotlin-forwarding-wrapper` | `review` recipe: points the callers of a top-level function that only passes its parameters to a same-signature function at the target and deletes the wrapper; stays when Java code calls it, a caller names arguments, or the wrapper has an annotation or another overload |
 | kotlin | `kotlin-source/CompatibilityShim` | `kotlin-compatibility-shim` | `review` recipe: moves the users of a type alias to its target, or the callers of a deprecated function that only forwards its parameters, and deletes the shim; stays when Java code, a clashing name, named arguments or extra behaviour are involved |
 | kotlin | `pmd/RetryInTest` | `kotlin-retry-in-test` | `review` recipe: turns a Pioneer or rerunner retry annotation into a plain JUnit test, drops the TestNG `retryAnalyzer` argument and the Kotest `retries` setting; retry analyzer classes and multi-line values stay |
@@ -4620,11 +4621,13 @@ took about 70% less CPU time on 24 Backstage packages. To use it:
 
 It is not the default, because it is a release candidate (nitpicker pins its exact version) and its
 findings differ a little. It follows newer releases of tsgolint than the one nitpicker installs. On
-those packages 75 of about 11,100 findings were new and 23 were gone. Two differences are known to be
-wrong:
+those packages 75 of about 11,100 findings were new and 23 were gone. One difference is known to be
+wrong: `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
 
-- `no-deprecated` can report a key of an object literal that only another type of a union deprecates.
-- `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
+By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
+even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
+the reports. They stay where the engine does not run, where it cannot read a file, and in a project
+without a typed rule of nitpicker's own, for which the engine would have to load the types first.
 
 On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
 report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works

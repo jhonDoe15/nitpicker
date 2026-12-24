@@ -644,6 +644,7 @@ dependencies = [
  "rayon",
  "regex",
  "roxmltree",
+ "rustc-hash",
  "serde",
  "serde_json",
  "sha2",

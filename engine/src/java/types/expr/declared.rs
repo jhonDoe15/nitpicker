@@ -137,6 +137,14 @@ impl Resolver<'_> {
         }
     }
 
+    /// Whether both branches of a `?:` have the type arguments of the type they share. Where members are read as
+    /// declared, javac makes a type up for branches that differ in them, which the engine does not.
+    pub(super) fn shared_as_declared(&self, one: &Type, other: &Type, shared: &Type) -> bool {
+        let Type::Class(name, given) = shared else { return true };
+        let holds = |branch: &Type| self.index.declared_arguments_as(branch, name).unwrap_or_default() == *given;
+        !self.as_declared || (holds(one) && holds(other))
+    }
+
     fn erased_bound(&self, at: Node, kind: &Type) -> Option<Type> {
         let Type::Variable(name) = kind else { return Some(kind.erased()) };
         match self.upper_bounds(at, name)?.as_slice() {

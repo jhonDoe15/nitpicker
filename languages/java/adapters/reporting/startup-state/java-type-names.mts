@@ -46,7 +46,7 @@ export function namesOf(clean: string): Names {
   return { pkg: PACKAGE.exec(clean)?.[1] ?? '', imports, wildcards };
 }
 
-function candidates(names: Names, written: string): string[] {
+export function candidates(names: Names, written: string): string[] {
   const name = written.replaceAll(/\s/gu, '');
   const imported = names.imports.get(name);
   if (name.includes('.') || imported !== undefined) {

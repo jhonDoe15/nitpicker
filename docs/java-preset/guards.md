@@ -85,7 +85,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   non-private methods and constructors only, so a private helper called with fixed names is fine,
   and names a parameter used on its own or in a `+` expression (`resolve(name + ".txt")`); only a
   `normalize()`, a real-path call or a `startsWith` on a `Path` counts as the check, not
-  `name.startsWith("x")`.
+  `name.startsWith("x")`. In a Gradle or Maven run that holds every caller, a line is not reported when
+  every call outside tests passes a literal, a constant or a system property or environment variable of a literal name
+  (`fixedPaths` in the engine README lists the conditions). A published library's callers are not in view, so
+  its methods stay reported.
   `SignatureDeclareThrowsException` skips overriding
   methods, a method that takes Spring Security's `HttpSecurity`, `WebSecurity`,
   `AuthenticationConfiguration` or `AuthenticationManagerBuilder` (whose methods declare
@@ -128,7 +131,12 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
   `javac/synchronization` for locking on value-based instances (`javac/identity` when javac 25 or later runs the
   compile, which names the category so).
-  On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, Lombok, an
+  The Rust engine answers first, and javac lints only the files the engine hands back. A source set with
+  Lombok is answered too, from the class files of the project's own compile. A cast to a raw type that
+  the code does not compile without (`List<Integer> x = (List) (f ? raw : names)`) is not reported,
+  although javac calls it redundant; when javac lints every file, because the engine did not run, it
+  is.
+  On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, an
   option it does not model) or hands files back, the lint is read from the project's own compile instead
   of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose
   arguments have no `-Werror`, which keeps its own policy and the separate javac) drops

@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { matchingClose } from '../../../../../shared/source-text/brackets/matching-close.mts';
 import { declaredTypes } from '../types/declared-types.mts';
 import type { SourceView } from '../log-forging/evidence/method-headers.mts';
@@ -51,7 +52,7 @@ function readsSource(block: Block, value: string): boolean {
   return system === undefined ? getsConfiguration(block, value) : LITERALS.test(system.trim());
 }
 
-function readsConfiguration(block: Block, value: string): boolean {
+function convertedValue(block: Block, value: string): string {
   const layers = [value];
   for (const layer of layers) {
     const [, owner, conversion, inner] = CONVERSION.exec(layer) ?? [];
@@ -62,7 +63,11 @@ function readsConfiguration(block: Block, value: string): boolean {
       layers.push(String(inner).trim());
     }
   }
-  const core = layers.at(-1) ?? value;
+  return lastOf(layers, value);
+}
+
+function readsConfiguration(block: Block, value: string): boolean {
+  const core = convertedValue(block, value);
   if (new RegExp(`^${LITERAL}$`, 'u').test(core)) {
     return true;
   }

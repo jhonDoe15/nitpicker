@@ -211,6 +211,12 @@ describe('verifyEdits', () => {
       ],
       'src/use.ts',
     ],
+    ['deletes a module its importer keeps using', [{ type: 'delete', path: TARGET }], 'src/use.ts'],
+    [
+      'moves a module away from its importer',
+      [{ type: 'move', from: TARGET, to: 'src/moved.ts' }],
+      'src/use.ts',
+    ],
     [
       'overwrites it without the export',
       [{ type: 'write', path: TARGET, text: 'export {};\n' }],
@@ -223,6 +229,15 @@ describe('verifyEdits', () => {
     ],
   ])('refuses a change that %s', (_name, edits, broken) => {
     expect(verify(edits)).toBe(`the change would add errors to ${broken}`);
+  });
+
+  it('accepts a delete together with the only importer', () => {
+    expect(
+      verify([
+        { type: 'delete', path: TARGET },
+        { type: 'delete', path: 'src/use.ts' },
+      ]),
+    ).toBeUndefined();
   });
 
   it('refuses an edit that writes an error into a new file', () => {

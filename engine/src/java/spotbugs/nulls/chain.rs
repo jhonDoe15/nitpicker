@@ -43,11 +43,16 @@ fn links(at: Node) -> Vec<(Node, bool)> {
 }
 
 /// Whether a name is a local variable or parameter that nothing in `scope` assigns.
-fn kept(context: &Context, name: Node, scope: Node) -> bool {
+pub(super) fn kept(context: &Context, name: Node, scope: Node) -> bool {
     let text = context.text(name);
     if !matches!(context.resolver.binding(name, text), Some(Binding::Local(_))) {
         return false;
     }
+    !assigned(context, text, scope)
+}
+
+/// Whether anything in `scope` assigns a variable of this name.
+pub(super) fn assigned(context: &Context, text: &str, scope: Node) -> bool {
     let mut assigned = false;
     walk(scope, |part| {
         let target = match part.kind() {
@@ -57,7 +62,7 @@ fn kept(context: &Context, name: Node, scope: Node) -> bool {
         };
         assigned |= target.is_some_and(|target| context.text(unwrap(target)) == text);
     });
-    !assigned
+    assigned
 }
 
 /// Whether a call without arguments gives the same answer twice in a row.

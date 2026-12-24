@@ -2,7 +2,6 @@ import type {
   AnalysisClass,
   AnalysisFunction,
   Distribution,
-  Measured,
   Metric,
   ProductionAnalysis,
   Ranked,
@@ -24,8 +23,13 @@ function percentile(values: readonly number[], fraction: number): number | undef
   return sorted[Math.ceil(fraction * sorted.length) - 1];
 }
 
-function distribution(entries: readonly Measured[], property: Metric): Distribution {
-  const values = entries.map((entry) => entry[property] ?? 0);
+type Measures<Name extends Metric> = Readonly<Record<Name, number>>;
+
+function distribution<Name extends Metric>(
+  entries: readonly Measures<Name>[],
+  property: Name,
+): Distribution {
+  const values = entries.map((entry) => entry[property]);
   return {
     p50: percentile(values, MEDIAN),
     p90: percentile(values, NINETIETH),
@@ -34,13 +38,20 @@ function distribution(entries: readonly Measured[], property: Metric): Distribut
   };
 }
 
-function rank<Entry extends Ranked>(entries: readonly Entry[], property: Metric): Entry[] {
+function nameOf(entry: Ranked): string {
+  return entry.function ?? entry.class ?? '';
+}
+
+function rank<Name extends Metric, Entry extends Measures<Name> & Ranked>(
+  entries: readonly Entry[],
+  property: Name,
+): Entry[] {
   return [...entries]
     .sort(
       (left, right) =>
-        (right[property] ?? 0) - (left[property] ?? 0) ||
+        right[property] - left[property] ||
         left.source.localeCompare(right.source) ||
-        (left.function ?? left.class ?? '').localeCompare(right.function ?? right.class ?? ''),
+        nameOf(left).localeCompare(nameOf(right)),
     )
     .slice(0, RANKING_SIZE);
 }

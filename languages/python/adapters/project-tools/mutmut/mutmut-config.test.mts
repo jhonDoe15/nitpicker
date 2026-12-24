@@ -305,6 +305,20 @@ describe('the mutmut table of a project', () => {
     });
   });
 
+  it('names the checked pyproject.toml that does not parse beside a valid policy root', () => {
+    const policyRoot = temporaryRoot();
+    writeFiles(policyRoot, { 'pyproject.toml': '[tool.mutmut]\nsource_paths = ["src"]\n' });
+    const context = configurationContext({ 'pyproject.toml': '[tool.mutmut\n' });
+
+    expect(() => {
+      ensureMutmutConfiguration({
+        ...context,
+        policyRoot,
+        toolPrecedence: { mutmut: ['project'] },
+      });
+    }).toThrow(/^pyproject\.toml could not be parsed \(Invalid TOML document[\s\S]+\): fix it$/u);
+  });
+
   it('names the keys nitpicker does not carry over', () => {
     expect(
       ignoredMutmutKeys({ also_copy: [], source_paths: [], paths_to_mutate: [], debug: true }),

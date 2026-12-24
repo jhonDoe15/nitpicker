@@ -25,6 +25,7 @@ const temporaries = createTemporaries();
 function engineAnswering(
   findings: readonly string[],
   handedBack: readonly string[],
+  more: readonly Readonly<Record<string, string>>[] = [],
 ): EngineLintHooks {
   return {
     environment: { NITPICKER_ENGINE: process.execPath },
@@ -34,13 +35,14 @@ function engineAnswering(
         args[args.indexOf('--out') + 1] ?? '',
         JSON.stringify({
           schemaVersion: 1,
-          findings: findings.map((file) => ({
-            file,
-            rule: 'rawtypes',
-            line: 3,
-            column: 0,
-            message: 'found raw type: List',
-          })),
+          findings: [
+            ...findings.map((file) => ({
+              file,
+              rule: 'rawtypes',
+              message: 'found raw type: List',
+            })),
+            ...more,
+          ].map((row) => ({ ...row, line: 3, column: 0 })),
           handBacks: handedBack.map((file) => ({
             file,
             rules: ['rawtypes'],
@@ -210,6 +212,20 @@ describe('runJavacLint', () => {
       headers,
       failed,
     });
+  });
+
+  it('drops the casts the engine found needed from what javac says of a handed back file', () => {
+    const { plan, first, other } = twoSources(
+      'package demo;\nclass B {\n  String a = (String) "a";\n  String b = (String) "b";\n}\n',
+    );
+    const casts = [{ file: other, rule: 'needed-cast', message: 'redundant cast to String' }];
+
+    const { report } = lint(plan, undefined, engineAnswering([first], [other], casts));
+
+    expect(warningHeaders(report)).toEqual([
+      RAW_A,
+      'src/main/java/demo/B.java:4: warning: [cast] redundant cast to String',
+    ]);
   });
 
   it('writes the compiler output to the failure report when the lint compile fails', () => {

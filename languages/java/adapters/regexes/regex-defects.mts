@@ -14,14 +14,20 @@ import {
 } from '../../../../core/tooling/regex-patterns/pattern-defects.mts';
 import { withProjectEnumPredicates } from '../review-rules/enum-predicates.mts';
 import { offsetOf } from '../review-rules/java-sources.mts';
+import { runsOnceInMigration, staysQuick } from './migration-patterns.mts';
 import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 
 type Literal = { readonly value: string; readonly end: number };
-type PatternSite = { readonly pattern: string; readonly flags: string };
+type PatternSite = {
+  readonly pattern: string;
+  readonly flags: string;
+  readonly inMigration: boolean;
+};
 
 const routeSentence: RegExp = ROUTE_SENTENCE;
 const KINDS = new Map(Object.entries(JVM_REGEX_RULES).map(([kind, rule]) => [rule, kind]));
+const BACKTRACKING = 'backtracking';
 const ESCAPES: Readonly<Record<string, string>> = {
   b: '\b',
   t: '\t',
@@ -112,7 +118,9 @@ function patternAt(projectRoot: string, finding: JavaFinding): PatternSite | und
     return undefined;
   }
   const flags = flagsAfter(text, { start: literal.start, end: literal.end });
-  return flags === undefined ? undefined : { pattern: literal.value, flags };
+  return flags === undefined
+    ? undefined
+    : { pattern: literal.value, flags, inMigration: runsOnceInMigration(text, literal.start) };
 }
 
 function defectFindings(
@@ -137,6 +145,10 @@ function defectFindings(
   );
   return defects
     .filter((defect) => fieldOf(defect, 'kind') === KINDS.get(finding.rule))
+    .filter(
+      (defect) =>
+        !site.inMigration || fieldOf(defect, 'kind') !== BACKTRACKING || !staysQuick(site.pattern),
+    )
     .flatMap((defect) => {
       const key = `${textOf(fieldOf(defect, 'rule'))}\0${site.pattern}`;
       const occurrence = nextOccurrence(`${finding.path}\0${key}`);

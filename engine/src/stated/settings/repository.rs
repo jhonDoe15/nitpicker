@@ -43,7 +43,7 @@ fn root_of(project: &Path) -> PathBuf {
 fn is_skipped(folder: &Path) -> bool {
     let name = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default();
     let in_package = || folder.parent().is_some_and(|parent| MANIFESTS.iter().any(|file| parent.join(file).is_file()));
-    SKIPPED.contains(&name) || (BUILT.contains(&name) && in_package())
+    SKIPPED.contains(&name) || (BUILT.contains(&name) && in_package() && !folder.join("Cargo.toml").is_file())
 }
 
 fn listed(root: &Path) -> Vec<PathBuf> {
@@ -80,19 +80,30 @@ fn package(file: &File, [libraries, tools]: &mut [HashSet<String>; 2]) -> Option
     Some(Package { folder: folder.to_string(), name, exposes })
 }
 
+/// What `read` makes of each file under a repository's root that `keeps` lets in, in the order of their paths.
+pub fn each_file<T: Send>(root: &Path, keeps: fn(&Path) -> bool, read: impl Fn(File) -> T + Sync) -> Vec<T> {
+    let kept: Vec<PathBuf> = listed(root).into_iter().filter(|path| keeps(path)).collect();
+    let open = |path: &PathBuf| {
+        let bytes = std::fs::read(path).ok()?;
+        let text =
+            String::from_utf8(bytes).unwrap_or_else(|lost| String::from_utf8_lossy(lost.as_bytes()).into_owned());
+        Some(read(File { path: relative(root, path)?, text }))
+    };
+    kept.par_iter().filter_map(open).collect()
+}
+
+/// Whether every git submodule of the repository is checked out.
+pub fn is_whole(root: &Path) -> bool {
+    let modules = std::fs::read_to_string(root.join(".gitmodules")).unwrap_or_default();
+    modules.lines().filter_map(|line| line.trim().strip_prefix("path")?.trim_start().strip_prefix('=')).all(|path| {
+        std::fs::read_dir(root.join(path.trim())).is_ok_and(|mut entries| entries.next().is_some())
+    })
+}
+
 impl Repository {
     pub fn open(project: &Path) -> Repository {
         let root = root_of(project);
-        let files: Vec<File> = listed(&root)
-            .par_iter()
-            .filter(|path| super::mentions::may_read(path))
-            .filter_map(|path| {
-                let bytes = std::fs::read(path).ok()?;
-                let text = String::from_utf8(bytes)
-                    .unwrap_or_else(|lost| String::from_utf8_lossy(lost.as_bytes()).into_owned());
-                Some(File { path: relative(&root, path)?, text })
-            })
-            .collect();
+        let files = each_file(&root, super::mentions::may_read, |file| file);
         let mut named = [HashSet::new(), HashSet::new()];
         let packages: Vec<Package> = files.iter().filter_map(|file| package(file, &mut named)).collect();
         for package in &packages {
@@ -105,10 +116,7 @@ impl Repository {
     }
 
     pub fn is_whole(&self) -> bool {
-        let modules = std::fs::read_to_string(self.root.join(".gitmodules")).unwrap_or_default();
-        modules.lines().filter_map(|line| line.trim().strip_prefix("path")?.trim_start().strip_prefix('=')).all(|path| {
-            std::fs::read_dir(self.root.join(path.trim())).is_ok_and(|mut entries| entries.next().is_some())
-        })
+        is_whole(&self.root)
     }
 
     pub fn relative(&self, path: &Path) -> Option<String> {

@@ -14,7 +14,12 @@ const steps = [begin, write, commit, rollback];
 
 function caller(file: string, name: string, calls: readonly Fields[]) {
   return fn(owner(file), name, {
-    calls: calls.map((call: Fields, line: number) => ({ receiver: 's', line: line + 3, ...call })),
+    calls: calls.map((call: Fields, at: number) => ({
+      receiver: 's',
+      line: at + 3,
+      statement: `0:${String(at)}`,
+      ...call,
+    })),
   });
 }
 

@@ -785,6 +785,12 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   above ASCII, other flags and text blocks. A constant or a `+` join is not read. The Kotlin preset
   reports the same as `kotlin-source/RegexPartDefect` and `kotlin-source/BacktrackingRegex`, the
   Python preset as `regex-part-defect` and `regex-backtracking`.
+  In the Java preset only, `BacktrackingRegex` skips a pattern in a database migration, which runs once and serves no
+  request, when the pattern has at most two unbounded quantifiers, no repeated group and no backreference (cubic time at
+  worst). The class extends or implements Flyway's `BaseJavaMigration` or `JavaMigration` or Liquibase's
+  `CustomTaskChange` or `CustomSqlChange`, or carries Mongock's `@ChangeUnit`, and only its migration method reaches the
+  pattern, directly or through private members. Text read from a database elsewhere stays reported, since users often
+  wrote it.
 - `LogFormatArguments` and `LogExceptionFirst` (in `pmd-ruleset.xml`, so main and test sources)
   cover the logging APIs whose format neither PMD's `InvalidLogMessageFormat` (SLF4J and Log4j 2
   `{}`) nor Error Prone's `FormatString` (methods annotated `@FormatMethod`) reads. They find the

@@ -44,7 +44,10 @@ Part of the [Java preset guide](../java-preset.md).
   Node by `checkstyle-merge.mjs` between two Gradle runs (the first exports nitpicker's config, the second
   gets the merged file as `-Pnitpicker.checkstyle.mergedConfig`) and by `writeCheckstyleSetup` for Maven): the project's property
   values win for the modules both configs name, the modules only one names stay, so nitpicker's
-  checks are never dropped, and the merged file still runs on the pinned Checkstyle. Decision to review: google_checks is noisy on
+  checks are never dropped, and the merged file still runs on the pinned Checkstyle. The engine
+  answers the modules the project leaves as nitpicker has them and applies the project's suppression
+  files, and Checkstyle runs only the modules that are left. It runs the whole merged file when the
+  engine is off or fails, or cannot apply a filter or setting of the project. Decision to review: google_checks is noisy on
   code that was never written for it, but the gate is differential, so existing violations stay
   baselined and only new ones fail.
 - **Ingestion.** `ingestCheckstyle` (X6) unchanged, `tool` `checkstyle`, absolute file paths made
@@ -102,6 +105,10 @@ differs from the original tool's:
   takes `fall through`, `falls through`, `fallthru` or `fall-through` only as words of their own, so
   `// Waterfall through the pipe` still reports. So does a comment that denies it (`// NOT fall through`,
   `// must never fall through`, `// no fallthrough`) or that uses the idiom `fall through the cracks` (#4602).
+- **An escaped backslash starts no escape sequence.** Checkstyle's IllegalTokenText looks for `\u0009`, `\011` and the
+  like anywhere in a literal, so it also reports `"\\u0009"`, which is a backslash followed by the text `u0009`. The engine
+  reports a match only when an even number of backslashes stands before it (#5812). Checkstyle itself, where it still
+  runs, reports both.
 - **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a

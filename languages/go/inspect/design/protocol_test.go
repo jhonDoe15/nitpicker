@@ -104,6 +104,51 @@ func describeCall(call calls.Call) string {
 	return text
 }
 
+const staged = `package app
+
+import "example.com/shop/db"
+
+func Staged(s *db.Session, ready bool) error {
+	s.Begin()
+	if err := s.Check(); err != nil {
+		return err
+	}
+	s.Write()
+	if ready {
+		s.Write()
+		s.Commit()
+	}
+	if err := s.Check(); err == nil {
+		s.Commit()
+	}
+	failed := s.Check()
+	defer s.Rollback()
+	_ = s.Check()
+	switch {
+	case ready:
+		s.Commit()
+	}
+	return failed
+}
+`
+
+func TestPlacesCallsThatAreWholeStatements(t *testing.T) {
+	checked := session + "\nfunc (s *Session) Check() error { return nil }\n"
+	facts := factsOf(t, map[string]string{"db/session.go": checked, "app/staged.go": staged})
+	var places []string
+	for _, call := range callableNamed(t, facts, "app/staged.go#Staged").Calls {
+		list, at, _ := strings.Cut(call.Statement, ":")
+		places = append(places, fmt.Sprintf("%d %t %s", call.Line, list == "0", at))
+	}
+	want := []string{
+		"6 true 0", "7 true 1", "10 true 2", "12 false 0", "13 false 1", "15 false ", "16 false 0",
+		"18 false ", "19 false ", "20 true 6", "23 false 0",
+	}
+	if !reflect.DeepEqual(places, want) {
+		t.Fatalf("places %v", places)
+	}
+}
+
 func TestKeysCallsByTheValueTheyAreMadeOn(t *testing.T) {
 	got := renderedCalls(t, "app/save.go#Store.Hold")
 	if !reflect.DeepEqual(got, []string{"8 Begin recv=this.session"}) {

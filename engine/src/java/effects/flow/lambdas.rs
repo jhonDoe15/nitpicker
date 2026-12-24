@@ -22,7 +22,7 @@ pub struct Use {
     pub captured: usize,
 }
 
-const FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
+pub(super) const FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
 
 fn consumer(flow: &MethodFlow, created: usize) -> (Option<usize>, usize) {
     if !flow.analyzed() {
