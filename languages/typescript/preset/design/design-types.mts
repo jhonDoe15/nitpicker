@@ -106,6 +106,8 @@ export type DesignFacts = {
   depth?: readonly unknown[];
   unused?: readonly unknown[];
   needless?: readonly unknown[];
+  steps?: readonly unknown[];
+  unread?: readonly unknown[];
 };
 
 export type CallableFact = {

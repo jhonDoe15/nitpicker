@@ -51,20 +51,24 @@ type Ledger struct {
 	writes   []int
 }
 
+func checked(value int) int {
+	return max(value, 0)
+}
+
 func (l *Ledger) ReadFirst() int {
-	return l.readings[0]
+	return checked(l.readings[0])
 }
 
 func (l *Ledger) ReadLast() int {
-	return l.readings[len(l.readings)-1]
+	return checked(l.readings[len(l.readings)-1])
 }
 
 func (l *Ledger) WriteOne(value int) {
-	l.writes = append(l.writes, value)
+	l.writes = append(l.writes, checked(value))
 }
 
 func (l *Ledger) WriteTwo(value int) {
-	l.writes = append(l.writes, value, value)
+	l.writes = append(l.writes, checked(value), value)
 }
 `;
 
