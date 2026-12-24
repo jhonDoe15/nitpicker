@@ -1,5 +1,6 @@
 import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { reexportSteps } from '../facts/fact-graph.mts';
 import { featureFinding, productionImports, sortedBy } from './feature-boundaries.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -74,7 +75,8 @@ function persistentTargets(
 }
 
 function featureName(role: RoleLike): string {
-  return (role.directory ?? '').split('/').at(-1) ?? '';
+  const directory = present(role.directory);
+  return directory.slice(directory.lastIndexOf('/') + 1);
 }
 
 function isForeign(source: RoleLike, target: RoleLike): boolean {
@@ -140,7 +142,7 @@ export function foreignPersistenceFindings(
             target,
             source: featureName(context.roleOf(importer)),
             feature: featureName(context.roleOf(target)),
-            kind: kind === undefined ? undefined : KIND_WORDS[kind],
+            kind: KIND_WORDS[present(kind)],
             via: via.length === 0 ? '' : ` through ${via.join(', ')}`,
           },
         },

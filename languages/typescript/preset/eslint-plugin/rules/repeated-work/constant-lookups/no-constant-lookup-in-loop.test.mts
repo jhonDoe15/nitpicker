@@ -29,8 +29,17 @@ tester.run('no-constant-lookup-in-loop', rule, {
     'export function f(rows: string[]) { for (const row of rows) { console.log(new URL("/a", row).host); } }',
     'export function f() { return new URL("https://example.com").host; }',
     'export function f(rows: string[]) { for (const row of rows) { const url = new URL("https://example.com"); url.hash = row; console.log(url.href); } }',
+    'export class Card extends HTMLElement { f(rows: string[]) { for (const row of rows) { this.title = row; console.log(document.querySelector("[title]")); } } }',
   ],
   invalid: [
+    {
+      code: 'export function f(rows: string[]) { for (const row of rows) { let label = ""; label = row; console.log(label, document.querySelector("#total")); } }',
+      errors: [DOM('document.querySelector("#total")')],
+    },
+    {
+      code: 'export function f(rows: string[]) { const seen = new Set<string>(); for (const row of rows) { seen.add(row); console.log(document.querySelector("#total")); } }',
+      errors: [DOM('document.querySelector("#total")')],
+    },
     {
       code: 'export function f(rows: string[]) { for (const row of rows) { console.log(document.getElementById("total"), row); } }',
       errors: [DOM('document.getElementById("total")')],

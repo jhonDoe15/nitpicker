@@ -41,6 +41,7 @@ import type {
 } from '../project-types.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import { diskHint } from '../../../shared/messages/disk/disk-hint.mts';
+import { messageOf } from '../../../shared/values/readers.mts';
 
 type Planned = { readonly plan: MonorepoPlan; readonly files: readonly string[] };
 type Entry = { readonly cli: MonorepoCli; readonly currentProjectRoot: string };
@@ -146,9 +147,7 @@ async function finishedLater(
   try {
     return finish(await results);
   } catch (error) {
-    cli.stderr.write(
-      `nitpicker failed: ${withInternalFrames(error instanceof Error ? error.message : String(error), error)}\n`,
-    );
+    cli.stderr.write(`nitpicker failed: ${withInternalFrames(messageOf(error), error)}\n`);
     const hint = diskHint(error);
     if (hint !== undefined) {
       cli.stderr.write(`${hint}\n`);

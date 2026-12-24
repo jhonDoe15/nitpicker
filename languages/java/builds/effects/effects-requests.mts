@@ -46,7 +46,7 @@ export function effectsSession(
   const binary = findEngine(environment);
   return binary === undefined || !engineReadsJdk(javaHome)
     ? undefined
-    : sessionFor(['--jdk', javaHome], { binary, environment }, variables);
+    : sessionFor(['--jdk', javaHome], { binary, environment }, { variables });
 }
 
 export function submitEffectsModule(folder: string, module: SessionModule): void {

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { useCliFixtures } from '../test-support/cli-harness.mts';
@@ -425,5 +425,37 @@ describe('nitpicker rules', () => {
     });
     expect(run(['rules', '--bogus'])).toEqual({ exitCode: 2, stdout: '', stderr: RULES_USAGE });
     expect(run(['rules', '--help'])).toEqual({ exitCode: 0, stdout: RULES_USAGE, stderr: '' });
+  });
+
+  it('lists the message forms of a rule as an indented list', () => {
+    const { stdout } = run(['explain', 'coding-standards/doc-comment-content']);
+    const lines = stdout.split('\n');
+    const forms = lines.slice(lines.indexOf('Allowed forms by message:') + 1);
+
+    expect(forms.slice(0, 2).map((line) => line.split(':')[0])).toEqual([
+      '  - restatingDocComment',
+      '  - longDocComment',
+    ]);
+  });
+
+  it('lists the rules of the project around the current folder when none is given', () => {
+    const root = makeTemporaryRoot('nitpicker-reference-cwd-');
+    writeFileSync(path.join(root, 'nitpicker.config.json'), '{"preset":"java"}');
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const output = captureOutput();
+
+    try {
+      const exitCode = runCli({
+        arguments_: ['rules'],
+        environment: {},
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(listedIds(output.stdoutText)).toEqual(idsReportedBy('java'));
+    } finally {
+      cwd.mockRestore();
+    }
   });
 });

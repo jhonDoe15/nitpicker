@@ -43,7 +43,9 @@ const WRAPPER_KINDS = [
   AST_NODE_TYPES.ChainExpression,
 ];
 
-export function resolvedValue(context: SourceContext, node: MaybeNode): TSESTree.Node | undefined {
+export function resolvedValue(context: SourceContext, node: TSESTree.Node): TSESTree.Node;
+export function resolvedValue(context: SourceContext, node: MaybeNode): MaybeNode;
+export function resolvedValue(context: SourceContext, node: MaybeNode): MaybeNode {
   const seen = new Set<TSESTree.Node>();
   const steps = chainOf(node, (current) => {
     seen.add(current);
@@ -56,14 +58,25 @@ export function resolvedValue(context: SourceContext, node: MaybeNode): TSESTree
 
 function isListingCall(callee: TSESTree.Node): boolean {
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
-    const name = nameOf(callee.property) ?? '';
-    const owner = nameOf(callee.object) ?? '';
+    const name = String(nameOf(callee.property));
+    const owner = String(nameOf(callee.object));
     if (DIRECTORY_READS.has(name)) {
       return FS_OWNERS.has(owner);
     }
     return GLOB_OWNERS.has(owner) && (LISTINGS.has(name) || name === 'sync');
   }
-  return LISTINGS.has(nameOf(callee) ?? '');
+  return LISTINGS.has(String(nameOf(callee)));
+}
+
+function passedSources(call: TSESTree.CallExpression): readonly MaybeNode[] {
+  const { callee } = call;
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return [];
+  }
+  if (nameOf(callee.object) === 'Array' && nameOf(callee.property) === 'from') {
+    return [call.arguments[0]];
+  }
+  return PASS_STEPS.has(String(nameOf(callee.property))) ? [callee.object] : [];
 }
 
 function listingSources(value: TSESTree.Node): readonly MaybeNode[] {
@@ -72,17 +85,7 @@ function listingSources(value: TSESTree.Node): readonly MaybeNode[] {
       element?.type === AST_NODE_TYPES.SpreadElement ? [element.argument] : [],
     );
   }
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return [];
-  }
-  const { callee } = value;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return [];
-  }
-  if (nameOf(callee.object) === 'Array' && nameOf(callee.property) === 'from') {
-    return [value.arguments[0]];
-  }
-  return PASS_STEPS.has(nameOf(callee.property) ?? '') ? [callee.object] : [];
+  return value.type === AST_NODE_TYPES.CallExpression ? passedSources(value) : [];
 }
 
 export function isListing(context: SourceContext, start: MaybeNode): boolean {
@@ -117,28 +120,24 @@ export function joinedList(
 
 const PATH_MODULES = new Set(['path', 'node:path']);
 
-export function isPathDelimiter(context: SourceContext, node: MaybeNode): boolean {
-  if (node === undefined) {
-    return false;
-  }
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return (
-      nameOf(node.property) === 'delimiter' &&
-      ['path', 'posix', 'win32'].includes(nameOf(node.object) ?? '')
-    );
-  }
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
+const DELIMITER_OWNERS = new Set(['path', 'posix', 'win32']);
+
+function isImportedDelimiter(context: SourceContext, node: TSESTree.Identifier): boolean {
   const definition = findVariable(context, node, node.name)?.defs[0];
   return (
     definition?.type === DefinitionType.ImportBinding &&
     definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
     PATH_MODULES.has(definition.parent.source.value) &&
-    nameOf(
-      definition.node.type === AST_NODE_TYPES.ImportSpecifier
-        ? definition.node.imported
-        : undefined,
-    ) === 'delimiter'
+    definition.node.type === AST_NODE_TYPES.ImportSpecifier &&
+    nameOf(definition.node.imported) === 'delimiter'
   );
+}
+
+export function isPathDelimiter(context: SourceContext, node: MaybeNode): boolean {
+  if (node?.type === AST_NODE_TYPES.MemberExpression) {
+    return (
+      nameOf(node.property) === 'delimiter' && DELIMITER_OWNERS.has(String(nameOf(node.object)))
+    );
+  }
+  return node?.type === AST_NODE_TYPES.Identifier && isImportedDelimiter(context, node);
 }

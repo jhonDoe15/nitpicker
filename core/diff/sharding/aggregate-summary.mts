@@ -1,3 +1,4 @@
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 import {
   type Entry,
   type ShardReport,
@@ -135,11 +136,7 @@ function analyzerExclusions(analyzers: readonly Analyzer[]): string[] {
 }
 
 function firstSummary(shardReports: readonly ShardReport[]): ShardSummary {
-  const [first] = shardReports;
-  if (first === undefined) {
-    throw new Error('Quality shard aggregation needs at least one shard');
-  }
-  return first.summary;
+  return required(shardReports[0], 'quality shard report to aggregate').summary;
 }
 
 export function aggregateSummary({

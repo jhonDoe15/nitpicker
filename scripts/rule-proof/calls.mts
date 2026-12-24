@@ -99,9 +99,16 @@ function ruleArgs(target: Target, selection: Selection): string[] {
   return [RULES_FLAG, rules.join(',')];
 }
 
+function jarArgs(flag: string, jars: readonly string[]): string[] {
+  return jars.length > 0 ? [flag, jars.join(path.delimiter)] : [];
+}
+
 function javaArgs({ engine, found }: Target): string[] {
-  const classpath = found.jars.length > 0 ? ['--classpath', found.jars.join(path.delimiter)] : [];
-  return [XPATH_FLAG, engine.xpathRules, ...classpath];
+  return [
+    ...[XPATH_FLAG, engine.xpathRules],
+    ...jarArgs('--classpath', found.jars),
+    ...jarArgs('--main-classpath', found.runtimeJars),
+  ];
 }
 
 function languageCall(target: Target, scratch: string, selection: Selection): Call {

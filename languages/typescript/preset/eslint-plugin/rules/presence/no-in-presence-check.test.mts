@@ -81,3 +81,26 @@ typescriptRuleTester().run('no-in-presence-check without types', rule, {
   valid: [{ code: 'export function f(x) { if ("a" in x) { return 1; } return 2; }' }],
   invalid: [],
 });
+
+const shape = (body: string) =>
+  typed(`${FORM}export function f(c: Form, key: 'targetUID') { ${body} return 1; }`);
+const IN = "'targetUID' in c";
+
+tester.run('no-in-presence-check reads and placements', rule, {
+  valid: [
+    `if (${IN}) { if (c['targetUID']) { return 2; } }`,
+    `if (${IN}) { if (!c.targetUID) { return 2; } }`,
+    `if (${IN}) { isText(c.targetUID); }`,
+    `if (!(${IN})) throw new Error('missing');`,
+    `if (${IN}) {} if (c.targetUID) { return 2; }`,
+    `switch (key) { case 'targetUID': if (${IN}) {} if (c.targetUID) { return 2; } }`,
+    `if (key) { ${IN}; }`,
+    `const rows = [c]; rows[1 + 1]((row: Form) => 'targetUID' in row);`,
+    `return key ? 'targetUID' in c : false;`,
+  ].map(shape),
+  invalid: [
+    `if (${IN}) { if (c[key]) { return 2; } }`,
+    `if (${IN}) { if (c[0]) { return 2; } }`,
+    `while (${IN}) { break; }`,
+  ].map((body) => ({ ...shape(body), errors: found('targetUID', 'c') })),
+});

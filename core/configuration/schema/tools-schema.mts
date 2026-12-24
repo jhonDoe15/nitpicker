@@ -4,6 +4,7 @@ import {
   TIMEOUT_PROJECT_KEYS,
   TIMEOUT_SECTION_KEYS,
 } from '../../../shared/test-timeouts/resolve.mts';
+import { textOf, textsOf } from '../../../shared/values/readers.mts';
 import { DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../../shared/config.mts';
 import { SUPPORTED_PRESETS } from '../validate.mts';
 import {
@@ -131,8 +132,8 @@ function settingSchema(tool: string, key: string): JsonSchema {
   if (key === 'compiler') {
     return enumeration(TYPESCRIPT_COMPILER.meaning, TYPESCRIPT_COMPILER.values);
   }
-  const { values, meaning } = engineOf(tool) ?? { values: [], meaning: '' };
-  return enumeration(meaning, values);
+  const engine = engineOf(tool);
+  return enumeration(textOf(engine?.meaning), textsOf(engine?.values));
 }
 
 function allToolSettings() {
@@ -149,16 +150,14 @@ export const toolsByPreset = Object.fromEntries(
   SUPPORTED_PRESETS.map((preset) => [preset, [...toolSettingKeysOf(preset).keys()]]),
 );
 
-export const toolKeysByPreset = Object.fromEntries(
-  SUPPORTED_PRESETS.map((preset) => [preset, toolSettingKeysOf(preset)]),
-);
+export const keysByTool = allToolSettings();
 
 export const tools = {
   description: 'Which config each tool uses, and its engine or runner.',
   type: 'object',
   additionalProperties: false,
   properties: Object.fromEntries(
-    [...allToolSettings()].map(([tool, keys]) => [
+    [...keysByTool].map(([tool, keys]) => [
       tool,
       {
         description: `Settings of ${tool}.`,

@@ -56,10 +56,7 @@ function unknownArgument(argument: string): Error {
       `Unknown argument: ${argument}. A subcommand goes first, as in nitpicker ${argument}. ${HELP_POINTER}`,
     );
   }
-  const candidates = argument.startsWith('-')
-    ? COMPARISON_OPTIONS
-    : [...SUBCOMMANDS, ...COMPARISON_OPTIONS];
-  return unknownArgumentError(argument, candidates, HELP_POINTER);
+  return unknownArgumentError(argument, COMPARISON_OPTIONS, HELP_POINTER);
 }
 
 function readFlag(options: CommandOptions, argument: string): boolean {

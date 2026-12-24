@@ -103,7 +103,7 @@ export const rule: TSESLint.RuleModule<'genericFile' | 'genericFolder' | 'generi
     const top = { line: 1, column: 0 };
     return {
       Program() {
-        const stem = fileStem(parts.at(-1) ?? '');
+        const stem = fileStem(String(parts.at(-1)));
         const folder = parts.slice(0, -1).find(isGenericName);
         if (isGenericName(stem)) {
           context.report({ loc: top, messageId: 'genericFile', data: { name: stem } });

@@ -63,6 +63,10 @@ public final class MethodInfo {
     return params.size() == argc || (isVarargs() && argc >= params.size() - 1);
   }
 
+  public boolean isEquals() {
+    return name.equals("equals") && !isStatic && params.size() == 1;
+  }
+
   public String displayName() {
     return ctor ? owner.simple : name;
   }

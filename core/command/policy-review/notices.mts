@@ -80,7 +80,7 @@ export function noticeDescriber(
   config: NitpickerConfig,
   headPolicy: unknown,
   projectRoot: string,
-): Describer | undefined {
+): Describer {
   const notices = policyNotices(headPolicy);
   const describers = [
     notices.length === 0 ? undefined : () => notices,
@@ -89,9 +89,8 @@ export function noticeDescriber(
     coChangeDescriber(config, headPolicy, projectRoot),
     layoutDescriber(fieldOf(headPolicy, 'layout'), projectRoot),
   ].filter((describer) => describer !== undefined);
-  return describers.length === 0
-    ? undefined
-    : (changedFiles, context) => describers.flatMap((describe) => describe(changedFiles, context));
+  return (changedFiles, context) =>
+    describers.flatMap((describe) => describe(changedFiles, context));
 }
 
 export function historyAvailabilityNotes(

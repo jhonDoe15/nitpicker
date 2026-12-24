@@ -10,7 +10,15 @@ import { isFixedCollection } from './collections/fixed-collections.mts';
 import { createIo, type Io } from './fan-out-io.mts';
 import type { ClientSpec } from './io-origin.mts';
 import type { Invocation } from './origins/origin-types.mts';
-import { combinatorName, callsOf, mappings, workerOf, type Site, type Worker } from './sites.mts';
+import {
+  combinatorName,
+  callsOf,
+  mappings,
+  workerOf,
+  type CombinatorName,
+  type Site,
+  type Worker,
+} from './sites.mts';
 
 type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
@@ -39,7 +47,7 @@ type Group = {
   readonly node: TSESTree.CallExpression;
   readonly combinator: string;
   readonly sites: readonly Site[];
-  readonly fix?: SuggestedFix | undefined;
+  readonly fix: SuggestedFix;
 };
 
 const MAX_HELPER_DEPTH = 3;
@@ -126,7 +134,7 @@ export function reportSites(
     readonly messageId: string;
     readonly data: Readonly<Record<string, string>>;
     readonly sites: readonly Site[];
-    readonly fix?: SuggestedFix | undefined;
+    readonly fix: SuggestedFix;
   },
   textOf: (collection: TSESTree.Node) => string,
 ): void {
@@ -151,7 +159,7 @@ export function reportSites(
         target: TARGETS[found.kind],
       },
     };
-    context.report(at.fix === undefined ? descriptor : suggestible(descriptor, at.fix));
+    context.report(suggestible(descriptor, at.fix));
   }
 }
 
@@ -185,14 +193,11 @@ export function lazyScope(context: Context): FanOutScope {
 function fixOf(
   context: Context,
   node: TSESTree.CallExpression,
-  combinator: string,
-): SuggestedFix | undefined {
-  if (combinator === 'Promise.all') {
-    return { messageId: 'usePMap', plan: mapToPMapFix(context, node) };
-  }
-  return combinator === 'Promise.allSettled'
-    ? { messageId: 'useLimit', plan: limitWrapFix(context, node) }
-    : undefined;
+  combinator: CombinatorName,
+): SuggestedFix {
+  return combinator === 'Promise.all'
+    ? { messageId: 'usePMap', plan: mapToPMapFix(context, node) }
+    : { messageId: 'useLimit', plan: limitWrapFix(context, node) };
 }
 
 export const rule: TSESLint.RuleModule<'unbounded' | 'addConcurrency' | 'usePMap' | 'useLimit'> = {

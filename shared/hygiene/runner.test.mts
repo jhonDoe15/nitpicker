@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../core/diff/git/test-support/git-repository.mts';
 import { HEAD_POLICY_ENV } from '../head-policy.mts';
 import { configurationFiles, createHygieneAnalyzers } from './analyzers.mts';
@@ -202,7 +202,9 @@ describe('createHygieneAnalyzers', () => {
   });
 
   it('hands the live project root to the head run when test layers are set', () => {
-    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs');
+    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs', {
+      NITPICKER_TEST_LAYERS: 'layers',
+    });
     const argumentsOf = (snapshot: string) =>
       analyzer?.createInvocation({
         projectRoot: '/side',
@@ -211,10 +213,8 @@ describe('createHygieneAnalyzers', () => {
         liveProjectRoot: '/live',
       }).args ?? [];
 
-    vi.stubEnv('NITPICKER_TEST_LAYERS', 'layers');
     expect(argumentsOf('head').slice(-2)).toEqual(['--live-root', '/live']);
     expect(argumentsOf('base')).not.toContain('--live-root');
-    vi.unstubAllEnvs();
   });
 });
 
@@ -307,6 +307,8 @@ describe('the hygiene configuration hash', () => {
       'lists/items.mjs',
       'lists/lists.mts',
       'lists/match-pairs.mts',
+      'logic/typed/term-parts.mts',
+      'logic/typed/term-types.mts',
       'messages/docs-url.mts',
       'messages/error-chain.mts',
       'messages/exception-sentence.mts',
@@ -329,5 +331,16 @@ describe('the hygiene configuration hash', () => {
       'values/parse-module.mts',
       'values/readers.mts',
     ]);
+  });
+});
+
+describe('runHygieneCheck without a project root', () => {
+  it('checks the current directory', () => {
+    const { root } = createGitRepository(FILES);
+    const current = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const findings = runHygieneCheck({ check: 'repository-hygiene' });
+    current.mockRestore();
+
+    expect(findings.map(({ path: findingPath }) => findingPath)).toEqual(['.env', 'vendor/.env']);
   });
 });

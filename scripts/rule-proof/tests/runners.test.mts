@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { runProof } from '../proof.mts';
+import { sha256 } from '../sources.mts';
 import { repository } from './repository.mts';
 
 type Shape = Readonly<Record<string, unknown>>;
@@ -176,6 +177,24 @@ writeFileSync(process.argv[2], JSON.stringify({ findings: ${rows} }));
       fieldOf(one, 'file'),
     );
     expect(files).toEqual(['src/p/A.java']);
+  });
+
+  it('gives each version of a case its own runtime class path', () => {
+    const [plain, provider] = ['PLAIN', 'PROVIDER'].map((text) => {
+      const jar = { url: 'https://example.invalid/a.jar', sha256: sha256(text) };
+      const jars = path.join(repo.root, 'cache/jars');
+      mkdirSync(jars, { recursive: true });
+      writeFileSync(path.join(jars, `${jar.sha256}.jar`), text);
+      return jar;
+    });
+    const fix = { kind: 'fix', fixed: buggy, runtimeClasspath: [plain] };
+    const same = folderOf('same-jars', {}, [fix]);
+    judge(same, 'findings', 'true');
+    expect(fieldOf(caseOf(evidence(same)), 'silentAfterFix')).toBe('no');
+    const added = folderOf('added-jar', {}, [{ ...fix, fixedRuntimeClasspath: [plain, provider] }]);
+    judge(added, 'findings', 'true');
+    expect(fieldOf(caseOf(evidence(added)), 'caught')).toBe('yes');
+    expect(fieldOf(caseOf(evidence(added)), 'silentAfterFix')).toBe('yes');
   });
 
   it('names the findings that are gone', () => {

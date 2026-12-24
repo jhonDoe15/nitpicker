@@ -93,7 +93,7 @@ function callStep(sourceCode: SourceCode, call: TSESTree.CallExpression): Step {
   }
   const member = calledMember(call);
   if (member !== undefined) {
-    const name = memberName(member) ?? '';
+    const name = String(memberName(member));
     return { pure: TEXT_METHODS.has(name), parses: PARSING_METHODS.has(name) };
   }
   const local = localFunction(sourceCode, call.callee);

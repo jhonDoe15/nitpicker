@@ -8,7 +8,7 @@ const DECLARING = new Set(['parameter', 'declare', 'foreach']);
 
 function declaredName(node: FlowNode): string[] {
   const value = present(node.children[1]).value;
-  return value === undefined ? [] : [value];
+  return [value].filter((found) => found !== undefined);
 }
 
 export function integerNames(tree: FlowNode): Set<string> {

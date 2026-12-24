@@ -78,6 +78,24 @@ function perElementLookup(context: Context, io: Io, worker: Worker): Lookup | un
   return lookupIn(context, io, calls);
 }
 
+function lookupPerElement(
+  context: Context,
+  io: Io,
+  node: TSESTree.CallExpression,
+): { worker: Worker; collection: TSESTree.Node; effect: Lookup } | undefined {
+  const worker = workerOf(context, node.arguments[0]);
+  const collection = worker === undefined ? undefined : pipeSource(context, node);
+  if (worker === undefined || collection === undefined || isBounded(context, collection)) {
+    return undefined;
+  }
+  const effect = perElementLookup(context, io, worker);
+  return effect === undefined ? undefined : { worker, collection, effect };
+}
+
+function isBounded(context: Context, collection: TSESTree.Node): boolean {
+  return isFixedCollection(context, collection) || isLiteralSet(collection);
+}
+
 function isCovered(
   scope: FanOutScope,
   covered: {
@@ -123,25 +141,16 @@ export const rule: TSESLint.RuleModule<'lookup', [], { readonly requiresTypeChec
     return {
       CallExpression(node) {
         const name = rxjsName(context, node.callee);
-        const [project, ...rest] = node.arguments;
         if (name === undefined || !OPERATORS.has(name)) {
           return;
         }
-        const worker = workerOf(context, project);
-        const collection = worker === undefined ? undefined : pipeSource(context, node);
-        const effect =
-          worker === undefined || collection === undefined
-            ? undefined
-            : perElementLookup(context, io, worker);
-        const limited = rest.some((argument) => !isUnlimited(context, argument));
-        if (
-          worker === undefined ||
-          collection === undefined ||
-          effect === undefined ||
-          isFixedCollection(context, collection) ||
-          isLiteralSet(collection) ||
-          isCovered(scope, { name, limited, worker, effect })
-        ) {
+        const found = lookupPerElement(context, io, node);
+        if (found === undefined) {
+          return;
+        }
+        const { worker, collection, effect } = found;
+        const limited = node.arguments.slice(1).some((arg) => !isUnlimited(context, arg));
+        if (isCovered(scope, { name, limited, worker, effect })) {
           return;
         }
         const text = context.sourceCode.getText(skipped(collection));

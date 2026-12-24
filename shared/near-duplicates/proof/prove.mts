@@ -1,4 +1,4 @@
-import { foldTerm, isBooleanValued, term } from '../../logic/terms.mts';
+import { foldTerm, isBooleanValued, key, term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import { counterexampleSync, decideSync } from '../../logic/sync/decide-sync.mts';
 import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
@@ -56,7 +56,7 @@ function sameValue(left: Term, right: Term): Term {
 
 function integralOf(node: Term, children: readonly Facts[]): boolean {
   if (node.kind === 'literal') {
-    return INTEGER.test(node.value ?? '');
+    return INTEGER.test(String(node.value));
   }
   if (LEAVES.has(node.kind)) {
     return node.integer === true;
@@ -121,10 +121,12 @@ function localChecks(left: Program, right: Program): Check[] | undefined {
   if (mine.length !== theirs.length || [...mine, ...theirs].some((value) => value === undefined)) {
     return undefined;
   }
-  return mine.map((value, index) => ({
-    subject: `local ${String(index + 1)}`,
-    query: sameValue(present(value), present(theirs[index])),
-  }));
+  return mine.flatMap((value, index) => {
+    const [own, other] = [present(value), present(theirs[index])];
+    return key(own) === key(other)
+      ? []
+      : [{ subject: `local ${String(index + 1)}`, query: sameValue(own, other) }];
+  });
 }
 
 function checksOf(sides: readonly [ProofSide, ProofSide]): Check[] | undefined {

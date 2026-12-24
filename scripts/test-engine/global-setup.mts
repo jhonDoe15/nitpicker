@@ -10,7 +10,7 @@ export function setup(): () => void {
   const warnings = engineWarnings(process.env, host);
   function report(): void {
     for (const warning of warnings) {
-      console.warn(`\n${warning}`);
+      process.stderr.write(`\n${warning}\n`);
     }
   }
   report();

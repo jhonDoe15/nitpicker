@@ -32,7 +32,7 @@ function calleeName(callee: TSESTree.Node): string | undefined {
 
 export function isPackageLookup(call: TSESTree.CallExpression): boolean {
   const callee = unwrapped(call.callee);
-  const name = calleeName(callee) ?? '';
+  const name = String(calleeName(callee));
   if (name === 'resolve') {
     return callee.type === AST_NODE_TYPES.MemberExpression && isRequireSource(callee.object);
   }

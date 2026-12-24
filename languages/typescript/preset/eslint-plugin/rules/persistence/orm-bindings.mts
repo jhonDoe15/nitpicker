@@ -11,11 +11,11 @@ export type DecoratedOrm = typeof TYPEORM | typeof MIKRO_ORM;
 export type Orm = DecoratedOrm | typeof SEQUELIZE;
 type MaybeNode = TSESTree.Node | undefined;
 
-const ORM_PACKAGES = new Map<Orm, readonly string[]>([
-  [TYPEORM, ['typeorm']],
-  [MIKRO_ORM, ['@mikro-orm']],
-  [SEQUELIZE, ['sequelize', 'sequelize-typescript', '@sequelize/core']],
-]);
+const ORM_PACKAGES: Readonly<Record<Orm, readonly string[]>> = {
+  [TYPEORM]: ['typeorm'],
+  [MIKRO_ORM]: ['@mikro-orm'],
+  [SEQUELIZE]: ['sequelize', 'sequelize-typescript', '@sequelize/core'],
+};
 const DECORATED_ORMS: readonly DecoratedOrm[] = [TYPEORM, MIKRO_ORM];
 
 function bindingOf(
@@ -23,7 +23,7 @@ function bindingOf(
   identifier: TSESTree.Identifier,
   orm: Orm,
 ): LibraryBinding | undefined {
-  return libraryBinding(variableOf(sourceCode, identifier), ORM_PACKAGES.get(orm) ?? []);
+  return libraryBinding(variableOf(sourceCode, identifier), ORM_PACKAGES[orm]);
 }
 
 export function importedName(
@@ -60,7 +60,7 @@ export function ormOf(
 }
 
 function isOrmSource(source: unknown, orm: Orm): boolean {
-  return (ORM_PACKAGES.get(orm) ?? []).some(
+  return ORM_PACKAGES[orm].some(
     (name) => source === name || (typeof source === 'string' && source.startsWith(`${name}/`)),
   );
 }

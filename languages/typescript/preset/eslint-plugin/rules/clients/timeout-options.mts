@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
+import { stringValue } from '../analysis/constant-resolution.mts';
 import { isEnvRead } from '../database/orm-options.mts';
 import { isAbsent } from '../security/http/http-config.mts';
 import { resolvedValue, staticKey, type Context } from '../security/security-values.mts';
@@ -42,7 +42,7 @@ function isConcatenation(node: MaybeNode): node is TSESTree.BinaryExpression {
 
 function pieceText(piece: MaybeNode): Piece {
   if (piece?.type === AST_NODE_TYPES.TemplateLiteral) {
-    const text = piece.quasis.map((quasi) => quasi.value.cooked ?? '').join(' ');
+    const text = piece.quasis.map((quasi) => String(quasi.value.cooked)).join(' ');
     return { text, complete: piece.expressions.length === 0 };
   }
   const text = stringValue(piece);
@@ -73,7 +73,7 @@ export function textOf(context: Context, node: MaybeNode): string | undefined {
 function settingValue(rest: string): string {
   const decoded = rest.replaceAll(/%3D/giu, '=');
   const first = Array.from(decoded).findIndex((char) => !SEPARATORS.has(char));
-  return first === -1 ? '' : (/^[\w.]*/u.exec(decoded.slice(first))?.[0] ?? '');
+  return first === -1 ? '' : decoded.slice(first).replace(/[^\w.].*/su, '');
 }
 
 export function carriesTimeout(text: string): boolean {
@@ -113,9 +113,12 @@ function spreadItems(
 
 export function optionsOf(context: Context, node: MaybeNode): TimeoutOptions | undefined {
   const object = node === undefined ? undefined : resolvedValue(context, node);
-  if (object?.type !== AST_NODE_TYPES.ObjectExpression) {
-    return undefined;
-  }
+  return object?.type === AST_NODE_TYPES.ObjectExpression
+    ? objectOptions(context, object)
+    : undefined;
+}
+
+export function objectOptions(context: Context, object: TSESTree.ObjectExpression): TimeoutOptions {
   const options: TimeoutOptions = { context, entries: [], opaque: false };
   const items = SPREAD_ROUNDS.reduce(
     (current) => spreadItems(context, current, options),
@@ -192,5 +195,7 @@ export function referencesOfDeclaredVariable(
   ) {
     return [];
   }
-  return findVariable(context, declarator.id, declarator.id.name)?.references ?? [];
+  return context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references);
 }

@@ -57,7 +57,9 @@ function isSet(value: string | undefined): boolean {
   return (value ?? '') !== '';
 }
 
-function colorEnvironment(cli: MonorepoCli): NodeJS.ProcessEnv {
+export function colorEnvironment(
+  cli: Pick<MonorepoCli, 'environment' | 'stdout'>,
+): NodeJS.ProcessEnv {
   const { environment } = cli;
   const terminal = 'isTTY' in cli.stdout && cli.stdout.isTTY === true;
   const decided = isSet(environment['NO_COLOR']) || isSet(environment['FORCE_COLOR']);

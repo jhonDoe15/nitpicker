@@ -12,7 +12,7 @@ import { collectionsOf, useKind, usesOf } from '../scope/collections.mts';
 import { addedValue, holdsSettlers } from './pending-values.mts';
 
 const MAX_DEPTH = 3;
-const ITERATING = new Set<string>(['forEach', 'values', 'entries', 'keys', 'map']);
+const ITERATING = new Set<string | undefined>(['forEach', 'values', 'entries', 'keys', 'map']);
 
 function patternNames(pattern: TSESTree.Node): string[] {
   return [...depthFirst(pattern, astChildren)]
@@ -20,24 +20,38 @@ function patternNames(pattern: TSESTree.Node): string[] {
     .map((node) => node.name);
 }
 
-const LOGGERS = new Set<string>(['console', 'logger', 'log']);
-const BOOKKEEPING = new Set<string>(['delete', 'has', 'add', 'set', 'push', 'includes']);
+const LOGGERS = new Set<string | undefined>(['console', 'logger', 'log']);
+const BOOKKEEPING = new Set<string | undefined>([
+  'delete',
+  'has',
+  'add',
+  'set',
+  'push',
+  'includes',
+]);
+
+function handsOver(call: TSESTree.CallExpression, names: readonly string[]): boolean {
+  return call.arguments.some((argument) => {
+    const argumentRoot = rootIdentifier(argument)?.name;
+    return argumentRoot !== undefined && names.includes(argumentRoot);
+  });
+}
+
+function isBookkeeping(call: TSESTree.CallExpression): boolean {
+  const { callee } = call;
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression && BOOKKEEPING.has(nameOf(callee.property))
+  );
+}
 
 function callSettles(node: TSESTree.Node, names: readonly string[]): boolean {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
   const root = rootIdentifier(node.callee)?.name;
-  const handed = node.arguments.some((argument) => {
-    const argumentRoot = rootIdentifier(argument)?.name;
-    return argumentRoot !== undefined && names.includes(argumentRoot);
-  });
-  const bookkeeping =
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    BOOKKEEPING.has(nameOf(node.callee.property) ?? '');
   return (
     (root !== undefined && names.includes(root)) ||
-    (handed && !LOGGERS.has(root ?? '') && !bookkeeping)
+    (handsOver(node, names) && !LOGGERS.has(root) && !isBookkeeping(node))
   );
 }
 
@@ -83,7 +97,7 @@ function aliasSettled(fn: FunctionNode, alias: string): boolean {
       node.type === AST_NODE_TYPES.CallExpression &&
       (node.arguments.some((argument) => rootIdentifier(argument)?.name === alias) ||
         (node.callee.type === AST_NODE_TYPES.MemberExpression &&
-          ITERATING.has(nameOf(node.callee.property) ?? '') &&
+          ITERATING.has(nameOf(node.callee.property)) &&
           rootIdentifier(node.callee.object)?.name === alias &&
           callbackSettles(node)))
     );
@@ -98,7 +112,7 @@ function iteratesAndCalls(use: NonRoot): boolean {
     return (
       node.type === AST_NODE_TYPES.CallExpression &&
       node.callee.type === AST_NODE_TYPES.MemberExpression &&
-      ITERATING.has(nameOf(node.callee.property) ?? '') &&
+      ITERATING.has(nameOf(node.callee.property)) &&
       contains(node.callee.object, use) &&
       callbackSettles(node)
     );

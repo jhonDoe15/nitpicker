@@ -234,6 +234,15 @@ describe('refused-member', () => {
     expect(findings.map(({ path }) => path)).toEqual([storage.file]);
   });
 
+  it('passes a refusal that takes more than the interface declares', () => {
+    const wider = [implementer('Archive', true), implementer('Snapshot', true)].map((entry) => ({
+      ...entry,
+      member: { ...entry.member, params: [{ name: 'key', type: 'string' }] },
+    }));
+
+    expect(run(wider)).toEqual([]);
+  });
+
   it('passes a member that one implementation refuses', () => {
     expect(run([implementer('Archive', true), implementer('Memory', false)])).toEqual([]);
   });

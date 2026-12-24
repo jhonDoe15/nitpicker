@@ -105,3 +105,19 @@ describe('value models of getters and sizes on the JVM', () => {
     expect(modelledTree(compared, NOWHERE)).toEqual(compared);
   });
 });
+
+describe('value models of calls that carry no source text', () => {
+  const bare: FlowNode = { kind: 'name', value: 'len', binding: 'free', children: [] };
+
+  it('knows a Python builtin by its name', () => {
+    expect(modelOf(PYTHON, call(bare, s))).toBe('size');
+  });
+
+  it.each([
+    ['the qualified `kotlin.math.abs`', member(free('kotlin.math'), 'abs'), 'absolute'],
+    ['a bare `abs`', free('abs'), 'absolute'],
+    ['another member named `abs`', member(free('x'), 'abs'), undefined],
+  ])('reads %s of a Kotlin float', (_name, callee, expected) => {
+    expect(modelOf({ ...NOWHERE, kotlin: true }, call(callee, num('2.0')))).toBe(expected);
+  });
+});

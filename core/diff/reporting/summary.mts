@@ -27,6 +27,7 @@ export { errorHeadline, pluralize, withoutSkipNotices } from './console/tool-err
 import type { ReportData, ReportEntry } from '../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { addToGroup, appendAll } from '../../../shared/lists/lists.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type ConsoleOptions = {
   readonly color: boolean;
@@ -242,10 +243,7 @@ function appendViolationSummary(
     return;
   }
   for (const group of groupRepeatedFindings(inPriorityOrder(violations))) {
-    const [finding] = group;
-    if (finding === undefined) {
-      continue;
-    }
+    const finding = present(group[0]);
     lines.push(
       `  ${style(`${textOf(finding.tool)}/${textOf(finding.rule)}`, [ANSI.yellow], { color })} ${textOf(finding.path)}${describeLocations(group)}`,
       `    ${oneLine(finding.message)}`,

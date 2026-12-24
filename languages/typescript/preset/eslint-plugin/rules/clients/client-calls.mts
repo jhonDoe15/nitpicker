@@ -41,6 +41,35 @@ const CLASS_NAME = /^[A-Z]/u;
 const NOT_CLIENT = /(?:Command|Exception|Input|Output)$/u;
 const HANDLERS = new Set(['NodeHttpHandler', 'NodeHttp2Handler', 'FetchHttpHandler']);
 
+function importedKey(pattern: TSESTree.ObjectPattern, name: string): string | undefined {
+  const property = pattern.properties.find(
+    (entry) => entry.type === AST_NODE_TYPES.Property && nameOf(entry.value) === name,
+  );
+  return property === undefined ? undefined : staticKey(property);
+}
+
+function destructuredNamespace(
+  scope: ModuleScope,
+  declarator: TSESTree.VariableDeclarator | undefined,
+): OrmBinding | undefined {
+  const init = unwrapped(declarator?.init ?? undefined);
+  const namespace =
+    init?.type === AST_NODE_TYPES.Identifier ? scope.bindings.get(init.name) : undefined;
+  return namespace?.imported === '*' ? namespace : undefined;
+}
+
+function destructuredMember(
+  scope: ModuleScope,
+  declarator: TSESTree.VariableDeclarator | undefined,
+  name: string,
+): OrmBinding | undefined {
+  const pattern = declarator?.id;
+  const namespace = destructuredNamespace(scope, declarator);
+  return pattern?.type === AST_NODE_TYPES.ObjectPattern && namespace !== undefined
+    ? { source: namespace.source, imported: importedKey(pattern, name) }
+    : undefined;
+}
+
 function moduleBinding(scope: ModuleScope, target: TSESTree.Identifier): OrmBinding | undefined {
   const variable = findVariable(scope.context, target, target.name);
   const definition = variable?.defs[0];
@@ -48,22 +77,7 @@ function moduleBinding(scope: ModuleScope, target: TSESTree.Identifier): OrmBind
     return undefined;
   }
   const declarator = definition?.type === DefinitionType.Variable ? definition.node : undefined;
-  const pattern = declarator?.id;
-  const init = unwrapped(declarator?.init ?? undefined);
-  const namespace =
-    pattern?.type === AST_NODE_TYPES.ObjectPattern && init?.type === AST_NODE_TYPES.Identifier
-      ? scope.bindings.get(init.name)
-      : undefined;
-  if (pattern?.type === AST_NODE_TYPES.ObjectPattern && namespace?.imported === '*') {
-    const property = pattern.properties.find(
-      (entry) => entry.type === AST_NODE_TYPES.Property && nameOf(entry.value) === target.name,
-    );
-    return {
-      source: namespace.source,
-      imported: property === undefined ? undefined : staticKey(property),
-    };
-  }
-  return scope.bindings.get(target.name);
+  return destructuredMember(scope, declarator, target.name) ?? scope.bindings.get(target.name);
 }
 
 function bindingOf(scope: ModuleScope, node: TSESTree.Node): OrmBinding | undefined {
@@ -94,11 +108,8 @@ function constructed(scope: ModuleScope, callee: TSESTree.Node): Made | undefine
 }
 
 function isAwsClient(made: Made): boolean {
-  return (
-    AWS_MODULE.test(made.source) &&
-    CLASS_NAME.test(made.name ?? '') &&
-    !NOT_CLIENT.test(made.name ?? '')
-  );
+  const name = made.name ?? '';
+  return AWS_MODULE.test(made.source) && CLASS_NAME.test(name) && !NOT_CLIENT.test(name);
 }
 
 function listensOnConnect(context: Context, node: Call): boolean {
@@ -125,17 +136,24 @@ function isHandlerName(name: string | undefined): boolean {
   return name !== undefined && HANDLERS.has(name);
 }
 
+function isHandlerNew(value: TSESTree.Node): value is TSESTree.NewExpression {
+  return value.type === AST_NODE_TYPES.NewExpression && isHandlerName(constructedName(value));
+}
+
+function isHandlerFactory(value: TSESTree.Node): value is TSESTree.CallExpression {
+  return (
+    value.type === AST_NODE_TYPES.CallExpression &&
+    isHandlerName(calleeLabel(value)?.split('.')[0]) &&
+    constructedName(value) === 'create'
+  );
+}
+
 function handlerState(context: Context, node: TSESTree.Node): State {
   const value = resolvedValue(context, node);
   if (value?.type === AST_NODE_TYPES.ObjectExpression) {
     return requestTimeoutState(context, value);
   }
-  const isHandler =
-    (value?.type === AST_NODE_TYPES.NewExpression && isHandlerName(constructedName(value))) ||
-    (value?.type === AST_NODE_TYPES.CallExpression &&
-      isHandlerName(calleeLabel(value)?.split('.')[0]) &&
-      constructedName(value) === 'create');
-  if (!isHandler) {
+  if (value === undefined || !(isHandlerNew(value) || isHandlerFactory(value))) {
     return UNKNOWN;
   }
   return value.arguments.length === 0 ? MISSING : requestTimeoutState(context, value.arguments[0]);
@@ -175,31 +193,29 @@ function postgresJsState(
   return either([urlState, nestedState(settings, 'connection', connectionState)]);
 }
 
+function constructedTimeout(context: Context, made: Made, node: Call): Timeout | undefined {
+  const [config] = node.arguments;
+  if (isAwsClient(made)) {
+    return { kind: 'aws', name: made.name, state: awsState(context, config) };
+  }
+  if (!isPgClient(made)) {
+    return undefined;
+  }
+  const name = made.name === '*' ? 'Pool' : made.name;
+  const state = listensOnConnect(context, node) ? UNKNOWN : postgresOptionsState(context, config);
+  return { kind: 'database', name: `pg ${String(name)}`, state };
+}
+
 export function clientTimeout(scope: ModuleScope, node: Call): Timeout | undefined {
   const made = constructed(scope, node.callee);
   if (made === undefined) {
     return undefined;
   }
   const { context } = scope;
-  const [config] = node.arguments;
-  if (node.type === AST_NODE_TYPES.NewExpression && isAwsClient(made)) {
-    return { kind: 'aws', name: made.name, state: awsState(context, config) };
+  if (node.type === AST_NODE_TYPES.NewExpression) {
+    return constructedTimeout(context, made, node);
   }
-  if (node.type === AST_NODE_TYPES.NewExpression && isPgClient(made)) {
-    const name = made.name === '*' ? 'Pool' : made.name;
-    const state = listensOnConnect(context, node) ? UNKNOWN : postgresOptionsState(context, config);
-    return { kind: 'database', name: `pg ${String(name)}`, state };
-  }
-  if (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    made.source === 'postgres' &&
-    made.name === '*'
-  ) {
-    return {
-      kind: 'database',
-      name: 'postgres()',
-      state: postgresJsState(context, node.arguments),
-    };
-  }
-  return undefined;
+  return made.source === 'postgres' && made.name === '*'
+    ? { kind: 'database', name: 'postgres()', state: postgresJsState(context, node.arguments) }
+    : undefined;
 }

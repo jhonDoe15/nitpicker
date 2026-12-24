@@ -21,6 +21,7 @@ import { usesGenerator } from './spec/generators.mts';
 import type { CombinedBounds, Difference, Fact, FileFacts, ReadText } from './fact-types.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { ParseYaml, RepositoryContext } from '../check-types.mts';
+import { required } from '../../logic/typed/term-parts.mts';
 
 type Draft = ReturnType<typeof finding>;
 type Analysis = ReturnType<typeof analyse>;
@@ -60,7 +61,7 @@ function sourceFacts(files: readonly string[], readText: ReadText): Fact[] {
     });
   const enums = new Set(parts.flatMap((part) => part.enums ?? []));
   return [
-    ...parts.flatMap((part) => part.facts ?? []),
+    ...parts.flatMap((part) => part.facts),
     ...jvmFacts(
       parts.flatMap((part) => part.jvm ?? []),
       enums,
@@ -101,10 +102,7 @@ function unboundedFinding({
   effective,
   bound,
 }: Analysis & { readonly group: readonly Fact[] }): Draft[] {
-  const fact = primary(group);
-  if (fact === undefined) {
-    return [];
-  }
+  const fact = required(primary(group), 'fact of a group');
   const enumerated = group.some((member) => member.kind === 'enum');
   const unbounded =
     !enumerated &&

@@ -40,20 +40,21 @@ function iteratesConstantList(context: SourceContext, callback: TSESTree.Node): 
   return resolveConstant(context, call.callee.object).type === AST_NODE_TYPES.ArrayExpression;
 }
 
+function soleDefinition(context: SourceContext, key: TSESTree.Identifier) {
+  const definitions = findVariable(context, key, key.name)?.defs ?? [];
+  return definitions.length === 1 ? definitions[0] : undefined;
+}
+
 function isOpenKey(context: SourceContext, key: TSESTree.Node): boolean {
   if (key.type !== AST_NODE_TYPES.Identifier) {
     return key.type === AST_NODE_TYPES.MemberExpression;
   }
-  const definitions = findVariable(context, key, key.name)?.defs ?? [];
-  const [definition] = definitions;
-  const name = definition?.name;
-  const annotation =
-    name !== undefined && 'typeAnnotation' in name
-      ? name.typeAnnotation?.typeAnnotation
-      : undefined;
-  if (definitions.length !== 1 || definition === undefined) {
+  const definition = soleDefinition(context, key);
+  if (definition === undefined) {
     return false;
   }
+  const { name } = definition;
+  const annotation = 'typeAnnotation' in name ? name.typeAnnotation?.typeAnnotation : undefined;
   if (annotation !== undefined) {
     return isOpenAnnotation(annotation);
   }

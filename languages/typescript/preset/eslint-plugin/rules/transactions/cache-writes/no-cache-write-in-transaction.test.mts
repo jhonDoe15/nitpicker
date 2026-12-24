@@ -47,3 +47,39 @@ typescriptRuleTester().run('no-cache-write-in-transaction local maps', rule, {
     "const byId = new Map(); await db.transaction().execute(async (trx) => { const row = await trx.insertInto('u').values(v).returningAll().executeTakeFirstOrThrow(); byId.set(row.id, row); });",
   ].map((code) => ({ code, errors: [{ messageId: 'localWrite' }] })),
 });
+
+const transaction = (statement: string) =>
+  `await prisma.$transaction(async (tx) => { await tx.user.create({ data }); ${statement} });`;
+const users = (member: string, write: string) =>
+  `class Users { ${member} async add(data) { ${transaction(write)} } }`;
+const STORE_SAVED = 'const user = await tx.user.create({ data }); this.byId.set(user.id, user);';
+const SAVED = 'const user = await tx.user.create({ data }); ';
+
+typescriptRuleTester().run('no-cache-write-in-transaction declarations', rule, {
+  valid: cases([
+    users('private byId = new registry.Cache();', STORE_SAVED),
+    users('private byId: ns.Map<string, User>;', STORE_SAVED),
+    users('private byId: Record<string, User>;', STORE_SAVED),
+    users('private byId = makeIndex(); static { init(); }', STORE_SAVED),
+    users('[key: string]: unknown;', STORE_SAVED),
+    transaction(`${SAVED}const index = build(); index.set(user.id, user);`),
+    transaction("this.getCache().delete('u');"),
+    transaction("cacheOf('users')('u');"),
+    `const rows = new Map(); ${transaction('var a = box(b); var b = box(a); rows.set("k", a);')}`,
+    `const rows = new Map(); ${transaction('let pending; rows.set("k", pending);')}`,
+    `const rows = new Map(); ${transaction('const draft = make(); rows.set(draft, draft);')}`,
+    `const rows = new Map(); ${transaction('const a = box(b); const b = box(c); const c = box(d); const d = box(e); const e = make(); rows.set(1, a);')}`,
+  ]),
+  invalid: [
+    ...[
+      users('private byId: Map<string, User>;', STORE_SAVED),
+      users('constructor(private byId: Map<string, User>) {}', STORE_SAVED),
+      `const rows: Map<string, User> = build(); ${transaction(`${SAVED}rows.set(user.id, user);`)}`,
+      `let rows: Map<string, User>; ${transaction(`${SAVED}rows.set(1, user);`)}`,
+    ].map((code) => ({ code, errors: [{ messageId: 'localWrite' }] })),
+    ...[
+      `${ioredis}${transaction("await retry(() => redis.del('u'));")}`,
+      `import Redis from 'ioredis';\nconst store = await new Redis();\n${transaction("await store.del('u');")}`,
+    ].map((code) => ({ code, errors: [{ messageId: 'cacheWrite' }] })),
+  ],
+});

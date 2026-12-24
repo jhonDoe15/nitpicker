@@ -28,7 +28,7 @@ function engineRows({ binary, commandArguments }: EngineRequest): readonly unkno
       return [];
     }
     if (run.status !== 0) {
-      throw new Error(`nitpicker-engine ${given[0] ?? ''} failed: ${run.stderr.trim()}`);
+      throw new Error(`nitpicker-engine ${textOf(given[0])} failed: ${run.stderr.trim()}`);
     }
     return listOf(fieldOf(parseJson(run.stdout), 'findings'));
   } finally {

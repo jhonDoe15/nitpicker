@@ -1,3 +1,5 @@
+import { firstLine } from '../../shared/values/readers.mts';
+
 export type Finding = {
   readonly file: string;
   readonly line: number;
@@ -83,10 +85,6 @@ export function inSequence(costs: readonly Cost[]): Cost {
     }),
     NO_COST,
   );
-}
-
-function firstLine(text: string): string {
-  return text.split('\n', 1).join('');
 }
 
 function keyOf({ file, line, column, message }: Finding): string {

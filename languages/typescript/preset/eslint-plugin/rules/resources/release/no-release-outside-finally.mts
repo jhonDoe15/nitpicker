@@ -14,9 +14,12 @@ type Finding = {
   readonly name: string;
 };
 
-function findingAt(block: TSESTree.BlockStatement, index: number): Finding | undefined {
-  const statement = block.body[index];
-  const name = statement === undefined ? undefined : acquiredName(statement);
+function findingAt(
+  block: TSESTree.BlockStatement,
+  statement: TSESTree.Statement,
+  index: number,
+): Finding | undefined {
+  const name = acquiredName(statement);
   if (name === undefined) {
     return undefined;
   }
@@ -57,8 +60,8 @@ export const rule: TSESLint.RuleModule<'outsideFinally'> = {
   create(context) {
     return {
       BlockStatement(block: TSESTree.BlockStatement) {
-        for (const index of block.body.keys()) {
-          const finding = findingAt(block, index);
+        for (const [index, statement] of block.body.entries()) {
+          const finding = findingAt(block, statement, index);
           if (finding !== undefined) {
             context.report({
               node: finding.call,

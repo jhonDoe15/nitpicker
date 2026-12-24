@@ -46,3 +46,22 @@ tester.run('no-unguarded-option-list', rule, {
     ),
   ],
 });
+
+const linting = (body: string) => `${CP} export async function lint(all) { ${body} }`;
+
+tester.run('no-unguarded-option-list list origins', rule, {
+  valid: [
+    linting("spawnSync('linter', args);"),
+    linting("let dirs = all.filter(exists); spawnSync('linter', ['--dir', dirs.join(',')]);"),
+    linting("spawnSync('linter', ['--dir', unknown.join(',')]);"),
+    `${CP} declare const dirs: string[]; spawnSync('linter', ['--dir', dirs.join(',')]);`,
+    `${CP} const dirs = all.filter(exists); export function lint() { spawnSync('linter', ['--dir', dirs.join(',')]); }`,
+  ],
+  invalid: [
+    invalid(linting("spawnSync('linter', ['--dir', all.filter(exists).join(',')]);")),
+    invalid(linting("const dirs = await fg('*'); spawnSync('linter', ['--dir', dirs.join(',')]);")),
+    invalid(
+      `${CP} const dirs = all.filter(exists); spawnSync('linter', ['--dir', dirs.join(',')]);`,
+    ),
+  ],
+});

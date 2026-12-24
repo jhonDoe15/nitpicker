@@ -8,7 +8,7 @@ import type TypeScript from 'typescript';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 import { logicalOperands } from '../analysis/static-shapes.mts';
-import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, type SourceCode } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import {
   isLiteralValue,
@@ -17,6 +17,7 @@ import {
   switchComparisons,
   type Comparison,
 } from './union-predicate-forms.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Services = ParserServicesWithTypeInformation;
 type Check = { readonly services: Services; readonly sourceCode: SourceCode };
@@ -24,7 +25,9 @@ type Context = Readonly<TSESLint.RuleContext<'partialUnionTest', []>>;
 type Docs = { readonly requiresTypeChecking: boolean };
 type LiteralType = TypeScript.StringLiteralType | TypeScript.NumberLiteralType;
 
-const COMPARISON_FOR: Readonly<Record<string, string>> = { '||': '===', '&&': '!==' };
+type Logical = '||' | '&&';
+
+const COMPARISON_FOR: Readonly<Record<Logical, string>> = { '||': '===', '&&': '!==' };
 const MINIMUM_MEMBERS = 3;
 
 function comparisonOf(node: TSESTree.Node, operator: string): Comparison | undefined {
@@ -40,8 +43,8 @@ function comparisonOf(node: TSESTree.Node, operator: string): Comparison | undef
     : undefined;
 }
 
-function operandComparisons(node: TSESTree.Node, logical: string): Comparison[] | undefined {
-  const comparison = comparisonOf(node, COMPARISON_FOR[logical] ?? '');
+function operandComparisons(node: TSESTree.Node, logical: Logical): Comparison[] | undefined {
+  const comparison = comparisonOf(node, COMPARISON_FOR[logical]);
   if (comparison !== undefined) {
     return [comparison];
   }
@@ -96,12 +99,11 @@ function isWrittenInProject(
   subject: TSESTree.Node,
 ): boolean {
   const { program } = services;
-  const declarations =
-    alias === undefined
-      ? (services.getSymbolAtLocation(subject)?.declarations ?? []).filter(
-          (declaration) => 'type' in declaration && declaration.type !== undefined,
-        )
-      : (alias.declarations ?? []);
+  const symbol = alias ?? services.getSymbolAtLocation(subject);
+  const declarations = (symbol?.declarations ?? []).filter(
+    (declaration) =>
+      alias !== undefined || ('type' in declaration && declaration.type !== undefined),
+  );
   return declarations.some((declaration) => isProjectFile(program, declaration.getSourceFile()));
 }
 
@@ -137,18 +139,15 @@ function isWrappingValue(parent: TSESTree.Node, node: TSESTree.Node): boolean {
 }
 
 function isPredicateValue(node: TSESTree.Node): boolean {
-  const pending = [node];
-  for (const current of pending) {
-    const { parent } = current;
-    if (parent === undefined) {
-      return false;
-    }
-    if (!isWrappingValue(parent, current)) {
-      return isValueSlot(parent, current);
-    }
-    pending.push(parent);
-  }
-  return false;
+  const value = lastOf(
+    chainOf<TSESTree.Node>(node, (current) =>
+      current.parent !== undefined && isWrappingValue(current.parent, current)
+        ? current.parent
+        : undefined,
+    ),
+    node,
+  );
+  return value.parent !== undefined && isValueSlot(value.parent, value);
 }
 
 function returnsTypePredicate(node: TSESTree.Node): boolean {
@@ -160,14 +159,8 @@ function sharedSubject(
   sourceCode: Check['sourceCode'],
   comparisons: readonly Comparison[],
 ): Comparison['subject'] | undefined {
-  const [first] = comparisons;
-  if (first === undefined) {
-    return undefined;
-  }
-  const text = sourceCode.getText(first.subject);
-  return comparisons.some((comparison) => sourceCode.getText(comparison.subject) !== text)
-    ? undefined
-    : first.subject;
+  const texts = new Set(comparisons.map(({ subject }) => sourceCode.getText(subject)));
+  return texts.size === 1 ? comparisons[0]?.subject : undefined;
 }
 
 function partialUnion(
@@ -200,16 +193,17 @@ function partialUnion(
 function chainComparisons(node: TSESTree.LogicalExpression): Comparison[] | undefined {
   const continuesChain =
     node.parent.type === AST_NODE_TYPES.LogicalExpression && node.parent.operator === node.operator;
+  const { operator } = node;
   if (
-    COMPARISON_FOR[node.operator] === undefined ||
+    operator === '??' ||
     continuesChain ||
     !isPredicateValue(node) ||
     returnsTypePredicate(node)
   ) {
     return undefined;
   }
-  const operands = logicalOperands(node, node.operator).map((operand) =>
-    operandComparisons(operand, node.operator),
+  const operands = logicalOperands(node, operator).map((operand) =>
+    operandComparisons(operand, operator),
   );
   return operands.every((found): found is Comparison[] => found !== undefined)
     ? operands.flat()

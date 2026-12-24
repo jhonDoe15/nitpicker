@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { counterexample, decide, encoded } from './decide.mts';
 import { term } from './terms.mts';
+import { required } from './typed/term-parts.mts';
 import {
   and,
   binary,
@@ -184,5 +185,21 @@ describe('encoding conditions for a solver', () => {
       'value:name:"y"',
     ]);
     expect(facts.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('a counterexample that only a missing number breaks', () => {
+  it('names the value NaN', async () => {
+    const claim = binary('>', x, number(20));
+
+    expect(await counterexample([], claim)).toBe('name:"x" = NaN');
+  });
+});
+
+describe('required', () => {
+  it('names what is missing', () => {
+    expect(() => {
+      required(undefined, 'operand');
+    }).toThrow(new TypeError('Missing operand'));
   });
 });

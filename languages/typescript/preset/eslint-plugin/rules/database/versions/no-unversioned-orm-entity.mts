@@ -44,16 +44,21 @@ function isLocked(call: TSESTree.CallExpression): boolean {
   );
 }
 
-function isLoad(init: TSESTree.Expression | undefined): boolean {
+function awaitedMemberCall(init: TSESTree.Expression | undefined) {
   const awaited = init === undefined ? undefined : unwrapped(init);
   const call =
     awaited?.type === AST_NODE_TYPES.AwaitExpression ? unwrapped(awaited.argument) : undefined;
-  const callee = call?.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
+  if (call?.type !== AST_NODE_TYPES.CallExpression) {
+    return undefined;
+  }
+  const callee = unwrapped(call.callee);
+  return callee.type === AST_NODE_TYPES.MemberExpression ? { call, callee } : undefined;
+}
+
+function isLoad(init: TSESTree.Expression | undefined): boolean {
+  const found = awaitedMemberCall(init);
   return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    callee?.type === AST_NODE_TYPES.MemberExpression &&
-    LOADERS.has(memberName(callee) ?? '') &&
-    !isLocked(call)
+    found !== undefined && LOADERS.has(memberName(found.callee) ?? '') && !isLocked(found.call)
   );
 }
 

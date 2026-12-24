@@ -90,20 +90,24 @@ export function isHmacCall(call: TSESTree.CallExpression): boolean {
   return HMAC_CALL.test(callName(call) ?? '');
 }
 
-export function isHmacArgument(identifier: TSESTree.Identifier): boolean {
-  const owner = identifier.parent;
-  if (owner.type === AST_NODE_TYPES.CallExpression && owner.arguments.includes(identifier)) {
-    return isHmacCall(owner);
-  }
-  const created =
-    owner.type === AST_NODE_TYPES.CallExpression && owner.callee === identifier ? owner : undefined;
-  const outer = created?.parent;
+function isPassedToHmac(created: TSESTree.CallExpression): boolean {
+  const outer = created.parent;
   return (
-    created !== undefined &&
-    outer?.type === AST_NODE_TYPES.CallExpression &&
+    outer.type === AST_NODE_TYPES.CallExpression &&
     outer.arguments.includes(created) &&
     isHmacCall(outer)
   );
+}
+
+export function isHmacArgument(identifier: TSESTree.Identifier): boolean {
+  const owner = identifier.parent;
+  if (owner.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  if (owner.arguments.includes(identifier)) {
+    return isHmacCall(owner);
+  }
+  return owner.callee === identifier && isPassedToHmac(owner);
 }
 
 export function isHmacOptions(object: TSESTree.Node | undefined): boolean {

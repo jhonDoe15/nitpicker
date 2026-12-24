@@ -1,4 +1,5 @@
 import { RULE_IDS } from '../../policy.mts';
+import { textOf } from '../../values/readers.mts';
 import { copyGroups } from './copy-groups.mts';
 import { listPaths, reuseFinding } from './reuse-finding.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -96,7 +97,7 @@ function copyFinding({
     line,
     values: {
       name: qualifier,
-      same: SAME[kind] ?? '',
+      same: textOf(SAME[kind]),
       others: listPaths(others),
       fix: fixFor(exported, otherCopies, privateFix),
     },

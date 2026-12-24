@@ -68,6 +68,10 @@ export function thresholdDefaults(
   };
 }
 
+export function exceptionEntries(list: readonly unknown[]): readonly ExceptionEntry[];
+export function exceptionEntries(
+  list: readonly unknown[] | undefined,
+): readonly ExceptionEntry[] | undefined;
 export function exceptionEntries(
   list: readonly unknown[] | undefined,
 ): readonly ExceptionEntry[] | undefined {

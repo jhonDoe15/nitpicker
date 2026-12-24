@@ -72,42 +72,55 @@ function logicalParent(node: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
-function inTest(node: TSESTree.Node): boolean {
-  if (node.parent?.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '!') {
-    return true;
-  }
-  const top = chainOf(node, logicalParent).at(-1) ?? node;
-  const { parent } = top;
-  if (parent === undefined) {
-    return false;
-  }
+function isNegated(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.UnaryExpression && node.operator === '!';
+}
+
+function isTestOf(parent: TSESTree.Node, top: TSESTree.Node): boolean {
   if (TEST_PARENTS.has(parent.type)) {
     return 'test' in parent && parent.test === top;
   }
-  return parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === '!';
+  return isNegated(parent);
 }
 
-function misuse(node: TSESTree.Node): MessageIds | undefined {
-  const { parent } = node;
-  if (parent === undefined) {
-    return undefined;
+function inTest(node: TSESTree.Node): boolean {
+  if (node.parent !== undefined && isNegated(node.parent)) {
+    return true;
   }
-  if (
-    (parent.type === AST_NODE_TYPES.CallExpression &&
-      isProcessMember(parent.callee, 'exit') &&
-      parent.arguments[0] === node) ||
-    (parent.type === AST_NODE_TYPES.AssignmentExpression &&
-      parent.right === node &&
-      isProcessMember(parent.left, 'exitCode'))
-  ) {
-    return 'exitWithNull';
-  }
-  if (
+  const top = chainOf(node, logicalParent).reduce((_, step) => step, node);
+  return top.parent !== undefined && isTestOf(top.parent, top);
+}
+
+function isExitCall(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.CallExpression &&
+    isProcessMember(parent.callee, 'exit') &&
+    parent.arguments[0] === node
+  );
+}
+
+function isExitCodeWrite(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.AssignmentExpression &&
+    parent.right === node &&
+    isProcessMember(parent.left, 'exitCode')
+  );
+}
+
+function isJoinedToText(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
     parent.type === AST_NODE_TYPES.TemplateLiteral ||
     (parent.type === AST_NODE_TYPES.BinaryExpression &&
       parent.operator === '+' &&
       isTextOperand(parent.left === node ? parent.right : parent.left))
-  ) {
+  );
+}
+
+function misuseBy(parent: TSESTree.Node, node: TSESTree.Node): MessageIds | undefined {
+  if (isExitCall(parent, node) || isExitCodeWrite(parent, node)) {
+    return 'exitWithNull';
+  }
+  if (isJoinedToText(parent, node)) {
     return 'nullInMessage';
   }
   const relational =
@@ -115,10 +128,35 @@ function misuse(node: TSESTree.Node): MessageIds | undefined {
   return relational || inTest(node) ? 'nullAsSuccess' : undefined;
 }
 
+function misuse(node: TSESTree.Node): MessageIds | undefined {
+  const { parent } = node;
+  return parent === undefined ? undefined : misuseBy(parent, node);
+}
+
 function isNothing(node: TSESTree.Node): boolean {
   return (
     (node.type === AST_NODE_TYPES.Literal && node.value === null) ||
     (node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined')
+  );
+}
+
+function isNumberCheck(callee: TSESTree.Expression): boolean {
+  const checker = callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee;
+  return NUMBER_CHECKS.has(String(nameOf(checker)));
+}
+
+function isFirstArgumentCheck(parent: TSESTree.Node | undefined, node: TSESTree.Node): boolean {
+  return (
+    parent?.type === AST_NODE_TYPES.CallExpression &&
+    parent.arguments[0] === node &&
+    isNumberCheck(parent.callee)
+  );
+}
+
+function comparesNothing(parent: TSESTree.Node | undefined, node: TSESTree.Node): boolean {
+  return (
+    parent?.type === AST_NODE_TYPES.BinaryExpression &&
+    isNothing(parent.left === node ? parent.right : parent.left)
   );
 }
 
@@ -130,19 +168,7 @@ function checksNull(node: TSESTree.Node): boolean {
   if (parent?.type === AST_NODE_TYPES.UnaryExpression) {
     return parent.operator === 'typeof';
   }
-  if (parent?.type === AST_NODE_TYPES.CallExpression && parent.arguments[0] === node) {
-    return NUMBER_CHECKS.has(
-      nameOf(
-        parent.callee.type === AST_NODE_TYPES.MemberExpression
-          ? parent.callee.property
-          : parent.callee,
-      ) ?? '',
-    );
-  }
-  return (
-    parent?.type === AST_NODE_TYPES.BinaryExpression &&
-    isNothing(parent.left === node ? parent.right : parent.left)
-  );
+  return isFirstArgumentCheck(parent, node) || comparesNothing(parent, node);
 }
 
 function statusMisuse(

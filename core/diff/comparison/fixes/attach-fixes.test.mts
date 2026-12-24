@@ -246,4 +246,31 @@ describe('a finding with a fix in the reports', () => {
 
     expect(fieldAt(log, 'runs', 0, 'results', 0, 'fixes')).toBeUndefined();
   });
+
+  it('attaches fixes whose edits have no position in the order the recipe planned them', () => {
+    const rewrite: Recipe = {
+      ...UPPER_ELL,
+      plan: () => ({
+        fixes: ['first', 'second'].map((text) => ({
+          finding: { tool: 'checkstyle', rule: 'UpperEll', path: 'src/A.java', line: 2 },
+          edits: [{ type: 'write', path: 'src/A.java', text }],
+        })),
+      }),
+    };
+    const at = (column: number) =>
+      finding({ ...ell(2), identity: `ell:${String(column)}`, location: { line: 2, column } });
+
+    const attached = attachFixes([at(9), at(3)], root, [rewrite]);
+
+    expect(attached.map((entry) => fieldAt(entry, 'fix', 'edits', 0, 'text'))).toEqual([
+      'second',
+      'first',
+    ]);
+  });
+
+  it('attaches nothing for a plan whose fixes are not a list', () => {
+    const broken: Recipe = { ...UPPER_ELL, plan: () => ({ fixes: 'none' }) };
+
+    expect(attachFixes([ell(2)], root, [broken])).toEqual([ell(2)]);
+  });
 });

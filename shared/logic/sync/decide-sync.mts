@@ -62,12 +62,12 @@ function bridgeOnce(): () => Bridge {
 
 const bridge = bridgeOnce();
 
-function answerCache(): AnswerStore {
+export function answerCache(limit: number = MAX_ANSWERS): AnswerStore {
   const known = new Map<string, unknown>();
   return {
     find: (id) => known.get(id),
     keep(id, result) {
-      if (known.size < MAX_ANSWERS) {
+      if (known.size < limit) {
         known.set(id, result);
       }
     },
