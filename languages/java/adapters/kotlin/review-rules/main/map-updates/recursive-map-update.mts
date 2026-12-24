@@ -68,7 +68,7 @@ function mapRef(text: string | undefined): MapRef | undefined {
   }
   const compact = text.replaceAll(SPACE, '');
   const self = SELF.exec(compact);
-  const name = self === null ? compact : (self[2] ?? '');
+  const name = self?.[2] ?? compact;
   return IDENTIFIER.test(name) ? { name, member: self !== null, label: self?.[1] } : undefined;
 }
 
@@ -137,19 +137,30 @@ function rebinds(scope: Scope): boolean {
   );
 }
 
+function callbackAt(view: SpringView, scope: Scope): Callback | undefined {
+  const host =
+    scope.k === 'lambda'
+      ? computeHost(view, scope.parent, { name: scope.host, receiver: scope.qualifier })
+      : undefined;
+  const map = mapRef(scope.qualifier);
+  return host === undefined || map === undefined
+    ? undefined
+    : { host, map, key: binding(view, scope.parent, map) };
+}
+
+function endsSearch(scope: Scope, bare: boolean): boolean {
+  return BOUNDARIES.has(scope.k) || (bare && scope.k === 'lambda' && rebinds(scope));
+}
+
 function callbacksAround(view: SpringView, scopeId: number | undefined, bare = false): Callback[] {
   const found: Callback[] = [];
   for (const scope of view.chain(scopeId)) {
-    if (BOUNDARIES.has(scope.k) || (bare && scope.k === 'lambda' && rebinds(scope))) {
+    if (endsSearch(scope, bare)) {
       return found;
     }
-    const host =
-      scope.k === 'lambda'
-        ? computeHost(view, scope.parent, { name: scope.host, receiver: scope.qualifier })
-        : undefined;
-    const map = mapRef(scope.qualifier);
-    if (host !== undefined && map !== undefined) {
-      found.push({ host, map, key: binding(view, scope.parent, map) });
+    const callback = callbackAt(view, scope);
+    if (callback !== undefined) {
+      found.push(callback);
     }
   }
   return found;

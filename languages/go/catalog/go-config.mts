@@ -87,7 +87,7 @@ const UNSUPPORTED_KEYS = new Map<string, string>(
 );
 
 function validateUnsupported(config: NitpickerConfig) {
-  const unsupported = [...UNSUPPORTED_KEYS.keys()].find((key) => config[key] !== undefined);
+  const unsupported = [...UNSUPPORTED_KEYS.keys()].find((key) => Object.hasOwn(config, key));
   if (unsupported !== undefined) {
     throw configError(
       `"${unsupported}" is not supported with "preset": "go": ${UNSUPPORTED_KEYS.get(unsupported) ?? ''}. Not supported with go: ${[...UNSUPPORTED_KEYS.keys()].join(', ')}. Shared by all presets: thresholds, exclude, exceptions, legacyInventory`,

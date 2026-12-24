@@ -1,4 +1,5 @@
-import { isSupportSecurityFinding } from './test-support.mts';
+import { derivesStableKey } from './stable/stable-key.mts';
+import { isSupportSecurityFinding } from './test-code-security.mts';
 import type {
   FormContext,
   FormFinding,
@@ -16,6 +17,7 @@ const FIXED_COMMAND = 'seems safe, but may be changed in the future';
 const TEST_FILE_NOISE = /^(?:ARG|DTZ|PLR2004|S\d|ASYNC251)/u;
 const COMMENT_LABEL = /^\s*#+\s*(?:[A-Z][A-Za-z]*(?: [A-Za-z]+){0,2}:\s+\S|e\.g\.|i\.e\.)/u;
 const COMMENTED_CODE_RULE = 'ERA001';
+const WEAK_HASH_RULE = 'S324';
 const CALENDAR_PARSE_RULE = 'DTZ007';
 const CALENDAR_PARSE = /strptime\(.*\)\s*\.(?:date|time)\(\s*\)/u;
 const SAME_LINE_OVERLAPS: Readonly<Record<string, RegExp>> = {
@@ -103,6 +105,10 @@ function isAllowedForm(
     lineMatches(finding, lineOf, { rule: CALENDAR_PARSE_RULE, pattern: CALENDAR_PARSE })
   ) {
     return true;
+  }
+  if (rule === WEAK_HASH_RULE && finding.location?.line !== undefined) {
+    const { line, column } = finding.location;
+    return derivesStableKey((each) => lineOf(path, each), { line, column });
   }
   if (rule === MAGIC_VALUE_RULE) {
     return isAllowedNumber(message);

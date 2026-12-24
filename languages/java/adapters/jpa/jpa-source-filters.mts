@@ -81,7 +81,7 @@ export function superclassOf(source: string, className: string): string | undefi
 function suppliesVersion(index: SourceIndex, superclass: string): boolean {
   const pending = [superclass];
   for (const name of pending) {
-    const sources = (index.get(name) ?? []).map((file) => readSource(file) ?? '');
+    const sources = (index.get(name) ?? []).map((file) => String(readSource(file)));
     if (sources.some((source) => VERSION_ANNOTATION.test(source))) {
       return true;
     }

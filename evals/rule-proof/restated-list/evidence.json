@@ -1,10 +1,8 @@
 {
   "id": "restated-list",
-  "comparedWith": "every other engine rule that needs no types",
-  "status": "not-supported",
-  "reasons": [
-    "renovate-status-check-when: not checked by the engine: lib/config/types.ts (no-types), lib/config/validation.ts (no-types)"
-  ],
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
   "counts": {
     "true": 2,
     "false": 0,
@@ -35,10 +33,7 @@
       "caught": "yes",
       "newVsToday": "yes",
       "silentAfterFix": "yes",
-      "unread": [
-        "lib/config/types.ts (no-types)",
-        "lib/config/validation.ts (no-types)"
-      ]
+      "unread": []
     },
     {
       "name": "renovate-config",

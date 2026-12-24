@@ -169,7 +169,8 @@ fn refuses_methods_whose_callers_cannot_all_be_seen() {
     assert_eq!(reason(&facts, "A.lost"), "a call to it does not resolve");
     assert_eq!(reason(&facts, "A.getName"), "bean accessor");
     assert_eq!(reason(&facts, "A.main"), "called by a framework or tool");
-    assert_eq!(reason(&facts, "A.overridden"), "overridden");
+    assert_eq!(reason(&facts, "A.overridden"), "complete");
+    assert_eq!(reason(&facts, "Sub.overridden"), "judged with the method it implements");
     assert_eq!(reason(&facts, "A.plain"), "complete");
 }
 
@@ -182,7 +183,8 @@ fn sees_an_interface_a_subclass_adds() {
          class Base { public void greet() {} }\n\
          class Sub extends Base implements Greets {}\n",
     )]);
-    assert_eq!(reason(&facts, "Base.greet"), "overrides");
+    assert_eq!(reason(&facts, "Greets.greet"), "complete");
+    assert_eq!(reason(&facts, "Base.greet"), "judged with the method it implements");
 }
 
 #[test]

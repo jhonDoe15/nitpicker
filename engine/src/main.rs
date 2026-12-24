@@ -58,6 +58,7 @@ fn run(command: &str, rest: &[String]) {
         "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
+        "rust-starts" => rust::starts::command::run(rest),
         "stated-values" => stated::run(rest),
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),

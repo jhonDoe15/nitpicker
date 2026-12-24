@@ -303,3 +303,35 @@ describe('sarifFindings', () => {
     ).toThrow(SyntaxError);
   });
 });
+
+describe('readSarifReport of a report that is not an object', () => {
+  it('reads it as a report without runs', () => {
+    const { reportRoot } = moduleReports({});
+    mkdirSync(reportRoot, { recursive: true });
+    const file = path.join(reportRoot, 'pmd.sarif');
+    writeFileSync(file, 'null');
+
+    expect(readSarifReport(file)).toEqual({ version: '2.1.0', runs: [] });
+  });
+});
+
+describe('reports with parts a tool left out', () => {
+  it('repairs a PMD report that was cut off inside a processing error', () => {
+    const { reportRoot } = moduleReports({
+      'pmd.sarif':
+        '{ "$schema": "s", "runs": [{ "results": [], "invocations": [{ "toolExecutionNotifications": [',
+    });
+
+    expect(readSarifReport(path.join(reportRoot, 'pmd.sarif'))).toEqual({
+      $schema: 's',
+      runs: [{ results: [], invocations: [{ toolExecutionNotifications: [] }] }],
+    });
+  });
+
+  it('still reads results that have no rule, message or place', () => {
+    const bare = JSON.stringify({ runs: [{ results: [{}] }] });
+    const context = moduleReports({ 'pmd.sarif': bare, 'spotbugs.sarif': bare });
+
+    expect(sarifFindingsOf(context)).toEqual([]);
+  });
+});

@@ -11,8 +11,13 @@ function flagged(code: string, field = 'DEBUG', source = 'environment') {
   return { code: `${ZOD}${code}`, errors: [expectedError('booleanCast', { field, source })] };
 }
 
+const CASTS_ONLY = [{ castsOnly: true }];
+const QUERY_NUMBER =
+  'export const list = (req) => z.object({ page: z.number() }).parse(req.query);';
+
 tester.run('no-uncoerced-request-input on the environment and search params', rule, {
   valid: [
+    { code: `${ZOD}${QUERY_NUMBER}`, options: CASTS_ONLY },
     `${ZOD}export const env = z.object({ PORT: z.number() }).parse(process.env);`,
     `${ZOD}export const load = (body) => ${FLAG}.parse(body);`,
     `${ZOD}export const load = (formData) => ${FLAG}.parse(Object.fromEntries(formData));`,
@@ -38,6 +43,11 @@ tester.run('no-uncoerced-request-input on the environment and search params', ru
     `${T3}${ZOD}export const env = createEnv({ server: { PORT: z.coerce.number() }, runtimeEnv: process.env });`,
   ],
   invalid: [
+    { ...flagged(`export const env = ${FLAG}.parse(process.env);`), options: CASTS_ONLY },
+    {
+      ...flagged(`export const list = (req) => ${FLAG}.parse(req.query);`, 'DEBUG', 'query string'),
+      options: CASTS_ONLY,
+    },
     flagged(`export const env = ${FLAG}.parse(process.env);`),
     flagged(`export const env = ${FLAG}.safeParse(import.meta.env);`),
     flagged(`export const env = ${FLAG}.parse(Bun.env);`),

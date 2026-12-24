@@ -57,27 +57,18 @@ function codeBefore(lines: readonly Line[], index: number): Line | undefined {
   );
 }
 
-function standInFor(lines: readonly Line[], index: number, offset: number): Line | undefined {
-  const line = lines[index];
-  const leading = line === undefined ? '' : line.text.slice(0, offset - line.start).trim();
+function standInFor(source: string, lines: readonly Line[], offset: number): Line[] {
+  const index = lines.findLastIndex((line) => line.start <= offset);
+  const leading = source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset).trim();
   const header = spaced(codeBefore(lines, index));
-  if (
-    line !== undefined &&
-    leading !== '' &&
-    !COMMENT_ONLY.test(leading) &&
-    !leading.endsWith('{')
-  ) {
-    return isStandIn(leading.replaceAll(/\s+/gu, ' '), header) ? line : undefined;
+  if (leading !== '' && !COMMENT_ONLY.test(leading) && !leading.endsWith('{')) {
+    return isStandIn(leading.replaceAll(/\s+/gu, ' '), header) ? lines.slice(index, index + 1) : [];
   }
   const next = lines.find(
     (candidate, position) => position > index && !COMMENT_ONLY.test(candidate.text.trim()),
   );
-  return isStandIn(
-    spaced(next),
-    leading.endsWith('{') ? spaced({ text: leading, start: 0 }) : header,
-  )
-    ? next
-    : undefined;
+  const opened = leading.endsWith('{') ? spaced({ text: leading, start: 0 }) : header;
+  return next !== undefined && isStandIn(spaced(next), opened) ? [next] : [];
 }
 
 /** The statements of a Java source that a comment calls a stand-in and that are one by shape. */
@@ -88,10 +79,7 @@ export function placeholderCode(source: string, filePath: string): StandIn[] {
   const lines = linesOf(source);
   const found = commentLines(source)
     .filter(({ text }) => placeholderPhrase(text) !== undefined)
-    .flatMap(({ offset }) => {
-      const index = lines.findLastIndex((line) => line.start <= offset);
-      return standInFor(lines, index, offset) ?? [];
-    });
+    .flatMap(({ offset }) => standInFor(source, lines, offset));
   return [...new Set(found)].map((line) => ({
     offset: line.start + (line.text.length - line.text.trimStart().length),
     subject: line.text.trim(),

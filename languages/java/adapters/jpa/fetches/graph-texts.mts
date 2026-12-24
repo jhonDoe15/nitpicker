@@ -14,7 +14,7 @@ export const BRACES: Steps = { '{': 1, '}': -1 };
 export function braceDepths(text: string): Int32Array {
   const depths = new Int32Array(text.length + 1);
   for (const [index, character] of Array.from(text).entries()) {
-    depths[index + 1] = (depths[index] ?? 0) + (BRACES[character] ?? 0);
+    depths[index + 1] = Number(depths[index]) + (BRACES[character] ?? 0);
   }
   return depths;
 }
@@ -29,15 +29,15 @@ export function argumentsAt(text: string, start: number): string {
 }
 
 export function stringsIn(text: string): string[] {
-  return [...text.matchAll(STRINGS)].map(([, block, plain]) => block ?? plain ?? '');
+  return [...text.matchAll(STRINGS)].map(([, block, plain]) => String(block ?? plain));
 }
 
 export function graphPaths(argumentsText: string): string[][] {
   const pairs = (argumentsText.split(/\battributePaths\s*=/u)[1] ?? '').trim();
-  const close = LIST_CLOSE[pairs[0] ?? ''];
+  const close = LIST_CLOSE[pairs.charAt(0)];
   const list =
     close === undefined
-      ? (pairs.split(/,\s*[\w$]+\s*=/u)[0] ?? '')
+      ? String(pairs.split(/,\s*[\w$]+\s*=/u)[0])
       : pairs.slice(0, pairs.indexOf(close) + 1);
   return stringsIn(list).map((value) => value.split('.'));
 }

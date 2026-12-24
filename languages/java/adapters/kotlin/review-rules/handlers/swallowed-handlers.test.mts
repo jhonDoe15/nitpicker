@@ -155,3 +155,24 @@ describe('swallowed cancellation and interrupt in Kotlin', () => {
     );
   });
 });
+
+describe('handlers recorded at the edges', () => {
+  const found = (handlers: unknown[] | undefined, overrides: Loose = {}) =>
+    run(swallowedHandlerFindings, [file({ handlers, ...overrides })]).map(({ symbol }) => symbol);
+
+  it('reports nothing for a file without handler facts', () => {
+    expect(found(undefined)).toEqual([]);
+  });
+
+  it('names the file when the handler has no enclosing declaration', () => {
+    expect(found([caught('InterruptedException', { symbol: '' })])).toEqual([
+      'src/main/kotlin/demo/Sample.kt',
+    ]);
+  });
+
+  it('stops at an alias that names itself', () => {
+    const typeAliases = [{ name: 'InterruptedException', target: 'InterruptedException' }];
+
+    expect(found([caught('InterruptedException')], { typeAliases })).toEqual([]);
+  });
+});

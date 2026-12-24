@@ -140,7 +140,7 @@ export function createRuleChecker(): (testCase: RuleCaseInput) => RuleVerdict {
   const remembered = new Map<string, IngestedFinding[]>();
 
   function findingsFor(testCase: RuleCaseInput, side: Side): IngestedFinding[] {
-    const key = `${testCase.tool}/${testCase.fixture}/${side}`;
+    const key = JSON.stringify([testCase.tool, testCase.fixture, side]);
     const known = remembered.get(key);
     if (known !== undefined) {
       return known;

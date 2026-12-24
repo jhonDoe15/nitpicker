@@ -17,6 +17,8 @@ import { fieldOf, isPlainObject, listOf } from '../../../shared/values/readers.m
 import { ruleIdProblem } from './rules/python-rule-ids.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 
+const PYTHON = 'python';
+
 type RuleOptions = { readonly projectRuff: boolean };
 
 const canonicalRule: (rule: string) => string = untypedCanonicalRule;
@@ -52,20 +54,20 @@ export function validatePythonConfig(
   config: Readonly<Record<string, unknown>>,
   typescriptOnlyKeys: readonly string[],
 ): void {
-  if (config['preset'] !== 'python') {
-    if (config['python'] !== undefined) {
+  if (config['preset'] !== PYTHON) {
+    if (config[PYTHON] !== undefined) {
       throw configError('"python" is only supported with "preset": "python"');
     }
     return;
   }
-  const unsupported = typescriptOnlyKeys.filter((key: string) => config[key] !== undefined);
+  const unsupported = typescriptOnlyKeys.filter((key: string) => Object.hasOwn(config, key));
   if (unsupported.length > 0) {
     throw configError(
       `"${unsupported[0] ?? ''}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
     );
   }
-  if (config['python'] !== undefined) {
-    validateSettings(config['python'], {
+  if (config[PYTHON] !== undefined) {
+    validateSettings(config[PYTHON], {
       projectRuff: listOf(
         fieldOf(fieldOf(fieldOf(config, 'tools'), 'ruff'), 'precedence'),
       ).includes('project'),
@@ -117,7 +119,7 @@ function validateSettings(settings: unknown, options: RuleOptions): void {
   if (settings['exceptions'] !== undefined) {
     validateRuleIds(settings['exceptions'], options);
     callUntyped(validateExceptions, settings['exceptions'], 'python.exceptions', {
-      preset: 'python',
+      preset: PYTHON,
     });
   }
 }
@@ -181,4 +183,4 @@ function validateChoice(value: unknown, name: string, choices: readonly string[]
   }
 }
 
-export const MINIMUM_PYTHON = floorOf('python');
+export const MINIMUM_PYTHON = floorOf(PYTHON);

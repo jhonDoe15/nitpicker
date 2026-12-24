@@ -9,6 +9,7 @@ import type {
   ImportStatement,
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type FeatureAnalysis = FeatureView & { readonly findings: IngestedFinding[] };
 type Target = { readonly target: string | undefined; readonly name: string };
@@ -52,7 +53,7 @@ function namesByTarget(
   const byTarget = new Map<string, NamedImport[]>();
   for (const { target, name } of statementTargets(importer, statement, known)) {
     if (target !== undefined && target !== importer.module) {
-      byTarget.set(target, [...(byTarget.get(target) ?? []), { name }]);
+      addToGroup(byTarget, target, { name });
     }
   }
   return byTarget;

@@ -1,0 +1,14 @@
+{
+  "2840c7d6c4ee": {
+    "verdict": "true",
+    "reason": "findUser is @Async and the only Executor bean is a ThreadPoolTaskExecutor with core and maximum size 2, so the call runs on a pool of 2."
+  },
+  "9b00e1a49c28": {
+    "verdict": "true",
+    "reason": "findUser is @Async and the only Executor bean is a ThreadPoolTaskExecutor with core and maximum size 2, so the call runs on a pool of 2."
+  },
+  "c751b06ea137": {
+    "verdict": "true",
+    "reason": "findUser is @Async and the only Executor bean is a ThreadPoolTaskExecutor with core and maximum size 2, so the call runs on a pool of 2."
+  }
+}

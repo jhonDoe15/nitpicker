@@ -60,6 +60,14 @@ describe('logFormatArguments', () => {
     ],
     ['a percent sign with a width', JBOSS, 'log.infof("w %5% and %-5%")'],
     ['a marker named marker', LOG4J, 'log.printf(Level.INFO, marker, "a %s", name)'],
+    [
+      'logf with a caller class and an exception',
+      JBOSS,
+      'log.logf("demo.Shop", Logger.Level.WARN, error, "c %s", name)',
+    ],
+    ['logf with no level', JBOSS, 'log.logf(name)'],
+    ['logf with no argument', JBOSS, 'log.logf()'],
+    ['logf with only a level', JBOSS, 'log.logf(Logger.Level.WARN)'],
   ])('passes %s', (_, header, body) => {
     expect(found(header, body)).toEqual([]);
   });
@@ -120,6 +128,11 @@ describe('logFormatArguments', () => {
       'formatter.error("cache %s failed", error)',
     ],
     ['a formatter logger debug template', LOG4J, 'formatter.debug("cache $name %s", count)'],
+    [
+      'logf with a caller class and too few arguments',
+      JBOSS,
+      'log.logf("demo.Shop", Logger.Level.WARN, error, "c %s %s", name)',
+    ],
   ])('reports %s', (_, header, body) => {
     expect(found(header, body)).toEqual(['1 LogFormatArguments']);
   });

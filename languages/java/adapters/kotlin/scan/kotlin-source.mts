@@ -1,5 +1,6 @@
 import { braceDepths, matchesFrom } from './kotlin-brackets.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Literal, Range, ScanState, Scanned, StackEntry } from './typed/scan-shapes.mts';
 
 export {
@@ -95,7 +96,7 @@ function codeEntry(template: boolean, expressionStart: number): StackEntry {
 }
 
 function topOf(state: ScanState): StackEntry {
-  return state.stack.at(-1) ?? codeEntry(false, 0);
+  return present(state.stack.at(-1));
 }
 
 function openBrace(state: ScanState): void {
@@ -140,7 +141,7 @@ function closeLiteral(state: ScanState, bodyEnd: number, end: number): void {
   ];
   for (const [position, from] of edges.entries()) {
     if (position % 2 === 0) {
-      state.contextRanges.push({ from, to: edges[position + 1] ?? from });
+      state.contextRanges.push({ from, to: Number(edges[position + 1]) });
     }
   }
 }
