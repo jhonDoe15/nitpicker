@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { packageFromPath } from '../../support/io/packages/packages.mts';
+import { declaringPackage } from '../../support/io/packages/declaring-package.mts';
 import {
   ormFamilyOf,
   DRIZZLE,
@@ -17,7 +17,6 @@ export const PRISMA = 'prisma';
 type Family = typeof TYPEORM | typeof SEQUELIZE | typeof MIKRO_ORM | typeof DRIZZLE | typeof PRISMA;
 
 const PRISMA_PACKAGES = new Set(['@prisma/client', '.prisma/client']);
-const PRISMA_RUNTIME = '@prisma/client/runtime';
 const FAMILIES = new Set<string>([TYPEORM, SEQUELIZE, MIKRO_ORM, DRIZZLE, PRISMA]);
 
 function isFamily(name: string | undefined): name is Family {
@@ -43,14 +42,8 @@ export function calleeDeclaration(
 
 export function calleeFamily(context: Context, call: TSESTree.CallExpression): Family | undefined {
   const file = calleeDeclaration(context, call)?.getSourceFile();
-  if (file === undefined) {
-    return undefined;
-  }
-  const name = packageFromPath(file.fileName);
-  if (name !== undefined) {
-    return packageFamily(name);
-  }
-  return file.text.includes(PRISMA_RUNTIME) ? PRISMA : undefined;
+  const name = file && declaringPackage(file);
+  return name === undefined ? undefined : packageFamily(name);
 }
 
 function calleeOrigin(context: Context, call: TSESTree.CallExpression): CalleeOrigin {

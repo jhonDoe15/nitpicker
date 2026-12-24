@@ -1,0 +1,12 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "."
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Order {
+  id String @id
+}

@@ -49,6 +49,7 @@ export const IO_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/support/io/call-tags.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io/call-views.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io/implementations.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/support/io/packages/declaring-package.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io/packages/packages.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io/summaries.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io/typed-calls.mjs',

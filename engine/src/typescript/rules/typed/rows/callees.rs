@@ -1,6 +1,5 @@
 //! What the existence suggestions ask about a query: the ORM family of the called method's declaration, the class
 //! that declares it, whether the receiver has a method, and the plain field a Prisma row is selected by.
-use crate::typescript::rules::effects::packages::package_from_path;
 use crate::typescript::rules::query_rows::calls::orm_family_of;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
@@ -21,11 +20,8 @@ impl Types {
         let declaration = self.resolved_declaration(kind::CALL_EXPRESSION, start, end)?;
         let (_, _, path) = parse_handle(&declaration)?;
         let path = path.to_string();
-        match package_from_path(&path) {
-            Some(name) if super::PRISMA_PACKAGES.contains(&name.as_str()) => Some(PRISMA),
-            Some(name) => orm_family_of(&name),
-            None => self.mentions_prisma_runtime(&path).then_some(PRISMA),
-        }
+        let name = self.declaring_package(&path)?;
+        if super::PRISMA_PACKAGES.contains(&name.as_str()) { Some(PRISMA) } else { orm_family_of(&name) }
     }
 
     /// The name of the class declaration that declares the signature the call resolves to.

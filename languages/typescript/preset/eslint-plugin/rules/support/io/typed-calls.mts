@@ -11,7 +11,8 @@ import {
   type ImplementationState,
   type TsFunction,
 } from './implementations.mts';
-import { libraryKind, packageFromPath, type AsyncCheck } from './packages/packages.mts';
+import { declaringPackage } from './packages/declaring-package.mts';
+import { libraryKind, type AsyncCheck } from './packages/packages.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type TsView = CallView<TypeScript.Identifier>;
@@ -73,7 +74,7 @@ function declarationPackage(
   if (program.isSourceFileDefaultLibrary(file)) {
     return 'lib';
   }
-  return ambientModule(declaration) ?? packageFromPath(file.fileName);
+  return ambientModule(declaration) ?? declaringPackage(file);
 }
 
 function typeDeclaration(
