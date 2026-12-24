@@ -1,29 +1,28 @@
+use super::super::java::{child, children, column};
 use super::model::{Converter, File, Property, Root, Type};
+use super::text::{capitalized, class_named, decapitalized, explicit, quoted};
 use tree_sitter::{Node, Parser};
 
-const CUSTOM: [&str; 6] = [
+const CUSTOM: [&str; 11] = [
     "@JsonCreator",
     "@JsonAnySetter",
     "@JsonDeserialize",
     "@JsonSerialize",
     "@JsonTypeInfo",
     "@JsonValue",
+    "@JsonNaming",
+    "@JsonAutoDetect",
+    "@JsonFormat",
+    "@JsonAppend",
+    "@JsonView",
 ];
+const HAND_MAPPED: [&str; 2] = ["addMixIn", "NamingStrategy"];
 const DECLARATIONS: [&str; 4] = [
     "class_declaration",
     "record_declaration",
     "enum_declaration",
     "interface_declaration",
 ];
-
-fn children(node: Node) -> Vec<Node> {
-    let mut cursor = node.walk();
-    node.named_children(&mut cursor).collect()
-}
-
-fn child<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    children(node).into_iter().find(|part| part.kind() == kind)
-}
 
 struct Source<'a> {
     text: &'a str,
@@ -38,30 +37,6 @@ impl<'a> Annotations<'a> {
             .find(|(known, _)| *known == name)
             .map(|(_, arguments)| *arguments)
     }
-}
-
-fn quoted(text: &str) -> Vec<String> {
-    text.split('"')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_string)
-        .collect()
-}
-
-fn class_named(arguments: &str) -> Option<String> {
-    let before = arguments.split_once(".class")?.0;
-    let name = before
-        .rsplit(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
-        .next()?;
-    Some(name.to_string())
-}
-
-fn capitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 impl<'a> Source<'a> {
@@ -130,13 +105,15 @@ impl<'a> Source<'a> {
             .collect()
     }
 
-    fn properties(&self, declaration: Node<'a>) -> Vec<Property> {
+    fn properties(&self, declaration: Node<'a>) -> (Vec<Property>, bool) {
         let marks = self.annotations(declaration);
         let all_read = declaration.kind() == "record_declaration"
             || ["Data", "Getter", "Value"]
                 .iter()
                 .any(|mark| marks.get(mark).is_some());
         let body = self.of(declaration);
+        let record = declaration.kind() == "record_declaration";
+        let mut unread = false;
         let mut found = Vec::new();
         for member in self.members(declaration) {
             let marks = self.annotations(member);
@@ -160,17 +137,25 @@ impl<'a> Source<'a> {
                 if !read {
                     continue;
                 }
-                let renamed = marks
-                    .get("JsonProperty")
-                    .and_then(|text| quoted(text).pop());
+                let property = marks.get("JsonProperty").unwrap_or_default();
+                if property.contains("WRITE_ONLY") {
+                    continue;
+                }
+                let renamed = explicit(property);
+                unread |= renamed == Some(None);
+                let boolean = !record && self.of(kind) == "boolean";
+                let implicit = name
+                    .strip_prefix("is")
+                    .filter(|rest| boolean && rest.starts_with(char::is_uppercase))
+                    .map_or_else(|| name.to_string(), decapitalized);
                 found.push(Property {
-                    name: renamed.unwrap_or_else(|| name.to_string()),
+                    name: renamed.flatten().unwrap_or(implicit),
                     written: self.of(kind).to_string(),
                     aliases: marks.get("JsonAlias").map(quoted).unwrap_or_default(),
                 });
             }
         }
-        found
+        (found, unread)
     }
 
     fn roots(&self, declaration: Node<'a>, entity: &str, file: &mut File) {
@@ -189,14 +174,10 @@ impl<'a> Source<'a> {
                 continue;
             }
             for name in self.names(member) {
-                let column = marks
-                    .get("Column")
-                    .filter(|text| text.contains("name"))
-                    .and_then(|text| quoted(text.split_once("name")?.1).into_iter().next());
                 file.roots.push(Root {
                     entity: entity.to_string(),
                     field: name.to_string(),
-                    column: column.unwrap_or_else(|| name.to_string()),
+                    column: column(marks.get("Column"), name),
                     written: self.of(kind).to_string(),
                     converter: marks.get("Convert").and_then(class_named),
                     native,
@@ -207,9 +188,21 @@ impl<'a> Source<'a> {
 
     fn converter(&self, declaration: Node, name: &str) -> Option<Converter> {
         let text = self.of(declaration);
-        let after = text.split_once("AttributeConverter<")?.1;
-        let value = after.split_once(", String>")?.0.trim();
-        if !text.contains("writeValueAsString") || !text.contains("readValue") {
+        let packed: String = text.split_whitespace().collect();
+        let value = packed
+            .split_once("AttributeConverter<")?
+            .1
+            .split_once(",String>")?
+            .0;
+        let written = packed
+            .split_once("writeValueAsString(")?
+            .1
+            .split_once(')')?
+            .0;
+        let whole = text.contains(&format!("{value} {written}"));
+        let read = packed.contains("readValue(")
+            && (packed.contains(&format!("{value}.class")) || packed.contains("TypeReference"));
+        if !whole || !read || HAND_MAPPED.iter().any(|mark| text.contains(mark)) {
             return None;
         }
         Some(Converter {
@@ -233,13 +226,23 @@ impl<'a> Source<'a> {
             let name = format!("{outer}{}", self.of(name));
             let text = self.of(declaration);
             let marks = self.annotations(declaration);
-            let inherits = declaration.child_by_field_name("superclass").is_some()
+            let implements = declaration
+                .child_by_field_name("interfaces")
+                .is_some_and(|list| {
+                    !matches!(
+                        self.of(list).trim_start_matches("implements").trim(),
+                        "Serializable" | "java.io.Serializable"
+                    )
+                });
+            let inherits = implements
+                || declaration.child_by_field_name("superclass").is_some()
                 || declaration.kind() == "interface_declaration";
+            let (properties, unread) = self.properties(declaration);
             file.types.push(Type {
                 line: declaration.start_position().row + 1,
-                properties: self.properties(declaration),
+                properties,
                 enumeration: declaration.kind() == "enum_declaration",
-                custom: inherits || CUSTOM.iter().any(|mark| text.contains(mark)),
+                custom: inherits || unread || CUSTOM.iter().any(|mark| text.contains(mark)),
                 ignores_unknown: marks.get("JsonIgnoreProperties").is_some_and(|arguments| {
                     arguments.contains("ignoreUnknown") && arguments.contains("true")
                 }),

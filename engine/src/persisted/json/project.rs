@@ -1,6 +1,7 @@
 use super::model::{Converter, File, Form, Root, Type};
 use super::shape;
 use crate::persisted::Source;
+use crate::persisted::compare::qualified;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const LISTS: [&str; 5] = ["List", "Set", "Collection", "ArrayList", "LinkedHashSet"];
@@ -40,14 +41,6 @@ pub struct Reached<'a> {
 pub struct Stored<'a> {
     pub root: &'a Root,
     pub types: BTreeMap<String, Reached<'a>>,
-}
-
-fn qualified(package: &str, name: &str) -> String {
-    if package.is_empty() {
-        name.to_string()
-    } else {
-        format!("{package}.{name}")
-    }
 }
 
 fn words(written: &str) -> impl Iterator<Item = &str> {
@@ -126,24 +119,29 @@ impl Project {
     pub fn form(&self, path: &str, scope: &str, written: &str) -> Option<Form> {
         let bare = written.split('<').next().unwrap_or(written).trim();
         let short = bare.rsplit('.').next().unwrap_or(bare);
-        if written.ends_with("[]") || LISTS.contains(&short) {
-            return Some(Form::List);
-        }
-        if ["Map", "HashMap", "LinkedHashMap", "JsonNode", "ObjectNode"].contains(&short) {
-            return (short != "JsonNode").then_some(Form::Object);
-        }
-        if SINGLE.contains(&short) {
+        if ["char[]", "byte[]"].contains(&written) {
             return Some(Form::Single);
         }
-        let file = self.files.iter().find(|file| file.path == path)?;
-        let name = self.resolve(file, scope, bare)?;
-        let (at, one) = self.types[&name][0];
-        let value = &self.files[at].types[one];
-        match (value.enumeration, value.custom) {
-            (_, true) => None,
-            (true, false) => Some(Form::Single),
-            (false, false) => Some(Form::Object),
+        if written.ends_with("[]") {
+            return Some(Form::List);
         }
+        let file = self.files.iter().find(|file| file.path == path)?;
+        if let Some(name) = self.resolve(file, scope, bare) {
+            let (at, one) = self.types[&name][0];
+            let value = &self.files[at].types[one];
+            return match (value.enumeration, value.custom) {
+                (_, true) => None,
+                (true, false) => Some(Form::Single),
+                (false, false) => Some(Form::Object),
+            };
+        }
+        if LISTS.contains(&short) {
+            return Some(Form::List);
+        }
+        if ["Map", "HashMap", "LinkedHashMap", "ObjectNode"].contains(&short) {
+            return Some(Form::Object);
+        }
+        SINGLE.contains(&short).then_some(Form::Single)
     }
 
     fn reach<'a>(&'a self, file: &'a File, root: &'a Root, written: &str) -> Stored<'a> {

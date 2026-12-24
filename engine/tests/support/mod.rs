@@ -25,6 +25,15 @@ pub fn found(
     base: &[(&str, &str)],
     head: &[(&str, &str)],
 ) -> Vec<(String, String, u64)> {
+    found_with(case, &[], base, head)
+}
+
+pub fn found_with(
+    case: &str,
+    flags: &[&str],
+    base: &[(&str, &str)],
+    head: &[(&str, &str)],
+) -> Vec<(String, String, u64)> {
     let root = std::env::temp_dir().join(format!(
         "nitpicker-migrations-{}-{}-{case}",
         std::process::id(),
@@ -33,7 +42,7 @@ pub fn found(
     let base_list = write_tree(&root.join("base"), base);
     let head_list = write_tree(&root.join("head"), head);
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["migrations", "--stored-json", "--root"])
+        .args(["migrations", "--root"])
         .arg(root.join("head"))
         .arg("--files")
         .arg(head_list)
@@ -41,6 +50,7 @@ pub fn found(
         .arg(root.join("base"))
         .arg("--base-files")
         .arg(base_list)
+        .args(flags)
         .output()
         .expect("engine");
     std::fs::remove_dir_all(&root).expect("cleanup");

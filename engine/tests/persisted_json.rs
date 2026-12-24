@@ -1,6 +1,6 @@
 mod support;
 
-use support::found;
+use support::{found, found_with};
 
 const ENTITY: &str = "package a;\nimport jakarta.persistence.*;\nimport org.hibernate.annotations.*;\n\
     @Entity\nclass Order {\n  @Id Long id;\n  @JdbcTypeCode(SqlTypes.JSON)\n  private Settings settings;\n}\n";
@@ -15,7 +15,7 @@ fn run(case: &str, entity: &str, base: &str, head: &str, extra: &[(&str, &str)])
     after.extend_from_slice(extra);
     before.extend(extra.iter().filter(|(path, _)| path.ends_with(".java")));
     before.retain(|(_, text)| !text.is_empty());
-    found(case, &before, &after).len()
+    found_with(case, &["--stored-json"], &before, &after).len()
 }
 
 fn plain(case: &str, base: &str, head: &str) -> usize {
@@ -100,4 +100,39 @@ fn a_converter_reports_a_rename_and_keeps_quiet_on_a_removal() {
         run("conv-removed", entity, &base, &removed, &[converter]),
         0
     );
+}
+
+#[test]
+fn accessors_mappers_and_annotations_keep_a_name_readable() {
+    let base = "package a;\nclass Settings {\n  private String locale;\n  \
+        public String getLocale() { return locale; }\n}\n";
+    let kept = "package a;\nclass Settings {\n  private String language;\n  \
+        public String getLocale() { return language; }\n  public String getLanguage() { return language; }\n}\n";
+    assert_eq!(run("accessor", ENTITY, base, kept, &[]), 0);
+    for (case, after) in [
+        ("constant", "@JsonProperty(Keys.LOCALE) String language"),
+        ("ignored", "@JsonIgnore String locale"),
+    ] {
+        assert_eq!(plain(case, "String locale", after), 0, "{case}");
+    }
+    let shaped = "package a;\n@JsonNaming(S.class)\nrecord Settings(String user_name) {}\n";
+    assert_eq!(
+        run("naming", ENTITY, &settings("String userName"), shaped, &[]),
+        0
+    );
+    assert_eq!(plain("characters", "String pin", "char[] pin"), 0);
+}
+
+#[test]
+fn nothing_is_reported_without_the_flag() {
+    let (old, new) = (settings("String a"), settings("String b"));
+    let before = [
+        ("src/a/Order.java", ENTITY),
+        ("src/a/Settings.java", old.as_str()),
+    ];
+    let after = [
+        ("src/a/Order.java", ENTITY),
+        ("src/a/Settings.java", new.as_str()),
+    ];
+    assert!(found("unflagged", &before, &after).is_empty());
 }

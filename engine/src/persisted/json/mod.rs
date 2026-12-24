@@ -1,15 +1,19 @@
 mod model;
 mod project;
 mod shape;
+mod text;
 
-use super::compare::rewritten;
+use super::compare::{rewritten, word};
 use super::{Finding, Source};
 use model::Property;
 use project::{Project, Reached, Stored};
+use text::capitalized;
 
 pub const RULE: &str = "persisted-json-changed";
 
-const OWN_MAPPER: [&str; 3] = [
+const OWN_MAPPER: [&str; 5] = [
+    "io.quarkus",
+    "tools.jackson",
     "FormatMapper",
     "json_format_mapper",
     "FAIL_ON_UNKNOWN_PROPERTIES",
@@ -54,7 +58,13 @@ impl Compared<'_> {
             .collect();
         let mut found = Vec::new();
         for old in &gone {
-            if now.value.text.contains(&format!("\"{}\"", old.name)) {
+            let upper = capitalized(&old.name);
+            let accessor = ["get", "set", "is"]
+                .iter()
+                .any(|verb| now.value.text.contains(&format!(" {verb}{upper}(")));
+            let listed = then.value.text.contains("@JsonIgnoreProperties")
+                && then.value.text.contains(&format!("\"{}\"", old.name));
+            if accessor || listed || word(&now.value.text, &old.name) {
                 continue;
             }
             let same =
@@ -64,7 +74,10 @@ impl Compared<'_> {
                 Some(to) if same(&gone) == 1 && same(&new) == 1 => {
                     format!("renames {} to {}", old.name, to.name)
                 }
-                _ if self.strict && !now.value.ignores_unknown => {
+                _ if self.strict
+                    && !now.value.ignores_unknown
+                    && !then.value.text.contains("@JsonIgnore") =>
+                {
                     format!("removes {}", old.name)
                 }
                 _ => continue,

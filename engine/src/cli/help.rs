@@ -156,6 +156,7 @@ nitpicker-engine context --language java|rust|typescript --out <file> --project 
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
     internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
+  --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>

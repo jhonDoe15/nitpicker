@@ -118,10 +118,8 @@ fn enums(base: &Tree, head: &Tree) -> Vec<Value> {
     if !an_enum_changed {
         return Vec::new();
     }
-    let changes: Vec<&Source> = head
-        .sources
-        .iter()
-        .filter(|source| !old.contains(&(source.path.clone(), source.text.clone())))
+    let changes: Vec<&Source> = changed_sources(base, head)
+        .into_iter()
         .filter(|source| moves_data(&source.path))
         .collect();
     let found = persisted::findings(&base.sources, &head.sources, &changes);
