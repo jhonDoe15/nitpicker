@@ -2468,6 +2468,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   a value of fixed shape (a summary, a config, a `const` set to an object literal or a string), a list cut with
   `slice` first, and an array literal of fixed items. Write one element per line (JSON Lines) or in batches, and read
   the file back line by line.
+  A list cut with `slice(0, N)` to a fixed length, and what is built from it, is bounded.
 - A list that grows with the input is not mapped into a new array only to be walked once
   (`nitpicker/no-mapped-copy-for-single-pass`, production files). The copy and every object in it stay alive next to
   the original until the walk ends, long enough to reach the old generation: with 360,000 findings each report file
