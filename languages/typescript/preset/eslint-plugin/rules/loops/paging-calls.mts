@@ -135,18 +135,15 @@ function boundNames(target: TSESTree.Node, visitorKeys: VisitorKeys): Set<string
 
 type Fetched = { readonly call: PagedCall; readonly names: ReadonlySet<string> };
 
-function closedOver(
-  fetched: Fetched,
+function withDerived(
+  { call, names }: Fetched,
   bindings: readonly Binding[],
   visitorKeys: VisitorKeys,
 ): ReadonlySet<string> {
   const derived = bindings
-    .filter(({ value }) => value !== undefined && derivesFrom(value, fetched, visitorKeys))
+    .filter(({ value }) => value !== undefined && derivesFrom(value, { call, names }, visitorKeys))
     .flatMap(({ target }) => [...boundNames(target, visitorKeys)]);
-  const names = new Set([...fetched.names, ...derived]);
-  return names.size === fetched.names.size
-    ? names
-    : closedOver({ ...fetched, names }, bindings, visitorKeys);
+  return new Set([...names, ...derived]);
 }
 
 function resultNames(
@@ -155,7 +152,10 @@ function resultNames(
   visitorKeys: VisitorKeys,
 ): ReadonlySet<string> {
   const bindings = nodes.map(bindingOf).filter((binding) => binding !== undefined);
-  return closedOver({ call, names: new Set() }, bindings, visitorKeys);
+  return bindings.reduce<ReadonlySet<string>>(
+    (names) => withDerived({ call, names }, bindings, visitorKeys),
+    new Set(),
+  );
 }
 
 function derivesFrom(
