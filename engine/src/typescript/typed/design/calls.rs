@@ -1,10 +1,11 @@
 //! What a callable does: the project callables it calls and names, and the fact that describes it.
 use super::decisions::decision_facts;
+use super::documented::is_script;
 use super::names::may_name_constant;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site, value_site};
 use super::uses::{own_field_names, param_facts, param_use_facts, read_facts, returned_field, declared_return_type};
-use super::{At, Cx, Found};
+use super::{At, Cx, Found, wiring};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
@@ -550,6 +551,9 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
         if let Some(returns) = declared_return_type(cx, &scope)? {
             fact["returns"] = json!(returns);
         }
+    }
+    if let Some(generics) = wiring::generic_signature(&table, root, is_script(cx.path(file))) {
+        fact["generics"] = json!(generics);
     }
     if bodyless {
         return Ok(fact);
