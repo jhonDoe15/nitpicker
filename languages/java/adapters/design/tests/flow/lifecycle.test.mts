@@ -11,11 +11,12 @@ const TYPES_0 = [
   type({
     file: 'life/Client.java',
     symbol: 'Client',
+    adorned: true,
     line: 3,
     kind: 'class',
     fields: [{ name: 'shared', private: true }],
   }),
-  type({ file: 'life/Session.java', symbol: 'Session', line: 3, kind: 'class' }),
+  type({ file: 'life/Session.java', symbol: 'Session', adorned: true, line: 3, kind: 'class' }),
 ];
 const CALLABLES_0 = [
   callable({
