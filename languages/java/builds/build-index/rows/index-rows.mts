@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { realPath } from '../../../../../shared/paths/contained-path.mts';
+import { isInsideDirectory, realPath } from '../../../../../shared/paths/contained-path.mts';
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { lastOf } from '../../../../../shared/lists/lists.mts';
@@ -88,6 +88,9 @@ export function buildIndexFindings({ projectRoot, report }: Place): JavaFinding[
   if (!existsSync(report)) {
     return [];
   }
-  const rows = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings'));
+  const root = realPath(projectRoot);
+  const rows = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings')).filter((row) =>
+    isInsideDirectory(root, realPath(textOf(fieldOf(row, 'source')))),
+  );
   return withoutNamedMethods(rows, projectRoot).flatMap((row) => findingOf(row, projectRoot));
 }

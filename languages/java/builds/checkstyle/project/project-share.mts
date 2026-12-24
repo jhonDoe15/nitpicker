@@ -15,7 +15,6 @@ import {
   containersIn,
   isShippedModule,
   moduleKey,
-  modulesIn,
   placedTexts,
   withModules,
 } from './config-modules.mts';
