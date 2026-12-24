@@ -59,18 +59,22 @@ function writingJakarta(annotation: Annotation): boolean {
   return !NO_TRANSACTION.test(argumentOf(annotation, 'value', { positional: true }) ?? '');
 }
 
-export function runsInTransaction(view: SpringView, fn: FunctionFact): boolean {
-  const { own, jakarta, inherited, inheritedJakarta } = transactionOf(view, fn);
-  if (own !== undefined || jakarta !== undefined) {
-    return own === undefined
-      ? jakarta !== undefined && writingJakarta(jakarta)
-      : writingSpring(own);
-  }
+function inheritedWriting({ inherited, inheritedJakarta }: TransactionOf): boolean {
   return (
-    fn.visibility === PUBLIC &&
-    ((inherited !== undefined && writingSpring(inherited)) ||
-      (inheritedJakarta !== undefined && writingJakarta(inheritedJakarta)))
+    (inherited !== undefined && writingSpring(inherited)) ||
+    (inheritedJakarta !== undefined && writingJakarta(inheritedJakarta))
   );
+}
+
+export function runsInTransaction(view: SpringView, fn: FunctionFact): boolean {
+  const transaction = transactionOf(view, fn);
+  if (transaction.own !== undefined) {
+    return writingSpring(transaction.own);
+  }
+  if (transaction.jakarta !== undefined) {
+    return writingJakarta(transaction.jakarta);
+  }
+  return fn.visibility === PUBLIC && inheritedWriting(transaction);
 }
 
 function templateLambda(view: SpringView, scope: ScopeFact): boolean {
@@ -83,19 +87,28 @@ function templateLambda(view: SpringView, scope: ScopeFact): boolean {
   );
 }
 
+function runsLater(scope: ScopeFact): boolean {
+  return scope.k === 'object' || (scope.k === 'lambda' && AFTER_COMMIT.test(scope.host ?? ''));
+}
+
+function placeAt(view: SpringView, scope: ScopeFact): Place | undefined {
+  if (templateLambda(view, scope)) {
+    return { template: true };
+  }
+  if (runsLater(scope)) {
+    return { deferred: true };
+  }
+  if (scope.k === 'fun' && view.chain(scope.parent)[0]?.k === 'class') {
+    return { fn: view.functionOf(scope) };
+  }
+  return scope.k === 'class' ? {} : undefined;
+}
+
 export function placeOf(view: SpringView, scopeId: number | undefined): Place {
   for (const scope of view.chain(scopeId)) {
-    if (templateLambda(view, scope)) {
-      return { template: true };
-    }
-    if (scope.k === 'object' || (scope.k === 'lambda' && AFTER_COMMIT.test(scope.host ?? ''))) {
-      return { deferred: true };
-    }
-    if (scope.k === 'fun' && view.chain(scope.parent)[0]?.k === 'class') {
-      return { fn: view.functionOf(scope) };
-    }
-    if (scope.k === 'class') {
-      return {};
+    const place = placeAt(view, scope);
+    if (place !== undefined) {
+      return place;
     }
   }
   return {};

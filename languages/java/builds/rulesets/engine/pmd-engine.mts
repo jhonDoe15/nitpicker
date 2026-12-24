@@ -79,6 +79,7 @@ export const MAIN_SOURCE_RULES = [
   'BypassedCollaborator',
   'HttpClientWithoutBootBuilder',
   'SelfBuiltClient',
+  'HandBuiltBean',
   'SpringSecurityShadowedMatcher',
 ];
 /** Reads the test sources against the classes of the run, which the engine call holds together. */

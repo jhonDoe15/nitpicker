@@ -77,6 +77,12 @@ describe('withCrossedFetches', () => {
     ).toEqual([]);
   });
 
+  it('reads a finding without a location from the first line', () => {
+    const unplaced = { tool: 'pmd', rule: COLLECTION_FETCH_RULE, path: 'src/shop/Odd.java' };
+
+    expect(withCrossedFetches([unplaced], { projectRoot: root, sourceRoots: ['src'] })).toEqual([]);
+  });
+
   it('leaves other rules, Kotlin files and missing files alone', () => {
     const others = [
       candidate('OrderRepository.java', 23, 'JpaLazyFetching'),

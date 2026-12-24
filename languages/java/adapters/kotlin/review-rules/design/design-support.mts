@@ -48,12 +48,15 @@ const RECORDED_FILES = {
   'kotlin-design-published': path.join(FIXTURES, 'kotlin-design-published/design-facts.json'),
 };
 
-export function recordedFacts(folder: keyof typeof RECORDED_FILES): Recorded {
-  const parsed = jsonFile(RECORDED_FILES[folder]);
+export function checkedRecording(folder: string, parsed: unknown): Recorded {
   if (!isRecorded(parsed)) {
     throw new TypeError(`${folder} has no recorded design facts`);
   }
   return parsed;
+}
+
+export function recordedFacts(folder: keyof typeof RECORDED_FILES): Recorded {
+  return checkedRecording(folder, jsonFile(RECORDED_FILES[folder]));
 }
 
 export function designFindings(
