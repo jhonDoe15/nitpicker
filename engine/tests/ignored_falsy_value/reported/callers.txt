@@ -1,0 +1,110 @@
+=== a NestJS body with declared fields
+--- src/plans.service.ts
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Plan } from './plan.entity';
+import { UpdatePlanDto } from './update-plan.dto';
+@Injectable()
+export class PlansService {
+  constructor(@InjectRepository(Plan) private readonly plans: Repository<Plan>) {}
+  async update(id: string, dto: UpdatePlanDto) {
+    const plan = await this.plans.findOneByOrFail({ id });
+    if (dto.title) plan.title = dto.title;
+    if («dto.trialDays») plan.trialDays = dto.trialDays;
+    if («dto.open») plan.open = dto.open;
+    return this.plans.save(plan);
+  }
+}
+--- src/update-plan.dto.ts
+import { IsBoolean, IsInt, IsOptional, IsString, Min } from 'class-validator';
+export class UpdatePlanDto {
+  @IsOptional() @IsString() title?: string;
+  @IsOptional() @IsInt() @Min(0) trialDays?: number;
+  @IsOptional() @IsBoolean() open?: boolean;
+}
+=== a tRPC input
+--- src/router.ts
+import { z } from 'zod';
+import { db } from './db';
+import { protectedProcedure, router } from './trpc';
+const input = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  weight: z.number().optional(),
+  pinned: z.boolean().optional(),
+});
+export const notes = router({
+  update: protectedProcedure.input(input).mutation(({ input }) =>
+    db.note.update({
+      where: { id: input.id },
+      data: {
+        ...(input.label && { label: input.label }),
+        ...(«input.weight» && { weight: input.weight }),
+        ...(«input.pinned» && { pinned: input.pinned }),
+      },
+    }),
+  ),
+});
+=== the arguments of a GraphQL resolver
+--- src/resolvers.js
+import { Post } from './post.model.js';
+export const resolvers = {
+  Mutation: {
+    updatePost: async (_, args) => {
+      const post = await Post.findById(args.id);
+      if (args.title) post.title = args.title;
+      if («args.published») post.published = args.published;
+      return post.save();
+    },
+  },
+};
+=== a server action
+--- src/actions.ts
+'use server';
+import { db } from './db';
+export async function updateGoal(id: string, change: { target?: number; reached?: boolean }) {
+  const goal = await db.goal.findUniqueOrThrow({ where: { id } });
+  await db.goal.update({
+    where: { id },
+    data: { target: «change.target || goal.target», reached: «change.reached || goal.reached» },
+  });
+}
+=== Koa and Fastify
+--- src/lamp.model.js
+import { Schema, model } from 'mongoose';
+export const Lamp = model('Lamp', new Schema({ room: String, brightness: Number, on: Boolean }));
+--- src/koa.js
+import Router from '@koa/router';
+import { Lamp } from './lamp.model.js';
+export const router = new Router();
+router.patch('/lamps/:id', async (ctx) => {
+  const lamp = await Lamp.findById(ctx.params.id);
+  if («ctx.request.body.brightness») lamp.brightness = ctx.request.body.brightness;
+  ctx.body = await lamp.save();
+});
+--- src/fastify.ts
+import type { FastifyInstance } from 'fastify';
+import { Lamp } from './lamp.model.js';
+export async function routes(app: FastifyInstance) {
+  app.patch('/lamps/:id', async (request) => {
+    const { on } = request.body as { on?: boolean };
+    const lamp = await Lamp.findById((request.params as { id: string }).id);
+    if («on») lamp.on = on;
+    return lamp.save();
+  });
+}
+=== a schema in the project says what the field is
+--- src/course.model.js
+const { Schema, model } = require('mongoose');
+const course = new Schema({ title: String, seats: { type: Number, default: 20 }, online: Boolean });
+module.exports = model('Course', course);
+--- src/courses.js
+const Course = require('./course.model');
+exports.update = async (req, res) => {
+  const course = await Course.findById(req.params.id);
+  if (req.body.title) course.title = req.body.title;
+  if («req.body.seats») course.seats = req.body.seats;
+  if («req.body.online») course.online = req.body.online;
+  res.json(await course.save());
+};

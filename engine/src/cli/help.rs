@@ -182,6 +182,8 @@ nitpicker-engine undefined-client-env --out <file> --project <folder> --files <l
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("ignored-falsy-value", "a given 0, false or empty text treated as not given (not built yet)", "\
+nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
