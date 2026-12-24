@@ -1900,12 +1900,6 @@
     },
     {
       "tool": "pmd",
-      "rule": "AvoidFileStream",
-      "path": "src/main/java/probe/Encodings.java",
-      "line": 9
-    },
-    {
-      "tool": "pmd",
       "rule": "ReplaceEnumerationWithIterator",
       "path": "src/main/java/probe/Enumer.java",
       "line": 5

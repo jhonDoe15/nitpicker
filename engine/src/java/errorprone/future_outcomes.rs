@@ -1,10 +1,13 @@
 //! The dropped futures FutureReturnValueIgnored leaves alone, departing from Error Prone (#4063): the call submits to an
 //! executor a task that catches every failure itself and only logs it or hands it to another future, or it is handed a
 //! callback that is handed the failure and reads it. A stage (`thenAccept`, `thenApply`, ...) is not a submission: its
-//! future also carries the failure of the stage before, which its lambda never sees. Anything else stays reported.
+//! future also carries the failure of the stage before, which its lambda never sees. `now()` and `in(..)` of a Play
+//! `Job` are left alone too: its `call()` hands every failure to `onException`, which logs it. Anything else stays
+//! reported.
 use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
+use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
 use crate::engine::nodes::sitter::code_children;
 
@@ -141,9 +144,27 @@ fn submits(context: &Context, call: Node) -> bool {
     }
 }
 
+/// `now()` or `in(..)` as Play's `Job` declares it, on a job that keeps Play's `call` and `onException`.
+fn launches_play_job(context: &Context, call: Node) -> bool {
+    let launcher = call.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "now" | "in"));
+    if !launcher || context.resolver.resolve_call(call).is_none_or(|called| called.declaring != "play.jobs.Job") {
+        return false;
+    }
+    let job = match call.child_by_field_name("object") {
+        Some(object) if object.kind() == "object_creation_expression" && !anonymous_methods(object).is_empty() => return false,
+        Some(object) => context.resolver.type_of(object).map(|kind| kind.erased().name()),
+        None => enclosing_types(context.resolver.scope, call).into_iter().next(),
+    };
+    let kept = |job: &str, name: &str| context.resolver.index.methods(job, name).iter().all(|(owner, _)| owner.name.starts_with("play."));
+    job.is_some_and(|job| kept(&job, "call") && kept(&job, "onException"))
+}
+
 /// The dropped future cannot carry a failure nobody sees: a task submitted to an executor catches its own failures, or
-/// a callback argument is handed the failure and reads it.
+/// a callback argument is handed the failure and reads it, or the call launches a Play job.
 pub fn handles_own_outcome(context: &Context, call: Node) -> bool {
+    if launches_play_job(context, call) {
+        return true;
+    }
     let list = call.child_by_field_name("arguments").filter(|list| parent(*list).is_some_and(|holder| holder.id() == call.id()));
     list.map(code_children).unwrap_or_default().into_iter().any(|argument| (submits(context, call) && guarded_task(context, argument)) || takes_failure(context, argument))
 }
