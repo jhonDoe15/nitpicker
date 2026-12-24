@@ -23,6 +23,7 @@ import {
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';
 
 type Analyzed = { readonly module: MavenModule; readonly classpaths: Classpaths };
+type AnalyzedRun = EffectsModuleRun & { readonly compileClasspath: readonly string[] };
 type BuildContext = Pick<EffectsContext, 'projectRoot' | 'environment'> & {
   readonly spawn?: unknown;
   readonly analyzed: readonly Analyzed[];
@@ -39,7 +40,7 @@ function optionsOf(effectsOptions: unknown): readonly string[] {
   return Array.isArray(effectsOptions) ? effectsOptions.map(String) : [];
 }
 
-function runsOf(context: BuildContext): EffectsModuleRun[] {
+function runsOf(context: BuildContext): AnalyzedRun[] {
   const options = optionsOf(context.effectsOptions);
   return context.analyzed.map(({ module, classpaths }) => ({
     id: module.basedir,
@@ -50,6 +51,7 @@ function runsOf(context: BuildContext): EffectsModuleRun[] {
       options,
     }),
     output: outputOf(path.join(module.basedir, MAVEN_REPORT_DIRECTORY)),
+    compileClasspath: classpaths.mainCompile,
   }));
 }
 
@@ -69,14 +71,13 @@ function neededBy(classpath: readonly string[], context: BuildContext, self: str
 
 function sentToSession(
   context: BuildContext,
-  runs: readonly EffectsModuleRun[],
+  runs: readonly AnalyzedRun[],
   javaHome: string,
 ): string | undefined {
   const folder = effectsSession({ javaHome, environment: context.environment });
   if (folder !== undefined) {
     for (const run of runs) {
-      const found = context.analyzed.find(({ module }) => module.basedir === run.id);
-      const needs = neededBy(found?.classpaths.mainCompile ?? [], context, run.id);
+      const needs = neededBy(run.compileClasspath, context, run.id);
       submitEffectsModule(folder, { ...run, needs });
     }
   }

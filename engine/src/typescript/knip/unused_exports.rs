@@ -75,13 +75,6 @@ fn member_issue(parent: &str, spot: &Spot) -> Value {
     json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
 }
 
-/// The modules named by every project file the entries reach, for the dependency checks.
-pub(super) fn module_names(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, imports::Names>), Hand> {
-    let mut analysed = analysed(dir, config, false)?;
-    let facts = std::mem::take(&mut analysed.facts);
-    Ok((analysed, facts.into_iter().map(|(path, found)| (path, found.names)).collect()))
-}
-
 /// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
 /// file, in knip's order.
 pub fn packages(dir: &Path, config: &Value) -> Value {
@@ -96,17 +89,21 @@ pub fn packages(dir: &Path, config: &Value) -> Value {
     }
 }
 
-/// The issues per file. `IssueCollector` keeps one issue per member name, so a member declared twice counts once.
 fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
     for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
         if config.get(key).is_some() {
             return hand(format!("config {key}"));
         }
     }
+    issues_in(&analysed(dir, config, false)?, config)
+}
+
+/// The export issues of a workspace whose files are read, per file. `IssueCollector` keeps one issue per member name,
+/// so a member declared twice counts once.
+pub(super) fn issues_in(analysed: &Analysed, config: &Value) -> Result<Vec<Value>, Hand> {
     let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
-    let analysed = analysed(dir, config, false)?;
     if !analysed.unsettled.is_empty() {
-        return Err(analysed.unsettled);
+        return Err(analysed.unsettled.clone());
     }
     let facts = &analysed.facts;
     let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();

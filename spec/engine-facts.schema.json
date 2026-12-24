@@ -2264,6 +2264,8 @@
         "modules",
         "nameBytes",
         "boundedThreadLocals",
+        "fixedPaths",
+        "sharedTestBases",
         "openBodies"
       ],
       "properties": {
@@ -2339,6 +2341,31 @@
               "line": { "type": "integer" }
             }
           }
+        },
+        "fixedPaths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "line"],
+            "properties": {
+              "source": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          }
+        },
+        "sharedTestBases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "line"],
+            "properties": {
+              "source": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          },
+          "description": "Where classes named like a test are declared that a class of another module extends."
         },
         "openBodies": {
           "type": "array",

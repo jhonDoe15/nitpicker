@@ -1,14 +1,15 @@
 //! Module resolution as the TypeScript compiler does it for a bundler, the modules a file names, and a bounded walk
 //! over the files reachable from one. Shared by every check that follows imports.
-mod classify;
+mod builtin;
 mod compiler;
 mod named;
 mod side;
 
-pub use classify::{Resolution, is_builtin};
+pub use builtin::is_builtin;
 pub use side::{note_unread, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
+use compiler::json::Json;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -35,6 +36,23 @@ pub struct Modules {
     sources: Mutex<HashMap<PathBuf, Option<Arc<Vec<String>>>>>,
 }
 
+/// The `paths` of a config that takes nothing from another file, as absolute paths in the order JavaScript gives the
+/// keys, or `None` when the config may read otherwise than the compiler reads it.
+pub fn mapped_paths(config: &Path) -> Option<Vec<(String, Vec<String>)>> {
+    let options = config::configured(&compiler::paths::slashes(&config.to_string_lossy()));
+    if options.unsure.is_some() {
+        return None;
+    }
+    let Some(mapping) = options.paths else { return Some(Vec::new()) };
+    let base = options.base_url.or(options.paths_base_path)?;
+    let absolute = |target: &str| compiler::paths::absolute(target, &base);
+    let targets = |key: &str| match mapping.get(key) {
+        Some(Json::List(items)) => items.iter().map(|item| item.text().map(absolute)).collect(),
+        _ => None,
+    };
+    mapping.keys().into_iter().map(|key| Some((key.to_string(), targets(key)?))).collect()
+}
+
 /// How far `Modules::reaches` follows imports.
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -42,7 +60,7 @@ pub struct Limits {
     pub files: usize,
 }
 
-fn pattern_matches(pattern: &str, specifier: &str) -> bool {
+pub(in crate::typescript) fn pattern_matches(pattern: &str, specifier: &str) -> bool {
     match pattern.split_once('*') {
         None => specifier == pattern,
         Some(("", "")) => false,
@@ -170,12 +188,6 @@ impl Modules {
             return None;
         }
         project.resolved(specifier, containing).filter(|(_, external)| !external).map(|(file, _)| file)
-    }
-
-    /// Whether a `paths` pattern of the project of `containing` takes `specifier`, or the project cannot be read.
-    pub fn is_mapped(&self, specifier: &str, containing: &Path) -> bool {
-        let project = containing.parent().and_then(|directory| self.usable(directory));
-        project.is_none_or(|project| project.is_pattern(specifier))
     }
 
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.

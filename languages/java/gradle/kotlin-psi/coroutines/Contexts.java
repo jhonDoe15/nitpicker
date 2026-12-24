@@ -1,10 +1,11 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.psi.*;
 
 final class Contexts {
@@ -61,7 +62,7 @@ final class Contexts {
     return simple != null && ELEMENT_TYPES.contains(simple) ? Kind.NONE : Kind.OFFLOADED;
   }
 
-  private static String dispatchersMember(KtExpression element) {
+  private static @Nullable String dispatchersMember(KtExpression element) {
     KtExpression current = element;
     while (current instanceof KtDotQualifiedExpression dotted && DISPATCHER_SUFFIXES.contains(selectorName(dotted))
         && !(dotted.getReceiverExpression() instanceof KtNameReferenceExpression)) {
@@ -75,7 +76,7 @@ final class Contexts {
     return null;
   }
 
-  private static String selectorName(KtDotQualifiedExpression dotted) {
+  private static @Nullable String selectorName(KtDotQualifiedExpression dotted) {
     KtExpression selector = dotted.getSelectorExpression();
     return selector instanceof KtCallExpression call ? nameOf(call.getCalleeExpression()) : nameOf(selector);
   }

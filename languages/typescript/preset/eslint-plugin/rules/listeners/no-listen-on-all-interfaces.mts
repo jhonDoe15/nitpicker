@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { isFunctionNode } from '../caches/scope-names.mts';
 import { isProbeOrOptions, mentionsLocalHelper } from './local-auth-listeners.mts';
 import { isServer, serverBindings } from './server-origins.mts';
-import { isTextLiteral, staticMethod } from '../typed/node-views.mts';
+import { isTextLiteral, staticMethod, type SourceCode } from '../typed/node-views.mts';
 
 const LOCAL_HOSTS = new Set(['electron', 'vscode']);
 const LOCAL_PATH = /(?:^|\/)(?:cli|electron|desktop|extension)(?:\/|\.)/u;
@@ -39,6 +39,21 @@ function listensWithoutHost(call: TSESTree.CallExpression): boolean {
   );
 }
 
+function openListener(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  servers: ReturnType<typeof serverBindings>['names'],
+): TSESTree.Node | undefined {
+  const method = staticMethod(call);
+  const receiver = method?.name === 'listen' ? method.receiver : undefined;
+  return receiver !== undefined &&
+    listensWithoutHost(call) &&
+    !isProbeOrOptions(call, sourceCode) &&
+    isServer(sourceCode, receiver, servers)
+    ? receiver
+    : undefined;
+}
+
 export const rule: TSESLint.RuleModule<'allInterfaces'> = {
   meta: {
     type: 'problem',
@@ -61,14 +76,8 @@ export const rule: TSESLint.RuleModule<'allInterfaces'> = {
     const localPath = LOCAL_PATH.test(context.filename.replaceAll('\\', '/'));
     return {
       CallExpression(node) {
-        const method = staticMethod(node);
-        const receiver = method?.name === 'listen' ? method.receiver : undefined;
-        if (
-          receiver === undefined ||
-          !listensWithoutHost(node) ||
-          isProbeOrOptions(node, sourceCode) ||
-          !isServer(sourceCode, receiver, names)
-        ) {
+        const receiver = openListener(sourceCode, node, names);
+        if (receiver === undefined) {
           return;
         }
         const listen = { sourceCode, call: node, receiver, filename: context.filename };

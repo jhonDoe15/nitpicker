@@ -107,8 +107,10 @@ pub struct Grammar {
     pub parameters: &'static [(&'static str, Part)],
     /// Kinds that declare names, with the field that holds the pattern (`""`: the whole node).
     pub declares: &'static [(&'static str, &'static str)],
-    /// The field of a pattern that holds the type it matches, whose names it does not declare.
-    pub pattern_type: Option<&'static str>,
+    /// The fields of a pattern whose names it reads: the type it matches, the guard of an arm.
+    pub pattern_reads: &'static [&'static str],
+    /// Whether a name that starts with an upper case letter is a constant the pattern compares with.
+    pub upper_case_constants: bool,
     /// The kind of a plain name.
     pub identifier: &'static str,
     pub fold: Fold,

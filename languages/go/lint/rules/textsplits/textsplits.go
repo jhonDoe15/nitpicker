@@ -105,3 +105,5 @@ func intConst(info *types.Info, expr ast.Expr) (int64, bool) {
 }
 
 var clockName = regexp.MustCompile(`(?i)time|clock|duration|hhmm|ratio|aspect`)
+
+var coordinateName = regexp.MustCompile(`(?i)coordinates?$|^gav$`)

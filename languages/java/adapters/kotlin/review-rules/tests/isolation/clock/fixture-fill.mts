@@ -130,6 +130,14 @@ function returnedByHelper(
   return !inTest && scanned.code.slice(0, body.start).trimEnd().endsWith('=');
 }
 
+function fillingNames(scanned: TestScanned, statement: Span | undefined): string[] | undefined {
+  if (statement === undefined || asserts(scanned, statement)) {
+    return undefined;
+  }
+  const text = scanned.code.slice(statement.start, statement.end);
+  return ASSIGNMENT.test(text) || RETURN.test(text) ? undefined : boundNames(text);
+}
+
 export function fillsFixture(scanned: TestScanned, read: ClockHit, tests: Span[]): boolean {
   const body =
     functionAround(scanned, read.offset)?.body ??
@@ -139,15 +147,10 @@ export function fillsFixture(scanned: TestScanned, read: ClockHit, tests: Span[]
   }
   const statements = statementsIn(scanned.code, unwrapped(scanned, body));
   const at = statements.findIndex(({ start, end }) => start <= read.offset && read.offset < end);
-  const statement = statements[at];
-  if (statement === undefined || asserts(scanned, statement)) {
+  const names = fillingNames(scanned, statements[at]);
+  if (names === undefined) {
     return false;
   }
-  const text = scanned.code.slice(statement.start, statement.end);
-  if (ASSIGNMENT.test(text) || RETURN.test(text)) {
-    return false;
-  }
-  const names = boundNames(text);
   return statements
     .slice(at + 1)
     .every((later) =>

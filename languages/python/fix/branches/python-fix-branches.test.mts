@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
@@ -99,6 +100,46 @@ describe('fixPython with settings it may omit', () => {
     );
 
     expect([outcome.toolErrors, tools.callsOf('ruff-fix')]).toEqual([[], []]);
+  });
+
+  it('still reads the unused ignores when the dependency scan fails, and reports the failure', () => {
+    const source = 'x = 1  # type: ignore\n';
+    const tools = fakePythonTools({ sourceFixes: true });
+    const executeFixCommand = (call: FixInvocation) => {
+      if (call.args.includes('-c')) {
+        return PRINTED_INTERPRETER;
+      }
+      if (path.basename(call.command) === 'mypy') {
+        return {
+          ...CLEAN_RUN,
+          stdout: 'a.py:1: error: Unused "type: ignore" comment  [unused-ignore]\n',
+        };
+      }
+      return call.args.some((arg) => arg.endsWith('distribution-scan.py'))
+        ? { status: 3, stdout: '', stderr: 'scan broke' }
+        : tools.executeFixCommand(call);
+    };
+    const request = settings(
+      { 'a.py': source },
+      {
+        selectedRules: ['dependencies/unused-dependency', 'mypy/unused-ignore'],
+        executeFixCommand,
+        config: { python: { typeChecker: 'mypy' } },
+      },
+    );
+
+    const outcome = fixPython(request);
+
+    expect(readFileSync(path.join(request.projectRoot, 'a.py'), 'utf8')).toBe('x = 1\n');
+    expect(outcome.toolErrors).toEqual([
+      {
+        tool: 'python-recipe-inputs',
+        rule: 'fix-failed',
+        snapshot: 'fix',
+        message:
+          'python exited 3 in the PATH environment:\nscan broke\nSee https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md#fixers-fail',
+      },
+    ]);
   });
 
   it('reads dependencies and unused ignores only for the rules that need them', () => {

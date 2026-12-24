@@ -2,6 +2,7 @@
 //! check holds no compiler of its own beside the run's. The answer carries the compiler's diagnostics as the
 //! compiler sends them; the caller turns them into findings exactly as it does with a compiler of its own, and
 //! opens one when the server gives no answer.
+use super::ambient::{self, Ambient, Opened};
 use super::global_types;
 use super::serve::{self, Answer, Kept};
 use crate::typescript::types::server::{Project, Server};
@@ -13,6 +14,8 @@ use std::time::Instant;
 pub const COMMAND: &str = "typescript-typecheck";
 
 const GLOBAL: &str = "getGlobalDiagnostics";
+const DECLARATIONS: &str = "getDeclarationDiagnostics";
+const CONFIG_ERRORS: &str = "getConfigFileParsingDiagnostics";
 
 /// The checker's questions after the program's own diagnostics, in the order a compiler of the caller's own asks,
 /// each with whether it asks about files, so that it can be narrowed to the files the caller reports.
@@ -28,10 +31,11 @@ struct Call {
     project: String,
     scoped: Option<String>,
     reported: Option<PathBuf>,
+    ambient: Option<Ambient>,
 }
 
 fn parse(args: &[String]) -> Result<Call, String> {
-    let (mut compiler, mut project, mut scoped, mut reported) = (None, None, None, None);
+    let (mut compiler, mut project, mut scoped, mut reported, mut ambient) = (None, None, None, None, None);
     let mut values = args.iter();
     while let Some(name) = values.next() {
         let value = values.next().cloned().ok_or_else(|| format!("{name} needs a value"))?;
@@ -40,11 +44,12 @@ fn parse(args: &[String]) -> Result<Call, String> {
             "--project" => project = Some(compiler_path(&value)),
             "--scoped" => scoped = Some(compiler_path(&value)),
             "--reported" => reported = Some(PathBuf::from(value)),
+            "--ambient" => ambient = Some(serde_json::from_str(&value).map_err(|error| format!("--ambient: {error}"))?),
             other => return Err(format!("unknown argument {other}")),
         }
     }
     match (compiler, project) {
-        (Some(compiler), Some(project)) => Ok(Call { compiler, project, scoped, reported }),
+        (Some(compiler), Some(project)) => Ok(Call { compiler, project, scoped, reported, ambient }),
         _ => Err("a served typescript-typecheck call needs --compiler and --project".to_string()),
     }
 }
@@ -103,20 +108,59 @@ fn files(server: &mut Server, complete: Vec<String>, scoped: Option<&str>) -> Re
     Ok(json!({ "complete": complete, "scoped": names }))
 }
 
-fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
-    let project = server.open(&call.project)?;
-    let config_errors = asked(server, &project, "getConfigFileParsingDiagnostics")?;
-    let program = asked(server, &project, "getProgramDiagnostics")?;
-    let declarations = emits_declarations(&project).then_some(("getDeclarationDiagnostics", true));
-    let complete = server.source_file_names(&project)?;
-    let reported = call.reported.as_deref().map(|folder| reported_files(&complete, folder));
-    let globals = reported.is_none() || global_types::needed(&project.options, &complete);
+struct Checked {
+    config_errors: Vec<Value>,
+    program: Vec<Value>,
+    diagnostics: Vec<Value>,
+    /// What stops the compiler from writing the declarations of the reported files.
+    declarations: Vec<Value>,
+}
+
+fn diagnosed(server: &mut Server, call: &Call, opened: &Opened, config_errors: Vec<Value>) -> Result<Checked, String> {
+    let Opened { project, files } = opened;
+    let program = asked(server, project, "getProgramDiagnostics")?;
+    let reported = call.reported.as_deref().map(|folder| reported_files(files, folder));
+    let globals = reported.is_none() || global_types::needed(&project.options, files);
     let mut diagnostics = Vec::new();
-    let asked_methods = CHECKED.into_iter().chain(declarations).filter(|(method, _)| globals || *method != GLOBAL);
-    for (method, per_file) in asked_methods {
+    for (method, per_file) in CHECKED.into_iter().filter(|(method, _)| globals || *method != GLOBAL) {
         let files = if per_file { reported.as_deref() } else { None };
-        diagnostics.extend(asked_of(server, &project, method, files)?);
+        diagnostics.extend(asked_of(server, project, method, files)?);
     }
+    let asks = emits_declarations(project);
+    let declarations = if asks { asked_of(server, project, DECLARATIONS, reported.as_deref())? } else { Vec::new() };
+    Ok(Checked { config_errors, program, diagnostics, declarations })
+}
+
+/// The check without the ambient files that change nothing in the package, or none when the caller did not name them,
+/// or the answer could differ from the whole program's: the text of a config error names the config, and whether a
+/// declaration can name a type depends on every file that is loaded.
+fn narrowed(server: &mut Server, call: &Call) -> Result<Option<(Opened, Checked)>, String> {
+    let Some(ambient) = call.ambient.as_ref().filter(|_| call.reported.is_some()) else { return Ok(None) };
+    let Some(opened) = ambient::narrowed(server, &call.compiler, &call.project, ambient)? else { return Ok(None) };
+    let errors = asked(server, &opened.project, CONFIG_ERRORS)?;
+    if !errors.is_empty() {
+        return Ok(None);
+    }
+    let checked = diagnosed(server, call, &opened, errors)?;
+    Ok(checked.declarations.is_empty().then_some((opened, checked)))
+}
+
+fn whole(server: &mut Server, call: &Call) -> Result<(Opened, Checked), String> {
+    let project = server.open(&call.project)?;
+    let files = server.source_file_names(&project)?;
+    let opened = Opened { project, files };
+    let errors = asked(server, &opened.project, CONFIG_ERRORS)?;
+    let checked = diagnosed(server, call, &opened, errors)?;
+    Ok((opened, checked))
+}
+
+fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
+    let (Opened { project, files: complete }, checked) = match narrowed(server, call)? {
+        Some(found) => found,
+        None => whole(server, call)?,
+    };
+    let Checked { config_errors, program, mut diagnostics, declarations } = checked;
+    diagnostics.extend(declarations);
     let files = files(server, complete, call.scoped.as_deref())?;
     let root_files = project.root_files.ok_or_else(|| format!("{} came back without its root files", call.project))?;
     Ok(json!({ "rootFiles": root_files, "configErrors": config_errors, "program": program, "diagnostics": diagnostics, "files": files }))

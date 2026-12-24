@@ -81,7 +81,6 @@ function isNumericTemplate(source: BareSource, target: Span, numbers: Names): bo
   const only = singleToken(source, target);
   return (
     only?.kind === 'string' &&
-    (only.names?.length ?? 0) > 0 &&
     [...only.text.matchAll(TEMPLATE_NAME)].every(([, braced, bare]) =>
       numbers.has(String(braced ?? bare)),
     )

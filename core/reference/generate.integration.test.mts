@@ -3,7 +3,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
-import { referenceDataFiles, referenceFiles, staleReferenceFiles } from './generate.mts';
+import { buildReference } from './build.mts';
+import {
+  formattedText,
+  referenceDataFiles,
+  referenceFiles,
+  staleReferenceFiles,
+} from './generate.mts';
 import { defineRecipes as untypedDefineRecipes } from '../fix/engine/recipes.mts';
 import { DEFAULT_FIX_SOURCES, EVERY_RECIPE as UNTYPED_RECIPES } from '../fix/status/fix-status.mts';
 import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
@@ -84,5 +90,24 @@ describe('the fix status of the reference', () => {
     expect(staleReferenceFiles(committed, referenceDataFiles(REPOSITORY_ROOT, sources))).toEqual([
       'shared/reference/rules/java-checkstyle.json',
     ]);
+  });
+});
+
+describe('the generated pages', () => {
+  it.each(['docs/rules/README.md', 'docs/rules/python-nitpicker.md'])(
+    'are already in the form Prettier gives %s',
+    async (file) => {
+      const text = referenceFiles(REPOSITORY_ROOT).get(file) ?? '';
+
+      expect(await formattedText(REPOSITORY_ROOT, file, text)).toBe(text);
+    },
+  );
+});
+
+describe('the reference of a repository without the linked guides', () => {
+  it('is refused with each broken link', () => {
+    expect(() => buildReference(temporaryRoot('nitpicker-reference-'))).toThrow(
+      'The rule reference has problems:',
+    );
   });
 });

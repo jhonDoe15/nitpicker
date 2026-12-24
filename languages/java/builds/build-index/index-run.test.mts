@@ -186,9 +186,10 @@ describe('indexMavenBuild', () => {
       'app/target/generated-sources/annotations/.keep': '',
       'app/src/main/java/.keep': '',
       'app/src/main/kotlin/.keep': '',
+      'tools/release-pom.xml': '<project/>',
       'app/pom.xml':
-        '<project><profiles><profile><modules><module>../extra</module></modules></profile>' +
-        '</profiles></project>',
+        '<project><profiles><profile><modules><module>../extra</module><module/>' +
+        '<module>../tools/release-pom.xml</module></modules></profile></profiles></project>',
     });
     const lib = moduleIn(root, 'lib');
     const app = moduleIn(root, 'app', {
@@ -231,6 +232,7 @@ describe('indexMavenBuild', () => {
           { id: 'lib', needs: [] },
           { id: 'app', needs: ['lib'] },
           { id: 'profile:extra', needs: ['lib', 'app'] },
+          { id: 'profile:tools', needs: ['lib', 'app'] },
         ],
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },
@@ -260,6 +262,42 @@ describe('settledByIndex', () => {
     const found = [finding('ThreadLocalUsage', 'A.java', 4), ...kept];
 
     expect(settledByIndex(found, { projectRoot: root, report })).toEqual(kept);
+  });
+
+  it('drops a path finding only where every caller passes a fixed name', () => {
+    const root = projectWith({ 'A.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    writeFileSync(
+      report,
+      JSON.stringify({ fixedPaths: [{ source: path.join(root, 'A.java'), line: 4 }] }),
+    );
+    const onPath = (line: number) => ({
+      ...finding('PathFromParameter', 'A.java', line),
+      tool: 'pmd',
+    });
+    const kept = [
+      onPath(5),
+      finding('PathFromParameter', 'A.java', 4),
+      finding('ThreadLocalUsage', 'A.java', 4),
+    ];
+
+    expect(settledByIndex([onPath(4), ...kept], { projectRoot: root, report })).toEqual(kept);
+  });
+
+  it('drops an empty test class that another module extends', () => {
+    const root = projectWith({ 'BaseTest.java': '', 'OtherTest.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    const base = { source: path.join(root, 'BaseTest.java'), line: 3 };
+    writeFileSync(report, JSON.stringify({ sharedTestBases: [base] }));
+    const empty = (file: string, line: number) => ({
+      ...finding('TestClassWithoutTestCases', file, line),
+      tool: 'pmd',
+    });
+    const kept = [empty('OtherTest.java', 3), finding('OtherCheck', 'BaseTest.java', 3)];
+
+    expect(
+      settledByIndex([empty('BaseTest.java', 3), ...kept], { projectRoot: root, report }),
+    ).toEqual(kept);
   });
 
   it('keeps every finding without a report', () => {

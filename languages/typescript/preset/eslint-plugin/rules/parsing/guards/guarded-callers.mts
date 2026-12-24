@@ -64,24 +64,23 @@ function rethrows(handler: TSESTree.CatchClause): boolean {
   );
 }
 
+function catches(statement: TSESTree.Node, call: TSESTree.CallExpression): boolean {
+  return (
+    statement.type === AST_NODE_TYPES.TryStatement &&
+    statement.handler !== null &&
+    !rethrows(statement.handler) &&
+    contains(statement.block, call)
+  );
+}
+
 function isCaughtCall(call: TSESTree.CallExpression, async: boolean): boolean {
   if (async && call.parent.type !== AST_NODE_TYPES.AwaitExpression) {
     return false;
   }
-  for (const ancestor of ancestorsOf(call)) {
-    if (isFunctionNode(ancestor)) {
-      return false;
-    }
-    if (
-      ancestor.type === AST_NODE_TYPES.TryStatement &&
-      ancestor.handler !== null &&
-      !rethrows(ancestor.handler) &&
-      contains(ancestor.block, call)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const deciding = ancestorsOf(call).find(
+    (ancestor) => isFunctionNode(ancestor) || catches(ancestor, call),
+  );
+  return deciding !== undefined && !isFunctionNode(deciding);
 }
 
 function declaredName(run: FunctionNode): TSESTree.Identifier | undefined {

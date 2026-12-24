@@ -8,6 +8,8 @@ mod yaml;
 #[cfg(test)]
 mod tests;
 
+pub(super) use load::strip_json_comments;
+
 use super::enable::Workspace;
 use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;

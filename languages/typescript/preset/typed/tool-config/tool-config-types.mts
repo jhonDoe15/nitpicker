@@ -1,3 +1,4 @@
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { PolicyLayout } from '../layout-types.mts';
 
 export type ToolLayout = Pick<
@@ -36,7 +37,11 @@ export type JscpdConfig = {
 
 export type ConfigRewrite = (base: unknown, layout: ToolLayout) => unknown;
 
-export type TransformOptions = Partial<{ strictMutants: boolean; projectRootFiles: boolean }>;
+export type TransformOptions = Partial<{
+  strictMutants: boolean;
+  projectRootFiles: boolean;
+  environment: Environment;
+}>;
 
 export type MutationTsconfigInput = {
   readonly strictMutants: boolean;

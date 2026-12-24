@@ -1,21 +1,18 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
-import { leafProblem, schemaProblems } from '../fields/schema-fields.mts';
+import { castFindings, leafFindings, schemaProblems } from '../fields/schema-fields.mts';
 import type { Checker, Finding, Located } from '../problem-types.mts';
 import { nameOf } from '../bindings/import-bindings.mts';
+import { ENVIRONMENT, factoryProblems } from './env-factories.mts';
 import { isRebound } from '../bindings/rebound.mts';
-import {
-  declarationOf,
-  importOf,
-  isFromPackage,
-  resolvedExpression,
-} from '../bindings/ts-nodes.mts';
+import { declarationOf, importOf, resolvedExpression } from '../bindings/ts-nodes.mts';
 
 export type ParseOperands = {
   readonly schema: TypeScript.Node | undefined;
   readonly input: TypeScript.Expression | undefined;
 };
-type Kind = 'environment' | 'vite environment' | 'params' | 'query';
+const VITE_ENVIRONMENT = 'vite environment';
+type Kind = typeof ENVIRONMENT | typeof VITE_ENVIRONMENT | 'params' | 'query';
 type Text = {
   readonly kind: Kind;
   readonly name?: string | undefined;
@@ -23,13 +20,16 @@ type Text = {
 };
 
 const MAX_SOURCE_DEPTH = 6;
-const ENVIRONMENT = 'environment';
 const SEARCH_PARAMS = 'URL search parameters';
 const PROCESS_MODULES = new Set<string | undefined>(['process', 'node:process']);
 const ENV_OWNERS = new Set(['process', 'Bun']);
+const IS_ENVIRONMENT: Record<Kind, boolean> = {
+  [ENVIRONMENT]: true,
+  [VITE_ENVIRONMENT]: true,
+  params: false,
+  query: false,
+};
 const VITE_FLAGS = new Set<string | undefined>(['DEV', 'PROD', 'SSR']);
-const ENV_FACTORIES = ['@t3-oss/env-core', '@t3-oss/env-nextjs', '@t3-oss/env-nuxt'];
-const ENV_SECTIONS = new Set<string | undefined>(['server', 'client', 'shared']);
 
 type Access = TypeScript.PropertyAccessExpression | TypeScript.ElementAccessExpression;
 
@@ -55,10 +55,10 @@ function environmentMember(node: Access): Kind | undefined {
   }
   const owner = node.expression;
   if (ts.isMetaProperty(owner)) {
-    return 'vite environment';
+    return VITE_ENVIRONMENT;
   }
   return ts.isIdentifier(owner) && ENV_OWNERS.has(owner.text) && isGlobal(owner)
-    ? 'environment'
+    ? ENVIRONMENT
     : undefined;
 }
 
@@ -76,10 +76,18 @@ function identifierText(
   const binding = importOf(node);
   if (binding !== undefined) {
     return PROCESS_MODULES.has(binding.source) && binding.imported === 'env'
-      ? { kind: 'environment' }
+      ? { kind: ENVIRONMENT }
       : undefined;
   }
   return textOf(resolvedExpression(node, checker), checker, depth + 1);
+}
+
+function isBuiltIn(kind: Kind, name: string | undefined): boolean {
+  return kind === VITE_ENVIRONMENT && VITE_FLAGS.has(name);
+}
+
+function isWholeEnvironment({ kind, name, keys }: Text): boolean {
+  return IS_ENVIRONMENT[kind] && name === undefined && keys === undefined;
 }
 
 function memberText(node: Access, checker: Checker, depth: number): Text | undefined {
@@ -92,12 +100,25 @@ function memberText(node: Access, checker: Checker, depth: number): Text | undef
     return { kind: 'params' };
   }
   const owner = textOf(node.expression, checker, depth + 1);
-  const variable =
-    (owner?.kind === 'environment' || owner?.kind === 'vite environment') &&
-    owner.name === undefined &&
-    owner.keys === undefined;
-  const builtIn = owner?.kind === 'vite environment' && VITE_FLAGS.has(name);
-  return variable && !builtIn ? { kind: owner.kind, name } : undefined;
+  return owner !== undefined && isWholeEnvironment(owner) && !isBuiltIn(owner.kind, name)
+    ? { kind: owner.kind, name }
+    : undefined;
+}
+
+function isFromEntries({ name, expression }: TypeScript.PropertyAccessExpression): boolean {
+  return name.text === 'fromEntries' && ts.isIdentifier(expression) && expression.text === 'Object';
+}
+
+function paramsRead(
+  params: Text,
+  method: string,
+  first: TypeScript.Expression | undefined,
+): Text | undefined {
+  if (method !== 'get') {
+    return method === 'entries' ? params : undefined;
+  }
+  const name = first !== undefined && ts.isStringLiteralLike(first) ? first.text : undefined;
+  return { kind: 'query', name };
 }
 
 function callText(
@@ -109,21 +130,12 @@ function callText(
   if (!ts.isPropertyAccessExpression(callee)) {
     return undefined;
   }
-  const method = callee.name.text;
-  const owner = callee.expression;
   const [first] = call.arguments;
-  if (method === 'fromEntries' && ts.isIdentifier(owner) && owner.text === 'Object') {
+  if (isFromEntries(callee)) {
     return textOf(first, checker, depth + 1)?.kind === 'params' ? { kind: 'query' } : undefined;
   }
-  const params = textOf(owner, checker, depth + 1);
-  if (params?.kind !== 'params') {
-    return undefined;
-  }
-  if (method === 'get') {
-    const name = first !== undefined && ts.isStringLiteralLike(first) ? first.text : undefined;
-    return { kind: 'query', name };
-  }
-  return method === 'entries' ? params : undefined;
+  const params = textOf(callee.expression, checker, depth + 1);
+  return params?.kind === 'params' ? paramsRead(params, callee.name.text, first) : undefined;
 }
 
 type Entry = { readonly key?: string | undefined; readonly value: TypeScript.Node };
@@ -177,14 +189,23 @@ function wrappedExpression(node: TypeScript.Node): TypeScript.Expression | undef
     : undefined;
 }
 
+function constructedText({ expression }: TypeScript.NewExpression): Text | undefined {
+  return ts.isIdentifier(expression) && expression.text === 'URLSearchParams'
+    ? { kind: 'params' }
+    : undefined;
+}
+
 function textOf(
   node: TypeScript.Node | undefined,
   checker: Checker,
   depth: number,
 ): Text | undefined {
-  if (node === undefined || depth > MAX_SOURCE_DEPTH) {
-    return undefined;
-  }
+  return node === undefined || depth > MAX_SOURCE_DEPTH
+    ? undefined
+    : textBehind(node, checker, depth);
+}
+
+function textBehind(node: TypeScript.Node, checker: Checker, depth: number): Text | undefined {
   if (ts.isParenthesizedExpression(node)) {
     return textOf(node.expression, checker, depth);
   }
@@ -201,55 +222,19 @@ function textOf(
     return literalText(node, checker, depth);
   }
   if (ts.isNewExpression(node)) {
-    return ts.isIdentifier(node.expression) && node.expression.text === 'URLSearchParams'
-      ? { kind: 'params' }
-      : undefined;
+    return constructedText(node);
   }
   return textOf(wrappedExpression(node), checker, depth + 1);
 }
 
 function supplied(found: Text, field: string): boolean {
   const [key = field] = field.split('.');
-  const builtIn = found.kind === 'vite environment' && VITE_FLAGS.has(key);
-  return !builtIn && (found.keys === undefined || found.keys.includes(key));
+  return !isBuiltIn(found.kind, key) && (found.keys === undefined || found.keys.includes(key));
 }
 
-function casts(findings: Finding[], source: string, anchor: TypeScript.Node): Located[] {
-  return findings
-    .filter((finding) => finding.problem.cast === true)
-    .map((finding) => ({ ...finding, source, binding: anchor }));
-}
-
-function leaf(field: string, node: TypeScript.Node, checker: Checker): Finding[] {
-  const problem = leafProblem(node, checker);
-  return problem === undefined ? [] : [{ field, node, problem }];
-}
-
-function sectionFields(section: TypeScript.ObjectLiteralElementLike, checker: Checker): Finding[] {
-  if (!(ts.isPropertyAssignment(section) && ENV_SECTIONS.has(nameOf(section.name)))) {
-    return [];
-  }
-  const fields = section.initializer;
-  if (!ts.isObjectLiteralExpression(fields)) {
-    return [];
-  }
-  return fields.properties.flatMap((field) => {
-    const name = ts.isPropertyAssignment(field) ? nameOf(field.name) : undefined;
-    return name === undefined || !ts.isPropertyAssignment(field)
-      ? []
-      : leaf(name, field.initializer, checker);
-  });
-}
-
-function factoryProblems(call: TypeScript.CallExpression, checker: Checker): Located[] {
-  const callee = ts.isIdentifier(call.expression) ? call.expression : undefined;
-  const [options] = call.arguments;
-  if (!isFromPackage(callee, ENV_FACTORIES) || options === undefined) {
-    return [];
-  }
-  const sections = ts.isObjectLiteralExpression(options) ? options.properties : [];
-  const findings = sections.flatMap((section) => sectionFields(section, checker));
-  return casts(findings, ENVIRONMENT, call);
+function parsedFindings(schema: TypeScript.Node, found: Text, checker: Checker): Finding[] {
+  const fields = schemaProblems(schema, checker)?.filter((each) => supplied(found, each.field));
+  return fields ?? (found.name === undefined ? [] : leafFindings(found.name, schema, checker));
 }
 
 export function castProblems(
@@ -265,7 +250,6 @@ export function castProblems(
   if (found === undefined || found.kind === 'params') {
     return [];
   }
-  const fields = schemaProblems(schema, checker)?.filter((each) => supplied(found, each.field));
-  const findings = fields ?? (found.name === undefined ? [] : leaf(found.name, schema, checker));
-  return casts(findings, found.kind === 'query' ? SEARCH_PARAMS : ENVIRONMENT, call);
+  const findings = parsedFindings(schema, found, checker);
+  return castFindings(findings, found.kind === 'query' ? SEARCH_PARAMS : ENVIRONMENT, call);
 }

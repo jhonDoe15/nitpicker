@@ -271,7 +271,22 @@ fn mentions(kind: &Type, variable: &str) -> bool {
     }
 }
 
-fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+/// The values a switch expression can have: what its arrow cases name and its `yield` statements give.
+pub fn switch_values<'t>(expression: Node<'t>) -> Vec<Node<'t>> {
+    let mut values = Vec::new();
+    crate::engine::source::walk(expression, |node| {
+        let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
+        let value = match node.kind() {
+            "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
+            "yield_statement" => node.named_child(0),
+            _ => None,
+        };
+        values.extend(value.filter(|_| owner() == Some(expression.id())));
+    });
+    values
+}
+
+pub fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     let Some(list) = call.field("arguments") else { return Vec::new() };
     let mut cursor = list.walk();
     list.named_children(&mut cursor).filter(|node| !node.kind().ends_with("comment")).collect()
@@ -2156,7 +2171,7 @@ impl<'a> Resolver<'a> {
 
     /// The type the context expects from an expression: a declared type, a parameter, a return type.
     /// `arguments` is off when the caller is itself needed to pick the method the argument goes to.
-    fn target(&self, expression: Node, arguments: bool) -> Option<Type> {
+    pub fn target(&self, expression: Node, arguments: bool) -> Option<Type> {
         if self.spent() {
             return None;
         }
@@ -2344,19 +2359,13 @@ impl<'a> Resolver<'a> {
     }
 
     fn switch_results(&self, expression: Node) -> Option<Type> {
-        let mut results = Vec::new();
-        crate::engine::source::walk(expression, |node| {
-            let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
-            let value = match node.kind() {
-                "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
-                "yield_statement" => node.named_child(0),
-                _ => None,
-            };
-            if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
+        let results: Vec<Option<Type>> = switch_values(expression)
+            .into_iter()
+            .map(|value| {
                 let inner = unwrap(value);
-                results.push(if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) });
-            }
-        });
+                if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) }
+            })
+            .collect();
         let mut classes = results.iter().filter(|result| !matches!(result, Some(Type::Null)));
         let first = classes.next()?.clone()?;
         (matches!(first, Type::Class(..)) && classes.all(|result| result.as_ref() == Some(&first))).then_some(first)
@@ -2416,9 +2425,9 @@ impl<'a> Resolver<'a> {
         let joined = match (first, second) {
             (Some(Type::Null), Some(Type::Null)) => Some(Type::class(OBJECT)),
             (Some(Type::Null), other) | (other, Some(Type::Null)) => other,
-            (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)),
+            (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)).filter(|kind| self.shared_as_declared(&a, &b, kind)),
             (Some(a), Some(b)) if self.as_declared && a != b && [&a, &b].contains(&&Type::class(OBJECT)) => Some(Type::class(OBJECT)),
-            (Some(a), Some(b)) if a.erased() == b.erased() => Some(a),
+            (Some(a), Some(b)) if a.erased() == b.erased() => (a == b || !self.as_declared).then_some(a),
             (Some(a), Some(b)) => Some(self.shared(&a.boxed(), &b.boxed())),
             _ => None,
         };

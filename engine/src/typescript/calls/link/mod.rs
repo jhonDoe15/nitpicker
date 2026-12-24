@@ -1,4 +1,4 @@
-mod exports;
+pub(in crate::typescript) mod exports;
 mod settle;
 
 use super::Request;

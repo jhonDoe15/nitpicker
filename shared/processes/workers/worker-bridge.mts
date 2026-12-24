@@ -86,60 +86,72 @@ function isUsable(bridge: Bridge | undefined): bridge is Bridge {
   return bridge !== undefined && !bridge.isDead && Atomics.load(bridge.signal, 0) !== WORKER_DIED;
 }
 
+type Held = { bridge: Bridge | undefined; cannotStart: boolean };
+type Holder = {
+  readonly script: URL;
+  readonly env: BridgeOptions['env'];
+  readonly startMs: number;
+  readonly held: Held;
+};
+
+function drop({ held }: Holder): void {
+  if (held.bridge !== undefined) {
+    void ended(held.bridge.worker);
+  }
+  held.bridge = undefined;
+}
+
+function answerOf(holder: Holder, bridge: Bridge, timeoutMs: number): BridgeAnswer {
+  try {
+    return awaitReply(bridge, { timeoutMs, startMs: holder.startMs });
+  } catch (error) {
+    drop(holder);
+    throw error;
+  }
+}
+
+function live(holder: Holder): Bridge | undefined {
+  const { script, env, held } = holder;
+  if (held.cannotStart || isUsable(held.bridge)) {
+    return held.bridge;
+  }
+  drop(holder);
+  const started = attempt(() => startBridge(script, env));
+  held.bridge = started.ok ? started.value : undefined;
+  held.cannotStart = !started.ok;
+  return held.bridge;
+}
+
+function ask(holder: Holder, request: object, timeoutMs: number): BridgeAnswer {
+  const bridge = live(holder);
+  if (bridge === undefined) {
+    return { kind: 'died' };
+  }
+  bridge.next += 1;
+  bridge.worker.postMessage({ ...request, id: bridge.next });
+  const answer = answerOf(holder, bridge, timeoutMs);
+  if (answer.kind !== 'answer') {
+    holder.held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
+    drop(holder);
+  }
+  return answer;
+}
+
+function stopHeld({ held }: Holder): void {
+  held.bridge?.worker.postMessage({ stop: true });
+  held.bridge = undefined;
+}
+
 export function workerBridge(
   script: URL,
   { env, startMs = START_MS }: BridgeOptions = {},
 ): WorkerBridge {
-  const held: { bridge: Bridge | undefined; cannotStart: boolean } = {
-    bridge: undefined,
-    cannotStart: false,
-  };
-
-  function drop(): void {
-    if (held.bridge !== undefined) {
-      void ended(held.bridge.worker);
-    }
-    held.bridge = undefined;
-  }
-
-  function answerOf(bridge: Bridge, timeoutMs: number): BridgeAnswer {
-    try {
-      return awaitReply(bridge, { timeoutMs, startMs });
-    } catch (error) {
-      drop();
-      throw error;
-    }
-  }
-
-  function live(): Bridge | undefined {
-    if (held.cannotStart || isUsable(held.bridge)) {
-      return held.bridge;
-    }
-    drop();
-    const started = attempt(() => startBridge(script, env));
-    held.bridge = started.ok ? started.value : undefined;
-    held.cannotStart = !started.ok;
-    return held.bridge;
-  }
-
+  const held: Held = { bridge: undefined, cannotStart: false };
+  const holder: Holder = { script, env, startMs, held };
   return {
-    ask(request, timeoutMs) {
-      const bridge = live();
-      if (bridge === undefined) {
-        return { kind: 'died' };
-      }
-      bridge.next += 1;
-      bridge.worker.postMessage({ ...request, id: bridge.next });
-      const answer = answerOf(bridge, timeoutMs);
-      if (answer.kind !== 'answer') {
-        held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
-        drop();
-      }
-      return answer;
-    },
-    stop() {
-      held.bridge?.worker.postMessage({ stop: true });
-      held.bridge = undefined;
+    ask: (request, timeoutMs) => ask(holder, request, timeoutMs),
+    stop: () => {
+      stopHeld(holder);
     },
   };
 }

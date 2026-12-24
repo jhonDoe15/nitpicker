@@ -81,7 +81,8 @@ impl<'a> Case<'a> {
         ];
         let built = build(&root, "inbox", &requests, json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]));
         let _ = std::fs::remove_dir_all(&root);
-        built.report["findings"].as_array().expect("rows").clone()
+        let rows = built.report["findings"].as_array().expect("rows");
+        rows.iter().filter(|row| row["rule"] == "structure/unread-setting").cloned().collect()
     }
 }
 

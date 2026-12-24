@@ -17,6 +17,18 @@ const { java, kotlin } = ruleLineRunners({
   javaImports: '',
 });
 
+describe('a format call that has no format string to read', () => {
+  it('reads an interpolated Kotlin pattern as a template only', () => {
+    expect(
+      kotlin('fun row(name: String, value: String) = String.format("<td>$name %s", value)'),
+    ).toEqual([3]);
+  });
+
+  it('skips a format call without arguments', () => {
+    expect(java('String row(java.text.Format layout) {\n  return layout.format();\n}')).toEqual([]);
+  });
+});
+
 describe('Java HTML strings', () => {
   it('reports a value concatenated or formatted into markup without escaping', () => {
     expect(
@@ -77,6 +89,16 @@ describe('Java HTML strings', () => {
     expect(java('String row(String to) {\n  return "<Link to=" + to + ">";\n}')).toEqual([]);
     expect(java('String compare(String left) {\n  return "if a<b then " + left;\n}')).toEqual([]);
     expect(java('String row(String name) {\n  return "name: " + name;\n}')).toEqual([]);
+  });
+
+  it('reads a word in angle brackets after a flag in usage text as a placeholder', () => {
+    const usage = (text: string) => java(`String usage(String name) {\n  return ${text};\n}`);
+
+    expect(usage('"usage: " + name + " --label <label>"')).toEqual([]);
+    expect(usage('String.format("%s --title=<title> --form <form>", name)')).toEqual([]);
+    expect(usage('"--label <label> <b>" + name + "</b>"')).toEqual([4]);
+    expect(kotlin('fun usage(name: String) = "$name --label <label>"')).toEqual([]);
+    expect(kotlin('fun usage(name: String) = "<label>$name</label>"')).toEqual([3]);
   });
 });
 
