@@ -216,6 +216,14 @@ const RULES: readonly RuleText[] = [
     heldBack:
       'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
   },
+  {
+    rule: 'no-lock-taken-twice',
+    summary:
+      'A method that locks a `Mutex` or `RwLock` field of `self` (std, parking_lot, tokio) while it, or the method that calls it, still holds the guard.',
+    why: 'These locks cannot be taken twice by one thread or task: the second call waits for the first guard, which is never dropped, so the method never returns.',
+    allowed:
+      'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(

@@ -1,0 +1,391 @@
+{
+  "id": "no-lock-taken-twice",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 29,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "gst-transcriberbin-settings",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "be66a8fd24b6",
+          "rule": "no-lock-taken-twice",
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "line": 754,
+          "message": "`setup_cc_mode` locks `self.settings` again while the guard taken on line 628 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gst-aws-transcriber-stop",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2080f4dd0285",
+          "rule": "no-lock-taken-twice",
+          "file": "net/aws/src/transcriber/imp.rs",
+          "line": 854,
+          "message": "`stop_task` locks `self.state` again while the guard taken on line 852 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gst-fallbacksrc-custom-source",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "10313354c493",
+          "rule": "no-lock-taken-twice",
+          "file": "utils/fallbackswitch/src/fallbacksrc/custom_source/imp.rs",
+          "line": 507,
+          "message": "`handle_stream_selection` locks `self.state` again while the guard taken on line 499 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "iroh-console-config",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e5116081a94c",
+          "rule": "no-lock-taken-twice",
+          "file": "iroh/src/config.rs",
+          "line": 277,
+          "message": "`iroh_data_dir` locks `self.0` again while the guard taken on line 271 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "qdrant-aliases",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "9701146dac85",
+          "rule": "no-lock-taken-twice",
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "line": 239,
+          "message": "`validate_collection_exists` calls `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "56354e9a900a",
+          "rule": "no-lock-taken-twice",
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "line": 240,
+          "message": "`validate_collection_not_exists` calls `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "qdrant-snapshot-create",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "7198cc97d8bd",
+          "rule": "no-lock-taken-twice",
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "line": 824,
+          "message": "This locks `self.collections` again while the guard taken on line 802 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "b7a5510792e3",
+          "rule": "no-lock-taken-twice",
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "line": 834,
+          "message": "`delete_collection` locks `self.collections` again while the guard taken on line 802 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "servo-image-cache",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f618349d0f2c",
+          "rule": "no-lock-taken-twice",
+          "file": "components/net/image_cache.rs",
+          "line": 555,
+          "message": "`add_listener` locks `self.store` again while the guard taken on line 549 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pilgrimage-broker",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "d74b2a27e162",
+          "rule": "no-lock-taken-twice",
+          "file": "src/broker/consensus.rs",
+          "line": 483,
+          "message": "`initialize_leader_state` locks `self.peers` again while the guard taken on line 473 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "75603fd59198",
+          "rule": "no-lock-taken-twice",
+          "file": "src/broker/consensus.rs",
+          "line": 577,
+          "message": "`update_commit_index` locks `self.current_term` again while the guard taken on line 554 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "f9b6cf228a96",
+          "rule": "no-lock-taken-twice",
+          "file": "src/broker/distributed_storage.rs",
+          "line": 839,
+          "message": "`rebalance_partitions` locks `self.storage_nodes` again while the guard taken on line 832 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "932f71b5e69c",
+          "rule": "no-lock-taken-twice",
+          "file": "src/broker/scaling.rs",
+          "line": 107,
+          "message": "`check_and_scale` locks `self.metrics` again while the guard taken on line 103 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "bccc1071fe7d",
+          "rule": "no-lock-taken-twice",
+          "file": "src/broker/split_brain_prevention.rs",
+          "line": 522,
+          "message": "`get_cluster_health` locks `self.stats` again while the guard taken on line 512 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "oxirs-cluster",
+      "kind": "sample",
+      "total": 15,
+      "findings": [
+        {
+          "key": "66679d8979bb",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/performance_monitor.rs",
+          "line": 358,
+          "message": "`send_alert` locks `self.metrics` again while the guard taken on line 354 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "9bba639325f8",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/performance_monitor.rs",
+          "line": 373,
+          "message": "`send_alert` locks `self.metrics` again while the guard taken on line 354 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "293e57674afb",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/performance_monitor.rs",
+          "line": 389,
+          "message": "`send_alert` locks `self.metrics` again while the guard taken on line 354 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "b4d12e345070",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/performance_monitor.rs",
+          "line": 407,
+          "message": "`send_alert` locks `self.metrics` again while the guard taken on line 354 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "1376a6c6f971",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/performance_monitor.rs",
+          "line": 424,
+          "message": "`send_alert` locks `self.metrics` again while the guard taken on line 354 is still held: the thread waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "3cd7098543f1",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/region_manager/regionmanager_monitor_latencies_group.rs",
+          "line": 21,
+          "message": "`measure_inter_region_latency` locks `self.topology` again while the guard taken on line 17 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "4d81cb682723",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/rl_consensus_optimizer.rs",
+          "line": 337,
+          "message": "`greedy_action` locks `self.rng` again while the guard taken on line 329 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "0ebd6fea89b5",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 257,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 255 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "66deb8f3cf98",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 641,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 639 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "46c22d2c4f71",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 647,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 645 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e778ef79c02",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 653,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 651 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "05e6fff89055",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 659,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 657 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "d1f6582d9958",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 691,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 689 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "4a3adf9d5c7c",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 702,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 700 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        },
+        {
+          "key": "1a5e1b378a8c",
+          "rule": "no-lock-taken-twice",
+          "file": "storage/oxirs-cluster/src/storage/persistent.rs",
+          "line": 708,
+          "message": "`save_app_state` locks `self.app_state` again while the guard taken on line 706 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "epics-reentrant",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ide-host-plugins",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

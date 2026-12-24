@@ -25,5 +25,6 @@
   "rust-rules/no-regex-compiled-per-call": ["performance"],
   "rust-rules/no-uncommitted-transaction": ["bug", "persistence"],
   "rust-rules/no-unbounded-input-allocation": ["security", "reliability"],
-  "rust-rules/no-dangling-raw-pointer": ["bug"]
+  "rust-rules/no-dangling-raw-pointer": ["bug"],
+  "rust-rules/no-lock-taken-twice": ["bug", "reliability"]
 }
