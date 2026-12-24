@@ -144,10 +144,6 @@ function declaredTests(
   return new Set(declared);
 }
 
-/**
- * The `.rs` files of a project. A file is test code by its folder or name, or because another file
- * declares it as a test module (`#[cfg(test)] mod fixtures;`), which only the engine can tell.
- */
 export function readRustSources(projectRoot: string, environment: Environment = {}): RustSource[] {
   const paths = rustFiles(projectRoot);
   const declared = declaredTests(projectRoot, paths, environment);

@@ -153,8 +153,7 @@ fn each<T: Send>(files: &[(String, String)], command: &'static str, work: impl F
 }
 
 /// `rust-structure <folder>... | --files <list> [--out <file>]`: `{summary, functions, unparsed}`, one entry per
-/// function as `structure::Function` describes it. With `--test-files`: `{testFiles}`, the files that another of
-/// the files declares as a test module.
+/// function as `structure::Function` describes it.
 pub fn structure(rest: &[String]) {
     let started = Instant::now();
     let mut rest = rest.to_vec();

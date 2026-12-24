@@ -85,6 +85,13 @@ public final class Locking {
         "scopes", frame == null ? List.of() : frame.chain()));
   }
 
+  public void reference(KtCallableReferenceExpression reference, Frame frame) {
+    String name = reference.getCallableReference().getReferencedName();
+    if (privateFunctions.contains(name)) {
+      openCalls.add(m("name", name, "scopes", frame == null ? List.of() : frame.chain()));
+    }
+  }
+
   public void assignment(KtBinaryExpression assignment, Frame frame) {
     if (!ASSIGNMENTS.contains(assignment.getOperationToken()) || assignment.getRight() == null) {
       return;

@@ -34,16 +34,20 @@ impl FileRule for CustomRules {
     }
 }
 
-/// What a Rust run is told beyond its files.
 #[derive(Default)]
 pub struct Settings {
     pub tests: std::sync::Arc<test_modules::TestModules>,
 }
 
-/// A built-in rule kept off the files that another file declares as a test module.
 struct OutsideTests {
     rule: Box<dyn FileRule>,
     tests: std::sync::Arc<test_modules::TestModules>,
+}
+
+impl OutsideTests {
+    fn applies(&self, file: &SourceFile) -> bool {
+        self.rule.id().ends_with("-in-tests") || !self.tests.holds(std::path::Path::new(&file.path))
+    }
 }
 
 impl FileRule for OutsideTests {
@@ -51,8 +55,16 @@ impl FileRule for OutsideTests {
         self.rule.id()
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<crate::engine::finding::Finding>) {
-        if !self.tests.holds(std::path::Path::new(&file.path)) {
+        if self.applies(file) {
             self.rule.check(file, out);
+        }
+    }
+    fn needs_project(&self) -> bool {
+        self.rule.needs_project()
+    }
+    fn check_in(&self, file: &SourceFile, project: &crate::engine::Project, out: &mut Vec<crate::engine::finding::Finding>) {
+        if self.applies(file) {
+            self.rule.check_in(file, project, out);
         }
     }
     fn selected(&self, only: Option<&[String]>) -> bool {

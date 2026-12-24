@@ -116,7 +116,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   fail. When a Java or Kotlin case matches `default`, `else` or `case null`, the finding asks whether the cases should differ.
   Only ordinary case labels get merge advice. A matching arm can guard the conditions
   that follow it. The rule compares across an intervening condition only when that condition and
-  the matching tests read independent inputs and have no apparent side effects. The finding
+  the matching tests read independent inputs and have no apparent side effects, or when they compare one value with different literals. The finding
   then suggests sharing the code while keeping the conditions in order.
   Arms picked by a type test (`instanceof`, `is`, a type pattern) are not compared because the
   same call can pick a different overload for each type. Error Prone

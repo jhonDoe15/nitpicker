@@ -871,7 +871,7 @@
           "lambda": false
         }
       ],
-      "references": ["delete"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -4685,7 +4685,7 @@
           "lambda": true
         }
       ],
-      "references": ["delete", "archive", "save"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -6107,6 +6107,32 @@
           "name": "store",
           "scopes": [
             { "k": "lambda", "host": "forEach", "qualifier": "items", "line": 41, "frameId": 13 },
+            {
+              "k": "fun",
+              "name": "importAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "List<Invoice>", "vararg": false },
+                { "type": "List<Long>", "vararg": false }
+              ],
+              "frameId": 9
+            },
+            {
+              "k": "class",
+              "name": "InvoiceService",
+              "qualified": "InvoiceService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 8
+            }
+          ]
+        },
+        {
+          "name": "archive",
+          "scopes": [
             {
               "k": "fun",
               "name": "importAll",
@@ -12341,7 +12367,7 @@
           "lambda": false
         }
       ],
-      "references": ["poll", "sweep"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -13130,6 +13156,31 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "poll",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "start",
+              "topLevel": false,
+              "annotations": ["PostConstruct"],
+              "parameters": [],
+              "frameId": 2
+            },
+            {
+              "k": "class",
+              "name": "LeakyWorkers",
+              "qualified": "LeakyWorkers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 1
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -15706,7 +15757,7 @@
           "lambda": false
         }
       ],
-      "references": ["record"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -24234,7 +24285,7 @@
           "lambda": false
         }
       ],
-      "references": ["ship"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -29497,7 +29548,7 @@
           "lambda": false
         }
       ],
-      "references": ["retire", "idsWith"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -43578,7 +43629,7 @@
           "lambda": false
         }
       ],
-      "references": ["sweep"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -56461,7 +56512,7 @@
         },
         { "name": "emptyList", "positional": 0, "named": [], "spread": false, "lambda": false }
       ],
-      "references": ["issuedAt"],
+      "references": [],
       "scopes": [
         {
           "id": 0,

@@ -80,11 +80,16 @@ function callsIn(calls: readonly LockedCall[] | undefined, klass: string): Locke
   return (calls ?? []).filter((call) => enclosingClass(call)?.qualified === klass);
 }
 
+function within(call: LockedCall, klass: string): boolean {
+  return call.scopes.some(({ qualified }) => qualified === klass);
+}
+
 function reachedOnlyLocked(file: KotlinFile, klass: string): Set<string> {
   const locked = callsIn(file.lockedCalls, klass);
-  const open = callsIn(file.openCalls, klass);
-  const candidates = file.functions.filter(
-    ({ owner, visibility }) => owner === klass && visibility === 'private',
+  const open = (file.openCalls ?? []).filter((call) => within(call, klass));
+  const own = file.functions.filter(({ owner }) => owner === klass);
+  const candidates = own.filter(({ name }) =>
+    own.every((other) => other.name !== name || other.visibility === 'private'),
   );
   const reached = new Set<string>();
   let grown = true;

@@ -40,7 +40,7 @@ fn looped(view: &View, call: u32, found: Option<Kind>) -> Option<u32> {
     let around = per_item(view, call)?;
     let together = found == Some(Kind::Request) && sent_together(view, call);
     let apart = found == Some(Kind::Query) && per_target(view, around, call);
-    let recorded = found != Some(Kind::Request) && records_a_send(view, around, call);
+    let recorded = found != Some(Kind::Request) && records_a_send(view, around, call, found.is_some());
     (!together && !apart && !recorded && !runs_once(view, around, call)).then_some(around)
 }
 

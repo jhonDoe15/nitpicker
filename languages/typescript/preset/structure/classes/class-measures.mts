@@ -60,42 +60,62 @@ function forwardedCall(member: TypeScript.MethodDeclaration): TypeScript.Express
     : undefined;
 }
 
-function isForwarder(member: TypeScript.ClassElement): boolean {
+function declaredType(node: ClassNode, field: string): string | undefined {
+  const declared = node.members.flatMap(
+    (member): (TypeScript.ParameterDeclaration | TypeScript.PropertyDeclaration)[] => {
+      if (ts.isConstructorDeclaration(member)) {
+        return [...member.parameters];
+      }
+      return ts.isPropertyDeclaration(member) ? [member] : [];
+    },
+  );
+  const type = declared.find(({ name }) => name.getText() === field)?.type;
+  return type !== undefined && ts.isTypeReferenceNode(type) ? type.typeName.getText() : undefined;
+}
+
+function forwardsTo(member: TypeScript.ClassElement): string | undefined {
   if (
     !ts.isMethodDeclaration(member) ||
     hasModifier(member, ts.SyntaxKind.StaticKeyword) ||
     !member.parameters.every(({ name }) => ts.isIdentifier(name))
   ) {
-    return false;
+    return undefined;
   }
   const call = forwardedCall(member);
   if (call === undefined || !ts.isCallExpression(call)) {
-    return false;
+    return undefined;
   }
   const called = call.expression;
   if (!ts.isPropertyAccessExpression(called) || !ts.isPropertyAccessExpression(called.expression)) {
-    return false;
+    return undefined;
   }
   const passed = call.arguments.map((argument) => argument.getText()).join();
-  return (
+  const same =
     called.name.text === member.name.getText() &&
     called.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
-    passed === member.parameters.map(({ name }) => name.getText()).join()
-  );
+    passed === member.parameters.map(({ name }) => name.getText()).join();
+  return same ? called.expression.name.text : undefined;
 }
 
-function implementsContract(node: ClassNode): boolean {
-  return (node.heritageClauses ?? []).some(
+function contracts(node: ClassNode): ReadonlySet<string> {
+  const clauses = (node.heritageClauses ?? []).filter(
     (clause) => clause.token === ts.SyntaxKind.ImplementsKeyword,
+  );
+  return new Set(
+    clauses.flatMap((clause) => clause.types.map((type) => type.expression.getText())),
   );
 }
 
 function methodCount(node: ClassNode): number {
   const members = [...node.members];
-  const skips = implementsContract(node);
+  const implemented = contracts(node);
+  function decorates(member: TypeScript.ClassElement): boolean {
+    const field = forwardsTo(member);
+    const type = field === undefined ? undefined : declaredType(node, field);
+    return type !== undefined && implemented.has(type);
+  }
   return members.filter(
-    (member, index) =>
-      countsAsMethod(member, members[index + 1]) && !(skips && isForwarder(member)),
+    (member, index) => countsAsMethod(member, members[index + 1]) && !decorates(member),
   ).length;
 }
 
