@@ -9,10 +9,7 @@ import {
 import { memberName } from '../../../analysis/test-code-analysis.mts';
 import type { ModuleBindings } from '../../../analysis/subprocess-calls.mts';
 import { nameOf } from '../../../typed/node-views.mts';
-import {
-  enclosingFunction,
-  isTestFunctionChain,
-} from '../../../../test-quality/test-calls.mts';
+import { enclosingFunction, isTestFunctionChain } from '../../../../test-quality/test-calls.mts';
 import {
   ancestorsOf,
   chained,
@@ -182,8 +179,7 @@ function checksInATimer(node: TSESTree.Node): boolean {
 
 export function fakesTimers(program: TSESTree.Program): boolean {
   return descendantsOf(program).some(
-    (node) =>
-      node.type === AST_NODE_TYPES.MemberExpression && memberName(node) === 'useFakeTimers',
+    (node) => node.type === AST_NODE_TYPES.MemberExpression && memberName(node) === 'useFakeTimers',
   );
 }
 

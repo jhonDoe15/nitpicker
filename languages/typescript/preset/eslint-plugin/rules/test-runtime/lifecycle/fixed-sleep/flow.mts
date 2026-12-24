@@ -61,8 +61,7 @@ export function rootName(node: TSESTree.Node): string | undefined {
     current.type === AST_NODE_TYPES.MemberExpression ||
     current.type === AST_NODE_TYPES.CallExpression
   ) {
-    current =
-      current.type === AST_NODE_TYPES.MemberExpression ? current.object : current.callee;
+    current = current.type === AST_NODE_TYPES.MemberExpression ? current.object : current.callee;
   }
   return nameOf(current);
 }
@@ -82,8 +81,7 @@ function given(owner: Call): Given {
 function argumentOwner(node: TSESTree.Node): Call | undefined {
   const { parent } = node;
   const called =
-    parent?.type === AST_NODE_TYPES.CallExpression ||
-    parent?.type === AST_NODE_TYPES.NewExpression;
+    parent?.type === AST_NODE_TYPES.CallExpression || parent?.type === AST_NODE_TYPES.NewExpression;
   return called && parent.arguments.some((argument) => argument === node) ? parent : undefined;
 }
 
@@ -212,8 +210,7 @@ export function chained(node: TSESTree.Node): TSESTree.Node {
 
 function joinedInAll(node: TSESTree.Node): boolean {
   const { parent } = node;
-  const call =
-    parent?.type === AST_NODE_TYPES.ArrayExpression ? argumentOwner(parent) : undefined;
+  const call = parent?.type === AST_NODE_TYPES.ArrayExpression ? argumentOwner(parent) : undefined;
   return (
     call?.type === AST_NODE_TYPES.CallExpression &&
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -262,6 +259,7 @@ export function waited(context: SourceContext, node: TSESTree.Node, depth = 0): 
 export function polled(node: TSESTree.Node): boolean {
   const boundary = enclosingFunction(node);
   const ancestors = ancestorsOf(node);
-  const inside = boundary === undefined ? ancestors : ancestors.slice(0, ancestors.indexOf(boundary));
+  const inside =
+    boundary === undefined ? ancestors : ancestors.slice(0, ancestors.indexOf(boundary));
   return inside.some((ancestor) => LOOPS.has(ancestor.type));
 }

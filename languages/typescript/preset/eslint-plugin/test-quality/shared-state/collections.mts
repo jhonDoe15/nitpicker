@@ -8,37 +8,28 @@ import {
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
 import { depthFirst, isNode, nameOf, objectChildren } from '../../rules/typed/node-views.mts';
 import { enclosingFunction, testCallback } from '../test-calls.mts';
+import {
+  assignsInto,
+  discarded,
+  empties,
+  emptiesWhole,
+  inFinally,
+  mutates,
+  useOf,
+  type Kind,
+  type Use,
+} from './uses.mts';
 
-const ARRAY_MUTATORS = [
-  'push',
-  'pop',
-  'shift',
-  'unshift',
-  'splice',
-  'sort',
-  'reverse',
-  'fill',
-  'copyWithin',
-];
-const MAP_MUTATORS = ['set', 'delete', 'clear'];
-const SET_MUTATORS = ['add', 'delete', 'clear'];
 const RESET_HOOKS = new Set(['beforeEach', 'afterEach']);
 const LAST_HOOKS = new Set(['beforeAll', 'afterAll']);
 const MAX_DEPTH = 4;
 
-type Kind = 'Array' | 'Map' | 'Set' | 'Object';
 type Place = TSESTree.Node | 'reset-hook' | 'elsewhere';
 
 interface Callbacks {
   readonly tests: Set<TSESTree.Node>;
   readonly resetHooks: Set<TSESTree.Node>;
   readonly lastHooks: Set<TSESTree.Node>;
-}
-
-interface Use {
-  readonly path: TSESTree.Node;
-  readonly members: number;
-  readonly method: string | undefined;
 }
 
 interface Scan {
@@ -130,124 +121,6 @@ function places(scan: Scan, node: TSESTree.Node, depth = 0): Place[] {
     }
   }
   return ['elsewhere'];
-}
-
-function useOf(reference: TSESTree.Node): Use {
-  let path = reference;
-  let members = 0;
-  while (path.parent?.type === AST_NODE_TYPES.MemberExpression && path.parent.object === path) {
-    path = path.parent;
-    members += 1;
-  }
-  const called = path.parent?.type === AST_NODE_TYPES.CallExpression && path.parent.callee === path;
-  const method =
-    called && path.type === AST_NODE_TYPES.MemberExpression ? nameOf(path.property) : undefined;
-  return { path, members, method };
-}
-
-function writesMember({ path, members }: Use): boolean {
-  const { parent } = path;
-  if (parent === undefined || members === 0) {
-    return false;
-  }
-  if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
-    return parent.left === path;
-  }
-  return (
-    parent.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
-  );
-}
-
-function mutatorsOf(kind: Kind, members: number): readonly string[] {
-  if (members > 1) {
-    return [...ARRAY_MUTATORS, ...MAP_MUTATORS, ...SET_MUTATORS];
-  }
-  const own = { Array: ARRAY_MUTATORS, Map: MAP_MUTATORS, Set: SET_MUTATORS, Object: [] };
-  return own[kind];
-}
-
-function mutates(kind: Kind, use: Use): boolean {
-  return use.method === undefined
-    ? writesMember(use)
-    : mutatorsOf(kind, use.members).includes(use.method);
-}
-
-function assignsInto(reference: TSESTree.Node): boolean {
-  const call = reference.parent;
-  return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(call.callee.object) === 'Object' &&
-    memberName(call.callee) === 'assign' &&
-    call.arguments[0] === reference
-  );
-}
-
-function discarded({ path, method }: Use): boolean {
-  const outer = path.parent?.parent;
-  return (
-    method === undefined ||
-    outer?.type === AST_NODE_TYPES.ExpressionStatement ||
-    outer?.type === AST_NODE_TYPES.ArrowFunctionExpression
-  );
-}
-
-const LOOPS = new Set<AST_NODE_TYPES>([
-  AST_NODE_TYPES.WhileStatement,
-  AST_NODE_TYPES.DoWhileStatement,
-  AST_NODE_TYPES.ForStatement,
-]);
-
-function inLoop(node: TSESTree.Node): boolean {
-  const boundary = enclosingFunction(node);
-  for (let current = node.parent; current && current !== boundary; current = current.parent) {
-    if (LOOPS.has(current.type)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function inFinally(node: TSESTree.Node): boolean {
-  for (let current = node; current.parent; current = current.parent) {
-    const { parent } = current;
-    if (parent.type === AST_NODE_TYPES.TryStatement && parent.finalizer === current) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function empties(use: Use): boolean {
-  const { parent } = use.path;
-  if (use.method === 'clear') {
-    return true;
-  }
-  if (use.method === 'pop' || use.method === 'shift') {
-    return inLoop(use.path);
-  }
-  if (use.method === 'splice' && parent?.type === AST_NODE_TYPES.CallExpression) {
-    const [first] = parent.arguments;
-    return first?.type === AST_NODE_TYPES.Literal && first.value === 0;
-  }
-  return (
-    use.method === undefined &&
-    writesMember(use) &&
-    !(parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.operator === '+=')
-  );
-}
-
-function emptiesWhole(use: Use): boolean {
-  if (use.method !== undefined) {
-    return (use.method === 'clear' || use.method === 'splice') && empties(use);
-  }
-  const { path } = use;
-  return (
-    writesMember(use) &&
-    path.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(path.property) === 'length'
-  );
 }
 
 interface Tests {
