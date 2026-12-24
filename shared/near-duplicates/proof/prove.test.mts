@@ -135,8 +135,10 @@ describe('proveSameLogic', () => {
       function left(a, b) { ${guardOn('$p7 * a > 1')} }
       function right(a, b) { ${guardOn('$p7 * a > 2')} }`);
 
-    expect(proveSameLogic([left, right])).toMatchObject({
-      counterexample: expect.stringContaining('(free:$p7 * a) = '),
+    expect(proveSameLogic([left, right])).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: '(free:$p7 * a) = (/ 3.0 2.0)',
     });
   });
 });

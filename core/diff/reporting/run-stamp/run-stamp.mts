@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
 import { fieldOf, parseJson, messageOf } from '../../../../shared/values/readers.mts';
 
@@ -40,8 +41,8 @@ function untrackedFiles(repositoryRoot: string, exclusions: readonly string[]): 
 }
 
 function fingerprint(repositoryRoot: string, file: string): Fingerprint {
-  const full = path.resolve(repositoryRoot, file);
   try {
+    const full = insideFolder(repositoryRoot, file, 'untracked file');
     const stat = lstatSync(full);
     if (stat.isFile() && stat.size <= MAX_HASHED_BYTES) {
       return {

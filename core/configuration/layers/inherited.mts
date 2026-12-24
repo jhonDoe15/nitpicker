@@ -3,6 +3,7 @@ import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import type { ConfigLayer, ConfigSettings } from '../../../shared/values/config-types.mts';
 import { fieldsOf, isPlainObject, textOf } from '../../../shared/values/readers.mts';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { TYPESCRIPT_PRESETS } from '../scopes/layout-settings.mts';
 import { validateConfig } from '../validate.mts';
 import { readLayers } from './layers.mts';
@@ -53,7 +54,7 @@ function inheritedLayerFiles(
   { repositoryRoot }: { readonly repositoryRoot?: string | undefined } = {},
 ): readonly ConfigLayer[] {
   const rootFolder = path.resolve(projectRoot, inherits);
-  const configPath = path.resolve(rootFolder, CONFIG_FILE_NAME);
+  const configPath = insideFolder(rootFolder, CONFIG_FILE_NAME, 'config');
   if (rootFolder === path.resolve(projectRoot) || !existsSync(configPath)) {
     return [];
   }

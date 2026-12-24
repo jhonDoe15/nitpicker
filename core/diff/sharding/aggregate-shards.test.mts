@@ -98,7 +98,9 @@ describe('quality shard aggregation', () => {
       liveProjectRoot: root,
     });
 
-    expect(JSON.stringify(report)).toContain('Live project root is outside its Git repository');
+    expect(report.toolErrors.map(({ message }) => message)).toEqual([
+      'Live project root is outside its Git repository',
+    ]);
   });
   it('merges complete shards into one ordered report and final gate', () => {
     const fixture = createFixture();

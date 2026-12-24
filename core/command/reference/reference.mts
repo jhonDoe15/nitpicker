@@ -26,6 +26,7 @@ import { chainOf } from '../../../shared/traversal.mts';
 import { applyDisable, readConfigFile } from '../../configuration/config.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { withLanguages } from '../../languages/language-table.mts';
+import { summaryLine } from './summary-line.mts';
 import { docsRootUrl } from '../../../shared/messages/docs-url.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 import { analyzersOf } from '../../../shared/values/analyzers.mts';
@@ -36,7 +37,6 @@ import { filterText, labelFilter, matchesFilter } from '../../labels/taxonomy.mt
 type Reference = { readonly index: EntryIndex; readonly root: string | undefined };
 
 type ReferenceCli = {
-  readonly docsRoot?: () => string | undefined;
   readonly commandArguments: readonly string[];
   readonly stdout: TextOutput;
   readonly stderr: TextOutput;
@@ -51,7 +51,6 @@ type RulesProperty = 'preset' | 'tool' | 'label';
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE = `Usage: nitpicker rules [--preset <${PRESETS.join('|')}>] [--tool <name>] [--label <label>]... [--fixable]\n`;
 const DEFAULT_PRESET = 'typescript';
-const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/su;
 const INDENT = '  ';
 const CHECKS_PAGE = 'checks';
 const CHECKS_CATALOG = 'spec/checks.md';
@@ -104,12 +103,10 @@ function explained({ index, root }: Reference, name: string): string[] {
   return rules.length === 0 ? [] : [categoryText(name, rules, root)];
 }
 
-export function runExplainCommand({
-  commandArguments,
-  stdout,
-  stderr,
-  docsRoot = docsRootUrl,
-}: ReferenceCli): number {
+export function runExplainCommand(
+  { commandArguments, stdout, stderr }: ReferenceCli,
+  docsRoot: () => string | undefined = docsRootUrl,
+): number {
   if (commandArguments.includes('--help')) {
     stdout.write(EXPLAIN_USAGE);
     return 0;
@@ -223,11 +220,6 @@ function enabledAnalyzers(
 
 function reportsFor(names: readonly string[] | undefined, enabled: ReadonlySet<string>): boolean {
   return names !== undefined && (names.length === 0 || names.some((name) => enabled.has(name)));
-}
-
-function summaryLine(entry: RuleEntry, root: string | undefined): string {
-  const sentence = FIRST_SENTENCE.exec(entry.summary)?.[0] ?? entry.summary;
-  return `${entry.id}  ${plainText(sentence.replaceAll(/\s+/gu, ' '), root)}`;
 }
 
 function listedEntries(

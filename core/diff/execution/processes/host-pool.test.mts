@@ -212,7 +212,12 @@ describe('analyzer host pool', () => {
       stdoutFile,
     );
 
-    await expect(outcomeOf(run, stdoutFile)).resolves.toMatchObject({ status: 0, stderr: '' });
+    await expect(outcomeOf(run, stdoutFile)).resolves.toEqual({
+      status: 0,
+      signal: undefined,
+      stdout: '',
+      stderr: '',
+    });
   });
 
   it('starts a fresh host after a task fails', async () => {

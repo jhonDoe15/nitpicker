@@ -1,10 +1,23 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
 const WORKER = fileURLToPath(new URL('./http-cache-worker.mts', import.meta.url));
+
+const server = createServer((request, response) => {
+  response.writeHead(Number(request.url?.slice(1))).end('stored');
+});
+
+beforeAll(async () => {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+});
+
+afterAll(() => {
+  server.close();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -12,12 +25,7 @@ afterEach(() => {
 });
 
 async function exitCodesFor(status: number): Promise<unknown[]> {
-  const server = createServer((_request, response) => {
-    response.writeHead(status).end('stored');
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const url = `http://127.0.0.1:${String(fieldOf(server.address(), 'port'))}/entry`;
+  const url = `http://127.0.0.1:${String(fieldOf(server.address(), 'port'))}/${String(status)}`;
   const codes: unknown[] = [];
   const exit = (code: unknown) => codes.push(code);
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -29,12 +37,8 @@ async function exitCodesFor(status: number): Promise<unknown[]> {
     }),
   );
   vi.resetModules();
-  try {
-    await import('./http-cache-worker.mts');
-    return codes;
-  } finally {
-    server.close();
-  }
+  await import('./http-cache-worker.mts');
+  return codes;
 }
 
 describe('the cache request worker', () => {

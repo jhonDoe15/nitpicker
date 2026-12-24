@@ -72,21 +72,16 @@ function idsReportedBy(preset: string, disabled: readonly string[] = []) {
 
 describe('nitpicker explain', () => {
   it('leaves out the links to pages of a package that names no repository', () => {
-    const linesWith = (options: { readonly docsRoot?: () => undefined }) => {
+    const linkLinesWith = (...docsRoot: (() => undefined)[]) => {
       const output = captureOutput();
-      const commandArguments = ['structure/function-lines-limit'];
-      runExplainCommand({
-        commandArguments,
-        environment: {},
-        stdout: output.stdout,
-        stderr: output.stderr,
-        ...options,
-      });
-      return lineOf(output.stdoutText, 'Reference');
+      const cli = { commandArguments: ['structure/function-lines-limit'], environment: {} };
+      const { stdout, stderr } = output;
+      runExplainCommand({ ...cli, stdout, stderr }, ...docsRoot);
+      return output.stdoutText.split('\n').filter((line) => line.includes('https://')).length;
     };
 
-    expect(linesWith({ docsRoot: () => undefined })).toBeUndefined();
-    expect(linesWith({})).toMatch(/^Reference: https:/u);
+    expect(linkLinesWith(() => undefined)).toBe(0);
+    expect(linkLinesWith()).toBeGreaterThan(0);
   });
 
   it('prints the whole entry of a rule', () => {
