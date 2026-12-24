@@ -133,6 +133,11 @@ function holdsState(group: readonly string[], index: DesignIndex): boolean {
   });
 }
 
+function isWork(group: readonly string[], index: DesignIndex): boolean {
+  const working = group.filter((id) => (index.callable(id)?.calls ?? []).length > 0);
+  return working.length >= MIN_GROUP_MEMBERS;
+}
+
 function joinByConsumers(used: readonly string[], consumers: Consumers, sets: Linked): void {
   const byFile = new Map<string, string[]>();
   for (const id of used) {
@@ -183,7 +188,7 @@ function ownerGroups(
   joinByConsumers(used, consumers, sets);
   joinByResources(used, index, sets);
   const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
-  return { groups: groups.filter((group) => holdsState(group, index)), consumers };
+  return { groups: groups.filter((group) => holdsState(group, index) && isWork(group, index)), consumers };
 }
 
 export function disjointConsumerGroupFindings(
