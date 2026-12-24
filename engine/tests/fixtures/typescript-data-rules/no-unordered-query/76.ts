@@ -1,0 +1,1 @@
+export const f = (db, client, obj, key) => sql`select name from a where name ~ '\xZ' limit 10`;

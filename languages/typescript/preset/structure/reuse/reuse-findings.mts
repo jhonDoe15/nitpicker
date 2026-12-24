@@ -9,6 +9,7 @@ import { typescriptFeatureLayout } from '../../coupling/features/feature-layout.
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
 import { scriptCheckFindings } from '../../../../../shared/engine-checks/project-checks/script-checks.mts';
+import { serverActionFindings } from '../../../../../shared/engine-checks/project-checks/server-actions/server-actions.mts';
 import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
 import {
   exceptionMatcher,
@@ -183,6 +184,7 @@ export function reuseFindings(
     ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
     ...statedValueFindings(sources),
     ...scriptCheckFindings(sources),
+    ...serverActionFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),

@@ -1,0 +1,270 @@
+{
+  "f40f9571427a": {
+    "verdict": "true",
+    "reason": "Merges and deletes shared parts for all users, and only the admin page around it asks who is signed in."
+  },
+  "b559f9f61beb": {
+    "verdict": "true",
+    "reason": "Replaces a part on the bike of any user. The fix makes the action read the id token of the caller."
+  },
+  "5d44aa820d46": {
+    "verdict": "true",
+    "reason": "Deletes a part from the bike of any user. The fix makes the action read the id token of the caller."
+  },
+  "7df81530edbf": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "44b47d96dd72": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "8f1a4d446924": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "a0b8db2f52d6": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "17a04b56197d": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "01fc6aedff50": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "12da5db66fd2": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "16b3c58f5846": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "9b25c6ff8e94": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "e26ca51a8577": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "e3543033fd85": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "7dd36bfd0f0a": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "5dd53287cfc7": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "7ba0e01db96b": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "cd9259621f8b": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "cde1e96f106b": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "ba0656868770": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about who may call the action."
+  },
+  "ce499cb68bc8": {
+    "verdict": "true",
+    "reason": "`deleteWorkflow` lets any visitor delete the record of someone else, with the id alone in the `where`."
+  },
+  "2f33a7d69dc1": {
+    "verdict": "true",
+    "reason": "`updateWorkflow` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "d90eee73ade7": {
+    "verdict": "true",
+    "reason": "`deleteCompany` lets any visitor delete the record of someone else, with the id alone in the `where`."
+  },
+  "fd0dbfeafe12": {
+    "verdict": "debatable",
+    "reason": "The company is changed only to link its missing CRM record. The larger harm is that anyone can read the whole company, with its people and notes."
+  },
+  "2300e69bb148": {
+    "verdict": "true",
+    "reason": "`updateCustomer` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "29457dd3c282": {
+    "verdict": "true",
+    "reason": "`deleteCustomer` lets any visitor delete the record of someone else, with the id alone in the `where`."
+  },
+  "1b59184e8d3e": {
+    "verdict": "debatable",
+    "reason": "The customer is changed only to link the missing CRM record. The larger harm is that anyone can read the whole customer, with invoices."
+  },
+  "4d4096ddeeb1": {
+    "verdict": "true",
+    "reason": "`updateDealStage` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "084f875e338f": {
+    "verdict": "true",
+    "reason": "`updateFollowUp` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "112ad7636a1a": {
+    "verdict": "true",
+    "reason": "`deleteNote` lets any visitor delete the record of someone else, with the id alone in the `where`."
+  },
+  "3e9c4000e2de": {
+    "verdict": "true",
+    "reason": "Anyone can start a workflow for any customer: it sends real messages and writes to the records of that customer."
+  },
+  "df221b0f43a8": {
+    "verdict": "true",
+    "reason": "`submitCampaignForApproval` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "eb41ec90883d": {
+    "verdict": "true",
+    "reason": "`rejectCampaign` lets any visitor change the record of someone else, with the id alone in the `where`."
+  },
+  "806e9a7e1b39": {
+    "verdict": "true",
+    "reason": "`logCeCompletion` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "bcc3c2d37521": {
+    "verdict": "true",
+    "reason": "`deleteEducationModule` lets any visitor delete the record of someone else, through the service client, which skips the row rules."
+  },
+  "d82273a0c67a": {
+    "verdict": "true",
+    "reason": "`toggleCampaignStatus` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "5384f31e54a0": {
+    "verdict": "debatable",
+    "reason": "Uses the service client, so anyone can opt any contact out; opting out may be meant to work without signing in."
+  },
+  "476c007d15fb": {
+    "verdict": "true",
+    "reason": "`updateSequenceStep` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "680788e5bf24": {
+    "verdict": "true",
+    "reason": "`deleteSequenceStep` lets any visitor delete the record of someone else, through the service client, which skips the row rules."
+  },
+  "201a25b37d13": {
+    "verdict": "true",
+    "reason": "`reorderSequenceSteps` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "24e74bc71edb": {
+    "verdict": "true",
+    "reason": "`launchCampaignSequence` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "8a566856ebbf": {
+    "verdict": "true",
+    "reason": "`pauseCampaignSequence` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "2ef34d527a29": {
+    "verdict": "true",
+    "reason": "`archiveCampaignSequence` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "9bd76502d2d5": {
+    "verdict": "true",
+    "reason": "`batchPauseSequences` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "5eab39f1eb10": {
+    "verdict": "true",
+    "reason": "`batchLaunchSequences` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "7d8d24012ea0": {
+    "verdict": "true",
+    "reason": "`batchArchiveSequences` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "7a7ca952c87b": {
+    "verdict": "true",
+    "reason": "`updateChannelControls` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "7daa58293b98": {
+    "verdict": "true",
+    "reason": "`governLead` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "c3a362931690": {
+    "verdict": "true",
+    "reason": "`startVideoGeneration` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "17d11fe423dd": {
+    "verdict": "true",
+    "reason": "`deleteVideo` lets any visitor delete the record of someone else, through the service client, which skips the row rules."
+  },
+  "17e61c914163": {
+    "verdict": "true",
+    "reason": "`submitVendorInvoice` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "50ec6c53b243": {
+    "verdict": "true",
+    "reason": "`pausePropertyAlert` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "c7f951d9c8ec": {
+    "verdict": "true",
+    "reason": "`deletePropertyAlert` lets any visitor delete the record of someone else, through the service client, which skips the row rules."
+  },
+  "ce4419e5550f": {
+    "verdict": "true",
+    "reason": "`updateEmailTemplate` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "1182c97d7e5e": {
+    "verdict": "true",
+    "reason": "Uses the service client, so any visitor can change the settings of the whole application."
+  },
+  "41d078dd3911": {
+    "verdict": "true",
+    "reason": "Uses the service client, so any visitor can replace the credentials of an integration."
+  },
+  "11ad8933f7b0": {
+    "verdict": "true",
+    "reason": "The user id to match comes from the caller too, so it proves nothing about who calls."
+  },
+  "de685e6c0568": {
+    "verdict": "true",
+    "reason": "The user id to match comes from the caller too, so it proves nothing about who calls."
+  },
+  "08ff426147e2": {
+    "verdict": "true",
+    "reason": "`finalizeTour` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "4a9016349662": {
+    "verdict": "true",
+    "reason": "`rateTourStop` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "7eebd6b40a8c": {
+    "verdict": "true",
+    "reason": "`completeTour` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "2f601d6bec93": {
+    "verdict": "true",
+    "reason": "`updateTourStopOrder` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "7e481e55f19b": {
+    "verdict": "true",
+    "reason": "`clearHumanOverride` lets any visitor change the record of someone else, through the service client, which skips the row rules."
+  },
+  "8cc1802dba4d": {
+    "verdict": "true",
+    "reason": "Uses the service role, so any visitor can give any user, also themselves, another role."
+  },
+  "ba0dcb5563e6": {
+    "verdict": "true",
+    "reason": "Uses the service role, so any visitor can give any user the right to vote."
+  },
+  "9b50636295e8": {
+    "verdict": "true",
+    "reason": "Marks the notifications of any user as read; the neighbouring action asks who is signed in."
+  },
+  "6dcc0792a666": {
+    "verdict": "true",
+    "reason": "Books a listing for whatever user id the caller sends; the neighbouring actions ask for the current user."
+  }
+}

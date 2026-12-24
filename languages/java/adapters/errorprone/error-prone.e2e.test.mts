@@ -14,6 +14,7 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { programSources } from '../../maven/programs/helper-programs.mts';
 import { JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
 import { runInitScriptGradleWith, writeJobsProject } from './test-support/jobs-project.mts';
 import {
@@ -210,11 +211,14 @@ describe.skipIf(!enabled)('Error Prone through the init script', () => {
     writeFileSync(
       path.join(work, 'LevelProbe.java'),
       'public class LevelProbe {\n  public static void main(String[] args) {\n' +
-        '    System.out.println(String.join(" ", ErrorProneReport.javacOptions(java.util.List.of(args))));\n' +
+        '    var options = nitpicker.errorprone.arguments.JavacOptions.of(java.util.List.of(args), java.util.List.of());\n' +
+        '    System.out.println(String.join(" ", options));\n' +
         '  }\n}\n',
     );
-    const runner = path.join(GRADLE_DIRECTORY, 'errorprone/ErrorProneReport.java');
-    spawnSync('javac', ['-d', work, runner, path.join(work, 'LevelProbe.java')], {
+    const runner = programSources(path.join(GRADLE_DIRECTORY, 'errorprone/report'), {
+      recursive: true,
+    });
+    spawnSync('javac', ['-d', work, ...runner, path.join(work, 'LevelProbe.java')], {
       encoding: 'utf8',
       timeout: GRADLE_STEP_TIMEOUT_MS,
     });

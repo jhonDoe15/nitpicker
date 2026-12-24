@@ -128,7 +128,7 @@ no-in-memory-query	eslint/nitpicker/no-in-memory-query	Disallow loading query ro
 no-in-presence-check	eslint/nitpicker/no-in-presence-check	Disallow 'key' in object as a presence check where the key can hold undefined.
 no-incomplete-cache-key	eslint/nitpicker/no-incomplete-cache-key	Report a cache or query key that leaves out an input the cached value depends on.
 no-incomplete-escaping	eslint/nitpicker/no-incomplete-escaping	Disallow replace chains that escape a quote without escaping the backslash itself.
-no-inconsistent-comparator	eslint/nitpicker/no-inconsistent-comparator	Report sort comparators that never return 0 or return one value for both orders of a missing value.
+no-inconsistent-comparator	eslint/nitpicker/no-inconsistent-comparator	Report sort comparators that never return 0 or return one value for both orders of two items.
 no-index-bound-off-by-one	eslint/nitpicker/no-index-bound-off-by-one	Do not let an index equal to the length pass a bounds check before a read.
 no-internal-module-mocks	eslint/nitpicker/no-internal-module-mocks	Inject the dependency instead of replacing internal production module {{source}}.
 no-interpolated-log-message	eslint/nitpicker/no-interpolated-log-message	Report pino, bunyan and winston messages built from runtime values.
