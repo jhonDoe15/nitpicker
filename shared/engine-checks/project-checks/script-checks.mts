@@ -33,6 +33,12 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.rescannedStreamText,
+    label: 'the check for messages that are read again for every chunk',
+    unchecked: 'Streamed messages that are searched or copied again for every chunk',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
     label: 'the check for validation rules that never run',
     unchecked: 'Validation rules on request classes that never run',

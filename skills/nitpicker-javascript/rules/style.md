@@ -364,7 +364,7 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).

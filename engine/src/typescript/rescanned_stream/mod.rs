@@ -1,12 +1,42 @@
 //! `rescanned-stream-text`: a message that arrives in chunks and is searched, copied or parsed again from its start for
-//! every chunk. Finds nothing yet: `tests/rescanned_stream` says what it has to report.
+//! every chunk, where the code shows that the message can be long.
+mod adds;
+mod long;
+mod looks;
+mod message;
+mod sources;
+
+use crate::typescript::ParsedFile;
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::nodes::Nodes;
+use sources::Sources;
 use std::collections::BTreeMap;
 
 const COMMAND: &str = "rescanned-stream-text";
 const EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
+fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
+    let nodes = Nodes::of(parsed.program);
+    let sources = Sources::of(&nodes);
+    let lengths = long::Lengths::of(&nodes, parsed.text);
+    let mut rows = BTreeMap::new();
+    for add in adds::all(&sources) {
+        let looks = looks::Looks::of(&sources, &lengths, &add);
+        let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else { continue };
+        if long::is_bounded(&sources, &lengths, &add) {
+            continue;
+        }
+        if let Some(message) = message::of(&add, &looks, reason) {
+            rows.entry(add.at).or_insert(message);
+        }
+    }
+    rows
+}
+
 pub fn run(args: &[String]) {
     let considered = |relative: &str| has_extension(relative, &EXTENSIONS);
-    each_file(COMMAND, args, Check { considered, concerned: |_| true, found: |_| Some(BTreeMap::new()) });
+    let concerned = |text: &str| {
+        ['+'].iter().any(|sign| text.contains(*sign)) || ["concat", "${", "..."].iter().any(|sign| text.contains(sign))
+    };
+    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
 }

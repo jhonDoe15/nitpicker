@@ -64,7 +64,7 @@ export const rule: TSESLint.RuleModule<MessageId, [], { readonly requiresTypeChe
         decoded:
           'This `decode` call decodes one chunk on its own, so a multibyte character split across two chunks is corrupted. Pass `{ stream: true }` as the second argument for every chunk and call `decode()` once more at the end, or collect the chunks and decode them together.',
         matched:
-          '`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding("utf8")` and keep a rolling tail.',
+          '`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.',
       },
     },
     create(context) {

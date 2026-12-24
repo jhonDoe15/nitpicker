@@ -2255,6 +2255,8 @@ remove it. The same rules run on every preset whose column in the
   showing, and saving, the first record.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
+  searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.

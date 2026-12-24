@@ -103,3 +103,17 @@ cases! {
     a_language_client_with_a_state_a_log_and_events
     a_search_server_with_one_reader_for_results_and_one_for_errors
 }
+
+cases! {
+    more, "more.txt",
+    the_chunk_spread_into_a_new_array_with_the_kept_bytes
+    bytes_joined_under_another_name_first
+    a_handler_that_is_a_bound_method
+    a_handler_that_is_a_property_of_a_class
+    a_length_that_is_forgotten_until_the_header_is_found
+    a_text_that_is_always_cut_to_its_last_part
+    an_answer_emptied_once_it_parses_without_a_visible_source
+    a_text_that_a_function_is_handed_and_returns
+    a_length_that_is_known_is_no_limit
+    a_child_started_with_cross_spawn
+}

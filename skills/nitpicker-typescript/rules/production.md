@@ -107,6 +107,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
+- A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
+  it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
+  report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
   ... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).
@@ -510,7 +513,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).

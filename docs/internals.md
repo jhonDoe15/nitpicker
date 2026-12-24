@@ -551,6 +551,23 @@ It does not read generic types, classes, mapped types, namespaces and the types 
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
 
+## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
+
+`nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript
+file at a time, without types. It reports the assignment that adds a chunk to text or bytes which live longer than the
+chunk (`+=`, `a + b`, a template, `Buffer.concat`, `concat`, a copy into a new array of both sizes), where all of it is
+then read again for every chunk and the message can be long:
+
+- its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
+- whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
+  `node:tls` socket or a file stream;
+- all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
+  where it is emptied afterwards.
+
+It stays silent where the new chunk is tested for the separator before the search, where bytes are joined only once
+enough have arrived, where the length is remembered, where a limit of at most 1 MiB (or one the file does not show)
+stops, leaves or cuts, and in test files. A stream handed on through another file is not followed.
+
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 
 `nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of

@@ -6,6 +6,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   serverActionWithoutAuth: 'server-action-without-auth',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
+  rescannedStreamText: 'rescanned-stream-text',
   skippedRequestValidation: 'skipped-request-validation',
 };
 
@@ -54,6 +55,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_TYPESCRIPT,
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+    },
+    {
+      id: ids.rescannedStreamText,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a message that arrives in chunks is searched, copied or parsed again from its start for every chunk, where its length comes from the data (`Content-Length` or a field of 32 bits or more), whole JSON lines come from a child process, standard input, a socket or a file, or all of it is parsed until it is complete; messages held to a mebibyte or less, server-sent events, web responses, plain lines and parsers that do not show their source are left alone',
     },
     {
       id: ids.skippedRequestValidation,

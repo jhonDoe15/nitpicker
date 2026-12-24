@@ -26,6 +26,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'rescanned-stream-text': [
+    'A message that arrives in chunks and is searched, copied or parsed again from its start for every chunk.',
+    'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
+    'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
+  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
