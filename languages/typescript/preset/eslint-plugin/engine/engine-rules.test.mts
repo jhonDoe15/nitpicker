@@ -160,6 +160,7 @@ describe('facts the engine rules get from the project', () => {
       'no-sequential-independent-reads.orms=[]',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
+      testSourcesSetting('unbounded-fan-out'),
       'react-single-styling-approach.approach=',
       'effect-no-manual-error-tag.effect=false',
       'effect-no-manual-tag-comparison.effect=false',

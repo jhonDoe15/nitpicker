@@ -1,6 +1,7 @@
 //! `analysis/imported/source-modules.mts`: the declaration a name stands for, followed through imports and
 //! re-exports into other files of the project.
 pub mod arrays;
+pub mod closed;
 mod exports;
 mod members;
 pub mod types;

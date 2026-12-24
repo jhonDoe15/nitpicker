@@ -198,7 +198,7 @@ export function declarationAt(module: FileContext, node: TSESTree.Node): Declara
   return found !== undefined && 'definition' in found ? found : undefined;
 }
 
-function constantValue({ definition }: Declaration): TSESTree.Expression | undefined {
+export function constantValue({ definition }: Declaration): TSESTree.Expression | undefined {
   return definition.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&
     definition.node.id.type === AST_NODE_TYPES.Identifier

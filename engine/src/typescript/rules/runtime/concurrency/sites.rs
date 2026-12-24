@@ -1,4 +1,5 @@
 //! `sites.mts`: the collections a combinator or loop starts a callback for, with the callback each one runs.
+use super::limited::flushed::is_flushed_in_loop;
 use crate::typescript::rules::fan_out::io::Worker;
 use crate::typescript::rules::fan_out::io::worker_of;
 use crate::typescript::rules::fan_out::resolve::{Env, member_name, skipped, static_key};
@@ -37,9 +38,16 @@ fn reads_size(node: &Node) -> bool {
     node.is("MemberExpression") && member_name(*node).is_some_and(|name| SIZES.contains(&name.as_str()))
 }
 
+/// `isCapped`: `Math.min(LIMIT, list.length)`.
+fn is_capped(size: Node) -> bool {
+    let smallest = size.node("callee").filter(|callee| size.is("CallExpression") && callee.is("MemberExpression")).and_then(member_name);
+    let sized = |most: Node| walk(most, |_| false).iter().any(reads_size);
+    smallest.as_deref() == Some("min") && size.nodes("arguments").into_iter().any(|most| !sized(most))
+}
+
 fn size_owner<'v>(env: &Env<'_, '_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
     let target = skipped(env.resolve_constant(Some(skipped(node)))?);
-    let member = walk(target, |_| false).into_iter().find(reads_size)?;
+    let member = walk(target, |_| false).into_iter().find(reads_size).filter(|_| !is_capped(target))?;
     member.node("object").map(skipped)
 }
 
@@ -97,6 +105,9 @@ fn enclosing_loop<'v>(env: &Env<'_, '_, 'v>, node: Node<'v>) -> Option<Option<No
 fn push_site<'v>(env: &Env<'_, '_, 'v>, identifier: Node<'v>) -> Option<Site<'v>> {
     let member = identifier.parent().filter(|member| member.is("MemberExpression") && member_name(*member).as_deref() == Some("push"))?;
     let call = member.parent().filter(|call| call.is("CallExpression"))?;
+    if is_flushed_in_loop(env, identifier) {
+        return None;
+    }
     let collection = enclosing_loop(env, call)??;
     let first = call.nodes("arguments").first().copied().filter(|first| !first.is("AwaitExpression"))?;
     let worker = Worker { root: call, function: None, callee: None, expression: Some(skipped(first)) };

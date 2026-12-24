@@ -5,7 +5,7 @@ mod batches;
 mod cancellation;
 mod catch_names;
 pub(crate) mod child_heaps;
-mod concurrency;
+pub mod concurrency;
 mod cleanup;
 mod debounce;
 mod descriptors;

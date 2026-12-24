@@ -133,6 +133,29 @@ export function typedCallEffects(call: CallNode, program: TypeScript.Program): E
   return cachedValue(state.calls, call, () => resolvedEffects(state, call));
 }
 
+function isCall(node: TypeScript.Node): node is CallNode {
+  return ts.isCallExpression(node) || ts.isTaggedTemplateExpression(node);
+}
+
+function calledFunctions(state: SummaryState, node: TypeScript.Node): readonly TsFunction[] {
+  if (isCall(node)) {
+    return resolveCall(state, node).targets ?? [];
+  }
+  const fn = referencedFunction(state, node);
+  return fn === undefined ? [] : [fn];
+}
+
+export function typedMethodsReached(
+  node: TypeScript.Node,
+  program: TypeScript.Program,
+): Set<string | undefined> {
+  const state = stateOf(program);
+  const functions = [...discovered(state, calledFunctions(state, node)).keys()];
+  return new Set(
+    functions.flatMap((fn) => descriptorsOf(state, fn).map(({ view }) => view.method)),
+  );
+}
+
 export { stateOf as programState };
 
 type ImportingFile = TypeScript.SourceFile & {
@@ -153,10 +176,14 @@ export function programMayPublish(program: TypeScript.Program): boolean {
   );
 }
 
+function referencedFunction(state: SummaryState, node: TypeScript.Node): TsFunction | undefined {
+  const declaration = calleeDeclaration(state.checker, node);
+  return declaration === undefined ? undefined : functionLike(declaration);
+}
+
 export function typedReferenceEffects(node: TypeScript.Node, program: TypeScript.Program): Effects {
   const state = stateOf(program);
-  const declaration = calleeDeclaration(state.checker, node);
-  const fn = declaration === undefined ? undefined : functionLike(declaration);
+  const fn = referencedFunction(state, node);
   if (fn === undefined) {
     return new Map<string, string[]>();
   }
