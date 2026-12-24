@@ -1,3 +1,3 @@
-export function lastSegment(text: string): string | undefined {
-  return text.split('.').at(-1);
+export function lastSegment(text: string): string {
+  return text.slice(text.lastIndexOf('.') + 1);
 }

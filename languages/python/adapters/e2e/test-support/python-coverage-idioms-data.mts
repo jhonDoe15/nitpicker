@@ -1,3 +1,5 @@
+const DEFAULT_CASE = '        case _:';
+const IMPORT_ASSERT_NEVER = 'from typing import assert_never';
 function lines(...rows: readonly string[]): string {
   return `${rows.join('\n')}\n`;
 }
@@ -50,7 +52,7 @@ export const PORTS_TEST = lines(
 
 const COLOR_NAME = [
   'from enum import Enum',
-  'from typing import assert_never',
+  IMPORT_ASSERT_NEVER,
   '',
   '',
   'class Color(Enum):',
@@ -70,11 +72,11 @@ export const COLORS_OPEN = lines(...COLOR_NAME);
 
 export const COLORS_EXHAUSTIVE = lines(
   ...COLOR_NAME,
-  '        case _:',
+  DEFAULT_CASE,
   '            assert_never(color)',
 );
 
-export const COLORS_DEFAULT = lines(...COLOR_NAME, '        case _:', '            return "other"');
+export const COLORS_DEFAULT = lines(...COLOR_NAME, DEFAULT_CASE, '            return "other"');
 
 export const COLORS_TEST = lines(
   'from demo import colors',
@@ -87,13 +89,13 @@ export const COLORS_TEST = lines(
 
 export const COLORS_EXTRA = lines(
   ...COLOR_NAME,
-  '        case _:',
+  DEFAULT_CASE,
   '            assert_never(color)',
   '            return "other"',
 );
 
 export const LOOKALIKES = lines(
-  'from typing import assert_never',
+  IMPORT_ASSERT_NEVER,
   '',
   '',
   'def sign(x: int) -> int:',
@@ -122,7 +124,7 @@ export const LOOKALIKES_TEST = lines(
 );
 
 export const INLINE_NEVER = lines(
-  'from typing import assert_never',
+  IMPORT_ASSERT_NEVER,
   '',
   '',
   'def pick(a: int) -> int:',

@@ -1,0 +1,55 @@
+{
+  "id": "bounded-pools",
+  "comparedWith": "nothing: a fact is checked for wrong rows, not for what it adds",
+  "status": "fact-holds",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "async-method",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "2840c7d6c4ee",
+          "rule": "_BoundedStart",
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "line": 27,
+          "message": "AppRunner.run|async|com/example/asyncmethod/GitHubLookupService.findUser(Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;|default|2",
+          "verdict": "true"
+        },
+        {
+          "key": "9b00e1a49c28",
+          "rule": "_BoundedStart",
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "line": 28,
+          "message": "AppRunner.run|async|com/example/asyncmethod/GitHubLookupService.findUser(Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;|default|2",
+          "verdict": "true"
+        },
+        {
+          "key": "c751b06ea137",
+          "rule": "_BoundedStart",
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "line": 29,
+          "message": "AppRunner.run|async|com/example/asyncmethod/GitHubLookupService.findUser(Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;|default|2",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

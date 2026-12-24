@@ -26,3 +26,9 @@ describe('isIntegrationTestName', () => {
     ).toBe(false);
   });
 });
+
+describe('a diagnostic without a message', () => {
+  it('names no integration test', () => {
+    expect(isIntegrationTestName({})).toBe(false);
+  });
+});

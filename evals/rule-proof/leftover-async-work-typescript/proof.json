@@ -1,6 +1,7 @@
 {
   "issue": 4967,
   "language": "typescript",
+  "fact": true,
   "runner": "script",
   "command": [
     "evals/rule-proof/leftover-async-work-typescript/probe.mts",

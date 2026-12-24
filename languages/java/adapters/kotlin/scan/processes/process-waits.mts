@@ -104,7 +104,7 @@ function isProcessOutput(code: string, scope: string, offset: number): boolean {
 
 function boundedRead(scope: WaitScope, offset: number): boolean {
   const timed = [...scope.text.matchAll(TIMED_WAIT)];
-  return timed.length > 0 && (scope.inLambda || (timed[0]?.index ?? 0) + scope.start < offset);
+  return timed.length > 0 && (scope.inLambda || Number(timed[0]?.index) + scope.start < offset);
 }
 
 function heldRead(code: string, scope: WaitScope, offset: number): boolean {

@@ -52,7 +52,7 @@ export function withGroupedTestCalls(
   }
   return findings.flatMap((finding, index) => {
     const call = calls[index];
-    const count = call === undefined ? 0 : (counts.get(call) ?? 0);
+    const count = call === undefined ? 0 : Number(counts.get(call));
     if (call === undefined || count < IGNORED_RESULT_FLOOD) {
       return [finding];
     }

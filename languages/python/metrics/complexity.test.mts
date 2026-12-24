@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMetrics, pythonUsable } from './python-helpers.mts';
+import { createMetrics, pythonUsable } from './test-support/metrics-project.mts';
 
 const { field, functionsOf, cleanup } = createMetrics();
 

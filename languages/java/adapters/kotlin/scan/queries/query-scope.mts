@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
 import { literalAt, splitArguments } from '../kotlin-source.mts';
@@ -23,7 +24,7 @@ export function literalText(literal: Literal): string {
 }
 
 function literalFrom(scanned: Scanned, offset: number): Literal | undefined {
-  const skipped = offset + (LEADING_SPACE.exec(scanned.code.slice(offset))?.[0] ?? '').length;
+  const skipped = offset + textOf(LEADING_SPACE.exec(scanned.code.slice(offset))?.[0]).length;
   return literalAt(scanned, skipped);
 }
 

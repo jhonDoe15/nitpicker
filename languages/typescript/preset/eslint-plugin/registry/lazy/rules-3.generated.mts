@@ -160,6 +160,4 @@ export const partLoaders: RuleLoaders = {
   'react-pure-state-updater': () => import('../../rules/react/state/react-pure-state-updater.mts'),
   'react-single-styling-approach': () =>
     import('../../rules/react/react-single-styling-approach.mts'),
-  'react-test-no-implementation-details': () =>
-    import('../../rules/react-tests/react-test-no-implementation-details.mts'),
 };

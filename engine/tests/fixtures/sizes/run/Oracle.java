@@ -3,6 +3,7 @@ import cases.LookAlikes;
 import cases.Orders;
 import cases.Stays;
 import cases.Traps;
+import cases.fields.Built;
 import cases.mybatis.ItemExample;
 import cases.mybatis.Items;
 import cases.mybatis.Mapped;
@@ -33,7 +34,8 @@ public final class Oracle {
     private static final int MUCH = 200;
 
     public static void main(String[] args) throws Exception {
-        for (Class<?> kind : List.of(Grows.class, Stays.class, LookAlikes.class, Traps.class, Mapped.class)) {
+        for (Class<?> kind : List.of(
+                Grows.class, Stays.class, LookAlikes.class, Traps.class, Mapped.class, Built.class)) {
             for (Method method : kind.getDeclaredMethods()) {
                 if (Modifier.isPublic(method.getModifiers()) && method.getReturnType() != void.class) {
                     System.out.println(kind.getSimpleName() + "." + method.getName() + " "
@@ -96,6 +98,9 @@ public final class Oracle {
         }
         if (kind == Stays.class) {
             return new Stays(orders(rows), entities(rows), sql(JdbcOperations.class, rows));
+        }
+        if (kind == Built.class) {
+            return new Built();
         }
         if (kind == Mapped.class) {
             return new Mapped(items(rows));

@@ -1,0 +1,88 @@
+{
+  "issue": 5056,
+  "language": "java",
+  "rules": ["SelfBuiltClient"],
+  "expect": "Reports a Spring service that builds its own outbound client and keeps it, so a test cannot replace it. No other engine rule reports this.",
+  "cases": [
+    {
+      "name": "imdb-clients",
+      "kind": "fix",
+      "repo": "https://github.com/Illutax/where-to-stream",
+      "commit": "fdebc9326298054e4b1eb474ef0530a6aed914fc",
+      "fixed": "0238b2c4bc227e25e5f32ec40dc439185c2f611c",
+      "files": [
+        "src/main/java/tech/dobler/werstreamt/services/ImdbPosterSource.java",
+        "src/main/java/tech/dobler/werstreamt/services/ImdbSuggestionClient.java",
+        "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+        "src/main/java/tech/dobler/werstreamt/services/TmdbPosterSource.java",
+        "src/main/java/tech/dobler/werstreamt/services/OutboundHttpClients.java",
+        "src/main/java/tech/dobler/werstreamt/services/RateLimiter.java",
+        "src/main/java/tech/dobler/werstreamt/services/PosterSource.java",
+        "src/main/java/tech/dobler/werstreamt/domain",
+        "src/main/java/tech/dobler/werstreamt/configurations"
+      ],
+      "at": [
+        {
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbPosterSource.java",
+          "lines": [40, 40]
+        },
+        {
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbSuggestionClient.java",
+          "lines": [47, 47]
+        },
+        {
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+          "lines": [51, 51]
+        },
+        {
+          "file": "src/main/java/tech/dobler/werstreamt/services/TmdbPosterSource.java",
+          "lines": [38, 38]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/7.0.0/spring-context-7.0.0.jar",
+          "sha256": "0347a306dd8e3aae2a1bfbb27fe871d07a508f8e4bfa401b538e3e08a6191d11"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/7.0.0/spring-beans-7.0.0.jar",
+          "sha256": "aa6993df6f63ab32d1a25925621a6d192e16c7e291e06bb6eb02a2387165f884"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.0/spring-core-7.0.0.jar",
+          "sha256": "8ef42578b6cab18ef4e3d63e960d6aac1e3d48f10d91c559974308407a345658"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.0/spring-boot-4.0.0.jar",
+          "sha256": "ebd1d628f57703a5a7375196fc4ce9f6d34933dec4671e4a6c75a20b7dcad1b9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar",
+          "sha256": "c27d6b2aff56241d1b07fcbcc6b183709e6b432c80f7374eeb1d823e86d4b81a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar",
+          "sha256": "a12578dde1ba00bd9b816d388a0b879928d00bab3c83c240f7013bf4196c579a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.0/spring-web-7.0.0.jar",
+          "sha256": "0c5f5389011acf9b2a18f20887df0e5868b22b587f98bf3155084e4209f8e063"
+        }
+      ]
+    },
+    {
+      "name": "yaci-store-plugin",
+      "kind": "sample",
+      "repo": "https://github.com/bloxbean/yaci-store",
+      "commit": "b2ac68e92cce1966c930e6f59fbb1fa0c192df1e",
+      "files": ["components/plugin/src/main/java"]
+    },
+    {
+      "name": "thingsboard-queue",
+      "kind": "sample",
+      "repo": "https://github.com/thingsboard/thingsboard",
+      "commit": "5b2d31e9b9ce1012d2c24d53bce9c4b480c6a3ca",
+      "files": ["common/queue/src/main/java/org/thingsboard/server/queue/kafka"]
+    }
+  ]
+}

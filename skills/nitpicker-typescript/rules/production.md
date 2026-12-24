@@ -246,7 +246,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `z.stringbool()`, `@Type(() => Number)` with class-validator, `@Transform(({ value }) => value === 'true')`
   for a boolean, `ParseIntPipe`/`ParseBoolPipe` on a single NestJS parameter. Never `z.coerce.boolean()`
   or `@Type(() => Boolean)`: they turn `"false"` into true. The same holds for flags read from the environment
-  or URL search parameters (`nitpicker/no-uncoerced-request-input`).
+  or URL search parameters, in browser apps (Next.js, Nuxt, Vite, React) too
+  (`nitpicker/no-uncoerced-request-input`).
 - In a server project, text from a search or filter field is trimmed once before it reaches a lookup:
   `req.query.q?.trim()`, a zod `.trim()` schema, `@Transform(({ value }) => value.trim())` on the DTO field,
   or one global pipe or middleware that trims every string; a padded `" Davis"` finds nothing

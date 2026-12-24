@@ -1,5 +1,6 @@
 import type { KotlinFile, ClassFact } from '../typed/kotlin-fact-types.mts';
 import type { ImportResolver } from '../typed/kotlin-flow-types.mts';
+import { lastSegment } from '../../scan/typed/last-segment.mts';
 
 const COROUTINES = 'kotlinx.coroutines';
 const SYNC = `${COROUTINES}.sync`;
@@ -69,15 +70,15 @@ const SCOPE_BUILDERS = new Map<string, string>([
   ['call:MainScope', `${COROUTINES}.MainScope`],
 ]);
 
-function lastSegment(path: string): string {
-  return path.slice(path.lastIndexOf('.') + 1);
-}
-
 function packageOf(qualified: string): string {
   return qualified.slice(0, qualified.lastIndexOf('.'));
 }
 
-export function importResolver(file: KotlinFile): ImportResolver {
+type Named = readonly { readonly name: string }[];
+type ResolvingFile = Pick<KotlinFile, 'imports'> &
+  Record<'functions' | 'classes' | 'properties', Named>;
+
+export function importResolver(file: ResolvingFile): ImportResolver {
   const declared = new Set([
     ...file.functions.map(({ name }) => name),
     ...file.classes.map(({ name }) => name),

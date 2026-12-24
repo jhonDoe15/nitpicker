@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../../shared/values/readers.mts';
 import type { Parser, RawUnitToken, UnitToken } from './unit-shapes.mts';
 
 export const KEYWORDS: ReadonlySet<string> = new Set([
@@ -79,8 +80,9 @@ const TOKEN = new RegExp(
 );
 
 function numberValue(text: string): number | undefined {
-  const cleaned = text.replaceAll('_', '').replace(/[fFlLuU]+$/u, '');
-  const value = Number(cleaned);
+  const plain = text.replaceAll('_', '');
+  const suffix = /^0[xX]/u.test(plain) ? /[lLuU]+$/u : /[fFlLuU]+$/u;
+  const value = Number(plain.replace(suffix, ''));
   return Number.isFinite(value) ? value : undefined;
 }
 
@@ -90,8 +92,8 @@ function quotedMark(text: string): { readonly quoted?: true } {
 
 function tokenOf(match: RegExpExecArray): RawUnitToken {
   const [text] = match;
-  const groups = match.groups ?? {};
-  const kind = Object.keys(groups).find((group) => groups[group] !== undefined) ?? '';
+  const groups = { ...match.groups };
+  const kind = textOf(Object.keys(groups).find((group) => groups[group] !== undefined));
   const token = { kind, text, start: match.index, end: match.index + text.length };
   if (kind === 'num') {
     return { ...token, value: numberValue(text) };

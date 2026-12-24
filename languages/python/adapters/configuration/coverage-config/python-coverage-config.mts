@@ -8,6 +8,7 @@ import {
   messageOf,
   textOf,
   type Fields,
+  hasField,
 } from '../../../../../shared/values/readers.mts';
 import type {
   CoverageContext,
@@ -145,10 +146,8 @@ export function readCoverageSettings(root: string): FoundCoverage | undefined {
 
 export function optInKeys({ run, report }: CoverageSections): string[] {
   return [
-    ...[...OPTED_RUN_KEYS, OMIT].filter((key) => run[key] !== undefined),
-    ...[...EXCLUDED_LINE_KEYS, ...PARTIAL_BRANCH_KEYS, OMIT].filter(
-      (key) => report[key] !== undefined,
-    ),
+    ...[...OPTED_RUN_KEYS, OMIT].filter((key) => hasField(run, key)),
+    ...[...EXCLUDED_LINE_KEYS, ...PARTIAL_BRANCH_KEYS, OMIT].filter((key) => hasField(report, key)),
   ];
 }
 
@@ -222,7 +221,7 @@ function optedSettings(
     return layers.nitpickerFirst ? [] : absoluteOmits(projectRoot, value);
   }
   return {
-    run: OPTED_RUN_KEYS.filter((key) => run[key] !== undefined).map(
+    run: OPTED_RUN_KEYS.filter((key) => hasField(run, key)).map(
       (key): [string, string | string[]] => [key, runValue(file, key, run[key])],
     ),
     excluded: listed(EXCLUDED_LINE_KEYS),

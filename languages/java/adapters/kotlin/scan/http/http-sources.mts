@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, lineStart } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -112,9 +113,9 @@ function directSources(scanned: Scanned): HttpSource[] {
     [...code.matchAll(pattern)].map((match) => {
       const arg = match.indices?.groups?.['arg'];
       const named =
-        arg === undefined ? header : headerName(scanned, arg[0], match.groups?.['arg'] ?? '');
+        arg === undefined ? header : headerName(scanned, arg[0], textOf(match.groups?.['arg']));
       const receiver = match[0].startsWith('.')
-        ? (/[\w.?]*$/.exec(code.slice(0, match.index))?.[0] ?? '')
+        ? textOf(/[\w.?]*$/.exec(code.slice(0, match.index))?.[0])
         : '';
       return {
         from: match.index - receiver.length,
@@ -143,7 +144,7 @@ function localReferences(code: string, source: HttpSource): HttpSource[] {
     return [];
   }
   const uses = new RegExp(
-    String.raw`(?<![\w.])${escapeRegExp(declared[1] ?? '')}\b(?!\s*=[^=])`,
+    String.raw`(?<![\w.])${escapeRegExp(textOf(declared[1]))}\b(?!\s*=[^=])`,
     'g',
   );
   const from = code.indexOf('\n', source.to);
@@ -159,18 +160,18 @@ function localReferences(code: string, source: HttpSource): HttpSource[] {
 function parameterReferences(scanned: Scanned): HttpSource[] {
   const { code } = scanned;
   return [...code.matchAll(PARAMETER_SOURCE)].flatMap((match) => {
-    const groups = match.groups ?? {};
+    const groups = { ...match.groups };
     const header = headerName(
       scanned,
-      match.indices?.groups?.['arg']?.[0] ?? 0,
-      groups['arg'] ?? '',
+      Number(match.indices?.groups?.['arg']?.[0]),
+      textOf(groups['arg']),
     );
     const close = closingIndex(code, code.indexOf('(', functionStart(code, match.index)));
     const body = /^[^{=]*([{=])/.exec(code.slice(close + 1));
     const bodyStart = close + 1 + (body?.[0].length ?? 0);
     const end =
       body?.[1] === '{' ? closingIndex(code, bodyStart - 1) : code.indexOf('\n\n', bodyStart);
-    const uses = new RegExp(String.raw`(?<![\w.])${escapeRegExp(groups['name'] ?? '')}\b`, 'g');
+    const uses = new RegExp(String.raw`(?<![\w.])${escapeRegExp(textOf(groups['name']))}\b`, 'g');
     return [...code.slice(bodyStart, end === -1 ? code.length : end).matchAll(uses)].map((use) => ({
       from: bodyStart + use.index,
       to: bodyStart + use.index + use[0].length,

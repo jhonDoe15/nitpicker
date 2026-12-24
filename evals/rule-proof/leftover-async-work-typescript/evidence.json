@@ -1,0 +1,105 @@
+{
+  "id": "leftover-async-work-typescript",
+  "comparedWith": "nothing: a fact is checked for wrong rows, not for what it adds",
+  "status": "fact-holds",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nestjs-prisma-starter",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "fea3f6c83bf8",
+          "rule": "_LeftoverWork",
+          "file": "prisma/seed.ts",
+          "line": 54,
+          "message": "Leaves work running (promise): `main()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "738ba7654804",
+          "rule": "_LeftoverWork",
+          "file": "src/main.ts",
+          "line": 50,
+          "message": "Leaves work running (promise): `bootstrap()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nestjs-realworld",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "738ba7654804",
+          "rule": "_LeftoverWork",
+          "file": "src/main.ts",
+          "line": 22,
+          "message": "Leaves work running (promise): `bootstrap()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nestjs-boilerplate",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "981192de6cf0",
+          "rule": "_LeftoverWork",
+          "file": "src/database/seeds/document/run-seed.ts",
+          "line": 15,
+          "message": "Leaves work running (promise): `runSeed()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "cc43e51bc9a0",
+          "rule": "_LeftoverWork",
+          "file": "src/database/seeds/relational/run-seed.ts",
+          "line": 18,
+          "message": "Leaves work running (promise): `runSeed()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5304bde6dad1",
+          "rule": "_LeftoverWork",
+          "file": "src/main.ts",
+          "line": 74,
+          "message": "Leaves work running (promise): `bootstrap()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
