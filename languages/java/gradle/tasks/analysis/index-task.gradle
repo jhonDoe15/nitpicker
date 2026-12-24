@@ -1,0 +1,32 @@
+def reportDir = project.ext.nitpickerReportDir
+def testSourceSets = project.ext.nitpickerTestSourceSets
+def publishes = project.ext.nitpickerPublishes
+def handWritten = project.ext.nitpickerHandWrittenDirs
+
+tasks.register('nitpickerIndex') {
+    group = 'nitpicker'
+    dependsOn { [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) } }
+    doLast {
+        def tests = testSourceSets() as Set
+        def sets = sourceSets.collect { set ->
+            def declared = (set.allSource.srcDirs - set.resources.srcDirs) as List
+            def processors = tasks.findByName(set.compileJavaTaskName)?.options?.generatedSourceOutputDirectory
+                ?.asFile?.getOrNull()
+            def generated = (declared - (handWritten(declared) as List)) + (processors == null ? [] : [processors])
+            [
+                role     : tests.contains(set) ? 'test' : 'main',
+                classes  : set.output.classesDirs.files*.absolutePath,
+                sources  : (declared + generated).unique()*.absolutePath,
+                generated: generated*.absolutePath,
+            ]
+        }
+        def directory = reportDir.get().asFile
+        directory.mkdirs()
+        new File(directory, 'index-module.json').text = groovy.json.JsonOutput.toJson([
+            published: publishes(),
+            sets     : sets,
+            resources: sourceSets.collectMany { it.resources.srcDirs }*.absolutePath,
+        ]) + '\n'
+    }
+}
+tasks.named('nitpickerJava') { dependsOn 'nitpickerIndex' }

@@ -369,6 +369,23 @@ def kotlinCallerGaps = { Project root ->
 
 gradle.rootProject { root -> root.ext.nitpickerKotlinCallerGaps = { kotlinCallerGaps(root) } }
 
+def indexPlan = { Project root ->
+    def withCode = root.allprojects.findAll { it.plugins.hasPlugin('java') || it.file('src').isDirectory() }
+    def needs = { Project project ->
+        project.configurations.findAll { !it.name.startsWith('nitpicker') }
+            .collectMany { it.dependencies.withType(ProjectDependency).collect { projectPathOf(it) } }
+            .unique().findAll { it != project.path }
+    }
+    def planned = withCode.collect { project ->
+        [id: project.path, needs: needs(project),
+         report: new File(reportBase.toString(), moduleKeyOf(project)).absolutePath]
+    }
+    def dependencies = projectDependencyClosure(root).closure
+    planned + root.gradle.includedBuilds.collect { build ->
+        [id: "included:${build.name}".toString(), needs: includedBuildReach(root, build, dependencies)]
+    }.findAll { !it.needs.isEmpty() }
+}
+
 def testRetrySettings = {
     def file = gradle.startParameter.projectProperties['nitpicker.tests.settings']
     file == null ? [:] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
@@ -417,6 +434,9 @@ gradle.projectsEvaluated {
             }]
         }
         new File(reportBase.toString(), 'test-results.json').text = groovy.json.JsonOutput.toJson(testResults)
+        new File(reportBase.toString(), 'index-plan.json').text = groovy.json.JsonOutput.toJson([
+            modules: indexPlan(gradle.rootProject),
+        ])
     }
 }
 
@@ -991,6 +1011,7 @@ allprojects {
             project.extensions.findByName('publishing')?.publications?.isEmpty() == false ||
                 publishPlugins.any { project.pluginManager.hasPlugin(it) }
         }
+        project.ext.nitpickerPublishes = publishesLibrary
         def springClasspath = {
             try {
                 def test = sourceSets.findByName('test') ?: sourceSets.main
@@ -1990,7 +2011,8 @@ allprojects {
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
         ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
-         'analysis/effects-task.gradle', 'engine/engine-families.gradle'].each {
+         'analysis/effects-task.gradle', 'analysis/index-task.gradle',
+         'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }
         // --- end coupling ---

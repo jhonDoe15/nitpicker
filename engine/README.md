@@ -284,7 +284,9 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 #### The build index
 
 The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
-the class files and, for names only the source shows, from the source files. No runner sends it yet.
+the class files and, for names only the source shows, from the source files. Gradle and Maven runs build it once the
+build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). No rule
+reads it yet.
 
 One request per module, `<id>.index-module.json`:
 

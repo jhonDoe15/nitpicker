@@ -1,0 +1,79 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+
+export type PlannedModule = { readonly id: string; readonly needs: readonly string[] };
+
+export type IndexSet = {
+  readonly role: 'main' | 'test';
+  readonly classes: readonly string[];
+  readonly sources: readonly string[];
+  readonly generated: readonly string[];
+};
+
+export type IndexModule = PlannedModule & {
+  readonly published: boolean;
+  readonly sets: readonly IndexSet[];
+  readonly resources: readonly string[];
+};
+
+export type BuildIndex = {
+  readonly planned: readonly PlannedModule[];
+  readonly modules: readonly IndexModule[];
+  readonly report: string;
+};
+
+const present = (folders: readonly string[]): string[] => [
+  ...new Set(folders.filter((folder) => existsSync(folder))),
+];
+
+function request(module: IndexModule): IndexModule {
+  return {
+    ...module,
+    sets: module.sets.map(({ role, classes, sources, generated }) => ({
+      role,
+      classes: present(classes),
+      sources: present(sources),
+      generated: present(generated),
+    })),
+    resources: present(module.resources),
+  };
+}
+
+function writeInbox(folder: string, { planned, modules, report }: BuildIndex): void {
+  for (const [at, module] of modules.entries()) {
+    writeFileSync(
+      path.join(folder, `${String(at)}.index-module.json`),
+      `${JSON.stringify(request(module))}\n`,
+    );
+  }
+  const plan = { modules: planned.map(({ id, needs }) => ({ id, needs })), report };
+  writeFileSync(path.join(folder, 'finish'), `${JSON.stringify(plan)}\n`);
+}
+
+export function indexBuild(build: BuildIndex, environment: EngineEnvironment): void {
+  rmSync(build.report, { force: true });
+  const binary = findEngine(environment);
+  if (binary === undefined || sessionsTurnedOff(environment) || build.modules.length === 0) {
+    return;
+  }
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-build-index-'));
+  try {
+    mkdirSync(path.dirname(build.report), { recursive: true });
+    writeInbox(folder, build);
+    const run = runEngineSync(['session', '--inbox', folder], {
+      binary,
+      environment,
+      timeoutMs: TOOL_RUN_CEILING_MS,
+    });
+    if (run.status !== 0) {
+      process.emitWarning(`the build index was not written: ${run.stderr.trim()}`);
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

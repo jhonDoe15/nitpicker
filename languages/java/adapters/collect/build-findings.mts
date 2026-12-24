@@ -30,6 +30,7 @@ import {
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
+import { indexGradleBuild } from '../../builds/build-index/gradle-index.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -73,6 +74,7 @@ function reportsAfterGradleExited(
   const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
   try {
     startGradleReuse(projectRoot, report, { policy: options.policy, planned: plannedReview });
+    indexGradleBuild(reportBase, options.environment ?? process.env);
     runDuplicates(projectRoot, options, {
       reportRoot: reportBase,
       manifest: fieldOf(report, 'manifest'),

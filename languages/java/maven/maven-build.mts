@@ -23,6 +23,7 @@ import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { withMavenEffects } from './effects/effects-session.mts';
+import { indexMavenBuild } from '../builds/build-index/maven-index.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
@@ -267,6 +268,7 @@ function presetInWork(
       }),
     hosts,
   );
+  indexMavenBuild({ mavenRoot: run.mavenRoot, built, checked: modules }, environment);
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
