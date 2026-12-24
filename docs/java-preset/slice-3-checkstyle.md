@@ -44,7 +44,10 @@ Part of the [Java preset guide](../java-preset.md).
   Node by `checkstyle-merge.mjs` between two Gradle runs (the first exports nitpicker's config, the second
   gets the merged file as `-Pnitpicker.checkstyle.mergedConfig`) and by `writeCheckstyleSetup` for Maven): the project's property
   values win for the modules both configs name, the modules only one names stay, so nitpicker's
-  checks are never dropped, and the merged file still runs on the pinned Checkstyle. Decision to review: google_checks is noisy on
+  checks are never dropped, and the merged file still runs on the pinned Checkstyle. The engine
+  answers the modules the project leaves as nitpicker has them and applies the project's suppression
+  files, and Checkstyle runs only the modules that are left. It runs the whole merged file when the
+  engine is off or fails, or cannot apply a filter or setting of the project. Decision to review: google_checks is noisy on
   code that was never written for it, but the gate is differential, so existing violations stay
   baselined and only new ones fail.
 - **Ingestion.** `ingestCheckstyle` (X6) unchanged, `tool` `checkstyle`, absolute file paths made

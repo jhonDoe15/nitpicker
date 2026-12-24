@@ -30,7 +30,7 @@ const INLINE_FILTERS = new Set([
   'SuppressionXpathFilter',
 ]);
 
-function nameOf(module: XmlElement): string {
+export function simpleName(module: XmlElement): string {
   return (module.attrs['name'] ?? '').replace(/^.*\./su, '').replace(/Check$/u, '');
 }
 
@@ -47,7 +47,7 @@ function withoutInlineFilters(root: XmlElement): XmlElement {
   let last = root;
   for (const module of order.toReversed()) {
     const children = module.children
-      .filter((child) => !(isModule(child) && INLINE_FILTERS.has(nameOf(child))))
+      .filter((child) => !(isModule(child) && INLINE_FILTERS.has(simpleName(child))))
       .map((child) => rewritten.get(child) ?? child);
     last = { ...module, children };
     rewritten.set(module, last);
@@ -62,7 +62,7 @@ function idOf(module: XmlElement): string | undefined {
 }
 
 function isFilter(module: XmlElement): boolean {
-  return nameOf(module).endsWith('Filter');
+  return simpleName(module).endsWith('Filter');
 }
 
 function partsOf(module: XmlElement): {
@@ -87,7 +87,7 @@ function shapeOf(group: Group): XmlElement {
 }
 
 function counterparts(groups: readonly Group[], module: XmlElement): Group[] {
-  const sameName = groups.filter((group) => nameOf(group.base) === nameOf(module));
+  const sameName = groups.filter((group) => simpleName(group.base) === simpleName(module));
   const id = idOf(module);
   if (sameName.length === 1 || id === undefined) {
     return sameName;
@@ -168,13 +168,17 @@ function mergeModule(base: XmlElement, other: XmlElement, otherWins: boolean): X
   return last;
 }
 
+export function checkstyleConfigText(root: XmlElement): string {
+  return `${DECLARATION}${renderXml(root)}\n`;
+}
+
 export function layerCheckstyle({ nitpickerText, projectText, projectWins }: LayerInput): string {
   const nitpicker = parseXml(nitpickerText);
   const project = withoutInlineFilters(parseXml(projectText));
-  if (nameOf(project) !== 'Checker') {
+  if (simpleName(project) !== 'Checker') {
     throw new Error(
       `The Checkstyle config must have a Checker module at its root, not ${project.attrs['name'] ?? ''}`,
     );
   }
-  return `${DECLARATION}${renderXml(mergeModule(nitpicker, project, projectWins))}\n`;
+  return checkstyleConfigText(mergeModule(nitpicker, project, projectWins));
 }

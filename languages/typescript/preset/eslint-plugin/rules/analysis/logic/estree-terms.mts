@@ -2,7 +2,12 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { never } from '../../../../../../../shared/values/no-ops/no-ops.mts';
 import { foldTree, isNode, type SourceCode } from '../../typed/node-views.mts';
-import { fieldsOf, type Composite, type StatementComposite } from './term-fields.mts';
+import {
+  fieldsOf,
+  isStatementComposite,
+  type Composite,
+  type StatementComposite,
+} from './term-fields.mts';
 import { term, withRange, type Term } from './term-views.mts';
 
 export type { Term } from './term-views.mts';
@@ -215,6 +220,9 @@ function composite(node: Composite, children: Term[]): Term {
   if (isOperator(node)) {
     return term(OPERATORS[node.type], node.operator, children);
   }
+  if (isStatementComposite(node)) {
+    return statementTerm(node, children);
+  }
   switch (node.type) {
     case AST_NODE_TYPES.ConditionalExpression: {
       return term('conditional', undefined, children);
@@ -224,13 +232,6 @@ function composite(node: Composite, children: Term[]): Term {
     }
     case AST_NODE_TYPES.CallExpression: {
       return term('call', undefined, children);
-    }
-    case AST_NODE_TYPES.BlockStatement:
-    case AST_NODE_TYPES.IfStatement:
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.ThrowStatement:
-    case AST_NODE_TYPES.ExpressionStatement: {
-      return statementTerm(node, children);
     }
   }
 }
