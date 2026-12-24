@@ -1,11 +1,11 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
-import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
-import { readJavaFindings } from '../adapters/reporting/java-reports.mts';
-import { findingsOf } from '../adapters/typed/java-values.mts';
-import { readingFrom, reportBaseOf, writeModules } from '../adapters/test-support/report-base.mts';
-import { readModuleFindings } from './java-modules.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { readJavaFindings } from '../reporting/java-reports.mts';
+import { findingsOf } from '../typed/java-values.mts';
+import { readingFrom, reportBaseOf, writeModules } from '../test-support/report-base.mts';
+import { readModuleFindings } from './module-report.mts';
 
 /**
  * The startup fact through the report pipeline: it drops a startup-only collection only for a run

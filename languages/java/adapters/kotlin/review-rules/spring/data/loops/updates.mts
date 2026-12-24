@@ -1,4 +1,4 @@
-import { QUERY_TYPES } from '../data-types.mts';
+import { QUERY_TYPES } from '../../types/data-types.mts';
 import { lastSelector, parseSelector, unwrapped } from '../../view/expressions.mts';
 import { chainOf, isCollection, loopFrames } from './loop-scopes.mts';
 import { escapeRegExp } from '../../../../../../../../shared/paths/glob.mts';

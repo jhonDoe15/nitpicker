@@ -22,7 +22,7 @@ import {
 } from '../test-support/facts.mts';
 import { testWaitFindings, waitMessage as untypedWaitMessage } from './test-waits.mts';
 import { productionTypeResolver } from '../production-types.mts';
-import { fn, wait } from './wait-facts.mts';
+import { fn, wait } from './waits/test-support/wait-facts.mts';
 
 function waitMessage(
   found: { rule: string; kind: string },

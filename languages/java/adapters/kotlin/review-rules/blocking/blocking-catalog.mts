@@ -155,23 +155,6 @@ export const MEMBER_CALLS = [
 
 export const OBJECT_METHODS = ['toString', 'equals', 'hashCode', 'getClass'];
 
-export const EVIDENCE_CALLS = [
-  {
-    names: ['executeQuery', 'executeUpdate', 'executeBatch', 'executeLargeUpdate'],
-    imports: [
-      'java.sql.',
-      'javax.sql.',
-      'org.springframework.jdbc.',
-      'jakarta.persistence.',
-      'javax.persistence.',
-    ],
-  },
-  {
-    names: ['block', 'blockFirst', 'blockLast', 'blockOptional'],
-    imports: ['reactor.core.', 'org.springframework.web.reactive.'],
-  },
-];
-
 export const STANDARD_INPUT = ['readLine', 'readln', 'readlnOrNull'];
 
 export const BLOCKING_REPOSITORIES = group(

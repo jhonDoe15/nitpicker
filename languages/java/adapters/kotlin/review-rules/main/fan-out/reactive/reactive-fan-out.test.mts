@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FanOutFinding } from '../fan-out/fan-out-support.mts';
-import {
-  UNBOUNDED,
-  enforceable,
-  stableIdentities,
-  fixtureProject,
-} from '../fan-out/fan-out-support.mts';
+import type { FanOutFinding } from '../fan-out-support.mts';
+import { UNBOUNDED, enforceable, stableIdentities, fixtureProject } from '../fan-out-support.mts';
 import { reactiveFanOutMessage } from './reactive-fan-out.mts';
 
 const RULE = 'UnboundedReactiveFanOut';

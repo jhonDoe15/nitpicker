@@ -9,7 +9,7 @@ import {
   JDK_ENUMS,
   MAP_KEY_ENUMERATED,
   NOT_COLUMNS,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { simpleName } from '../view/member-types.mts';
 import { annotatedWith, membersOf } from './entities.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';
