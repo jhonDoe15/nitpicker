@@ -16,6 +16,7 @@ const CONVERSIONS: [(&str, &str); 7] =
 
 const CONVERSION: &str = "This TimeUnit conversion looks buggy: converting from a smaller unit to a larger unit (and passing a constant), converting to/from the same TimeUnit, or converting TimeUnits where the result is statically known to be 0 or 1 are all buggy patterns.";
 const GET_NANO: &str = "duration.getNano() only accesses the underlying nanosecond adjustment from the whole second.";
+const TO_SECONDS_SINCE: u32 = 9;
 const TO_SECONDS: &str = "Prefer duration.toSeconds() over duration.getSeconds()";
 
 const NOW_STATIC: [&str; 13] = [
@@ -210,7 +211,7 @@ pub fn duration_get_seconds_get_nano(context: &Context, call: Node) {
 }
 
 pub fn duration_get_seconds_to_seconds(context: &Context, call: Node) {
-    if !duration_call(context, call, "getSeconds") {
+    if context.resolver.index.source_level < TO_SECONDS_SINCE || !duration_call(context, call, "getSeconds") {
         return;
     }
     if !contains_same_receiver(context, call, "getNano") {

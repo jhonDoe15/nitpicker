@@ -9,6 +9,7 @@ const BARE_PARAMETER =
 const OPENING_BRACE =
   /^\s*(?:(?:import|export)\s+(?:type\s+)?|(?:const|let|var)\s+)\{(\s?)[^}\s]/gm;
 const MIN_STATEMENT_LINES = 10;
+const MIN_TERMINATED_LINES = 3;
 const MIN_TERMINATED_SHARE = 0.05;
 const QUOTES = ['"', "'", '`'];
 
@@ -23,7 +24,7 @@ export function quoteStyle(text: string): string | undefined {
 export function semicolonStyle(text: string): string | undefined {
   const lines = codeLines(text).map(codeEnding);
   const terminated = lines.filter((line) => line.endsWith(';')).length;
-  if (terminated >= 3 && terminated >= lines.length * MIN_TERMINATED_SHARE) {
+  if (terminated >= MIN_TERMINATED_LINES && terminated >= lines.length * MIN_TERMINATED_SHARE) {
     return 'always';
   }
   return terminated === 0 && lines.length >= MIN_STATEMENT_LINES ? 'never' : undefined;

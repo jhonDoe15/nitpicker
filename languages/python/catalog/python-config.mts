@@ -1,3 +1,4 @@
+import { STATED_RULE_IDS } from '../../../shared/project-rules/families/stated-rules.mts';
 import path from 'node:path';
 import { floorOf } from '../../../shared/support/versions.mts';
 import {
@@ -19,8 +20,10 @@ type RuleOptions = { readonly projectRuff: boolean };
 
 const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
+const UNREAD_BY_PYTHON = new Set(Object.values(STATED_RULE_IDS));
+
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
-  ...COMMON_EXCEPTION_RULES,
+  ...COMMON_EXCEPTION_RULES.filter((rule) => !UNREAD_BY_PYTHON.has(rule)),
   ...PYTHON_SIZE_RULES,
   UNUSED_API_RULE_IDS.unusedOption,
 ];

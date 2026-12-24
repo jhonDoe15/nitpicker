@@ -74,9 +74,10 @@ export function printProbe(probe: Probe): string {
 }
 
 function addDependencies(file: string, opening: string, lines: readonly string[]): void {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
   writeFileSync(
     file,
-    readFileSync(file, 'utf8').replace(opening, `${opening}${lines.join('\n')}\n`),
+    text.replace(opening, () => `${opening}${lines.join('\n')}\n`),
   );
 }
 

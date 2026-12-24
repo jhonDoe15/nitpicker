@@ -30,7 +30,9 @@ export function formattingHunks(source: string, formatted: string): FormattingHu
   const end = commonPrefixLength(left.slice(start).toReversed(), right.slice(start).toReversed());
   const changedLeft = left.slice(start, left.length - end);
   const changedRight = right.slice(start, right.length - end);
-  if (changedLeft.length === 0 && changedRight.length === 0) return [];
+  if (changedLeft.length === 0 && changedRight.length === 0) {
+    return [];
+  }
   return alignedRuns(changedLeft, changedRight).map((run) => ({
     line: start + run.leftStart + 1,
     count: run.original.length,

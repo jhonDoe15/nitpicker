@@ -415,15 +415,21 @@ let $words := function($segment) {
       and $owner = ('api', 'jwt', 'encryption', 'signing', 'hmac', 'crypto', 'master', 'access', 'secret', 'private'))
 },
     $fallback := function($value) {
-  string-length($value) > 0 and not(matches($value, '^[#$]'))
+  string-length($value) > 0 and not(matches($value, '^[#$]')) and not(lower-case($value) = ('true', 'false'))
+},
+    $flag := function($declaration) {
+  exists($declaration[not(self::MethodDeclaration)]
+    /(PrimitiveType | ClassType[@SimpleName = ('Boolean', 'Byte', 'Short', 'Integer', 'Long', 'Float', 'Double')]))
 }
 return
 //Annotation[pmd-java:typeIs('org.springframework.beans.factory.annotation.Value')]
+  [not($flag(../..))]
   //StringLiteral[matches(@ConstValue, '^\$\{[^}:]+:[^}]*\}$')]
   [$secret(substring-before(substring-after(@ConstValue, '${'), ':'))]
   [$fallback(replace(@ConstValue, '^\$\{[^}:]+:(.*)\}$', '$1'))]
 |
 //Annotation[pmd-java:typeIs('org.springframework.boot.context.properties.bind.DefaultValue')]
+  [not($flag(../..))]
   [$secret(../../VariableId/@Name)]
   [.//StringLiteral[$fallback(@ConstValue)]]
 |
@@ -432,6 +438,7 @@ return
   [let $prefix := ../../ModifierList/Annotation[pmd-java:typeIs('org.springframework.boot.context.properties.ConfigurationProperties')]
       /AnnotationMemberList/MemberValuePair[@Name = ('value', 'prefix')]/StringLiteral/@ConstValue
    return $secret(string-join(($prefix, VariableDeclarator/VariableId/@Name), '.'))]
+  [not($flag(.))]
   [VariableDeclarator/StringLiteral[$fallback(@ConstValue)]]
 |
 //MethodCall[@MethodName = 'getProperty'][*[1][pmd-java:typeIs('org.springframework.core.env.PropertyResolver')]]
@@ -491,6 +498,7 @@ return
     <properties><property name="xpath"><value><![CDATA[
 //ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]
   [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]
+  [../../ClassBody/MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringNoComponentScan" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
@@ -927,7 +935,7 @@ return //ClassDeclaration[ModifierList/Annotation[
 ]]></value></property></properties>
   </rule>
   <rule name="SpringAsyncExecutor" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Name a bounded executor bean, @Async(&quot;executorName&quot;), and return CompletableFuture so failures reach the caller.">
+        message="Name a bounded executor bean, @Async(&quot;executorName&quot;), and return CompletableFuture when the caller needs the outcome. A void method never hands its failure to the caller: it goes to the AsyncUncaughtExceptionHandler, which logs it by default.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')][not(AnnotationMemberList/MemberValuePair)]
@@ -1150,10 +1158,29 @@ let $transactional := function($annotations) {
   or ($call/@MethodName = ('store', 'insert', 'update', 'delete', 'merge')
    and exists($call/*[1][pmd-java:typeIs('org.jooq.TableRecord')]))
 },
+    $chain := function($node) {
+  $node//(MethodCall | VariableAccess)[every $step in (ancestor-or-self::* intersect $node//*) satisfies $step is $step/../*[1]]
+},
+    $configured := function($expression, $configuration) {
+  exists($expression/self::MethodCall
+    [(@MethodName = 'using' and ArgumentList/*[1]/self::VariableAccess[@Name = $configuration])
+     or (@MethodName = 'dsl' and *[1]/self::VariableAccess[@Name = $configuration])])
+},
+    $onConfiguration := function($write, $lambda, $configuration) {
+  some $step in $chain($write) satisfies (
+    $configured($step, $configuration)
+    or exists($lambda//VariableDeclarator[VariableId/@Name = $step/self::VariableAccess/@Name]
+      [some $value in (*[last()], $chain(*[last()])) satisfies $configured($value, $configuration)]))
+},
     $inTemplate := function($node) {
   exists($node/ancestor::ArgumentList/parent::MethodCall[@MethodName = ('execute', 'executeWithoutResult')]
     [*[1][pmd-java:typeIs('org.springframework.transaction.support.TransactionOperations')
       or pmd-java:typeIs('org.springframework.transaction.reactive.TransactionalOperator')]])
+  or (some $lambda in $node/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall
+        [@MethodName = ('transaction', 'transactionResult', 'transactionAsync', 'transactionResultAsync')]
+        [*[1][pmd-java:typeIs('org.jooq.DSLContext')]]]
+      satisfies (some $configuration in $lambda/LambdaParameterList/LambdaParameter/VariableId/@Name
+        satisfies $onConfiguration($node, $lambda, $configuration)))
 },
     $writes := function($body) {
   $body//(MethodCall | MethodReference)[$write(.)][not($inTemplate(.))]
@@ -1194,7 +1221,7 @@ return
 ]]></value></property></properties>
   </rule>
   <rule name="SpringNoRequiresNew" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load.">
+        message="Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load. It is right for a write that must survive the rollback of the caller, such as recording a failure status: keep that one with an exception, after checking that the caller holds no lock on the same row.">
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]
@@ -1405,6 +1432,39 @@ let $proxyNames := (
       exists($method/ModifierList/Annotation[$proxyAnnotation(.)][not($joins(., $callerAnnotations))])
       or $validated($method)
     },
+    $argumentType := function($argument) {
+      if ($argument/self::ArrayAllocation) then 'array'
+      else (for $name in ('boolean', 'byte', 'short', 'char', 'int', 'long', 'float', 'double',
+          'java.lang.Boolean', 'java.lang.Byte', 'java.lang.Short', 'java.lang.Character', 'java.lang.Integer',
+          'java.lang.Long', 'java.lang.Float', 'java.lang.Double', 'java.lang.String')
+        return if ($argument[pmd-java:typeIsExactly($name)]) then replace($name, '^java\.lang\.', '') else ())[1]
+    },
+    $parameterType := function($method, $position) {
+      let $type := $method/FormalParameters/FormalParameter[$position]/*[self::PrimitiveType or self::ClassType or self::ArrayType]
+      return if ($type/self::ArrayType or $method/FormalParameters/FormalParameter[$position]/VariableId/ArrayDimensions)
+        then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
+    },
+    $numbers := ('byte', 'short', 'char', 'int', 'long', 'float', 'double',
+      'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'),
+    $closedTypes := ('boolean', 'Boolean', 'String', 'CharSequence', 'array', $numbers),
+    $accepts := function($argument, $parameter) {
+      empty($argument) or not($parameter = $closedTypes)
+      or ($argument = ('boolean', 'Boolean') and $parameter = ('boolean', 'Boolean'))
+      or ($argument = $numbers and $parameter = $numbers)
+      or ($argument = 'String' and $parameter = ('String', 'CharSequence'))
+      or ($argument = 'array' and $parameter = 'array')
+    },
+    $overloads := function($call, $name) {
+      let $arity := count($call/ArgumentList/*),
+          $named := $typeOf($call)/self::ClassDeclaration/ClassBody/MethodDeclaration[@Name = $name]
+            [@Arity = $arity or (@Varargs = true() and $arity >= @Arity - 1)],
+          $types := for $argument in $call/ArgumentList/* return string($argumentType($argument)),
+          $exact := $named[@Arity = $arity]
+            [every $position in (1 to $arity) satisfies $parameterType(., $position) = $types[$position]]
+      return if (exists($exact)) then $exact
+        else $named[@Varargs = true() or (every $position in (1 to $arity)
+          satisfies $accepts($types[$position][. != ''], $parameterType(., $position)))]
+    },
     $transactional := function($node) {
       let $caller := $node/ancestor::MethodDeclaration[1],
           $own := $caller/ModifierList/Annotation[pmd-java:typeIs($transactionType)]
@@ -1414,12 +1474,8 @@ let $proxyNames := (
     }
 return (
   //MethodCall[*[1][self::ArgumentList or self::TypeArguments or self::ThisExpression[not(*)]]][
-    let $name := @MethodName,
-        $arity := count(ArgumentList/*),
-        $callerAnnotations := $transactional(.)
-    return exists($typeOf(.)/self::ClassDeclaration/ClassBody/MethodDeclaration[@Name = $name]
-      [@Arity = $arity or (@Varargs and $arity >= @Arity - 1)]
-      [$proxied(., $callerAnnotations)])
+    let $callerAnnotations := $transactional(.)
+    return exists($overloads(., @MethodName)[$proxied(., $callerAnnotations)])
   ]
   |
   //MethodReference[*[1][self::ThisExpression[not(*)]]][
@@ -1433,12 +1489,19 @@ return (
     </properties>
   </rule>
   <rule name="SpringScheduledFixedDelay" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.">
+        message="Use fixedDelay and drop @Async, so the next run waits for the last one. Runs of this fixedRate task can overlap, and an @Async method returns before its work ends.">
     <priority>3</priority>
-    <properties><property name="xpath"><value><![CDATA[
+    <properties>
+      <property name="projectConcurrentSchedules" type="String" value="false"
+                description="true when the project's scheduler starts each run on its own thread, found by nitpicker."/>
+      <property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]
+  [$projectConcurrentSchedules = 'true'
+    or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]]
   /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]
-]]></value></property></properties>
+]]></value></property>
+    </properties>
   </rule>
   <rule name="SpringTransactionalAnnotation" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Use org.springframework.transaction.annotation.Transactional. The jakarta and javax annotations have no readOnly or timeout and roll back on different exceptions.">
@@ -1745,6 +1808,11 @@ return (
 //Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Modifying')]
   [not(AnnotationMemberList/MemberValuePair[@Name = 'clearAutomatically']/BooleanLiteral[@True = true()])
    or not(AnnotationMemberList/MemberValuePair[@Name = 'flushAutomatically']/BooleanLiteral[@True = true()])]
+  [not(parent::ModifierList/parent::MethodDeclaration
+    [matches(@Name, '^(delete|remove)(\p{Lu}\w*?)?By')]
+    [not(@Name = ('deleteById', 'deleteAllById', 'deleteAllByIdInBatch'))]
+    [not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Query')
+      or pmd-java:typeIs('org.springframework.data.jpa.repository.NativeQuery')])])]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringDataNamedParameters" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
@@ -1779,6 +1847,21 @@ return (
       [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
         or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]][1]
     //MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])]
+  [let $call := .,
+       $method := ancestor::MethodDeclaration[1]
+   return not($method[@Name = $call/@MethodName
+       or concat(@Name, '') = (
+         if ($call/@MethodName = 'saveAndFlush') then 'saveNow'
+         else if ($call/@MethodName = 'saveAllAndFlush') then 'saveAllNow'
+         else 'flushNow')]
+     /Block[count(*) = 1]/(ExpressionStatement | ReturnStatement)/*[. is $call])]
+  [not(ancestor::*[parent::Block][1]/following-sibling::*//MethodCall
+    [(@MethodName = 'createNativeQuery'
+       and exists(*[1][pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')]))
+     or (@MethodName = ('query', 'queryForObject', 'queryForList', 'queryForMap', 'queryForStream', 'queryForRowSet')
+       and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.JdbcOperations')
+         or pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')]))
+     or (@MethodName = 'sql' and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.simple.JdbcClient')]))])]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringDataNoSaveInLoop" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
@@ -2098,7 +2181,7 @@ return //MethodCall[
 ]]></value></property></properties>
   </rule>
   <rule name="SpringCsrfDisabled" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt or opaqueToken and every login form disabled.">
+        message="Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt, opaqueToken or authenticationManagerResolver and every login form disabled.">
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
 let $root := function($node) {
@@ -2116,7 +2199,7 @@ return (
     or $calls[@MethodName = ('securityContext', 'securityContextRepository')][.//*[
       pmd-java:typeIs('org.springframework.security.web.context.NullSecurityContextRepository')
       or pmd-java:typeIs('org.springframework.security.web.server.context.NoOpServerSecurityContextRepository')]]
-    or ($calls[@MethodName = 'oauth2ResourceServer'][.//(MethodCall | MethodReference)[@MethodName = ('jwt', 'opaqueToken')]]
+    or ($calls[@MethodName = 'oauth2ResourceServer'][.//(MethodCall | MethodReference)[@MethodName = ('jwt', 'opaqueToken', 'authenticationManagerResolver')]]
         and not($calls[@MethodName = ('formLogin', 'httpBasic', 'rememberMe', 'oauth2Login', 'saml2Login')]
           [not(ArgumentList/MethodReference[@MethodName = 'disable']
             or ArgumentList/LambdaExpression[.//MethodCall[@MethodName = 'disable']]

@@ -37,7 +37,7 @@ function withoutKnipKey(contents: unknown, manifestPath: string): unknown {
     return contents;
   }
   const manifest = fieldsOf(parsed.value);
-  if (!isPlainObject(parsed.value) || !Object.hasOwn(manifest, KNIP_KEY)) {
+  if (!(isPlainObject(parsed.value) && Object.hasOwn(manifest, KNIP_KEY))) {
     return contents;
   }
   const kept = JSON.stringify(

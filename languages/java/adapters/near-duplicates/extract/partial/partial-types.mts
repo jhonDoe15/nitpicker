@@ -28,7 +28,7 @@ export type PartialRequest = {
   readonly engineHoles: number;
   readonly root: Node;
   readonly text: string;
-  readonly claimed: Set<string>;
+  readonly claimed: ReadonlySet<string>;
 };
 export type PartialPlan = {
   readonly methods: Pair;

@@ -1,9 +1,9 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -23,6 +23,8 @@ import type { EngineHooks } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
+import { writePieces } from '../../../../../shared/report-output/pieces/json-pieces.mts';
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
 export type DesignModule = {
   readonly dir: string;
@@ -50,15 +52,15 @@ type FactsRequest = {
 
 const SKIPPED_FILES = new Set(['module-info.java', 'package-info.java']);
 
-function javaFilesUnder(projectRoot: string, root: string): string[] {
-  const directory = resolveInside(projectRoot, root);
+function javaFilesUnder(projectRoot: string, sourceRoot: string): string[] {
+  const directory = resolveInside(projectRoot, sourceRoot);
   if (directory === undefined || !existsSync(directory)) {
     return [];
   }
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => name.endsWith('.java') && !SKIPPED_FILES.has(path.posix.basename(name)))
-    .map((name) => `${root.replaceAll('\\', '/')}/${name}`);
+    .map((name) => `${sourceRoot.replaceAll('\\', '/')}/${name}`);
 }
 
 export function designSourceFiles(projectRoot: string, modules: readonly DesignModule[]): string[] {
@@ -81,7 +83,7 @@ export function designPackages(
 function publishedRoots(modules: readonly DesignModule[]): string[] {
   return modules
     .filter((module) => module.published)
-    .flatMap((module) => module.sourceRoots.map((root) => `${root.replaceAll('\\', '/')}/`));
+    .flatMap((module) => module.sourceRoots.map((root) => root.replaceAll('\\', '/')));
 }
 
 function isPublishedType(type: unknown, roots: readonly string[]): boolean {
@@ -89,7 +91,7 @@ function isPublishedType(type: unknown, roots: readonly string[]): boolean {
   return (
     fieldOf(type, 'exported') === true &&
     typeof file === 'string' &&
-    roots.some((root) => file.startsWith(root))
+    roots.some((root) => file.startsWith(`${root}/`))
   );
 }
 
@@ -136,7 +138,12 @@ function programFacts({
     return { modules: [], types: [], callables: [] };
   }
   const fileList = path.join(work, 'files.txt');
-  writeFileSync(fileList, files.join('\n'));
+  writePieces(
+    files.map((file) => `${file}\n`),
+    (text) => {
+      appendFileSync(fileList, text);
+    },
+  );
   const spawned = spawn === undefined ? {} : { spawn };
   const jdk = toolJava({ java, environment, ...spawned });
   runDesignProgram({
@@ -147,7 +154,7 @@ function programFacts({
     java: jdk,
     ...spawned,
   });
-  return JSON.parse(readFileSync(target, 'utf8'));
+  return jsonFile(target);
 }
 
 type DesignTypes = {

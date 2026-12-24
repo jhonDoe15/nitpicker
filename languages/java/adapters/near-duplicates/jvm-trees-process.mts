@@ -55,8 +55,8 @@ async function grammarOf(name: keyof typeof GRAMMARS): Promise<Grammar> {
 }
 
 function unitsOf({ parser, unitsOf: convert }: Grammar, root: string, file: string): unknown[] {
-  const full: unknown = pathInside(root, file);
-  if (typeof full !== 'string') {
+  const full = pathInside(root, file);
+  if (full === undefined) {
     throw new Error(`${file} is outside ${root}`);
   }
   const tree = parser.parse(readFileSync(full, 'utf8'));
@@ -64,8 +64,7 @@ function unitsOf({ parser, unitsOf: convert }: Grammar, root: string, file: stri
     return [];
   }
   try {
-    const units: unknown = convert(tree.rootNode, file);
-    return Array.isArray(units) ? units.map((unit: unknown) => unit) : [];
+    return convert(tree.rootNode, file);
   } finally {
     tree.delete();
   }

@@ -1,5 +1,5 @@
   <rule name="SpringAsyncExecutor" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Name a bounded executor bean, @Async(&quot;executorName&quot;), and return CompletableFuture so failures reach the caller.">
+        message="Name a bounded executor bean, @Async(&quot;executorName&quot;), and return CompletableFuture when the caller needs the outcome. A void method never hands its failure to the caller: it goes to the AsyncUncaughtExceptionHandler, which logs it by default.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')][not(AnnotationMemberList/MemberValuePair)]

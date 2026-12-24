@@ -29,7 +29,7 @@ export function withJavaColumns(
     readonly readSource: SourceReader;
   },
 ): JavaFinding[] {
-  const choices: unknown = toolConfigChoices(projectRoot, policy);
+  const choices = toolConfigChoices(projectRoot, policy);
   const project = fieldOf(fieldOf(choices, 'checkstyle'), 'project');
   const tabWidth = checkstyleTabWidth(
     typeof project === 'string' ? readFileSync(project, 'utf8') : undefined,

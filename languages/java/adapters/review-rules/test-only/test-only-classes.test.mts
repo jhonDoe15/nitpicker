@@ -22,6 +22,7 @@ describe('readTestOnlyClassFindings', () => {
       'src/main/java/shop/Fixtures.java': source('Fixtures'),
     });
     const findings = readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, '', {
           classes: ['shop.Cart', 'shop.Prices', 'shop.Fixtures', 'shop.Fixtures$Order'],
@@ -47,6 +48,16 @@ describe('readTestOnlyClassFindings', () => {
     );
   });
 
+  it('reports nothing when a module that could use the class was not analysed', () => {
+    const root = project({ 'src/main/java/shop/Fixtures.java': source('Fixtures') });
+    const projects = [
+      module(root, '', { classes: ['shop.Fixtures'], tests: [['shop.CartTest', 'shop.Fixtures']] }),
+    ];
+
+    expect(readTestOnlyClassFindings(root, { projects, unseenModules: false })).toHaveLength(1);
+    expect(readTestOnlyClassFindings(root, { projects, unseenModules: true })).toEqual([]);
+  });
+
   it('counts production use from another module and resolves a class to its own module first', () => {
     const root = project({
       'core/src/main/java/shop/Money.java': source('Money'),
@@ -54,6 +65,7 @@ describe('readTestOnlyClassFindings', () => {
       'app/src/main/java/shop/App.java': source('App'),
     });
     const findings = readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, 'core', {
           classes: ['shop.Money'],
@@ -80,6 +92,7 @@ describe('readTestOnlyClassFindings', () => {
       'src/main/resources/logback.xml': '<appender class="shop.Appender"/>',
     });
     const findings = readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, '', {
           classes: ['shop.Handler', 'shop.Main', 'shop.Limits', 'shop.Cart', 'shop.Appender'],
@@ -106,6 +119,7 @@ describe('readTestOnlyClassFindings', () => {
       'app/src/main/java/shop/Dead.java': source('Dead'),
     });
     const findings = readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, 'lib', {
           classes: ['shop.Codec', 'shop.Format'],
@@ -129,6 +143,7 @@ describe('readTestOnlyClassFindings', () => {
   it('counts a published module that starts a Spring Boot application as an application', () => {
     const root = project({ 'src/main/java/shop/Cart.java': source('Cart') });
     const findings = readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, '', {
           classes: ['shop.App', 'shop.Cart'],
@@ -147,7 +162,9 @@ describe('readTestOnlyClassFindings', () => {
     const complete = module(root, '', { classes: ['shop.Cart'], tests: [['T', 'shop.Cart']] });
     rmSync(path.join(complete.reportRoot, 'jdeps-test.txt'));
 
-    expect(readTestOnlyClassFindings(root, { projects: [complete] })).toEqual([]);
+    expect(readTestOnlyClassFindings(root, { unseenModules: false, projects: [complete] })).toEqual(
+      [],
+    );
   });
 });
 
@@ -176,7 +193,7 @@ function singleModule(
       ...options,
     }),
   ];
-  return summary(readTestOnlyClassFindings(root, { projects }));
+  return summary(readTestOnlyClassFindings(root, { projects, unseenModules: false }));
 }
 
 describe('readTestOnlyClassFindings wiring', () => {
@@ -326,7 +343,7 @@ describe('readTestOnlyClassFindings names outside the sources', () => {
       }),
     ];
 
-    expect(summary(readTestOnlyClassFindings(root, { projects }))).toEqual([
+    expect(summary(readTestOnlyClassFindings(root, { projects, unseenModules: false }))).toEqual([
       'web/src/main/java/shop/Documented.java:3 class:shop.Documented',
     ]);
   });

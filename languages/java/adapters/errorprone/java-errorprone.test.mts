@@ -169,6 +169,17 @@ describe('readErrorProneFindings', () => {
     ]);
   });
 
+  it('reports a truncated report as a tool error instead of crashing', () => {
+    const { projectRoot, reportRoot } = reportRootWith();
+    writeFileSync(path.join(reportRoot, 'errorprone.json'), '[{"file":');
+
+    expect(
+      readErrorProneFindings({ reportRoot, roots: [projectRoot], lintedRoots: ['src'] }).map(
+        (finding) => [finding['rule'], finding['classification']],
+      ),
+    ).toEqual([['unreadable-report', 'tool-error']]);
+  });
+
   it('reports diagnostics on files outside every project root as a tool error', () => {
     const { projectRoot, reportRoot } = reportRootWith((root: string) => [
       diagnostic(path.join(root, 'src/main/java/demo/A.java')),

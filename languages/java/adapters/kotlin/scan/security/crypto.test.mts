@@ -34,6 +34,50 @@ describe('weakHashes', () => {
     expect(found(weakHashes, [line])).toEqual([2]);
   });
 
+  it.each([
+    ['a cache key', 'fun cacheKey(query: String) = DigestUtils.md5Hex(query)'],
+    [
+      'a shard',
+      'fun shardFor(id: String): Int { return MessageDigest.getInstance("MD5").digest(id.toByteArray())[0].toInt() }',
+    ],
+    [
+      'a name-based UUID',
+      'fun idOf(name: String) = UUID.nameUUIDFromBytes(MessageDigest.getInstance("MD5").digest(name.toByteArray()))',
+    ],
+  ])('passes a hash that only derives %s', (_name, line) => {
+    expect(found(weakHashes, [line])).toEqual([]);
+  });
+
+  it.each([
+    ['a secret', 'fun cacheKey(clientSecret: String) = DigestUtils.md5Hex(clientSecret)'],
+    ['a password', 'fun shardFor(user: User) = DigestUtils.sha1Hex(user.password)'],
+    ['a passphrase', 'fun cacheKey(passphrase: String) = DigestUtils.md5Hex(passphrase)'],
+    ['a pin', 'fun bucketUpload(pinCode: ByteArray) = DigestUtils.md5Hex(pinCode)'],
+    [
+      'a class that holds secrets',
+      'class PasswordStore { fun cacheKey(v: String) = DigestUtils.md5Hex(v) }',
+    ],
+  ])('flags a stable key derived from %s', (_name, line) => {
+    expect(found(weakHashes, [line])).toEqual([2]);
+  });
+
+  it.each([
+    [
+      'an expression body',
+      ['fun cacheKey(q: String) = q', 'val digest = DigestUtils.md5Hex(input)'],
+    ],
+    [
+      'an abstract function',
+      ['abstract fun bucket(): Int', 'init { store(DigestUtils.md5Hex(input)) }'],
+    ],
+    [
+      'a secret on a later line',
+      ['fun cacheKey(user: User) = DigestUtils.md5Hex(user.name) +', '    user.password'],
+    ],
+  ])('keeps flagging a hash after %s', (_name, lines) => {
+    expect(found(weakHashes, lines)).toHaveLength(1);
+  });
+
   it('resolves an algorithm constant in the file', () => {
     expect(
       found(weakHashes, [

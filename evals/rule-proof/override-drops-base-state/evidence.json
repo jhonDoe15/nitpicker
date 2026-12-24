@@ -1,0 +1,123 @@
+{
+  "id": "override-drops-base-state",
+  "comparedWith": "the other effects rules",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "kafka-connector-config",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "08bcb70b91f6",
+          "rule": "OverrideDropsBaseState",
+          "file": "connect/runtime/src/main/java/org/apache/kafka/connect/runtime/ConnectorConfig.java",
+          "line": 267,
+          "message": "ConnectorConfig.get|used",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spring-service-loader-factory",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "acdf58003db0",
+          "rule": "OverrideDropsBaseState",
+          "file": "spring-beans/src/main/java/org/springframework/beans/factory/serviceloader/AbstractServiceLoaderBasedFactoryBean.java",
+          "line": 62,
+          "message": "AbstractServiceLoaderBasedFactoryBean.setBeanClassLoader|beanClassLoader",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spring-mbean-proxy",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3bc984631466",
+          "rule": "OverrideDropsBaseState",
+          "file": "spring-context/src/main/java/org/springframework/jmx/access/MBeanProxyFactoryBean.java",
+          "line": 75,
+          "message": "MBeanProxyFactoryBean.setBeanClassLoader|beanClassLoader",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "log4j-rolling-action",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "77d9e9ebda1c",
+          "rule": "OverrideDropsBaseState",
+          "file": "log4j-core/src/main/java/org/apache/logging/log4j/core/appender/rolling/RollingFileManager.java",
+          "line": 689,
+          "message": "RollingFileManager.AsyncAction.close|interrupted",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spring-application-startup-without-super",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b7f395ab9083",
+          "rule": "OverrideDropsBaseState",
+          "file": "spring-context/src/main/java/org/springframework/context/support/GenericApplicationContext.java",
+          "line": 175,
+          "message": "GenericApplicationContext.setApplicationStartup|applicationStartup",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

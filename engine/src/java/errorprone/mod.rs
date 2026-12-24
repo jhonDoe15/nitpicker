@@ -72,6 +72,7 @@ mod doctagged;
 mod doctags;
 mod equality;
 pub use equality::equality_skipped;
+pub use default_charset::is_ascii_constant_bytes;
 mod identity;
 mod equals_methods;
 mod equals_broken_for_null;

@@ -85,7 +85,7 @@ describe('nitpicker explain', () => {
         'Why it is on: Long functions hide several jobs in one place; agents grow them instead of splitting them.',
         'Allowed form: Split it into functions named for what each part does and put new code in a new function. A function, file or class already over its limit may be edited as long as the change does not make it worse.',
         'Fix: None: fix it by hand.',
-        'Threshold: more than 50 lines',
+        'Threshold: more than 50 lines; a function inside one already over the limit is not reported again',
         'Exception: If this is intended, add {"rule":"function-lines-limit","paths":["<path>"],"function":"<function>","reason":"..."} to "exceptions" in nitpicker.config.json.',
         `Checks catalog: ${docsUrl('spec/checks.md') ?? ''}`,
         `Reference: ${docsUrl('docs/rules/checks.md', 'structure-function-lines-limit') ?? ''}`,

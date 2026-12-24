@@ -10,7 +10,7 @@ import { testRunnerFor } from '../preset/test-runner/detect-runner.mts';
 
 type CheckedPackage = SupportId & ('typescript' | 'vitest' | 'jest' | 'mocha');
 
-const RUNNERS: readonly string[] = ['vitest', 'jest', 'mocha'] satisfies CheckedPackage[];
+const RUNNERS = ['vitest', 'jest', 'mocha'] satisfies CheckedPackage[];
 
 function packageCheck(projectRoot: string, name: CheckedPackage): readonly DoctorCheck[] {
   const manifest = ancestorDirectories(projectRoot)
@@ -36,10 +36,11 @@ function runnerCheck({ projectRoot, config, analyzers }: DoctorProject): readonl
     runner = testRunnerFor(projectRoot, optionalText(config.tools?.tests?.runner)).runner;
     return ok(runner);
   });
-  if (!RUNNERS.includes(runner)) {
+  const checkedRunner = RUNNERS.find((name) => name === runner);
+  if (checkedRunner === undefined) {
     return [found];
   }
-  return [found, ...packageCheck(projectRoot, runner as CheckedPackage)];
+  return [found, ...packageCheck(projectRoot, checkedRunner)];
 }
 
 export function versionChecks(project: DoctorProject): readonly DoctorCheck[] {
