@@ -116,7 +116,7 @@ const RULES: readonly RuleText[] = [
   {
     rule: 'no-boolean-flag-parameter',
     summary:
-      'A `bool` parameter of a public function that only picks what the function does, where every call writes `true` or `false` and both occur.',
+      'A `bool` parameter of a `pub` or `pub(crate)` function that only picks what the function does, where every call writes `true` or `false` and both occur.',
     why: '`render(&report, true)` does not say what it switches, and the function holds two behaviours.',
     allowed: 'One function for each behaviour, or an enum that names them.',
     heldBack:

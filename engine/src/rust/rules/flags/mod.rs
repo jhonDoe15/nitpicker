@@ -1,5 +1,7 @@
-//! A `bool` parameter that only picks what a function does, on a function whose callers all write `true` or `false`, and both of them (#5061).
+//! A `bool` parameter that only picks what a function does, on a function whose calls all write `true` or `false`,
+//! and both of them (#5061). Calls are matched by name, so any other mention of the name keeps the rule silent.
 //! Whether a caller does is known after every file was read, so the rule collects per file and reports at the end.
+mod mentions;
 #[cfg(test)]
 mod tests;
 mod usage;
@@ -8,6 +10,7 @@ use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project};
 use crate::rust::rules::support::{View, in_test};
+use mentions::Mention;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
@@ -17,6 +20,7 @@ const RULE: &str = "no-boolean-flag-parameter";
 struct Flag {
     name: String,
     position: usize,
+    homes: BTreeSet<String>,
     finding: Finding,
 }
 
@@ -25,7 +29,10 @@ struct Seen {
     flags: Vec<Flag>,
     /// How many free functions carry each name: a name two of them carry says nothing about which one is called.
     declared: BTreeMap<String, usize>,
-    written: BTreeSet<(String, usize, String)>,
+    written: BTreeSet<(String, usize, String, Option<String>)>,
+    /// Names mentioned in a way the rule cannot follow, and names imported from a module.
+    escaped: BTreeSet<String>,
+    imported: BTreeSet<(String, String)>,
     /// The places where some call gives a value it computed, which is then data and not a mode.
     computed: BTreeSet<(String, usize)>,
 }
@@ -52,15 +59,19 @@ impl FileRule for BooleanFlagParameter {
                         here.flags.extend(flags(&view, node, name));
                     }
                 }
-                "call_expression" => {
-                    for (name, position, literal) in usage::given(&view, node) {
-                        match literal {
-                            None => _ = here.computed.insert((name, position)),
-                            Some(value) if !in_test(&view, node) => _ = here.written.insert((name, position, value)),
-                            Some(_) => {}
-                        }
+                "function_signature_item" if usage::is_free(&view, node) => {
+                    if let Some(name) = view.field(node, "name") {
+                        *here.declared.entry(view.text(name).to_string()).or_default() += 1;
                     }
                 }
+                "call_expression" => here.called(&view, node),
+                "identifier" => match mentions::mention(&view, node) {
+                    Mention::Read => {}
+                    Mention::Import(module) => {
+                        _ = here.imported.insert((view.text(node).to_string(), module.to_string()));
+                    }
+                    Mention::Escapes => _ = here.escaped.insert(view.text(node).to_string()),
+                },
                 _ => {}
             }
         }
@@ -68,6 +79,8 @@ impl FileRule for BooleanFlagParameter {
         seen.flags.append(&mut here.flags);
         seen.written.append(&mut here.written);
         seen.computed.append(&mut here.computed);
+        seen.escaped.append(&mut here.escaped);
+        seen.imported.append(&mut here.imported);
         for (name, count) in here.declared {
             *seen.declared.entry(name).or_default() += count;
         }
@@ -78,16 +91,42 @@ impl FileRule for BooleanFlagParameter {
         seen.flags.sort_by(|left, right| {
             (&left.finding.file, left.finding.line).cmp(&(&right.finding.file, right.finding.line))
         });
-        let alone = |name: &str| seen.declared.get(name) == Some(&1);
-        let called = seen.flags.into_iter().filter(|flag| {
-            let written = |value: &str| {
-                seen.written
-                    .contains(&(flag.name.clone(), flag.position, value.to_string()))
-            };
-            let computed = seen.computed.contains(&(flag.name.clone(), flag.position));
-            alone(&flag.name) && written("true") && written("false") && !computed
-        });
-        out.extend(called.map(|flag| flag.finding));
+        let flags = std::mem::take(&mut seen.flags);
+        let reported = flags.into_iter().filter(|flag| seen.reports(flag));
+        out.extend(reported.map(|flag| flag.finding));
+    }
+}
+
+impl Seen {
+    fn called(&mut self, view: &View, call: u32) {
+        for given in usage::given(view, call) {
+            match given.literal {
+                None => _ = self.computed.insert((given.name, given.position)),
+                Some(value) if !in_test(view, call) => {
+                    _ = self.written.insert((given.name, given.position, value, given.through));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+
+    fn reports(&self, flag: &Flag) -> bool {
+        let here = |through: &Option<String>| through.as_ref().is_none_or(|module| flag.homes.contains(module));
+        let written = |value: &str| {
+            self.written.iter().any(|(name, position, written, through)| {
+                *name == flag.name && *position == flag.position && written == value && here(through)
+            })
+        };
+        let elsewhere = self
+            .imported
+            .iter()
+            .any(|(name, module)| *name == flag.name && !flag.homes.contains(module));
+        self.declared.get(&flag.name) == Some(&1)
+            && !self.escaped.contains(&flag.name)
+            && !elsewhere
+            && !self.computed.contains(&(flag.name.clone(), flag.position))
+            && written("true")
+            && written("false")
     }
 }
 
@@ -114,6 +153,7 @@ fn flags(view: &View, function: u32, name: &str) -> Vec<Flag> {
             Flag {
                 name: name.to_string(),
                 position,
+                homes: mentions::homes(view, function),
                 finding,
             }
         })

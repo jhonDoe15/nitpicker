@@ -7,7 +7,7 @@
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 8,
+    "true": 6,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -20,7 +20,7 @@
     {
       "name": "nushell",
       "kind": "sample",
-      "total": 6,
+      "total": 4,
       "findings": [
         {
           "key": "b3dc0b1fc8b8",
@@ -39,14 +39,6 @@
           "verdict": "true"
         },
         {
-          "key": "6726a35af270",
-          "rule": "no-boolean-flag-parameter",
-          "file": "crates/nu-lsp/src/signature.rs",
-          "line": 11,
-          "message": "`verbitam` is a boolean flag: a call such as `display_flag(.., true)` does not say what it switches. Split `display_flag` in two, one for each value, or take an enum.",
-          "verdict": "true"
-        },
-        {
           "key": "2e8d2120acd6",
           "rule": "no-boolean-flag-parameter",
           "file": "crates/nu-lsp/src/signature.rs",
@@ -60,14 +52,6 @@
           "file": "crates/nu-parser/src/parse_helpers.rs",
           "line": 136,
           "message": "`long` is a boolean flag: a call such as `invalid_flag_name(.., true)` does not say what it switches. Split `invalid_flag_name` in two, one for each value, or take an enum.",
-          "verdict": "true"
-        },
-        {
-          "key": "0f2fb30d9ffd",
-          "rule": "no-boolean-flag-parameter",
-          "file": "crates/nu-parser/src/parse_pipelines.rs",
-          "line": 180,
-          "message": "`is_subexpression` is a boolean flag: a call such as `parse_block(.., true)` does not say what it switches. Split `parse_block` in two, one for each value, or take an enum.",
           "verdict": "true"
         }
       ],
