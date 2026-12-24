@@ -23,7 +23,6 @@ export type TimeoutEntry = {
   function?: string;
   receiver?: string;
   variable?: string;
-  visible: boolean;
   executors: string[];
   threads: string[];
   stops: TimeoutStop[];
