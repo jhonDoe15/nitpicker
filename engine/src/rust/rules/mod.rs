@@ -1,12 +1,16 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
 pub mod crates;
+#[cfg(test)]
+mod files;
 pub mod flags;
 pub mod honesty;
 pub mod http;
 pub mod images;
 pub mod locks;
 pub mod loops;
+#[cfg(test)]
+mod marked;
 pub mod memory;
 pub mod order;
 pub mod per_item;
