@@ -9,6 +9,7 @@ import {
   staticKey,
   type Context,
 } from '../security/security-values.mts';
+import { isUndefined } from '../typed/syntax-views.mts';
 import {
   declaringFile,
   joinPaths,
@@ -103,10 +104,6 @@ function ownStrategyJoins(context: Context, given: TSESTree.Node): boolean {
   return strategy?.type === AST_NODE_TYPES.MemberExpression
     ? memberName(strategy) === 'JOINED'
     : stringValue(strategy) === JOINED;
-}
-
-function isUndefined(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
 
 function mikroOrmJoins(context: Context, options: MaybeNode, declaredIn: string): boolean {

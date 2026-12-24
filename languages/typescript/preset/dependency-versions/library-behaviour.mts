@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   behaviourAnswer,
@@ -6,16 +5,13 @@ import {
   type BehaviourAnswer,
   type BehaviourId,
 } from '../../../../shared/library-behaviours/library-behaviours.mts';
+import { readJson } from '../../../../shared/values/json/json-read.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 
 const NODE_MODULES = '/node_modules/';
 
 function versionIn(manifest: string): string | undefined {
-  try {
-    return optionalText(fieldOf(JSON.parse(readFileSync(manifest, 'utf8')), 'version'));
-  } catch {
-    return undefined;
-  }
+  return optionalText(fieldOf(readJson(manifest).value, 'version'));
 }
 
 export function packageVersion(declarationFile: string, name: string): string | undefined {

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  collectEngineNotices,
   noteEngineFailure,
   noteEngineNotice,
+  noteStoredNotices,
   noteFailedEngine,
   noteMissingEngine,
   withEngineNotices,
@@ -67,6 +69,26 @@ describe('engine notice scopes', () => {
       'The lint rules did not run',
     ]);
     warn.mockRestore();
+  });
+
+  it('hands the notices of another process on to the scope of the run', async () => {
+    const { value, notices } = collectEngineNotices(() => {
+      noteMissingEngine(STANDARDS);
+      noteEngineFailure(LINT, 'the engine ended with status 1');
+      return 'done';
+    });
+    const stored: unknown = JSON.parse(JSON.stringify(notices));
+
+    const run = await withEngineNotices(() => {
+      noteStoredNotices(stored);
+      noteStoredNotices([{ label: 'without a step' }]);
+      noteStoredNotices(undefined);
+      return Promise.resolve();
+    });
+
+    expect(value).toBe('done');
+    expect(run.runNotes.map(({ tool }) => tool)).toEqual(['standards']);
+    expect(run.failures.map(({ identity }) => identity)).toEqual(['engine-unavailable:lint']);
   });
 
   it('records a failure with its reason as written', async () => {
