@@ -3,8 +3,8 @@ import { vectorBounds, vectorNumber } from './bitvectors/values.mts';
 import { counterexampleOf } from './encoding/explain.mts';
 import { boolAtom, literalValue, numberAtom, vectorAtom } from './encoding/atoms.mts';
 import { isArithmeticOperator, isExactNumber, isIntegral } from './encoding/numbers.mts';
-import { inTurn, solverContext } from './encoding/solver-context.mts';
-import { released, satisfiable, solverOf } from './encoding/solver-checks.mts';
+import { solverContext } from './encoding/solver-context.mts';
+import { answeredUnlessMixed, released, satisfiable, solverOf } from './encoding/solver-checks.mts';
 import { boundFacts, boundedModelOf } from './models/models.mts';
 import { foldTerm, isBooleanLiteral, isComparison, isLogical, isNot } from './terms.mts';
 import { required } from './typed/term-parts.mts';
@@ -251,7 +251,7 @@ export async function decide(
   options: DecideOptions = {},
 ): Promise<Verdict> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  return inTurn(async () => {
+  return answeredUnlessMixed<Verdict>('open', async () => {
     const { z3, facts, asked } = await encoded(conditions, query, options);
     const canHold = await satisfiable(z3, [...facts, asked], resourceLimit);
     const canFail = await satisfiable(z3, [...facts, z3.Not(asked)], resourceLimit);
@@ -271,7 +271,7 @@ export async function counterexample(
   options: DecideOptions = {},
 ): Promise<string | undefined> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  return inTurn(async () => {
+  return answeredUnlessMixed<string | undefined>(undefined, async () => {
     const { z3, encoding, facts, asked } = await encoded(conditions, query, options);
     const solver = solverOf(z3, [...facts, z3.Not(asked)], resourceLimit);
     return released(solver, (result) =>

@@ -41,13 +41,17 @@ type AtomSpec<Atom extends Z3Expression> = {
   readonly accepts: (found: Z3Expression) => found is Atom;
 };
 
+export class MixedSortError extends TypeError {
+  override readonly name = 'MixedSortError';
+}
+
 function memoAtom<Atom extends Z3Expression>(
   atoms: Map<string, Z3Expression>,
   { id, make, accepts }: AtomSpec<Atom>,
 ): Atom {
   const atom = memo(atoms, id, (index) => make(`a${String(index)}`));
   if (!accepts(atom)) {
-    throw new TypeError(`The atom ${id} was made as another sort`);
+    throw new MixedSortError(`The atom ${id} was made as another sort`);
   }
   return atom;
 }
@@ -76,7 +80,7 @@ export function vectorAtom(encoding: Encoding, node: Term): Z3Vector {
   return memoAtom(encoding.atoms, {
     id: atomId(encoding, VALUE, node),
     make: (name) => z3.BitVec.const(name, bits),
-    accepts: (found): found is Z3Vector => z3.isBitVec(found),
+    accepts: (found): found is Z3Vector => z3.isBitVec(found) && found.size() === bits,
   });
 }
 
