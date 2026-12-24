@@ -338,10 +338,10 @@ a flag.
 - **Go trees** (`languages/go/adapters/near-duplicates/`). Go trees come from web-tree-sitter with the tree-sitter-go grammar (MIT; its `.wasm` and license sit with the Java and Kotlin grammars in `core/tooling/tree-sitter/grammar/`, loaded with `loadGrammar('go')`; the node shapes and helpers Go and the JVM trees share are in `shared/near-duplicates/tree-sitter/`), run the same way as the JVM ones: `readGoUnits(projectRoot, files)` spawns `go-trees-process.mts`, and `goUnitFacts(projectRoot, report)` asks for the production files of the inspect report, so `readGoFacts` adds `nearDuplicateUnits` to the Go facts and the three rules run from `goFactFindings` as `facts/<rule>`. Units are top-level functions and methods with a body (`Recv.Name(ParameterTypes)`, `Name(ParameterTypes)`, repeats `#2`; the receiver is the first parameter); a function with a `goto` or a syntax error is skipped, and a function literal is a `lambda`. `tree/scopes.mts` resolves every identifier with Go's scopes first: each declaration is a `bound` name, and a name declared again in an inner scope (`:=` in an `if`, a block, a `case`) gets the value `name#1`, so a fact about one never reaches the other; a name whose address is taken, or that a method is called on while its type is not a pointer, slice, map, channel, func or basic type, carries `addressTaken` and counts as captured (`escapingNames`). Any other free name resolves to `<package folder>#<name>` (a package-level name), the import path (an import) or itself (`len`, `nil`, a type). Shapes follow Java and Kotlin: `if`/`else if`/`else` as nested `if` nodes (an init statement wraps the `if` in a block with its declarations), `for` with an init block, a condition and an update block, `for cond` as `while`, a range as `foreach` (two variables as a `tuple`), a `switch` with a tag as a `switch` with `rule` arms (a `label` of tests, then the body), a `switch` without a tag as a `when` without a subject, a switch with `fallthrough` or a `break` as a `switch` over `true` with `case` arms for the case that falls and the one it falls into, a type switch as `type-switch` (its arms are not compared), and a `select` as `select` with a `case` per communication (the channel operation is a call of `<-recv` or `<-send`) whose `default` arm carries a marker instead of the default label, so a `select` is never a complete branch to move statements out of. `:=`, `var` and `const` are `declare`s (a call with several results declares each name without a value and then assigns the `tuple`), `x, y = y, x` is one `assign` of tuples, a conversion to a basic type is a `cast`, `&x` an `address` expression, `*p` an index of `p` by a `deref` literal (so a write through it is a member write) and `nil` the `null` literal. A `:=` value is `int` when it is an integer literal or `len`/`cap`, `rune` for a rune literal, and a declared type is kept; `shared/near-duplicates/proof/integer-types.mts` lists the Go integer types with their widths (`isIntegerType` reads the names), which is where exact-width arithmetic hooks in.
 - **Python trees** (`languages/python/adapters/facts/trees/`). The facts scan (`import-scan.py`) builds the units from the `ast` tree it already parsed: `near_duplicate_units.py` takes every top-level function and method (named `Class.method`), and `near_statements.py` and `near_expressions.py` convert the statements and expressions (`for` is `foreach`, `and`, `or` and `not` are `&&`, `||` and `!`, a chained comparison is `&&` of its pairs, `raise ... from` a `cause` expression, comprehensions keep their generators and filters, f-strings are `template` expressions). Parameters, assigned names, comprehension targets and nested definitions are `bound` unless a `global` or `nonlocal` releases them; module-level definitions resolve to `<module>#<name>` and imports to `<module>#<name>` or the module. Module-level functions are `final`. `facts-bundle.mjs` keeps the units of production modules only.
 
-## Repeated formats and restated lists (`engine/src/stated/`)
+## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
-TypeScript, JavaScript, Java and Rust files and writes `repeated-format` and `restated-list` findings; each carries
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list` and `second-library` findings; each carries
 `data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
@@ -353,6 +353,14 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - A list is restated only when the value sets are equal (3 values or more) and the two declarations are in one file
   or one file imports the other (Java: also the same folder). A union built from the constant
   (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
+- Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
+  JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
+  same file wins; a path written without `use` is not read). The library imported by the most files of a package is
+  the one kept, and each file that imports one that fewer files import is reported; a tie reports nothing. A file that
+  imports two of a job converts between them and is not counted. Type-only imports, declaration files, `build.rs`,
+  `*.config.*` files, files named or filed as adapters (`adapters`, `backends`, `interop`, `resolvers`, `scripts`) are
+  not counted, and a date library that a picker of the package requires (antd with Day.js, the MUI adapters) is never
+  reported. Declared dependencies are not read: an unused one is the unused-dependency check's finding.
 
 ## Facts schema (`shared/rules/facts/`)
 
@@ -679,12 +687,13 @@ defect, and their thresholds are explicit here.
 ## Engine call sites (`engine/src/context/calls/`)
 
 What every caller does around each call, for rules that judge an interface from all of its callers.
-`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
-[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default) or Java (Rust follows, #4998).
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
+[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default), Java or Rust.
 `--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
 `--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
 is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
-the file the code model takes. Java is described under [Java call sites](#java-call-sites); the fields below are shared.
+the file the code model takes. See [Java call sites](#java-call-sites) and [Rust call sites](#rust-call-sites); the fields
+below are shared.
 
 - `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
   Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
@@ -759,6 +768,37 @@ listed neither in `--files` nor in `--other` are not seen.
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
 of its calls, and every listed call must have an instruction.
+
+### Rust call sites
+
+Rust takes `--published <list>` (files whose `pub` functions code outside the project may call) and `--other <list>`.
+Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is compiled.
+
+- `functions`: free functions of modules. Methods and associated functions are not listed, and neither is a function
+  declared inside another function. `exported` is any `pub`, `asynchronous` an `async fn`, `catch` always `null`.
+- `uses`: a `?` is a `method` named `?`, followed by what happens to the value. A block's last expression takes the
+  block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
+  value is `opaque`; one that binds nothing is a `check`.
+- `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
+  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+  `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
+  it`.
+- `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
+  `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
+  dependencies.
+- Calls written in the arguments of the usual expression macros (`assert!`, `format!`, `vec!`, `matches!` and the
+  like) are read, with literal `args` only and `uses` `opaque`. A function named in another macro is incomplete.
+
+Functions of the same name in separate crates of a package are kept apart. A file that no module declaration reaches
+has no known module, and a path into a crate or module the model cannot place leaves the functions of that name
+incomplete.
+
+Known limits: code a procedural or declarative macro writes is not seen, and the time grows with the square of the
+statements in one function, so generated functions with thousands of them take tens of seconds.
+
+`evals/rule-proof/call-sites/oracle-rust.mts <project> <facts> <lsif>` checks the answers against the references of
+`rust-analyzer lsif <project>`.
 
 ## Engine code model (`engine/src/context/`)
 
