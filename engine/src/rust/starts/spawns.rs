@@ -1,5 +1,5 @@
 //! Which calls spawn, by the path the crate model places them at.
-use crate::engine::source::{SourceFile, ancestor, parent, walk};
+use crate::engine::source::{SourceFile, ancestor, walk};
 use crate::rust::crates::Model;
 use tree_sitter::Node;
 
@@ -33,6 +33,8 @@ const MAKERS: &[(&str, &str)] = &[
     ("std::thread::Builder::new", "std::thread::Builder"),
     ("tokio::runtime::Handle::current", "tokio::runtime::Handle"),
     ("tokio::runtime::Runtime::new", "tokio::runtime::Handle"),
+    ("tokio::runtime::Builder::new_current_thread", "tokio::runtime::Handle"),
+    ("tokio::runtime::Builder::new_multi_thread", "tokio::runtime::Handle"),
 ];
 
 pub struct Spawn {
@@ -85,6 +87,9 @@ fn made_by<'f>(file: &SourceFile, model: &Model<'f>, value: Node<'f>, depth: usi
 
 fn method_path<'f>(file: &SourceFile, model: &Model<'f>, function: Node<'f>) -> Option<String> {
     let name = file.text_of(function.child_by_field_name("field")?);
+    if !matches!(name, "spawn" | "spawn_blocking") {
+        return None;
+    }
     let made = made_by(file, model, function.child_by_field_name("value")?, 0)?;
     Some(format!("{made}::{name}"))
 }
@@ -95,7 +100,6 @@ pub fn spawn<'f>(file: &SourceFile, model: &Model<'f>, call: Node<'f>) -> Option
         "field_expression" => method_path(file, model, function)?,
         _ => called(file, model, call)?,
     };
-    parent(call)?;
     let found = |table: &[(&str, &'static str)]| table.iter().find(|(name, _)| *name == path).map(|(_, via)| *via);
     let with = found(WITH_HANDLE).map(|via| Spawn { via, handle: true });
     with.or_else(|| found(WITHOUT_HANDLE).map(|via| Spawn { via, handle: false }))

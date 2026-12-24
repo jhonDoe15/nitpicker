@@ -22,6 +22,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
+pub use scope::plain as plain_name;
 pub use manifest::{Dependency, Package};
 pub use resolve::Model;
 pub(in crate::rust) use resolve::Cache;
@@ -43,11 +44,6 @@ pub fn module_name(file: &Path) -> Option<String> {
         name = format!("{name}[{}]", within(&package.crates[root].root).join("/"));
     }
     Some(std::iter::once(name).chain(module).collect::<Vec<_>>().join("::"))
-}
-
-/// A name without the `r#` of a raw identifier.
-pub fn plain_name(name: &str) -> String {
-    scope::plain(name)
 }
 
 /// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.

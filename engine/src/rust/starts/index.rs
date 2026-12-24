@@ -9,19 +9,7 @@ use std::path::Path;
 use tree_sitter::Node;
 
 /// Methods that run the closure they are given before they return.
-const RUNNING: &[&str] = &[
-    "all",
-    "and_then",
-    "any",
-    "filter",
-    "filter_map",
-    "flat_map",
-    "for_each",
-    "inspect",
-    "map",
-    "map_err",
-    "retain",
-];
+const RUNNING: &[&str] = &["all", "and_then", "any", "for_each", "map_err", "retain"];
 /// Functions that run the closure they are given before they return.
 const SCOPES: &[&str] = &["std::thread::scope", "rayon::scope"];
 const SELF_TYPE: &str = "Self::";
@@ -71,7 +59,7 @@ impl<'f> Reader<'f> {
         let mut inline = Vec::new();
         let mut at = parent(node);
         while let Some(inner) = at {
-            if inner.kind() == "mod_item"
+            if matches!(inner.kind(), "mod_item" | "function_item")
                 && let Some(name) = inner.child_by_field_name("name")
             {
                 inline.push(plain_name(self.file.text_of(name)));
@@ -109,6 +97,24 @@ impl<'f> Reader<'f> {
         Some(format!("{owner}::{name}"))
     }
 
+    /// The function declared in a block around the call, which a bare name means before any item of the module.
+    fn local(&self, call: Node<'f>, name: &str) -> Option<String> {
+        let mut at = parent(call);
+        while let Some(holder) = at {
+            let declared = (holder.kind() == "block").then(|| {
+                named_children(holder).into_iter().find(|item| {
+                    let named = item.child_by_field_name("name");
+                    item.kind() == "function_item" && named.is_some_and(|found| self.file.text_of(found) == name)
+                })
+            });
+            if let Some(function) = declared.flatten() {
+                return self.path_of(function);
+            }
+            at = parent(holder);
+        }
+        None
+    }
+
     /// The path a callee expression names.
     fn named(&self, call: Node<'f>, callee: Node<'f>) -> Option<String> {
         let text = self.file.text_of(callee);
@@ -124,7 +130,9 @@ impl<'f> Reader<'f> {
             "generic_function" => self.named(call, callee.child_by_field_name("function")?),
             _ => match text.strip_prefix(SELF_TYPE) {
                 Some(rest) => self.owner(call).map(|owner| format!("{owner}::{rest}")),
-                None => self.model.resolve_written(callee, text),
+                None => self
+                    .local(call, text)
+                    .or_else(|| self.model.resolve_written(callee, text)),
             },
         }
     }
@@ -146,15 +154,20 @@ impl<'f> Reader<'f> {
         let text = call
             .child_by_field_name("function")
             .map_or("", |function| self.file.text_of(function));
-        let last: Vec<&str> = text.lines().map(str::trim).collect();
-        format!("{}()", last.concat())
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        format!("{}()", lines.concat())
     }
 
     fn call(&self, node: Node<'f>) -> Option<Call> {
         let callee = node.child_by_field_name("function")?;
-        let label = self.label(node);
         let (line, column) = (self.file.line(node), node.start_position().column + 1);
-        let direct = spawn(self.file, &self.model, node).and_then(|found| {
+        let found = spawn(self.file, &self.model, node);
+        let target = self.named(node, callee);
+        if found.is_none() && target.is_none() {
+            return None;
+        }
+        let label = self.label(node);
+        let direct = found.and_then(|found| {
             let fate = if found.handle {
                 fate(self.file, node)
             } else {
@@ -170,7 +183,6 @@ impl<'f> Reader<'f> {
             };
             (fate != Fate::Handed).then_some(start)
         });
-        let target = self.named(node, callee);
         let awaited = parent(node).is_some_and(|holder| holder.kind() == "await_expression");
         Some(Call {
             line,
@@ -223,10 +235,7 @@ impl<'f> Reader<'f> {
             }
             "closure_expression" | "async_block" => runs = runs && self.runs_here(node),
             "call_expression" => {
-                if let Some(call) = self
-                    .call(node)
-                    .filter(|call| call.direct.is_some() || call.target.is_some())
-                {
+                if let Some(call) = self.call(node) {
                     match function.filter(|_| runs) {
                         Some(function) => out.functions[function].calls.push(call),
                         None => out.calls.push(call),

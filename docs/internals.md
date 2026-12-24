@@ -966,7 +966,7 @@ Known limits:
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks
 `starts::model(files)` and gets, for each call that starts something: `via` (`task`, `blocking`, `thread`, `pool`),
-`waited` (the handle is stored in a field or aborted), the `task` that runs apart, the `site` of the spawn and the
+`waited` (the handle is stored in or pushed into a field, or aborted), the `task` that runs apart, the `site` of the spawn and the
 call `path`. A handle that is awaited, joined, returned or passed on is not a start. An `async fn` passes on what it
 starts only where it is awaited.
 
@@ -983,8 +983,13 @@ Known limits:
   call through a macro. A spawn method on a value is read only when `Builder::new`, `Handle::current` or
   `Runtime::new` makes the value in the same chain or `let`.
 - Macro bodies are not read, so a spawn inside one is missed and a handle used inside one counts as handed on.
+- Of several functions with one path (`cfg` variants, two trait impls on a type) only the kinds of start every one
+  of them makes are passed on. A trait's default method is not followed from a call on the implementing type, nor is
+  `<Self>::`.
+- `block_on` and `timeout` are not read as awaiting the future they are given.
 - A handle assigned through a reference or placed in a struct literal counts as handed on, even if it is only kept.
-- Closures are read as part of the caller only for common iterator methods, `scope` and awaited `async` blocks.
+- Closures are read as part of the caller only for `for_each`, `any`, `all`, `retain`, `and_then`, `map_err`,
+  `scope` and awaited `async` blocks; lazy adapters such as `map` are not.
   What a spawned block itself leaves running is not added to the caller.
 - A path longer than 8 calls keeps its first 7 and its last.
 

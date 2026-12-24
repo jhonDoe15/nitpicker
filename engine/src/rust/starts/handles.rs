@@ -11,8 +11,21 @@ pub enum Fate {
     Handed,
 }
 
-const UNWRAPPING: &[&str] = &["expect", "unwrap"];
-const DISCARDING: &[&str] = &["drop", "forget"];
+const DISCARDING: &[&str] = &[
+    "drop",
+    "mem::drop",
+    "mem::forget",
+    "std::mem::drop",
+    "std::mem::forget",
+    "core::mem::drop",
+    "core::mem::forget",
+];
+/// Methods that hand the same handle, or its `Result`, on to whatever follows.
+const PASSING: &[&str] = &["context", "expect", "map_err", "ok", "unwrap", "with_context"];
+/// Calls that only wrap the handle they are given.
+const WRAPPING: &[&str] = &["Arc::new", "Box::new", "Ok", "Some"];
+/// Methods that put their argument into the collection or slot they are called on.
+const STORING: &[&str] = &["insert", "push", "push_back", "replace"];
 /// Methods that look at a handle and leave the work as it was.
 const LOOKING: &[&str] = &["is_finished", "thread", "id", "abort_handle"];
 
@@ -33,14 +46,40 @@ fn method<'f, 't>(file: &'f SourceFile, value: Node<'t>) -> Option<(&'f str, Nod
     Some((field(file, access), call))
 }
 
-fn discards(file: &SourceFile, arguments: Node) -> bool {
-    let Some(call) = parent(arguments).filter(|call| call.kind() == "call_expression") else {
-        return false;
-    };
+/// The call whose arguments these are, and the path it names.
+fn called<'f, 't>(file: &'f SourceFile, arguments: Node<'t>) -> Option<(&'f str, Node<'t>)> {
+    let call = parent(arguments).filter(|call| call.kind() == "call_expression")?;
     let name = call
         .child_by_field_name("function")
-        .map_or("", |function| file.text_of(function));
-    DISCARDING.contains(&name.rsplit("::").next().unwrap_or(name))
+        .map(|function| file.text_of(function))?;
+    Some((name, call))
+}
+
+fn discards(file: &SourceFile, arguments: Node) -> bool {
+    called(file, arguments).is_some_and(|(name, _)| DISCARDING.contains(&name))
+}
+
+/// Whether the call stores its arguments in a field.
+fn stores(file: &SourceFile, call: Node) -> bool {
+    let access = call.child_by_field_name("function");
+    access
+        .filter(|access| access.kind() == "field_expression")
+        .is_some_and(|access| {
+            let receiver = access.child_by_field_name("value");
+            STORING.contains(&field(file, access)) && receiver.is_some_and(|value| value.kind() == "field_expression")
+        })
+}
+
+/// Whether the expression is the value of the one that holds it, as a branch or a block's last expression is.
+fn passes_up(node: Node, holder: Node) -> bool {
+    match holder.kind() {
+        "try_expression" | "parenthesized_expression" | "unsafe_block" | "block" | "else_clause" => true,
+        "if_expression" => !is(node, "condition", holder),
+        "match_arm" => is(node, "value", holder),
+        "match_block" => true,
+        "match_expression" => !is(node, "value", holder),
+        _ => false,
+    }
 }
 
 /// What one read of the bound handle does with it; `None` when it only looks.
@@ -101,24 +140,25 @@ pub fn fate(file: &SourceFile, spawn: Node) -> Fate {
     while let Some(holder) = parent(node) {
         if let Some((name, call)) = method(file, node) {
             match name {
-                name if UNWRAPPING.contains(&name) => node = call,
                 "abort" => return Fate::Kept,
-                name if LOOKING.contains(&name) => node = call,
+                name if PASSING.contains(&name) || LOOKING.contains(&name) => node = call,
                 _ => return Fate::Handed,
             }
             continue;
         }
+        if passes_up(node, holder) {
+            node = holder;
+            continue;
+        }
         match holder.kind() {
-            "try_expression" | "parenthesized_expression" => node = holder,
             "expression_statement" => return Fate::Dropped,
             "let_declaration" => return bound(file, holder),
-            "arguments" => {
-                return if discards(file, holder) {
-                    Fate::Dropped
-                } else {
-                    Fate::Handed
-                };
-            }
+            "arguments" => match called(file, holder) {
+                Some((name, call)) if WRAPPING.contains(&name) => node = call,
+                Some((_, call)) if stores(file, call) => return Fate::Kept,
+                _ if discards(file, holder) => return Fate::Dropped,
+                _ => return Fate::Handed,
+            },
             "assignment_expression" => {
                 let left = holder.child_by_field_name("left");
                 return match left.map(|left| (left.kind(), file.text_of(left))) {

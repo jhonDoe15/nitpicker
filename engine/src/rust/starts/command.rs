@@ -1,13 +1,12 @@
 //! `rust-starts --files <list> --out <file>`: one finding for every call of the listed files that leaves work
 //! running, and the same answers for the engine's own rules.
 use super::Start;
-use super::index::{self, Call, File, Function};
-use super::summaries::{inherited, solve};
+use super::index::{self, Call, File};
+use super::summaries::{Definitions, inherited, solve};
 use crate::cli::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::engine::{self, Language};
 use crate::rust::Rust;
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub const RULE: &str = "_LeftoverWork";
@@ -41,10 +40,10 @@ pub fn model(paths: &[String]) -> (Vec<Leftover>, Vec<(usize, &'static str)>) {
             Err(reason) => unread.push((number, reason)),
         }
     }
-    let mut functions: HashMap<&str, &Function> = HashMap::new();
+    let mut functions = Definitions::new();
     for (_, file) in &files {
         for function in &file.functions {
-            functions.entry(&function.path).or_insert(function);
+            functions.entry(&function.path).or_default().push(function);
         }
     }
     let known = solve(&functions);

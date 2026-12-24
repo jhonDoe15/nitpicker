@@ -13,12 +13,12 @@ pub struct Keeper {
 
 impl Keeper {
     pub fn start(&mut self) {
-        self.handle = Some(tokio::spawn(work()));
-        self.list.push(thread::spawn(job));
+        self.handle = Some(tokio::spawn(work())); // start: task kept
+        self.list.push(thread::spawn(job)); // start: thread kept
     }
 
     pub fn restart(&mut self) {
-        self.handle.replace(tokio::spawn(work()));
+        self.handle.replace(tokio::spawn(work())); // start: task kept
     }
 
     pub fn store(&mut self, slots: &mut [Option<thread::JoinHandle<()>>]) {
@@ -81,4 +81,44 @@ pub fn declared_not_run() -> impl Fn() {
 
 pub fn calls_declarer() {
     declared_not_run();
+}
+
+pub fn discarded(flag: u8) {
+    thread::Builder::new().spawn(job).ok(); // start: thread
+    match flag {
+        0 => tokio::spawn(work()), // start: task
+        _ => tokio::spawn(work()), // start: task
+    };
+    unsafe { thread::spawn(job) }; // start: thread
+    let runtime = tokio::runtime::Builder::new_multi_thread().build().unwrap();
+    runtime.spawn(work()); // start: task
+}
+
+struct Tracker;
+
+impl Tracker {
+    fn forget(_handle: tokio::task::JoinHandle<()>) {}
+}
+
+pub fn passed_to_a_namesake() {
+    Tracker::forget(tokio::spawn(work()));
+}
+
+#[cfg(unix)]
+fn platform() {}
+
+#[cfg(not(unix))]
+fn platform() {
+    thread::spawn(job); // start: thread
+}
+
+fn worker() {
+    thread::spawn(job); // start: thread
+}
+
+pub fn look_alikes(ids: &[u32]) {
+    platform();
+    ids.iter().map(|_| worker());
+    fn worker() {}
+    worker();
 }
