@@ -4785,10 +4785,21 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
-The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
-the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
-found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
-and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
+Known differences from javac:
+
+- A cast to a raw type that the code does not compile without is not reported (#5113), when the engine can show it: a
+  branch of the `?:` or `switch` it is on does not fit the type arguments the place wants
+  (`List<Integer> x = (List) (f ? raw : names)`), or the call it is on returns a type javac infers and fits two
+  overloads (`new EnumMap((Class) load())`). javac calls such a cast redundant because the operand has that type once
+  it is there. The report names each as `needed-cast`, so that nitpicker drops the row javac gives for a file handed
+  back to it. Needed casts that only a full type inference can tell are still reported, as javac does.
+- With `--lombok` (#4519) the members Lombok writes come from the class files of the compile (`--classes`), and a row on
+  a field is given once, where javac gives it once more for each member Lombok wrote from the field. A type annotation
+  that is part of a raw type's name (`found raw type: @lombok.NonNull List`) is left out. A file with
+  `@Getter(lazy = true)`, `@Delegate`, `@ExtensionMethod` or a Lombok annotation the engine does not know is handed back.
+
+`parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json` and the class files of the
+`lombok` fixtures, and a test in `tests/javac_lint.rs` lists what differs on them.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then

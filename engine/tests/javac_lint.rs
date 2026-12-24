@@ -4,8 +4,9 @@
 //! It runs once per javac major the engine matches (`MAJORS`), with that JDK as `--jdk`, against the rows
 //! `parity/javac/lint.sh` wrote with the same JDK. Rows are compared as a multiset of file, line, rule and text, except
 //! the categories a file is handed back for, which must be the ones `HANDED_BACK` lists.
-//! The `lombok` folder has a test of its own: the engine does not stand in for a lint compile with Lombok yet, and the
-//! test keeps the list of what is still different (`LOMBOK_DIFFERENCES`).
+//! `NEEDED_CASTS` lists the casts javac calls redundant although the code does not compile without them.
+//! The `lombok` folder has a test of its own, against the lint compile with Lombok, which keeps the list of what is
+//! different (`LOMBOK_DIFFERENCES`).
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,7 +18,6 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("calls/c/Open.java", "cast"),
     ("calls/c/Open.java", "unchecked"),
     ("cast/p/Anon.java", "unchecked"),
-    ("cast/p/C.java", "unchecked"),
     ("cast/p/Outer.java", "cast"),
     ("cast/p/Outer.java", "unchecked"),
     ("cast/p/Unsure.java", "cast"),
@@ -34,6 +34,20 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),
     ("members/m/Use.java", "unchecked"),
+    ("members/m/WhenGuards.java", "deprecation"),
+    ("members/m/WhenGuards.java", "removal"),
+    ("members/m/WhenGuards.java", "unchecked"),
+    ("names/n/Branches.java", "cast"),
+    ("names/n/Branches.java", "unchecked"),
+    ("names/n/InferredVars.java", "unchecked"),
+    ("names/n/KeptBranches.java", "cast"),
+    ("names/n/KeptBranches.java", "unchecked"),
+    ("names/n/KeptCasts.java", "unchecked"),
+    ("names/n/NeededCasts.java", "cast"),
+    ("names/n/NeededCasts.java", "unchecked"),
+    ("names/n/Permits.java", "unchecked"),
+    ("names/n/SilentCasts.java", "cast"),
+    ("names/n/WildVars.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),
@@ -47,6 +61,16 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("release8/b/User2.java", "removal"),
     ("unchecked/r/Handed.java", "unchecked"),
     ("unchecked/u/Handed.java", "unchecked"),
+];
+
+/// The rows of the casts the engine names as needed, which it does not report, so that nitpicker can drop the ones javac
+/// gives for a file handed back to it.
+const NEEDED_CASTS: &[(&str, u64, &str)] = &[
+    ("names/n/NeededCasts.java", 23, "redundant cast to List"),
+    ("names/n/NeededCasts.java", 24, "redundant cast to List"),
+    ("names/n/NeededCasts.java", 25, "redundant cast to Class"),
+    ("names/n/NeededCasts.java", 26, "redundant cast to Class"),
+    ("names/n/NeededCasts.java", 27, "redundant cast to List"),
 ];
 
 /// What a javac before 21 adds to `HANDED_BACK`: casts to arrays of `? extends Object` types, whose verdict depends on
@@ -77,26 +101,29 @@ fn jdk_of(major: u32) -> Option<PathBuf> {
 const LOMBOK: &str = "lombok";
 
 /// What the engine answers otherwise than the lint compile with Lombok (`lint.sh --lombok`): a file and category it
-/// hands back, a row it does not have, and a row only it has.
+/// hands back, and in the files it answers, a row it does not have and a row only it has. javac names a raw type with the type annotations on it.
+/// Rows are compared as a set: javac gives the row of a raw field once more for the members Lombok wrote from it.
 const LOMBOK_DIFFERENCES: &[&str] = &[
-    "handed back: lombok/l/Entity.java deprecation",
-    "handed back: lombok/l/Entity.java removal",
-    "handed back: lombok/l/Entity.java unchecked",
+    "handed back: lombok/f/Lazy.java cast",
+    "handed back: lombok/f/Lazy.java dep-ann",
+    "handed back: lombok/f/Lazy.java deprecation",
+    "handed back: lombok/f/Lazy.java rawtypes",
+    "handed back: lombok/f/Lazy.java removal",
+    "handed back: lombok/f/Lazy.java strictfp",
+    "handed back: lombok/f/Lazy.java synchronization",
+    "handed back: lombok/f/Lazy.java unchecked",
+    "handed back: lombok/f/More.java unchecked",
+    "handed back: lombok/f/Uses.java unchecked",
+    "handed back: lombok/l/Service.java cast",
+    "handed back: lombok/l/Service.java dep-ann",
+    "handed back: lombok/l/Service.java deprecation",
+    "handed back: lombok/l/Service.java rawtypes",
+    "handed back: lombok/l/Service.java removal",
+    "handed back: lombok/l/Service.java strictfp",
+    "handed back: lombok/l/Service.java synchronization",
     "handed back: lombok/l/Service.java unchecked",
-    "missed: lombok/l/Entity.java:57 unchecked unchecked conversion",
-    "missed: lombok/l/Entity.java:57 unchecked unchecked method invocation: method hosts in class SettingsBuilder is applied to given types",
-    "missed: lombok/l/Entity.java:58 unchecked unchecked call to add(E) as a member of the raw type List",
-    "missed: lombok/l/Service.java:18 rawtypes found raw type: @lombok.NonNull Entity",
-    "missed: lombok/l/Service.java:23 unchecked unchecked conversion",
-    "missed: lombok/l/Service.java:23 unchecked unchecked method invocation: constructor <init> in class Service is applied to given types",
-    "missed: lombok/l/Service.java:30 unchecked unchecked call to add(E) as a member of the raw type List",
-    "missed: lombok/l/Service.java:31 unchecked unchecked call to setPayload(T) as a member of the raw type @lombok.NonNull Entity",
-    "missed: lombok/l/Service.java:41 unchecked unchecked call to add(E) as a member of the raw type List",
-    "missed: lombok/l/Service.java:42 unchecked unchecked conversion",
-    "missed: lombok/l/Service.java:42 unchecked unchecked method invocation: method count in class Legacy is applied to given types",
-    "extra: lombok/l/Service.java:18 rawtypes found raw type: Entity",
-    "extra: lombok/l/Service.java:20 rawtypes found raw type: List",
-    "extra: lombok/l/Service.java:20 unchecked unchecked call to ArrayList(Collection<? extends E>) as a member of the raw type ArrayList",
+    "missed: lombok/f/Uses.java:44 rawtypes found raw type: @lombok.NonNull List",
+    "extra: lombok/f/Uses.java:44 rawtypes found raw type: List",
 ];
 
 fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32), more: &[&str]) -> (Vec<Row>, BTreeSet<(String, String)>) {
@@ -174,6 +201,12 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
         .map(|(file, rule)| (file.to_string(), rule.to_string()))
         .collect();
     assert_eq!(handed, listed, "hand-backs with javac {major}");
+    let (needed, found): (Vec<Row>, Vec<Row>) = found.into_iter().partition(|row| row.2 == "needed-cast");
+    let named: BTreeSet<(&str, u64, &str)> = needed.iter().map(|(file, line, _, text)| (file.as_str(), *line, text.as_str())).collect();
+    assert_eq!(named, NEEDED_CASTS.iter().copied().collect(), "needed casts with javac {major}");
+    for (file, line, text) in NEEDED_CASTS {
+        assert!(expected.contains(&(file.to_string(), *line, "cast".to_string(), text.to_string())), "javac {major} does not report {file}:{line}");
+    }
     let kept = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
     let mut diff = counted(expected.iter().filter(|row| kept(row)).cloned());
     for (row, count) in counted(found.into_iter().filter(|row| kept(row))) {
@@ -188,7 +221,7 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
 /// The annotations of Lombok as class files, which a build has on its class path.
 fn lombok_api(jdk: &Path, to: &Path) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/javac-lint-lombok-api/lombok");
-    let folders = [from.clone(), from.join("extern/slf4j")];
+    let folders = [from.clone(), from.join("extern/slf4j"), from.join("extern/java"), from.join("experimental")];
     let files = folders.iter().flat_map(|folder| std::fs::read_dir(folder).expect("folder")).map(|entry| entry.expect("entry").path());
     let sources: Vec<PathBuf> = files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect();
     let status = Command::new(jdk.join("bin").join("javac")).arg("-d").arg(to).args(sources).status().expect("javac runs");
@@ -204,11 +237,14 @@ fn lombok_sources_differ_from_the_lint_compile_only_where_listed() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let api = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-lombok-{}", std::process::id()));
     lombok_api(&jdk, &api);
-    let flags = ["--lombok", "--lombok-version", "1.18.46", "--classpath", api.to_str().expect("path")];
+    let classes = root.join("fixtures/javac-lint-lombok-classes");
+    let (api_path, classes_path) = (api.to_str().expect("path"), classes.to_str().expect("path"));
+    let flags = ["--lombok", "--lombok-version", "1.18.46", "--classpath", api_path, "--classes", classes_path];
     let (found, handed) = found_in(&root.join("fixtures/javac-lint").join(LOMBOK), LOMBOK, (&jdk, 21), &flags);
     let _ = std::fs::remove_dir_all(&api);
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected/javac-lint-lombok.json")).expect("expected")).expect("rows");
-    let (expected, found): (BTreeSet<Row>, BTreeSet<Row>) = (expected.into_iter().collect(), found.into_iter().collect());
+    let answered = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
+    let (expected, found): (BTreeSet<Row>, BTreeSet<Row>) = (expected.into_iter().filter(answered).collect(), found.into_iter().filter(answered).collect());
     let shown = |(file, line, rule, text): &Row| format!("{file}:{line} {rule} {text}");
     let mut differences: Vec<String> = handed.iter().map(|(file, rule)| format!("handed back: {file} {rule}")).collect();
     differences.extend(expected.difference(&found).map(|row| format!("missed: {}", shown(row))));
