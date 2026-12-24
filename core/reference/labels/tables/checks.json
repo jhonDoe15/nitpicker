@@ -15,6 +15,7 @@
   "coupling/feature-cycle": ["maintainability"],
   "coupling/feature-internal-import": ["maintainability"],
   "coupling/foreign-feature-persistence": ["maintainability", "persistence"],
+  "coupling/needless-public-type": ["maintainability", "simplification"],
   "coupling/package-cycle": ["maintainability"],
   "coupling/shared-imports-feature": ["maintainability"],
   "coupling/shared-used-by-one-feature": ["maintainability"],

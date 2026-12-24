@@ -20,6 +20,7 @@ import { readNullFallThroughFindings } from '../../adapters/review-rules/null-fa
 import { readNullableReturnFindings } from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
 import { readRoundTripFindings } from '../../adapters/review-rules/round-trips/round-trips.mts';
 import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
+import { readNeedlessPublicTypeFindings } from '../../adapters/review-rules/needless-public/needless-public-types.mts';
 import { readTestOnlyClassFindings } from '../../adapters/review-rules/test-only/test-only-classes.mts';
 import { readTestRuntimeFindings } from '../../adapters/test-runtime/test-runtime-findings.mts';
 import { outerClass } from '../../ingest/class-names.mts';
@@ -135,10 +136,15 @@ export const featureGraphOf: (
   projectRoot: string,
   options: Omit<WideOptions, 'policy'> & { readonly policy: Readonly<Record<string, unknown>> },
 ) => FeatureGraph = readFeatureGraph;
-export const testOnlyFindings: (
+export function testOnlyFindings(
   projectRoot: string,
   options: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
-) => JavaFinding[] = readTestOnlyClassFindings;
+): JavaFinding[] {
+  return [
+    ...readTestOnlyClassFindings(projectRoot, options),
+    ...readNeedlessPublicTypeFindings(projectRoot, options),
+  ];
+}
 export const testRuntimeFindings: (
   projectRoot: string,
   options: { readonly projects: readonly ReportProject[] },
