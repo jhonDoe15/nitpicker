@@ -30,8 +30,8 @@ const SHUFFLE = new RegExp(String.raw`${HEAD}Collections\s*\.\s*shuffle\s*\(`, '
 const UNSEEDED_EXTENSION = /(?<!\bMath\s*)\.\s*(random|randomOrNull|shuffled|shuffle)\s*\(\s*\)/gu;
 const UUID_DRAW = new RegExp(String.raw`${HEAD}UUID\s*\.\s*randomUUID\s*\(\s*\)`, 'gu');
 
-function hit(match: RegExpExecArray, family: string, length = match[0].length): ClockHit {
-  return { offset: match.index, end: match.index + length, family };
+function hit(match: RegExpExecArray, family: string): ClockHit {
+  return { offset: match.index, end: match.index + match[0].length, family };
 }
 
 function drawsSeedless(scanned: TestScanned): ClockHit[] {

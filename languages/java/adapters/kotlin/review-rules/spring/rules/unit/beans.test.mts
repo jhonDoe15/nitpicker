@@ -43,3 +43,38 @@ describe('SpringBeanCollectionState in Kotlin', () => {
     expect(found).toEqual(expected);
   });
 });
+
+describe('SpringImmutableBeans in Kotlin', () => {
+  const shared = ['2 Carts.owner', '3 Carts.made'];
+  const unshared = ['3 Carts.made'];
+
+  it.each([
+    { scoped: [], expected: shared },
+    { scoped: [annotation(SCOPE, '"singleton"')], expected: shared },
+    { scoped: [annotation(SCOPE, 'ConfigurableBeanFactory.SCOPE_SINGLETON')], expected: shared },
+    { scoped: [annotation(SCOPE, '"application"')], expected: shared },
+    { scoped: [annotation(SCOPE, 'WebApplicationContext.SCOPE_APPLICATION')], expected: shared },
+    { scoped: [annotation(SCOPE, '"prototype"')], expected: unshared },
+    { scoped: [annotation(SCOPE, 'ConfigurableBeanFactory.SCOPE_PROTOTYPE')], expected: unshared },
+    {
+      scoped: [annotation('org.springframework.batch.core.configuration.annotation.StepScope')],
+      expected: unshared,
+    },
+  ])('leaves the fields of an unshared bean alone for $scoped', ({ scoped, expected }) => {
+    const found = reported(
+      {
+        classes: [
+          klass('Carts', { annotations: [COMPONENT, ...scoped] }),
+          klass('Carts.Companion', { kind: 'companion' }),
+        ],
+        properties: [
+          property('owner', 'Carts', { line: 2, var: true }),
+          property('made', 'Carts.Companion', { line: 3, var: true }),
+        ],
+      },
+      { rules: ['SpringImmutableBeans'] },
+    );
+
+    expect(found).toEqual(expected);
+  });
+});
