@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, objectOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { PACKAGE_ROOT, resolveTool } from '../tool-resolution.mts';
 import { shippedCompilerManifest } from './shipped-compiler.mts';
 
@@ -16,10 +16,8 @@ function manifestAt(file: string): unknown {
 }
 
 function entriesOf(manifest: unknown, field: string): [string, string][] {
-  return Object.entries(Object(fieldOf(manifest, field))).map(([name, value]) => [
-    name,
-    textOf(value),
-  ]);
+  const entries = fieldOf(manifest, field);
+  return Object.entries(objectOf(entries) ?? {}).map(([name, value]) => [name, textOf(value)]);
 }
 
 const manifest = manifestAt(path.join(PACKAGE_ROOT, 'package.json'));
@@ -38,7 +36,7 @@ it('resolves a compiler shipped inside the package before an installed one', () 
     path.join(folder, 'package.json'),
   );
   expect(shippedCompilerManifest('typescript-js-api', root)).toBeUndefined();
-  expect(resolveTool('@typescript/native', { packageRoot: root }).root).toMatch(/typescript7$/u);
+  expect(resolveTool('@typescript/native', { packageRoot: root }).root).toBe(realpathSync(folder));
 });
 
 it('installs no second package that could take over the tsc command of a project', () => {

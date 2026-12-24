@@ -13,7 +13,11 @@ export function shipCompilers(root = PACKAGE_ROOT) {
   cleanCompilers(root);
   for (const [name, folder] of Object.entries(folders)) {
     const source = path.dirname(findPackageJSON(name, from));
-    cpSync(source, path.join(root, folder), {
+    const target = path.resolve(root, folder);
+    if (!target.startsWith(path.resolve(root, SHIPPED_ROOT) + path.sep)) {
+      throw new Error(`${folder} is outside ${SHIPPED_ROOT}`);
+    }
+    cpSync(source, target, {
       recursive: true,
       dereference: true,
       filter: (file) => path.basename(file) !== 'node_modules',
