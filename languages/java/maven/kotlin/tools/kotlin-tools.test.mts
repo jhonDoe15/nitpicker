@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { spawnResult } from '../../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
-import { resolvedTool } from '../../typed/kotlin-types.mts';
+import { type KotlinModule, resolvedTool } from '../../typed/kotlin-types.mts';
 import { lintedRoots } from './kotlin-files.mts';
 import { runDetekt } from './kotlin-detekt.mts';
 import { runKotlinFormatter } from './kotlin-format.mts';
@@ -19,7 +19,11 @@ afterEach(() => {
   trees.cleanup();
 });
 
-function workspace(files: Readonly<Record<string, string>>) {
+function workspace(files: Readonly<Record<string, string>>): {
+  basedir: string;
+  reportDir: string;
+  module: KotlinModule;
+} {
   const basedir = trees.tree({ 'reports/.keep': '', ...files });
   return {
     basedir,
@@ -31,7 +35,12 @@ function workspace(files: Readonly<Record<string, string>>) {
       buildDirectory: path.join(basedir, 'target'),
       sourceRoots: [],
       testSourceRoots: [],
-      kotlin: { sourceRoots: [path.join(basedir, 'src')], testSourceRoots: [], allOpen: false },
+      kotlin: {
+        sourceRoots: [path.join(basedir, 'src')],
+        testSourceRoots: [],
+        allOpen: { annotations: [], presets: [] },
+        jdkToolchain: undefined,
+      },
     },
   };
 }
