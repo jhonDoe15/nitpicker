@@ -3,9 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
 import { awaitSessionEffects, requestIdOf, submitEffectsModule } from './effects-requests.mts';
 import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
+import { requestedOutputs } from './test-support/requested-outputs.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-requests-');
 
@@ -39,10 +40,7 @@ function setup() {
 
 function recordingRun(started: number[]) {
   return (argumentList: readonly string[]): EngineRun => {
-    const request = parseJson(readFileSync(argumentList[1] ?? '', 'utf8'));
-    const outputs = listOf(fieldOf(request, 'modules')).map((module) =>
-      textOf(fieldOf(module, 'output')),
-    );
+    const outputs = requestedOutputs(argumentList);
     started.push(outputs.length);
     for (const output of outputs) {
       writeFileSync(output, '{"run":true}\n');

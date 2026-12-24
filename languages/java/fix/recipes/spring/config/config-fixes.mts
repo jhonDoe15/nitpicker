@@ -140,19 +140,25 @@ function defaultedPlaceholder(item: string): Pick<Level, 'list' | 'opener'> | un
     : { opener, list: item.slice(opener.length, -1) };
 }
 
+function keepItem(item: string, parts: string[], levels: Level[]): boolean {
+  if (!isOffending(item)) {
+    parts.push(item);
+    return true;
+  }
+  const inner = defaultedPlaceholder(item);
+  if (inner !== undefined) {
+    levels.push({ ...inner, parts: [], into: parts, at: parts.push(item) - 1 });
+    return true;
+  }
+  return !item.includes('${');
+}
+
 function narrowedParts(list: string): string[] | undefined {
   const narrowed: string[] = [];
   const levels: Level[] = [{ list, opener: '', parts: narrowed, into: [], at: 0 }];
   for (const { list: items, parts } of levels) {
-    for (const item of topLevelItems(items)) {
-      const inner = isOffending(item) ? defaultedPlaceholder(item) : undefined;
-      if (inner !== undefined) {
-        levels.push({ ...inner, parts: [], into: parts, at: parts.push(item) - 1 });
-      } else if (!isOffending(item)) {
-        parts.push(item);
-      } else if (item.includes('${')) {
-        return undefined;
-      }
+    if (!topLevelItems(items).every((item) => keepItem(item, parts, levels))) {
+      return undefined;
     }
   }
   for (const { opener, parts, into, at } of levels.slice(1).toReversed()) {
