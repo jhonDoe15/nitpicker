@@ -10,7 +10,7 @@ import {
   present,
   typeNode,
 } from '../tree/nodes.mts';
-import { operatorText } from './calls.mts';
+import { operatorText } from './prefixes.mts';
 
 const BLOCK_KIND = 'block';
 const CONDITION_FIELD = 'condition';

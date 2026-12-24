@@ -247,3 +247,17 @@ describe('the Kotlin syntax queries of near-duplicate extraction', () => {
     );
   });
 });
+
+describe('the name of a named argument', () => {
+  it('is no read when a comment stands before the equals sign', () => {
+    const roles = identifiersIn(parsed('fun f() { send(name /* key */ = value) }')).map((node) => [
+      node.text,
+      roleOf(node),
+    ]);
+
+    expect(roles.slice(-2)).toEqual([
+      ['name', 'other'],
+      ['value', 'reference'],
+    ]);
+  });
+});

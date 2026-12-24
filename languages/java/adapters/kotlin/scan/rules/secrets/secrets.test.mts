@@ -198,3 +198,17 @@ describe('lambdas that yield lambdas', () => {
     expect(found(hardcodedSecrets, 'val token = fetch { x -> { "a1b2c3d4e5" } }\n')).toEqual([]);
   });
 });
+
+describe('secrets written inside a template expression', () => {
+  it.each([
+    ['a keyed call', 'log("${m.put("password", "a1b2c3d4e5")}")\n'],
+    ['a named argument', 'log("${connect(password = "a1b2c3d4e5")}")\n'],
+    ['an indexed entry', 'log("${run { m["password"] = "a1b2c3d4e5" }}")\n'],
+  ])('reads %s', (_name, source) => {
+    expect(found(hardcodedSecrets, source)).toHaveLength(1);
+  });
+
+  it('takes no assignment from the text of a literal', () => {
+    expect(found(hardcodedSecrets, 'log("password = ${read()} ok")\n')).toEqual([]);
+  });
+});

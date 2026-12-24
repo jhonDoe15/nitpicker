@@ -166,3 +166,20 @@ describe('source that ends or breaks off inside a literal', () => {
     expect(closingIndex('f(x)', 0)).toBe(4);
   });
 });
+
+describe('backticked names', () => {
+  it('read quotes, braces and comment marks in a name as part of the name', () => {
+    const source = 'fun `say "hi {//`() { val a = "b" }\n';
+    const { code, comments, literals } = scanKotlinSource(source);
+
+    expect(code).toBe('fun `say  hi  //`() { val a = " " }\n');
+    expect(comments).toEqual([]);
+    expect(literals.map(({ text }) => text)).toEqual(['b']);
+  });
+
+  it('leaves a backtick in a string to the string', () => {
+    const { literals } = scanKotlinSource('val a = "`" + "x`"\n');
+
+    expect(literals.map(({ text }) => text)).toEqual(['`', 'x`']);
+  });
+});
