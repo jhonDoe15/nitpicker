@@ -398,9 +398,12 @@ fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
 }
 
 /// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate
-/// identity comparisons (#4279). The same shortcut behind any other condition is still reported.
+/// identity comparisons (#4279). The same shortcut behind any other condition is still reported. On a class that has
+/// no `equals`, nor a subtype in the sources with one, `==` and `equals` agree. An interface whose implementation has
+/// one, a class with its own, a JDK type, a record and a type variable are still reported.
 #[test]
 fn compare_objects_with_equals_skips_deliberate_identity() {
-    let reported: Vec<String> = (16..=24).map(|line| format!("Item.java:{line}")).collect();
+    let mut reported: Vec<String> = (16..=24).map(|line| format!("Item.java:{line}")).collect();
+    reported.extend([10, 11, 12, 13, 14, 16].map(|line| format!("Tree.java:{line}")));
     assert_eq!(lines("identity", "CompareObjectsWithEquals"), reported);
 }

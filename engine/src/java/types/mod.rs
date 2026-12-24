@@ -9,6 +9,7 @@ pub mod expr;
 pub mod field_uses;
 pub mod folding;
 pub mod guards;
+pub mod identity;
 pub mod index;
 pub(crate) mod jimage;
 mod manifest;

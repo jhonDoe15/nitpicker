@@ -1009,8 +1009,11 @@ no fixture.
   `CompareObjectsWithEquals` has no such skip for boxes and still reports the cached boxes and the null branch.
 - PMD `CompareObjectsWithEquals` (#4279): not reported when one side of `==` or `!=` is `this`, or when the comparison
   is the shortcut before a value test of the same two variables (`a == b || a.equals(b)`, `compareTo` or
-  `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. A class that does not
-  override `equals` is still reported, as the XPath rule cannot see that.
+  `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. Nor is it reported when the
+  type of either side has no `equals` of its own, decided as for `ReferenceEquality` (#3821): `==` and `equals` give
+  the same answer there. A `String`, boxed or other JDK type that can be extended, a record, a type variable and an
+  interface with an implementation in the sources that declares `equals` stay reported. PMD itself, when it runs the
+  rule for a module the engine hands back, cannot see that and still reports them.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
