@@ -149,7 +149,8 @@ public final class Lookup {
   }
 
   private static boolean overrides(MethodInfo method) {
-    return method.tree != null && Names.hasAnnotation(method.tree.getModifiers(), "Override");
+    MethodTree written = Objects.requireNonNull(method.tree);
+    return Names.hasAnnotation(written.getModifiers(), "Override");
   }
 
   public static String signature(MethodInfo method) {

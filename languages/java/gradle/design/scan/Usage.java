@@ -66,16 +66,16 @@ public final class Usage {
       case MethodInvocationTree call -> forward(use, call, call.getArguments().indexOf(child));
       case NewClassTree creation -> forward(use, creation, creation.getArguments().indexOf(child));
       default -> {
-        if (!inspected(child, parent)) {
+        if (!inspected(parent)) {
           use.hide();
         }
       }
     }
   }
 
-  private static boolean inspected(Tree child, Tree parent) {
+  private static boolean inspected(Tree parent) {
     return switch (parent) {
-      case MemberSelectTree select -> select.getExpression() == child;
+      case MemberSelectTree select -> true;
       case BinaryTree binary ->
           binary.getKind() == Tree.Kind.EQUAL_TO || binary.getKind() == Tree.Kind.NOT_EQUAL_TO;
       case InstanceOfTree check -> true;
@@ -183,7 +183,7 @@ public final class Usage {
     return switch (parent) {
       case AssignmentTree assignment -> assignment.getVariable() == select;
       case CompoundAssignmentTree compound -> compound.getVariable() == select;
-      case UnaryTree unary -> unary.getExpression() == select && Mutations.isStep(unary);
+      case UnaryTree unary -> Mutations.isStep(unary);
       default -> false;
     };
   }

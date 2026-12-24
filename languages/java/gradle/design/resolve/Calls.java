@@ -38,10 +38,7 @@ public final class Calls {
     if (call.getMethodSelect() instanceof IdentifierTree identifier) {
       return bare(identifier.getName().toString(), argc, c);
     }
-    if (call.getMethodSelect() instanceof MemberSelectTree select) {
-      return qualified(select, argc, c);
-    }
-    return Resolved.NONE;
+    return qualified((MemberSelectTree) call.getMethodSelect(), argc, c);
   }
 
   private Resolved creation(NewClassTree creation, Ctx c) {

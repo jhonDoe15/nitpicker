@@ -193,7 +193,7 @@ public final class Decisions {
 
   public @Nullable Map<String, Object> disjunction(BinaryTree tree, Set<Tree> consumed) {
     Test test = test(tree, consumed);
-    if (test == null || test.constants().size() < 2) {
+    if (test == null) {
       return null;
     }
     return decision(test.subject(), new Arms(List.of(test.constants()), false), unit.line(tree));

@@ -97,14 +97,14 @@ public final class Prepare {
   }
 
   private static boolean isSetter(MethodInfo method) {
-    if (method.tree == null
-        || !method.name.startsWith("set")
+    BlockTree body = method.body();
+    if (!method.name.startsWith("set")
         || method.params.size() != 1
-        || method.tree.getBody() == null
-        || method.tree.getBody().getStatements().size() != 1) {
+        || body == null
+        || body.getStatements().size() != 1) {
       return false;
     }
-    StatementTree statement = method.tree.getBody().getStatements().get(0);
+    StatementTree statement = body.getStatements().get(0);
     return statement instanceof ExpressionStatementTree expression
         && expression.getExpression() instanceof AssignmentTree;
   }

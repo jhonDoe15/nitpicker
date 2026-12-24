@@ -134,9 +134,6 @@ public final class Surface {
 
   private boolean framework(AnnotationTree annotation, TypeInfo owner) {
     List<String> parts = Names.segments(annotation.getAnnotationType());
-    if (parts.isEmpty()) {
-      return false;
-    }
     String simple = parts.get(parts.size() - 1);
     Tree type = annotation.getAnnotationType();
     if (QUIET.contains(simple)
