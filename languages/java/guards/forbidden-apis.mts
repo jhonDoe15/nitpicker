@@ -50,6 +50,31 @@ function shortName(signature: string): string {
   return method[2] === '<init>' ? `new ${owner}` : `${owner}.${textOf(method[2])}`;
 }
 
+function useAt(pending: Pending, line: string): ParsedUse | undefined {
+  const location = LOCATION.exec(line);
+  if (location !== null) {
+    return {
+      ...pending,
+      className: textOf(location[1]),
+      fileName: textOf(location[2]),
+      line: Number(location[3]),
+    };
+  }
+  const declaration = DECLARATION.exec(line);
+  if (declaration === null) {
+    return undefined;
+  }
+  return {
+    ...pending,
+    className: textOf(declaration[1]),
+    fileName: textOf(declaration[2]),
+    declaration: {
+      kind: textOf(declaration[3] ?? declaration[4]),
+      member: declaration[5] ?? '',
+    },
+  };
+}
+
 export function parseForbiddenApiUses(text: string): ParsedUse[] {
   const uses: ParsedUse[] = [];
   let pending: Pending | undefined;
@@ -63,27 +88,9 @@ export function parseForbiddenApiUses(text: string): ParsedUse[] {
       };
       continue;
     }
-    const location = LOCATION.exec(line);
-    const declaration = DECLARATION.exec(line);
-    if (pending !== undefined && (location !== null || declaration !== null)) {
-      uses.push(
-        location === null
-          ? {
-              ...pending,
-              className: textOf(declaration?.[1]),
-              fileName: textOf(declaration?.[2]),
-              declaration: {
-                kind: textOf(declaration?.[3] ?? declaration?.[4]),
-                member: declaration?.[5] ?? '',
-              },
-            }
-          : {
-              ...pending,
-              className: textOf(location[1]),
-              fileName: textOf(location[2]),
-              line: Number(location[3]),
-            },
-      );
+    const use = pending === undefined ? undefined : useAt(pending, line);
+    if (use !== undefined) {
+      uses.push(use);
       pending = undefined;
     }
   }
@@ -144,6 +151,16 @@ function isLegacyDateUse(use: ForbiddenUse): boolean {
   return use.signature === LEGACY_DATE && use.declaration === undefined;
 }
 
+function convertedOn(uses: readonly ForbiddenUse[], use: ForbiddenUse, text: string): number {
+  const onFile = uses.filter((other) => other.file === use.file && isLegacyDateUse(other));
+  const reported = new Set(onFile.map((other) => other.line));
+  const lines = text.split('\n');
+  const onLine = onFile.filter((other) => other.line === use.line).length;
+  const at = Number(use.line);
+  const cancellable = Math.max(0, onLine - keptConstructions(lines, at));
+  return Math.min(conversionsOn(lines, at, reported), cancellable);
+}
+
 function withoutConvertedDates(
   uses: readonly ForbiddenUse[],
   source: (file: string) => string | undefined,
@@ -155,18 +172,9 @@ function withoutConvertedDates(
       return true;
     }
     const key = `${use.file}\0${String(use.line)}`;
-    if (!left.has(key)) {
-      const onFile = uses.filter((other) => other.file === use.file && isLegacyDateUse(other));
-      const reported = new Set(onFile.map((other) => other.line));
-      const lines = text.split('\n');
-      const onLine = onFile.filter((other) => other.line === use.line).length;
-      const at = use.line ?? Number.NaN;
-      const cancellable = Math.max(0, onLine - keptConstructions(lines, at));
-      left.set(key, Math.min(conversionsOn(lines, at, reported), cancellable));
-    }
-    const remaining = (left.get(key) ?? 0) - 1;
-    left.set(key, remaining);
-    return remaining < 0;
+    const cancellations = left.get(key) ?? convertedOn(uses, use, text);
+    left.set(key, cancellations - 1);
+    return cancellations <= 0;
   });
 }
 

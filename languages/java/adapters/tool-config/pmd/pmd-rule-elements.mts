@@ -8,11 +8,11 @@ export function referenceOf(rule: XmlElement): RuleReference {
   const match = REFERENCE.exec(rule.attrs['ref'] ?? '');
   return match === null
     ? { file: rule.attrs['ref'] ?? '', rule: rule.attrs['name'] }
-    : { file: match[1] ?? '', rule: match[2] };
+    : { file: String(match[1]), rule: match[2] };
 }
 
 export function excludedNames(rule: XmlElement): Set<string> {
-  return new Set(childrenNamed(rule, 'exclude').map(({ attrs }) => attrs['name'] ?? ''));
+  return new Set(childrenNamed(rule, 'exclude').map(({ attrs }) => String(attrs['name'])));
 }
 
 export function withHelpers(rule: XmlElement, helpers: readonly string[]): XmlElement {

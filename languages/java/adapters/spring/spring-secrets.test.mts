@@ -201,3 +201,12 @@ describe('secretVariable', () => {
     ]);
   });
 });
+
+describe('isLiteralSecret: a key with no owning word', () => {
+  it('does not take a placeholder segment before "key" as the owner', () => {
+    expect([
+      isLiteralSecret('_.key', 'hunter2'),
+      isLiteralSecret('signing.key', 'hunter2'),
+    ]).toEqual([false, true]);
+  });
+});

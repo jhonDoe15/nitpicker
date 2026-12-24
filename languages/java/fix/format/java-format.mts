@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { failureOf } from '../tools/failure-of.mts';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
@@ -58,7 +59,7 @@ function writtenEntries(
   const entries = [...sources].map(([name, content], index) => ({
     name,
     content,
-    relative: `${String(index)}/${name.split('/').at(-1) ?? name}`,
+    relative: `${String(index)}/${path.posix.basename(name)}`,
   }));
   for (const { relative, content } of entries) {
     writeWorkspaceFile(directory, relative, content);

@@ -4,6 +4,7 @@ import { type LineRange, comparisonRoots, readComparisonChanges } from './compar
 import { MAX_TESTED_SOURCES, testedSources } from './tested-sources.mts';
 import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
 import type { JavaRunOptions } from '../../adapters/typed/java-run-options.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 export type MutationPlan = {
   readonly scope: string[];
@@ -35,7 +36,7 @@ function cappedNotice(capped: readonly string[]): JavaFinding {
   return {
     tool: MUTATION_TOOL,
     rule: 'tested-modules-capped',
-    path: capped[0] ?? '.',
+    path: textOf(capped[0]),
     identity: `tested-modules-capped|${digest}`,
     message:
       `The changed tests reach more than ${String(MAX_TESTED_SOURCES)} production source files, ` +

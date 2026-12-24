@@ -16,7 +16,7 @@ struct Project {
     files: Vec<File>,
 }
 
-fn qualified(package: &str, name: &str) -> String {
+pub(super) fn qualified(package: &str, name: &str) -> String {
     if package.is_empty() {
         name.to_string()
     } else {
@@ -174,12 +174,12 @@ fn snake(name: &str) -> String {
     out
 }
 
-fn word(text: &str, wanted: &str) -> bool {
+pub(super) fn word(text: &str, wanted: &str) -> bool {
     text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
         .any(|found| found == wanted)
 }
 
-fn rewritten(changes: &[&Source], column: &str, constants: &[String]) -> bool {
+pub(super) fn rewritten(changes: &[&Source], column: &str, constants: &[String]) -> bool {
     let names = [column.to_lowercase(), snake(column)];
     changes.iter().any(|change| {
         let text = change.text.to_lowercase();

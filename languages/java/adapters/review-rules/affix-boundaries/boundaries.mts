@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../max-value-sums/source/positions.mts';
 import { lastName } from '../token-calls/calls.mts';
 import { isSeparatorName } from './names.mts';
 import { splitTopLevel, startsNewLine } from '../max-value-sums/source/source-file.mts';
@@ -47,7 +49,7 @@ function assignmentsOf(source: BareSource, name: string): Span[] {
   const { tokens } = source;
   const ranges: Span[] = [];
   for (const [index, token] of tokens.entries()) {
-    const assigned = token.text === name && ASSIGNMENTS.has(tokens[index + 1]?.text ?? '');
+    const assigned = token.text === name && ASSIGNMENTS.has(textAt(tokens, index + 1));
     if (assigned && tokens[index - 1]?.text !== '.') {
       ranges.push({ from: index + 2, to: statementEnd(source, index + 2) });
     }
@@ -59,7 +61,7 @@ const ENDED: Step = { ended: true, next: [] };
 
 function callStep(source: BareSource, range: Span, depth: number): Step {
   const close = range.to - 1;
-  const open = source.partner[close] ?? -1;
+  const open = partnerAt(source, close);
   const name = source.tokens[open - 1]?.text;
   if (isSeparatorName(name)) {
     return ENDED;
@@ -76,7 +78,7 @@ function boundaryStep(source: BareSource, { range, depth }: Pending): Step {
   }
   const text = literalText(last);
   if (text !== undefined) {
-    return { ended: text === '' || BOUNDARY_CHARACTERS.includes(text.at(-1) ?? ''), next: [] };
+    return { ended: text === '' || BOUNDARY_CHARACTERS.includes(text.slice(-1)), next: [] };
   }
   if (last.text === ')') {
     return callStep(source, range, depth);
@@ -104,5 +106,5 @@ export function endsWithBoundary(source: BareSource, start: Span): boolean {
 
 export function startsWithBoundary(source: BareSource, range: Span): boolean {
   const text = literalText(source.tokens[range.from]);
-  return text !== undefined && (text === '' || '.@/'.includes(text[0] ?? ''));
+  return text !== undefined && '.@/'.includes(text.slice(0, 1));
 }

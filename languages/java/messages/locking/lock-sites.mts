@@ -57,13 +57,13 @@ function blockSites(text: string, member: BodyMember, type: OutlineType): LockSi
 function callSites(text: string, member: BodyMember, type: OutlineType): LockSite[] {
   const body = text.slice(member.start, member.end);
   return [...body.matchAll(LOCK_CALL)].flatMap((match) => {
-    const key = lockKey(match[1] ?? '', type);
+    const key = lockKey(String(match[1]), type);
     if (!ownKey(key, body)) {
       return [];
     }
     const after = match.index + match[0].length;
     const unlock = new RegExp(
-      String.raw`(?<![\w$.])(?:this\s*\.\s*)?${escapeRegExp(match[1] ?? '')}\s*\.\s*unlock\s*\(`,
+      String.raw`(?<![\w$.])(?:this\s*\.\s*)?${escapeRegExp(String(match[1]))}\s*\.\s*unlock\s*\(`,
       'u',
     );
     const found = unlock.exec(body.slice(after));

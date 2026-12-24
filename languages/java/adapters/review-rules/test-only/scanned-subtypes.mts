@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 import path from 'node:path';
 import type { ProjectText } from '../project-texts.mts';
 
@@ -40,11 +41,11 @@ function withoutNesting(text: string, pattern: RegExp): string {
       forms.push(next);
     }
   }
-  return forms.at(-1) ?? text;
+  return lastOf(forms, text);
 }
 
 function simpleName(name: string): string {
-  return name.split('.').at(-1) ?? name;
+  return lastOf(name.split('.'), name);
 }
 
 export function supertypesOf(header: string): string[] {
@@ -63,9 +64,9 @@ export function supertypesOf(header: string): string[] {
 
 function declarationsIn({ file, code }: { file: string; code: string }): Declaration[] {
   return [...code.matchAll(TYPE_DECLARATION)].map((match) => ({
-    name: match[1] ?? '',
+    name: String(match[1]),
     file: path.basename(file, path.extname(file)),
-    supertypes: supertypesOf(match[2] ?? ''),
+    supertypes: supertypesOf(String(match[2])),
   }));
 }
 
@@ -73,7 +74,7 @@ function scannedTypes(codes: readonly string[]): string[] {
   return [
     ...new Set(
       codes.flatMap((code) =>
-        [...code.matchAll(SCAN_CALL)].map((match) => simpleName(match[1] ?? '')),
+        [...code.matchAll(SCAN_CALL)].map((match) => simpleName(String(match[1]))),
       ),
     ),
   ];

@@ -1,3 +1,5 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { lineAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { NEGATIVE_COUNT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { forward, splitTopLevel } from '../../max-value-sums/source/source-file.mts';
 import { textOf } from '../../token-calls/calls.mts';
@@ -19,11 +21,7 @@ type Site = { readonly frameRange: Span; readonly sinkIndex: number };
 type NegativeFound = ValueFound & { readonly text: string };
 
 function argumentsOf(source: SourceFile, name: string, open: number): Span[] {
-  const { partner } = source;
-  const close = partner[open] ?? -1;
-  if (close < 0) {
-    return [];
-  }
+  const close = partnerAt(source, open);
   const parts = splitTopLevel(source, { from: open + 1, to: close });
   if (name === 'copyOf') {
     return parts.slice(1, 2);
@@ -31,22 +29,35 @@ function argumentsOf(source: SourceFile, name: string, open: number): Span[] {
   return parts.length === 1 ? parts : [];
 }
 
+function isSinkCall(text: string, member: boolean): boolean {
+  if (member) {
+    return MEMBER_SINKS.has(text) || text === 'copyOf';
+  }
+  return CONSTRUCTORS.has(text);
+}
+
 function sinkOpen(source: SourceFile, index: number): number {
   const { tokens } = source;
-  const text = tokens[index]?.text ?? '';
-  const after = tokens[index + 1]?.text;
-  const member = tokens[index - 1]?.text === '.';
-  if (after === '(' && (MEMBER_SINKS.has(text) || text === 'copyOf') && member) {
-    return index + 1;
-  }
-  if (after === '(' && CONSTRUCTORS.has(text) && !member) {
+  const text = textAt(tokens, index);
+  const after = textAt(tokens, index + 1);
+  if (after === '(' && isSinkCall(text, textAt(tokens, index - 1) === '.')) {
     return index + 1;
   }
   if (text === 'ArrayList' && after === '<') {
     const close = tokens.findIndex((token, at) => at > index && token.text === '>');
-    return tokens[close + 1]?.text === '(' ? close + 1 : -1;
+    return textAt(tokens, close + 1) === '(' ? close + 1 : -1;
   }
   return -1;
+}
+
+function isMinus(tokens: readonly Token[], index: number, from: number): boolean {
+  const before = tokens[index - 1];
+  return (
+    textAt(tokens, index) === '-' &&
+    index > from &&
+    before !== undefined &&
+    (before.kind !== 'operator' || OPERAND_ENDS.has(before.text))
+  );
 }
 
 function subtractionIn(source: SourceFile, { from, to }: Span): Subtraction | undefined {
@@ -55,14 +66,8 @@ function subtractionIn(source: SourceFile, { from, to }: Span): Subtraction | un
     if (index >= to) {
       return undefined;
     }
-    const before = tokens[index - 1];
-    const isOperator =
-      tokens[index]?.text === '-' &&
-      index > from &&
-      before !== undefined &&
-      (before.kind !== 'operator' || OPERAND_ENDS.has(before.text));
     const rightIsNumber = tokens[index + 1]?.kind === 'number' && index + 2 >= to;
-    if (isOperator && !rightIsNumber) {
+    if (isMinus(tokens, index, from) && !rightIsNumber) {
       return { left: { from, to: index }, right: { from: index + 1, to } };
     }
   }
@@ -88,7 +93,7 @@ function isCounter(source: SourceFile, frameRange: Span, range: Span): boolean {
   return (
     zero &&
     ownUses(source, frameRange, token.text).some((use) =>
-      ['++', '+='].includes(tokens[use + 1]?.text ?? ''),
+      ['++', '+='].includes(textAt(tokens, use + 1)),
     )
   );
 }
@@ -152,7 +157,7 @@ function resolve(source: SourceFile, frameRange: Span, argument: Span): Resolved
 
 function findAt(source: SourceFile, site: Site, frame: Frame): NegativeFound[] {
   const { frameRange, sinkIndex } = site;
-  const name = source.tokens[sinkIndex]?.text ?? '';
+  const name = textAt(source.tokens, sinkIndex);
   const open = sinkOpen(source, sinkIndex);
   const found: NegativeFound[] = [];
   for (const argument of open === -1 ? [] : argumentsOf(source, name, open)) {
@@ -163,7 +168,7 @@ function findAt(source: SourceFile, site: Site, frame: Frame): NegativeFound[] {
       isComputedLimit(source, frameRange, subtraction);
     if (!(skipped || hasGuard(source, site, subtraction))) {
       const text = textOf(source, { from: subtraction.left.from, to: subtraction.right.to });
-      found.push({ line: source.tokens[sinkIndex]?.line ?? 0, name, text, method: frame.name });
+      found.push({ line: lineAt(source, sinkIndex, 0), name, text, method: frame.name });
     }
   }
   return found;

@@ -55,7 +55,7 @@ function graphOf(modules: readonly ScopeModule[], projectRoot: string): GraphMod
     hasSources: module.packaging !== 'pom',
     requires: module.requires.flatMap((coordinates) => {
       const dir = dirs.get(coordinates);
-      return dir === undefined || dir === '' ? [] : [dir];
+      return dir === undefined ? [] : [dir];
     }),
   }));
 }

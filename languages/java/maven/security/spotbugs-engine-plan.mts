@@ -21,6 +21,7 @@ import {
   buildDirectoryOf,
   generatedRoots,
 } from '../generated/generated-roots.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 export type SpotbugsEngineInput = {
   readonly compileClasspath: readonly string[];
@@ -63,11 +64,7 @@ function compiledFrom({ root, file }: SourceFile, { classes, named }: ClassLooku
   if (UNCOMPILED.has(path.basename(relative))) {
     return true;
   }
-  const base = path.resolve(classes);
-  const classFile = path.resolve(base, relative.replace(/\.java$/u, '.class'));
-  if (!classFile.startsWith(`${base}${path.sep}`)) {
-    return false;
-  }
+  const classFile = insideFolder(classes, relative.replace(/\.java$/u, '.class'), 'Class file');
   return (
     existsSync(classFile) || sourceNamesIn(path.dirname(classFile), named).has(path.basename(file))
   );

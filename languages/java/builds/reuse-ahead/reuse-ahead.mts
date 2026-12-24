@@ -12,6 +12,7 @@ import {
 } from '../../adapters/typed/java-values.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import {
   GRADLE_PLAN_FILE,
   PLANNED_FILE,
@@ -229,8 +230,8 @@ export function computeReusePart(request: string): ReusePart {
   return readReusePart(projectRoot, options);
 }
 
-function storedPart(part: ReusePart): ReusePart | undefined {
-  return reusePartOf(JSON.parse(JSON.stringify(part)));
+function storedPart(part: ReusePart): ReusePart {
+  return required(reusePartOf(JSON.parse(JSON.stringify(part))), 'stored reuse part');
 }
 
 export function jvmReuseAhead(
@@ -239,7 +240,7 @@ export function jvmReuseAhead(
 ): { findings: JavaFinding[]; imports: unknown } {
   const request = reuseRequest(projectRoot, options);
   const part = takeReuseAhead(request) ?? computeReusePart(request);
-  return withSharedUsage(storedPart(part) ?? part, options);
+  return withSharedUsage(storedPart(part), options);
 }
 
 /** What an ahead run of the review part writes as its result part. */

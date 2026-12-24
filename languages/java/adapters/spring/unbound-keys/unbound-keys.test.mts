@@ -431,3 +431,18 @@ describe('readSpringConfigFindings', () => {
     ]);
   });
 });
+
+describe('spring/unbound-property on removed and empty keys', () => {
+  it('asks to remove a key with no replacement and skips a key that is only punctuation', () => {
+    const metadata = {
+      groups: ['shop'],
+      properties: [{ name: 'shop.legacy', deprecation: { level: 'error' } }],
+    };
+
+    expect(
+      problemsIn({ [PROPERTIES]: 'shop.legacy=1\n[x]=2\n' }, { metadata }).map((line) =>
+        line.slice(PROPERTIES.length + 1),
+      ),
+    ).toEqual(['1 shop.legacy was removed from Spring Boot and binds to nothing; remove it.']);
+  });
+});
