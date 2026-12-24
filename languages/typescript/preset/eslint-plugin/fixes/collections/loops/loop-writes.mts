@@ -36,17 +36,20 @@ function concatReceiver(
   return variable.references.some(({ identifier }) => identifier === object) ? object : undefined;
 }
 
+function soleArgumentCall(node: TSESTree.Node | undefined): TSESTree.CallExpression | undefined {
+  return node?.type === AST_NODE_TYPES.CallExpression &&
+    !node.optional &&
+    node.typeArguments === undefined &&
+    node.arguments.length === 1 &&
+    node.arguments[0]?.type !== AST_NODE_TYPES.SpreadElement
+    ? node
+    : undefined;
+}
+
 export function concatWrite(variable: Variable, reference: Reference): Write | undefined {
   const assignment = plainAssignmentStatement(reference.identifier);
-  const call = assignment?.right;
-  if (
-    assignment === undefined ||
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.optional ||
-    call.typeArguments !== undefined ||
-    call.arguments.length !== 1 ||
-    call.arguments[0]?.type === AST_NODE_TYPES.SpreadElement
-  ) {
+  const call = soleArgumentCall(assignment?.right);
+  if (assignment === undefined || call === undefined) {
     return undefined;
   }
   const lead = concatReceiver(variable, call.callee);
@@ -55,18 +58,26 @@ export function concatWrite(variable: Variable, reference: Reference): Write | u
     : { statement: assignment.parent, assignment, lead, tail: call.arguments };
 }
 
+function selfSpread(
+  variable: Variable,
+  lead: TSESTree.ArrayExpression['elements'][number] | undefined,
+): TSESTree.Identifier | undefined {
+  const target = lead?.type === AST_NODE_TYPES.SpreadElement ? lead.argument : undefined;
+  return target?.type === AST_NODE_TYPES.Identifier &&
+    variable.references.some((candidate) => candidate.identifier === target)
+    ? target
+    : undefined;
+}
+
 export function spreadWrite(variable: Variable, reference: Reference): Write | undefined {
   const assignment = plainAssignmentStatement(reference.identifier);
   if (assignment?.right.type !== AST_NODE_TYPES.ArrayExpression) {
     return undefined;
   }
   const [lead, ...tail] = assignment.right.elements;
-  const target = lead?.type === AST_NODE_TYPES.SpreadElement ? lead.argument : undefined;
+  const target = selfSpread(variable, lead);
   const present = tail.filter((element) => element !== null);
-  const isSelf =
-    target?.type === AST_NODE_TYPES.Identifier &&
-    variable.references.some((candidate) => candidate.identifier === target);
-  return isSelf && present.length === tail.length && present.length > 0
+  return target !== undefined && present.length === tail.length && present.length > 0
     ? { statement: assignment.parent, assignment, lead: target, tail: present }
     : undefined;
 }

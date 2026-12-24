@@ -21,7 +21,9 @@ import {
 } from './mutable-values.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
-function isPropertyDeclaration(declaration: Node | undefined): declaration is FieldDeclaration {
+export function isPropertyDeclaration(
+  declaration: Node | undefined,
+): declaration is FieldDeclaration {
   return (
     declaration !== undefined &&
     (ts.isPropertyDeclaration(declaration) ||
@@ -93,22 +95,13 @@ function ownedDeclaration(
   return owned && isFieldDeclaration(declaration) ? declaration : undefined;
 }
 
-function placeOf(declaration: FieldDeclaration | undefined): readonly [string, number] {
-  return declaration === undefined
-    ? ['', 0]
-    : [declaration.getSourceFile().fileName, declaration.pos];
-}
-
-function declaredFirst(
-  left: FieldDeclaration | undefined,
-  right: FieldDeclaration | undefined,
-): number {
-  const [leftFile, leftPosition] = placeOf(left);
-  const [rightFile, rightPosition] = placeOf(right);
+function declaredFirst(left: FieldDeclaration, right: FieldDeclaration): number {
+  const leftFile = left.getSourceFile().fileName;
+  const rightFile = right.getSourceFile().fileName;
   if (leftFile !== rightFile) {
     return leftFile < rightFile ? -1 : 1;
   }
-  return leftPosition - rightPosition;
+  return left.pos - right.pos;
 }
 
 export function propertyFields(state: State, entry: TypeEntry): FieldFact[] {
@@ -117,13 +110,13 @@ export function propertyFields(state: State, entry: TypeEntry): FieldFact[] {
   return state.checker
     .getPropertiesOfType(type)
     .map((property) => ownedDeclaration(state, property))
+    .filter((declaration) => declaration !== undefined)
     .toSorted(declaredFirst)
-    .flatMap((declaration) => {
-      const name = declaration === undefined ? undefined : nameOf(declaration);
-      return declaration === undefined || name === undefined
-        ? []
-        : [fieldFact({ declaration, name, values })];
-    });
+    .flatMap((declaration) =>
+      [nameOf(declaration)]
+        .filter((name) => name !== undefined)
+        .map((name) => fieldFact({ declaration, name, values })),
+    );
 }
 
 function variableFields(

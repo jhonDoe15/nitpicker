@@ -5,6 +5,7 @@ import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repo
 import { recipeSpecs, runRecipes } from '../test-support/engine-views.mts';
 import { sharedInputs } from './shared-inputs.mts';
 import { SHARED_RECIPES } from './shared-recipes.mts';
+import { directWriter } from '../engine/writer.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -27,6 +28,7 @@ function fix(root: string, selectedRules: readonly string[], headPolicy = {}) {
       projectRoot: root,
       files: [],
       recipes: recipeSpecs(SHARED_RECIPES),
+      writer: directWriter(root),
       preset: 'typescript',
       selectedRules,
       accepts: () => false,

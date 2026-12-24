@@ -19,6 +19,15 @@ const FORMATTER_METHODS = new Set([
   'selectRange',
 ]);
 
+function isWritten(member: TSESTree.MemberExpression): boolean {
+  const outer = member.parent;
+  return (
+    (outer.type === AST_NODE_TYPES.AssignmentExpression && outer.left === member) ||
+    outer.type === AST_NODE_TYPES.UpdateExpression ||
+    (outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'delete')
+  );
+}
+
 function isReadOnlyMember(node: TSESTree.Node): boolean {
   const { parent } = node;
   if (
@@ -30,12 +39,7 @@ function isReadOnlyMember(node: TSESTree.Node): boolean {
   ) {
     return false;
   }
-  const outer = parent.parent;
-  return !(
-    (outer.type === AST_NODE_TYPES.AssignmentExpression && outer.left === parent) ||
-    outer.type === AST_NODE_TYPES.UpdateExpression ||
-    (outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'delete')
-  );
+  return !isWritten(parent);
 }
 
 function localUses(
@@ -74,28 +78,50 @@ export function usesOf(sourceCode: SourceCode, node: TSESTree.Node): Uses | unde
   return local ? localUses(sourceCode, parent) : undefined;
 }
 
-function isConstructionHead(identifier: TSESTree.Identifier): boolean {
+function isGlobalIntl(identifier: TSESTree.Identifier): boolean {
   const first = identifier.parent;
-  const viaGlobal =
+  return (
     identifier.name === 'globalThis' &&
     first.type === AST_NODE_TYPES.MemberExpression &&
     first.object === identifier &&
     !first.computed &&
     first.property.type === AST_NODE_TYPES.Identifier &&
-    first.property.name === 'Intl';
-  const owner = viaGlobal ? first : identifier;
-  const member = owner.parent;
+    first.property.name === 'Intl'
+  );
+}
+
+function isConstructed(member: TSESTree.MemberExpression): boolean {
+  const outer = member.parent;
   return (
-    (identifier.name === 'Intl' || viaGlobal) &&
-    member.type === AST_NODE_TYPES.MemberExpression &&
+    (outer.type === AST_NODE_TYPES.NewExpression || outer.type === AST_NODE_TYPES.CallExpression) &&
+    outer.callee === member
+  );
+}
+
+function intlOwner(identifier: TSESTree.Identifier): TSESTree.Node | undefined {
+  if (isGlobalIntl(identifier)) {
+    return identifier.parent;
+  }
+  return identifier.name === 'Intl' ? identifier : undefined;
+}
+
+function isFormatterMember(
+  member: TSESTree.Node | undefined,
+  owner: TSESTree.Node | undefined,
+): member is TSESTree.MemberExpression {
+  return (
+    member?.type === AST_NODE_TYPES.MemberExpression &&
     member.object === owner &&
     !member.computed &&
     member.property.type === AST_NODE_TYPES.Identifier &&
-    INTL_TYPES.has(member.property.name) &&
-    (member.parent.type === AST_NODE_TYPES.NewExpression ||
-      member.parent.type === AST_NODE_TYPES.CallExpression) &&
-    member.parent.callee === member
+    INTL_TYPES.has(member.property.name)
   );
+}
+
+function isConstructionHead(identifier: TSESTree.Identifier): boolean {
+  const owner = intlOwner(identifier);
+  const member = owner?.parent;
+  return isFormatterMember(member, owner) && isConstructed(member);
 }
 
 function globalReferences(

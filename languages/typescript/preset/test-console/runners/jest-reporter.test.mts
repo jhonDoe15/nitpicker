@@ -108,3 +108,26 @@ describe('the Jest console reporter', () => {
     expect(() => readFileSync(reportPath, 'utf8')).toThrow(/ENOENT/u);
   });
 });
+
+describe('an assert message the Jest console reporter does not know', () => {
+  it('is kept as it is', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'jest-reporter-assert-'));
+    const reportPath = path.join(directory, 'report.json');
+    const reporter = createJestReporter({
+      environment: { [REPORT_VARIABLE]: reportPath },
+      directory: ROOT,
+    });
+
+    reporter.onTestResult(
+      {},
+      { testFilePath: 'a.test.ts', console: [{ type: 'assert', message: 'Custom failure' }] },
+    );
+    reporter.onRunComplete();
+    const written = parseJson(readFileSync(reportPath, 'utf8'));
+    rmSync(directory, { recursive: true, force: true });
+
+    expect(listOf(fieldOf(written, 'entries'))).toEqual([
+      { file: 'a.test.ts', test: '', messages: ['Custom failure'] },
+    ]);
+  });
+});

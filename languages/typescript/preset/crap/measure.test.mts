@@ -2,6 +2,12 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { measureCrap } from './measure.mts';
+import {
+  analyzedExtensions,
+  crapProjectRoot,
+  reportFunctionsOf,
+  scoreLine,
+} from './report-functions.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const { projectWith: project } = useTemporaryProjects('nitpicker-crap-measure-');
@@ -140,6 +146,17 @@ describe('measureCrap', () => {
     ]);
   });
 
+  it('parses a .tsx file as TSX', () => {
+    const root = project({ 'src/view.tsx': 'export const View = () => <div />;' });
+    const analysis = measureCrap(root, [path.join(root, 'src/view.tsx')], {
+      extensions: ['tsx'],
+      excludes: [],
+      coverageReportPath: path.join(root, 'coverage.json'),
+    });
+
+    expect(analysis.metrics.map(({ displayName }) => displayName)).toEqual(['View']);
+  });
+
   it('skips a file that does not parse and says so', () => {
     const root = project({
       'src/a.ts': SOURCE,
@@ -153,5 +170,64 @@ describe('measureCrap', () => {
     expect(warnings).toEqual([
       "Warning: Could not parse src/broken.ts: Unable to parse TypeScript source <root>/src/broken.ts: line 1, column 26: '}' expected.. Skipping file.",
     ]);
+  });
+});
+
+const metricWith = (displayName: string, crapScore: number | undefined) => ({
+  relativePath: 'src/a.ts',
+  location: 'src/a.ts:1-1',
+  functionName: displayName,
+  containerName: undefined,
+  displayName,
+  startLine: 1,
+  endLine: 1,
+  complexity: 2,
+  bodySpan: { startLine: 1, startColumn: 0, endLine: 1, endColumn: 1 },
+  expectsStatementCoverage: true,
+  expectsBranchCoverage: true,
+  coverage: unknownBecause('missing_report'),
+  statementCoverage: unknownBecause('missing_report'),
+  branchCoverage: unknownBecause('missing_report'),
+  crapScore,
+});
+
+describe('the CRAP report', () => {
+  it.each([
+    [[undefined, 2, undefined, 5]],
+    [[5, undefined, 2, undefined]],
+    [[2, 5, undefined, undefined]],
+  ])('lists the worst scores first and unknown ones last for %j', (scores) => {
+    const metrics = scores.map((score, index) => metricWith(`f${String(index)}`, score));
+
+    expect(reportFunctionsOf(metrics).map(({ crap }) => crap)).toEqual([
+      5,
+      2,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it.each([
+    [2.5, '2.50\tCC 2\tsrc/a.ts:1\trun\n'],
+    [undefined, 'N/A\tCC 2\tsrc/a.ts:1\trun\n'],
+  ])('prints the score %s of a function', (score, line) => {
+    expect(reportFunctionsOf([metricWith('run', score)]).map(scoreLine)).toEqual([line]);
+  });
+
+  it.each([
+    [undefined, '/policy'],
+    ['', '/policy'],
+    ['/project', '/project'],
+  ])('measures the project root configured as %j', (configured, root) => {
+    expect(crapProjectRoot(configured, '/policy')).toBe(path.resolve(root));
+  });
+
+  it('reads JavaScript extensions only when the project is measured as JavaScript', () => {
+    const extensions = ['js'];
+
+    expect([
+      analyzedExtensions({ javascript: true, extensions }),
+      analyzedExtensions({ javascript: false, extensions }),
+    ]).toEqual([['js'], ['ts', 'tsx', 'mts', 'cts']]);
   });
 });

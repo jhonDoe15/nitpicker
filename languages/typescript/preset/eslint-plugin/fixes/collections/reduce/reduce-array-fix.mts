@@ -34,21 +34,23 @@ function appendedTail(site: ReduceSite): readonly TSESTree.Node[] | undefined {
     : undefined;
 }
 
-function rewriteOf(context: Context, tail: readonly TSESTree.Node[]): Rewrite | undefined {
+function singleRewrite(context: Context, only: TSESTree.Node): Rewrite | undefined {
   const { sourceCode } = context;
-  const [only] = tail;
-  if (tail.length > 1) {
-    const items = sourceCode.text.slice(only?.range[0], tail.at(-1)?.range[1]);
-    return { method: FLAT_MAP, result: `[${items}]` };
-  }
-  if (only?.type === AST_NODE_TYPES.SpreadElement) {
+  if (only.type === AST_NODE_TYPES.SpreadElement) {
     return hasDenseDefiniteArrayType(context, only.argument)
       ? { method: FLAT_MAP, result: expressionText(sourceCode, only.argument) }
       : undefined;
   }
-  return only === undefined
-    ? undefined
-    : { method: 'map', result: expressionText(sourceCode, only) };
+  return { method: 'map', result: expressionText(sourceCode, only) };
+}
+
+function rewriteOf(context: Context, tail: readonly TSESTree.Node[]): Rewrite | undefined {
+  if (tail.length > 1) {
+    const items = context.sourceCode.text.slice(tail[0]?.range[0], tail.at(-1)?.range[1]);
+    return { method: FLAT_MAP, result: `[${items}]` };
+  }
+  const [rewrite] = tail.map((only) => singleRewrite(context, only));
+  return rewrite;
 }
 
 function hasSingleResult(context: Context, tail: readonly TSESTree.Node[]): boolean {
@@ -60,8 +62,19 @@ function hasSingleResult(context: Context, tail: readonly TSESTree.Node[]): bool
   );
 }
 
+function isUnsupported(
+  context: Context,
+  site: ReduceSite,
+  { tail, rewrite }: { readonly tail: readonly TSESTree.Node[]; readonly rewrite: Rewrite },
+): boolean {
+  return (
+    startsFromSizedArray(site.receiver) ||
+    !hasSingleResult(context, tail) ||
+    (rewrite.method === FLAT_MAP && !hasProperty(context, site.receiver, FLAT_MAP))
+  );
+}
+
 function fixOf(context: Context, callback: Callback): FixPlan | undefined {
-  const { sourceCode } = context;
   const site = reduceSite(context, callback, 'array');
   const tail = site === undefined ? undefined : appendedTail(site);
   const rewrite = tail === undefined ? undefined : rewriteOf(context, tail);
@@ -69,18 +82,14 @@ function fixOf(context: Context, callback: Callback): FixPlan | undefined {
     site === undefined ||
     rewrite === undefined ||
     tail === undefined ||
-    startsFromSizedArray(site.receiver) ||
-    !hasSingleResult(context, tail)
+    isUnsupported(context, site, { tail, rewrite })
   ) {
-    return undefined;
-  }
-  if (rewrite.method === FLAT_MAP && !hasProperty(context, site.receiver, FLAT_MAP)) {
     return undefined;
   }
   const result = asExpressionBody(site, rewrite.result);
   return replacing(
     site.call.range,
-    rewrittenCall(sourceCode, site, { method: rewrite.method, result }),
+    rewrittenCall(context.sourceCode, site, { method: rewrite.method, result }),
   );
 }
 

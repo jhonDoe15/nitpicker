@@ -173,6 +173,8 @@ file that does not parse is left to the build, which reports it as a compile err
 
 `nitpicker --fix` formats the changed `.rs` files with `rustfmt`, from each file's folder so the
 project's `rustfmt.toml` is found, and with the edition of the package the file belongs to.
+`nitpicker --fix --all --rule rustfmt/format` formats every file `cargo fmt --check` lists, also one
+that was unformatted on the merge base.
 
 ## Build
 

@@ -13,7 +13,10 @@ type ProductionIndex = {
   readonly byName: Map<string, string[]>;
   readonly packages: Map<string, string>;
 };
-type Imports = { readonly types: Set<string>; readonly packages: Set<string> };
+type Imports = {
+  readonly types: Map<string, Set<string>>;
+  readonly packages: Set<string>;
+};
 type TestedSources = { readonly sources: string[]; readonly capped: string[] };
 type ChangedTestsRequest = {
   readonly touchedPaths: readonly string[];
@@ -48,8 +51,18 @@ function packageOf(text: string): string {
   return PACKAGE.exec(text)?.[1]?.replaceAll('`', '') ?? '';
 }
 
+function addType(types: Imports['types'], qualified: string): void {
+  const dot = qualified.lastIndexOf('.');
+  if (dot === -1) {
+    return;
+  }
+  const owner = qualified.slice(0, dot);
+  const names = types.get(owner) ?? new Set<string>();
+  types.set(owner, names.add(qualified.slice(dot + 1)));
+}
+
 function importsOf(text: string): Imports {
-  const types = new Set<string>();
+  const types: Imports['types'] = new Map();
   const packages = new Set<string>();
   for (const [, isStatic, rawName = '', wildcard] of text.matchAll(IMPORT)) {
     const name = rawName.replaceAll('`', '');
@@ -57,8 +70,8 @@ function importsOf(text: string): Imports {
     if (wildcard !== undefined && isStatic === undefined) {
       packages.add(name);
     }
-    types.add(name);
-    types.add(owner);
+    addType(types, name);
+    addType(types, owner);
   }
   return { types, packages };
 }
@@ -95,7 +108,7 @@ function referencedSources(index: ProductionIndex, testPath: string): string[] {
   return namesInOrder(testPath, text).flatMap((name) =>
     (index.byName.get(name) ?? []).filter((file) => {
       const owner = packageOfFile(index, file);
-      return owner === own || packages.has(owner) || types.has(`${owner}.${name}`);
+      return owner === own || packages.has(owner) || types.get(owner)?.has(name) === true;
     }),
   );
 }

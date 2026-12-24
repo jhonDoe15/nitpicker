@@ -6,9 +6,13 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { openBuildSessions } from '../../../../../shared/engine/module/session/build-sessions.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
-import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
+import {
+  EFFECTS_ENGINE_REQUEST,
+  finishGradleEffects,
+} from '../../../builds/effects/gradle-effects.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { startMavenEffects } from '../../../maven/effects/maven-effects-engine.mts';
+import { mavenModuleOf } from '../../../maven/typed/maven-values.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const engineOn = findEngine(process.env) !== undefined;
@@ -115,7 +119,7 @@ function details(found: readonly unknown[]): string[] {
 
 function sessionRequests(roots: readonly string[]): boolean[] {
   return roots.map((root) => {
-    const request = parseJson(readFileSync(path.join(root, 'effects-engine.json'), 'utf8'));
+    const request = parseJson(readFileSync(path.join(root, EFFECTS_ENGINE_REQUEST), 'utf8'));
     return typeof fieldOf(request, 'session') === 'string';
   });
 }
@@ -140,9 +144,9 @@ function gradleRun(project: string, mode: 'off' | 'on' | 'killed') {
     const sent = sessionRequests(roots);
     if (mode === 'killed') {
       killSessions(sessions?.directory ?? '');
-      roots.forEach((root) => {
+      for (const root of roots) {
         rmSync(path.join(root, 'effects.json'), { force: true });
-      });
+      }
     }
     sessions?.stop();
     const beforeRead = roots.filter((root) => existsSync(path.join(root, 'effects.json'))).length;
@@ -164,14 +168,24 @@ function answers(directory: string | undefined): number {
 function mavenRun(project: string, mode: 'off' | 'on') {
   const classes = (module: string) => path.join(project, module, 'build/classes/java/main');
   const analyzed = MODULES.map((module) => ({
-    module: { basedir: path.join(project, module), outputDirectory: classes(module) },
-    classpaths: { mainCompile: (NEEDS[module] ?? []).map(classes) },
+    module: mavenModuleOf({
+      basedir: path.join(project, module),
+      outputDirectory: classes(module),
+    }),
+    classpaths: {
+      mainCompile: (NEEDS[module] ?? []).map(classes),
+      mainRuntime: [],
+      testCompile: [],
+      testRuntime: [],
+    },
   }));
   const outputs = MODULES.map((module) => path.join(project, module, 'target', 'nitpicker'));
-  outputs.forEach((directory) => mkdirSync(directory, { recursive: true }));
+  for (const directory of outputs) {
+    mkdirSync(directory, { recursive: true });
+  }
   const sessions = mode === 'off' ? undefined : openBuildSessions();
   try {
-    startMavenEffects({ projectRoot: project, environment: process.env, analyzed } as never)();
+    startMavenEffects({ projectRoot: project, environment: process.env, analyzed })();
     return { answered: answers(sessions?.directory), found: reports(outputs) };
   } finally {
     sessions?.stop();

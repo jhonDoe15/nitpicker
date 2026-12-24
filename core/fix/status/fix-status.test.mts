@@ -118,6 +118,12 @@ describe('withFixStatus', () => {
   });
 });
 
+describe('the rustfmt rule', () => {
+  it('is automatic in the rust preset', () => {
+    expect(fixStatusFor(entry('rustfmt', 'format'), 'rust')).toBe('automatic');
+  });
+});
+
 describe('rules the language fixers select', () => {
   const found = (tool: string, rule: string, preset: string) =>
     fixStatusFor(entry(tool, rule), preset, DEFAULT_FIX_SOURCES);

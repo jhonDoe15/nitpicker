@@ -117,6 +117,22 @@ describe('workspace packages whose tests nothing runs', () => {
       },
     ],
     [
+      'a jest config beside the root manifest that lists the package',
+      { 'jest.config.js': "module.exports = { projects: ['packages/*'] };" },
+    ],
+    [
+      'a vitest include that is not a list',
+      { 'vitest.config.ts': 'export default { test: { include: globs } };' },
+    ],
+    [
+      'vitest projects that are not all literals',
+      { 'vitest.config.ts': "export default { test: { projects: ['packages/api', other] } };" },
+    ],
+    [
+      'a jest block in the root package.json without a list of projects',
+      { 'package.json': JSON.stringify({ workspaces: ['packages/*'], jest: {} }) },
+    ],
+    [
       'its own test script',
       { 'packages/web/package.json': JSON.stringify({ scripts: { test: 'vitest run' } }) },
     ],
@@ -133,6 +149,17 @@ describe('workspace packages whose tests nothing runs', () => {
       },
     ],
     [
+      'a jest config that lists no project',
+      { 'jest.config.js': 'module.exports = { projects: [] };' },
+    ],
+    [
+      'pnpm lists packages between other keys',
+      {
+        'package.json': '{}',
+        'pnpm-workspace.yaml': "packages:\n  - 'packages/web'\ncatalog:\n  - 'packages/api'\n",
+      },
+    ],
+    [
       'pnpm lists the package and the root has no test runner',
       {
         'package.json': JSON.stringify({ scripts: { test: 'pnpm -r test' } }),
@@ -141,6 +168,10 @@ describe('workspace packages whose tests nothing runs', () => {
     ],
   ])('are reported when %s', (_name, files) => {
     expect(findings(files).map(({ path: file }) => file)).toEqual(['packages/web/package.json']);
+  });
+
+  it('are not looked for when the pnpm file lists no packages', () => {
+    expect(findings({ 'package.json': '{}', 'pnpm-workspace.yaml': 'catalog:\n' })).toEqual([]);
   });
 
   it('are lifted by an exception for nitpicker/no-uncollected-tests and need workspaces', () => {

@@ -65,15 +65,19 @@ function objectOf(node: TSESTree.ObjectExpression, results: readonly Found[]): F
   return { value: Object.fromEntries(keys.map((key, index) => [key, results[index]?.value])) };
 }
 
+function templateValue(node: TSESTree.TemplateLiteral): Found {
+  const cooked = node.quasis[0]?.value.cooked;
+  return node.expressions.length === 0 && typeof cooked === 'string'
+    ? { value: cooked }
+    : undefined;
+}
+
 function leafValue(node: TSESTree.Node): Found {
   if (node.type === AST_NODE_TYPES.Literal) {
     return 'regex' in node || typeof node.value === 'bigint' ? undefined : { value: node.value };
   }
   if (node.type === AST_NODE_TYPES.TemplateLiteral) {
-    const cooked = node.quasis[0]?.value.cooked;
-    return node.expressions.length === 0 && typeof cooked === 'string'
-      ? { value: cooked }
-      : undefined;
+    return templateValue(node);
   }
   return node.type === AST_NODE_TYPES.UnaryExpression ? numberOf(node) : undefined;
 }

@@ -92,10 +92,9 @@ function fromRootDir(entry: string, rootDir: string | undefined): string {
 }
 
 function configEntries(projectRoot: string, runner: string): string[] {
+  const setupKeys = SETUP_KEYS[runner] ?? [];
   return configTexts(projectRoot, runner).flatMap((text) =>
-    optionEntries(text, SETUP_KEYS[runner] ?? []).map((entry) =>
-      fromRootDir(entry, rootDirIn(text)),
-    ),
+    optionEntries(text, setupKeys).map((entry) => fromRootDir(entry, rootDirIn(text))),
   );
 }
 

@@ -1,3 +1,5 @@
+import { inheritanceDepth } from '../../../../shared/rules/size/class-limits.mts';
+
 type ClassEntry = {
   readonly name: string;
   readonly file: string;
@@ -20,23 +22,9 @@ export function inheritanceDepths(report: ClassReport): Map<ClassEntry, number> 
   return new Map(
     report.classes.map((entry) => [
       entry,
-      depthOf(entry, (child) => resolve(report, byName, child)),
+      inheritanceDepth(entry, (child) => resolve(report, byName, child)),
     ]),
   );
-}
-
-function depthOf(
-  entry: ClassEntry,
-  parentOf: (child: ClassEntry) => ClassEntry | undefined,
-): number {
-  const chain = new Set([entry]);
-  for (const current of chain) {
-    const parent = current.extends === undefined ? undefined : parentOf(current);
-    if (parent !== undefined) {
-      chain.add(parent);
-    }
-  }
-  return [...chain].filter((link) => link.extends !== undefined).length;
 }
 
 function fileOf(report: ClassReport, entry: ClassEntry): FileEntry {

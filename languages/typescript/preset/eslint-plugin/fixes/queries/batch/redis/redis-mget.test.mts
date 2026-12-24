@@ -27,6 +27,30 @@ ioredis.project.tester.run('ioredis get in a loop', ioInLoop, {
     ioredis.pair(
       `export async function run() {
   for (const id of ids) {
+    const v\\u0061lue = await redis.get(id);
+    out.push(v\\u0061lue);
+  }
+}
+`,
+      `export async function run() {
+  const valueByKey = new Map<string, string | null>();
+  for (let index = 0; index < ids.length; index += 500) {
+    const part = ids.slice(index, index + 500);
+    const values = await redis.mget(part);
+    for (const [offset, key] of part.entries()) {
+      valueByKey.set(key, values[offset] ?? null);
+    }
+  }
+  for (const id of ids) {
+    const v\\u0061lue = valueByKey.get(id) ?? null;
+    out.push(v\\u0061lue);
+  }
+}
+`,
+    ),
+    ioredis.pair(
+      `export async function run() {
+  for (const id of ids) {
     const value = await redis.get(id);
     out.push(value);
   }

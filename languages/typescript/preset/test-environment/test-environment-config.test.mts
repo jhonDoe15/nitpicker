@@ -159,3 +159,20 @@ describe('testEnvironmentsFromVariables', () => {
     },
   );
 });
+
+describe('the runner of the environment rule', () => {
+  it('is passed to the rule when one is given, with the setup that registers a DOM', () => {
+    const environments = { environment: 'node', scopes: [], globalDom: 'global-jsdom' };
+    const blocks = testEnvironmentConfigFor(layout, environments, 'jest');
+
+    expect(blocks.map((block) => Object.values(block.rules)[0]?.[1])).toEqual([
+      {
+        environment: 'node',
+        aliases: [],
+        setupFiles: [],
+        runner: 'jest',
+        globalDom: 'global-jsdom',
+      },
+    ]);
+  });
+});

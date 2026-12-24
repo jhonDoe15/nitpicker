@@ -40,7 +40,8 @@ report it and lists only those findings. A focused run is never a pass either: t
    unformatted before your change is left as it is: format the lines you changed there with the
    command the finding prints. Then it runs `go vet`, `go test` and its own checks on the merge base
    and on head with the Go toolchain on the `PATH`. It takes minutes and prints a progress line for
-   each slow analyzer.
+   each slow analyzer. To look at the fixes first, run `npx nitpicker --fix --dry-run`: it changes
+   no file and writes `fix.patch` and `fixes.json` to the output folder.
 3. Act on the exit code:
    - 0: done, unless you narrowed the run with `--analyzer` or `--label`: the summary then says
      `Ran only: ...`, `Only findings labeled ...` or names the skipped checks, and you run the gate

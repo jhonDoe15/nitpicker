@@ -1,6 +1,9 @@
 import { fixerError, fixSpawn } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
-import { rewriteFormatted } from '../../../../core/fix/tool-steps/format-rewrite.mts';
+import {
+  rewriteFormatted,
+  type RewriteOptions,
+} from '../../../../core/fix/tool-steps/format-rewrite.mts';
 import { toolPrecedenceOf } from '../../../../core/fix/tool-steps/tool-precedence.mts';
 import type { FixFile, FixStep, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
@@ -34,9 +37,13 @@ type FormatStep = {
   readonly files: readonly FixFile[];
   readonly plan: FormatterPlan;
   readonly touchedLinesOnly: boolean;
-  readonly formatWith: (classpaths: Classpaths) => unknown;
+  readonly formatWith: (classpaths: Classpaths) => RewriteOptions['format'];
   readonly refuted?: () => readonly string[];
 };
+type RewriteScope = Pick<
+  RewriteOptions,
+  'projectRoot' | 'repositoryRoot' | 'mergeBaseSha' | 'writer' | 'allFiles'
+>;
 type Planned = FixStep & { readonly step: FormatStep | undefined };
 
 const JAVA_FILE = /\.java$/u;
@@ -161,24 +168,24 @@ function plannedSteps(settings: FormatSettings, files: readonly FixFile[]): Plan
   ];
 }
 
-function applyStep(step: FormatStep, classpaths: Classpaths, scope: object): FixStep {
+function applyStep(step: FormatStep, classpaths: Classpaths, scope: RewriteScope): FixStep {
   try {
-    const rewritten = callUntyped(rewriteFormatted, {
+    const rewritten = rewriteFormatted({
       ...scope,
       files: step.files,
       format: step.formatWith(classpaths),
-      touchedLinesOnly: step.touchedLinesOnly,
+      ...(step.touchedLinesOnly ? { touchedLinesOnly: true } : {}),
       keepLineEndings: true,
       tool: step.plan.label,
     });
-    const notes = textsOf(callUntyped(formatNotes, step.plan.label, rewritten));
+    const notes = formatNotes(step.plan.label, rewritten);
     return { toolErrors: [], notes: [...notes, ...(step.refuted?.() ?? [])] };
   } catch (error) {
     return fixerErrors(step.plan.operation, error);
   }
 }
 
-function rewriteScope(settings: FormatSettings, mergeBaseSha: string | undefined): object {
+function rewriteScope(settings: FormatSettings, mergeBaseSha: string | undefined): RewriteScope {
   const { projectRoot, repositoryRoot, writer, allFiles } = settings;
   return { projectRoot, repositoryRoot, mergeBaseSha, writer, allFiles };
 }

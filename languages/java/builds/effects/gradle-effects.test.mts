@@ -3,12 +3,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import {
   EFFECTS_ENGINE_REQUEST,
   finishGradleEffects,
   startGradleEffects,
 } from './gradle-effects.mts';
+import { requestedOutputs } from './test-support/requested-outputs.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-effects-');
 
@@ -51,10 +52,7 @@ type Started = { readonly modules: string[]; readonly jdk: unknown };
 
 function engine(started: Started[], status = 0) {
   return (argumentList: readonly string[]): EngineRun => {
-    const request = parseJson(readFileSync(argumentList[1] ?? '', 'utf8'));
-    const outputs = listOf(fieldOf(request, 'modules')).map((module) =>
-      textOf(fieldOf(module, 'output')),
-    );
+    const outputs = requestedOutputs(argumentList);
     const jdk = argumentList.indexOf('--jdk');
     started.push({ modules: outputs, jdk: jdk < 0 ? undefined : argumentList[jdk + 1] });
     if (status === 0) {
