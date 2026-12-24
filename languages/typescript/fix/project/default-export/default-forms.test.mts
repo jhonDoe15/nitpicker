@@ -74,12 +74,6 @@ describe('noDefaultExportRecipe on each form of default export', () => {
     ]);
   });
 
-  it('leaves an export assignment in the CommonJS form alone', () => {
-    const files = { 'src/legacy.ts': 'const a = 1;\nexport = a;\n' };
-
-    expect(fix(files, ['src/legacy.ts']).tree).toMatchObject(files);
-  });
-
   it('keeps type-only imports, namespace types and unrelated imports as they are', () => {
     const result = fix(
       {

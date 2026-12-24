@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { mochaHooks } from './restore-sinon.mts';
 
 type InstalledSinon = {
@@ -13,17 +12,18 @@ type InstalledSinon = {
 };
 
 const sinon = createRequire(import.meta.url)('sinon') as InstalledSinon;
-const temporary: string[] = [];
+const writtenProject = temporaryProjectMaker('restore-sinon-');
 
 function project(files: Readonly<Record<string, unknown>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'restore-sinon-'));
-  temporary.push(root);
-  for (const [name, content] of Object.entries({ 'package.json': { name: 'p' }, ...files })) {
-    const file = path.join(root, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
-  }
-  return root;
+  const all = { 'package.json': { name: 'p' }, ...files };
+  return writtenProject(
+    Object.fromEntries(
+      Object.entries(all).map(([name, content]) => [
+        name,
+        typeof content === 'string' ? content : JSON.stringify(content),
+      ]),
+    ),
+  );
 }
 
 async function hooksFor(root: string): Promise<Awaited<ReturnType<typeof mochaHooks>>> {
@@ -33,12 +33,6 @@ async function hooksFor(root: string): Promise<Awaited<ReturnType<typeof mochaHo
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-afterAll(() => {
-  for (const root of temporary) {
-    rmSync(root, { recursive: true, force: true });
-  }
 });
 
 describe('mochaHooks with the installed sinon', () => {

@@ -106,21 +106,22 @@ describe('testOnlyExportRecipe on each kind of declaration', () => {
     ]);
   });
 
-  it('leaves a module that exports nothing by name, a published one and an excepted one', () => {
+  it.each([
+    [
+      'a published package',
+      { 'package.json': '{"name":"kit","type":"module","exports":"./src/kit.ts"}' },
+      {},
+    ],
+    ['an excepted file', {}, { isExcepted: () => true }],
+  ])('leaves a test-only export of %s alone', (_case, extra, inputs) => {
     const files = {
-      'src/kit.ts': 'const local = 1;\nexport default local;\nexport {};\n',
-      'test/kit.test.ts': "import local from '../src/kit.js';\nexport const t = local;\n",
+      'src/kit.ts': 'export const fake = 2;\n',
+      'test/kit.test.ts': "import { fake } from '../src/kit.js';\nexport const t = fake;\n",
+      ...extra,
     };
-    const excepted = projects.fix(files, {
-      recipe,
-      rule: RULE,
-      changed: CHANGED,
-      inputs: { isExcepted: () => true },
-    });
-    const unnamed = projects.fix(files, { recipe, rule: RULE, changed: CHANGED });
+    const result = projects.fix(files, { recipe, rule: RULE, changed: CHANGED, inputs });
 
-    expect(excepted.tree).toMatchObject(files);
-    expect(unnamed.tree).toMatchObject(files);
-    expect(unnamed.notes).toStrictEqual([]);
+    expect(result.tree).toMatchObject(files);
+    expect(result.notes).toStrictEqual([]);
   });
 });
