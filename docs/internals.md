@@ -965,6 +965,14 @@ Java settings resolve types as in `call-sites`.
 
 Not seen: a library that writes a field by reflection from a name it builds at run time.
 
+### Skipped construction checks (`engine/src/context/calls/skipped_check.rs`)
+
+A constructor's condition on a field counts only when every path that completes stores the field and every store holds
+the condition, so a branch that merely picks a value is not one; null checks are left out. A writer is reported when it
+stores a parameter or local as it is, checks nothing about it, calls no method of its own class, does not always throw,
+no other method of the class tests the field, and something uses it: a caller in the listed files, an annotation or a
+framework call. Java only.
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.

@@ -4,6 +4,7 @@ mod paths;
 mod rust;
 mod typescript;
 
+use crate::context::calls::skipped_check;
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
@@ -98,6 +99,24 @@ fn findings(states: &[FileState]) -> Vec<Finding> {
     found
 }
 
+fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> Vec<Finding> {
+    let java::project::Request { project, files, published, other, options } = sources;
+    let request = crate::java::calls::Request {
+        project,
+        files,
+        tests: Vec::new(),
+        entries: Vec::new(),
+        published,
+        other,
+        library: Vec::new(),
+        options,
+    };
+    let (calls, _) = crate::java::calls::facts(&request);
+    let used = skipped_check::Used::new(&calls.functions);
+    let owners = states.iter().flat_map(|state| state.owners.iter().map(move |owner| (&state.file, owner)));
+    owners.flat_map(|(file, owner)| skipped_check::findings(file, owner, &used)).collect()
+}
+
 fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
@@ -139,6 +158,7 @@ pub fn run(args: &[String]) {
     let (mut probed, mut whole) = (false, false);
     let (mut published, mut other) = (Vec::new(), Vec::new());
     let mut options = crate::engine::Options::default();
+    let mut skipped = false;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
@@ -146,6 +166,7 @@ pub fn run(args: &[String]) {
             "--files" => files = Some(arguments.value("--files")),
             "--findings" => probed = true,
             "--whole-project" => whole = true,
+            "--skipped-checks" => skipped = true,
             "--published" => published = listed_in(&arguments.value("--published")),
             "--other" => other = listed_in(&arguments.value("--other")),
             "--language" => language = Some(arguments.value("--language")),
@@ -168,13 +189,21 @@ pub fn run(args: &[String]) {
     if whole && language != "java" {
         usage("--whole-project needs --language java");
     }
+    if skipped && !whole {
+        usage("--skipped-checks needs --whole-project");
+    }
+    let mut checked = None;
     let (states, hand_backs) = if whole {
         let request = java::project::Request { project: &project, files: names, published, other, options };
-        whole_project(&request)
+        let read = whole_project(&request);
+        checked = skipped.then(|| skipped_checks(&read.0, request));
+        read
     } else {
         per_file(&project, &language, &names)
     };
-    let body = if probed {
+    let body = if let Some(found) = checked {
+        json!({ "findings": found })
+    } else if probed {
         json!({ "findings": findings(&states) })
     } else {
         json!({ "language": language, "files": states })

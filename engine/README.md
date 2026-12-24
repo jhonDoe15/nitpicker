@@ -667,6 +667,9 @@ compiled Java classes, a second walk over the TypeScript compiler's tree, and th
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
 crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
 open as findings of `state/write`, for the proof tool.
+`--whole-project --skipped-checks` (Java) prints instead the findings of `skipped-construction-check`: a constructor
+stores a parameter only when a condition holds, and another method that the project or a framework uses stores its
+own parameter in the same field with no check. It reads the call sites of the listed files as well.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
