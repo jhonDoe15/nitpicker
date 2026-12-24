@@ -125,3 +125,10 @@ public final class Remote {
     expect(run(PATH, text)).toEqual({ notes: [], errors: [], text });
   });
 });
+
+describe('httpWithoutTimeoutRecipe on unfinished source', () => {
+  it('leaves a builder call whose parentheses never close', () => {
+    const text = `${UNTIMED.slice(0, UNTIMED.indexOf('newBuilder('))}newBuilder(uri.build();\n`;
+    expect(run(PATH, text).text).toBe(text);
+  });
+});

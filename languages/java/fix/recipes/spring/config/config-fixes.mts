@@ -92,34 +92,33 @@ function secretOperation(entry: SpringEntry): Operation {
     : { skip: `${name} is not a usable environment variable name` };
 }
 
+function diagnosticsOperation(entry: SpringEntry): Operation {
+  const effective = placeholderDefault(entry.value.trim()).toLowerCase();
+  return effective === 'always' ? value('when-authorized') : { kind: 'remove' };
+}
+
 function profileOperation(key: string): Operation {
   return key === ACTIVE
     ? { kind: 'rename', from: 'active', to: 'default' }
     : { skip: 'name the profiles in a spring.profiles.group entry by hand' };
 }
 
+type Choice = (key: string, entry: SpringEntry) => Operation;
+
+const OPERATIONS = new Map<string, Choice>([
+  ['ddl-auto', (key) => value(key === GENERATE_DDL ? DISABLED : 'validate')],
+  ['open-in-view', () => value(DISABLED)],
+  ['error-details', (key) => value(key === INCLUDE_EXCEPTION ? DISABLED : 'never')],
+  ['actuator-exposure', actuatorOperation],
+  ['unsafe-diagnostics', (_, entry) => diagnosticsOperation(entry)],
+  ['literal-secret', (_, entry) => secretOperation(entry)],
+  ['active-profile', profileOperation],
+]);
+
 export function operationFor({ rule, entry }: Pick<ConfigTarget, 'rule' | 'entry'>): Operation {
   if (entry === undefined) {
     return { kind: 'insert' };
   }
-  const key = relaxKey(entry.key);
-  const effective = placeholderDefault(entry.value.trim()).toLowerCase();
-  switch (rule) {
-    case 'ddl-auto':
-      return value(key === GENERATE_DDL ? DISABLED : 'validate');
-    case 'open-in-view':
-      return value(DISABLED);
-    case 'error-details':
-      return value(key === INCLUDE_EXCEPTION ? DISABLED : 'never');
-    case 'actuator-exposure':
-      return actuatorOperation(key);
-    case 'unsafe-diagnostics':
-      return effective === 'always' ? value('when-authorized') : { kind: 'remove' };
-    case 'literal-secret':
-      return secretOperation(entry);
-    case 'active-profile':
-      return profileOperation(key);
-    default:
-      return { kind: 'remove' };
-  }
+  const choose = OPERATIONS.get(rule);
+  return choose === undefined ? { kind: 'remove' } : choose(relaxKey(entry.key), entry);
 }

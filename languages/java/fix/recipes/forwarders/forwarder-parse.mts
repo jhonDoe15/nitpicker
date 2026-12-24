@@ -109,14 +109,16 @@ function declined(method: Method, source: Source, reason: string): Parsed {
   return { declined: reason, line: lineOf(source.text, markAt(method)) };
 }
 
-function shapeProblem(kind: ForwarderKind, method: Method, owner: TypeBlock): string | undefined {
-  const { modifiers, annotations } = method;
+function isPlainStatic(kind: ForwarderKind, { modifiers, annotations }: Method): boolean {
   const annotationFits = kind === WRAPPER ? annotations === '' : DEPRECATED.test(annotations);
-  if (
-    !annotationFits ||
-    !modifiers.includes('static') ||
-    modifiers.some((word) => FORBIDDEN.has(word))
-  ) {
+  return (
+    annotationFits && modifiers.includes('static') && !modifiers.some((word) => FORBIDDEN.has(word))
+  );
+}
+
+function shapeProblem(kind: ForwarderKind, method: Method, owner: TypeBlock): string | undefined {
+  const { modifiers } = method;
+  if (!isPlainStatic(kind, method)) {
     return 'it is not a plain static method of the expected kind';
   }
   if (
@@ -151,7 +153,16 @@ type Pieces = {
   readonly groups: Readonly<Record<string, string | undefined>> | undefined;
 };
 
-function isCandidate(kind: ForwarderKind, { source, method, owner, signature, groups }: Pieces) {
+function forwardsAQualifiedCall({ signature, groups }: Pieces): boolean {
+  return (
+    (signature?.names.length ?? 0) > 0 &&
+    !COPYING_TARGET.test(groups?.['target'] ?? '') &&
+    groups?.['qualifier'] !== undefined
+  );
+}
+
+function isCandidate(kind: ForwarderKind, pieces: Pieces): boolean {
+  const { source, method, owner } = pieces;
   if (kind === 'shim') {
     return method.annotations.startsWith('@Deprecated');
   }
@@ -159,28 +170,41 @@ function isCandidate(kind: ForwarderKind, { source, method, owner, signature, gr
     method.annotations === '' &&
     method.modifiers.includes('static') &&
     !WRAPPER_EXEMPT.has(method.name) &&
-    (signature?.names.length ?? 0) > 0 &&
-    !COPYING_TARGET.test(groups?.['target'] ?? '') &&
-    groups?.['qualifier'] !== undefined &&
+    forwardsAQualifiedCall(pieces) &&
     !annotated(source, owner)
   );
 }
 
-function forwardedTo(
-  kind: ForwarderKind,
-  { method, owner, signature, groups }: Pieces,
-): string | undefined {
-  const target = groups?.['target'];
-  const qualifier = groups?.['qualifier'];
+function passesThrough({ method, signature, groups }: Pieces): boolean {
   const passed = splitTopLevel(groups?.['passed'] ?? '').filter((part) => part !== '');
-  const shaped =
-    kind === WRAPPER || (target !== method.name && (qualifier ?? owner.name) === owner.name);
-  const forwards =
+  return (
     signature !== undefined &&
-    shaped &&
     (groups?.['returned'] !== undefined) === (method.returns !== 'void') &&
-    passed.join(',') === signature.names.join(',');
-  return forwards ? target : undefined;
+    passed.join(',') === signature.names.join(',')
+  );
+}
+
+function forwardedTo(kind: ForwarderKind, pieces: Pieces): string | undefined {
+  const { method, owner, groups } = pieces;
+  const target = groups?.['target'];
+  const shaped =
+    kind === WRAPPER ||
+    (target !== method.name && (groups?.['qualifier'] ?? owner.name) === owner.name);
+  return shaped && passesThrough(pieces) ? target : undefined;
+}
+
+function candidatePieces(
+  kind: ForwarderKind,
+  source: Source,
+  method: Method,
+): (Pieces & { readonly owner: TypeBlock }) | undefined {
+  const owner = ownerOf(source, method);
+  if (owner === undefined || method.depth !== 1) {
+    return undefined;
+  }
+  const signature = signatureOf(method.parameters);
+  const pieces = { source, method, owner, signature, groups: bodyOf(source, method) };
+  return isCandidate(kind, pieces) ? pieces : undefined;
 }
 
 export function parseForwarder(
@@ -188,16 +212,11 @@ export function parseForwarder(
   source: Source,
   method: Method,
 ): Parsed | undefined {
-  const owner = ownerOf(source, method);
-  if (owner === undefined || method.depth !== 1) {
+  const pieces = candidatePieces(kind, source, method);
+  if (pieces === undefined) {
     return undefined;
   }
-  const signature = signatureOf(method.parameters);
-  const groups = bodyOf(source, method);
-  const pieces = { source, method, owner, signature, groups };
-  if (!isCandidate(kind, pieces)) {
-    return undefined;
-  }
+  const { owner, signature, groups } = pieces;
   const problem = shapeProblem(kind, method, owner) ?? sharedLine(source, method);
   const target = forwardedTo(kind, pieces);
   if (problem !== undefined || signature === undefined || target === undefined) {

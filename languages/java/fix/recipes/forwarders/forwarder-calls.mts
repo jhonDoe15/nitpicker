@@ -53,6 +53,26 @@ function inOwner({ forwarder, source, at }: Site): boolean {
   return source.path === forwarder.source.path && owner.open < at && at < owner.close;
 }
 
+function isUnrelatedValue(
+  { forwarder, source }: Site,
+  context: string,
+  name: string | undefined,
+): boolean {
+  const known = name === undefined ? undefined : declaredType(source.code, name);
+  return (
+    /["']\s*\.\s*$/u.test(context) ||
+    /^[A-Z]/u.test(name ?? '') ||
+    (known !== undefined && known !== forwarder.owner.name)
+  );
+}
+
+function mayNameOwner({ forwarder, source }: Site): boolean {
+  return (
+    source.packageName === forwarder.source.packageName &&
+    wordCount(source.code, forwarder.owner.name) > 0
+  );
+}
+
 function qualifiedCall(site: Site, from: number): Verdict {
   const { forwarder, source, at } = site;
   const context = source.code.slice(from, at);
@@ -61,14 +81,7 @@ function qualifiedCall(site: Site, from: number): Verdict {
   if (qualifier !== null && name === forwarder.owner.name && ownerResolves(forwarder, source)) {
     return { at, qualifierAt: from + qualifier.index };
   }
-  const known = name === undefined ? undefined : declaredType(source.code, name);
-  const elsewhere =
-    /["']\s*\.\s*$/u.test(context) ||
-    /^[A-Z]/u.test(name ?? '') ||
-    (known !== undefined && known !== forwarder.owner.name);
-  const samePackage = source.packageName === forwarder.source.packageName;
-  const mentionsOwner = wordCount(source.code, forwarder.owner.name) > 0;
-  return elsewhere || !samePackage || !mentionsOwner
+  return isUnrelatedValue(site, context, name) || !mayNameOwner(site)
     ? undefined
     : `${source.path} calls ${forwarder.method.name} on a value that may be a ${forwarder.owner.name}`;
 }

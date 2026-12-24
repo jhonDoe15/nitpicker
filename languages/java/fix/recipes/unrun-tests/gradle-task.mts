@@ -59,15 +59,23 @@ function snippet(set: string, kotlin: boolean, platform: boolean): string {
 
 const SHARED_CONFIGURATION = /\bapply\s*(?:\(\s*)?from\b|\bsubprojects\s*\{|\ballprojects\s*\{/u;
 
+function configuredElsewhere({
+  buildText,
+  set,
+  scripts,
+}: Pick<GradleGroup, 'buildText' | 'set' | 'scripts'>): boolean {
+  const quoted = new RegExp(String.raw`["']${escapeRegExp(set)}["']`, 'u');
+  return (
+    [buildText, ...scripts].some((script) => SHARED_CONFIGURATION.test(script)) ||
+    scripts.some((script) => quoted.test(script))
+  );
+}
+
 function problemOf({ buildText, set, classes, scripts }: GradleGroup): string | undefined {
   if (buildText.includes(`Runs the ${set} source set.`)) {
     return '';
   }
-  const quoted = new RegExp(String.raw`["']${escapeRegExp(set)}["']`, 'u');
-  if (
-    [buildText, ...scripts].some((script) => SHARED_CONFIGURATION.test(script)) ||
-    scripts.some((script) => quoted.test(script))
-  ) {
+  if (configuredElsewhere({ buildText, set, scripts })) {
     return 'another build script may already configure a test task for it';
   }
   const { literals } = maskedOf(buildText);

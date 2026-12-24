@@ -64,6 +64,28 @@ function mentions(forwarder: Forwarder, source: Source): string | undefined {
     : undefined;
 }
 
+type Found = {
+  readonly calls: readonly Call[];
+  readonly problem: string | undefined;
+  readonly need: ReturnType<typeof importNeed> | 'none';
+};
+
+function reasonAgainst(
+  forwarder: Forwarder,
+  resolved: Resolved,
+  source: Source,
+  { calls, problem, need }: Found,
+): string | undefined {
+  const unreachable = calls.some((call) => !accessibleFrom(resolved, source, call.at));
+  return (
+    mentions(forwarder, source) ??
+    problem ??
+    (unreachable || need === 'conflict'
+      ? `${source.path} cannot reach the target ${forwarder.target}`
+      : undefined)
+  );
+}
+
 function scanSource(forwarder: Forwarder, resolved: Resolved, source: Source): Scan {
   const { name, start, close } = forwarder.method;
   const own = source.path === forwarder.source.path;
@@ -74,13 +96,7 @@ function scanSource(forwarder: Forwarder, resolved: Resolved, source: Source): S
   const calls = classified.filter((item): item is Call => typeof item === 'object');
   const problem = classified.find((item) => typeof item === 'string');
   const need = calls.length === 0 ? 'none' : importNeed(forwarder, resolved, source);
-  const unreachable = calls.some((call) => !accessibleFrom(resolved, source, call.at));
-  const reason =
-    mentions(forwarder, source) ??
-    problem ??
-    (unreachable || need === 'conflict'
-      ? `${source.path} cannot reach the target ${forwarder.target}`
-      : undefined);
+  const reason = reasonAgainst(forwarder, resolved, source, { calls, problem, need });
   if (reason !== undefined) {
     return { declined: reason };
   }

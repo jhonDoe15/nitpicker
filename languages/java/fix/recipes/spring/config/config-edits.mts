@@ -86,6 +86,14 @@ function narrowEdits(file: ConfigFile, entry: SpringEntry): RecipeEdit[] | undef
   return [replace(file, found.value, `[${list.join(', ')}]`)];
 }
 
+function keyRange(file: ConfigFile, found: Located) {
+  if (found.key !== undefined) {
+    return found.key;
+  }
+  const parent = parentLine(file.table, found.first);
+  return parent === undefined ? undefined : bareKeyAt(file.table, parent);
+}
+
 function renameEdits(
   file: ConfigFile,
   entry: SpringEntry,
@@ -95,8 +103,7 @@ function renameEdits(
   if (found === undefined) {
     return undefined;
   }
-  const parent = found.key === undefined ? parentLine(file.table, found.first) : undefined;
-  const key = found.key ?? (parent === undefined ? undefined : bareKeyAt(file.table, parent));
+  const key = keyRange(file, found);
   const at = key === undefined ? -1 : file.text.slice(key.start, key.end).search(ACTIVE_WORD);
   if (key === undefined || at < 0) {
     return undefined;
@@ -219,6 +226,21 @@ function planGroups(
   return handled;
 }
 
+function removeLines(
+  file: ConfigFile,
+  { item, entry }: { readonly item: ConfigItem; readonly entry: SpringEntry },
+  state: PlanState,
+): RecipeEdit[] | undefined {
+  const found = locate(file, entry);
+  if (found === undefined) {
+    return undefined;
+  }
+  for (const line of linesOf(found)) {
+    state.removed.set(line, item);
+  }
+  return [];
+}
+
 function singleEdits(
   file: ConfigFile,
   item: ConfigItem,
@@ -240,16 +262,8 @@ function singleEdits(
     case 'rename':
       return renameEdits(file, entry, state.renamed);
     case 'remove':
-    case undefined: {
-      const found = locate(file, entry);
-      if (found === undefined) {
-        return undefined;
-      }
-      for (const line of linesOf(found)) {
-        state.removed.set(line, item);
-      }
-      return [];
-    }
+    case undefined:
+      return removeLines(file, { item, entry }, state);
   }
 }
 
