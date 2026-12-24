@@ -203,23 +203,34 @@ function productionFiles(
     .toSorted();
 }
 
+function productionFilesOf(projectRoot: string, root: string): string[] {
+  const matcher = testFileMatcher(projectRoot);
+  const skippedAtTop =
+    root === WHOLE_PROJECT ? [...DOCUMENTATION_DIRECTORIES, ...TOP_LEVEL_TEST_DIRECTORIES] : [];
+  return productionFiles(path.resolve(projectRoot, root), {
+    skippedAtTop,
+    isTest: (absolute) => matcher(relativePosix(projectRoot, absolute)),
+    projectRoot,
+  });
+}
+
+export function listProductionFiles(projectRoot: string, sourceRoots: readonly string[]): string[] {
+  const files = existingSourceRoots(projectRoot, sourceRoots)
+    .flatMap((root) => productionFilesOf(projectRoot, root))
+    .map((file) => relativePosix(projectRoot, file));
+  return [...new Set(files)];
+}
+
 export function listProductionModules(
   projectRoot: string,
   sourceRoots: readonly string[],
 ): PythonModule[] {
   const seen = new Set<string>();
-  const matcher = testFileMatcher(projectRoot);
-  function isTest(absolute: string): boolean {
-    return matcher(path.relative(projectRoot, absolute).split(path.sep).join('/'));
-  }
   return existingSourceRoots(projectRoot, sourceRoots).flatMap((root) => {
     const [importRoot = ''] =
-      root === '.' ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
-    const skippedAtTop =
-      root === '.' ? [...DOCUMENTATION_DIRECTORIES, ...TOP_LEVEL_TEST_DIRECTORIES] : [];
-    const top = path.resolve(projectRoot, root);
-    return productionFiles(top, { skippedAtTop, isTest, projectRoot }).flatMap((absolute) => {
-      const file = path.relative(projectRoot, absolute).split(path.sep).join('/');
+      root === WHOLE_PROJECT ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
+    return productionFilesOf(projectRoot, root).flatMap((absolute) => {
+      const file = relativePosix(projectRoot, absolute);
       const module = moduleName(importRoot, absolute);
       if (seen.has(module) || module === '') {
         return [];
