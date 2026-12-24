@@ -335,6 +335,7 @@ react-no-hardcoded-colors	eslint/nitpicker/react-no-hardcoded-colors	Take colors
 react-no-hydration-mismatch	eslint/nitpicker/react-no-hydration-mismatch	Disallow rendered output that branches on browser-only values in a server-rendered app.
 react-no-leaked-effect-resource	eslint/nitpicker/react-no-leaked-effect-resource	Require effects to close the sockets, workers, observers and loops they open.
 react-no-literal-id-in-list-component	eslint/nitpicker/react-no-literal-id-in-list-component	Disallow a literal DOM id in a component rendered once per item.
+react-no-out-of-order-response	eslint/nitpicker/react-no-out-of-order-response	Disallow showing the answer of a request started on each change without checking that it is still the latest one.
 react-no-random-key	eslint/nitpicker/react-no-random-key	Disallow keys generated from randomness or the clock.
 react-no-render-side-effect	eslint/nitpicker/react-no-render-side-effect	Disallow navigation, document listeners and title writes while rendering.
 react-no-stale-state-update	eslint/nitpicker/react-no-stale-state-update	Disallow state updates built from a state value that is already out of date.
