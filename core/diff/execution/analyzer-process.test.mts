@@ -258,6 +258,7 @@ describe('analyzer process execution', () => {
     async (shutdownSignal) => {
       const fixtureRoot = mkdtempSync(path.join(tmpdir(), 'analyzer-scheduler-cancellation-'));
       const activeMarker = path.join(fixtureRoot, 'active');
+      const partialMarker = path.join(fixtureRoot, 'active.partial');
       const queuedMarker = path.join(fixtureRoot, 'queued');
       const scheduler = spawn(process.execPath, ['--input-type=module', '-e', SCHEDULER_SCRIPT], {
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -271,7 +272,7 @@ describe('analyzer process execution', () => {
             args: [
               '--input-type=module',
               '-e',
-              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, String(process.pid)); setInterval(() => {}, 1_000);`,
+              `import { renameSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(partialMarker)}, String(process.pid)); renameSync(${JSON.stringify(partialMarker)}, ${JSON.stringify(activeMarker)}); setInterval(() => {}, 1_000);`,
             ],
             cwd: fixtureRoot,
           },
