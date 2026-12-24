@@ -1,0 +1,10 @@
+"design":{"modules":[{"file":"Deep.kt","role":"production"},
+{"file":"Users.kt","role":"production"}],"types":[{"id":"Deep.kt","file":"Deep.kt","name":"Deep","line":1,"kind":"module","exported":true},
+{"id":"Users.kt#Box","file":"Users.kt","name":"Box","line":1,"kind":"interface","exported":true},
+{"id":"Users.kt","file":"Users.kt","name":"Users","line":2,"kind":"module","exported":true,"fields":[{"name":"users"},
+{"name":"others"}],"references":["Users.kt#kept"]}],"callables":[{"id":"Users.kt#Box.open:get","file":"Users.kt","name":"open","line":1,"kind":"accessor","owner":"Users.kt#Box","exported":true,"returns":"Int"},
+{"id":"Users.kt#kept","file":"Users.kt","name":"kept","line":4,"kind":"function","owner":"Users.kt","exported":true,"params":[{"name":"box","type":"Users.kt#Box"}],"paramUses":[{"param":0,"fields":[],"forwards":[]}]},
+{"id":"Users.kt#passes","file":"Users.kt","name":"passes","line":5,"kind":"function","owner":"Users.kt","exported":true,"params":[{"name":"box","type":"Users.kt#Box"}],"paramUses":[{"param":0,"fields":[],"forwards":[],"opaque":true}]},
+{"id":"Users.kt#gives","file":"Users.kt","name":"gives","line":6,"kind":"function","owner":"Users.kt","exported":true,"params":[{"name":"box","type":"Users.kt#Box"}],"forward":{"target":"Users.kt#kept","arguments":[0],"returned":true},"calls":[{"target":"Users.kt#kept","line":6}],"paramUses":[{"param":0,"fields":[],"forwards":[{"target":"Users.kt#kept","position":0}]}]},
+{"id":"Users.kt#both","file":"Users.kt","name":"both","line":7,"kind":"function","owner":"Users.kt","exported":true,"params":[{"name":"box","type":"Users.kt#Box"}],"calls":[{"target":"Users.kt#kept","line":7}],"paramUses":[{"param":0,"fields":[],"forwards":[{"target":"Users.kt#kept","position":0}],"opaque":true}]},
+{"id":"Users.kt#refers","file":"Users.kt","name":"refers","line":8,"kind":"function","owner":"Users.kt","exported":true}]}}

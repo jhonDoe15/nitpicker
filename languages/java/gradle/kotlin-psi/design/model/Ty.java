@@ -37,10 +37,6 @@ public final class Ty {
     return type == KtNodeTypes.CHARACTER_CONSTANT ? text("Char") : UNKNOWN;
   }
 
-  public boolean project() {
-    return owner != null;
-  }
-
   public boolean known() {
     return owner != null || text != null;
   }
