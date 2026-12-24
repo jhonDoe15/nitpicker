@@ -30,9 +30,13 @@ export function forOlderCompilers(transform: ConfigText): ConfigText {
   return (text, targetPath) => {
     const written = transform(text, targetPath);
     const config = fieldsOf(parseJson(written));
-    const accepted = withAcceptedOptions(config, targetPath, olderOptions);
+    const accepted = acceptedByOlderCompilers(config, targetPath);
     return accepted === config ? written : `${JSON.stringify(accepted, null, 2)}\n`;
   };
+}
+
+export function acceptedByOlderCompilers(config: Fields, configPath: string): Fields {
+  return withAcceptedOptions(config, configPath, olderOptions);
 }
 
 export function withoutRejectedOptions(config: Fields, configPath: string): Fields {
