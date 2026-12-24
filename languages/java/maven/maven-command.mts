@@ -7,7 +7,7 @@ import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { JVM_NOISE } from '../../../shared/messages/jvm/jvm-noise.mts';
 import { wrapperTarget } from '../adapters/gradle-wrapper/gradle-command.mts';
 import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
-import { argumentFileToken } from '../builds/lint/javac-options.mts';
+import { argumentFileToken } from '../builds/javac/javac-options.mts';
 import { withCompileErrors } from '../builds/compile-errors/compile-findings.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { mavenBudget } from '../adapters/gradle-wrapper/gradle-budget.mts';

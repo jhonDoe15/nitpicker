@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../shared/ingest/report-records.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import {
   sourceFileOf as untypedSourceFileOf,
-  sourceLocator as untypedSourceLocator,
-} from '../reporting/kotlin-reports.mts';
+  sourceLocator,
+} from '../source-locator/source-locator.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   fieldOf,
@@ -18,6 +18,7 @@ import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
 import { EFFECTS_MESSAGES } from './effects-messages.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { settledBodies } from '../../builds/build-index/bodies/open-bodies.mts';
 
 type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
@@ -29,12 +30,9 @@ type EffectsContext = {
   readonly sourceRoots: readonly string[];
   readonly reportRoot: string;
   readonly kotlin: boolean;
+  readonly buildIndex?: unknown;
 };
 
-const createIdentityCounter: () => (key: string) => string = untypedCreateIdentityCounter;
-const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
-const sourceLocator: (projectRoot: string, sourceRoots: readonly string[]) => Locator =
-  untypedSourceLocator;
 const sourceFileOf: (
   locate: Locator,
   className: string,
@@ -296,5 +294,6 @@ export function withEffectsFindings(
       sourceFileOf(locate, className, fileName),
     kotlin: context.kotlin,
   });
-  return withoutCoveredLines([...findings, ...effects.findings], effects.covered);
+  const covered = settledBodies(effects.covered, context.buildIndex);
+  return withoutCoveredLines([...findings, ...effects.findings], covered);
 }

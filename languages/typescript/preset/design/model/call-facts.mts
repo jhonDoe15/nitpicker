@@ -68,5 +68,7 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     ...facts,
     unused: reportable(rows.unused, filter),
     needless: reportable(rows.needless, filter),
+    steps: reportable(rows.steps, filter),
+    unread: reportable(rows.unread, filter),
   };
 }

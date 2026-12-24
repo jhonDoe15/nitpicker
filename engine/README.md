@@ -288,6 +288,8 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
+twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
 One request per module, `<id>.index-module.json`:
 

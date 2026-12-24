@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pathInside as pathInsideUntyped } from '../../../../../shared/filesystem.mts';
 import { withUnindexedForeignKeys as filterUntyped } from './key-filter.mts';
-import { FOREIGN_KEY_RULE, foreignKeyGate } from './key-gate.mts';
+import { FOREIGN_KEY_RULE, foreignKeyGate } from '../../schema/key-gate.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 

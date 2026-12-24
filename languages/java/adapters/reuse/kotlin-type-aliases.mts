@@ -1,10 +1,11 @@
-import { folderOf as untypedFolderOf } from '../../../../shared/rules/entry-points/public-alternatives.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import type { BoundEntry, Definition, ProjectIndex, Reexport, Token } from './jvm-reuse-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
-const folderOf: (file: string) => string = untypedFolderOf;
+function folderOf(file: string): string {
+  return file.slice(0, file.lastIndexOf('/') + 1);
+}
 
 const ENTRY_POINTS_TOOL = 'entry-points';
 const ENTRY_POINT_RULES = ['public-alternative-bypass'];

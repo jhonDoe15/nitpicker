@@ -4,7 +4,7 @@ import {
   UNBOUNDED_WAIT,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
-import { EVIDENCE_CALLS } from '../../review-rules/blocking/blocking-catalog.mts';
+import { EVIDENCE_CALLS } from './evidence-calls.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';

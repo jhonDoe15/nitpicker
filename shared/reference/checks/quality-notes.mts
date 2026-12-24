@@ -111,6 +111,16 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
   ],
+  'repeated-caller-step': [
+    'A function whose callers all finish its work the same way (TypeScript and JavaScript): 3 or more calls in 2 or more files, and each one only falls back to the same constant (`safePath(url) ?? "/"`) or only hands the result to the same project function (`remembered(parse(text))`). Judged only when every caller is known. Left out: a fallback to `null` or `undefined`, a second function that mostly serves others or gives nothing back, a second function that also takes a value of the caller, a step that some path skips (an `if`, a `try`, an earlier `return`), a kept result used in another loop or function, published exports.',
+    'Each caller has to know the second step, and the one that forgets it is a bug.',
+    'Do the step inside the function and return the finished result.',
+  ],
+  'unread-result-field': [
+    'A field of the object a function or hook returns that none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known and only reads fields. Left out: a written return type, returned objects with different fields, a spread, an object whose own methods use `this`, a result that is stored, passed on whole or taken with a rest pattern, a field a test reads, callers in Vue, Svelte, Astro and MDX files, published exports.',
+    'The field is part of what every caller has to understand, and the code that fills it is kept alive for nobody.',
+    'Remove the field and what only it needs. When it reports a failure, consider reading it instead.',
+  ],
   'needless-parameter': [
     'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
     'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',

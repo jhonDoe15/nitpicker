@@ -32,7 +32,7 @@ describe('the rows of the call facts', () => {
       },
     );
 
-    expect(rows).toEqual({ unused: [ROW], needless: [] });
+    expect(rows).toEqual({ unused: [ROW], needless: [], steps: [], unread: [] });
     expect(sent).toEqual({
       '--tests': 'src/a.test.ts',
       '--entries': 'src/a.ts',
@@ -49,6 +49,8 @@ describe('the rows of the call facts', () => {
     expect(callRows({ ...request, environment: ENGINE }, { run })).toEqual({
       unused: [],
       needless: [],
+      steps: [],
+      unread: [],
     });
   });
 });

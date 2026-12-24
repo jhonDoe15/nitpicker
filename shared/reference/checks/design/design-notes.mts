@@ -27,7 +27,7 @@ export const DESIGN_NOTES: Readonly<Record<string, RuleNote>> = {
     'Call the last function directly, or give the middle layers work of their own.',
   ],
   'disjoint-consumer-groups': [
-    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper and that each use a field.',
+    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper, that each use a field and that each have 2 or more members calling other project code.',
     'A class that serves unrelated groups of callers with separate state is several classes in one, so a change for one group touches the others.',
     'Split the class along the groups.',
   ],

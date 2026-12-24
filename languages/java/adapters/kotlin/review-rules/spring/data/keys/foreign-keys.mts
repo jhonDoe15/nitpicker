@@ -1,7 +1,7 @@
 import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, argumentOf, stringValue } from '../../spring-names.mts';
 import { report } from '../../spring-scopes.mts';
-import { FOREIGN_KEY_RULE } from '../../../../../jpa/foreign-keys/key-gate.mts';
+import { FOREIGN_KEY_RULE } from '../../../../../schema/key-gate.mts';
 import { simpleName } from '../../view/member-types.mts';
 import { annotatedWith, membersOf } from '../entities.mts';
 import {
@@ -12,7 +12,7 @@ import {
   PRIMARY_KEY,
   SHARED_KEYS,
   TABLE,
-} from '../data-types.mts';
+} from '../../types/data-types.mts';
 import type {
   Annotation,
   ClassFact,

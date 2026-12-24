@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { copyJavaClasses } from './java-classes.mts';
 import { runDetekt } from './tools/kotlin-detekt.mts';
-import { relativeRoots } from '../module/module-paths.mts';
+import { relativeRoots } from '../paths/module-paths.mts';
 import { runKotlinFormatter } from './tools/kotlin-format.mts';
 import { runKotlinPsi } from './tools/kotlin-programs.mts';
 

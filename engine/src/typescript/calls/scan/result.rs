@@ -6,7 +6,7 @@ use oxc_ast::ast::TSTypeParameterDeclaration;
 use oxc_ast::ast::{Expression, ObjectPropertyKind, TSSignature, TSType, TSTypeAnnotation, TSTypeName};
 use oxc_semantic::Semantic;
 use oxc_span::GetSpan;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The members that report a failure, in the order a message names them.
 const FAILURES: &[&str] = &["error", "errors", "failure", "failed", "ok", "success"];
@@ -19,6 +19,9 @@ struct Returned {
     names: Vec<String>,
     other: bool,
     members: Vec<String>,
+    /// The fields of each object written out, and whether a returned value is anything else.
+    objects: Vec<Vec<String>>,
+    unlisted: bool,
 }
 
 /// What each function of a file returns, by the offset the function starts at.
@@ -63,8 +66,23 @@ fn members(value: &Expression) -> Vec<String> {
     object.properties.iter().filter_map(named).collect()
 }
 
+/// The fields of an object written out; none when a spread or a computed name adds others.
+fn keys(value: &Expression) -> Option<Vec<String>> {
+    let Expression::ObjectExpression(object) = value.get_inner_expression() else { return None };
+    let listed = members(value);
+    (listed.len() == object.properties.len()).then_some(listed)
+}
+
 impl Returned {
-    fn take(&mut self, value: &Expression) {
+    /// The fields every returned object has.
+    fn keys(&self) -> Option<Vec<String>> {
+        let first = self.objects.first()?;
+        let same = |other: &Vec<String>| other.len() == first.len() && other.iter().all(|key| first.contains(key));
+        (!self.unlisted && self.objects.iter().all(same)).then(|| first.clone())
+    }
+
+    /// Takes one returned value; `own` holds the objects with a method that reads the object itself.
+    fn take(&mut self, value: &Expression, own: &HashSet<u32>) {
         let inner = value.get_inner_expression();
         let nothing = matches!(inner, Expression::Identifier(it) if it.name == "undefined")
             || matches!(inner, Expression::UnaryExpression(it) if it.operator.is_void())
@@ -76,6 +94,10 @@ impl Returned {
             _ => self.other |= !nothing,
         }
         self.members.extend(members(value));
+        match keys(value).filter(|_| !own.contains(&inner.span().start)) {
+            Some(keys) => self.objects.push(keys),
+            None => self.unlisted |= !nothing && !matches!(inner, Expression::NullLiteral(_)),
+        }
     }
 }
 
@@ -166,8 +188,21 @@ fn declared_types(semantic: &Semantic) -> HashMap<String, Written> {
     known
 }
 
+/// The offsets of the objects with a method or getter that reads its own object through `this`.
+fn reading_themselves(semantic: &Semantic) -> HashSet<u32> {
+    let nodes = semantic.nodes();
+    let readers = nodes.iter().filter(|node| matches!(node.kind(), AstKind::ThisExpression(_)));
+    let objects = readers.filter_map(|node| {
+        let method = nodes.ancestor_ids(node.id()).find(|id| matches!(nodes.kind(*id), AstKind::Function(_)))?;
+        let object = nodes.ancestor_kinds(method).nth(1)?;
+        matches!(object, AstKind::ObjectExpression(_)).then(|| object.span().start)
+    });
+    objects.collect()
+}
+
 impl Returns {
     pub(super) fn of(semantic: &Semantic) -> Returns {
+        let own = reading_themselves(semantic);
         let mut found: HashMap<u32, Returned> = HashMap::new();
         for node in semantic.nodes().iter() {
             match node.kind() {
@@ -178,12 +213,12 @@ impl Returns {
                         .ancestor_kinds(node.id())
                         .find(|kind| matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)));
                     if let Some(owner) = owner {
-                        found.entry(owner.span().start).or_default().take(value);
+                        found.entry(owner.span().start).or_default().take(value, &own);
                     }
                 }
                 AstKind::ArrowFunctionExpression(arrow) => {
                     if let Some(value) = arrow.get_expression() {
-                        found.entry(arrow.span.start).or_default().take(value);
+                        found.entry(arrow.span.start).or_default().take(value, &own);
                     }
                 }
                 _ => {}
@@ -217,12 +252,11 @@ impl Returns {
             },
             None => returned.plain,
         };
-        let failure = FAILURES
-            .iter()
-            .find(|failure| listed.iter().any(|name| name == *failure));
+        let failure = FAILURES.iter().find(|failure| listed.iter().any(|name| name == *failure));
         let chained = listed.iter().any(|name| name == "then" || name == "catch");
         (valued && !chained).then(|| Built {
             failure: failure.map(ToString::to_string),
+            keys: annotation.map_or_else(|| returned.keys(), |_| None),
         })
     }
 }
