@@ -1,0 +1,316 @@
+{
+  "id": "no-nested-client-retry",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "tag-picker-nine-calls",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f85767572afb",
+          "rule": "no-nested-client-retry",
+          "file": "features/ai/services/openai.ts",
+          "line": 29,
+          "message": "`openai.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "chat-loop-over-default-retries",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0beb0d4b08ba",
+          "rule": "no-nested-client-retry",
+          "file": "src/agents/llm.ts",
+          "line": 99,
+          "message": "`getLLMClient().chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "447fa3b9cb6b",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "src/agents/llm.ts",
+          "line": 102,
+          "message": "No magic number: 0.7. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "throttled-conversation",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bbf1d11dbd78",
+          "rule": "no-nested-client-retry",
+          "file": "src/conversationManager.ts",
+          "line": 329,
+          "message": "`this.anthropic.messages.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rate-limited-embeddings",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "1ee634bde190",
+          "rule": "no-nested-client-retry",
+          "file": "src/embed.ts",
+          "line": 24,
+          "message": "`getClient().embeddings.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        },
+        {
+          "key": "7ef2c0335f45",
+          "rule": "no-nested-client-retry",
+          "file": "src/embed.ts",
+          "line": 65,
+          "message": "`getClient().embeddings.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "bedrock-throttling-loop",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fe85615a359d",
+          "rule": "no-nested-client-retry",
+          "file": "src/evaluations/bedrock-client.ts",
+          "line": 115,
+          "message": "`client.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "paced-embedder",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f5f441733582",
+          "rule": "no-nested-client-retry",
+          "file": "packages/core/src/embedders/openai-embedder.ts",
+          "line": 72,
+          "message": "`this.client.embeddings.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "agents-in-p-retry",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "c6a3adf2de43",
+          "rule": "no-nested-client-retry",
+          "file": "src/agents/checks/overflow/anthropic.ts",
+          "line": 105,
+          "message": "`anthropic.messages.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        },
+        {
+          "key": "e19a33a321a6",
+          "rule": "no-nested-client-retry",
+          "file": "src/agents/checks/overflow/openai.ts",
+          "line": 122,
+          "message": "`openai.responses.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        },
+        {
+          "key": "71aaa2b1a4eb",
+          "rule": "no-nested-client-retry",
+          "file": "src/agents/presentation-openai.ts",
+          "line": 354,
+          "message": "`openai.responses.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rate-limit-aborting-wrapper",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "45b3ddefa342",
+          "rule": "no-nested-client-retry",
+          "file": "server/receipt-analyzer.ts",
+          "line": 123,
+          "message": "`openai.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        },
+        {
+          "key": "47d462cc1599",
+          "rule": "no-nested-client-retry",
+          "file": "server/receipt-analyzer.ts",
+          "line": 280,
+          "message": "`openai.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "plain-loops",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "2d3fd0e50538",
+          "rule": "no-nested-client-retry",
+          "file": "src/openai/openai.service.ts",
+          "line": 18,
+          "message": "`this.client.embeddings.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        },
+        {
+          "key": "e9634917bdcb",
+          "rule": "no-nested-client-retry",
+          "file": "src/openai/openai.service.ts",
+          "line": 38,
+          "message": "`this.client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "clients-with-retries-off",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "worker-with-retries-off",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "one-layer-by-design",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "retry-on-transaction-conflict",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "retries-off-per-request",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

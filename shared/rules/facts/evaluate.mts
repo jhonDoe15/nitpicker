@@ -40,7 +40,7 @@ import { shorterConditionFindings } from '../shorter/shorter-conditions.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
 import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-rules.mts';
-import { reuseModules, withImportRoles } from './reuse-modules.mts';
+import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
 import { FAMILY_EVALUATORS } from '../families/family-findings.mts';

@@ -152,3 +152,23 @@ tester.run('require-process-timeout option mutations and shapes', rule, {
     ),
   ],
 });
+
+tester.run('require-process-timeout reading options through constants and assertions', rule, {
+  valid: [
+    `${CP} const o = { timeout: 1000 } as Options; execSync('make', o);`,
+    `${CP} const o = { timeout: 1000 } as const; const p = o satisfies Options; execSync('make', p);`,
+    `${CP} execSync('make', { ...({ timeout: 1000 } as Options) });`,
+  ],
+  invalid: [
+    invalid(
+      `${CP} const o = { cwd: '.' } as Options; execSync('make', o);`,
+      'execSync',
+      'missingTimeout',
+    ),
+    invalid(
+      `${CP} const o = { cwd: '.' } as const; const p = o!; execSync('make', p);`,
+      'execSync',
+      'missingTimeout',
+    ),
+  ],
+});

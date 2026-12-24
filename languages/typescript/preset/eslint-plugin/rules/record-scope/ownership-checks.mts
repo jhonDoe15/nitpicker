@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { calleeName } from '../request-inputs/bindings/request-calls.mts';
+import { calleeName } from '../request-inputs/sources/request-calls.mts';
 import { descendantsOf, ts } from '../typed/typescript-views.mts';
 import { isOwnerField } from './query-sites.mts';
 

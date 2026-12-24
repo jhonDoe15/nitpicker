@@ -3,7 +3,7 @@ import path from 'node:path';
 import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { configFileNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
+import { configFileNames, libNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
 import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
 
 const JSX_NAMES: ReadonlyMap<number, string> = new Map([
@@ -14,8 +14,6 @@ const JSX_NAMES: ReadonlyMap<number, string> = new Map([
   [5, 'react-jsxdev'],
 ]);
 
-const LIB_FILE = /^lib\.(.+)\.d\.ts$/u;
-
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 
 const AMBIENT_BLOCK = /^declare\s+(?:global\b|module\s+['"])/mu;
@@ -25,7 +23,7 @@ const MODULE_WORD = /\b(?:import|export)\b/u;
 function ancestorOptions(file: string): Record<string, unknown> {
   const { options } = parsedTsconfig(file);
   const jsx = options.jsx === undefined ? undefined : JSX_NAMES.get(options.jsx);
-  const lib = options.lib?.map((name) => path.basename(name).replace(LIB_FILE, '$1'));
+  const lib = libNames(file);
   return {
     ...(jsx === undefined ? {} : { jsx }),
     ...(options.jsxImportSource === undefined ? {} : { jsxImportSource: options.jsxImportSource }),

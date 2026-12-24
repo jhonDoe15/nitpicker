@@ -1,0 +1,1 @@
+import OpenAI from "openai"; const client = new OpenAI({ apiKey: key }); async function run() { for (const model of models) { try { return await client.chat.completions.create({ model, messages }); } catch (error) { await sleep(1000 * attempt); } } }

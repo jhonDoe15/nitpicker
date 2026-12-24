@@ -13,9 +13,10 @@ const TOOL = 'structure';
 const STEP = {
   step: 'stated-values',
   tool: TOOL,
-  label: 'the check for restated formats, lists and schemas, libraries, hook logic and defaults',
+  label:
+    'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
   unchecked:
-    'Regexes, lists and schema types written twice, second libraries, copies of library functions, repeated hook logic and conflicting defaults',
+    'Regexes, lists and schema types written twice, second libraries, copies of library functions, repeated hook logic, conflicting defaults and unread settings',
 };
 
 const COPY_STEP = {

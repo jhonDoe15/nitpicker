@@ -144,6 +144,9 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the
   JaCoCo report keep their state and stay cacheable.
+- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars start with
+  `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) ahead of your `MAVEN_OPTS`, so an option
+  you set there wins. The build itself keeps the JVM's defaults.
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against

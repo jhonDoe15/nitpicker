@@ -2221,6 +2221,11 @@ remove it. The same rules run on every preset whose column in the
   already imports provides, such as a loop that splits a list into chunks beside `chunk` of lodash.
 - `conflicting-default` (Java): one property or environment variable that one module reads with two
   different literal defaults, such as `@Value("${upload.limit:10}")` and `${upload.limit:100}`.
+- `unread-setting` (Java, TypeScript and JavaScript): a setting that is declared and bound, and that
+  nothing reads, so setting it does nothing. Java looks at the fields of `@ConfigurationProperties`
+  types over the [whole build](java-preset/spring-configuration-files.md); TypeScript and JavaScript
+  look at the environment variables that a `createEnv` call or a zod object parsed from
+  `process.env` lists, over the whole repository.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
@@ -4565,7 +4570,8 @@ Findings match ESLint's with these known differences:
   `@typescript-eslint/unbound-method` can find a few cases TypeScript 6 missed.
   TypeScript 7 removed some compiler options, so oxlint gets a copy of the lint config with those
   unset (TypeScript 7's defaults apply), `rootDir` unset, `isolatedDeclarations` off, and `types` that
-  are not installed and options TypeScript 6 does not know left out. A config error oxlint still reports fails the analyzer; see
+  are not installed and options TypeScript 6 does not know left out, and `es2026` read as `esnext`.
+  A config error oxlint still reports fails the analyzer; see
   [The TypeScript config cannot be read](troubleshooting.md#the-typescript-config-cannot-be-read).
 - A disable comment for a rule the analyzer does not run is reported as unused, where ESLint
   reports that the rule definition was not found.

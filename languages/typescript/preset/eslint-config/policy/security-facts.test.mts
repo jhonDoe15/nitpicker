@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tempProjects } from '../test-support/temp-projects.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { productionPolicyConfigFor } from './production-policy.mts';
 import { securityFactsFor, securityRules } from './security-facts.mts';

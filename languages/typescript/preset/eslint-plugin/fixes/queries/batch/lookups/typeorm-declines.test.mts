@@ -40,6 +40,13 @@ project.tester.run('typeorm lookups that stay as they are', ioInLoop, {
 `),
     declines(`export async function run() {
   for (const id of ids) {
+    const user = await repo.findOneBy({ ...base, id });
+    out.push(user);
+  }
+}
+`),
+    declines(`export async function run() {
+  for (const id of ids) {
     if (skip.has(id)) {
       continue;
     }

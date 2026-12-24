@@ -40,7 +40,8 @@ const SNAPSHOT_NAME = /^[a-z]+$/u;
 /**
  * The context of one snapshot run. Each snapshot (base, head) of a project has its own build
  * folder, reused from run to run so dependencies build once: under the project's CARGO_TARGET_DIR
- * when it sets one, else in nitpicker's cache. The base and the head never share one, because
+ * when it sets one, else in nitpicker's cache. It is keyed by the live project, because the snapshot
+ * of a comparison is a temporary checkout with a new path each time. The base and the head never share one, because
  * cargo would take the other snapshot's build of a workspace member for fresh and replay its
  * diagnostics.
  */
@@ -61,13 +62,13 @@ export function createRustContext({
   if (!SNAPSHOT_NAME.test(snapshot)) {
     throw new Error(`snapshot name ${snapshot} is not lower-case letters`);
   }
-  const liveRoot = policy.policyRoot ?? projectRoot;
+  const liveRoot = policy.liveRoot ?? projectRoot;
   return {
     projectRoot,
     environment,
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
-    targetDirectory: targetDirectoryOf(environment, { projectRoot, liveRoot, snapshot }),
+    targetDirectory: targetDirectoryOf(environment, { liveRoot, snapshot }),
     liveRoot,
     snapshot,
     ...(policy.nestedProjects === undefined ? {} : { nestedProjects: policy.nestedProjects }),

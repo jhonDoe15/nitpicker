@@ -12,18 +12,28 @@ write('node_modules/@types/scope__db/index.d.ts', 'export declare class Client {
 write('src/generated/prisma/schema.prisma', 'model A {}\n');
 write('src/generated/prisma/notes.d.ts', 'export declare class PrismaClient {}\n');
 write(
+  'prisma/schema/split.prisma',
+  'generator client { provider = "prisma-client" output = "../../src/split/prisma" }\n',
+);
+write('prisma/schema/notes.txt', 'generator client {}\n');
+write('src/split/prisma/models/users.d.ts', 'export declare class PrismaClient {}\n');
+write(
   'prisma/schema.prisma',
   'generator other { provider = "zod" output = "../src/zod" }\ngenerator bare { provider = "prisma-client" }\n',
 );
 
+const KEYED =
+  "/** @param {import('@prisma/client').PrismaClient} db */\nfunction run(db) {}\nexport function jobs() {}\njobs['run'] = run;";
+const PRIVATE = `${PRISMA}export class Users { #find(db: PrismaClient): void { void db; } list(): void {} }`;
+
 type Member = [member: string, type: string];
 
-function feature(index: string, siblings: Record<string, string> = {}) {
+function feature(index: string, siblings: Record<string, string> = {}, file = 'index.ts') {
   const name = folder('s');
-  for (const [file, content] of Object.entries(siblings)) {
-    write(`src/main/features/${name}/${file}`, content);
+  for (const [sibling, content] of Object.entries(siblings)) {
+    write(`src/main/features/${name}/${sibling}`, content);
   }
-  return { name, filename: write(`src/main/features/${name}/index.ts`, index), code: index };
+  return { name, filename: write(`src/main/features/${name}/${file}`, index), code: index };
 }
 
 const valid = (index: string, siblings?: Record<string, string>) => {
@@ -31,8 +41,8 @@ const valid = (index: string, siblings?: Record<string, string>) => {
   return { filename, code };
 };
 
-function invalid(index: string, leaks: Member[], siblings?: Record<string, string>) {
-  const { name, filename, code } = feature(index, siblings);
+function invalid(index: string, leaks: Member[], siblings?: Record<string, string>, file?: string) {
+  const { name, filename, code } = feature(index, siblings, file);
   const errors = leaks.map(([member, type]) => ({
     messageId: 'persistence',
     data: { member, type, package: '@prisma/client', feature: name },
@@ -46,6 +56,8 @@ it('keeps a test file inside the project folder', () => {
 
 tester.run('contract-infrastructure-type export shapes', rule, {
   valid: [
+    valid(PRIVATE),
+    valid('export declare const flags: Record<"on" | "off", () => void>;'),
     valid(
       `${NEST}declare function Bare(target: object): void;\n@Bare @Missing() export class A { list(): void {} }`,
     ),
@@ -61,6 +73,11 @@ tester.run('contract-infrastructure-type export shapes', rule, {
     ),
   ],
   invalid: [
+    invalid(KEYED, [['jobs.run', 'PrismaClient']], {}, 'index.js'),
+    invalid(
+      "import type { PrismaClient } from '../../../split/prisma/models/users';\nexport declare function f(db: PrismaClient): void;",
+      [['f', 'PrismaClient']],
+    ),
     invalid("export * as api from './api';", [['api.users', 'PrismaClient']], {
       'api.ts': `export * as self from './api';\n${USERS}`,
     }),

@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { EFFECT_DOCS, staticCallee, whenEffect, type EffectRule } from '../effect-project.mts';
 import { perPolicyRule } from '../../typed/policy-views.mts';
 import type { LibraryChoices } from '../../typed/policy-views.mts';
-import { ancestorsOf } from '../../analysis/ancestry.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 
 type MessageId = 'manualTaggedConstruction';
 

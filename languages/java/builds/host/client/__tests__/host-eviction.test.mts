@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUSY, READY } from '../../config/host-files.mts';
 import { evictIdle } from '../host-eviction.mts';
-import { pidOf, spawnFakeHost } from './fake-host.mts';
+import { pidOf, spawnFakeHost } from './test-support/fake-host.mts';
 
 const DEAD_PID = 4_000_001;
 

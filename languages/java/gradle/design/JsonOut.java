@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.Map;
 
 public final class JsonOut {
+  private static final char FIRST_PRINTABLE = ' ';
+
   private JsonOut() {}
 
   public static String of(Object value) {
@@ -52,8 +54,8 @@ public final class JsonOut {
 
   private static void quote(StringBuilder out, String text) {
     out.append('"');
-    for (char c : text.toCharArray()) {
-      out.append(escape(c));
+    for (int index = 0; index < text.length(); index++) {
+      out.append(escape(text.charAt(index)));
     }
     out.append('"');
   }
@@ -65,7 +67,7 @@ public final class JsonOut {
       case '\n' -> "\\n";
       case '\r' -> "\\r";
       case '\t' -> "\\t";
-      default -> c < 0x20 ? String.format("\\u%04x", (int) c) : String.valueOf(c);
+      default -> c < FIRST_PRINTABLE ? String.format("\\u%04x", (int) c) : String.valueOf(c);
     };
   }
 }

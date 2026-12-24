@@ -7,6 +7,7 @@ const [directory = '', out = ''] = process.argv.slice(2);
 const root = path.resolve(directory);
 const context = {
   projectRoot: root,
+  liveRoot: root,
   environment: process.env,
   timeoutMs: 120_000,
   targetDirectory: path.join(root, 'target'),

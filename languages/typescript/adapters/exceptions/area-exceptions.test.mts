@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import type { Finding } from '../static-checks/shared.mts';
-import type { CruiseReport } from '../typed/static-checks.mts';
+import type { CruiseReport } from '../typed/checks/static-checks.mts';
 import { normalizeArchitectureViolations } from '../static-checks-runner.mts';
 import { applyAreaExceptions } from './area-exceptions.mts';
 

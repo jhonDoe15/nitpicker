@@ -130,7 +130,7 @@ function misuseBy(parent: TSESTree.Node, node: TSESTree.Node): MessageIds | unde
 
 function misuse(node: TSESTree.Node): MessageIds | undefined {
   const { parent } = node;
-  return parent === undefined ? undefined : misuseBy(parent, node);
+  return parent && misuseBy(parent, node);
 }
 
 function isNothing(node: TSESTree.Node): boolean {

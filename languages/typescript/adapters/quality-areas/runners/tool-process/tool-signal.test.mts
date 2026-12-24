@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runNodeTool } from '../tooling.mts';
+import { runNodeTool } from './tooling.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
 
 const directories: string[] = [];

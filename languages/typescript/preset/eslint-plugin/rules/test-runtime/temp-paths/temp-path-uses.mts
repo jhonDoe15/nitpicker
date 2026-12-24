@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll, lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../analysis/ancestry.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { functionBinding, type FunctionNode } from '../../typed/node-views.mts';
 import { calleeName } from '../../typed/syntax-views.mts';
 import { isJoin } from '../../unique-names/time-values.mts';

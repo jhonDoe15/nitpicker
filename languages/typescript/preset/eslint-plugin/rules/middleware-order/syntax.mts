@@ -4,7 +4,7 @@ export type Bindings = ReadonlyMap<string, string>;
 export type Keys = TSESLint.SourceCode['visitorKeys'];
 
 export function parentOf(node: TSESTree.Node): TSESTree.Node | undefined {
-  return node.parent ?? undefined;
+  return node.parent;
 }
 
 export function isFunctionNode(node: TSESTree.Node): node is TSESTree.FunctionLike {

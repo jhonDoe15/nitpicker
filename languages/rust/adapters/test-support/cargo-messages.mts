@@ -85,6 +85,7 @@ export function replyingContext(
   const calls: (readonly string[])[] = [];
   const context: RustContext = {
     projectRoot,
+    liveRoot: projectRoot,
     environment: {},
     spawn: (_program, args) => {
       calls.push(args);

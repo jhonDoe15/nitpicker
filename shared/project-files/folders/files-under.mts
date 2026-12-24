@@ -1,5 +1,8 @@
+import path from 'node:path';
+import { chainOf } from '../../traversal.mts';
 import { byText } from '../../text-order/by-text.mts';
 
+const ROOT_DIRECTORY = '.';
 const CHARACTER_AFTER_SEPARATOR = '0';
 
 function firstAtOrAfter(sorted: readonly string[], text: string): number {
@@ -20,4 +23,14 @@ export function filesUnderFolder(sorted: readonly string[], folder: string): str
   const prefix = `${folder}/`;
   const past = `${folder}${CHARACTER_AFTER_SEPARATOR}`;
   return sorted.slice(firstAtOrAfter(sorted, prefix), firstAtOrAfter(sorted, past));
+}
+
+export function foldersOf(files: readonly string[]): string[] {
+  const parents = new Set(files.map((file) => path.posix.dirname(file)));
+  const chains = [...parents].flatMap((parent) =>
+    chainOf(parent, (current: string) =>
+      current === ROOT_DIRECTORY ? undefined : path.posix.dirname(current),
+    ),
+  );
+  return [...new Set([ROOT_DIRECTORY, ...chains])];
 }

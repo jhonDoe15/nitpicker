@@ -1,0 +1,143 @@
+{
+  "id": "rust-io-in-loop",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [
+    "modrinth-team-members",
+    "crates-io-dependency-lookup"
+  ],
+  "cases": [
+    {
+      "name": "modrinth-row-inserts",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "d6681ea97310",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/collection_item.rs",
+          "line": 85,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "4f048f0d6ca5",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/thread_item.rs",
+          "line": 94,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "modrinth-team-members",
+      "kind": "fix",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "crates-io-dependency-lookup",
+      "kind": "fix",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "modrinth-models",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "d6681ea97310",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/collection_item.rs",
+          "line": 85,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "cfb1d48713a1",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/project_item.rs",
+          "line": 179,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "6edb759bd7b5",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/project_item.rs",
+          "line": 192,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "4f048f0d6ca5",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/thread_item.rs",
+          "line": 94,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "d3e4ebedff35",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/version_item.rs",
+          "line": 116,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "debatable"
+        },
+        {
+          "key": "771a95bd275d",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/version_item.rs",
+          "line": 182,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        },
+        {
+          "key": "a30059397ace",
+          "rule": "no-io-in-loop",
+          "file": "src/database/models/version_item.rs",
+          "line": 195,
+          "message": "`execute` runs on every pass of the loop, one round trip per item: collect the rows and insert them with one statement (`unnest`, several `VALUES` rows, `.values(&rows)`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

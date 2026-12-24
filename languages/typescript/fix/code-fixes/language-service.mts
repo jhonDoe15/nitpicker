@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 
 function projectOptions(
   projectRoot: string,
@@ -15,13 +16,11 @@ function projectOptions(
     return { options: base, fileNames: [] };
   }
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  const parsed = ts.parseJsonConfigFileContent(
-    read.config,
-    ts.sys,
-    path.dirname(configPath),
-    base,
+  const parsed = parsedByOlderApi(ts, read.config, {
+    directory: path.dirname(configPath),
     configPath,
-  );
+    added: base,
+  });
   return {
     options: { ...parsed.options, ...base, checkJs: javascript || parsed.options.checkJs === true },
     fileNames: parsed.fileNames,

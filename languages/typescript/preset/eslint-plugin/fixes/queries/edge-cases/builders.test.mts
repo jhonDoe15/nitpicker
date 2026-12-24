@@ -4,6 +4,8 @@ import path from 'node:path';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
+import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
+import { probed as typedProbe } from '../../support/test-support/probe.mts';
 import { probed } from '../../test-support/probe-calls.mts';
 import { pluralOf, printedType } from '../batch/text.mts';
 import { scalarOf, valueOf } from '../batch/lookups/lookup-plan.mts';
@@ -54,6 +56,17 @@ describe('reading a lookup', () => {
   it('finds no scalar type without type information', () => {
     const found = probed({ code: 'id;', selector: 'Identifier' }, (context, node) =>
       scalarOf({ context }, node),
+    );
+    expect(found).toStrictEqual([undefined]);
+  });
+
+  it('finds no scalar type for a flag', () => {
+    const { typed } = typedIoProject('scalar-types', '', {}, {});
+    const source = typed('declare const flag: boolean;\nflag;');
+    const found = typedProbe(
+      { ...source, root: source.filename?.replace(/\/src\/[^/]+$/u, '') },
+      'ExpressionStatement > Identifier',
+      (node, context) => scalarOf({ context }, node),
     );
     expect(found).toStrictEqual([undefined]);
   });

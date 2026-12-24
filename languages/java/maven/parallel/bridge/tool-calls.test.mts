@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { runToolCalls, stopToolCalls } from '../calls/tool-calls.mts';
-import { WORKER_DIED } from '../calls/tool-call-types.mts';
+import { WORKER_DIED } from '../../../../../shared/processes/workers/worker-bridge.mts';
 
 const TOOLS_URL = checkoutModuleUrl(
   new URL('../test-support/marker-tools.mjs', import.meta.url),

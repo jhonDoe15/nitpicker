@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import { typescriptApi } from '../../typed/typescript-program.mts';
-import { ADDED_IN_7, REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
+import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
+import { olderOptions } from '../../../typescript-api/older-config/older-config.mts';
+import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
-const ADDED_NAMES = lowerCased(ADDED_IN_7);
-const REJECTED_NAMES = lowerCased([...ADDED_IN_7, ...REMOVED_IN_5_5]);
+const REMOVED_NAMES = new Set(REMOVED_IN_5_5.map((name) => name.toLowerCase()));
 const PATH_OPTIONS = new Set([
   'baseUrl',
   'declarationDir',
@@ -22,36 +22,50 @@ const CONFIG_DIRECTORY = `\${configDir}`;
 
 type Layer = { readonly config: Fields; readonly directory: string };
 
+type Accepted = (options: Fields) => Fields;
+
 type ConfigText = (text: string, targetPath: string) => string;
 
 export function forOlderCompilers(transform: ConfigText): ConfigText {
   return (text, targetPath) => {
     const written = transform(text, targetPath);
     const config = fieldsOf(parseJson(written));
-    const accepted = withoutOptions(config, targetPath, ADDED_NAMES);
+    const accepted = withAcceptedOptions(config, targetPath, olderOptions);
     return accepted === config ? written : `${JSON.stringify(accepted, null, 2)}\n`;
   };
 }
 
 export function withoutRejectedOptions(config: Fields, configPath: string): Fields {
-  return withoutOptions(config, configPath, REJECTED_NAMES);
+  return withAcceptedOptions(config, configPath, (options) =>
+    withoutRemovedOptions(olderOptions(options)),
+  );
 }
 
-function lowerCased(names: readonly string[]): ReadonlySet<string> {
-  return new Set(names.map((name) => name.toLowerCase()));
+function withoutRemovedOptions(options: Fields): Fields {
+  const entries = Object.entries(options);
+  const kept = entries.filter(([name]) => !REMOVED_NAMES.has(name.toLowerCase()));
+  return kept.length === entries.length ? options : Object.fromEntries(kept);
 }
 
-function withoutOptions(config: Fields, configPath: string, names: ReadonlySet<string>): Fields {
+function withAcceptedOptions(config: Fields, configPath: string, accepted: Accepted): Fields {
   const inherited = inheritedLayers(config, configPath, new Set([path.resolve(configPath)]));
   if (inherited === undefined) {
     return config;
   }
   const layers = [...inherited, { config, directory: path.dirname(configPath) }];
-  const isDropped = (name: string): boolean => names.has(name.toLowerCase());
-  if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isDropped))) {
-    return config;
-  }
-  return flattened(config, inherited, isDropped);
+  const isAccepted = layers.every((layer) => {
+    const options = optionsOf(layer.config);
+    return accepted(options) === options;
+  });
+  return isAccepted ? config : flattened(config, inherited, accepted);
+}
+
+export function writtenLibs(config: unknown, configPath: string): unknown {
+  const own = fieldsOf(config);
+  const inherited = inheritedLayers(own, configPath, new Set([path.resolve(configPath)])) ?? [];
+  return [...inherited.map((layer) => layer.config), own]
+    .map((layer) => optionsOf(layer)['lib'])
+    .findLast((lib) => lib !== undefined);
 }
 
 function optionsOf(config: Fields): Fields {
@@ -88,7 +102,7 @@ function extendedNames(value: unknown): readonly unknown[] {
 }
 
 function extendedFile(name: string, configPath: string): string | undefined {
-  const ts = typescriptApi();
+  const ts = lazyTypeScriptApi();
   const read: string[] = [];
   const host = {
     ...ts.sys,
@@ -109,7 +123,7 @@ function extendedFile(name: string, configPath: string): string | undefined {
 }
 
 function readConfig(file: string): Fields | undefined {
-  const ts = typescriptApi();
+  const ts = lazyTypeScriptApi();
   const read: { readonly config?: unknown; readonly error?: unknown } = ts.readConfigFile(
     file,
     (name) => ts.sys.readFile(name),
@@ -121,11 +135,7 @@ function merge(layers: readonly Fields[]): Record<string, unknown> {
   return Object.fromEntries(layers.flatMap((fields) => Object.entries(fields)));
 }
 
-function flattened(
-  config: Fields,
-  inherited: readonly Layer[],
-  isDropped: (name: string) => boolean,
-): Fields {
+function flattened(config: Fields, inherited: readonly Layer[], accepted: Accepted): Fields {
   const effective = merge([
     ...inherited.map((layer) => optionsOf(layer.config)),
     optionsOf(config),
@@ -144,9 +154,7 @@ function flattened(
   }
   return {
     ...merged,
-    compilerOptions: Object.fromEntries(
-      Object.entries(options).filter(([name]) => !isDropped(name)),
-    ),
+    compilerOptions: accepted(options),
   };
 }
 

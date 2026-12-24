@@ -4,7 +4,7 @@ import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
   type CompositionRootOptions,
-} from './composition-root-files.mts';
+} from './composition/composition-root-files.mts';
 import { mentionsEntryPoint } from '../modules/no-process-globals-outside-main-guard.mts';
 
 function isMainGuard(node: TSESTree.Node | undefined): node is TSESTree.IfStatement {

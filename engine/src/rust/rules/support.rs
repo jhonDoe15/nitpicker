@@ -70,17 +70,27 @@ pub fn attributes<'f>(view: &View<'f>, item: u32) -> Vec<&'f str> {
 
 /// Whether the node sits in test code: a test file, or an item marked `#[test]` or `#[cfg(test)]`.
 pub fn in_test(view: &View, node: u32) -> bool {
-    if test_path(&view.file.path) {
-        return true;
-    }
+    test_path(&view.file.path) || test_item(view, node).is_some()
+}
+
+/// The outermost item around a node marked `#[test]` or `#[cfg(test)]`.
+pub fn test_item(view: &View, node: u32) -> Option<u32> {
+    let mut found = None;
     let mut at = Some(node);
     while let Some(item) = at {
         if matches!(view.kind(item), "function_item" | "mod_item" | "impl_item") && crate::rust::is_test(&attributes(view, item)) {
-            return true;
+            found = Some(item);
         }
         at = view.parent(item);
     }
-    false
+    found
+}
+
+/// Whether Cargo builds the file for tests or benchmarks only: it is in a `tests` or `benches` folder of a package.
+pub fn in_test_folder(path: &str) -> bool {
+    let folders: Vec<&str> = path.split(['/', '\\']).collect();
+    let last = folders.iter().rev().skip(1).find(|folder| matches!(**folder, "tests" | "benches" | "src"));
+    last.is_some_and(|folder| *folder != "src")
 }
 
 /// The name a call calls: the method of `a.b(..)`, the last part of `a::b(..)` or the function of `b(..)`.

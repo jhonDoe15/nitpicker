@@ -6,6 +6,7 @@ const header = [
   'declare const ps: Promise<number>[];',
   'declare function load(): Promise<number>[];',
   'declare function copy(): number[];',
+  'declare const later: Promise<number[]>;',
   'declare const other: { from(items: number[]): number[] };',
   '',
 ].join('\n');
@@ -25,7 +26,7 @@ const fixes = (before: string, after: string) => ({
 });
 
 tester.run('copies of an awaited array in a bare slot', rule, {
-  valid: [],
+  valid: [typed(inAsync('return [...(await later)];'))],
   invalid: [
     fixes(`const a = [...(${awaited})]; return a;`, `const a = ${awaited}; return a;`),
     fixes(

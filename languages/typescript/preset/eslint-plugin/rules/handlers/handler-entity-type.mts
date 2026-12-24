@@ -94,7 +94,10 @@ function sendTarget(program: TypeScript.Program, tsCall: TypeScript.CallExpressi
   );
 }
 
-function nestRoute(checker: TypeScript.TypeChecker, method: TypeScript.Node): boolean {
+function nestRoute(
+  checker: TypeScript.TypeChecker,
+  method: TypeScript.MethodDeclaration | TypeScript.AccessorDeclaration,
+): boolean {
   const owner = method.parent;
   return (
     ts.isClassLike(owner) &&

@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseArguments } from './arguments.mts';
-import { TRUSTED_TOOL_ROOT } from './runners/tooling.mts';
+import { TRUSTED_TOOL_ROOT } from './runners/tool-process/tooling.mts';
 
 const VALID: Readonly<Record<string, string>> = {
   '--analyzer-name': 'duplicates',

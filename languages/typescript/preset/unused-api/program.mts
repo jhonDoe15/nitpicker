@@ -6,7 +6,7 @@ import {
   projectFilesUnder as untypedProjectFilesUnder,
   projectFilesUnderEach,
 } from '../../../../shared/project-files/project-files.mts';
-import { knownToTypescript7 } from '../../typescript-api/typescript7-options.mts';
+import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { isPackageReportFolder } from '../layout/code-files/report-folders.mts';
 import { workspacePaths } from './workspace/entries.mts';
@@ -55,14 +55,12 @@ function parseConfig(configPath: string, projectRoot: string): TypeScript.Parsed
   if (configFile.error !== undefined) {
     throw configError([configFile.error]);
   }
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    projectRoot,
-    { allowJs: true },
+  const parsed = parsedByOlderApi(ts, configFile.config, {
+    directory: projectRoot,
     configPath,
-  );
-  const errors = knownToTypescript7(ts, parsed.errors).filter(({ code }) => code !== NO_INPUTS);
+    added: { allowJs: true },
+  });
+  const errors = parsed.errors.filter(({ code }) => code !== NO_INPUTS);
   if (errors.length > 0) {
     throw configError(errors);
   }

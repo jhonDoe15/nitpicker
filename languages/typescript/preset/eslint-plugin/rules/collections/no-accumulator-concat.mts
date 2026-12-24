@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
-import { enclosingLoop } from '../loops/loop-shapes.mts';
+import { enclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import { hasArrayType } from '../support/checked-types.mts';
 import { contains, nameOf } from '../typed/node-views.mts';
 import { concatReduceFix } from '../../fixes/collections/reduce/concat-reduce-fix.mts';

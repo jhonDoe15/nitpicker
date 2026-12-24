@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fieldOf, fieldsOf, isText, listOf } from '../../../../../shared/values/readers.mts';
-import { domLast } from '../environments.mts';
+import { domLast } from '../files/environments.mts';
 import type {
   EnvironmentAlias,
   EnvironmentScope,

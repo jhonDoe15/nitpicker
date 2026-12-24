@@ -1,0 +1,1 @@
+import OpenAI from "openai"; const client = new OpenAI({ apiKey: key }); import retry from "async-retry"; await retry(async (bail) => { try { return await client.chat.completions.create({ model, messages }); } catch (error) { bail(error); throw error; } });

@@ -3,60 +3,93 @@ package nitpicker.designfacts.model;
 import com.sun.source.tree.*;
 import java.util.*;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.Names;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class MethodInfo {
-  public final TypeInfo owner;
-  public final MethodTree tree;
-  public final String name;
-  public final boolean ctor;
-  public final boolean isStatic;
-  public final List<ParamInfo> params;
-  public final Tree returnType;
-  public final Set<String> typeVars = new HashSet<>();
-  public final Set<Modifier> flags;
-  public String id;
-  public String accessorField;
-  public String lombokField;
-  public boolean compact;
-  public int line;
+  public record Param(String name, Tree type, boolean varargs) {}
 
-  public MethodInfo(TypeInfo owner, MethodTree tree, List<ParamInfo> params) {
+  public record Getter(String name, Tree returnType, String field, Set<Modifier> flags, int line) {}
+
+  public final TypeInfo owner;
+  public final @Nullable MethodTree tree;
+  public final String name;
+  public final List<Param> params;
+  public final @Nullable Tree returnType;
+  public final Set<Modifier> flags;
+  public final int line;
+  private final Set<String> typeVars;
+  private String id = "";
+  private @Nullable String accessorField;
+
+  public MethodInfo(TypeInfo owner, MethodTree tree, List<Param> params) {
     this.owner = owner;
     this.tree = tree;
     this.name = tree.getName().toString();
-    this.ctor = name.equals("<init>");
     this.flags = tree.getModifiers().getFlags();
-    this.isStatic = flags.contains(Modifier.STATIC);
     this.params = params;
     this.returnType = tree.getReturnType();
-    for (TypeParameterTree variable : tree.getTypeParameters()) {
-      typeVars.add(variable.getName().toString());
-    }
+    this.line = owner.unit.line(tree);
+    this.typeVars = Names.typeVars(tree.getTypeParameters());
   }
-
-  public record Getter(String name, Tree returnType, String field, Set<Modifier> flags, int line) {}
 
   public MethodInfo(TypeInfo owner, Getter getter) {
     this.owner = owner;
     this.tree = null;
     this.name = getter.name();
-    this.ctor = false;
-    this.isStatic = false;
     this.params = List.of();
     this.returnType = getter.returnType();
     this.flags = getter.flags();
-    this.lombokField = getter.field();
     this.accessorField = getter.field();
     this.line = getter.line();
+    this.typeVars = Set.of();
   }
 
-  public boolean hasBody() {
-    return tree == null || tree.getBody() != null;
+  public Set<String> typeVars() {
+    return typeVars;
+  }
+
+  public String id() {
+    return id;
+  }
+
+  public void identify(String chosen) {
+    this.id = chosen;
+  }
+
+  public @Nullable String accessorField() {
+    return accessorField;
+  }
+
+  public void markAccessor(String field) {
+    this.accessorField = field;
+  }
+
+  public String kind() {
+    if (isConstructor()) {
+      return "constructor";
+    }
+    return accessorField() != null ? "accessor" : "method";
+  }
+
+  public boolean isConstructor() {
+    return "<init>".equals(name);
+  }
+
+  public boolean isStatic() {
+    return flags.contains(Modifier.STATIC);
+  }
+
+  public @Nullable BlockTree body() {
+    return tree == null ? null : tree.getBody();
+  }
+
+  public boolean returnsVoid() {
+    return "void".equals(String.valueOf(returnType));
   }
 
   public boolean isVarargs() {
-    return !params.isEmpty() && params.get(params.size() - 1).varargs;
+    return !params.isEmpty() && params.get(params.size() - 1).varargs();
   }
 
   public boolean accepts(int argc) {
@@ -64,17 +97,17 @@ public final class MethodInfo {
   }
 
   public boolean isEquals() {
-    return name.equals("equals") && !isStatic && params.size() == 1;
+    return "equals".equals(name) && !isStatic() && params.size() == 1;
   }
 
   public String displayName() {
-    return ctor ? owner.simple : name;
+    return isConstructor() ? owner.name.simple() : name;
   }
 
   public boolean matchesParams(MethodInfo method) {
     for (int index = 0; index < params.size(); index++) {
-      String written = Names.typeText(params.get(index).type);
-      if (!matchesParam(written, Names.typeText(method.params.get(index).type))) {
+      String written = Names.typeText(params.get(index).type());
+      if (!matchesParam(written, Names.typeText(method.params.get(index).type()))) {
         return false;
       }
     }
@@ -83,7 +116,7 @@ public final class MethodInfo {
 
   private boolean matchesParam(String written, String given) {
     String base = written.replace("[]", "");
-    if (typeVars.contains(base) || owner.typeVars.contains(base)) {
+    if (typeVars.contains(base) || owner.typeVars().contains(base)) {
       return given.endsWith(written.substring(base.length()));
     }
     return simpleName(written).equals(simpleName(given));

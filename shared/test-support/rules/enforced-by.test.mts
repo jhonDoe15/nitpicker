@@ -67,6 +67,10 @@ const HELPERS_READ_ONLY_TYPESCRIPT = {
   file: 'shared/engine/stated-values/stated-values.mts',
   evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
 };
+const SETTINGS_READ_ONLY_IN_SCRIPTS = {
+  file: 'engine/src/stated/settings/mod.rs',
+  evidence: /if !mentions::is_script\(file\)/u,
+};
 const DEFAULTS_READ_ONLY_JAVA = {
   file: 'engine/src/stated/mod.rs',
   evidence: /if !rust \{\s*defaults::java::read/u,
@@ -92,6 +96,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+    'unread-setting': SETTINGS_READ_ONLY_IN_SCRIPTS,
     'library-copy': LIBRARY_COPIES_NOT_READ_IN_RUST,
   },
   typescript: {
@@ -116,6 +121,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'second-library': KOTLIN_FILES_NOT_READ,
     'helper-copy': KOTLIN_FILES_NOT_READ,
     'conflicting-default': KOTLIN_FILES_NOT_READ,
+    'unread-setting': KOTLIN_FILES_NOT_READ,
     'library-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },

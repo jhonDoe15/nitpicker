@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stabilityUnits, typescriptFeatureLayout } from './feature-layout.mts';
+import { stabilityUnits, typescriptFeatureLayout } from './features/feature-layout.mts';
 
 describe('stability units for a project whose code sits at the root', () => {
   const units = stabilityUnits({

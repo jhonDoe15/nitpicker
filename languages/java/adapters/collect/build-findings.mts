@@ -35,6 +35,7 @@ import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.c
 import { indexGradleBuild } from '../../builds/build-index/gradle-index.mts';
 import { INDEX_REPORT } from '../../builds/build-index/index-run.mts';
 import { settledByIndex } from '../../builds/build-index/settle.mts';
+import { buildIndexFindings } from '../../builds/build-index/rows/index-rows.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -94,10 +95,12 @@ function reportsAfterGradleExited(
       awaitEffects,
       buildIndex,
     });
+    const index = { projectRoot, report: buildIndex };
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
     return {
       findings: [
-        ...settledByIndex(findingsOf(read.findings), { projectRoot, report: buildIndex }),
+        ...settledByIndex(findingsOf(read.findings), index),
+        ...buildIndexFindings(index),
         ...design,
         ...keptModuleFindings(report.modules, failedTools),
         ...javaEngineFailures(report.modules),
@@ -193,6 +196,7 @@ function reportsAfterMavenExited(
     unseenModules: run.unseenModules,
     buildIndex: run.buildIndexReport,
   });
+  const index = { projectRoot, report: run.buildIndexReport };
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   const reported = moduleDirs.map((moduleDir) => ({
     dir: path.relative(projectRoot, moduleDir),
@@ -200,7 +204,8 @@ function reportsAfterMavenExited(
   }));
   return {
     findings: [
-      ...settledByIndex(read.findings, { projectRoot, report: run.buildIndexReport }),
+      ...settledByIndex(read.findings, index),
+      ...buildIndexFindings(index),
       ...design,
       ...failedModuleFindings(run.failedModules, projectRoot),
       ...javaEngineFailures(reported),
