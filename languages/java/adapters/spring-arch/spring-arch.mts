@@ -127,14 +127,7 @@ function keepsRule(violation: ArchViolation, filePath: string, options: ArchKept
   );
 }
 
-function isKept(
-  violation: ArchViolation,
-  filePath: string | undefined,
-  options: ArchKeptOptions,
-): boolean {
-  if (filePath === undefined) {
-    return false;
-  }
+function isKept(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
   if (violation.rule === CONTRACT_RULE) {
     return keepsContract(violation.detail, filePath, options.isFeatureFace ?? (() => false));
   }
