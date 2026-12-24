@@ -69,6 +69,15 @@ function javaSpawn(ran: Ran): JavaSpawn {
   };
 }
 
+const OFFSETS = ['basicOffset', 'braceAdjustment', 'caseIndent', 'arrayInitIndent'].map(
+  (name) => `<property name="${name}" value="2"/>`,
+);
+const INDENTED: Record<string, string> = {
+  'google_checks.xml': GOOGLE_CHECKS.replace(
+    '  </module>\n</module>',
+    `<module name="Indentation">${OFFSETS.join('')}</module>$&`,
+  ),
+};
 const PROJECT_CONFIG = [
   '<module name="Checker">',
   '  <module name="SuppressionFilter">',
@@ -143,14 +152,14 @@ describe('runCheckstyle', () => {
   });
 
   it('starts no Checkstyle for a project config whose modules the engine all has', () => {
-    const { ran, report, sources } = run('none', true, true, BUNDLED, {}, true);
+    const { ran, report, sources } = run('none', true, true, INDENTED, {}, true);
 
     expect(ran.checked).toEqual([]);
     expect(readFileSync(report, 'utf8')).toBe(checkstyleXml(VERSION, fileElements(sources, [])));
   });
 
   it('runs the whole project config in Checkstyle when the engine is off', () => {
-    const { ran } = run('none', true, false, BUNDLED, {}, true);
+    const { ran } = run('none', true, false, INDENTED, {}, true);
 
     expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
   });
