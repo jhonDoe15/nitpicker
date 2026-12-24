@@ -62,3 +62,11 @@ fn a_page_of_rows_needs_an_order_wherever_it_is_asked_for() {
     ];
     assert_eq!(locations("UnorderedQuery", "row-pages"), expected);
 }
+
+/// `@Size(max = ...)`, a page of a repository and a private method that only gets parts give the list a limit.
+/// Criteria conditions, named parameters in a map and repeated placeholders bind one value per element as well.
+#[test]
+fn a_list_in_a_query_is_limited_where_it_comes_from() {
+    let expected = ["Lookups.java:79", "Lookups.java:84", "Lookups.java:88", "Lookups.java:92", "Lookups.java:96"];
+    assert_eq!(locations("UnboundedQueryArray", "list-sources"), expected);
+}
