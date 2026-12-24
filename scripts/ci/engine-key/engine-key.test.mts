@@ -24,6 +24,19 @@ function embeddedFiles(): string[] {
   });
 }
 
+const EMBEDDED_BY_TESTS = [
+  'languages/java/gradle/errorprone/checks.json',
+  'languages/java/gradle/errorprone/engine-checks.json',
+  'languages/java/gradle/pmd-main-ruleset.xml',
+  'shared/library-behaviours/fixtures/range-cases.json',
+];
+
+function copiedIntoEngineImage(): string[] {
+  const dockerfile = readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  const stage = dockerfile.split(/^FROM /mu).find((text) => /^\S+ AS engine$/mu.test(text)) ?? '';
+  return [...stage.matchAll(/^COPY (\S+\/) \/src\/\1$/gmu)].map(([, folder = '']) => folder);
+}
+
 describe('the key the engine binary is stored under', () => {
   it('covers every file the engine embeds', () => {
     const embedded = embeddedFiles();
@@ -54,5 +67,17 @@ describe('the key the engine binary is stored under', () => {
     );
 
     expect(unread).toEqual([]);
+  });
+});
+
+describe('the image the engine is built in', () => {
+  it('holds every file the engine embeds outside its own tests', () => {
+    const copied = copiedIntoEngineImage();
+    const embedded = embeddedFiles().filter((file) => !EMBEDDED_BY_TESTS.includes(file));
+
+    expect(copied).toEqual(['engine/', 'shared/library-behaviours/']);
+    expect(embedded.filter((file) => !copied.some((folder) => file.startsWith(folder)))).toEqual(
+      [],
+    );
   });
 });

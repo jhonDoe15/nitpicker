@@ -1,0 +1,459 @@
+=== common
+--- libs/dto/index.ts
+export * from './order';
+export * from './line';
+--- libs/dto/line.ts
+import { IsInt } from 'class-validator';
+export class Line {
+  @IsInt() amount: number;
+}
+--- libs/dto/order.ts
+import { IsArray, IsString } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsString() name: string;
+}
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/shop/shop.module.ts
+import { Module } from '@nestjs/common';
+import { ShopController } from './shop.controller';
+@Module({ controllers: [ShopController] })
+export class ShopModule {}
+--- apps/shop/shop.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Order } from '../../libs/dto';
+@Controller('orders')
+export class ShopController {
+  @Post() create(@Body() order: Order) {}
+}
+--- apps/admin/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AdminModule } from './admin.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AdminModule);
+  await app.listen(3001);
+}
+bootstrap();
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { AdminController } from './admin.controller';
+@Module({ controllers: [AdminController] })
+export class AdminModule {}
+--- apps/admin/admin.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Line } from '../../libs/dto';
+@Controller('lines')
+export class AdminController {
+  @Post() create(@Body() line: Line) {}
+}
+=== an_application_without_a_pipe_is_reported_beside_one_with_a_pipe
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== handlers_are_found_through_nested_modules
+--- apps/admin/admin.module.ts
+import { forwardRef, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { LinesModule } from './lines.module';
+@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), forwardRef(() => LinesModule)] })
+export class AdminModule {}
+--- apps/admin/lines.module.ts
+import { Module } from '@nestjs/common';
+import { AdminController } from './admin.controller';
+@Module({ controllers: [AdminController] })
+export class LinesModule {}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== resolvers_are_found_among_the_providers_of_a_module
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { LinesResolver } from './lines.resolver';
+@Module({ providers: [LinesResolver] })
+export class AdminModule {}
+--- apps/admin/lines.resolver.ts
+import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { Line } from '../../libs/dto';
+@Resolver()
+export class LinesResolver {
+  @Mutation(() => Boolean) add(@Args('line') line: Line) {}
+}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== a_handler_file_for_a_function_platform_needs_its_own_pipe
+--- apps/shop/lambda.ts
+import { NestFactory } from '@nestjs/core';
+import serverlessExpress from '@vendia/serverless-express';
+import { ShopModule } from './shop.module';
+let server: any;
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  await app.init();
+  return serverlessExpress({ app: app.getHttpAdapter().getInstance() });
+}
+export const handler = async (event: any, context: any, callback: any) => {
+  server = server ?? (await bootstrap());
+  return server(event, context, callback);
+};
+--- apps/admin/main.ts
+export {};
+!!! apps/shop/lambda.ts @ NestFactory.create | unpiped Order
+=== a_pipe_provided_in_a_module_of_one_application_does_not_reach_another
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/shop/shop.module.ts
+import { Module, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { ShopController } from './shop.controller';
+@Module({
+  controllers: [ShopController],
+  providers: [{ provide: APP_PIPE, useClass: ValidationPipe }],
+})
+export class ShopModule {}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== what_one_application_takes_from_a_package_says_nothing_about_another
+--- apps/shop/shop.module.ts
+import { Module } from '@nestjs/common';
+import { CompanyModule } from '@company/nest';
+import { ShopController } from './shop.controller';
+@Module({ imports: [CompanyModule], controllers: [ShopController] })
+export class ShopModule {}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== the_settings_of_one_pipe_do_not_count_for_another_application
+--- libs/dto/order.ts
+import { IsString, ValidateNested } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsString() name: string;
+}
+export class Bill {
+  bare: Line;
+  @ValidateNested() untyped: Line;
+}
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  const transformOptions = { enableImplicitConversion: true };
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidUnknownValues: true, transformOptions }));
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/admin/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AdminModule } from './admin.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AdminModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3001);
+}
+bootstrap();
+--- apps/admin/admin.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Bill } from '../../libs/dto';
+@Controller('bills')
+export class AdminController {
+  @Post() create(@Body() bill: Bill) {}
+}
+!!! libs/dto/order.ts @ bare: Line | unnested bare Line
+!!! libs/dto/order.ts @ untyped: Line | untyped untyped Line
+=== a_class_that_two_applications_take_is_reported_once_when_one_of_them_lets_it_through
+--- libs/dto/order.ts
+import { IsString, ValidateNested } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsString() name: string;
+  @ValidateNested({ each: true }) lines: Line[];
+}
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  app.useGlobalPipes(new ValidationPipe({ forbidUnknownValues: true }));
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/admin/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AdminModule } from './admin.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AdminModule);
+  app.useGlobalPipes(new ValidationPipe({ transform: true }));
+  await app.listen(3001);
+}
+bootstrap();
+--- apps/admin/admin.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Order } from '../../libs/dto';
+@Controller('orders')
+export class AdminController {
+  @Post() create(@Body() order: Order) {}
+}
+!!! libs/dto/order.ts @ lines: Line | untyped lines Line list
+=== a_parameter_decorator_of_the_project_checks_no_other_parameter
+--- libs/user.decorator.ts
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+export const CurrentUser = createParamDecorator(
+  (data: unknown, context: ExecutionContext) => context.switchToHttp().getRequest().user,
+);
+--- apps/shop/main.ts
+export {};
+--- apps/admin/admin.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Line } from '../../libs/dto';
+import { CurrentUser } from '../../libs/user.decorator';
+@Controller('lines')
+export class AdminController {
+  @Post() create(@CurrentUser() user: { id: string }, @Body() line: Line) {}
+}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== a_script_that_starts_the_application_without_serving_it_needs_no_pipe
+--- apps/admin/main.ts
+export {};
+--- scripts/seed.ts
+import { NestFactory } from '@nestjs/core';
+import { ShopModule } from '../apps/shop/shop.module';
+async function seed() {
+  const app = await NestFactory.create(ShopModule);
+  await app.get('seeds').run();
+  await app.close();
+}
+seed();
+--- scripts/openapi.ts
+import { writeFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ShopModule } from '../apps/shop/shop.module';
+export async function generate() {
+  const app = await NestFactory.create(ShopModule, { logger: false });
+  await app.init();
+  writeFileSync('openapi.json', JSON.stringify(SwaggerModule.createDocument(app, new DocumentBuilder().build())));
+  await app.close();
+}
+generate();
+=== a_module_that_both_applications_take_may_provide_the_pipe
+--- libs/checks.module.ts
+import { Module, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+@Module({ providers: [{ provide: APP_PIPE, useFactory: () => new ValidationPipe({ transform: true }) }] })
+export class ChecksModule {}
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { ChecksModule } from '../../libs/checks.module';
+import { AdminController } from './admin.controller';
+@Module({ imports: [ChecksModule], controllers: [AdminController] })
+export class AdminModule {}
+=== a_shared_function_may_set_the_pipe_up
+--- libs/setup.ts
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+export function setup(app: INestApplication) {
+  app.enableCors();
+  app.useGlobalPipes(new ValidationPipe());
+}
+--- apps/admin/main.ts
+import { NestFactory } from '@nestjs/core';
+import { setup } from '../../libs/setup';
+import { AdminModule } from './admin.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AdminModule);
+  setup(app);
+  await app.listen(3001);
+}
+bootstrap();
+=== a_module_that_adds_things_when_it_runs_may_provide_the_pipe
+--- libs/checks.module.ts
+import { DynamicModule, Module, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+@Module({})
+export class ChecksModule {
+  static register(): DynamicModule {
+    return { module: ChecksModule, providers: [{ provide: APP_PIPE, useValue: new ValidationPipe() }] };
+  }
+}
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { ChecksModule } from '../../libs/checks.module';
+import { AdminController } from './admin.controller';
+@Module({ imports: [ChecksModule.register()], controllers: [AdminController] })
+export class AdminModule {}
+=== a_package_that_an_application_takes_a_module_from_may_provide_the_pipe
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { CompanyModule } from '@company/nest';
+import { AdminController } from './admin.controller';
+@Module({ imports: [CompanyModule], controllers: [AdminController] })
+export class AdminModule {}
+=== a_handler_that_an_application_only_shares_an_index_file_with_is_not_its_own
+--- libs/index.ts
+export * from './dto';
+export * from '../apps/shop/shop.module';
+export * from '../apps/shop/shop.controller';
+--- apps/admin/admin.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { Order } from '../../libs';
+@Controller('health')
+export class AdminController {
+  @Get() last(): Order | undefined { return undefined; }
+}
+=== a_handler_that_no_application_names_belongs_to_no_application
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { loadControllers } from './load-controllers';
+@Module({ controllers: [...loadControllers(__dirname)] })
+export class AdminModule {}
+--- apps/admin/load-controllers.ts
+export const loadControllers = (folder: string): any[] => [];
+=== a_handler_that_no_application_names_is_judged_by_the_settings_of_all
+--- libs/dto/order.ts
+import { IsArray, IsString, ValidateNested } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsArray() ruled: Line[];
+  @ValidateNested() untyped: Line;
+}
+--- apps/shop/shop.module.ts
+import { Module } from '@nestjs/common';
+@Module({})
+export class ShopModule {}
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  app.useGlobalPipes(new ValidationPipe({ forbidUnknownValues: true }));
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+@Module({})
+export class AdminModule {}
+!!! libs/dto/order.ts @ ruled: Line | unnested ruled Line list
+=== a_script_that_never_closes_the_application_does_not_serve_it_either
+--- apps/admin/main.ts
+export {};
+--- scripts/schema.ts
+import { writeFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { GraphQLSchemaHost } from '@nestjs/graphql';
+import { printSchema } from 'graphql';
+import { ShopModule } from '../apps/shop/shop.module';
+async function write() {
+  const app = await NestFactory.create(ShopModule);
+  await app.init();
+  writeFileSync('schema.graphql', printSchema(app.get(GraphQLSchemaHost).schema));
+  process.exit(0);
+}
+write();
+=== settings_in_a_file_that_both_applications_import_count_for_both
+--- libs/dto/order.ts
+import { ValidateNested } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  bare: Line;
+  @ValidateNested() untyped: Line;
+}
+--- libs/validation-options.ts
+export const validationOptions = { whitelist: true, forbidUnknownValues: true };
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { validationOptions } from '../../libs/validation-options';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  app.useGlobalPipes(new ValidationPipe(validationOptions));
+  await app.listen(3000);
+}
+bootstrap();
+--- apps/admin/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { validationOptions } from '../../libs/validation-options';
+import { AdminModule } from './admin.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AdminModule);
+  app.useGlobalPipes(new ValidationPipe(validationOptions));
+  await app.listen(3001);
+}
+bootstrap();
+=== settings_that_are_read_when_the_application_starts_are_unclear
+--- libs/dto/order.ts
+import { ValidateNested } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  bare: Line;
+  @ValidateNested() untyped: Line;
+}
+--- apps/admin/main.ts
+export {};
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ShopModule } from './shop.module';
+async function bootstrap() {
+  const app = await NestFactory.create(ShopModule);
+  const config = app.get(ConfigService);
+  app.useGlobalPipes(new ValidationPipe(config.get('validation')));
+  await app.listen(3000);
+}
+bootstrap();
+=== one_application_with_modules_of_a_package_takes_only_the_handlers_it_names
+--- apps/shop/main.ts
+export {};
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AdminController } from './admin.controller';
+@Module({ imports: [ConfigModule.forRoot()], controllers: [AdminController] })
+export class AdminModule {}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== one_application_whose_modules_cannot_be_read_takes_every_handler
+--- apps/shop/main.ts
+export {};
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { loadControllers } from './load-controllers';
+@Module({ controllers: [...loadControllers(__dirname)] })
+export class AdminModule {}
+--- apps/admin/load-controllers.ts
+export const loadControllers = (folder: string): any[] => [];
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line Order
+=== one_application_whose_modules_cannot_be_read_leaves_the_handlers_of_another_start
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ShopModule } from './shop.module';
+import { serve } from '../../libs/serve';
+NestFactory.create(ShopModule).then(serve);
+--- libs/serve.ts
+import { INestApplication } from '@nestjs/common';
+export async function serve(app: INestApplication) {
+  app.enableCors();
+  await app.listen(3000);
+}
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { loadControllers } from './load-controllers';
+@Module({ controllers: [...loadControllers(__dirname)] })
+export class AdminModule {}
+--- apps/admin/load-controllers.ts
+export const loadControllers = (folder: string): any[] => [];
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line

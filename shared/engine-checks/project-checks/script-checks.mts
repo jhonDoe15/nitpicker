@@ -1,13 +1,8 @@
 import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
 import { TYPESCRIPT_FILE } from '../../patterns/file-patterns.mts';
-import { fieldOf, textOf } from '../../values/readers.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
 import { singleRuleFindings, type ProjectCheckRequest } from './engine-rule-findings.mts';
-
-function variableOf(row: unknown): string {
-  return textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
-}
 
 const SCRIPTS = /./u;
 const RENDERING = /\.[jt]sx$/u;
@@ -23,7 +18,6 @@ const CHECKS = [
     rule: PROJECT_CHECK_RULE_IDS.undefinedClientEnv,
     label: 'the check for environment variables that browser code cannot read',
     unchecked: 'Environment variables that are undefined in the browser',
-    subjectOf: variableOf,
     reads: SCRIPTS,
   },
   {
