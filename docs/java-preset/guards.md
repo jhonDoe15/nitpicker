@@ -128,6 +128,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
   `javac/synchronization` for locking on value-based instances (`javac/identity` when javac 25 or later runs the
   compile, which names the category so).
+  The Rust engine answers first, and javac lints only the files the engine hands back. A cast to a raw type that
+  the code does not compile without (`List<Integer> x = (List) (f ? raw : names)`) is not reported,
+  although javac calls it redundant; when javac lints every file, because the engine did not run, it
+  is.
   On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, Lombok, an
   option it does not model) or hands files back, the lint is read from the project's own compile instead
   of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose

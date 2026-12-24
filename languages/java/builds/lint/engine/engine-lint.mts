@@ -24,7 +24,11 @@ import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
 import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
-export type EngineLint = { readonly warnings: string; readonly handed: readonly string[] };
+export type EngineLint = {
+  readonly warnings: string;
+  readonly handed: readonly string[];
+  readonly needed: readonly string[];
+};
 export type EngineLintHooks = {
   readonly environment: EngineEnvironment;
   readonly run?: EngineStart;
@@ -32,6 +36,8 @@ export type EngineLintHooks = {
 };
 
 const RULE = '_JavacLint';
+const CAST = 'cast';
+const NEEDED_CAST = 'needed-cast';
 const NOT_ANSWERED = 'not-answered';
 const WORK = 'engine-lint';
 const REPORT = 'report.json';
@@ -73,10 +79,14 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     : `the compiler option ${unsupported} can change what javac reports`;
 }
 
-function warningLine(plan: LintPlan, finding: unknown): string {
+function warningLine(
+  plan: LintPlan,
+  finding: unknown,
+  category = textOf(fieldOf(finding, 'rule')),
+): string {
   const file = textOf(posix(path.relative(plan.reportRoot, textOf(fieldOf(finding, 'file')))));
   const line = String(fieldOf(finding, 'line'));
-  return `${file}:${line}: warning: [${textOf(fieldOf(finding, 'rule'))}] ${textOf(fieldOf(finding, 'message'))}\n`;
+  return `${file}:${line}: warning: [${category}] ${textOf(fieldOf(finding, 'message'))}`;
 }
 
 function engineArguments(
@@ -117,12 +127,16 @@ function answered(
       .flatMap((entry) => handedFile(categories, entry))
       .filter((file) => sources.has(file)),
   );
-  const warnings = listOf(fieldOf(report, 'findings'))
+  const findings = listOf(fieldOf(report, 'findings'));
+  const warnings = findings
     .filter((row) => categories.has(textOf(fieldOf(row, 'rule'))))
     .filter((row) => !handed.has(textOf(fieldOf(row, 'file'))))
-    .map((row) => warningLine(plan, row))
+    .map((row) => `${warningLine(plan, row)}\n`)
     .join('');
-  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)) };
+  const needed = findings
+    .filter((row) => fieldOf(row, 'rule') === NEEDED_CAST)
+    .map((row) => warningLine(plan, row, CAST));
+  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)), needed };
 }
 
 type EngineCall = {

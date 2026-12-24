@@ -271,7 +271,7 @@ fn mentions(kind: &Type, variable: &str) -> bool {
     }
 }
 
-fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     let Some(list) = call.field("arguments") else { return Vec::new() };
     let mut cursor = list.walk();
     list.named_children(&mut cursor).filter(|node| !node.kind().ends_with("comment")).collect()
@@ -2156,7 +2156,7 @@ impl<'a> Resolver<'a> {
 
     /// The type the context expects from an expression: a declared type, a parameter, a return type.
     /// `arguments` is off when the caller is itself needed to pick the method the argument goes to.
-    fn target(&self, expression: Node, arguments: bool) -> Option<Type> {
+    pub fn target(&self, expression: Node, arguments: bool) -> Option<Type> {
         if self.spent() {
             return None;
         }

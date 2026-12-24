@@ -4718,6 +4718,14 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
+Known differences from javac:
+
+- A cast to a raw type that the code does not compile without is not reported (#5113): on a `?:` of two types, or on a
+  call whose result javac infers from its target, `List<Integer> x = (List) (f ? raw : names)`. javac calls such a cast
+  redundant because the operand has that type once it is there. The report names each as `needed-cast`, so that
+  nitpicker drops the row javac gives for a file handed back to it. A cast like it that the engine is not sure is
+  redundant, where inference is involved, is left out too.
+
 The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
 the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
 found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field

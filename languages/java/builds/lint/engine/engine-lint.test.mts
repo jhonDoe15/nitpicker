@@ -69,6 +69,13 @@ function report(plan: LintPlan): unknown {
         column: 0,
         message: 'deprecated item is not annotated with @Deprecated',
       },
+      {
+        file: file(plan, 'B.java'),
+        rule: 'needed-cast',
+        line: 7,
+        column: 0,
+        message: 'redundant cast to List',
+      },
     ],
     handBacks: [
       { file: file(plan, 'B.java'), rules: ['unchecked'], reason: 'not-answered' },
@@ -106,6 +113,7 @@ describe('engineLint', () => {
         'src/main/java/demo/A.java:6: warning: [dep-ann] deprecated item is not annotated with @Deprecated\n',
       ].join(''),
       handed: [file(plan, 'B.java'), file(plan, 'C.java'), file(plan, 'D.java')],
+      needed: ['src/main/java/demo/B.java:7: warning: [cast] redundant cast to List'],
     });
     const work = path.join(plan.cacheDirectory, 'engine-lint');
     expect(seen[0]).toEqual([
@@ -270,6 +278,7 @@ describe('engineLint', () => {
     expect(answer).toEqual({
       warnings: `src/main/java/demo/A.java:3: warning: [${kept}] attempt to synchronize on an instance of a value-based class\n`,
       handed: [],
+      needed: [],
     });
   });
 });

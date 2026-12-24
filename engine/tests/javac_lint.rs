@@ -4,6 +4,7 @@
 //! It runs once per javac major the engine matches (`MAJORS`), with that JDK as `--jdk`, against the rows
 //! `parity/javac/lint.sh` wrote with the same JDK. Rows are compared as a multiset of file, line, rule and text, except
 //! the categories a file is handed back for, which must be the ones `HANDED_BACK` lists.
+//! `NEEDED_CASTS` lists the casts javac calls redundant although the code does not compile without them.
 //! The `lombok` folder has a test of its own: the engine does not stand in for a lint compile with Lombok yet, and the
 //! test keeps the list of what is still different (`LOMBOK_DIFFERENCES`).
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,6 +40,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("names/n/Branches.java", "cast"),
     ("names/n/Branches.java", "unchecked"),
     ("names/n/InferredVars.java", "unchecked"),
+    ("names/n/NeededCasts.java", "cast"),
+    ("names/n/NeededCasts.java", "unchecked"),
     ("names/n/Permits.java", "unchecked"),
     ("names/n/WildVars.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
@@ -54,6 +57,15 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("release8/b/User2.java", "removal"),
     ("unchecked/r/Handed.java", "unchecked"),
     ("unchecked/u/Handed.java", "unchecked"),
+];
+
+/// The rows of the casts the engine names as needed, which it does not report, so that nitpicker can drop the ones javac
+/// gives for a file handed back to it.
+const NEEDED_CASTS: &[(&str, u64, &str)] = &[
+    ("names/n/NeededCasts.java", 23, "redundant cast to List"),
+    ("names/n/NeededCasts.java", 24, "redundant cast to List"),
+    ("names/n/NeededCasts.java", 25, "redundant cast to Class"),
+    ("names/n/NeededCasts.java", 26, "redundant cast to Class"),
 ];
 
 /// What a javac before 21 adds to `HANDED_BACK`: casts to arrays of `? extends Object` types, whose verdict depends on
@@ -181,6 +193,12 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
         .map(|(file, rule)| (file.to_string(), rule.to_string()))
         .collect();
     assert_eq!(handed, listed, "hand-backs with javac {major}");
+    let (needed, found): (Vec<Row>, Vec<Row>) = found.into_iter().partition(|row| row.2 == "needed-cast");
+    let named: BTreeSet<(&str, u64, &str)> = needed.iter().map(|(file, line, _, text)| (file.as_str(), *line, text.as_str())).collect();
+    assert_eq!(named, NEEDED_CASTS.iter().copied().collect(), "needed casts with javac {major}");
+    for (file, line, text) in NEEDED_CASTS {
+        assert!(expected.contains(&(file.to_string(), *line, "cast".to_string(), text.to_string())), "javac {major} does not report {file}:{line}");
+    }
     let kept = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
     let mut diff = counted(expected.iter().filter(|row| kept(row)).cloned());
     for (row, count) in counted(found.into_iter().filter(|row| kept(row))) {

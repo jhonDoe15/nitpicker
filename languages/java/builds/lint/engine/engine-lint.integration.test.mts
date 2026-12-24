@@ -24,7 +24,7 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
     temporaries.remove();
   });
 
-  it('reports what javac alone reports, with javac only on the files the engine hands back', () => {
+  it('reports what javac alone reports but the casts the code needs, with javac only on the files the engine hands back', () => {
     const root = temporaries.directory();
     const sources = [
       ...['unchecked/u', 'defaults/d'].flatMap((folder) =>
@@ -32,6 +32,7 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
       ),
       ['raw/p', 'Places.java'],
       ['raw/p', 'ClassArguments.java'],
+      ['names/n', 'NeededCasts.java'],
     ];
     writeFiles(
       root,
@@ -53,6 +54,11 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
     expect(alone.failure).toBeUndefined();
     const handed = answer?.handed ?? [];
     expect(handed.length > 0 && handed.length < plan.sources.length).toBe(true);
-    expect(headers(both.report)).toEqual(headers(alone.report));
+    const needed = [23, 24, 25, 26].map((line) => `n/NeededCasts.java:${String(line)}: warning: [cast]`);
+    const wanted = headers(alone.report).filter(
+      (line) => !needed.some((start) => line.includes(start)),
+    );
+    expect(headers(alone.report)).toHaveLength(wanted.length + needed.length);
+    expect(headers(both.report)).toEqual(wanted);
   });
 });

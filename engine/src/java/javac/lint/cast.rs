@@ -1,6 +1,8 @@
 //! `cast`: a cast to the very type its operand already has, `redundant cast to String`, at the line of the cast.
 //! A cast of a lambda or method reference gives its operand a type, and a type with a wildcard among its own type
 //! arguments is captured, so neither is ever redundant. Types are compared as javac prints them: with type variables and type arguments.
+mod needed;
+
 use super::Lint;
 use super::shown::type_shown;
 use super::unchecked::casts::var_local;
@@ -12,6 +14,10 @@ use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
 pub const CAST: &str = "cast";
+
+/// Names a cast javac would report although the code needs it (`needed`), so that the row javac gives for a file the
+/// engine hands back can be dropped.
+pub const NEEDED_CAST: &str = "needed-cast";
 
 pub fn check(lint: &Lint) {
     let mut casts = Vec::new();
@@ -25,12 +31,29 @@ pub fn check(lint: &Lint) {
     }
     let printing = lint.resolver.linting();
     for cast in casts {
+        if let Some(target) = needed_type(&printing, cast) {
+            lint.report(Lint::line(cast), NEEDED_CAST, message(lint, &target));
+            continue;
+        }
         match redundant(&printing, cast).filter(|found| found.as_ref().is_none_or(|target| !generic_outer(lint, target))) {
-            Some(Some(target)) => lint.report(Lint::line(cast), CAST, format!("redundant cast to {}", type_shown(lint.index, &target))),
+            Some(Some(target)) => lint.report(Lint::line(cast), CAST, message(lint, &target)),
             Some(None) => {}
             None => lint.hand_back(&[CAST], cast, "cast or operand type not known"),
         }
     }
+}
+
+fn message(lint: &Lint, target: &Type) -> String {
+    format!("redundant cast to {}", type_shown(lint.index, target))
+}
+
+/// The raw type a cast names, when the cast is needed whether or not its operand already has that type.
+fn needed_type(resolver: &Resolver, cast: Node) -> Option<Type> {
+    let types: Vec<Node> = cast.children_by_field_name("type", &mut cast.walk()).collect();
+    let [written] = types.as_slice() else { return None };
+    let target = resolver.generic_type_node(*written)?;
+    let value = unwrap(cast.child_by_field_name("value")?);
+    needed::needed(resolver, cast, value, &target).then_some(target)
 }
 
 /// The cast type when the cast is redundant; nothing inside when it is not; nothing at all when it is not known.
