@@ -45,7 +45,8 @@ type Outcome =
       readonly stdout: string;
       readonly stderr: string;
     }
-  | { readonly kind: 'timeout' | 'crashed' | 'stale' }
+  | { readonly kind: 'timeout' | 'crashed' }
+  | { readonly kind: 'stale'; readonly pid: number | undefined }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 const START_TIMEOUT_MS = 60_000;
@@ -79,13 +80,21 @@ async function startHost(job: Job): Promise<boolean> {
   return ready;
 }
 
-export async function ensureHost(job: Job): Promise<boolean> {
-  const ready = hostFile(job.dir, job.key, READY);
-  if (isHostProcess(hostPid(job.dir, job.key))) {
+function hostRuns(job: Job): boolean {
+  return isHostProcess(hostPid(job.dir, job.key));
+}
+
+async function replaceDeadHost(job: Job): Promise<boolean> {
+  if (hostRuns(job)) {
     return true;
   }
-  if (await hasFile(ready)) {
-    forgetHost(job.dir, job.key);
+  forgetHost(job.dir, job.key);
+  return await startHost(job);
+}
+
+export async function ensureHost(job: Job): Promise<boolean> {
+  if (hostRuns(job)) {
+    return true;
   }
   const lock = hostFile(job.dir, job.key, LOCK);
   if (
@@ -96,7 +105,7 @@ export async function ensureHost(job: Job): Promise<boolean> {
     return waitForOther(job, lock);
   }
   try {
-    return await startHost(job);
+    return await replaceDeadHost(job);
   } finally {
     removeQuietly(lock);
   }
@@ -114,9 +123,7 @@ async function lockReleased(lock: string): Promise<boolean> {
 
 async function waitForOther(job: Job, lock: string): Promise<boolean> {
   await until(() => lockReleased(lock), START_TIMEOUT_MS);
-  return (
-    (await hasFile(hostFile(job.dir, job.key, READY))) && isHostProcess(hostPid(job.dir, job.key))
-  );
+  return hostRuns(job);
 }
 
 type Conversation = {
@@ -177,6 +184,7 @@ function sendRequest(job: Job, conversation: Conversation): void {
 }
 
 function talk(job: Job): Promise<Outcome> {
+  const pid = hostPid(job.dir, job.key);
   return new Promise((resolve) => {
     const conversation: Conversation = {
       socket: connect(hostFile(job.dir, job.key, SOCKET)),
@@ -187,7 +195,7 @@ function talk(job: Job): Promise<Outcome> {
       timer: undefined,
     };
     function closed(): void {
-      finish(conversation, conversation.started ? { kind: 'crashed' } : { kind: 'stale' });
+      finish(conversation, conversation.started ? { kind: 'crashed' } : { kind: 'stale', pid });
     }
     conversation.socket.on('connect', () => {
       sendRequest(job, conversation);
@@ -226,17 +234,23 @@ export async function converseWhenFree(job: Job): Promise<Outcome> {
   return await converseBefore(job, job.endsAt - job.timeoutMs / 2);
 }
 
+function stopStaleHost(job: Job, pid: number | undefined): void {
+  if (pid !== undefined && hostPid(job.dir, job.key) === pid) {
+    stopHost(job.dir, job.key);
+  }
+}
+
 export async function exchange(job: Job): Promise<Outcome> {
   const first = await converseWhenFree(job);
   if (first.kind !== 'stale') {
     return first;
   }
-  stopHost(job.dir, job.key);
+  stopStaleHost(job, first.pid);
   const second = await converseWhenFree(job);
   if (second.kind !== 'stale') {
     return second;
   }
-  stopHost(job.dir, job.key);
+  stopStaleHost(job, second.pid);
   return { kind: 'unavailable', reason: 'the host did not answer' };
 }
 

@@ -207,6 +207,8 @@ export function asReference(node: TreeNode): TreeNode | undefined {
   return isStaticCall
     ? make(EXPRESSION_KIND, [], {
         value: `reference:${String(referenceName(owner))}::${String(callee.value)}`,
+        ...(node.text === undefined ? {} : { text: node.text }),
+        ...placed(node.start, node.end),
       })
     : undefined;
 }

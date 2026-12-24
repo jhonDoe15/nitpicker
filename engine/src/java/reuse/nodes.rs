@@ -3,7 +3,7 @@
 //! (the guard hands the file back).
 use crate::engine::source::named_children;
 pub use crate::near::units::{at, valued};
-use crate::near::units::{TreeNode, flat, is_space, none};
+use crate::near::units::{SNIPPET_LENGTH, TreeNode, flat, is_space, none, short_text};
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -98,7 +98,9 @@ pub fn maybe_valued(kind: &'static str, value: Option<String>, node: Node, child
 
 /// A node the converters leave as it is: its kind and its text on one line.
 pub fn opaque(kind: &'static str, src: &str, node: Node) -> TreeNode {
-    valued(kind, format!("{}:{}", node.kind(), flat(text(src, node))), node, Vec::new())
+    let source = text(src, node);
+    let snippet = (kind == "expression").then(|| short_text(source, SNIPPET_LENGTH));
+    TreeNode { text: snippet, ..valued(kind, format!("{}:{}", node.kind(), flat(source)), node, Vec::new()) }
 }
 
 pub fn type_node(src: &str, node: Option<Node>) -> TreeNode {

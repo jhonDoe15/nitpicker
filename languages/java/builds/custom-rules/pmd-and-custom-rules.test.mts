@@ -80,7 +80,7 @@ function pmdArguments({ plan, root }: Setup): string[] {
   return [
     path.join(root, 'src', 'main'),
     path.join(root, 'src', 'test'),
-    ...['--rules', '_XPath,ReflectionOnPrivateMemberInTest'],
+    ...['--rules', '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest'],
     ...['--classpath', path.join(plan.reportDir, 'aux.txt')],
     ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
     ...['--suppress-marker', 'NO-MARKER', '--jdk', plan.javaHome],

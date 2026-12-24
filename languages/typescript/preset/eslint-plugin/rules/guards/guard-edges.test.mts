@@ -95,3 +95,31 @@ tester.run('no-unsafe-path-join with unusual paths and checks', noUnsafePathJoin
     `${HEAD}export function f(root, name) { const target = path.resolve(root, name); if (target.startsWith()) { return fs.readFileSync(target); } }`,
   ].map((code) => ({ code, errors: [{ messageId: 'unsafePath' }] })),
 });
+
+const RESOLVED = `${HEAD}export function f(root: string, name: string) { `;
+const INSIDE_ROOT =
+  'const rel = path.relative(root, real); if (rel === ".." || rel.startsWith(`..${path.sep}`)) { throw new Error(); }';
+
+tester.run('no-unsafe-path-join accepts a realpath that is checked at once', noUnsafePathJoin, {
+  valid: [
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); const prefix = fs.realpathSync(root) + path.sep; if (!real.startsWith(prefix)) { throw new Error("outside " + real); } }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); if (!real.startsWith(root + path.sep) || !fs.statSync(real).isFile()) { return; } }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); ${INSIDE_ROOT} return fs.readFileSync(real); }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); const base = fs.realpathSync(root); if (!real.startsWith(base + path.sep)) { return ""; } return fs.readFileSync(real); }`,
+    `${HEAD}import { realpath } from "node:fs/promises"; export async function f(root: string, name: string) { const real = await realpath(path.join(root, name)); ${INSIDE_ROOT} }`,
+  ].map((code) => ({ code })),
+  invalid: [
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); return fs.readFileSync(real); }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); send(real); ${INSIDE_ROOT} }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); const sent = send(real); ${INSIDE_ROOT} }`,
+    `${RESOLVED}let real = fs.realpathSync(path.join(root, name)); real = name; ${INSIDE_ROOT} }`,
+    `${RESOLVED}const real = fs.statSync(path.join(root, name)); ${INSIDE_ROOT} }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); if (!real.startsWith(root + path.sep)) { fs.rmSync(real); return; } }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); if (path.relative(root, real).startsWith("..")) { return fs.readFileSync(real); } }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); if (send(real) || !real.startsWith(root + path.sep)) { return; } }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); const other = fs.realpath(real, send); ${INSIDE_ROOT} }`,
+    `${RESOLVED}const real = fs.realpathSync(path.join(root, name)); const { a = send(real) } = root; ${INSIDE_ROOT} }`,
+    `${RESOLVED}fs.realpath(path.join(root, name), send); }`,
+    `${HEAD}import { realpath } from "node:fs/promises"; export function f(root: string, name: string) { const real = realpath(path.join(root, name)); ${INSIDE_ROOT} }`,
+  ].map((code) => ({ code, errors: [{ messageId: 'unsafePath' }] })),
+});

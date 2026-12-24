@@ -127,10 +127,19 @@ const sizedOnce = memoized((measure: () => number | undefined) =>
 );
 
 const RUN_MEMORY_VARIABLE = 'NITPICKER_RUN_MEMORY_MB';
+export const TASK_MEMORY_VARIABLE = 'NITPICKER_TASK_MEMORY_MB';
 
-function handedMegabytes(environment: Environment): number | undefined {
-  const value = Number.parseInt(environment[RUN_MEMORY_VARIABLE] ?? '', 10);
+function handedMegabytes(
+  environment: Environment,
+  variable: string = RUN_MEMORY_VARIABLE,
+): number | undefined {
+  const value = Number.parseInt(environment[variable] ?? '', 10);
   return value > 0 ? value : undefined;
+}
+
+/** The part of the ledger that is held for this analyzer and its children while it runs. */
+export function taskMemoryMegabytes(environment: Environment): number {
+  return handedMegabytes(environment, TASK_MEMORY_VARIABLE) ?? 0;
 }
 
 /** The ledger of this run: the one handed down, else sized once, before the run holds memory itself. */

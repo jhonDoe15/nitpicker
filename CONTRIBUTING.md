@@ -285,8 +285,12 @@ an engine notice instead of their findings, and the tests that expect those find
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
 finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
-workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
-`engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
+workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
+`.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
+builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
+list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
+shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
+because fat LTO takes about three times as long.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
@@ -489,6 +493,8 @@ arguments pass through) and rewrites the times of the files it ran.
 ```sh
 node scripts/test-shards/record-durations.mts --maxWorkers=100%
 ```
+
+`scripts/test-shards/README.md` says how to take the times from a CI run instead.
 
 Java end-to-end CI uses 4 isolated runner shards and Kotlin uses 3, with files run serially in
 each shard. Independent behavior groups have separate fixture trees; the full 233 Java and 261

@@ -4,6 +4,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 
 - In a validated request type, put `@Valid` on each nested object and list element type that has constraints, as in
   `List<@Valid Line>`, or they are never checked (`pmd/NestedConstraintsNotCascaded`).
+- Constraints on a method parameter of a `@Service`, `@Component` or `@Repository` are checked only when the class or an
+  interface it implements is `@Validated` (`pmd/ServiceConstraintsNotValidated`).
 - A `@ConfigurationProperties` class with constraints such as `@NotBlank` also needs `@Validated`, or Spring Boot
   starts with any value (`pmd/ConfigurationPropertiesNotValidated`).
 - Text: `"a".equals(x)` or `a.equals(b)`, never `==` on strings or other objects. Pass a charset and

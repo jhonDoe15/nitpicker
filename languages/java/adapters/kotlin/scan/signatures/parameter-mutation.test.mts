@@ -156,3 +156,25 @@ describe('parameterMutations', () => {
     ]);
   });
 });
+
+describe('parameterMutations in request handlers', () => {
+  const handler = (head: string, parameter: string) =>
+    `${head}\nfun page(${parameter}): String {\n    model["a"] = 1\n    return "page"\n}\n`;
+
+  it.each(['@GetMapping("/a")', '@ModelAttribute', '@RequestMapping(value = ["/a"])\npublic'])(
+    'leaves the model a handler fills: %s',
+    (head) => {
+      expect(found(handler(head, 'model: MutableMap<String, Any>'))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['', 'model: MutableMap<String, Any>'],
+    ['@GetMapping("/a")', 'model: MutableList<String>'],
+    ['@PostMapping("/a")', '@RequestBody model: MutableList<String>'],
+    ['@GetMapping("/a")\nfun other() {}\n', 'model: MutableMap<String, Any>'],
+  ])('still reports %s %s', (head, parameter) => {
+    const expected = parameter.includes('@') ? 0 : 1;
+    expect(found(handler(head, parameter))).toHaveLength(expected);
+  });
+});
