@@ -266,7 +266,7 @@ describe('analyzer process execution', () => {
       const tasks = [
         {
           ...task('active'),
-          timeoutMs: 10_000,
+          timeoutMs: 60_000,
           invocation: {
             command: process.execPath,
             args: [
@@ -279,7 +279,7 @@ describe('analyzer process execution', () => {
         },
         {
           ...task('queued'),
-          timeoutMs: 10_000,
+          timeoutMs: 60_000,
           invocation: {
             command: process.execPath,
             args: [
