@@ -205,3 +205,10 @@ tester.run('react-pure-state-updater on values built during the update', rule, {
   ],
   invalid: [],
 });
+
+tester.run('react-pure-state-updater on an updater named like its parameter', rule, {
+  valid: [
+    valid('const run = () => setItems(function items(items) { items.push("a"); return items; });'),
+  ],
+  invalid: [],
+});

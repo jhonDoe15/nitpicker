@@ -194,3 +194,15 @@ tester.run('require-error-listener', rule, {
   ],
   invalid: leaks.map(([code, errors]) => ({ code, errors })),
 });
+
+tester.run('require-error-listener on a callback named like its socket parameter', rule, {
+  valid: [
+    'import net from "net"; function conn(conn) { conn.write("a"); } const h = { conn }; net.createServer(conn).on("error", f).listen(1);',
+  ],
+  invalid: [
+    {
+      code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f).listen(1);',
+      errors: missing('s'),
+    },
+  ],
+});

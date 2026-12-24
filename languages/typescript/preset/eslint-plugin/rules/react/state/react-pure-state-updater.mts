@@ -124,6 +124,7 @@ function mutationsOf(sourceCode: SourceCode, { fn, mutators }: Pure): Report[] {
   const references = sourceCode
     .getDeclaredVariables(fn)
     .filter((each) => each.name === parameter.name)
+    .slice(0, 1)
     .flatMap((each) => each.references);
   if (references.some((reference) => reference.isWrite())) {
     return [];
