@@ -1,5 +1,7 @@
 //! The two shapes of `nitpicker:inMemoryLock()` (`locks.rs`): what a guarded section may do, and whether the class
 //! guards each field the section touches the same way everywhere.
+mod quiet_values;
+
 use super::super::eval::Machine;
 use super::locks::{Field, Held, Kind, Monitor};
 use super::Use;
@@ -51,6 +53,7 @@ impl<'a, 't> Machine<'a, 't> {
                 "ThisExpression" => self.bare_this(node),
                 "MethodCall" => self.call_in_section(node, body, monitor, walk),
                 "VariableAccess" | "FieldAccess" => self.access_in_section(node, body, monitor, walk),
+                "InfixExpression" | "AssignmentExpression" => self.quiet_join(node),
                 _ => true,
             };
             if !fine {
@@ -72,14 +75,15 @@ impl<'a, 't> Machine<'a, 't> {
         }
         let kind = self.class_name(self.node_type(first));
         if self.name(first) == "TypeExpression" {
-            return PURE.iter().any(|(owner, names)| kind.as_deref() == Some(*owner) && (names.is_empty() || names.contains(&&*name)));
+            return PURE.iter().any(|(owner, names)| kind.as_deref() == Some(*owner) && (names.is_empty() || names.contains(&&*name)))
+                && self.quiet_arguments(call, &name);
         }
         if kind.as_deref() == Some("java.lang.String") && matches!(self.name(first), "VariableAccess" | "StringLiteral") {
-            return true;
+            return &*name == "equals" || self.quiet_arguments(call, &name);
         }
         let own = matches!(self.name(first), "VariableAccess" | "FieldAccess")
             && self.text_of(first, "Name").and_then(|field| self.own_field(body, &field)).is_some_and(|field| matches!(field.kind, Kind::Collection { owned: true, .. }));
-        own && COLLECTION_CALLS.contains(&&*name)
+        own && COLLECTION_CALLS.contains(&&*name) && self.quiet_lookup(call, first, &name)
     }
 
     /// The private method of the class a call on the object itself runs, by its resolved signature.

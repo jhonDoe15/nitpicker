@@ -1,10 +1,10 @@
 //! Where the values of a call come from: a static field of the build, or the caller.
 use super::Access;
 use crate::java::bytecode::class::{ACC_STATIC, Field};
-use crate::java::bytecode::code::opcodes::{ACONST_NULL, ARETURN, GETFIELD, GETSTATIC, INVOKESTATIC, PUTSTATIC};
+use crate::java::bytecode::code::opcodes::{ACONST_NULL, ARETURN, GETFIELD, GETSTATIC, INVOKESTATIC};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::classes::index::{ACC_INTERFACE, ACC_PRIVATE};
+use crate::java::effects::classes::index::ACC_INTERFACE;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::{Origins, is_load};
 use crate::java::effects::races::beans;
@@ -64,27 +64,6 @@ impl Access<'_> {
             })
         });
         all && held
-    }
-
-    /// Whether a field belongs to the build and no non-private method sets it from its parameter.
-    fn fixed_field(&self, field: &Member) -> bool {
-        if !self.ours(&field.owner) {
-            return false;
-        }
-        let Some(node) = self.program.index.node(&field.owner) else { return false };
-        !node.class.methods.iter().enumerate().any(|(at, method)| {
-            if method.access & ACC_PRIVATE != 0 || &*method.name == "<clinit>" {
-                return false;
-            }
-            let Some(body) = self.program.body(node, at) else { return false };
-            let receiver = usize::from(method.access & ACC_STATIC == 0);
-            (0..body.len()).any(|at| {
-                let sets = body.is(at, PUTSTATIC)
-                    && body.field(at).is_some_and(|set| set.name == field.name && set.owner == field.owner);
-                let parameters = || Origins::new(&body).identity(body.top(at)).parameters;
-                sets && parameters().items().iter().any(|slot| *slot as usize >= receiver)
-            })
-        })
     }
 
     /// Whether the call is given a collaborator that its caller was given or holds.

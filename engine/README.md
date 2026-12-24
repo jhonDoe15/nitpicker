@@ -291,6 +291,8 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`sharedTestBases` lists the classes named like a test that a class of another module extends (`test_bases.rs`); the same
+runs drop `TestClassWithoutTestCases` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
@@ -960,6 +962,12 @@ method.
   `@Value`, `@Qualifier`, `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or
   constructor, or to the only constructor of a stereotype class (`@Component`, `@Service`, `@Repository`,
   `@Controller`, `@Configuration`, `@Named`, ... or an annotation that carries one).
+- `nitpicker:declaresBean()` on a class: the class, or a class or interface of the run's sources it extends or
+  implements, has a method with `@Bean` or with an annotation that carries it. An abstract or private method above the
+  class does not count, nor one that a class below declares again. A library's `@Bean` methods are not looked at.
+- `nitpicker:runsAsync()` on a method: Spring runs it on another thread. The method, its class, or a class or
+  interface above them carries `@Async` or an annotation that carries it. A method above counts when it has the same
+  name and no parameters, as a `@Scheduled` method has.
 - `nitpicker:supportClass()` on a class: it exists to be extended or to configure a container, so a test runner
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
@@ -990,7 +998,10 @@ method.
   (primitives, boxed values, strings, and `java.util` collections it creates itself in a final field), calls only
   its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
   `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
-  nothing; and every use of each field it touches outside the class's construction runs under the same monitor (a
+  nothing; a lookup, a string joined with `+` and an `Objects` call count only for values whose `equals`, `hashCode`
+  or `toString` is known to run no other code (`facts/lock_sections/quiet_values.rs`: primitives, JDK value classes, enums,
+  arrays, records of them, and types that leave the method to `Object`), so `items.contains(o)` on an `Object` keeps the
+  finding (#4437); and every use of each field it touches outside the class's construction runs under the same monitor (a
   `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class
   literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
   reference or a nested class, a name a local may hide, and a field reached through another object keep the
@@ -1933,6 +1944,11 @@ fixture and a still-reported twin for each.
 - `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
   taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
   and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_NULL_ON_SOME_PATH` (#4079), `NP_NULL_PARAM_DEREF` (#4080): not reported where the null comes only from a test of
+  a parameter that nothing assigns and no caller hands null to: one marked never null for SpotBugs (itself or by a
+  default), or one of a private method without annotations a framework calls it by, when every call in the file hands
+  over `this`, a new object, a string literal, or a local the caller already dereferenced on every way to the call.
+  A framework hook that never gets null needs the mark, such as `@Nonnull`.
 - `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
   names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
   result as anything but an object. Callers in other files are not looked at.

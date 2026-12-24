@@ -2180,7 +2180,8 @@ remove it. The same rules run on every preset whose column in the
   other project code, so settings, builders and data classes are left out, and so is a class that
   works only through libraries.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
-  two or more modules (coordinates and other numeric kernels are left out).
+  two or more modules (coordinates and other numeric kernels are left out, and so are a scanned
+  text with its positions and delimiters, such as `code`, `start` and `end`).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
   way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
   the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.

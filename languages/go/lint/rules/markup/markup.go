@@ -29,11 +29,17 @@ var tags = regexp.MustCompile(`(?i)(?:^|[^\w)\]])</?(?:a|b|body|br|button|code|d
 	`tbody|td|` +
 	`textarea|th|thead|title|tr|u|ul)(?:[\s>/]|$)`)
 
+var optionPlaceholder = regexp.MustCompile(`--[\w-]+[ =]<[\w-]+>`)
+
 var safeName = regexp.MustCompile(`(?i)escape|encode|sanitize|html|quote`)
 
 var safeCall = regexp.MustCompile(`(?i:escape|encode|sanitize|html|quote)|Text$|ID$|LineNumber$`)
 
 var textVerbs = regexp.MustCompile(`%(?:[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?)([a-zA-Z%])`)
+
+func hasMarkup(text string) bool {
+	return tags.MatchString(optionPlaceholder.ReplaceAllString(text, ""))
+}
 
 func run(pass *analysis.Pass) (any, error) {
 	for cursor := range support.Root(pass).Preorder((*ast.CallExpr)(nil), (*ast.BinaryExpr)(nil)) {
@@ -87,7 +93,7 @@ func checkFormat(pass *analysis.Pass, call *ast.CallExpr) {
 		return
 	}
 	format, ok := constantText(pass, call.Args[index])
-	if !ok || !tags.MatchString(format) {
+	if !ok || !hasMarkup(format) {
 		return
 	}
 	verbs := textVerbs.FindAllStringSubmatch(format, -1)
@@ -121,7 +127,7 @@ func checkConcat(pass *analysis.Pass, binary *ast.BinaryExpr) {
 	parts := operands(binary)
 	marked := false
 	for _, part := range parts {
-		if text, ok := constantText(pass, part); ok && tags.MatchString(text) {
+		if text, ok := constantText(pass, part); ok && hasMarkup(text) {
 			marked = true
 		}
 	}

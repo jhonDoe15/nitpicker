@@ -81,17 +81,27 @@ function throwsWhenOutside(check: Check, helper: TSESTree.FunctionLike, index: n
   return reached.some((statement) => leavesWhenOutside(inner, statement, THROWS));
 }
 
-export function callsThrowingGuard(check: Check, statement: Node): boolean {
+type CalledStatement = { readonly call: TSESTree.CallExpression; readonly awaited: boolean };
+
+function calledStatement(statement: Node): CalledStatement | undefined {
   if (statement.type !== AST_NODE_TYPES.ExpressionStatement) {
-    return false;
+    return undefined;
   }
   const { expression } = statement;
   const awaited = expression.type === AST_NODE_TYPES.AwaitExpression;
   const call =
     expression.type === AST_NODE_TYPES.AwaitExpression ? expression.argument : expression;
-  if (call.type !== AST_NODE_TYPES.CallExpression || call.optional) {
+  return call.type === AST_NODE_TYPES.CallExpression && !call.optional
+    ? { call, awaited }
+    : undefined;
+}
+
+export function callsThrowingGuard(check: Check, statement: Node): boolean {
+  const called = calledStatement(statement);
+  if (called === undefined) {
     return false;
   }
+  const { call, awaited } = called;
   const helper = localFunction(check, call.callee);
   if (helper === undefined || helper.generator || (helper.async && !awaited)) {
     return false;
