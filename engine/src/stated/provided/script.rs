@@ -3,8 +3,9 @@ use super::catalogue::{CATALOGUE, Entry, Parameter, script_key};
 use super::sizes::Sizes;
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{
-    ArrowFunctionBody, BindingPattern, ExportDeclaration, ExportDefaultDeclaration, Expression, FormalParameters,
-    Function, MethodDefinition, MethodDefinitionKind, PropertyKey, TSAccessibility, VariableDeclarator,
+    ArrowFunctionBody, ArrowFunctionExpression, BindingPattern, ExportDeclaration, ExportDefaultDeclaration,
+    Expression, FormalParameters, Function, MethodDefinition, MethodDefinitionKind, PropertyKey, TSAccessibility,
+    VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::SemanticBuilder;
@@ -26,8 +27,17 @@ struct Reader<'r, 'a> {
     copies: &'r mut Vec<Copy>,
 }
 
+fn closes_last(written: &str) -> bool {
+    let mut depth = 0;
+    let end = written.char_indices().find(|(_, character)| {
+        depth += i32::from(*character == '<') - i32::from(*character == '>');
+        *character == '>' && depth == 0
+    });
+    end.is_some_and(|(at, _)| at + 1 == written.len())
+}
+
 fn fits(written: &str, wanted: Parameter) -> bool {
-    let list = ["Array<", "ReadonlyArray<"].iter().any(|start| written.starts_with(start)) && written.ends_with('>');
+    let list = ["Array<", "ReadonlyArray<"].iter().any(|start| written.starts_with(start)) && closes_last(written);
     match wanted {
         Parameter::Text => written == "string",
         Parameter::Size => written == "number",
@@ -127,6 +137,12 @@ impl<'a> Visit<'a> for Reader<'_, 'a> {
         }
         let outer = std::mem::replace(&mut self.exported, false);
         walk::walk_function(self, function, flags);
+        self.exported = outer;
+    }
+
+    fn visit_arrow_function_expression(&mut self, arrow: &ArrowFunctionExpression<'a>) {
+        let outer = std::mem::replace(&mut self.exported, false);
+        walk::walk_arrow_function_expression(self, arrow);
         self.exported = outer;
     }
 

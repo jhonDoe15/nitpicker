@@ -75,7 +75,7 @@ fn class_members(inside: &str) -> Option<BTreeSet<char>> {
         let member = if character == '\\' { characters.next()? } else { character };
         let special = match character {
             '\\' => member.is_alphanumeric(),
-            '-' => true,
+            '-' | ']' => true,
             '^' => members.is_empty(),
             _ => false,
         };
@@ -90,7 +90,7 @@ fn class_members(inside: &str) -> Option<BTreeSet<char>> {
 fn sorted_class(literal: &str) -> Option<String> {
     let (open, close) = if literal.starts_with("/([") { ("/([", "])/g") } else { ("/[", "]/g") };
     let members = class_members(literal.strip_prefix(open)?.strip_suffix(close)?)?;
-    Some(format!("{open}{}{close}", members.into_iter().collect::<String>()))
+    Some(format!("set {open}{}{close}", members.into_iter().collect::<String>()))
 }
 
 fn plain(node: &Tree) -> Tree {
@@ -108,13 +108,18 @@ fn key_of_unit(units: &[Unit]) -> Option<String> {
     Some(key_of(&canonical_tree(plain(&from_unit(&unit.tree))).tree, &KEYED))
 }
 
+fn raw_templates(function: &str) -> String {
+    function.split("String.raw`").skip(1).filter_map(|rest| rest.split('`').next()).collect()
+}
+
 pub fn script_key(function: &str) -> Option<String> {
     let text = format!("const f = {function};\n");
-    crate::typescript::with_tokens("f.ts", &text, |file| {
+    let key = crate::typescript::with_tokens("f.ts", &text, |file| {
         let parsed = !file.panicked && file.errors.is_empty();
         let facts = parsed.then(|| crate::typescript::structure::reuse::file_facts(file, "f.ts"))?;
         key_of_unit(&facts.near_duplicate_units)
-    })
+    })?;
+    Some(format!("{key} {}", raw_templates(function)))
 }
 
 pub fn java_key(parameter: &str, value: &str) -> Option<String> {

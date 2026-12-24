@@ -446,17 +446,25 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - A copy of a library function (`provided/`) is a function whose canonical near-duplicate tree equals the one of a
   reference body in `provided/catalogue.json`, with types left out, parameters in order and the characters of a regex
   class sorted. An entry holds the `bodies`, the `parameters` (`text`, `list`, `size`), `marks` (a file or body
-  without one of them is skipped), the `libraries` that have the function, `since` which version, and for Java the
-  words one of which the method's `names` must contain. A new body or library is a new line there;
-  `library-catalogue.test.mts` runs each TypeScript body against the real libraries on edge inputs, and
-  `evals/rule-proof/library-copy/java-bodies.mts` does the same for Java.
-- The library must be imported, not only for its types, by a production file of the package, and in TypeScript be
-  declared in its `package.json` outside `devDependencies`. The minimum of the declared range is compared with
-  `since`; a pnpm `catalog:` version counts as recent. A library the function's own file imports is named first, then
-  the one most files import.
+  without one of them is skipped) and the `libraries` that have the function, `since` which version. A Java method
+  counts only when it is private, returns `boolean` from one `return`, takes one `String` and has one of the entry's
+  `names` in its name. A new body or library is a new line there.
+- `library-catalogue.test.mts` runs each TypeScript body against the installed lodash and es-toolkit on edge inputs.
+  By hand, `evals/rule-proof/library-copy/script-bodies.mts` does so for the oldest version each library entry
+  accepts (not `lodash-es`, whose old versions only load in a bundler; it is built from the code of `lodash`), and `java-bodies.mts` beside it runs the Java bodies against old and new Commons Lang and Spring. The
+  Java functions have been there since the first release of each package name, so Java versions are not compared.
+- The library must be imported, not only for its types, by a production file of the package, the function's own file
+  included. In TypeScript `package.json` must declare it outside `devDependencies` and not as an optional peer. The
+  lowest version the range allows is compared with `since`; a pnpm `catalog:` version counts as recent, and any other
+  version that is not a range of numbers gives no finding. In Java an import in another source set than `main` counts
+  only for files of that set, and a wildcard import does not count. A library the function's own file imports is named
+  first, then the one most files import.
 - A size is known when each use of the function is a call with a whole number of at least 1: a literal, a `const` of
-  one, or a `readonly` field whose name the file declares once. An exported function has uses the file does not show,
-  so its sizes are unknown. For a private method every member of that name in the file counts as a use.
+  one, or a `readonly` field without a written type, read as `this.name` from a private field of the same class or as
+  `Class.name` from a static one. An exported function, and a top-level one in a file without imports or exports, has
+  uses the file does not show, so its sizes are unknown. For a private method every member of that name in the file
+  counts as a use.
+- `escape` of lodash before 4.17 and of the `lodash.escape` package also replaces backticks, so they are not offered.
 - Known difference: `chunk` of lodash fills holes of a sparse array with `undefined`, a `slice` keeps them.
 
 ## Facts schema (`shared/rules/facts/`)

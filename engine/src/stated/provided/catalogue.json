@@ -2,12 +2,8 @@
   "script": [
     {
       "does": "escapes text for a regular expression",
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "replace"
-      ],
+      "parameters": ["text"],
+      "marks": ["replace"],
       "bodies": [
         "(text) => text.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')",
         "(text) => text.replaceAll(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')",
@@ -42,12 +38,8 @@
     },
     {
       "does": "escapes text for HTML",
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "&quot;"
-      ],
+      "parameters": ["text"],
+      "marks": ["&quot;"],
       "bodies": [
         "(text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;')",
         "(text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;').replaceAll('\\'', '&#39;')",
@@ -64,34 +56,24 @@
         {
           "module": "lodash-es",
           "function": "escape",
-          "since": "4.0.0"
+          "since": "4.17.0"
         },
         {
           "module": "lodash",
           "function": "escape",
-          "since": "4.0.0"
+          "since": "4.17.0"
         },
         {
           "module": "es-toolkit",
           "function": "escape",
           "since": "1.20.0"
-        },
-        {
-          "module": "lodash.escape",
-          "function": "default",
-          "since": "4.0.0"
         }
       ]
     },
     {
       "does": "splits a list into chunks",
-      "parameters": [
-        "list",
-        "size"
-      ],
-      "marks": [
-        ".slice("
-      ],
+      "parameters": ["list", "size"],
+      "marks": [".slice("],
       "bodies": [
         "(items, size) => { const chunks = []; for (let at = 0; at < items.length; at += size) { chunks.push(items.slice(at, at + size)); } return chunks; }",
         "(items, size) => { const chunks = []; for (let at = 0; at < items.length; at += size) { const chunk = items.slice(at, at + size); chunks.push(chunk); } return chunks; }",
@@ -114,7 +96,7 @@
         {
           "module": "es-toolkit",
           "function": "chunk",
-          "since": "1.0.0"
+          "since": "1.0.2"
         },
         {
           "module": "lodash.chunk",
@@ -127,19 +109,10 @@
   "java": [
     {
       "does": "tests for blank text",
-      "names": [
-        "blank"
-      ],
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "isBlank()"
-      ],
-      "bodies": [
-        "text == null || text.isBlank()",
-        "!(text != null && !text.isBlank())"
-      ],
+      "names": ["blank"],
+      "parameters": ["text"],
+      "marks": ["isBlank()"],
+      "bodies": ["text == null || text.isBlank()", "!(text != null && !text.isBlank())"],
       "libraries": [
         {
           "module": "org.apache.commons.lang3.StringUtils",
@@ -149,21 +122,10 @@
     },
     {
       "does": "tests for text that is not blank",
-      "names": [
-        "blank",
-        "text",
-        "present"
-      ],
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "isBlank()"
-      ],
-      "bodies": [
-        "text != null && !text.isBlank()",
-        "!(text == null || text.isBlank())"
-      ],
+      "names": ["blank", "text", "present"],
+      "parameters": ["text"],
+      "marks": ["isBlank()"],
+      "bodies": ["text != null && !text.isBlank()", "!(text == null || text.isBlank())"],
       "libraries": [
         {
           "module": "org.apache.commons.lang3.StringUtils",
@@ -177,20 +139,10 @@
     },
     {
       "does": "tests for empty text",
-      "names": [
-        "empty"
-      ],
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "isEmpty()",
-        "length()"
-      ],
-      "bodies": [
-        "text == null || text.isEmpty()",
-        "text == null || text.length() == 0"
-      ],
+      "names": ["empty"],
+      "parameters": ["text"],
+      "marks": ["isEmpty()", "length()"],
+      "bodies": ["text == null || text.isEmpty()", "text == null || text.length() == 0"],
       "libraries": [
         {
           "module": "org.apache.commons.lang3.StringUtils",
@@ -200,18 +152,9 @@
     },
     {
       "does": "tests for text that is not empty",
-      "names": [
-        "empty",
-        "length",
-        "present"
-      ],
-      "parameters": [
-        "text"
-      ],
-      "marks": [
-        "isEmpty()",
-        "length()"
-      ],
+      "names": ["empty", "length", "present"],
+      "parameters": ["text"],
+      "marks": ["isEmpty()", "length()"],
       "bodies": [
         "text != null && !text.isEmpty()",
         "text != null && text.length() > 0",

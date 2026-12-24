@@ -4,6 +4,7 @@ mod script;
 mod sizes;
 
 use super::facts::{Family, Stated};
+use super::libraries::imports_of;
 use crate::engine::finding::Finding;
 use catalogue::{CATALOGUE, Entry, Library};
 use serde_json::Value;
@@ -24,19 +25,47 @@ pub struct Copy {
     pub column: usize,
 }
 
-fn imports(module: &str, library: &Library) -> bool {
-    let rest = module.strip_prefix(library.module.as_str());
-    rest.is_some_and(|rest| rest.is_empty() || (library.function != "default" && rest.starts_with('/')))
+fn imports(module: &str, family: Family, library: &Library) -> bool {
+    let separator = if family == Family::Java { '.' } else { '/' };
+    module == library.module || (library.function != "default" && imports_of(module, separator, &library.module))
 }
 
-fn version(written: &str) -> Option<Vec<u32>> {
-    let plain = written.trim_start_matches(['^', '~', '=', 'v']).trim_start_matches(">=").trim();
-    let numbers: Option<Vec<u32>> = plain.split('.').map(|part| part.parse().ok()).collect();
-    numbers.filter(|numbers| !numbers.is_empty())
+fn source_set(file: &str) -> Option<&str> {
+    let (before, _) = file.split_once("/java/")?;
+    let (folder, set) = before.rsplit_once('/').unwrap_or(("", before));
+    (folder == "src" || folder.ends_with("/src")).then_some(set)
+}
+
+fn within_reach(file: &str, user: &Stated) -> bool {
+    let set = source_set(&user.file);
+    user.family != Family::Java || set.is_none_or(|set| set == "main") || set == source_set(file)
+}
+
+fn lowest(alternative: &str) -> Option<[u32; 3]> {
+    let written = alternative.trim();
+    let written = written.strip_prefix(">=").unwrap_or(written.trim_start_matches(['^', '~', '=', 'v']));
+    let first = written.split_whitespace().next()?;
+    let mut parts = first.split('.');
+    let mut numbers = [parts.next()?.parse().ok()?, 0, 0];
+    for number in &mut numbers[1..] {
+        *number = match parts.next() {
+            None | Some("x" | "X" | "*") => 0,
+            Some(part) => part.parse().ok()?,
+        };
+    }
+    parts.next().is_none().then_some(numbers)
+}
+
+fn version(written: &str) -> Option<[u32; 3]> {
+    let alternatives: Option<Vec<[u32; 3]>> = written.split("||").map(lowest).collect();
+    alternatives?.into_iter().min()
 }
 
 fn declares(manifest: &Value, library: &Library) -> bool {
-    let written = DECLARED.iter().find_map(|field| manifest[*field][library.module.as_str()].as_str());
+    let module = library.module.as_str();
+    let optional = manifest["peerDependenciesMeta"][module]["optional"] == true;
+    let fields = DECLARED.iter().filter(|field| !(optional && **field == "peerDependencies"));
+    let written = fields.filter_map(|field| manifest[*field][module].as_str()).next();
     let since = library.since.as_deref().and_then(version);
     let recent = |written: &str| written.starts_with("catalog:") || version(written) >= since;
     written.is_some_and(recent)
@@ -77,7 +106,9 @@ pub fn findings(project: &Path, files: &[Stated]) -> Vec<Finding> {
                 let entry = entry(stated.family, copy);
                 let used = |library: &Library| {
                     let imported = |other: &&&Stated| {
-                        other.family == stated.family && other.libraries.iter().any(|one| imports(&one.module, library))
+                        other.family == stated.family
+                            && within_reach(&stated.file, other)
+                            && other.libraries.iter().any(|one| imports(&one.module, stated.family, library))
                     };
                     let here = imported(&stated);
                     (here, members.iter().filter(imported).count())
