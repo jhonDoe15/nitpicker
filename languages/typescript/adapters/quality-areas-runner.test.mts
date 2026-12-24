@@ -411,16 +411,18 @@ describe.each([
   { engine: 'native', native: true },
   { engine: 'project', native: false },
 ])('mutation type-check config with the $engine engine', ({ engine, native }) => {
-  const projectTsconfig = `${JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022',
-      module: 'ESNext',
-      moduleResolution: 'Bundler',
-      lib: ['ES2022'],
-      types: [],
-    },
-    include: ['src'],
-  })}\n`;
+  const projectTsconfig = (added: object = {}) =>
+    `${JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        lib: ['ES2022'],
+        types: [],
+        ...added,
+      },
+      include: ['src'],
+    })}\n`;
   async function stryker(
     projectRoot: string,
   ): Promise<{ config: unknown; baselineErrors: boolean; native: boolean }> {
@@ -436,16 +438,17 @@ describe.each([
     };
   }
 
-  it('adds the policy compiler options when the project type-checks with them', async () => {
+  it('adds the policy compiler options, without one only TypeScript 7 knows, when the project type-checks', async () => {
     const projectRoot = snapshotWith({
       'package.json': '{"name":"p","type":"module"}\n',
-      'tsconfig.json': projectTsconfig,
+      'tsconfig.json': projectTsconfig({ checkers: 4 }),
       'src/first.ts': 'export const first = (rows: string[]): string | undefined => rows[0];\n',
     });
 
     const prepared = await stryker(projectRoot);
     expect(prepared.baselineErrors).toBe(false);
     expect(prepared.native).toBe(native);
+    expect(fieldOf(fieldOf(prepared.config, 'compilerOptions'), 'checkers')).toBeUndefined();
     expect(strictFlags(fieldsOf(fieldOf(prepared.config, 'compilerOptions')))).toEqual({
       skipLibCheck: true,
       strict: true,
@@ -458,7 +461,7 @@ describe.each([
   it('keeps the project options when the project does not type-check with them yet', async () => {
     const projectRoot = snapshotWith({
       'package.json': '{"name":"p","type":"module"}\n',
-      'tsconfig.json': projectTsconfig,
+      'tsconfig.json': projectTsconfig(),
       'src/first.ts': 'export const first = (rows: string[]): string => rows[0].toUpperCase();\n',
     });
 
@@ -475,7 +478,7 @@ describe.each([
   it('selects baseline-aware checking when errors remain with the project compiler options', async () => {
     const projectRoot = snapshotWith({
       'package.json': '{"name":"p","type":"module"}\n',
-      'tsconfig.json': projectTsconfig,
+      'tsconfig.json': projectTsconfig(),
       'src/first.ts': "export const legacy: number = 'oops';\n",
     });
     await expect(stryker(projectRoot)).resolves.toEqual({

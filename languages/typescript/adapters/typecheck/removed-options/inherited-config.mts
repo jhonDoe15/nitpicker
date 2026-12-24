@@ -1,12 +1,13 @@
 import path from 'node:path';
-import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
+import { ADDED_IN_7, REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
-const REMOVED_NAMES = new Set(REMOVED_IN_5_5.map((name) => name.toLowerCase()));
+const ADDED_NAMES = lowerCased(ADDED_IN_7);
+const REJECTED_NAMES = lowerCased([...ADDED_IN_7, ...REMOVED_IN_5_5]);
 const PATH_OPTIONS = new Set([
   'baseUrl',
   'declarationDir',
@@ -21,20 +22,36 @@ const CONFIG_DIRECTORY = `\${configDir}`;
 
 type Layer = { readonly config: Fields; readonly directory: string };
 
-export function withoutRemovedOptions(config: Fields, configPath: string): Fields {
+type ConfigText = (text: string, targetPath: string) => string;
+
+export function forOlderCompilers(transform: ConfigText): ConfigText {
+  return (text, targetPath) => {
+    const written = transform(text, targetPath);
+    const config = fieldsOf(parseJson(written));
+    const accepted = withoutOptions(config, targetPath, ADDED_NAMES);
+    return accepted === config ? written : `${JSON.stringify(accepted, null, 2)}\n`;
+  };
+}
+
+export function withoutRejectedOptions(config: Fields, configPath: string): Fields {
+  return withoutOptions(config, configPath, REJECTED_NAMES);
+}
+
+function lowerCased(names: readonly string[]): ReadonlySet<string> {
+  return new Set(names.map((name) => name.toLowerCase()));
+}
+
+function withoutOptions(config: Fields, configPath: string, names: ReadonlySet<string>): Fields {
   const inherited = inheritedLayers(config, configPath, new Set([path.resolve(configPath)]));
   if (inherited === undefined) {
     return config;
   }
   const layers = [...inherited, { config, directory: path.dirname(configPath) }];
-  if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isRemovedIn55))) {
+  const isDropped = (name: string): boolean => names.has(name.toLowerCase());
+  if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isDropped))) {
     return config;
   }
-  return flattened(config, inherited);
-}
-
-function isRemovedIn55(name: string): boolean {
-  return REMOVED_NAMES.has(name.toLowerCase());
+  return flattened(config, inherited, isDropped);
 }
 
 function optionsOf(config: Fields): Fields {
@@ -104,7 +121,11 @@ function merge(layers: readonly Fields[]): Record<string, unknown> {
   return Object.fromEntries(layers.flatMap((fields) => Object.entries(fields)));
 }
 
-function flattened(config: Fields, inherited: readonly Layer[]): Fields {
+function flattened(
+  config: Fields,
+  inherited: readonly Layer[],
+  isDropped: (name: string) => boolean,
+): Fields {
   const effective = merge([
     ...inherited.map((layer) => optionsOf(layer.config)),
     optionsOf(config),
@@ -114,6 +135,9 @@ function flattened(config: Fields, inherited: readonly Layer[]): Fields {
   const merged = merge([...parents, config]);
   const options = merge([...parents.map(optionsOf), optionsOf(config)]);
   delete merged['extends'];
+  if (Array.isArray(merged['files']) && merged['files'].length === 0) {
+    merged['extends'] = [];
+  }
   delete merged['references'];
   if (config['references'] !== undefined) {
     merged['references'] = config['references'];
@@ -121,7 +145,7 @@ function flattened(config: Fields, inherited: readonly Layer[]): Fields {
   return {
     ...merged,
     compilerOptions: Object.fromEntries(
-      Object.entries(options).filter(([name]) => !isRemovedIn55(name)),
+      Object.entries(options).filter(([name]) => !isDropped(name)),
     ),
   };
 }

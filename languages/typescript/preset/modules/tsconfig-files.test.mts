@@ -93,6 +93,12 @@ describe('tsconfigProblems', () => {
     ).toEqual(["Unknown compiler option 'noSuchOption'."]);
   });
 
+  it('accepts an option only TypeScript 7 knows', () => {
+    expect(
+      problemsOf({ 'tsconfig.json': '{ "compilerOptions": { "checkers": 4 } }' }).problems,
+    ).toEqual([]);
+  });
+
   it('accepts a config without inputs, comments and an extends target next to a folder', () => {
     expect(problemsOf({ 'tsconfig.json': '// none\n{}' }).problems).toEqual([]);
     expect(

@@ -1,8 +1,21 @@
-import { lstatSync, mkdirSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
-import { linkDependencies, removeDependencyLinks } from './policy.mts';
+import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import {
+  installPolicyFiles,
+  linkDependencies,
+  removeDependencyLinks,
+  restorePolicyFiles,
+} from './policy.mts';
 
 const temporaryDirectory = realDirectoryMaker(afterAll);
 
@@ -11,6 +24,27 @@ function roots() {
   const project = temporaryDirectory('nitpicker-policy-project-');
   return { dependencyRoot, project, link: path.join(project, 'node_modules') };
 }
+
+describe('the TypeScript config typescript-eslint reads', () => {
+  it('leaves out an option only TypeScript 7 knows', () => {
+    const projectRoot = temporaryDirectory('nitpicker-policy-config-');
+    writeFileSync(
+      path.join(projectRoot, 'tsconfig.json'),
+      '{ "compilerOptions": { "checkers": 4, "jsxImportSource": "kept" } }',
+    );
+    const installed = installPolicyFiles({
+      policyFiles: ['languages/typescript/preset/defaults/tsconfig.quality.json'],
+      policyRoot: PACKAGE_ROOT,
+      projectRoot,
+    });
+
+    const text = installed.map(({ targetPath }) => readFileSync(targetPath, 'utf8')).join('');
+    restorePolicyFiles(installed);
+
+    expect(text).toContain('"jsxImportSource": "kept"');
+    expect(text).not.toContain('checkers');
+  });
+});
 
 describe('linking the dependencies of the analyzers', () => {
   it('links a root once and removes only that link', () => {
