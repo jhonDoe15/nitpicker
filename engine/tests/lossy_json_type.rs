@@ -60,7 +60,7 @@ fn a_value_that_is_converted_is_fine() {
         ("reviver", "export const load = (text: string) => JSON.parse(text, revive) as Event;".to_string()),
         (
             "library",
-            "import superjson from 'superjson';\nexport const load = (t: string) => JSON.parse(t) as Event;".into(),
+            "import superjson from 'superjson';\nexport const load = (t: string) => superjson.parse(t) as Event;".into(),
         ),
     ];
     for (case, body) in bodies {
