@@ -137,24 +137,30 @@ function wrapperFinding(context: Context, call: TSESTree.CallExpression): Findin
   return { hmac: isHmacCall(call), leaves };
 }
 
+function unimportedFinding(context: Context, node: TSESTree.CallExpression): Finding | undefined {
+  const name = nameOf(node.callee);
+  if (name === undefined) {
+    return undefined;
+  }
+  if (SUBTLE_METHODS.has(name) && isSubtle(node.callee)) {
+    return subtleFinding(context, node);
+  }
+  const wrapper = HASH_CALL_NAME.test(name) && !PREDICATE_NAME.test(name);
+  return wrapper ? wrapperFinding(context, node) : undefined;
+}
+
 export function callFinding(
   { context, crypto, cryptoJs }: Scope,
   node: TSESTree.CallExpression,
 ): Finding | undefined {
   const direct = importedFunction(context, node.callee, crypto);
   const cryptoJsName = importedFunction(context, node.callee, cryptoJs);
-  const name = nameOf(node.callee);
   if (cryptoJsName !== undefined && CRYPTO_JS_WEAK.has(cryptoJsName)) {
     return { hmac: cryptoJsName.startsWith('Hmac'), names: [cryptoJsName], leaves: [] };
   }
-  if (direct !== undefined) {
-    return directFinding(context, node, direct);
-  }
-  if (name !== undefined && SUBTLE_METHODS.has(name) && isSubtle(node.callee)) {
-    return subtleFinding(context, node);
-  }
-  const wrapper = name !== undefined && HASH_CALL_NAME.test(name) && !PREDICATE_NAME.test(name);
-  return wrapper ? wrapperFinding(context, node) : undefined;
+  return direct === undefined
+    ? unimportedFinding(context, node)
+    : directFinding(context, node, direct);
 }
 
 export function isCheckedArgument(scope: Scope, node: TSESTree.Node): boolean {

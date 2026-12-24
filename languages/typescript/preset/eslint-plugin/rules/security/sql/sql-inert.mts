@@ -193,13 +193,30 @@ function callObligations(call: TSESTree.CallExpression): Obligation[] | undefine
   return TEXT_BUILDERS.has(name) ? [textOf(callee.object)] : undefined;
 }
 
-function shapeObligations(context: Context, leaf: TSESTree.Node): Obligation[] | undefined {
-  const target = unwrapped(leaf);
+function operatorObligations(
+  target: TSESTree.UnaryExpression | TSESTree.BinaryExpression,
+): Obligation[] | undefined {
   if (target.type === AST_NODE_TYPES.UnaryExpression) {
     return INERT_UNARY.has(target.operator) ? [] : undefined;
   }
-  if (target.type === AST_NODE_TYPES.BinaryExpression) {
-    return target.operator === '+' ? [textOf(target.left), textOf(target.right)] : [];
+  return target.operator === '+' ? [textOf(target.left), textOf(target.right)] : [];
+}
+
+function identifierObligations(
+  context: Context,
+  identifier: TSESTree.Identifier,
+): Obligation[] | undefined {
+  const inert = isIndexParameter(context, identifier) || isGuarded(context, identifier);
+  return inert ? [] : undefined;
+}
+
+function shapeObligations(context: Context, leaf: TSESTree.Node): Obligation[] | undefined {
+  const target = unwrapped(leaf);
+  if (
+    target.type === AST_NODE_TYPES.UnaryExpression ||
+    target.type === AST_NODE_TYPES.BinaryExpression
+  ) {
+    return operatorObligations(target);
   }
   if (target.type === AST_NODE_TYPES.MemberExpression) {
     return NUMERIC_PROPERTIES.has(memberName(target)) ? [] : undefined;
@@ -208,7 +225,7 @@ function shapeObligations(context: Context, leaf: TSESTree.Node): Obligation[] |
     return target.expressions.map((expression) => textOf(expression));
   }
   if (target.type === AST_NODE_TYPES.Identifier) {
-    return isIndexParameter(context, target) || isGuarded(context, target) ? [] : undefined;
+    return identifierObligations(context, target);
   }
   return target.type === AST_NODE_TYPES.CallExpression ? callObligations(target) : undefined;
 }

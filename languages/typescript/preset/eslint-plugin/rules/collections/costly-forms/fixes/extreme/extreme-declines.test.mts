@@ -8,9 +8,33 @@ afterAll(cleanup);
 
 const COPY = '[...rows]';
 
+function declined(prelude: string, statements: string) {
+  return {
+    ...typed(wrapped('rows: Row[]', '0').replace('return 0;', `${prelude} ${statements}`)),
+    errors: [{ messageId: 'sortForExtreme' }],
+  };
+}
+
 function declines(body: string, params = 'rows: Row[]') {
   return { ...typed(wrapped(params, body)), errors: [{ messageId: 'sortForExtreme' }] };
 }
+
+function suggests(code: { setup: string; body: string; output: string }, params = 'rows: Row[]') {
+  const { setup, body, output } = code;
+  const source = (expression: string) =>
+    wrapped(params, '0').replace('return 0;', `${setup} return ${expression};`);
+  return {
+    ...typed(source(body)),
+    errors: [
+      {
+        messageId: 'sortForExtreme',
+        suggestions: [{ messageId: 'useReduce', output: source(output) }],
+      },
+    ],
+  };
+}
+
+const BY_T = 'a.t - b.t';
 
 function comparing(comparator: string, end = '.at(0)') {
   return declines(`${COPY}.sort(${comparator})${end}`);
@@ -74,5 +98,48 @@ tester.run('no-costly-collection-form reduce suggestion declines', rule, {
     declines(`(${COPY} as Row[]).sort(byTime).at(0)`),
     declines(`${COPY} /* c */ .sort(byTime).at(0)`),
     declines(`${COPY}.sort(/* c */ byTime).at(0)`),
+    declines('repo[method]().sort(byTime).at(0)', 'repo: any, method: string'),
+    declines('repo.list.load().sort(byTime).at(0)', 'repo: { list: { load(): Row[] } }'),
+    declines(`${COPY}.sort?.(byTime)[0]`),
+    declines(`${COPY}.sort(byTime)?.[0]`),
+    declines(`${COPY}.sort(byTime)?.at(0)`),
+    declines(`${COPY}.sort(byTime).at?.(0)`),
+    declines(`(${COPY}.sort(byTime) as Row[])[0]`),
+    declined('', `const [{ t }] = ${COPY}.sort(byTime); return t;`),
+    declined('', `const [first]: Row[] = ${COPY}.sort(byTime); return first;`),
+    declined('declare function byX(a: Row, b: Row): number;', `return ${COPY}.sort(byX).at(0);`),
+    declined(
+      'function* byX(a: Row, b: Row) { return a.t - b.t; }',
+      `return ${COPY}.sort(byX).at(0);`,
+    ),
+    declined('let byX = (a: Row, b: Row) => a.t - b.t;', `return ${COPY}.sort(byX).at(0);`),
+    declined(
+      'const byX = function (a: Row, b: Row) { return a.t - b.t; };',
+      `return ${COPY}.sort(byX).at(0);`,
+    ),
+    suggests({
+      setup: `const byAge = (a: Row, b: Row) => ${BY_T};`,
+      body: `${COPY}.sort(byAge).at(0)`,
+      output: `${COPY}.reduce<Row | undefined>((best, candidate) => (best === undefined || byAge(candidate, best) < 0 ? candidate : best), undefined)`,
+    }),
+    suggests({
+      setup: `const candidate = (a: Row, b: Row) => ${BY_T};`,
+      body: `${COPY}.sort(candidate).at(0)`,
+      output: `${COPY}.reduce<Row | undefined>((best, next) => (best === undefined || candidate(next, best) < 0 ? next : best), undefined)`,
+    }),
+    suggests({
+      setup: `function best(a: Row, b: Row) { return ${BY_T}; }`,
+      body: `${COPY}.sort(best).at(0)`,
+      output: `${COPY}.reduce<Row | undefined>((top, candidate) => (top === undefined || best(candidate, top) < 0 ? candidate : top), undefined)`,
+    }),
+    suggests(
+      {
+        setup: '',
+        body: '[...handlers].sort((a, b) => a.t - b.t).at(0)?.()',
+        output:
+          '[...handlers].reduce<{ (): void; t: number; } | undefined>((b, a) => (b === undefined || a.t - b.t < 0 ? a : b), undefined)?.()',
+      },
+      'handlers: ({ (): void; t: number })[]',
+    ),
   ].filter((test) => test.code.length > 0),
 });

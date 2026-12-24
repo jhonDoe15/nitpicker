@@ -15,10 +15,10 @@ export type InCheck = {
 const VALIDATOR_NAME = /^(?:is|has|assert|validate)/u;
 
 function memberKey(node: TSESTree.MemberExpression): string | undefined {
-  const { property } = node;
-  if (!node.computed) {
-    return nameOf(property);
-  }
+  return node.computed ? literalKey(node.property) : nameOf(node.property);
+}
+
+function literalKey(property: TSESTree.Node): string | undefined {
   return property.type === AST_NODE_TYPES.Literal && typeof property.value === 'string'
     ? property.value
     : undefined;
@@ -27,12 +27,12 @@ function memberKey(node: TSESTree.MemberExpression): string | undefined {
 function readsIn(
   { facts, node, key }: InCheck,
   regions: readonly TSESTree.Node[],
-): TSESTree.Node[] {
+): TSESTree.MemberExpression[] {
   const target = plainText(node.right, facts.sourceCode);
   return regions
     .flatMap((region) => [...depthFirst<TSESTree.Node>(region, syntaxChildren)])
     .filter(
-      (candidate) =>
+      (candidate): candidate is TSESTree.MemberExpression =>
         candidate.type === AST_NODE_TYPES.MemberExpression &&
         memberKey(candidate) === key &&
         plainText(unwrapped(candidate.object), facts.sourceCode) === target,
@@ -60,11 +60,10 @@ function isValidatorCall(parent: TSESTree.Node, node: TSESTree.Node): boolean {
   );
 }
 
-function usedAsCheck(node: TSESTree.Node): boolean {
+function usedAsCheck(
+  node: TSESTree.MemberExpression | TSESTree.Identifier | TSESTree.JSXIdentifier,
+): boolean {
   const { parent } = node;
-  if (parent === undefined) {
-    return false;
-  }
   if (parent.type === AST_NODE_TYPES.UnaryExpression) {
     return parent.operator === 'typeof' || parent.operator === '!';
   }
@@ -77,9 +76,9 @@ function usedAsCheck(node: TSESTree.Node): boolean {
   return parent.type === AST_NODE_TYPES.LogicalExpression || isValidatorCall(parent, node);
 }
 
-function isValidated(facts: TypedFacts, read: TSESTree.Node): boolean {
+function isValidated(facts: TypedFacts, read: TSESTree.MemberExpression): boolean {
   const holder = read.parent;
-  if (holder?.type !== AST_NODE_TYPES.VariableDeclarator || holder.init !== read) {
+  if (holder.type !== AST_NODE_TYPES.VariableDeclarator || holder.init !== read) {
     return usedAsCheck(read);
   }
   return facts.sourceCode

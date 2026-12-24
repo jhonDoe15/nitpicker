@@ -97,6 +97,19 @@ declare function read(input: string): string;
 
 export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
   return kept.length === atoms.length && kept.every((node, i) => node === atoms[i]); }
+
+export function f(args: number[], wanted: number[], mode: number) { const kept = args.filter((x) => x > 0);
+  switch (mode) { case 1: if (kept.length !== wanted.length) return; return kept.map((x, i) => x + wanted[i]!);
+  default: return []; } }
+
+export function f(args: number[], wanted: number[]) { const kept = args.filter((x) => x > 0);
+  if (kept.length !== wanted.length) return; for (const value of wanted) { use(value, wanted[0], [...wanted]); }
+  kept.forEach((x, i) => use(x, wanted[i])); return wanted; }
+declare function use(...xs: unknown[]): void;
+
+declare const args: number[]; declare const wanted: number[]; const kept = args.filter((x) => x > 0);
+  if (kept.length !== wanted.length) throw new Error(); kept.forEach((x, i) => use(x, wanted[i]));
+declare function use(...xs: unknown[]): void;
 `),
   invalid: [
     {
@@ -121,6 +134,9 @@ export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter(
       'if (kept.length !== wanted.length) return; kept.pop();',
       'if (kept.length !== wanted.length) return; kept.length = 1;',
       'if (kept.length === wanted.length) return;',
+      'if (kept.length !== 3) return;',
+      'if (kept.length !== wanted.length) return; delete kept[0];',
+      'if (kept.length !== wanted.length) return; kept["pop"]();',
       'if (kept.length !== wanted.length && strict) return;',
       'if (kept.length !== wanted.length) return; kept.length--;',
       'if (kept.length !== wanted.length) return; wanted[wanted.length] = 1;',

@@ -1,7 +1,7 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint } from '@typescript-eslint/utils';
 import type { FunctionNode } from '../../typed/syntax-views.mts';
 import { repeatedRecursion } from './repeated-recursion.mts';
-import { testedThenUsed } from './tested-then-used.mts';
+import { testedThenUsed, type TestingNode } from './tested-then-used.mts';
 
 type MessageId = 'repeatedCall' | 'repeatedRecursion';
 
@@ -22,7 +22,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   },
   create(context) {
     const { sourceCode } = context;
-    function checkUse(node: TSESTree.Node): void {
+    function checkUse(node: TestingNode): void {
       const pair = testedThenUsed(sourceCode, node);
       if (pair !== undefined) {
         context.report({

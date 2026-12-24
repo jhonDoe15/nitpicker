@@ -15,23 +15,36 @@ const NUMERIC_READS = new Set(['getTime', 'valueOf']);
 
 type Step = { readonly text: string; readonly next: TSESTree.Node };
 
-function stepOf(current: TSESTree.Node, outermost: boolean): Step | undefined {
-  if (current.type === AST_NODE_TYPES.MemberExpression) {
-    const name = current.optional || current.computed ? undefined : memberName(current);
-    return name === undefined ? undefined : { text: `.${name}`, next: unwrapped(current.object) };
-  }
+function memberStep(member: TSESTree.MemberExpression): Step | undefined {
+  const name = member.optional || member.computed ? undefined : memberName(member);
+  return name === undefined ? undefined : { text: `.${name}`, next: unwrapped(member.object) };
+}
+
+function plainMethodCall(node: TSESTree.Node): TSESTree.MemberExpression | undefined {
   const callee =
-    current.type === AST_NODE_TYPES.CallExpression ? unwrapped(current.callee) : undefined;
-  const name = callee?.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
-  const plain =
-    current.type === AST_NODE_TYPES.CallExpression &&
-    current.arguments.length === 0 &&
-    !current.optional &&
-    callee?.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.optional;
-  return outermost && plain && name !== undefined && NUMERIC_READS.has(name)
+    node.type === AST_NODE_TYPES.CallExpression && !node.optional
+      ? unwrapped(node.callee)
+      : undefined;
+  return callee?.type === AST_NODE_TYPES.MemberExpression && !callee.optional ? callee : undefined;
+}
+
+function numericRead(call: TSESTree.Node): Step | undefined {
+  const callee = plainMethodCall(call);
+  const name = callee && memberName(callee);
+  return call.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments.length === 0 &&
+    callee !== undefined &&
+    name !== undefined &&
+    NUMERIC_READS.has(name)
     ? { text: `.${name}()`, next: unwrapped(callee.object) }
     : undefined;
+}
+
+function stepOf(current: TSESTree.Node, outermost: boolean): Step | undefined {
+  if (current.type === AST_NODE_TYPES.MemberExpression) {
+    return memberStep(current);
+  }
+  return outermost ? numericRead(current) : undefined;
 }
 
 function pathKey(node: TSESTree.Node, parameter: string): string | undefined {
@@ -65,25 +78,24 @@ function mirrored(left: TSESTree.Node, right: TSESTree.Node, [first, second]: Pa
   );
 }
 
-function isOrderTerm(term: TSESTree.Node, parameters: Parameters): boolean {
-  const current = unwrapped(term);
-  if (current.type === AST_NODE_TYPES.BinaryExpression && current.operator === '-') {
-    return mirrored(current.left, current.right, parameters);
-  }
-  const callee =
-    current.type === AST_NODE_TYPES.CallExpression ? unwrapped(current.callee) : undefined;
-  const [argument] = current.type === AST_NODE_TYPES.CallExpression ? current.arguments : [];
+function isLocaleOrder(node: TSESTree.Node, parameters: Parameters): boolean {
+  const callee = plainMethodCall(node);
+  const [argument, ...extra] = node.type === AST_NODE_TYPES.CallExpression ? node.arguments : [];
   return (
-    current.type === AST_NODE_TYPES.CallExpression &&
-    !current.optional &&
-    callee?.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.optional &&
+    callee !== undefined &&
     memberName(callee) === 'localeCompare' &&
-    current.arguments.length === 1 &&
+    extra.length === 0 &&
     argument !== undefined &&
     argument.type !== AST_NODE_TYPES.SpreadElement &&
     mirrored(callee.object, argument, parameters)
   );
+}
+
+function isOrderTerm(term: TSESTree.Node, parameters: Parameters): boolean {
+  const current = unwrapped(term);
+  return current.type === AST_NODE_TYPES.BinaryExpression && current.operator === '-'
+    ? mirrored(current.left, current.right, parameters)
+    : isLocaleOrder(current, parameters);
 }
 
 function parametersOf(
@@ -121,21 +133,28 @@ function orderOf(
   return { candidate: parameters[0], best: parameters[1], less: `${grouped} < 0` };
 }
 
+type Ordered = TSESTree.ArrowFunctionExpression | TSESTree.FunctionDeclaration;
+
+function namedDeclaration(node: TSESTree.Node | undefined): Ordered | undefined {
+  return node?.type === AST_NODE_TYPES.FunctionDeclaration && !node.generator ? node : undefined;
+}
+
+function constantArrow(definition: TSESLint.Scope.Definition | undefined): Ordered | undefined {
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.node.init?.type === AST_NODE_TYPES.ArrowFunctionExpression
+    ? definition.node.init
+    : undefined;
+}
+
 function declaredFunction(
   sourceCode: SourceCode,
   identifier: TSESTree.Identifier,
-): TSESTree.ArrowFunctionExpression | TSESTree.FunctionDeclaration | undefined {
+): Ordered | undefined {
   const definition = variableNamed(sourceCode, identifier)?.defs[0];
-  const node = definition?.node;
-  if (definition?.type === TSESLint.Scope.DefinitionType.FunctionName) {
-    return node?.type === AST_NODE_TYPES.FunctionDeclaration && !node.generator ? node : undefined;
-  }
-  const init = node?.type === AST_NODE_TYPES.VariableDeclarator ? node.init : undefined;
-  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.parent.kind === 'const' &&
-    init?.type === AST_NODE_TYPES.ArrowFunctionExpression
-    ? init
-    : undefined;
+  return definition?.type === TSESLint.Scope.DefinitionType.FunctionName
+    ? namedDeclaration(definition.node)
+    : constantArrow(definition);
 }
 
 export function inlineComparator(

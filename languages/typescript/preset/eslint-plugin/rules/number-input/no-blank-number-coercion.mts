@@ -51,24 +51,28 @@ function hasTextDefault(node: TSESTree.Node): boolean {
   );
 }
 
-function check(scope: Scope, node: TSESTree.Node): void {
-  const value = coercedValue(node);
-  if (value === undefined || value.type === AST_NODE_TYPES.SpreadElement || hasTextDefault(value)) {
-    return;
-  }
+function letsBlankThrough(scope: Scope, node: TSESTree.Node, value: TSESTree.Node): boolean {
   const { sourceCode } = scope;
   const { checked, bounded } = numberChecks(sourceCode, node);
-  if (
+  return (
     checked &&
     !bounded &&
     isBlankableText(scope, value) &&
     !isBlankChecked(sourceCode, node, value) &&
     !isSplitPart(sourceCode, value)
-  ) {
+  );
+}
+
+function check(scope: Scope, node: TSESTree.Node): void {
+  const value = coercedValue(node);
+  if (value === undefined || value.type === AST_NODE_TYPES.SpreadElement || hasTextDefault(value)) {
+    return;
+  }
+  if (letsBlankThrough(scope, node, value)) {
     scope.context.report({
       node,
       messageId: 'blankNumber',
-      data: { value: sourceCode.getText(value) },
+      data: { value: scope.sourceCode.getText(value) },
     });
   }
 }

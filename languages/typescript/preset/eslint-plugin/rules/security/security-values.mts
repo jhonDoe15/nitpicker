@@ -204,26 +204,30 @@ function memberExpansion(context: Context, resolved: TSESTree.MemberExpression):
     : declaredExpansion(context, resolved, name);
 }
 
+function constLoopOf(
+  declaration: TSESTree.VariableDeclaration,
+): TSESTree.ForOfStatement | undefined {
+  const loop = declaration.parent;
+  return loop.type === AST_NODE_TYPES.ForOfStatement &&
+    loop.left === declaration &&
+    declaration.kind === 'const'
+    ? loop
+    : undefined;
+}
+
 function forOfElements(
   context: Context,
   identifier: TSESTree.Identifier,
 ): TSESTree.Node[] | undefined {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  const declaration =
-    definition?.type === TSESLint.Scope.DefinitionType.Variable ? definition.parent : undefined;
-  const loop = declaration?.parent;
-  const direct =
-    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier;
   if (
-    loop?.type !== AST_NODE_TYPES.ForOfStatement ||
-    loop.left !== declaration ||
-    !direct ||
-    declaration.kind !== 'const'
+    definition?.type !== TSESLint.Scope.DefinitionType.Variable ||
+    definition.node.id.type !== AST_NODE_TYPES.Identifier
   ) {
     return undefined;
   }
-  return lookupValues(context, loop.right);
+  const loop = constLoopOf(definition.parent);
+  return loop === undefined ? undefined : lookupValues(context, loop.right);
 }
 
 function identifierExpansion(context: Context, resolved: TSESTree.Identifier): Expansion {

@@ -24,17 +24,21 @@ function promiseAll(call: TSESTree.CallExpression): boolean {
   );
 }
 
-function mappedRelease(argument: TSESTree.Node): boolean {
+function mappedBody(argument: TSESTree.Node): TSESTree.Node | undefined {
   const call = unwrapExpression(argument);
   if (
     call.type !== AST_NODE_TYPES.CallExpression ||
     call.callee.type !== AST_NODE_TYPES.MemberExpression ||
     nameOf(call.callee.property) !== 'map'
   ) {
-    return false;
+    return undefined;
   }
   const [callback] = call.arguments;
-  const body = callback !== undefined && isFunctionNode(callback) ? callback.body : undefined;
+  return callback && isFunctionNode(callback) ? callback.body : undefined;
+}
+
+function mappedRelease(argument: TSESTree.Node): boolean {
+  const body = mappedBody(argument);
   return body?.type === AST_NODE_TYPES.BlockStatement
     ? body.body.some(
         (statement) =>
@@ -88,11 +92,8 @@ export const rule: TSESLint.RuleModule<'sequential' | 'parallel'> = {
             block.body.slice(position + 1).some((later) => laterStep(sourceCode, later)),
         );
         const first = block.body[index];
-        if (first === undefined) {
-          return;
-        }
-        const release = firstRelease(first);
-        if (release === undefined) {
+        const release = first && firstRelease(first);
+        if (first === undefined || release === undefined) {
           return;
         }
         const skipped = block.body

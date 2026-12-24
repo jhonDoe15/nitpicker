@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
 import { isEarlyExit, isSettledAcrossAwait } from './early-guards.mts';
@@ -15,6 +15,60 @@ const BRANCHING = new Set<string>([
 
 function awaits(node: TSESTree.Node): boolean {
   return someNode(node, (child) => child.type === AST_NODE_TYPES.AwaitExpression);
+}
+
+type Binding = {
+  readonly declarator: TSESTree.VariableDeclarator;
+  readonly name: string;
+  readonly init: TSESTree.Expression;
+};
+
+function soleConstant(declaration: TSESTree.VariableDeclaration): Binding | undefined {
+  const [declarator] = declaration.declarations;
+  if (
+    declaration.kind !== 'const' ||
+    declaration.declarations.length !== 1 ||
+    declarator.id.type !== AST_NODE_TYPES.Identifier ||
+    declarator.init === null ||
+    BRANCHING.has(unwrapped(declarator.init).type)
+  ) {
+    return undefined;
+  }
+  return { declarator, name: declarator.id.name, init: declarator.init };
+}
+
+function statementAfter(declaration: TSESTree.VariableDeclaration): TSESTree.Node | undefined {
+  const { parent } = declaration;
+  if (parent.type !== AST_NODE_TYPES.BlockStatement && parent.type !== AST_NODE_TYPES.Program) {
+    return undefined;
+  }
+  const statements: readonly TSESTree.Node[] = parent.body;
+  return statements[statements.indexOf(declaration) + 1];
+}
+
+function isReadLater(sourceCode: SourceCode, declaration: TSESTree.VariableDeclaration): boolean {
+  return sourceCode
+    .getDeclaredVariables(declaration)
+    .some((variable) =>
+      variable.references.some((reference) => !reference.init && reference.isRead()),
+    );
+}
+
+function skipsWork(
+  sourceCode: SourceCode,
+  { declarator, init }: Binding,
+  test: TSESTree.Expression,
+): boolean {
+  const declaration = declarator.parent;
+  if (isTypeQuery(init) && innermostRepeat(declaration) !== undefined) {
+    return isGuardTest(test);
+  }
+  return (
+    isSettled(test) &&
+    isCostly(sourceCode, init) &&
+    isPureWork(sourceCode, init) &&
+    (!awaits(init) || isSettledAcrossAwait(sourceCode, test))
+  );
 }
 
 export const rule: TSESLint.RuleModule<'workBeforeExit'> = {
@@ -34,35 +88,16 @@ export const rule: TSESLint.RuleModule<'workBeforeExit'> = {
     const { sourceCode } = context;
     return {
       VariableDeclaration(declaration) {
-        const [declarator] = declaration.declarations;
-        const { parent } = declaration;
-        if (
-          declaration.kind !== 'const' ||
-          declaration.declarations.length !== 1 ||
-          declarator.id.type !== AST_NODE_TYPES.Identifier ||
-          declarator.init === null ||
-          BRANCHING.has(unwrapped(declarator.init).type) ||
-          (parent.type !== AST_NODE_TYPES.BlockStatement && parent.type !== AST_NODE_TYPES.Program)
-        ) {
+        const binding = soleConstant(declaration);
+        if (binding === undefined) {
           return;
         }
-        const statements: readonly TSESTree.Node[] = parent.body;
-        const next = statements[statements.indexOf(declaration) + 1];
-        const { name } = declarator.id;
-        const readLater = (variableNamed(sourceCode, declarator.id)?.references ?? []).some(
-          (reference) => !reference.init && reference.isRead(),
-        );
-        const { init } = declarator;
-        const typeQuery = isTypeQuery(init) && innermostRepeat(declaration) !== undefined;
+        const { declarator, name } = binding;
+        const next = statementAfter(declaration);
         if (
-          readLater &&
+          isReadLater(sourceCode, declaration) &&
           isEarlyExit(sourceCode, next, name) &&
-          (typeQuery
-            ? isGuardTest(next.test)
-            : isSettled(next.test) &&
-              isCostly(sourceCode, init) &&
-              isPureWork(sourceCode, init) &&
-              (!awaits(init) || isSettledAcrossAwait(sourceCode, next.test)))
+          skipsWork(sourceCode, binding, next.test)
         ) {
           context.report({ node: declarator, messageId: 'workBeforeExit', data: { name } });
         }

@@ -51,7 +51,7 @@ export function changedInside(
     const member = node.type === AST_NODE_TYPES.CallExpression ? calledMember(node) : undefined;
     return (
       member !== undefined &&
-      MUTATORS.has(memberName(member) ?? '') &&
+      MUTATORS.has(String(memberName(member))) &&
       texts.has(sourceCode.getText(unwrapped(member.object)))
     );
   });

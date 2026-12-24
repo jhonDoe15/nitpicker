@@ -34,23 +34,27 @@ export type GuardQuery = {
   readonly sourceCode: SourceCode;
 };
 
-export function guardsTarget({ node, target, key, sourceCode }: GuardQuery): boolean {
-  for (const current of descendants(enclosingFunction(node) ?? sourceCode.ast)) {
+function isGuardCall(
+  call: TSESTree.CallExpression,
+  { target, key, sourceCode }: Omit<GuardQuery, 'node'>,
+): boolean {
+  const name = calleeName(call, sourceCode);
+  const texts = ownCheckTexts(call, sourceCode);
+  const filtersKey =
+    FILTER_METHODS.has(name) && call.arguments.some((argument) => nameOf(argument) === key);
+  return (
+    filtersKey ||
+    GUARD_NAME.test(name) ||
+    (isOwnCheck(name, texts[0] ?? '') && texts.includes(target))
+  );
+}
+
+export function guardsTarget({ node, ...query }: GuardQuery): boolean {
+  for (const current of descendants(enclosingFunction(node) ?? query.sourceCode.ast)) {
     if (current.type === AST_NODE_TYPES.Literal && SPECIAL_KEYS.has(String(current.value))) {
       return true;
     }
-    if (current.type !== AST_NODE_TYPES.CallExpression) {
-      continue;
-    }
-    const name = calleeName(current, sourceCode);
-    const texts = ownCheckTexts(current, sourceCode);
-    const filtersKey =
-      FILTER_METHODS.has(name) && current.arguments.some((argument) => nameOf(argument) === key);
-    if (
-      filtersKey ||
-      GUARD_NAME.test(name) ||
-      (isOwnCheck(name, texts[0] ?? '') && texts.includes(target))
-    ) {
+    if (current.type === AST_NODE_TYPES.CallExpression && isGuardCall(current, query)) {
       return true;
     }
   }

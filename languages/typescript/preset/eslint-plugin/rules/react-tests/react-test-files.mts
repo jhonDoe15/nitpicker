@@ -9,9 +9,10 @@ import { isBrowserEndToEndTest } from '../analysis/test-code-analysis.mts';
 import { moduleMocks } from '../runner-apis/module-mocks.mts';
 import { type RunnerApis, runnerApisOf } from '../runner-apis/runner-apis.mts';
 import { awaited } from '../effects/lazy-relations.mts';
-import { isNode, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import { readLayout } from '../typed/policy-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
+import { childrenOf } from '../loops/loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 
@@ -206,21 +207,19 @@ function coreExpression(node: TSESTree.Node): TSESTree.Node | undefined {
   return chain.at(-1);
 }
 
+function isReactLiteral(node: TSESTree.Node | undefined): boolean {
+  return node?.type === AST_NODE_TYPES.Literal && node.value === REACT_PACKAGE;
+}
+
 function loadsReact(node: TSESTree.Node | undefined): boolean {
   if (node?.type === AST_NODE_TYPES.ImportExpression) {
-    return node.source.type === AST_NODE_TYPES.Literal && node.source.value === REACT_PACKAGE;
+    return isReactLiteral(node.source);
   }
   if (node?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const [argument] = node.arguments;
   const name = calleeNameOf(node.callee);
-  return (
-    name !== undefined &&
-    moduleLoaders.has(name) &&
-    argument?.type === AST_NODE_TYPES.Literal &&
-    argument.value === REACT_PACKAGE
-  );
+  return name !== undefined && moduleLoaders.has(name) && isReactLiteral(node.arguments[0]);
 }
 
 export function isReactExpression(
@@ -258,22 +257,13 @@ function importedNames(statement: TSESTree.Node): string[] {
     .map((specifier) => specifier.local.name);
 }
 
-function children(node: TSESTree.Node, visitorKeys: SourceCode['visitorKeys']): TSESTree.Node[] {
-  return (visitorKeys[node.type] ?? [])
-    .flatMap((key) => {
-      const value: unknown = Reflect.get(node, key);
-      return [value].flat();
-    })
-    .filter(isNode);
-}
-
 export function descendants(
   root: TSESTree.Node,
   visitorKeys: SourceCode['visitorKeys'],
 ): TSESTree.Node[] {
   const found = [root];
   for (const node of found) {
-    appendAll(found, children(node, visitorKeys));
+    appendAll(found, childrenOf(node, visitorKeys));
   }
   return found;
 }

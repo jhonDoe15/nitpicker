@@ -1,5 +1,6 @@
 import { type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { subprocessBindings } from '../../analysis/subprocess-calls.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import {
   childOf,
   defaultsExitCode,
@@ -12,6 +13,27 @@ import {
   discardsOutput,
   testsSignal,
 } from './child-events.mts';
+
+function outputOf(
+  sourceCode: SourceCode,
+  scope: TSESTree.Node,
+  child: string | undefined,
+): { readonly closes: boolean; readonly collected: ReadonlySet<string> } {
+  return child === undefined
+    ? { closes: false, collected: new Set() }
+    : {
+        closes: listensFor({ node: scope, source: sourceCode }, { child, event: 'close' }),
+        collected: collectedOutput(sourceCode, scope, child),
+      };
+}
+
+function isLossy(handler: TSESTree.Node | undefined, collected: ReadonlySet<string>): boolean {
+  return (
+    !awaitsInside(handler) &&
+    !testsSignal(handler) &&
+    (usesAny(handler, collected) || defaultsExitCode(handler))
+  );
+}
 
 export const rule: TSESLint.RuleModule<'useClose'> = {
   meta: {
@@ -40,20 +62,8 @@ export const rule: TSESLint.RuleModule<'useClose'> = {
           return;
         }
         const scope = enclosingFunction(child.node) ?? sourceCode.ast;
-        const closes =
-          child.text !== undefined &&
-          listensFor({ node: scope, source: sourceCode }, { child: child.text, event: 'close' });
-        const collected =
-          child.text === undefined
-            ? new Set<string>()
-            : collectedOutput(sourceCode, scope, child.text);
-        if (
-          !closes &&
-          !awaitsInside(heard.handler) &&
-          !testsSignal(heard.handler) &&
-          !discardsOutput(child) &&
-          (usesAny(heard.handler, collected) || defaultsExitCode(heard.handler))
-        ) {
+        const { closes, collected } = outputOf(sourceCode, scope, child.text);
+        if (!closes && !discardsOutput(child) && isLossy(heard.handler, collected)) {
           context.report({ node: call, messageId: 'useClose' });
         }
       },

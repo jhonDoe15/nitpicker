@@ -40,9 +40,9 @@ function keyName(property: TSESTree.Property | TSESTree.MethodDefinition): strin
     : undefined;
 }
 
-function returnedObjectOwner(object: TSESTree.ObjectExpression): TSESTree.Node | undefined {
+function returnedObjectOwner(object: TSESTree.Node): TSESTree.Node | undefined {
   const { parent } = object;
-  if (parent.type === AST_NODE_TYPES.ReturnStatement) {
+  if (parent?.type === AST_NODE_TYPES.ReturnStatement) {
     return ancestorsOf(parent).find((ancestor) => isFunctionNode(ancestor));
   }
   return isFunctionNode(parent) && parent.body === object ? parent : undefined;
@@ -50,10 +50,10 @@ function returnedObjectOwner(object: TSESTree.ObjectExpression): TSESTree.Node |
 
 function isCreateFunction(node: TSESTree.Node | undefined): boolean {
   const owner = node?.parent;
-  if (owner?.type === AST_NODE_TYPES.Property || owner?.type === AST_NODE_TYPES.MethodDefinition) {
-    return keyName(owner) === 'create';
-  }
-  return false;
+  return (
+    (owner?.type === AST_NODE_TYPES.Property || owner?.type === AST_NODE_TYPES.MethodDefinition) &&
+    keyName(owner) === 'create'
+  );
 }
 
 function listenerSelector(fn: FunctionNode): string | undefined {
@@ -61,20 +61,16 @@ function listenerSelector(fn: FunctionNode): string | undefined {
   if (property.type !== AST_NODE_TYPES.Property || property.value !== fn) {
     return undefined;
   }
-  const object = property.parent;
-  if (object.type !== AST_NODE_TYPES.ObjectExpression) {
-    return undefined;
-  }
   const selector = keyName(property);
   return selector !== undefined &&
     BROAD_SELECTORS.has(selector) &&
-    isCreateFunction(returnedObjectOwner(object))
+    isCreateFunction(returnedObjectOwner(property.parent))
     ? selector
     : undefined;
 }
 
 function isChildWalk(call: TSESTree.Node): call is TSESTree.CallExpression {
-  return call.type === AST_NODE_TYPES.CallExpression && CHILD_WALKERS.has(calleeName(call) ?? '');
+  return call.type === AST_NODE_TYPES.CallExpression && CHILD_WALKERS.has(String(calleeName(call)));
 }
 
 function walksItself(fn: FunctionNode, name: string): boolean {
@@ -122,15 +118,12 @@ function loopWalk(loop: TSESTree.ForOfStatement): Walk | undefined {
 
 export function enclosingWalk(node: TSESTree.Node): Walk | undefined {
   const owner = ancestorsOf(node).find(
-    (ancestor) =>
+    (ancestor): ancestor is TSESTree.ForOfStatement | FunctionNode =>
       (ancestor.type === AST_NODE_TYPES.ForOfStatement && contains(ancestor.body, node)) ||
       isFunctionNode(ancestor),
   );
   if (owner === undefined) {
     return undefined;
   }
-  if (owner.type === AST_NODE_TYPES.ForOfStatement) {
-    return loopWalk(owner);
-  }
-  return isFunctionNode(owner) ? functionWalk(owner) : undefined;
+  return owner.type === AST_NODE_TYPES.ForOfStatement ? loopWalk(owner) : functionWalk(owner);
 }

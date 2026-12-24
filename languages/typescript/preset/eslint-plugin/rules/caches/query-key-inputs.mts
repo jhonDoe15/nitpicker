@@ -41,7 +41,9 @@ export function importsQueryLibrary(program: TSESTree.Program): boolean {
   );
 }
 
-export function queryParts(object: TSESTree.ObjectExpression): QueryParts | undefined {
+function staticProperties(
+  object: TSESTree.ObjectExpression,
+): Map<string, TSESTree.Node> | undefined {
   const properties = new Map<string, TSESTree.Node>();
   for (const property of object.properties) {
     if (property.type === AST_NODE_TYPES.SpreadElement) {
@@ -51,6 +53,14 @@ export function queryParts(object: TSESTree.ObjectExpression): QueryParts | unde
     if (name !== undefined) {
       properties.set(name, property.value);
     }
+  }
+  return properties;
+}
+
+export function queryParts(object: TSESTree.ObjectExpression): QueryParts | undefined {
+  const properties = staticProperties(object);
+  if (properties === undefined) {
+    return undefined;
   }
   const key = properties.get('queryKey');
   const queryFn = properties.get('queryFn');
@@ -93,6 +103,10 @@ function isIgnoredVariable(variable: Variable, uses: readonly TSESTree.Identifie
   );
 }
 
+function isStableHook(callee: TSESTree.Node): boolean {
+  return callee.type === AST_NODE_TYPES.Identifier && STABLE_HOOKS.has(callee.name);
+}
+
 function isStableInit(
   variable: Variable,
   init: TSESTree.Node,
@@ -104,9 +118,7 @@ function isStableInit(
   if (init.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const callee = init.callee;
-  const hook = callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
-  if (hook !== undefined && STABLE_HOOKS.has(hook)) {
+  if (isStableHook(init.callee)) {
     return true;
   }
   return variable.defs[0]?.name.type === AST_NODE_TYPES.Identifier && uses.every(isCalleeUse);

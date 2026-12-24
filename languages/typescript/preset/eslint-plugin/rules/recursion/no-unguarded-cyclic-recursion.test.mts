@@ -43,3 +43,21 @@ tester.run('no-unguarded-cyclic-recursion', rule, {
     'export function f(error: unknown): number { return error instanceof Error ? 1 + f(error.cause as any) : 0; }',
   ].map((code) => ({ ...body(code), errors: [{ messageId: 'cyclic' as const }] })),
 });
+
+tester.run('no-unguarded-cyclic-recursion step sources', rule, {
+  valid: [
+    'export declare function f(route: Route): number;',
+    'export function f(route: Route): number { return f(route, route.parent); }',
+    'export function f({ parent }: Route): number { return parent ? f(parent) : 0; }',
+    'export function f(route: Route): number { const { ["parent"]: next } = route; return next ? f(next) : 0; }',
+    'export function f(route: Route, other: Route): number { const { cause } = other as any; return cause ? f(cause, other) : 0; }',
+    'export function f(route: Route): number { function next() { return route; } return f(next); }',
+    'export function f(route: Route): number { return f(load()); }\ndeclare function load(): Route;',
+    'export function f(route: Route): number { return f(route.self()); }',
+    'export function f(route: Route): number { return f(missing); }',
+    'export function f(route: Route): number { const a = route; const b = a; const c = b; const d = c; const e = d; const g = e; return f(g); }',
+    'export function f(route: Route): number { return use((dep: Route) => f(dep)); }\ndeclare function use(run: (dep: Route) => number): number;',
+    'export function f(route: Route): number { return route.deps.reduce((total: number, dep: Route) => total + f(dep), 0); }',
+  ].map(body),
+  invalid: [],
+});

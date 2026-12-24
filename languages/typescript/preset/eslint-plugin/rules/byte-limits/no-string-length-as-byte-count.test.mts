@@ -1,3 +1,5 @@
+import { afterAll } from 'vitest';
+import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-string-length-as-byte-count.mts';
 
@@ -29,8 +31,18 @@ tester.run('no-string-length-as-byte-count', rule, {
         'export function f(b: Uint8Array) { const out = []; for (let i = 0; i < b.length; i += CHUNK_BYTES) { ' +
         'out.push(b.slice(i, i + CHUNK_BYTES)); } return out; }',
     },
+    { code: 'export function f(text: string) { return text[pick()](0, MAX_BYTES); }' },
+    { code: 'export const over = missing.length > MAX_BYTES;' },
+    { code: 'const label = makeLabel(); export const over = label.length > MAX_BYTES;' },
+    { code: 'let label; export const over = label.length > MAX_BYTES;' },
+    { code: 'const count = 5; export const over = count.length > MAX_BYTES;' },
+    { code: 'export const over = builders[0]().length > MAX_BYTES;' },
+    { code: 'export const over = parts.join().length > MAX_BYTES;' },
   ],
   invalid: [
+    flagged('const label = "user"; export const over = label.length > MAX_BYTES;'),
+    flagged('const label = `user`; export const over = label.length > MAX_BYTES;'),
+    flagged('export const over = String(id).length > MAX_BYTES;'),
     flagged(
       'export function f(identifier: string) { return identifier.length > MAX_IDENTIFIER_BYTES; }',
     ),
@@ -47,5 +59,18 @@ tester.run('no-string-length-as-byte-count', rule, {
       2,
     ),
     flagged('export function f(value: string) { return value.substring(0, chunkByteSize); }'),
+  ],
+});
+
+const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-byte-limits-');
+const COUNT = [{ messageId: 'countBytes' }];
+
+afterAll(cleanup);
+
+typedTester.run('no-string-length-as-byte-count with types', rule, {
+  valid: [typed('declare const size: number; export const over = size.length > MAX_BYTES;')],
+  invalid: [
+    typed('declare const mode: "r" | "w"; export const over = mode.length > MAX_BYTES;', COUNT),
+    typed('declare function read(): string; export const over = read().length > MAX_BYTES;', COUNT),
   ],
 });

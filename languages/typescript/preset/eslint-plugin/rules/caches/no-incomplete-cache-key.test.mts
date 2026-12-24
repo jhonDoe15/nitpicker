@@ -159,3 +159,35 @@ tester.run('no-incomplete-cache-key memo caches', rule, {
     },
   ].map(({ code, names }) => ({ filename, code, errors: [cacheKey(names)] })),
 });
+
+const memoised = (value: string, params = 'base, table') =>
+  MEMO(
+    `const key = \`\${base}\`; const hit = cache.get(key); if (hit) return hit; const m = ${value}; cache.set(key, m); return m;`,
+    params,
+  );
+
+const query = (body: string, queryFn: string, extra = '') =>
+  `${IMPORT}function C({ id }) { ${body} return useQuery({ ${extra}queryKey: ["a"], queryFn: () => ${queryFn} }); }`;
+
+tester.run('no-incomplete-cache-key shapes', rule, {
+  valid: [
+    memoised('merge(base, this.logger.tag(table))'),
+    memoised('merge(base, app.log.tag(table))'),
+    `function build(base, table) { const key = \`\${base}\`; const hit = getStore().get(key); if (hit) return hit; const m = merge(base, table); getStore().set(key, m); return m; }`,
+    query('', 'load(id)', '...shared, '),
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    ...[
+      'merge(base, wrap(table))',
+      'merge(base, app.format.tag(table))',
+      'merge(base, getLogger().tag(table))',
+    ].map((value) => ({ filename, code: memoised(value), errors: [cacheKey('`table`')] })),
+    ...[
+      { code: query('', 'load(id)', '[option]: 1, '), names: '`id`' },
+      { code: query('let page;', 'load(page)'), names: '`page`' },
+      { code: query('const size = props.size;', 'load(size)'), names: '`size`' },
+      { code: query('const total = api.useTotal();', 'load(total)'), names: '`total`' },
+      { code: query('', 'load()[0 + 1](id)'), names: '`id`' },
+    ].map(({ code, names }) => ({ filename, code, errors: [queryKey(names)] })),
+  ],
+});

@@ -7,6 +7,7 @@ import {
   enclosingMethod,
   insideLoop,
   isConstructorFunction,
+  matches,
   nearestClass,
   nearestFunction,
 } from './scopes.mts';
@@ -41,7 +42,7 @@ function givenToSubscriber(node: TSESTree.Node): boolean {
   return (
     parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments.some((argument) => argument === node) &&
-    SUBSCRIBER.test(calleeProperty(parent) ?? '')
+    matches(SUBSCRIBER, calleeProperty(parent))
   );
 }
 
@@ -91,22 +92,34 @@ function isAccessor(method: FunctionNode): boolean {
   );
 }
 
+function runsForSetup(method: FunctionNode, name: string, classBody: TSESTree.ClassBody): boolean {
+  return (
+    isConstructorFunction(method) ||
+    isAccessor(method) ||
+    isOneTimeName(name) ||
+    runsOnlyOnInit(classBody, name)
+  );
+}
+
+function runsPerItem(
+  node: TSESTree.Node,
+  { method, name }: PerItemMethod,
+  classBody: TSESTree.ClassBody,
+): boolean {
+  return HANDLER_NAME.test(name) || insideLoop(node, method) || usedPerItem(classBody, name);
+}
+
 export function perItemMethod(node: TSESTree.Node): PerItemMethod | undefined {
   const method = enclosingMethod(node);
-  const name = method === undefined ? undefined : functionName(method);
+  const name = method && functionName(method);
   const classBody = nearestClass(node);
   if (
     method === undefined ||
     name === undefined ||
     classBody === undefined ||
-    isConstructorFunction(method) ||
-    isAccessor(method) ||
-    isOneTimeName(name) ||
-    runsOnlyOnInit(classBody, name)
+    runsForSetup(method, name, classBody)
   ) {
     return undefined;
   }
-  const perItem =
-    HANDLER_NAME.test(name) || insideLoop(node, method) || usedPerItem(classBody, name);
-  return perItem ? { method, name } : undefined;
+  return runsPerItem(node, { method, name }, classBody) ? { method, name } : undefined;
 }

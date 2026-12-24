@@ -151,5 +151,10 @@ tester.run('no-production-console', rule, {
       code: 'const p = process; p.stdout.write("x");',
       errors: stream('stdout'),
     },
+    {
+      filename: adapter,
+      code: '({ ...rest } = process); process.stderr.write("x");',
+      errors: stream('stderr'),
+    },
   ],
 });

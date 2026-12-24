@@ -25,23 +25,27 @@ function templateParts(node: TSESTree.TemplateLiteral): readonly TSESTree.Node[]
   return separated && node.expressions.length >= MIN_PARTS ? node.expressions : undefined;
 }
 
+function isPresent(
+  element: TSESTree.ArrayExpression['elements'][number],
+): element is TSESTree.Expression {
+  return element !== null && element.type !== AST_NODE_TYPES.SpreadElement;
+}
+
+function joinedArray(callee: TSESTree.Expression): TSESTree.ArrayExpression | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === 'join' &&
+    callee.object.type === AST_NODE_TYPES.ArrayExpression
+    ? callee.object
+    : undefined;
+}
+
 function joinParts(node: TSESTree.CallExpression): readonly TSESTree.Node[] | undefined {
-  const { callee } = node;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.computed ||
-    callee.property.type !== AST_NODE_TYPES.Identifier ||
-    callee.property.name !== 'join' ||
-    callee.object.type !== AST_NODE_TYPES.ArrayExpression
-  ) {
-    return undefined;
-  }
+  const elements = joinedArray(node.callee)?.elements ?? [];
   const [separator] = node.arguments;
-  const elements = callee.object.elements;
   return elements.length >= MIN_PARTS &&
-    elements.every(
-      (element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement,
-    ) &&
+    elements.every(isPresent) &&
     (separator === undefined || isDelimiter(separator))
     ? elements
     : undefined;

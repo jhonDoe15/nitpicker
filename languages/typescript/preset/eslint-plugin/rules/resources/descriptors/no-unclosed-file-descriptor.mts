@@ -28,18 +28,18 @@ function neverClosed(
   declarator: TSESTree.VariableDeclarator,
   check: (identifier: TSESTree.Node) => 'close' | 'use' | 'other',
 ): boolean {
-  const [variable] = context.sourceCode.getDeclaredVariables(declarator);
-  if (variable === undefined) {
-    return false;
-  }
-  const kinds = variable.references
+  const kinds = context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
     .map((each): TSESTree.Node => each.identifier)
     .filter(reference)
     .map(check);
   return !(kinds.includes('close') || kinds.includes('other'));
 }
 
-function declaratorOf(call: TSESTree.CallExpression): TSESTree.VariableDeclarator | undefined {
+type Holder = { readonly declarator: TSESTree.VariableDeclarator; readonly name: string };
+
+function declaratorOf(call: TSESTree.CallExpression): Holder | undefined {
   const awaited = call.parent.type === AST_NODE_TYPES.AwaitExpression ? call.parent : call;
   const declarator = awaited.parent;
   if (
@@ -50,7 +50,7 @@ function declaratorOf(call: TSESTree.CallExpression): TSESTree.VariableDeclarato
     return undefined;
   }
   const { kind } = declarator.parent;
-  return kind === 'const' || kind === 'let' ? declarator : undefined;
+  return kind === 'const' || kind === 'let' ? { declarator, name: declarator.id.name } : undefined;
 }
 
 function discarded(call: TSESTree.CallExpression): boolean {
@@ -94,18 +94,16 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           context.report({ node: call, messageId: 'discarded' });
           return;
         }
-        const declarator = declaratorOf(call);
-        if (declarator === undefined || !insideFunction(declarator)) {
+        const holder = declaratorOf(call);
+        if (holder === undefined || !insideFunction(holder.declarator)) {
           return;
         }
         const check = sync ? descriptorCheck(bindings) : handleUse;
-        if (neverClosed(context, declarator, check)) {
+        if (neverClosed(context, holder.declarator, check)) {
           context.report({
             node: call,
             messageId: 'neverClosed',
-            data: {
-              name: declarator.id.type === AST_NODE_TYPES.Identifier ? declarator.id.name : '',
-            },
+            data: { name: holder.name },
           });
         }
       },

@@ -33,25 +33,28 @@ function argumentNodes(
     : [];
 }
 
+function hasSpreadListing(context: SourceContext, list: TSESTree.Node): boolean {
+  return (
+    list.type !== AST_NODE_TYPES.ArrayExpression ||
+    list.elements.some(
+      (element) =>
+        element?.type === AST_NODE_TYPES.SpreadElement && isListing(context, element.argument),
+    )
+  );
+}
+
 function problem(context: SourceContext, node: TSESTree.Node): MessageIds | undefined {
   if (node.type === AST_NODE_TYPES.SpreadElement) {
     return isListing(context, node.argument) ? 'spreadListing' : undefined;
   }
-  const value = resolvedValue(context, node);
-  const joined = value === undefined ? undefined : joinedList(value);
+  const joined = joinedList(resolvedValue(context, node));
   if (joined === undefined) {
     return undefined;
   }
-  const list = resolvedValue(context, joined.list);
-  const literal =
-    list?.type === AST_NODE_TYPES.ArrayExpression &&
-    !list.elements.some(
-      (element) =>
-        element?.type === AST_NODE_TYPES.SpreadElement && isListing(context, element.argument),
-    );
-  return (isPathDelimiter(context, joined.separator) && !literal) || isListing(context, joined.list)
-    ? 'joinedList'
-    : undefined;
+  const grows =
+    isPathDelimiter(context, joined.separator) &&
+    hasSpreadListing(context, resolvedValue(context, joined.list));
+  return grows || isListing(context, joined.list) ? 'joinedList' : undefined;
 }
 
 const FIX =

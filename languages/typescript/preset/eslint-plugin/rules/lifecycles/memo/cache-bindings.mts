@@ -17,7 +17,7 @@ type Guard = {
 };
 
 const CACHING_OPERATORS = new Set<string>(['=', '??=', '||=']);
-const HANDLER_METHODS = new Set<string>(['catch', 'then', 'finally']);
+const HANDLER_METHODS = new Set<string | undefined>(['catch', 'then', 'finally']);
 const EQUALITY = new Set<string>(['===', '!==', '==', '!=']);
 
 function nodesIn(root: TSESTree.Node): TSESTree.Node[] {
@@ -138,7 +138,7 @@ function isRejectionPath(node: TSESTree.Node, fn: TSESTree.Node): boolean {
         (isFunctionNode(ancestor) &&
           ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
           ancestor.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-          HANDLER_METHODS.has(nameOf(ancestor.parent.callee.property) ?? '')),
+          HANDLER_METHODS.has(nameOf(ancestor.parent.callee.property))),
     );
 }
 
@@ -171,7 +171,7 @@ function helperClears(
   fn: FunctionNode,
   binding: CacheBinding,
 ): TSESTree.AssignmentExpression[] {
-  const owner = ancestorsOf(fn).find(
+  const owners = ancestorsOf(fn).filter(
     (ancestor) =>
       ancestor.type === AST_NODE_TYPES.ClassBody ||
       isFunctionNode(ancestor) ||
@@ -182,11 +182,10 @@ function helperClears(
       ? [calleeName(node)]
       : [],
   );
-  if (owner === undefined) {
-    return [];
-  }
   const wanted = new Set<string | undefined>(names);
-  return nodesIn(owner)
+  return owners
+    .slice(0, 1)
+    .flatMap(nodesIn)
     .filter(
       (node): node is FunctionNode =>
         isFunctionNode(node) && node !== fn && wanted.has(functionName(node)),

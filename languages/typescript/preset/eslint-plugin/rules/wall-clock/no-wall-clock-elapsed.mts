@@ -118,12 +118,10 @@ function reachesSink(context: Context, difference: TSESTree.BinaryExpression): b
   ) {
     return false;
   }
-  const variable = context.sourceCode.getDeclaredVariables(parent)[0];
-  return (
-    variable?.references.some(
-      (reference) => reference.isRead() && usedAsLimit(reference.identifier),
-    ) ?? false
-  );
+  return context.sourceCode
+    .getDeclaredVariables(parent)
+    .flatMap((variable) => variable.references)
+    .some((reference) => reference.isRead() && usedAsLimit(reference.identifier));
 }
 
 function fieldName(node: TSESTree.Node): string | undefined {
@@ -163,8 +161,10 @@ function checkLocal(context: Context, node: TSESTree.VariableDeclarator): void {
   if (node.id.type !== AST_NODE_TYPES.Identifier || node.init === null || !isWallRead(node.init)) {
     return;
   }
-  const variable = context.sourceCode.getDeclaredVariables(node)[0];
-  const reads = variable?.references.filter((reference) => reference.isRead()) ?? [];
+  const reads = context.sourceCode
+    .getDeclaredVariables(node)
+    .flatMap((variable) => variable.references)
+    .filter((reference) => reference.isRead());
   const differences = reads.map(({ identifier }) => differenceOf(identifier));
   if (isPureSunk(context, differences) && isInsideFunction(context, node)) {
     context.report({ node, messageId: 'wallClockElapsed', data: { name: node.id.name } });

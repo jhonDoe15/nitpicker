@@ -170,3 +170,39 @@ tester.run('no-weak-hash', noWeakHash, {
     ),
   ],
 });
+
+const NODE_CRYPTO = 'import crypto from "node:crypto"; ';
+
+tester.run('no-weak-hash on indirect bindings and unnamed callees', noWeakHash, {
+  valid: [
+    'export const run = (getHasher) => getHasher()("md5");',
+    'export const run = (computeHash, data, key) => computeHash(data, { [key]: "md5" });',
+    'export const run = (computeHash, data, options) => computeHash(data, { ...options, label: "md5" });',
+    `${NODE_CRYPTO}export const run = () => { const { ...others } = crypto; return others("md5"); };`,
+    `${NODE_CRYPTO}export const run = () => { const { webcrypto: { subtle } } = crypto; return subtle("md5"); };`,
+    'export const run = (list) => { for (const { createHash: make } of list) make("md5"); };',
+    'declare const { createHash: make }: Hashing; make("md5");',
+  ],
+  invalid: [
+    {
+      code: 'const { createHash, ...rest } = require("node:crypto"); createHash("md5");',
+      errors: weak('md5'),
+    },
+    {
+      code: `${NODE_CRYPTO}export const run = () => { const { randomBytes: random, createHash: digest = fallback } = crypto; return digest("md5"); };`,
+      errors: weak('md5'),
+    },
+    {
+      code: 'import { createSHA1 } from "hash-wasm"; export const run = (factory) => factory()(createSHA1);',
+      errors: pkg('createSHA1 from hash-wasm'),
+    },
+    {
+      code: 'import { createSHA1 } from "hash-wasm"; export const algorithm = createSHA1;',
+      errors: pkg('createSHA1 from hash-wasm'),
+    },
+    {
+      code: 'import CryptoJS from "crypto-js"; export const run = (create) => create(CryptoJS.algo.SHA1);',
+      errors: weak('SHA1'),
+    },
+  ],
+});

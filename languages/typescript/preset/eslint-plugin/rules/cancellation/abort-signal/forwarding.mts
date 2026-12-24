@@ -37,6 +37,24 @@ function suppliesSignal(argument: TSESTree.CallExpressionArgument | undefined): 
   );
 }
 
+function missedSignal(
+  checker: TypeScript.TypeChecker,
+  parameter: TypeScript.Symbol,
+  argument: TSESTree.CallExpressionArgument | undefined,
+): string | undefined {
+  const declaration = parameter.valueDeclaration;
+  if (declaration === undefined || (ts.isParameter(declaration) && declaration.dotDotDotToken)) {
+    return undefined;
+  }
+  const type = checker.getTypeOfSymbolAtLocation(parameter, declaration);
+  if (isSignalType(type) && argument === undefined) {
+    return parameter.getName();
+  }
+  return hasSignalProperty(checker, type) && !suppliesSignal(argument)
+    ? `${parameter.getName()}.signal`
+    : undefined;
+}
+
 export function unforwardedParameter(
   checker: TypeScript.TypeChecker,
   tsCall: TypeScript.CallExpression,
@@ -51,17 +69,9 @@ export function unforwardedParameter(
   }
   const parameters = signature.getParameters();
   for (const [index, parameter] of parameters.entries()) {
-    const declaration = parameter.valueDeclaration;
-    if (declaration === undefined || (ts.isParameter(declaration) && declaration.dotDotDotToken)) {
-      continue;
-    }
-    const type = checker.getTypeOfSymbolAtLocation(parameter, declaration);
-    const argument = call.arguments[index];
-    if (isSignalType(type) && argument === undefined) {
-      return parameter.getName();
-    }
-    if (hasSignalProperty(checker, type) && !suppliesSignal(argument)) {
-      return `${parameter.getName()}.signal`;
+    const missed = missedSignal(checker, parameter, call.arguments[index]);
+    if (missed !== undefined) {
+      return missed;
     }
   }
   return undefined;

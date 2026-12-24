@@ -58,3 +58,29 @@ tester.run('no-stderr-as-failure', rule, {
     ),
   ],
 });
+
+const ran = (body: string) => `${CP} export function f(expected: string) { ${body} }`;
+const failingOnStderr = (declaration: string) =>
+  ran(`${declaration} if (r.stderr) { throw new Error('x'); }`);
+
+tester.run('no-stderr-as-failure sources', rule, {
+  valid: [
+    ran("const r = spawnSync('fmt', []); if (r.stderr !== expected) { throw new Error('x'); }"),
+    ran("const r = spawnSync('fmt', []); if (r.stderr) { done(1); }"),
+    ...[
+      'declare const r: { stderr: string };',
+      'const r = load();',
+      'const r = expected;',
+      "let r = spawnSync('fmt', []);",
+    ].map((declaration) => failingOnStderr(declaration)),
+    ...[
+      "const [stderr] = spawnSync('fmt', []);",
+      "const { stdout: stderr } = spawnSync('fmt', []);",
+      "const { a: [stderr] } = spawnSync('fmt', []);",
+    ].map((declaration) => ran(`${declaration} if (stderr) { throw new Error('x'); }`)),
+    ran("exec('make', (error, stderr) => { if (stderr) { throw new Error('x'); } });"),
+    ran("for (const { stderr } of runs) { if (stderr) { throw new Error('x'); } }"),
+    ran("run('make', (error, stdout, stderr) => { if (stderr) { throw new Error('x'); } });"),
+  ],
+  invalid: [invalid(ran("if (spawnSync('fmt', []).stderr) { throw new Error('x'); }"))],
+});

@@ -1,5 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases, type CaseError } from '../../test-support/typed-cases.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-presence-truthiness.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-presence-');
@@ -120,4 +121,9 @@ tester.run('no-presence-truthiness', rule, {
       [error('presence', { value: 'x' }, ASSIGNED)],
     ),
   ],
+});
+
+typescriptRuleTester().run('no-presence-truthiness without types', rule, {
+  valid: ['export function f(x) { return x || "none"; }'],
+  invalid: [],
 });

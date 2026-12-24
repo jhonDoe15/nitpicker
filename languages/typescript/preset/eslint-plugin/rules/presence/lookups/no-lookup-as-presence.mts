@@ -33,18 +33,19 @@ function absentKind(node: TSESTree.Node): typeof UNDEFINED | 'null' | undefined 
   return node.type === AST_NODE_TYPES.Literal && node.value === null ? 'null' : undefined;
 }
 
-function comparisonTest(node: TSESTree.BinaryExpression): Test | undefined {
-  const absent = absentKind(node.right);
-  const strict = node.operator === '===' || node.operator === '!==';
-  const loose = node.operator === '==' || node.operator === '!=';
-  if (absent === undefined || !(strict || loose) || (strict && absent === 'null')) {
-    return undefined;
+function comparisonKind(operator: string, right: TSESTree.Node): Kind | undefined {
+  const absent = absentKind(right);
+  if (operator === '===' || operator === '!==') {
+    return absent === UNDEFINED ? UNDEFINED : undefined;
   }
-  return {
-    operand: node.left,
-    kind: strict ? UNDEFINED : 'nullish',
-    missWhenTrue: node.operator.startsWith('='),
-  };
+  return (operator === '==' || operator === '!=') && absent !== undefined ? 'nullish' : undefined;
+}
+
+function comparisonTest(node: TSESTree.BinaryExpression): Test | undefined {
+  const kind = comparisonKind(node.operator, node.right);
+  return kind === undefined
+    ? undefined
+    : { operand: node.left, kind, missWhenTrue: node.operator.startsWith('=') };
 }
 
 function testOf(node: TSESTree.Node): Test | undefined {

@@ -27,7 +27,7 @@ function bounded(name: string, tokens: readonly string[]): boolean {
 }
 
 export function baseName(command: string): string {
-  return command.split(/[\\/]/u).at(-1) ?? command;
+  return command.replace(/^.*[\\/]/su, '');
 }
 
 function gitGrows(tokens: readonly string[]): boolean {

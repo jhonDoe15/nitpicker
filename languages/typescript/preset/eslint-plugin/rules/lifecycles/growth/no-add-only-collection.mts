@@ -1,7 +1,14 @@
 import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
 import { closersOf } from '../scope/close-owners.mts';
 import { addedValue, holdsSettlers } from '../pending/pending-values.mts';
-import { collectionsOf, destructuredFromThis, useKind, usesOf } from '../scope/collections.mts';
+import type { NonRoot } from '../scope/close-scopes.mts';
+import {
+  collectionsOf,
+  destructuredFromThis,
+  useKind,
+  usesOf,
+  type Binding,
+} from '../scope/collections.mts';
 import {
   adderName,
   growingAdds,
@@ -9,7 +16,30 @@ import {
   isLongLived,
   isRemoved,
   type Container,
+  type GrowingAdd,
 } from './growth-facts.mts';
+
+function ownsSettlers(binding: Binding, uses: readonly NonRoot[], container: Container): boolean {
+  const settlers = uses.flatMap((use) => {
+    const found = useKind(use);
+    return found.kind === 'add' ? [addedValue(found)] : [];
+  });
+  return holdsSettlers(binding, settlers) && closersOf(container).length > 0;
+}
+
+function isAliased(binding: Binding, container: Container): boolean {
+  return (
+    container.type === AST_NODE_TYPES.ClassBody && destructuredFromThis(container, binding.name)
+  );
+}
+
+function unboundedAdd(binding: Binding, container: Container): GrowingAdd | undefined {
+  const uses = usesOf(binding, container).filter((use) => !isDeclaration(use));
+  const [firstAdd] = growingAdds(uses, container);
+  const bounded =
+    ownsSettlers(binding, uses, container) || isAliased(binding, container) || isRemoved(uses);
+  return bounded ? undefined : firstAdd;
+}
 
 export const rule: TSESLint.RuleModule<'grows'> = {
   meta: {
@@ -37,18 +67,8 @@ export const rule: TSESLint.RuleModule<'grows'> = {
           continue;
         }
         seen.add(binding.name);
-        const uses = usesOf(binding, container).filter((use) => !isDeclaration(use));
-        const adds = growingAdds(uses, container);
-        const settlers = uses.flatMap((use) => {
-          const found = useKind(use);
-          return found.kind === 'add' ? [addedValue(found)] : [];
-        });
-        const owned = holdsSettlers(binding, settlers) && closersOf(container).length > 0;
-        const aliased =
-          container.type === AST_NODE_TYPES.ClassBody &&
-          destructuredFromThis(container, binding.name);
-        const [firstAdd] = adds;
-        if (firstAdd !== undefined && !owned && !aliased && !isRemoved(uses)) {
+        const firstAdd = unboundedAdd(binding, container);
+        if (firstAdd !== undefined) {
           context.report({
             node: binding.node,
             messageId: 'grows',

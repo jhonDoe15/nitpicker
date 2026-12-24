@@ -1,6 +1,10 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains } from '../analysis/ancestry.mts';
-import { findVariable, type SourceContext } from '../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  referencesOf,
+  type SourceContext,
+} from '../analysis/constant-resolution.mts';
 import {
   declaredName,
   isPresenceOnly,
@@ -21,15 +25,20 @@ const SAFE_PARENTS = new Set<string>([
   AST_NODE_TYPES.ReturnStatement,
 ]);
 
-function isMappedNode(scope: TestScope, node: TSESTree.CallExpression): boolean {
-  const [first] = node.arguments;
-  const { callee } = node;
+function isNodeMapGet(callee: TSESTree.Expression): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.MemberExpression &&
     !callee.object.computed &&
     callee.object.property.type === AST_NODE_TYPES.Identifier &&
-    callee.object.property.name === 'esTreeNodeToTSNodeMap' &&
+    callee.object.property.name === 'esTreeNodeToTSNodeMap'
+  );
+}
+
+function isMappedNode(scope: TestScope, node: TSESTree.CallExpression): boolean {
+  const [first] = node.arguments;
+  return (
+    isNodeMapGet(node.callee) &&
     first !== undefined &&
     first.type !== AST_NODE_TYPES.SpreadElement &&
     isPlainWalkName(scope, first)
@@ -78,21 +87,33 @@ function isWrittenInside(variable: TSESLint.Scope.Variable, region: TSESTree.Nod
   });
 }
 
-function outerCollectionRead(scope: TestScope, use: TSESTree.Node): boolean {
+function readCollection(use: TSESTree.Node): TSESTree.Identifier | undefined {
   const argument = outermost(use);
   const call = argument.parent;
   if (
     call?.type !== AST_NODE_TYPES.CallExpression ||
     call.arguments[0] !== argument ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    call.callee.computed ||
-    call.callee.property.type !== AST_NODE_TYPES.Identifier ||
-    !COLLECTION_READS.has(call.callee.property.name) ||
-    call.callee.object.type !== AST_NODE_TYPES.Identifier
+    call.callee.type !== AST_NODE_TYPES.MemberExpression
   ) {
+    return undefined;
+  }
+  return collectionOf(call.callee);
+}
+
+function collectionOf(callee: TSESTree.MemberExpression): TSESTree.Identifier | undefined {
+  return !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    COLLECTION_READS.has(callee.property.name) &&
+    callee.object.type === AST_NODE_TYPES.Identifier
+    ? callee.object
+    : undefined;
+}
+
+function outerCollectionRead(scope: TestScope, use: TSESTree.Node): boolean {
+  const collection = readCollection(use);
+  if (collection === undefined) {
     return false;
   }
-  const collection = call.callee.object;
   const variable = findVariable(scope.context, collection, collection.name);
   const definition = variable?.defs[0];
   if (
@@ -116,9 +137,7 @@ function onlyFiltersByCollection(
     return outerCollectionRead(scope, lookup);
   }
   const { id } = declarator;
-  const variable =
-    id.type === AST_NODE_TYPES.Identifier ? findVariable(context, id, id.name) : undefined;
-  const uses = (variable?.references ?? []).filter((reference) => reference.isRead());
+  const uses = referencesOf(context, id, id.name).filter((reference) => reference.isRead());
   return (
     declarator.parent.kind === 'const' &&
     uses.some((use) => outerCollectionRead(scope, use.identifier)) &&
@@ -138,6 +157,14 @@ function earlierStatementIsKind(scope: TestScope, statement: TSESTree.Node): boo
   );
 }
 
+function isGuardedOperand(
+  scope: TestScope,
+  current: TSESTree.LogicalExpression,
+  child: TSESTree.Node,
+): boolean {
+  return current.operator === '&&' && (current.left === child || isKindTest(scope, current.left));
+}
+
 function stepIsKindOnly(scope: TestScope, current: TSESTree.Node, child: TSESTree.Node): boolean {
   if (current.type === AST_NODE_TYPES.IfStatement) {
     return current.test === child || isKindTest(scope, current.test);
@@ -149,7 +176,7 @@ function stepIsKindOnly(scope: TestScope, current: TSESTree.Node, child: TSESTre
       .every((statement) => earlierStatementIsKind(scope, statement));
   }
   if (current.type === AST_NODE_TYPES.LogicalExpression) {
-    return current.operator === '&&' && (current.left === child || isKindTest(scope, current.left));
+    return isGuardedOperand(scope, current, child);
   }
   return isWrapper(current) || SAFE_PARENTS.has(current.type);
 }
@@ -157,10 +184,11 @@ function stepIsKindOnly(scope: TestScope, current: TSESTree.Node, child: TSESTre
 function onlyKindTestsBefore(scope: TestScope, lookup: TSESTree.Node): boolean {
   const path = [lookup, ...ancestorsOf(lookup)];
   const end = path.indexOf(scope.walk.body);
-  const parents = path.slice(1, end + 1);
   return (
     end !== -1 &&
-    parents.every((parent, index) => stepIsKindOnly(scope, parent, path[index] ?? parent))
+    path
+      .slice(0, end)
+      .every((child) => child.parent !== undefined && stepIsKindOnly(scope, child.parent, child))
   );
 }
 
