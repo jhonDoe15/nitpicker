@@ -29,6 +29,6 @@ export type MutmutContext = Pick<
 >;
 
 export type MutmutConfig = {
-  readonly file: string;
+  readonly file: 'pyproject.toml' | 'setup.cfg';
   readonly table: Readonly<Record<string, unknown>>;
 };

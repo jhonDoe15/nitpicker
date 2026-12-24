@@ -132,10 +132,11 @@ export function classifyGates(
   candidates: readonly GateCandidate[],
   listings: SuiteListings,
 ): { problems: string[]; expected: Record<string, string[]> } {
-  const suitesOf = new Map(candidates.map(({ file }) => [file, gatingSuites(file, listings)]));
-  const problems = candidates.flatMap((candidate) =>
-    candidateProblems(candidate, suitesOf.get(candidate.file) ?? []),
+  const gated = candidates.map(
+    (candidate) => [candidate, gatingSuites(candidate.file, listings)] as const,
   );
+  const suitesOf = new Map(gated.map(([{ file }, suites]) => [file, suites]));
+  const problems = gated.flatMap(([candidate, suites]) => candidateProblems(candidate, suites));
   const expected = Object.fromEntries(
     SUITES.map((suite) => [
       suite,

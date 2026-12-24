@@ -1,12 +1,6 @@
 import { lineEndingOf } from '../../../../../core/fix/typed/line-endings.mts';
 import { lineStartOf as untypedLineStartOf } from '../../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
-import type {
-  TextEdit,
-  TomlArray,
-  TomlElement,
-  TomlKey,
-  TomlSection,
-} from '../../typed/fix-types.mts';
+import type { TextEdit, TomlElement, TomlKey, TomlSection } from '../../typed/fix-types.mts';
 import { arrayElements } from './toml-scan.mts';
 
 const FOUR_SPACES = '    ';
@@ -23,18 +17,21 @@ function endOfContent(text: string, offset: number): number {
 }
 
 function indentOf(text: string, offset: number): string {
-  return /^[ \t]*/u.exec(text.slice(lineStartOf(text, offset), offset))?.[0] ?? '';
+  return text.slice(lineStartOf(text, offset), offset).replace(/[^ \t][\s\S]*$/u, '');
 }
 
 function quoted(requirement: string): string {
   return JSON.stringify(requirement);
 }
 
-function appendToMultiline(text: string, array: TomlArray, requirement: string): TextEdit {
-  const last: TomlElement = array.elements.at(-1) ?? { start: 0, end: 0, raw: '', value: '' };
+function appendToMultiline(
+  text: string,
+  { close, last }: { close: number; last: TomlElement },
+  requirement: string,
+): TextEdit {
   const found = indentOf(text, last.start);
   const indent = found.trim() === '' ? found : FOUR_SPACES;
-  const lineEnd = Math.min(endOfContent(text, last.end), array.close);
+  const lineEnd = Math.min(endOfContent(text, last.end), close);
   const after = text.slice(last.end, lineEnd);
   const eol = lineEndingOf(text);
   if (/^[ \t]*,/u.test(after)) {
@@ -54,7 +51,8 @@ export function addToArray(
   }
   const requirement = requirementText.startsWith('"') ? requirementText : quoted(requirementText);
   const multiline = text.slice(array.open, array.close).includes('\n');
-  if (array.elements.length === 0) {
+  const last = array.elements.at(-1);
+  if (last === undefined) {
     const eol = lineEndingOf(text);
     const inserted = multiline
       ? `${eol}${indentOf(text, key.lineStart) + FOUR_SPACES}${requirement},`
@@ -62,10 +60,9 @@ export function addToArray(
     return { start: array.open + 1, end: array.open + 1, text: inserted };
   }
   if (multiline) {
-    return appendToMultiline(text, array, requirement);
+    return appendToMultiline(text, { close: array.close, last }, requirement);
   }
-  const last = array.elements.at(-1);
-  return { start: last?.end ?? 0, end: last?.end ?? 0, text: `, ${requirement}` };
+  return { start: last.end, end: last.end, text: `, ${requirement}` };
 }
 
 function aloneOnItsLine(text: string, element: TomlElement): boolean {
@@ -81,7 +78,10 @@ export function removeFromArray(
   index: number | undefined,
 ): TextEdit | undefined {
   const array = key === undefined ? undefined : arrayElements(text, key);
-  const element = index === undefined ? undefined : array?.elements[index];
+  if (array === undefined || index === undefined) {
+    return undefined;
+  }
+  const element = array.elements[index];
   if (element === undefined) {
     return undefined;
   }
@@ -93,8 +93,8 @@ export function removeFromArray(
       text: '',
     };
   }
-  const next = array?.elements[(index ?? 0) + 1];
-  const previous = array?.elements[(index ?? 0) - 1];
+  const next = array.elements[index + 1];
+  const previous = array.elements[index - 1];
   if (next !== undefined) {
     return { start: element.start, end: next.start, text: '' };
   }

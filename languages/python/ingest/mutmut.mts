@@ -142,9 +142,9 @@ function parseKey(key: string): ParsedKey {
   if (match === null) {
     return {};
   }
-  const symbol = symbolOf(match[1] ?? '');
+  const symbol = symbolOf(String(match[1]));
   return {
-    mangled: match[1] ?? '',
+    mangled: String(match[1]),
     number: Number(match[2]),
     symbol,
     name: symbol.slice(symbol.lastIndexOf('.') + 1),
@@ -164,7 +164,7 @@ export function functionBlocks(source: string): Map<string, string[]> {
   for (const [start, line] of lines.entries()) {
     const definition = DEFINITION.exec(line);
     if (definition !== null) {
-      blocks.set(definition[2] ?? '', blockLines(lines, start, (definition[1] ?? '').length));
+      blocks.set(String(definition[2]), blockLines(lines, start, String(definition[1]).length));
     }
   }
   return blocks;
@@ -228,8 +228,8 @@ function describeChange({
 }
 
 function changedRegion(original: string, mutated: string): ChangedRegion | undefined {
-  const before = original.match(TOKEN) ?? [];
-  const after = mutated.match(TOKEN) ?? [];
+  const before = Array.from(original.matchAll(TOKEN), String);
+  const after = Array.from(mutated.matchAll(TOKEN), String);
   const head = sharedPrefixLength(before, after);
   const tail = sharedPrefixLength(before.slice(head).reverse(), after.slice(head).reverse());
   const removedText = before.slice(head, before.length - tail).join('');

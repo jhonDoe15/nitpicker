@@ -79,7 +79,7 @@ function recipeInputs(
 }
 
 function firstLine(error: unknown): string {
-  return error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error);
+  return error instanceof Error ? error.message.replace(/\n[\s\S]*$/u, '') : String(error);
 }
 
 function commentedCode(

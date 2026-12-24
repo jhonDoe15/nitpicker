@@ -1,0 +1,58 @@
+{
+  "ec20f89cc0e5": {
+    "verdict": "true",
+    "reason": "Asks whether a task ended without success, from the same two methods of the task status; the status type has no method for it."
+  },
+  "b6e3d9259eda": {
+    "verdict": "true",
+    "reason": "Asks whether a task ended without success, from the same two methods of the task status; the status type has no method for it."
+  },
+  "291a7ebf76d1": {
+    "verdict": "true",
+    "reason": "Asks whether a task ended without success, from the same two methods of the task status; the status type has no method for it."
+  },
+  "e43edc987d2f": {
+    "verdict": "true",
+    "reason": "Asks whether a task ended without success, from the same two methods of the task status; the status type has no method for it."
+  },
+  "cf5468771e01": {
+    "verdict": "true",
+    "reason": "Cluster and Sentinel setup both decide from the same two settings whether to turn off certificate checks."
+  },
+  "b1ca382c5cd5": {
+    "verdict": "true",
+    "reason": "Cluster and Sentinel setup both decide from the same two settings whether to turn off certificate checks."
+  },
+  "4de448f99fce": {
+    "verdict": "true",
+    "reason": "The request and response loggers both decide from the same two writer methods whether there is a body to log; one is the negation of the other."
+  },
+  "de3a95aac6a8": {
+    "verdict": "true",
+    "reason": "The request and response loggers both decide from the same two writer methods whether there is a body to log; one is the negation of the other."
+  },
+  "50234bf0fc84": {
+    "verdict": "true",
+    "reason": "The cash and accrual loan processors both ask whether a transaction is a repayment other than a charge adjustment."
+  },
+  "b89766707233": {
+    "verdict": "true",
+    "reason": "The cash and accrual loan processors both ask whether a transaction is a repayment other than a charge adjustment."
+  },
+  "7da448cfa222": {
+    "verdict": "true",
+    "reason": "The cash and accrual loan processors both ask whether a transaction is one of the three transfer steps."
+  },
+  "a8eb57884d22": {
+    "verdict": "true",
+    "reason": "The cash and accrual loan processors both ask whether a transaction is one of the three transfer steps."
+  },
+  "76e001d12ff9": {
+    "verdict": "true",
+    "reason": "One of the two seeded copies of the same certificate-check decision, written in the other order."
+  },
+  "79d6a43abc22": {
+    "verdict": "true",
+    "reason": "One of the two seeded copies of the same certificate-check decision, written in the other order."
+  }
+}

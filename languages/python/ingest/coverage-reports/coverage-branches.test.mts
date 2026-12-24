@@ -378,3 +378,14 @@ describe('changed-branch-coverage in the differential comparison', () => {
     expect(isStrictRule('changed-branch-coverage', { tool: 'coverage' })).toBe(false);
   });
 });
+
+describe('a case branch to a line past the end of the source', () => {
+  it('is read as leaving the match', () => {
+    const source = 'match x:\n    case 1:\n        pass\n';
+    const findings = ingest({ sourceText: () => source }, reportOf([], [[2, 99]]));
+
+    expect(findings.map(({ message }) => message)).toEqual([
+      'Branch coverage is 0.00%; minimum is 95%. Not taken: no case matching (if the cases cover every value, end the match with `case _:` and `assert_never(subject)`). Test it, or remove it if it can\'t happen. To accept the file, add it to "exclude" in nitpicker.config.json.',
+    ]);
+  });
+});

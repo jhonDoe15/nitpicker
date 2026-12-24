@@ -23,8 +23,8 @@ const WHY_PARAGRAPHS = 2;
 function isSelected(code: string): boolean {
   const [, letters = '', digits = ''] = CODE.exec(code) ?? [];
   return RUFF_SELECT.some((selector) => {
-    const [, selectorLetters = '', selectorDigits = ''] = CODE.exec(selector) ?? [];
-    return selectorLetters === letters && digits.startsWith(selectorDigits);
+    const parts = CODE.exec(selector);
+    return parts?.[1] === letters && digits.startsWith(String(parts[2]));
   });
 }
 
@@ -91,7 +91,7 @@ export function isOlderVersion(left: string, right: string): boolean {
   const differing = leftParts.findIndex((part, index) => part !== (rightParts[index] ?? 0));
   return differing === -1
     ? leftParts.length < rightParts.length
-    : (leftParts[differing] ?? 0) < (rightParts[differing] ?? 0);
+    : Number(leftParts[differing]) < (rightParts[differing] ?? 0);
 }
 
 function ruffVersion(ruff: string): string | undefined {

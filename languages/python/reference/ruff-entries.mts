@@ -43,8 +43,6 @@ export function readRuffSnapshot(): RuffSnapshot {
   return parseRuffSnapshot(readFileSync(RUFF_RULES_FILE, 'utf8'));
 }
 
-export function ruffEntries(): EntryView[] {
-  return readRuffSnapshot()
-    .rules.filter(({ code }) => isPresetRule(code))
-    .map(ruffEntry);
+export function ruffEntries(snapshot: RuffSnapshot = readRuffSnapshot()): EntryView[] {
+  return snapshot.rules.filter(({ code }) => isPresetRule(code)).map(ruffEntry);
 }

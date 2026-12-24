@@ -11,6 +11,7 @@ import {
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import type { ConsoleEntry } from './typed/console-types.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -136,6 +137,24 @@ describe('the console report', () => {
         classification: 'tool-error',
       },
     ]);
+  });
+
+  it('reads the entries of the report the run left', () => {
+    const root = temporaryRoot('nitpicker-console-');
+    const report = { entries: [{ file: '', test: '', messages: ['x'] }] };
+    writeFiles(root, { 'test-console.json': JSON.stringify(report) });
+
+    expect(readConsoleReport(root, { testRunner: 'pytest', testsRan: true })).toEqual({
+      report,
+      findings: [],
+    });
+  });
+
+  it('refuses a report without an entries list', () => {
+    const root = temporaryRoot('nitpicker-console-');
+    writeFiles(root, { 'test-console.json': '{}' });
+
+    expect(() => readConsoleReport(root)).toThrow('test-console.json has no entries list');
   });
 
   it('names the report file only for a pytest run', () => {
