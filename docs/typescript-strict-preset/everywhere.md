@@ -2495,7 +2495,7 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   has a check). Not reported: `?.` access, text-only reads,
   and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
   `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
-  than tree-sitter.
+  than tree-sitter. The type is followed through named, default and namespace imports, re-exports and `export *`.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

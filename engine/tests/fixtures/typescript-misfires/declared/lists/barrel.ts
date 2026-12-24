@@ -1,0 +1,10 @@
+export * from './values';
+export * from './helpers';
+export * from './barrel';
+export * from './nested';
+export * from 'some-package';
+import { TITLE as SHADOWED } from './nested';
+export { NAMES as OWN } from './values';
+export * as inner from './values';
+export const TEXT_HERE = SHADOWED;
+export const TITLE = ['a'];
