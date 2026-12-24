@@ -7,6 +7,7 @@ type Row = readonly [name: string, text: string];
 type AnalyzerListing =
   { readonly preset: string; readonly names: readonly string[] } | { readonly error: string };
 
+const SHARD_COUNT_FLAG = '--shard-count <n>';
 const WRAP_WIDTH = 100;
 const LIST_INDENT = '  ';
 const HELP_ROW: Row = ['--help', 'Print this help.'];
@@ -62,7 +63,7 @@ export const FLAGS: readonly Row[] = [
   ['--quick', 'Run only the fast checks and skip the tests and what builds on them.'],
   ['--staged', 'Judge the git index (what the next commit would contain), not the working tree.'],
   ['--output <dir>', 'Write the reports to this directory.'],
-  ['--shard-count <n>', 'Split the analyzers over n jobs (with --shard-index).'],
+  [SHARD_COUNT_FLAG, 'Split the analyzers over n jobs (with --shard-index).'],
   ['--shard-index <i>', 'Run shard i of the split (0 to n-1).'],
   ['--defer-exit', 'Exit 0 after writing the reports; for shard jobs before aggregate.'],
   ['--no-cache', 'Do not read or write the findings cache.'],
@@ -81,7 +82,7 @@ export const INIT_FLAGS: readonly Row[] = [
 
 export const AGGREGATE_FLAGS: readonly Row[] = [
   ['--input-root <dir>', 'Read the shard reports from <dir>/0 to <dir>/n-1.'],
-  ['--shard-count <n>', 'The number of shards the run was split into.'],
+  [SHARD_COUNT_FLAG, 'The number of shards the run was split into.'],
   ['--output <dir>', 'Write the combined reports here (default reports/quality/diff/combined).'],
   ['--policy-root <dir>', 'Read the analyzer configuration from this folder, not the head commit.'],
   ['--details', 'Print every new and held finding with its full message.'],
@@ -90,7 +91,7 @@ export const AGGREGATE_FLAGS: readonly Row[] = [
 
 export const CACHE_PUBLISH_FLAGS: readonly Row[] = [
   ['--analyzer <name>', 'Publish only this analyzer (repeatable).'],
-  ['--shard-count <n>', 'Split the analyzers over n jobs (with --shard-index).'],
+  [SHARD_COUNT_FLAG, 'Split the analyzers over n jobs (with --shard-index).'],
   ['--shard-index <i>', 'Publish shard i of the split (0 to n-1).'],
   HELP_ROW,
 ];

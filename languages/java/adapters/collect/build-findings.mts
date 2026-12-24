@@ -33,7 +33,7 @@ import {
   keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -166,6 +166,7 @@ function reportsAfterGradleExited(
       reportBase,
       report,
       completeBuild: isWholeBuild(report, failedTools, projectRoot),
+      unseenModules: missesModules(report, failedTools, projectRoot),
       awaitEffects,
     });
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
@@ -192,7 +193,7 @@ function gradleFindings(
   options: JavaRunOptions,
   reportBase: string,
 ): JavaReport {
-  const kotlinRun: unknown = resolveKotlinRun(projectRoot, options.policy);
+  const kotlinRun = resolveKotlinRun(projectRoot, options.policy);
   const record = failedToolRecord();
   const planned = planGradleReview(projectRoot, reportBase, options.policy);
   const testsFailures = testsFailuresOrStopped(projectRoot, {
@@ -219,8 +220,20 @@ function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaRe
   );
 }
 
-function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport {
-  const run = runMavenPreset(projectRoot, {
+type MavenSteps = {
+  readonly runMavenPreset: typeof runMavenPreset;
+  readonly readModuleReport: typeof readModuleReport;
+  readonly runDuplicates: typeof runDuplicates;
+};
+
+const MAVEN_STEPS: MavenSteps = { runMavenPreset, readModuleReport, runDuplicates };
+
+function mavenFindings(
+  projectRoot: string,
+  options: JavaRunOptions,
+  steps: MavenSteps,
+): JavaReport {
+  const run = steps.runMavenPreset(projectRoot, {
     ...options,
     timeoutMs: options.budget?.mavenCommandTimeoutMs,
     pitDeadline: options.budget?.pitDeadlineMs,
@@ -232,26 +245,27 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
       startMavenReuse(projectRoot, modules, options.policy);
     },
   });
-  return withFrozenListings(() => reportsAfterMavenExited(projectRoot, options, run));
+  return withFrozenListings(() => reportsAfterMavenExited(projectRoot, options, { run, steps }));
 }
 
 function reportsAfterMavenExited(
   projectRoot: string,
   options: JavaRunOptions,
-  run: ReturnType<typeof runMavenPreset>,
+  { run, steps }: { readonly run: ReturnType<typeof runMavenPreset>; readonly steps: MavenSteps },
 ): JavaReport {
   const { moduleDirs } = run;
   startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);
-  runDuplicates(projectRoot, options, {
+  steps.runDuplicates(projectRoot, options, {
     reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
     manifest,
   });
-  const read = readModuleReport(projectRoot, moduleDirs, {
+  const read = steps.readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,
+    unseenModules: run.unseenModules,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   const reported = moduleDirs.map((moduleDir) => ({
@@ -272,10 +286,14 @@ function reportsAfterMavenExited(
   };
 }
 
-export function buildFindings(projectRoot: string, options: JavaRunOptions): JavaReport {
+export function buildFindings(
+  projectRoot: string,
+  options: JavaRunOptions,
+  steps: MavenSteps = MAVEN_STEPS,
+): JavaReport {
   try {
     return detectJavaBuild(projectRoot, optionalText(options.policy?.['buildTool'])) === 'maven'
-      ? mavenFindings(projectRoot, options)
+      ? mavenFindings(projectRoot, options, steps)
       : withGradleReports(projectRoot, options);
   } finally {
     stopReuseAhead();

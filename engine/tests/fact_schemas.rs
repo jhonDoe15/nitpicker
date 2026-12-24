@@ -6,7 +6,11 @@ use std::process::Command;
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 fn engine(args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(args).current_dir(ROOT).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(args)
+        .current_dir(ROOT)
+        .output()
+        .expect("engine runs");
     assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).expect("utf-8")
 }
@@ -24,7 +28,11 @@ fn path(path: &Path) -> &str {
 /// A file list of one Java source with a method, a field and a lambda field.
 fn java_list(folder: &Path) -> PathBuf {
     let source = folder.join("Sample.java");
-    std::fs::write(&source, "package p;\nclass Sample {\n    int f;\n    Runnable r = () -> { };\n    int get() { return f; }\n}\n").expect("java");
+    std::fs::write(
+        &source,
+        "package p;\nclass Sample {\n    int f;\n    Runnable r = () -> { };\n    int get() { return f; }\n}\n",
+    )
+    .expect("java");
     let list = folder.join("java-list.txt");
     std::fs::write(&list, format!("{}\tSample.java", source.display())).expect("list");
     list
@@ -60,16 +68,37 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
         ("typescript-reuse", true, engine(&["typescript-reuse", "--files", list])),
         ("java-reuse", true, engine(&["java-reuse", "--files", path(&java_list(folder))])),
         ("typescript-imports", true, engine(&["typescript-imports", "--files", list])),
-        ("typescript-import-extract", true, engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"])),
+        (
+            "typescript-import-extract",
+            true,
+            engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"]),
+        ),
     ];
     let (structure, classes) = (folder.join("structure.json"), folder.join("classes.json"));
-    engine(&["java-structure", "--structure", path(&structure), "--classes", path(&classes), "--project", "tests/fixtures/java-structure", "."]);
+    engine(&[
+        "java-structure",
+        "--structure",
+        path(&structure),
+        "--classes",
+        path(&classes),
+        "--project",
+        "tests/fixtures/java-structure",
+        ".",
+    ]);
     found.push(("java-structure", false, read(&structure)));
     found.push(("java-structure-classes", false, read(&classes)));
     let design = folder.join("design.json");
     let design_files = folder.join("design-files.txt");
     std::fs::write(&design_files, "src/main/java/sale/Basket.java\nsrc/main/java/sale/Label.java\nsrc/main/java/sale/Receipt.java\nsrc/main/java/sale/Till.java\n").expect("list");
-    engine(&["java-design-facts", "--out", path(&design), "--project", "../languages/java/adapters/design/fixtures/lombok", "--files", path(&design_files)]);
+    engine(&[
+        "java-design-facts",
+        "--out",
+        path(&design),
+        "--project",
+        "../languages/java/adapters/design/fixtures/lombok",
+        "--files",
+        path(&design_files),
+    ]);
     found.push(("java-design-facts", false, read(&design)));
     let context = folder.join("context.json");
     let context_files = folder.join("context-files.txt");
@@ -78,13 +107,44 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let listed: Vec<String> = listed.iter().map(|file| format!("{shop}/{file}")).collect();
     std::fs::write(&context_files, listed.join("\n")).expect("list");
     let project = "tests/fixtures/code-model";
-    engine(&["context", "--language", "java", "--out", path(&context), "--project", project, "--files", path(&context_files)]);
+    engine(&[
+        "context",
+        "--language",
+        "java",
+        "--out",
+        path(&context),
+        "--project",
+        project,
+        "--files",
+        path(&context_files),
+    ]);
     found.push(("context", false, read(&context)));
     let calls = folder.join("call-sites.json");
     let calls_files = folder.join("call-sites-files.txt");
     std::fs::write(&calls_files, "call-sites/oracle.mts\n").expect("list");
     engine(&["call-sites", "--out", path(&calls), "--project", "../evals/rule-proof", "--files", path(&calls_files)]);
     found.push(("call-sites", false, read(&calls)));
+    for (language, project, source) in [
+        ("java", "tests/fixtures/code-model", "src/main/java/shop/service/OrderServiceImpl.java"),
+        ("typescript", "../evals/rule-proof", "call-sites/oracle.mts"),
+        ("rust", "tests/fixtures/rust/rules", "sample.rs"),
+    ] {
+        let state = folder.join(format!("state-{language}.json"));
+        let state_files = folder.join(format!("state-{language}-files.txt"));
+        std::fs::write(&state_files, format!("{source}\n")).expect("list");
+        engine(&[
+            "state",
+            "--language",
+            language,
+            "--out",
+            path(&state),
+            "--project",
+            project,
+            "--files",
+            path(&state_files),
+        ]);
+        found.push(("state", false, read(&state)));
+    }
     let java_calls = folder.join("call-sites-java.json");
     let java_calls_files = folder.join("call-sites-java-files.txt");
     std::fs::write(&java_calls_files, "Sample.java\n").expect("list");
@@ -100,11 +160,44 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let out = ["--out", path(&rust_calls), "--project", path(&folder), "--files", path(&rust_calls_files)];
     engine(&[&["call-sites", "--language", "rust"][..], &out].concat());
     found.push(("call-sites", false, read(&rust_calls)));
+    for language in ["typescript", "java", "rust"] {
+        let project = format!("tests/fixtures/helper-index/{language}");
+        let (listed, out) =
+            (folder.join(format!("helpers-{language}.txt")), folder.join(format!("helpers-{language}.json")));
+        let files = match language {
+            "typescript" => "app/src/a.ts\napp/src/back.ts\n",
+            "java" => "src/main/java/money/Money.java\nsrc/main/java/billing/Invoice.java\n",
+            _ => "src/lib.rs\nsrc/text/mod.rs\nsrc/user.rs\n",
+        };
+        std::fs::write(&listed, files).expect("list");
+        engine(&[
+            "helpers",
+            "--language",
+            language,
+            "--out",
+            path(&out),
+            "--project",
+            &project,
+            "--files",
+            path(&listed),
+        ]);
+        found.push(("helpers", false, read(&out)));
+    }
     let rust_context = folder.join("rust-context.json");
     let rust_context_files = folder.join("rust-context-files.txt");
     std::fs::write(&rust_context_files, "sample.rs\n").expect("list");
     let rust_project = "tests/fixtures/rust/rules";
-    engine(&["context", "--language", "rust", "--out", path(&rust_context), "--project", rust_project, "--files", path(&rust_context_files)]);
+    engine(&[
+        "context",
+        "--language",
+        "rust",
+        "--out",
+        path(&rust_context),
+        "--project",
+        rust_project,
+        "--files",
+        path(&rust_context_files),
+    ]);
     found.push(("context", false, read(&rust_context)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
@@ -120,16 +213,41 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let spring = Path::new(ROOT).join("tests/fixtures/spring-arch-classes");
     let spring_arch = folder.join("spring-arch.json");
     let folders = ["main", "unit", "other"].map(|name| spring.join(name).display().to_string());
-    engine(&["spring-arch", path(&spring_arch), &folders[0], &folders[1], &folders[2], "--classpath", path(&spring.join("stubs"))]);
+    engine(&[
+        "spring-arch",
+        path(&spring_arch),
+        &folders[0],
+        &folders[1],
+        &folders[2],
+        "--classpath",
+        path(&spring.join("stubs")),
+    ]);
     found.push(("spring-arch", false, read(&spring_arch)));
     let (module_request, module_hand_back) = (folder.join("module.json"), folder.join("module-hand-back.json"));
-    let families = serde_json::json!([{ "name": "wrong", "command": "java-structure", "arguments": ["--no-such-flag"] }]);
-    std::fs::write(&module_request, serde_json::json!({ "handBack": path(&module_hand_back), "families": families }).to_string()).expect("request");
+    let families =
+        serde_json::json!([{ "name": "wrong", "command": "java-structure", "arguments": ["--no-such-flag"] }]);
+    std::fs::write(
+        &module_request,
+        serde_json::json!({ "handBack": path(&module_hand_back), "families": families }).to_string(),
+    )
+    .expect("request");
     engine(&["java-module", path(&module_request)]);
     found.push(("java-module", false, read(&module_hand_back)));
     if let Some(compiler) = compiler() {
         let project = "tests/fixtures/typescript-typed/contracts/tsconfig.json";
-        found.push(("typescript-typed", false, engine(&["typescript-typed", "--compiler", path(&compiler), "--project", project, "--checks", "public-contracts"])));
+        found.push((
+            "typescript-typed",
+            false,
+            engine(&[
+                "typescript-typed",
+                "--compiler",
+                path(&compiler),
+                "--project",
+                project,
+                "--checks",
+                "public-contracts",
+            ]),
+        ));
     }
     found
 }
@@ -199,7 +317,9 @@ fn every_fact_command_hands_files_back_in_one_form() {
     std::fs::create_dir_all(&folder).expect("folder");
     let outputs = outputs(&folder);
     let _ = std::fs::remove_dir_all(&folder);
-    let text = |name: &str| outputs.iter().find(|(definition, _, _)| *definition == name).map(|(_, _, text)| text.clone()).expect("output");
+    let text = |name: &str| {
+        outputs.iter().find(|(definition, _, _)| *definition == name).map(|(_, _, text)| text.clone()).expect("output")
+    };
     let document = |name: &str| -> serde_json::Value { serde_json::from_str(&text(name)).expect("json") };
     let broken = serde_json::json!({ "file": "broken.ts", "reason": "unparsed" });
     let without_detail = |mut hand_back: serde_json::Value| {
@@ -208,15 +328,26 @@ fn every_fact_command_hands_files_back_in_one_form() {
         hand_back
     };
     let structure = document("typescript-structure");
-    assert_eq!(structure["handBacks"].as_array().expect("handBacks").iter().cloned().map(without_detail).collect::<Vec<_>>(), [broken.clone()]);
+    assert_eq!(
+        structure["handBacks"].as_array().expect("handBacks").iter().cloned().map(without_detail).collect::<Vec<_>>(),
+        [broken.clone()]
+    );
     for name in ["typescript-reuse", "typescript-import-extract"] {
-        let lines: Vec<serde_json::Value> = text(name).lines().map(|line| serde_json::from_str(line).expect("json")).collect();
+        let lines: Vec<serde_json::Value> =
+            text(name).lines().map(|line| serde_json::from_str(line).expect("json")).collect();
         assert_eq!(lines[0]["command"], name);
-        let hand_backs: Vec<serde_json::Value> = lines.iter().filter(|line| !line["handBack"].is_null()).map(|line| without_detail(line["handBack"].clone())).collect();
+        let hand_backs: Vec<serde_json::Value> = lines
+            .iter()
+            .filter(|line| !line["handBack"].is_null())
+            .map(|line| without_detail(line["handBack"].clone()))
+            .collect();
         assert!(hand_backs.contains(&broken), "{name}: {hand_backs:?}");
     }
     let effects = document("effects");
     let unread = effects["handBacks"].as_array().expect("handBacks");
-    assert!(unread.len() == 1 && unread[0]["file"].as_str().is_some_and(|file| file.ends_with("Broken.class")), "{unread:?}");
+    assert!(
+        unread.len() == 1 && unread[0]["file"].as_str().is_some_and(|file| file.ends_with("Broken.class")),
+        "{unread:?}"
+    );
     assert_eq!(effects["skipped"], 1);
 }

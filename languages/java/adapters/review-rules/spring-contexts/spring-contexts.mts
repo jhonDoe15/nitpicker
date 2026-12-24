@@ -110,7 +110,12 @@ function contextsOf(classes: readonly Located[], localConfiguration: boolean): C
       const configuration = configurationOf(chain, localConfiguration);
       const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
       const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
-      contexts.set(mocks, [...(contexts.get(mocks) ?? []), found]);
+      const sharing = contexts.get(mocks);
+      if (sharing) {
+        sharing.push(found);
+      } else {
+        contexts.set(mocks, [found]);
+      }
       configurations.set(configuration, contexts);
     }
   }

@@ -138,7 +138,7 @@ function formatResponse(invocation: FakeInvocation, options: Options): Reply {
     /\.kts?$|\.java$/u.test(argument),
   )) {
     const target = containedPath(cwdOf(invocation), file);
-    const content = readFileSync(target, 'utf8');
+    const content = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(target));
     if (content.includes(unparsable)) {
       failed.push(parseError(invocation.operation, file));
     } else {

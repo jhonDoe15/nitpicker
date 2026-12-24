@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type LineLocation, lineLocator } from './java-spans.mts';
 import type { JavaFinding, SourceReader } from '../typed/java-values.mts';
 import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
-import { appendAll } from '../../../../shared/lists/lists.mts';
+import { addToGroup, appendAll } from '../../../../shared/lists/lists.mts';
 
 type Scope = 'file' | 'line' | 'variable' | 'class' | 'member' | 'javadoc' | 'catch' | 'field';
 export type OverlapPair = {
@@ -136,7 +136,7 @@ function primaryIndex(
     )) {
       const key = keyOf(pair.scope, finding);
       if (key !== undefined) {
-        primaries.set(key, [...(primaries.get(key) ?? []), finding]);
+        addToGroup(primaries, key, finding);
       }
     }
     return { pair, primaries };

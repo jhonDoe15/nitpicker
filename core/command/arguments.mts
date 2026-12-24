@@ -162,7 +162,9 @@ function validateModes(options: ParsedArguments): void {
     );
   }
   validateFixOptions(options);
-  if (!options.all) return;
+  if (!options.all) {
+    return;
+  }
   if (options.fix && options.ruleFilters.length === 0) {
     throw new Error(
       '--fix --all rewrites the whole project, so it needs the rule to fix: use nitpicker --fix --all --rule <tool/rule>',
@@ -177,7 +179,9 @@ function validateModes(options: ParsedArguments): void {
     [options.deferExit, '--defer-exit'],
   ];
   for (const [selected, argument] of conflicts) {
-    if (selected) throw new Error(`--all cannot be combined with ${argument}`);
+    if (selected) {
+      throw new Error(`--all cannot be combined with ${argument}`);
+    }
   }
 }
 

@@ -112,7 +112,7 @@ export function baseSetupResolver(
 export function createBaseSetupResolver(
   options: ResolverOptions,
 ): (snapshot: BaseSnapshot) => object {
-  const headPolicy: unknown = options.headPolicy ?? {};
+  const headPolicy = options.headPolicy ?? {};
   const warn: Warn = options.warn ?? (() => undefined);
   const configured = configuredBaseSetup({ ...options, headPolicy, warn });
   return (snapshot) =>

@@ -49,7 +49,7 @@ export function analyzeJavaSnapshot(root: string, options: CollectOptions = {}):
 }
 
 export function exceptionRoute(input: RouteInput): string {
-  const route: unknown = untypedExceptionRoute({
+  const route = untypedExceptionRoute({
     function: undefined,
     name: undefined,
     key: undefined,

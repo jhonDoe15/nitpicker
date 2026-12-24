@@ -182,6 +182,21 @@ describe('Java regex pattern defects', () => {
     expect(javaStringLiteral(source, 0)?.value).toBe(value);
   });
 
+  it('reads only the flagged line of a file with carriage-return line endings', () => {
+    writeFileSync(
+      path.join(root, 'Old.java'),
+      'class Old {\r  int size;\r  Pattern P = Pattern.compile("a|b|a");\r}\r',
+    );
+    const finding = { tool: 'pmd', rule: 'RegexPartDefect', path: 'Old.java', message: 'generic' };
+
+    expect([
+      withRegexDefects([{ ...finding, location: { line: 2, column: 3 } }], root),
+      withRegexDefects([{ ...finding, location: { line: 3, column: 3 } }], root).map(
+        ({ message }) => message?.split('.')[0],
+      ),
+    ]).toEqual([[], ['Unexpected duplicate alternative']]);
+  });
+
   it('does not read a text block', () => {
     expect(javaStringLiteral('"""\n  a|a\n  """', 0)).toBeUndefined();
   });

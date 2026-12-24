@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { textOf } from '../../../shared/values/readers.mts';
@@ -120,8 +120,10 @@ export function writeUndeclaredProjects(
     return undefined;
   }
   mkdirSync(outputRoot, { recursive: true });
-  const lines = entries.map(({ path: folder, origin }) => `${folder} (${origin})`);
-  writeFileSync(file, `${lines.join('\n')}\n`, 'utf8');
+  writeFileSync(file, '', 'utf8');
+  for (const { path: folder, origin } of entries) {
+    appendFileSync(file, `${folder} (${origin})\n`, 'utf8');
+  }
   return displayListPath(file, baseRoot);
 }
 

@@ -9,10 +9,12 @@ import {
 import { TRANSACTIONAL, prefixOf } from './inherited-transactions.mts';
 import { indexCalls } from './call-sites.mts';
 import { bodyOf, delimiterStacks, nameAfter } from './bodies/method-bodies.mts';
+import { reachedThroughProxy } from './proxy/proxied-methods.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import type {
   BodyKind,
   CallMatcher,
+  CallSite,
   CallSource,
   CallState,
   DelimiterEntry,
@@ -24,10 +26,12 @@ import type {
 
 const BLOCK_BODY = 'block';
 const LAMBDA_BODY = 'lambda';
-const RULE = 'SpringMultiWriteWithoutTransaction';
+const PROXIED_RULE = 'SpringDataWriteWithoutTransaction';
+const RULES = new Set(['SpringMultiWriteWithoutTransaction', PROXIED_RULE]);
 const TEST_SOURCES = /(?:^|[/\\])src[/\\]test[/\\]/u;
 const TRANSACTIONAL_ARGUMENTS = /@(?:[\w.]*\.)?Transactional\b(\s*\((?:[^()]|\([^()]*\))*\))?/u;
 const SPRING_OUTSIDE = /\bpropagation\s*=\s*[\w.]*\b(?:NOT_SUPPORTED|NEVER|SUPPORTS)\b/u;
+const READ_ONLY = /\breadOnly\s*=\s*true\b/u;
 const JAKARTA_OUTSIDE = /\b(?:NOT_SUPPORTED|NEVER|SUPPORTS)\b/u;
 const JAKARTA = /\b(?:jakarta|javax)\.transaction\.Transactional\b/u;
 const TRANSACTION_TYPES = 'TransactionTemplate|TransactionOperations|TransactionalOperator';
@@ -123,7 +127,9 @@ function classStep(state: CallState, header: string): boolean {
   if (state.method === undefined || state.crossed) {
     return false;
   }
-  return runsIn(state.method, state.text) ?? runsIn(header, state.text) ?? false;
+  const own = runsIn(state.method, state.text);
+  const runs = own ?? runsIn(header, state.text) ?? false;
+  return runs && state.proxied(state.method, own === undefined ? header : state.method);
 }
 
 function braceStep(
@@ -149,8 +155,10 @@ function braceStep(
   return undefined;
 }
 
-function siteTransactional({ text, stack, offset, reference, call, kotlin }: SiteInput): boolean {
-  const state: CallState = { text, offset, call, kotlin, crossed: reference, method: undefined };
+function siteTransactional(input: SiteInput): boolean {
+  const { text, stack, offset, reference, call, kotlin, proxied } = input;
+  const unread = { crossed: reference, method: undefined };
+  const state: CallState = { text, offset, call, kotlin, proxied, ...unread };
   const outward = stack.toReversed();
   for (const [position, entry] of outward.entries()) {
     const next = outward[position + 1];
@@ -209,6 +217,33 @@ function createRun({ projectRoot, roots }: TransactionOptions): TransactionRun {
   return { calls, textOf, stackAt, templateOf };
 }
 
+function transactionalAt(
+  site: CallSite,
+  run: TransactionRun,
+  proxy: boolean,
+  seen: Set<string>,
+): boolean {
+  const { file, offset, reference } = site;
+  const kotlin = file.endsWith('.kt');
+  const calls = {
+    sitesOf: (name: string) => run.calls.get(name) ?? [],
+    textOf: run.textOf,
+    transactional: (inner: CallSite, names: Set<string>) =>
+      transactionalAt(inner, run, proxy, names),
+  };
+  return siteTransactional({
+    text: run.textOf(file),
+    stack: run.stackAt(file, offset),
+    offset,
+    reference,
+    call: run.templateOf(file),
+    kotlin,
+    proxied: (header, annotated) =>
+      !proxy ||
+      (!READ_ONLY.test(annotated) && reachedThroughProxy({ header, file, kotlin }, calls, seen)),
+  });
+}
+
 function runsInTransactions(
   finding: JavaFinding,
   run: TransactionRun,
@@ -224,31 +259,21 @@ function runsInTransactions(
   const sites = (run.calls.get(method.name) ?? []).filter(
     (site) => site.file !== file || site.offset < body.begin || site.offset > body.end,
   );
-  return (
-    sites.length > 0 &&
-    sites.every((site) =>
-      siteTransactional({
-        text: run.textOf(site.file),
-        stack: run.stackAt(site.file, site.offset),
-        offset: site.offset,
-        reference: site.reference,
-        call: run.templateOf(site.file),
-        kotlin: site.file.endsWith('.kt'),
-      }),
-    )
-  );
+  const proxy = finding.rule === PROXIED_RULE;
+  return sites.length > 0 && sites.every((site) => transactionalAt(site, run, proxy, new Set()));
 }
 
 export function withoutTransactionalCallers<T extends JavaFinding>(
   findings: T[],
   { projectRoot, roots }: TransactionOptions,
 ): T[] {
-  const candidates = findings.filter(({ tool, rule }) => tool === 'pmd' && rule === RULE);
+  const candidates = findings.filter(({ tool, rule }) => tool === 'pmd' && RULES.has(rule));
   if (candidates.length === 0) {
     return findings;
   }
   const run = createRun({ projectRoot, roots });
+  const checked = new Set(candidates);
   return findings.filter(
-    (finding) => !(candidates.includes(finding) && runsInTransactions(finding, run, projectRoot)),
+    (finding) => !(checked.has(finding) && runsInTransactions(finding, run, projectRoot)),
   );
 }

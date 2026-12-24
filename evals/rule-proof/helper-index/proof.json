@@ -1,0 +1,35 @@
+{
+  "issue": 5029,
+  "language": "typescript",
+  "rules": [
+    "helper-copy",
+    "helper-spelled"
+  ],
+  "expect": "Names a function with the same body as an importable one, and code that writes out an established helper inline. No wrong 'can call' answers.",
+  "runner": "command",
+  "command": [
+    "helpers",
+    "--language",
+    "typescript",
+    "--findings",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "own-typescript-sources",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
+      "files": [
+        "core",
+        "shared",
+        "languages"
+      ]
+    }
+  ]
+}

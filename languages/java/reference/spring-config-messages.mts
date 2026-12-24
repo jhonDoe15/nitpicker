@@ -113,7 +113,9 @@ function sampleFindings(): SpringFinding[] {
     writeSampleProject(root);
     return readFindings(root, {
       sourceRoots: ['src/main/java'],
-      springClasspath: [path.join(root, 'spring-boot-3.5.5.jar'), path.join(root, 'classes')],
+      springClasspath: ['spring-boot-3.5.5.jar', 'hibernate-core-6.6.4.jar', 'classes'].map(
+        (entry) => path.join(root, entry),
+      ),
     });
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -121,15 +123,13 @@ function sampleFindings(): SpringFinding[] {
 }
 
 export function springConfigForms(): Map<string, SpringForm[]> {
-  const findings = sampleFindings();
+  const byRule = Map.groupBy(sampleFindings(), (finding) => finding.rule);
   return new Map(
     springRules.map((rule): [string, SpringForm[]] => {
-      const forms = findings
-        .filter((finding) => finding.rule === rule)
-        .map(({ identity, message }) => ({
-          label: labelOf(identity),
-          message: adviceOf(message),
-        }));
+      const forms = (byRule.get(rule) ?? []).map(({ identity, message }) => ({
+        label: labelOf(identity),
+        message: adviceOf(message),
+      }));
       if (forms.length === 0) {
         throw new Error(`The sample Spring project gives no finding of spring/${rule}`);
       }

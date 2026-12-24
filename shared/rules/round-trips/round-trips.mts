@@ -19,7 +19,7 @@ export const ROUND_TRIP_DIRECTIONS: readonly Direction[] = [
   ['escape', 'unescape'],
 ];
 const NEEDS_REST = new Set(['to']);
-const IMPLICIT = new Set(['to:string']);
+const IMPLICIT = new Set([JSON.stringify(['to', 'string'])]);
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+/gu;
 
 function wordsOf(name: string): string[] {
@@ -40,7 +40,7 @@ function directionOf(name: string): { key: string; side: number; verbs: Directio
   }
   if (
     (NEEDS_REST.has(verbs[0]) && rest.length === 0) ||
-    IMPLICIT.has(`${verbs[0]}:${rest.join('_')}`)
+    IMPLICIT.has(JSON.stringify([verbs[0], rest.join('_')]))
   ) {
     return undefined;
   }

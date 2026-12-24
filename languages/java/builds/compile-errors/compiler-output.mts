@@ -87,7 +87,7 @@ export function compileErrorsIn(output: unknown, projectRoot: string): CompileEr
     if (error === undefined) {
       return [];
     }
-    const key = `${error.path}:${String(error.line)}:${String(error.column)}:${error.message}`;
+    const key = JSON.stringify([error.path, error.line, error.column, error.message]);
     if (seen.has(key)) {
       return [];
     }

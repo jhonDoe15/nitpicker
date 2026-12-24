@@ -232,6 +232,21 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
     'Keep one module with the shared parts, and pass it the parts that differ.',
   ],
+  'repeated-format': [
+    'One regex with the same pattern and flags written in two or more production files of one package, when the pattern states a format.',
+    'A format written twice drifts: one copy learns a new case and the other does not.',
+    'Define the regex once and import it. Share the source text of a global or sticky JavaScript regex, not one instance.',
+  ],
+  'restated-list': [
+    'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
+    'A value added to one of the two is silently missing from the other.',
+    'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'second-library': [
+    'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
+    'Every reader has to know both, and the same helper gets written once for each.',
+    'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
     'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
@@ -246,6 +261,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
     'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
     'Split the interface, so that an implementation declares only what it can do.',
+  ],
+  'needless-parameter': [
+    'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
+    'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',
+    'Remove the parameter and fold what it always is into the body.',
+  ],
+  'unused-result': [
+    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
+    "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
+    'Stop building the value, or make the callers handle what it says.',
   ],
   'shallow-module': [
     'A package (in Rust, a module with its `pub` items) whose exported interface (4 or more members, a cost of 12 or more counting one per member and one per parameter, overloads once) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 pass their parameters on unchanged. Overrides, accessors, value factories, constants, data types, framework entry points (request mappings, listeners, `@Bean` methods) and abstract members that the package does not implement are left out; an override counts where it implements an interface of another package that nobody implements there. In Rust an `impl Trait for` block is an override, functions that are `main`, `extern` or exported by an attribute (`#[no_mangle]`, `wasm_bindgen`, routes and the like) are entry points, a method that forwards to a wrapped standard collection is an accessor, and test code is left out. In TypeScript and JavaScript a package is a workspace package whose entry files export something (its interface is what they export, through its own re-exports), and otherwise a folder (its interface is what its files export); decorated methods are entry points, `override` members never count, and CommonJS exports are not read.',

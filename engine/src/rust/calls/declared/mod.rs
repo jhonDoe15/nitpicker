@@ -90,7 +90,7 @@ impl Reader<'_> {
             .map(|part| {
                 let pattern = part.child_by_field_name("pattern");
                 let name = pattern.map_or_else(String::new, |it| self.text(it).to_string());
-                Parameter { name, optional: false, rest: false }
+                Parameter { name, optional: false, rest: false, tested: false, bag: false }
             })
             .collect();
         let return_type = item.child_by_field_name("return_type").map(|kind| {
@@ -109,6 +109,8 @@ impl Reader<'_> {
             asynchronous: modifiers.is_some_and(|it| self.text(it).contains("async")),
             incomplete: self.reason(item, &name, module).map(String::from),
             calls: Vec::new(),
+            result: None,
+            shaped: false,
         };
         let path = module.map(|module| format!("{module}::{name}"));
         let root = self.unit.root.clone();

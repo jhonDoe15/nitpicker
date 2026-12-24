@@ -46,8 +46,13 @@ export function firstLine(message: unknown): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
+  return shortened(line);
+}
+
+function shortened(line: string): string {
+  const characters = Array.from(line);
+  return characters.length > MAX_ASSERTION_LINE_LENGTH
+    ? `${characters.slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
     : line;
 }
 
@@ -148,9 +153,7 @@ function blockMessage(block: string): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
-    : line;
+  return shortened(line);
 }
 
 export function unhandledErrors(output: unknown): UnhandledError[] {
@@ -222,10 +225,12 @@ function lineInFile(message: unknown, testFile: unknown, projectRoot: string): n
 
 function detailValues(detail: unknown): DetailValues | undefined {
   const values = fieldOf(detail, 'matcherResult') ?? detail;
-  if (values === null || typeof values !== 'object' || !('expected' in values)) {
-    return undefined;
-  }
-  if (!('actual' in values)) {
+  if (
+    values === null ||
+    typeof values !== 'object' ||
+    !('expected' in values) ||
+    !('actual' in values)
+  ) {
     return undefined;
   }
   return fieldOf(detail, 'formatted') === true

@@ -16,7 +16,13 @@ import {
 import { pathInside as untypedPathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
-import { mainUsages, type Resolve, type UsageProject, type Usages } from './test-only-usage.mts';
+import {
+  classKey,
+  mainUsages,
+  type Resolve,
+  type UsageProject,
+  type Usages,
+} from './test-only-usage.mts';
 import { isScannedSubtype, scannedSubtypes } from './scanned-subtypes.mts';
 import { classpathAnnotations } from '../../../builds/jar-annotations/classpath-annotations.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
@@ -100,9 +106,9 @@ export function resolver(owners: ReadonlyMap<string, readonly string[]>): Resolv
   return (target, qualifier) => {
     const found = owners.get(outerClass(target)) ?? [];
     if (found.includes(qualifier)) {
-      return `${qualifier}\0${outerClass(target)}`;
+      return classKey(qualifier, outerClass(target));
     }
-    return found.length === 1 ? `${String(found[0])}\0${outerClass(target)}` : undefined;
+    return found.length === 1 ? classKey(String(found[0]), outerClass(target)) : undefined;
   };
 }
 
@@ -186,9 +192,12 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
 
 export function readTestOnlyClassFindings(
   projectRoot: string,
-  { projects }: { readonly projects: readonly ReportProject[] },
+  {
+    projects,
+    unseenModules,
+  }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
 ): TestOnlyFinding[] {
-  const complete = completeProjects(projects, REPORTS);
+  const complete = unseenModules ? [] : completeProjects(projects, REPORTS);
   if (complete.length === 0) {
     return [];
   }

@@ -1,0 +1,417 @@
+{
+  "id": "private-state-writes",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 44,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jsoup-parser",
+      "kind": "sample",
+      "total": 204,
+      "findings": [
+        {
+          "key": "2415f33696c6",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 27,
+          "message": "CharacterReader.StringPool is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "03e6f6b2beb5",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 70,
+          "message": "CharacterReader.reader is written in close",
+          "verdict": "true"
+        },
+        {
+          "key": "09313160d8f8",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 73,
+          "message": "CharacterReader.charBuf is written in close",
+          "verdict": "true"
+        },
+        {
+          "key": "24d4b56849bf",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 101,
+          "message": "CharacterReader.bufLength is written in doBufferUp",
+          "verdict": "true"
+        },
+        {
+          "key": "27035dcffda7",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 353,
+          "message": "CharacterReader.bufPos is written in consumeTo",
+          "verdict": "true"
+        },
+        {
+          "key": "0cc70411f37d",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilder.java",
+          "line": 74,
+          "message": "HtmlTreeBuilder.baseUriSetFromDoc is written in initialiseParse",
+          "verdict": "true"
+        },
+        {
+          "key": "0b7e0441369b",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilder.java",
+          "line": 81,
+          "message": "HtmlTreeBuilder.noscriptState is written in initialiseParse",
+          "verdict": "true"
+        },
+        {
+          "key": "003e31e538bc",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilder.java",
+          "line": 84,
+          "message": "HtmlTreeBuilder.framesetOk is written in initialiseParse",
+          "verdict": "true"
+        },
+        {
+          "key": "11ae8997f2df",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/ParseError.java",
+          "line": 14,
+          "message": "ParseError.errorMsg is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "00de6b6770fb",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/ParseError.java",
+          "line": 30,
+          "message": "ParseError.pos is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "1e352848985c",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/ParseSettings.java",
+          "line": 51,
+          "message": "ParseSettings.preserveTagCase is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "268b240119b8",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Parser.java",
+          "line": 63,
+          "message": "Parser.errors is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "111116165c06",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Parser.java",
+          "line": 169,
+          "message": "Parser.errors is written in setTrackErrors",
+          "verdict": "true"
+        },
+        {
+          "key": "295a084d1cff",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Parser.java",
+          "line": 229,
+          "message": "Parser.maxDepth is written in setMaxDepth",
+          "verdict": "true"
+        },
+        {
+          "key": "218c458ccc0b",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/StreamParser.java",
+          "line": 327,
+          "message": "ElementIterator.deferredEls is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "120f4470db8a",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/StreamParser.java",
+          "line": 335,
+          "message": "ElementIterator.tail is written in reset",
+          "verdict": "true"
+        },
+        {
+          "key": "17a5c8229e12",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/StreamParser.java",
+          "line": 373,
+          "message": "ElementIterator.emitQueue is written in queueForEmission",
+          "verdict": "true"
+        },
+        {
+          "key": "111503f9c257",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/StreamParser.java",
+          "line": 410,
+          "message": "ElementIterator.emitQueue is written in maybeFindNext",
+          "verdict": "true"
+        },
+        {
+          "key": "07ab476132f3",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/StreamParser.java",
+          "line": 420,
+          "message": "ElementIterator.tail is written in maybeFindNext",
+          "verdict": "true"
+        },
+        {
+          "key": "0a287137960f",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tag.java",
+          "line": 69,
+          "message": "Tag.parserOptions is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "0421e1b447fa",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TagSet.java",
+          "line": 65,
+          "message": "TagSet.tags is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "27e76b184449",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Token.java",
+          "line": 125,
+          "message": "Tag.attrValue is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1c4ee167e142",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Token.java",
+          "line": 160,
+          "message": "Tag.hasEmptyAttrValue is written in resetPendingAttr",
+          "verdict": "true"
+        },
+        {
+          "key": "2210d9251199",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 77,
+          "message": "TokenData.value is written in value",
+          "verdict": "true"
+        },
+        {
+          "key": "20df599c83f2",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenQueue.java",
+          "line": 340,
+          "message": "TokenQueue.ElementSelectorChars is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "10af3e3eaba9",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 40,
+          "message": "Tokeniser.state is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "15bdfe9043db",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 138,
+          "message": "Tokeniser.emitPending is written in emit",
+          "verdict": "true"
+        },
+        {
+          "key": "1f30c15b5c6d",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 192,
+          "message": "Tokeniser.multipointHolder is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "0ec50a799cfb",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 395,
+          "message": "Tokeniser.errors is written in error",
+          "verdict": "true"
+        },
+        {
+          "key": "0bdc16753ab5",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 401,
+          "message": "Tokeniser.errors is written in eofError",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "petclinic-owner",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "f4e30c8d0d18",
+          "rule": "state/write",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+          "line": 56,
+          "message": "OwnerController.owners is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "c5216c25549f",
+          "rule": "state/write",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java",
+          "line": 42,
+          "message": "PetTypeFormatter.types is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "6065c3052ad3",
+          "rule": "state/write",
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/VisitController.java",
+          "line": 48,
+          "message": "VisitController.owners is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "c50e8b0d4d3d",
+          "rule": "state/write",
+          "file": "src/main/java/org/springframework/samples/petclinic/vet/VetController.java",
+          "line": 42,
+          "message": "VetController.vetRepository is written in <init>",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jsoup-added-write",
+      "kind": "seeded",
+      "total": 11,
+      "findings": [
+        {
+          "key": "fc504792d84c",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 20,
+          "message": "TokenData.value is written in set",
+          "verdict": "true"
+        },
+        {
+          "key": "c2fccec1f5e3",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 30,
+          "message": "TokenData.value is written in append",
+          "verdict": "true"
+        },
+        {
+          "key": "88be07238c82",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 41,
+          "message": "TokenData.value is written in append",
+          "verdict": "true"
+        },
+        {
+          "key": "719ad030084c",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 52,
+          "message": "TokenData.value is written in appendCodePoint",
+          "verdict": "true"
+        },
+        {
+          "key": "be86f81a2c57",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 57,
+          "message": "TokenData.builder is written in flipToBuilder",
+          "verdict": "true"
+        },
+        {
+          "key": "8131ede1ae32",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 59,
+          "message": "TokenData.value is written in flipToBuilder",
+          "verdict": "true"
+        },
+        {
+          "key": "c8cb56d1de37",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 69,
+          "message": "TokenData.builder is written in reset",
+          "verdict": "true"
+        },
+        {
+          "key": "4538bd503c96",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 71,
+          "message": "TokenData.value is written in reset",
+          "verdict": "true"
+        },
+        {
+          "key": "2210d9251199",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 77,
+          "message": "TokenData.value is written in value",
+          "verdict": "true"
+        },
+        {
+          "key": "53babef12407",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 78,
+          "message": "TokenData.builder is written in value",
+          "verdict": "true"
+        },
+        {
+          "key": "a892092338ed",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "line": 93,
+          "message": "TokenData.value is written in forgetValue",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

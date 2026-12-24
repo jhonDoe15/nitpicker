@@ -1,11 +1,12 @@
 import type { BareSource } from '../max-value-sums/sum-types.mts';
+import { shortened } from '../../../../../shared/values/text/cut.mts';
 
 const MAX_SHOWN = 40;
 const CALL_OPEN = 3;
 const CALL_CLOSE = 4;
 
-function shortened(text: string): string {
-  return text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}...` : text;
+function shown(text: string): string {
+  return shortened(text, MAX_SHOWN, '...');
 }
 
 function memberText(source: BareSource, index: number): string {
@@ -13,7 +14,7 @@ function memberText(source: BareSource, index: number): string {
   const member = `${tokens[index]?.text ?? ''}.${tokens[index + 2]?.text ?? ''}`;
   const call = tokens[index + CALL_OPEN]?.text === '(';
   const empty = call && partner[index + CALL_OPEN] === index + CALL_CLOSE;
-  return shortened(call ? `${member}(${empty ? '' : '...'})` : member);
+  return shown(call ? `${member}(${empty ? '' : '...'})` : member);
 }
 
 function argumentText(source: BareSource, index: number): string {
@@ -27,7 +28,7 @@ function argumentText(source: BareSource, index: number): string {
   if (callee.text === 'for') {
     return `for (... : ${name})`;
   }
-  return shortened(callee.kind === 'identifier' ? `${callee.text}(...)` : name);
+  return shown(callee.kind === 'identifier' ? `${callee.text}(...)` : name);
 }
 
 export function useText(source: BareSource, index: number): string {

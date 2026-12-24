@@ -19,12 +19,8 @@ export function braceDepths(text: string): Int32Array {
   return depths;
 }
 
-export function closingOf(text: string, open: number, step: Steps): number {
-  return closingOrEnd(text, open, step);
-}
-
 export function closingParen(text: string, open: number): number {
-  return closingOf(text, open, STEP);
+  return closingOrEnd(text, open, STEP);
 }
 
 export function argumentsAt(text: string, start: number): string {

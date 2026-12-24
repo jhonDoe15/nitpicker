@@ -34,8 +34,12 @@ describe('the Java checks of nitpicker doctor', () => {
     vi.stubEnv('JAVA_HOME', jdkOf('17.0.2'));
     expect(checks({})[0]?.status).toBe('ok');
 
-    vi.stubEnv('JAVA_HOME', jdkOf('11.0.1'));
-    expect(checks({})[0]?.found).toContain('needs 17 or newer');
+    const old = jdkOf('11.0.1');
+    vi.stubEnv('JAVA_HOME', old);
+    expect(checks({})[0]?.found).toBe(
+      `11 (${path.join(old, 'bin', 'java')}); nitpicker needs 17 or newer, so \`doctor\` reports ` +
+        'a problem; the helper tools built for Java 17 cannot start on it',
+    );
   });
 
   it.skipIf(process.platform === 'win32')('finds an executable Gradle wrapper', () => {
@@ -48,8 +52,12 @@ describe('the Java checks of nitpicker doctor', () => {
       environment: {},
     });
 
-    expect(build).toMatchObject({ name: 'gradle', status: 'ok' });
-    expect(build?.found).toContain('gradlew');
+    expect(build).toEqual({
+      name: 'gradle',
+      status: 'ok',
+      found: `${path.join(gradle, 'gradlew')}, not started`,
+      override: 'NITPICKER_GRADLE',
+    });
   });
 
   it('reports a JDK and a Maven that are not there', () => {
@@ -58,8 +66,10 @@ describe('the Java checks of nitpicker doctor', () => {
 
     const [jdk, maven] = checks({ NITPICKER_MAVEN: path.join(root, 'no-mvn') });
 
-    expect(jdk).toMatchObject({ name: 'JDK', status: 'problem', override: 'JAVA_HOME' });
-    expect(maven).toMatchObject({ name: 'mvn', status: 'problem', override: 'NITPICKER_MAVEN' });
+    const anyText: unknown = expect.any(String);
+    const problem = { status: 'problem', found: anyText };
+    expect(jdk).toEqual({ ...problem, name: 'JDK', override: 'JAVA_HOME' });
+    expect(maven).toEqual({ ...problem, name: 'mvn', override: 'NITPICKER_MAVEN' });
   });
 
   it('takes the wrapper of a parent folder before the tool on the path', () => {
@@ -73,14 +83,21 @@ describe('the Java checks of nitpicker doctor', () => {
       environment: {},
     });
 
-    expect(maven?.status).toBe('ok');
-    expect(maven?.found).toContain('mvnw');
+    expect(maven).toEqual({
+      name: 'mvn',
+      status: 'ok',
+      found: `${path.join(root, 'mvnw')}, not started`,
+      override: 'NITPICKER_MAVEN',
+    });
   });
 
   it.skipIf(process.platform === 'win32')('reports a wrapper with Windows line endings', () => {
     writeFileSync(path.join(root, 'mvnw'), '#!/bin/sh\r\n');
 
-    expect(checks({})[1]?.found).toContain('Windows line endings');
+    expect(checks({})[1]?.found).toBe(
+      `${path.join(root, 'mvnw')} has Windows line endings (CRLF), so it cannot start. Convert it ` +
+        'to LF and add "mvnw text eol=lf" to .gitattributes, so a checkout keeps it that way.',
+    );
   });
 });
 
@@ -100,9 +117,14 @@ describe('the versions nitpicker doctor reads for Java', () => {
       environment: {},
     });
 
-    expect(build).toMatchObject({ name: 'gradle', status: 'problem' });
-    expect(build?.found).toContain('7.4');
-    expect(build?.found).toContain('needs 7.5 or newer');
+    expect(build).toEqual({
+      name: 'gradle',
+      status: 'problem',
+      found:
+        `7.4 (${path.join(pinned, 'gradlew')}, not started); nitpicker needs 7.5 or newer, ` +
+        'so the build stops and says which Gradle it needs',
+      override: 'NITPICKER_GRADLE',
+    });
   });
 
   it.skipIf(process.platform === 'win32')('reads the Maven a wrapper pins', () => {
@@ -117,7 +139,10 @@ describe('the versions nitpicker doctor reads for Java', () => {
 
     const [, build] = javaDoctor({ projectRoot: pinned, config, environment: {} });
 
-    expect(build?.found).toContain('needs 3.6.3 or newer');
+    expect(build?.found).toBe(
+      `3.6.0 (${path.join(pinned, 'mvnw')}, not started); nitpicker needs 3.6.3 or newer, ` +
+        'so the build stops and says which Maven it needs',
+    );
   });
 
   it.skipIf(process.platform === 'win32')('takes a newer installed JDK for Error Prone', () => {
@@ -125,6 +150,12 @@ describe('the versions nitpicker doctor reads for Java', () => {
 
     const errorProne = checks({ JAVA_HOME_99_X64: jdkOf('99.0.1') })[2];
 
-    expect(errorProne).toMatchObject({ name: 'JDK for Error Prone', status: 'ok' });
+    const anyText: unknown = expect.any(String);
+    expect(errorProne).toEqual({
+      name: 'JDK for Error Prone',
+      status: 'ok',
+      found: anyText,
+      override: 'JAVA_HOME',
+    });
   });
 });

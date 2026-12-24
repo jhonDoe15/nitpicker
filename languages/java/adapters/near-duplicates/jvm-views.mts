@@ -87,14 +87,11 @@ export const statementWindows: <Item>(list: readonly Item[]) => Item[][] = untyp
 
 export const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 export const isRealPathInside: (root: string, full: string) => boolean = untypedIsRealPathInside;
-export function readRealInside(
+export const readRealInside: (
   root: string,
   relative: string,
   encoding: 'utf8',
-): string | undefined {
-  const content: unknown = untypedReadRealInside(root, relative, encoding);
-  return typeof content === 'string' ? content : undefined;
-}
+) => string | undefined = untypedReadRealInside;
 export const resolveInside: (root: string, relative: string) => string | undefined =
   untypedResolveInside;
 

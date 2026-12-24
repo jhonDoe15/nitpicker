@@ -5,9 +5,7 @@ import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
   argumentCalls,
   ASSERT_ROOT,
-  assertedSubject,
   dotReceiver,
-  exactlyCheckedLater,
   isLast,
   isSizeExpression,
   receiverStart,
@@ -15,6 +13,7 @@ import {
   resultUnused,
   squeezed,
 } from './call-scan.mts';
+import { assertedSubject, chainedExactly, exactlyCheckedLater } from './later/exact-checks.mts';
 
 const NOT_EMPTY_CALL = /^(?:.+\.isNot(?:Empty|Blank)\(\)|!.+\.is(?:Empty|Blank)\(\))$/u;
 const EMPTY_CALL = /^.+\.is(?:Empty|Blank)\(\)$/u;
@@ -72,7 +71,12 @@ function assertionCall(call: ArgCall): boolean {
 
 function assertJ(scanned: TestScanned, call: ArgCall): boolean {
   const receiver = dotReceiver(scanned, call.offset);
-  if (receiver === undefined || !ASSERT_ROOT.test(receiver.text) || !isLast(scanned, call.close)) {
+  const judged =
+    receiver !== undefined &&
+    ASSERT_ROOT.test(receiver.text) &&
+    isLast(scanned, call.close) &&
+    !chainedExactly(receiver.text);
+  if (!judged) {
     return false;
   }
   const subject = SIZE_ASSERT_ROOT.exec(receiver.text)?.[1];

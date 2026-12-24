@@ -90,6 +90,8 @@ fn one(
             let written = part.field("name").or_else(|| declarator.and_then(|found| found.field("name")));
             let rest = part.kind() == "spread_parameter";
             Parameter {
+                tested: false,
+                bag: false,
                 name: written.map_or_else(String::new, |it| file.text_of(it).to_string()),
                 optional: false,
                 rest,
@@ -116,6 +118,8 @@ fn one(
         erased: erased.iter().map(|kind| kind.name()).collect(),
         varargs,
         function: Function {
+            result: None,
+            shaped: false,
             file: unit.relative.clone(),
             line: node.field("name").map_or(0, |it| it.start_position().row + 1),
             name: format!("{shown}.{name}"),

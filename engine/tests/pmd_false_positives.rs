@@ -335,12 +335,17 @@ fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
 
 #[test]
 fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
-    assert_eq!(lines("result-set", "CheckResultSet"), ["Rows.java:13", "Rows.java:14", "Rows.java:15", "Rows.java:16", "Rows.java:17"]);
+    let expected = ["Described.java:10", "Rows.java:13", "Rows.java:14", "Rows.java:15", "Rows.java:16", "Rows.java:17"];
+    assert_eq!(lines("result-set", "CheckResultSet"), expected);
 }
 
 #[test]
 fn library_checks_need_a_condition_or_a_throwing_matcher() {
-    let expected = [34, 38, 42, 46, 50, 62, 66, 70, 78].map(|line| format!("LibraryTest.java:{line}"));
+    let expected: Vec<String> = [31, 35, 39, 44, 48]
+        .iter()
+        .map(|line| format!("HeldTest.java:{line}"))
+        .chain([34, 38, 42, 46, 50, 62, 66, 70, 78].iter().map(|line| format!("LibraryTest.java:{line}")))
+        .collect();
     assert_eq!(lines("library-checks", "UnitTestShouldIncludeAssert"), expected);
 }
 
@@ -372,6 +377,24 @@ fn test_class_without_test_cases_skips_support_classes() {
 #[test]
 fn redundant_field_initializer_skips_builder_defaults() {
     assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
+}
+
+#[test]
+fn varargs_array_holding_only_null_is_kept() {
+    assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
+}
+
+#[test]
+fn guard_log_statement_allows_getter_chains_but_not_rendering() {
+    let expected = [13, 14, 15, 16, 17, 18, 19, 20, 21].map(|line| format!("Guards.java:{line}"));
+    let mut expected = expected.to_vec();
+    expected.sort();
+    assert_eq!(lines("guard-getters", "GuardLogStatement"), expected);
+}
+
+#[test]
+fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
+    assert_eq!(lines("close-spring-helper", "CloseResource"), ["Helpers.java:17", "Own.java:8"]);
 }
 
 /// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate

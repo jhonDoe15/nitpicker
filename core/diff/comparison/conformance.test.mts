@@ -33,6 +33,8 @@ afterAll(() => {
   rmSync(temporaryRoot, { recursive: true, force: true });
 });
 
+const BUILD_TIMEOUT_MS = 60_000;
+
 function readJson(...segments: readonly string[]): Readonly<Record<string, unknown>> {
   return fieldsOf(parseJson(readFileSync(path.join(conformanceRoot, ...segments), 'utf8')));
 }
@@ -124,6 +126,7 @@ describe('git conformance fixtures', () => {
     const repositoryRoot = path.join(temporaryRoot, name);
     execFileSync('sh', [path.join(conformanceRoot, 'git', name, 'build.sh'), repositoryRoot], {
       stdio: 'pipe',
+      timeout: BUILD_TIMEOUT_MS,
     });
 
     expect(
@@ -186,6 +189,7 @@ describe('invalid git conformance fixtures', () => {
     const repositoryRoot = path.join(temporaryRoot, name);
     execFileSync('sh', [path.join(conformanceRoot, 'git', name, 'build.sh'), repositoryRoot], {
       stdio: 'pipe',
+      timeout: BUILD_TIMEOUT_MS,
     });
     expect(
       thrownMessage(() => resolveComparison(repositoryRoot, textOf(expected['baseRef']))),

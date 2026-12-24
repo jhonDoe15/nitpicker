@@ -33,7 +33,7 @@ describe('the conditionals and switches of the state machine', () => {
     ['a removed conditional forced false', removedConditional('EQUAL_ELSE')],
     ['a removed switch case', removeSwitch],
     ['a swapped switch default', swapSwitch],
-  ])('drops %s on a line without branching syntax', (name, kind) => {
+  ])('drops %s on a line without branching syntax', (_name, kind) => {
     expect([
       filter(mutant({ ...invokeSuspend, ...kind, line: 6 }), FILE),
       filter(mutant({ ...fetch, ...kind, line: 6 }), FILE),

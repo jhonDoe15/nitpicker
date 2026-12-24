@@ -12,6 +12,7 @@ import {
 } from './maven-command.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
 
 const roots: string[] = [];
 const FAKE_MAVEN = path.resolve(import.meta.dirname, '../adapters/fixtures/fake-maven.mjs');
@@ -163,9 +164,9 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(analyzeJavaSnapshot(root, { maven: path.join(maven, 'mvn') }).findings).toEqual([
       {
         tool: 'java',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
+        identity: MAVEN_FAILURE_RULE,
         message: `Maven failed in ${root}:\n[ERROR] broken pom\n${String(linkSentence('mavenFails'))}`,
         classification: 'tool-error',
       },
@@ -184,9 +185,9 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     ).toEqual([
       {
         tool: 'kotlin',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
+        identity: MAVEN_FAILURE_RULE,
         message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${String(linkSentence('mavenFails'))}`,
         classification: 'tool-error',
       },

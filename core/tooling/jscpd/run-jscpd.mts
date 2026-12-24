@@ -171,8 +171,8 @@ function runRenamedJscpd({
       runGroups({
         ...tool,
         cwd: tree,
-        roots: roots.filter((root) => {
-          const inTree = pathInside(tree, root);
+        roots: roots.filter((folder) => {
+          const inTree = pathInside(tree, folder);
           return inTree !== undefined && existsSync(inTree);
         }),
         ignore,

@@ -453,11 +453,16 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
-- `ThreadLocalNeverRemoved`, an engine rule with no PMD counterpart, runs in the same engine call when the plan
-  lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
-  `--main-roots`. It reads every main file of the module before it reports a private or package-private
-  `ThreadLocal` field that is set and never removed, and its rows print as `pmd/ThreadLocalNeverRemoved`. When the
-  engine does not run, the rule does not run either: PMD has no implementation of it.
+- Three engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,...` and `--main-roots`.
+  Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator` and
+  `pmd/HttpClientWithoutBootBuilder`. `ThreadLocalNeverRemoved` reads
+  every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
+  never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
+  client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
+  timeouts that a Spring Boot application builds without the auto-configured builder. When the engine does not run,
+  none of them runs: PMD has no
+  implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
@@ -646,6 +651,17 @@ TypeScript and JavaScript from the oxc tree (`src/typescript/context/`); other l
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
 `docs/internals.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
+
+## Where state is written (`src/context/state/`)
+
+`nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
+class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
+and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
+compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
+are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
+open as findings of `state/write`, for the proof tool.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
@@ -1707,6 +1723,8 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
+  from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
   built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
   one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each

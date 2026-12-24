@@ -25,6 +25,7 @@ import type {
   SpringView,
 } from '../typed/spring-shapes.mts';
 
+const VALUE_PART = 'value';
 const STRING = /\bSTRING\b/u;
 const MAPS = new Set(['Map', 'MutableMap', 'HashMap', 'LinkedHashMap', 'SortedMap', 'TreeMap']);
 const AUTO_APPLY = /^autoApply$/u;
@@ -164,15 +165,15 @@ function enumColumns(view: SpringView, member: Member, context: EnumContext): st
   const string = stored(view, member, ENUMERATED);
   const type = inferredType(member);
   if (annotatedWith(view, member, ELEMENT_COLLECTION) === undefined) {
-    return isEnum(type) && !string ? ['value'] : [];
+    return isEnum(type) && !string ? [VALUE_PART] : [];
   }
   const [first, second] = typeArguments(type);
   if (!MAPS.has(simpleName(type))) {
-    return isEnum(first) && !string ? ['value'] : [];
+    return isEnum(first) && !string ? [VALUE_PART] : [];
   }
   return [
     ...(isEnum(first) && !stored(view, member, MAP_KEY_ENUMERATED) ? ['key'] : []),
-    ...(isEnum(second) && !string ? ['value'] : []),
+    ...(isEnum(second) && !string ? [VALUE_PART] : []),
   ];
 }
 
@@ -205,22 +206,24 @@ function readsOf(view: SpringView, fn: FunctionFact): string[] {
 }
 
 function identityHashes(view: SpringView, declared: ClassFact): Reported[] {
-  const generated = membersOf(view, declared)
-    .filter((member) => annotatedWith(view, member, GENERATED_VALUE) !== undefined)
-    .map(({ name }) => name);
-  if (generated.length === 0) {
+  const generated = new Set(
+    membersOf(view, declared)
+      .filter((member) => annotatedWith(view, member, GENERATED_VALUE) !== undefined)
+      .map(({ name }) => name),
+  );
+  if (generated.size === 0) {
     return [];
   }
   const hashCode = view
     .functionsOf(declared.qualified)
     .find(({ name, parameters }) => name === 'hashCode' && parameters.length === 0);
   if (hashCode === undefined) {
-    const inData = declared.primaryParameters.some(({ name }) => generated.includes(name));
+    const inData = declared.primaryParameters.some(({ name }) => generated.has(name));
     return declared.data && inData
       ? [report('JpaIdentityHashCode', declared, declared.qualified)]
       : [];
   }
-  return readsOf(view, hashCode).some((name) => generated.includes(name))
+  return readsOf(view, hashCode).some((name) => generated.has(name))
     ? [report('JpaIdentityHashCode', hashCode, `${declared.qualified}.hashCode`)]
     : [];
 }
