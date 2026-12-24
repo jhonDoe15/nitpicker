@@ -1214,8 +1214,8 @@ a question cost about four times as much. A call that leaves its compiler unfit 
 stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
 frees the last package's program and types between packages and while the run goes on after its last call; the next
 call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
-value that is no number leaves 2 s), and 0 never closes the project. Each compiler records the files it read, so a
-later call on it tells it about every file that changed since. The run's server (`shared/engine/typed-server/`) sends
+value that is no number leaves 2 s), and 0 never closes the project. A compiler that loads another project releases its snapshot and makes a new one, so it sees every file that changed,
+appeared or went away since; it still reuses what it parsed of unchanged files. The run's server (`shared/engine/typed-server/`) sends
 a job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
 ledger leases room for its compiler (half the compiler's memory limit); a call that gets no room runs once room is
 leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).

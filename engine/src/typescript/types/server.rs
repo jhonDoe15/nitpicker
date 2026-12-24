@@ -5,7 +5,6 @@ use super::nodes::NodeTable;
 use super::protocol::References;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -79,10 +78,6 @@ pub struct Server {
     snapshot: u64,
     /// The tsconfig of the project loaded last, closed when the next one is loaded.
     opened: Option<String>,
-    /// Files the server has read, with what they looked like then: a file changed since is read again.
-    read: HashMap<String, Option<Stamp>>,
-    /// When the last project began to load: a file written after that may have been read before the write.
-    loading_since: std::time::SystemTime,
     /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
     /// answers the calls of a whole run would hold every symbol of every project it loaded if they were kept.
     pub(crate) references: References,
@@ -102,8 +97,6 @@ impl Server {
             channel,
             snapshot: 0,
             opened: None,
-            read: HashMap::new(),
-            loading_since: std::time::SystemTime::now(),
             references: References::default(),
             project: 0,
         })
@@ -129,8 +122,7 @@ impl Server {
     }
 
     /// A new snapshot of the server's projects, made from the one before, which is released: the server keeps
-    /// a snapshot's programs and types until then. An update that changes nothing answers with the same
-    /// snapshot, held once more.
+    /// a snapshot's programs and types until then.
     fn update(&mut self, changes: Value) -> Result<Value, String> {
         let answer = if self.snapshot == 0 {
             self.ask("createSnapshot", changes)?
@@ -145,8 +137,9 @@ impl Server {
         Ok(answer)
     }
 
-    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked.
-    /// The project loaded before is closed in the same step, so the files both programs hold are parsed once.
+    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. The snapshot
+    /// of the project loaded before is released and a new one made, so the compiler reads the file system again: one
+    /// made from the old would keep its folder listings and its projects' file lists. Unchanged files stay parsed.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
         let opened = self.load(tsconfig);
         if opened.is_err() {
@@ -156,16 +149,13 @@ impl Server {
     }
 
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
-        self.loading_since = std::time::SystemTime::now();
         self.references.forget();
-        if self.opened.as_deref() == Some(tsconfig) {
-            self.update(json!({ "closeProjects": [tsconfig] }))?;
-            self.opened = None;
+        self.opened = None;
+        let from = std::mem::take(&mut self.snapshot);
+        if from != 0 {
+            self.ask("release", json!({ "snapshot": from }))?;
         }
-        let closed: Vec<String> = self.opened.take().into_iter().collect();
-        let (changed, deleted) = self.changed_files();
-        let changes = json!({ "changed": changed, "deleted": deleted });
-        let answer = self.update(json!({ "openProjects": [tsconfig], "closeProjects": closed, "fileNotifications": changes }))?;
+        let answer = self.update(json!({ "openProjects": [tsconfig] }))?;
         self.opened = Some(tsconfig.to_string());
         let project = answer["projects"]
             .as_array()
@@ -190,6 +180,11 @@ impl Server {
             self.channel.mark_broken();
         }
         closed.map(|_| ())
+    }
+
+    /// The files of the program.
+    pub fn source_file_names(&mut self, project: &Project) -> Result<Vec<String>, String> {
+        self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))
     }
 
     pub fn node_table(&mut self, project: &Project, file: &str) -> Result<NodeTable, String> {
@@ -280,7 +275,3 @@ impl Server {
         self.ask(method, parameters)
     }
 }
-
-#[path = "server_files.rs"]
-mod files;
-use files::Stamp;
