@@ -18,7 +18,7 @@ const PATH_OPTIONS = new Set([
 ]);
 const PATH_LIST_OPTIONS = new Set(['rootDirs', 'typeRoots']);
 const PATH_LISTS = ['files', 'include', 'exclude'];
-const CONFIG_DIRECTORY = `\${configDir}`;
+const CONFIG_DIRECTORY = /^\$\{configDir\}/iu;
 
 type Layer = { readonly config: Fields; readonly directory: string };
 
@@ -159,7 +159,7 @@ function flattened(config: Fields, inherited: readonly Layer[], accepted: Accept
 }
 
 function absolutePath(directory: string, value: unknown): unknown {
-  return typeof value === 'string' && !value.startsWith(CONFIG_DIRECTORY)
+  return typeof value === 'string' && !CONFIG_DIRECTORY.test(value)
     ? path.resolve(directory, value).replaceAll('\\', '/')
     : value;
 }

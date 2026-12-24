@@ -62,6 +62,25 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
     });
   });
 
+  it('keeps the config directory in any case, as TypeScript reads it', () => {
+    const root = project({
+      'configs/base.json': {
+        compilerOptions: { typeRoots: ['${configdir}/types', '${CONFIGDIR}'], charset: 'utf8' },
+        include: ['${ConfigDir}/src'],
+      },
+    });
+
+    const flat = withoutRejectedOptions(
+      { extends: './configs/base.json' },
+      path.join(root, 'tsconfig.json'),
+    );
+
+    expect(flat).toEqual({
+      compilerOptions: { typeRoots: ['${configdir}/types', '${CONFIGDIR}'] },
+      include: ['${ConfigDir}/src'],
+    });
+  });
+
   it('takes file lists from the extended config and leaves paths next to a baseUrl', () => {
     const root = project({
       'configs/base.json': {
