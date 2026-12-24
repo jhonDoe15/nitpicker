@@ -23,7 +23,9 @@ fn run(language: &str, files: &[(&str, &str)], flags: &[&str]) -> Value {
     let work = std::env::temp_dir().join(format!("nitpicker-engine-state-{}-{run}", std::process::id()));
     std::fs::create_dir_all(&work).expect("temporary folder");
     for (file, source) in files {
-        std::fs::write(work.join(file), source).expect("source");
+        let path = work.join(file);
+        std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
+        std::fs::write(path, source).expect("source");
     }
     let sources: Vec<&str> = files.iter().map(|(file, _)| *file).filter(|file| !file.ends_with(".kt")).collect();
     let list = work.join("files.txt");
