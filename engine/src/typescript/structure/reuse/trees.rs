@@ -417,7 +417,8 @@ impl<'t, 'a> Trees<'t, 'a> {
             }
             Expression::NewExpression(new) => {
                 let callee = sp(&new.callee);
-                let mut children = vec![self.valued("type", self.text(callee), callee, Vec::new())];
+                let class = self.valued("type", self.text(callee), callee, Vec::new());
+                let mut children = vec![TreeNode { text: class.value.clone(), ..class }];
                 children.extend(self.arguments(&new.arguments));
                 self.snippet(self.at("new", span, children), span)
             }

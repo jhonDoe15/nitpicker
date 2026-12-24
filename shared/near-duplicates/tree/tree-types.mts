@@ -56,7 +56,10 @@ export type Hole = {
   readonly b: TreeNode;
   uses: number;
   deferred: boolean;
+  passable: boolean;
 };
+
+export type HoleParameter = Pick<Hole, 'kind' | 'deferred' | 'passable' | 'a' | 'b'>;
 
 type Gap = {
   readonly kind: 'gap';

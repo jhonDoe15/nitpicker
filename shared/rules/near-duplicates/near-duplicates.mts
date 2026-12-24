@@ -24,7 +24,6 @@ import type {
 const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const SHOWN_TEXT = 40;
 const SHOWN_BEFORE = 12;
-const TYPES_ARE_NOT_VALUES = /\.(?:rs|java|kts?|go)$/u;
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 
 const FIXES: Readonly<Record<string, string>> = {
@@ -58,10 +57,10 @@ function withoutSharedPrefix(value: string, other: string): string {
   const cut = own.slice(0, shared === -1 ? own.length : shared).search(/[^./]*$/u);
   return own.slice(cut);
 }
+
 function placeOf({ kind, start }: TreeNode): string {
   return start === undefined ? `the ${kind}` : `the ${kind} on line ${String(start)}`;
 }
-
 
 function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'none') {
@@ -104,10 +103,8 @@ function holeList(parameters: readonly NearHole[], side: number): string {
   );
 }
 
-function differingParts(parameters: readonly NearHole[], file: string): [string, number][] {
-  const types = TYPES_ARE_NOT_VALUES.test(file)
-    ? parameters.filter(({ a }) => a.kind === 'type').length
-    : 0;
+function differingParts(parameters: readonly NearHole[]): [string, number][] {
+  const types = parameters.filter(({ passable }) => !passable).length;
   const parts: [string, number][] = [
     ['value', parameters.length - types],
     ['type', types],
@@ -121,10 +118,10 @@ function countedParts(parts: readonly [string, number][]): string {
     .join(' and ');
 }
 
-function fixOf({ verdict, parameters = [] }: NearFinding, file: string): string {
+function fixOf({ verdict, parameters = [] }: NearFinding): string {
   const key =
     verdict === 'parameterizable'
-      ? differingParts(parameters, file)
+      ? differingParts(parameters)
           .map(([noun]) => `${noun}s`)
           .join(',')
       : verdict;
@@ -141,7 +138,7 @@ function differenceOf(finding: NearFinding, [here, other]: NearPair): string {
   }
   if (finding.verdict === 'parameterizable') {
     const parameters = finding.parameters ?? [];
-    return `apart from ${countedParts(differingParts(parameters, here.file))} (${holeList(parameters, here.side)})`;
+    return `apart from ${countedParts(differingParts(parameters))} (${holeList(parameters, here.side)})`;
   }
   const run = finding.run ?? [];
   return `in lines ${lines(present(run[here.side]))} here and ${lines(present(run[other.side]))} there`;
@@ -206,7 +203,7 @@ function nearDuplicateFinding(
       name: here.name,
       other: `${other.name} (${other.file}:${String(other.start)})`,
       difference: differenceOf(finding, pair),
-      fix: fixOf(finding, here.file).replace('{run}', () => String(run)),
+      fix: fixOf(finding).replace('{run}', () => String(run)),
     },
   });
 }
