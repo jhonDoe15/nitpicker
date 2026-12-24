@@ -521,7 +521,10 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $unpinned := function($s) {
+let $variables := //VariableId,
+    $assignedNames := //AssignmentExpression/*[1]/@Name,
+    $classNames := //ClassDeclaration/@SimpleName,
+    $unpinned := function($s) {
       exists($s/self::StringLiteral[not(contains(@ConstValue, '@'))][not(starts-with(@ConstValue, 'localhost/'))]
                [matches(@ConstValue, ':latest$')
                 or matches(@ConstValue,
@@ -541,10 +544,10 @@ let $unpinned := function($s) {
     },
     $declared := function($v) {
       let $n := $v/@Name,
-          $ids := $v/ancestor::CompilationUnit//VariableId[@Name = $n]
+          $ids := $variables[@Name = $n]
       return $ids[count($ids) = 1]/parent::VariableDeclarator
         [parent::LocalVariableDeclaration or parent::FieldDeclaration[pmd-java:modifiers() = 'final']]
-        [empty($v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n])]
+        [not($n = $assignedNames)]
     },
     $held := function($e) {
       for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
@@ -561,7 +564,7 @@ let $unpinned := function($s) {
         and (contains(string($type/@PackageQualifier), 'testcontainers')
              or exists($imports[@ImportOnDemand = false()][ends-with(@ImportedName, concat('.', $n))])
              or (exists($imports[@ImportOnDemand = true()])
-                 and empty($type/ancestor::CompilationUnit//ClassDeclaration[@SimpleName = $n])))
+                 and not($n = $classNames)))
     },
     $started := //ConstructorCall[ClassType[$isLibrary(.)]][empty(AnonymousClassDeclaration)]/ArgumentList[@Size = 1]/*[1]
       | //ClassDeclaration[ExtendsList/ClassType[$isLibrary(.)]]/ClassBody/ConstructorDeclaration
