@@ -25,6 +25,22 @@ function branches(text: string): string[] {
 }
 
 describe.skipIf(!pythonE2eEnabled)('decided-condition over Python functions', () => {
+  it.each([
+    ['forgets the test after an earlier call', 'show(reset(), box.n == 1 and flag)', []],
+    ['forgets the test after an earlier operand', 'reset() and box.n == 1', []],
+    [
+      'keeps the test before a later call',
+      'show(box.n == 1 and flag, reset())',
+      [
+        '2: `box.n == 1` is always true here: it is in the true branch of the conditional `box.n == 1` on line 2',
+      ],
+    ],
+  ])('%s in the branch of a conditional', (_name, value, expected) => {
+    const text = `def pick(box, flag):\n    return ${value} if box.n == 1 else None\n`;
+
+    expect(decided(text)).toEqual(expected);
+  });
+
   it('reports checks that guards, elif arms and `and` operands decide', () => {
     const text = [
       'def size(count, user, flag):',
