@@ -5,6 +5,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
+import { localValueAdvice } from './local-values.mts';
 import { isPlatformVariant } from './platform-variants.mts';
 import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
@@ -218,7 +219,9 @@ function nearDuplicateFinding(
       name: here.name,
       other: `${other.name} (${other.file}:${String(other.start)})`,
       difference: differenceOf(finding, pair),
-      fix: fixOf(finding).replace('{run}', () => String(run)),
+      fix:
+        fixOf(finding).replace('{run}', () => String(run)) +
+        localValueAdvice(finding.parameters ?? [], here),
     },
   });
 }
