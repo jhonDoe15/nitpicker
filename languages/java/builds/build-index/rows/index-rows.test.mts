@@ -42,6 +42,12 @@ describe('buildIndexFindings', () => {
     ]);
   });
 
+  it('keeps the place of a row that names no values', () => {
+    const [found] = findingsFor([{ ...ROW, values: undefined }]);
+
+    expect(found).toMatchObject({ path: SOURCE, symbol: 'app.Shop#retryLimit' });
+  });
+
   it('leaves out a row of a rule this version does not know', () => {
     expect(findingsFor([{ ...ROW, rule: 'structure/later-rule' }])).toEqual([]);
   });
