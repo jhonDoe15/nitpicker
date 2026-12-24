@@ -43,6 +43,10 @@ ruleTester.run('no-known-value-widening without types', rule, {
         'const handlers: Record<string, Handler> = { start: startHandler }; handlers["start"](); handlers.start();',
         'Record<string, Handler>',
       ],
+      [
+        'const handlers: Record<string, Handler> = { start: startHandler }; const other = handlers ? 1 : 2; other[command];',
+        'Record<string, Handler>',
+      ],
       ['const byKey: Record<PropertyKey, number> = { a: 1, b: 2 };', 'Record<PropertyKey, number>'],
       ['const byKey: { [key: string]: number } = { a: 1 };', '{ [key: string]: number }'],
     ].map(([code, annotation]) => ({

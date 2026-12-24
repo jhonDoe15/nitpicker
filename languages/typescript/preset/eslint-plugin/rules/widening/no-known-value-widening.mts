@@ -1,7 +1,10 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
+import { isWrittenMember } from '../analysis/mutations/changed-uses.mts';
 import { typeServices } from '../security/security-values.mts';
+import { chainOf } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { knownPredicateCall } from './known-predicates.mts';
 import { isNeededByUse } from './unassignable-uses.mts';
 import {
@@ -36,15 +39,6 @@ function hasKnownType(context: Context, value: TSESTree.Expression): boolean {
   return !isEmptyCollection(value) && (services.getTypeAtLocation(value).flags & open) === 0;
 }
 
-function isWrittenMember(member: TSESTree.MemberExpression): boolean {
-  const { parent } = member;
-  return (
-    (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member) ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete') ||
-    parent.type === AST_NODE_TYPES.UpdateExpression
-  );
-}
-
 function isAssignTarget(context: Context, identifier: TSESTree.Identifier): boolean {
   const { parent } = identifier;
   return (
@@ -70,19 +64,17 @@ function opensKeysAt(context: Context, identifier: TSESTree.Node): boolean {
   );
 }
 
+function choiceAround(node: TSESTree.Node): TSESTree.Node | undefined {
+  const { parent } = node;
+  const isChoice =
+    parent?.type === AST_NODE_TYPES.LogicalExpression ||
+    (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== node);
+  return isChoice ? parent : undefined;
+}
+
 function aliasOf(value: TSESTree.Node): TSESTree.VariableDeclarator | undefined {
-  const chain = [value];
-  for (const current of chain) {
-    const parent = current.parent ?? undefined;
-    if (
-      parent?.type === AST_NODE_TYPES.LogicalExpression ||
-      (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== current)
-    ) {
-      chain.push(parent);
-    }
-  }
-  const whole = chain.at(-1) ?? value;
-  const holder = whole.parent ?? undefined;
+  const whole = lastOf(chainOf(value, choiceAround), value);
+  const holder = whole.parent;
   return holder?.type === AST_NODE_TYPES.VariableDeclarator &&
     holder.init === whole &&
     holder.id.type === AST_NODE_TYPES.Identifier &&
@@ -91,20 +83,22 @@ function aliasOf(value: TSESTree.Node): TSESTree.VariableDeclarator | undefined 
     : undefined;
 }
 
+function usesOf(context: Context, declarator: TSESTree.VariableDeclarator): TSESTree.Node[] {
+  return context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
+    .map((reference): TSESTree.Node => reference.identifier);
+}
+
 function usesOpenKeys(context: Context, declarator: TSESTree.VariableDeclarator): boolean {
-  const declarators = [declarator];
+  const declarators = new Set([declarator]);
   for (const current of declarators) {
-    for (const variable of context.sourceCode.getDeclaredVariables(current)) {
-      for (const { identifier } of variable.references) {
-        const node = identifier as TSESTree.Node;
-        if (opensKeysAt(context, node)) {
-          return true;
-        }
-        const alias = aliasOf(node);
-        if (alias !== undefined && !declarators.includes(alias)) {
-          declarators.push(alias);
-        }
-      }
+    const uses = usesOf(context, current);
+    if (uses.some((use) => opensKeysAt(context, use))) {
+      return true;
+    }
+    for (const alias of uses.flatMap((use) => aliasOf(use) ?? [])) {
+      declarators.add(alias);
     }
   }
   return false;

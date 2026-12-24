@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { repositoryDirectories as untypedRepositoryDirectories } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
-import { hasProjectFile, insideProject } from '../support/inside-project.mts';
+import { hasProjectFile, insideProject } from './inside-project.mts';
 import type { NodeTooling } from '../init-types.mts';
 import { fieldOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';

@@ -1,15 +1,24 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
   isFunctionNode,
+  referencesOf,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
 import { functionInScope, importedFunction } from '../../analysis/imported/declarations.mts';
-import { ancestorsOf, contains, depthFirst, nodeChildren } from '../../typed/node-views.mts';
+import {
+  ancestorsOf,
+  contains,
+  depthFirst,
+  functionBinding,
+  nodeChildren,
+} from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { guardsCallback } from './guarding-wrappers.mts';
 
 type Context = SourceContext & { readonly filename: string };
+const { ScopeType } = TSESLint.Scope;
+
 type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
 
@@ -19,7 +28,7 @@ function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
 
 function isModuleLevel(context: Context, callee: TSESTree.Identifier): boolean {
   const scope = findVariable(context, callee, callee.name)?.scope.type;
-  return scope === 'module' || scope === 'global';
+  return scope === ScopeType.module || scope === ScopeType.global;
 }
 
 function wrapperOf(context: Context, callee: TSESTree.Node) {
@@ -41,10 +50,10 @@ function wrapperOf(context: Context, callee: TSESTree.Node) {
 
 function passedToGuard(context: Context, run: FunctionNode): boolean {
   const call = run.parent;
-  if (run.async || call?.type !== AST_NODE_TYPES.CallExpression) {
+  if (run.async || call.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const index = call.arguments.indexOf(run as TSESTree.CallExpressionArgument);
+  const index = call.arguments.findIndex((argument) => argument === run);
   const wrapper = index < 0 ? undefined : wrapperOf(context, call.callee);
   return wrapper !== undefined && guardsCallback(wrapper, index);
 }
@@ -77,14 +86,14 @@ function isCaughtCall(call: TSESTree.CallExpression, async: boolean): boolean {
 
 function declaredName(run: FunctionNode): TSESTree.Identifier | undefined {
   if (run.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return run.parent?.type === AST_NODE_TYPES.Program ? (run.id ?? undefined) : undefined;
+    return run.parent.type === AST_NODE_TYPES.Program ? functionBinding(run) : undefined;
   }
   const declarator = run.parent;
   if (
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
+    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
     declarator.id.type !== AST_NODE_TYPES.Identifier ||
     declarator.parent.kind !== 'const' ||
-    declarator.parent.parent?.type !== AST_NODE_TYPES.Program
+    declarator.parent.parent.type !== AST_NODE_TYPES.Program
   ) {
     return undefined;
   }
@@ -96,17 +105,14 @@ function onlyCalledGuarded(context: Context, run: FunctionNode): boolean {
   const references: readonly TSESLint.Scope.Reference[] =
     name === undefined || run.generator
       ? []
-      : (findVariable(context, name, name.name)?.references ?? []).filter(
-          (reference) => !reference.init,
-        );
+      : referencesOf(context, name, name.name).filter((reference) => !reference.init);
   return (
     references.length > 0 &&
     references.every(({ identifier }) => {
-      const use = identifier as TSESTree.Node;
-      const call = use.parent;
+      const call = identifier.parent;
       return (
-        call?.type === AST_NODE_TYPES.CallExpression &&
-        call.callee === use &&
+        call.type === AST_NODE_TYPES.CallExpression &&
+        call.callee === identifier &&
         isCaughtCall(call, run.async)
       );
     })

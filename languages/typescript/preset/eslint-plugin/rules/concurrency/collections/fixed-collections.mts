@@ -102,14 +102,17 @@ function isLengthProperty(property: TSESTree.Node): property is TSESTree.Propert
   return property.type === AST_NODE_TYPES.Property && nameOf(property.key) === 'length';
 }
 
-function sizedByLength(context: Context, node: MaybeNode): boolean {
-  const object = skipped(node);
-  const length =
-    object?.type === AST_NODE_TYPES.ObjectExpression
-      ? object.properties.find(isLengthProperty)
-      : undefined;
+function sizedByLength(context: Context, object: TSESTree.ObjectExpression): boolean {
+  const length = object.properties.find(isLengthProperty);
   const value = length === undefined ? undefined : resolvedValue(context, length.value);
   return value !== undefined && explicitSize(value);
+}
+
+function copiedStep(context: Context, source: MaybeNode): Step {
+  const object = resolvedValue(context, source);
+  return object?.type === AST_NODE_TYPES.ObjectExpression
+    ? sizedByLength(context, object)
+    : { next: [source] };
 }
 
 function countOf(context: Context, node: MaybeNode): boolean {
@@ -150,7 +153,7 @@ function builtStep(
     return { next: [call.arguments[0]] };
   }
   if (owner === ARRAY && name === 'from') {
-    return sizedByLength(context, call.arguments[0]);
+    return copiedStep(context, call.arguments[0]);
   }
   return name === ARRAY && call.arguments.length === 1
     ? countOf(context, call.arguments[0])

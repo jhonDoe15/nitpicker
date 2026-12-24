@@ -35,6 +35,8 @@ tester.run('no-unsafe-path-join listed entry sources', rule, {
     `${HEAD}let files = require('node:fs'); files = makeFs(); export function f(dir) { ${read('files.readdirSync(dir)')} }`,
     inFunction(`let names; for (names of [extra]) {} ${read('names')}`),
     inFunction(read('extra.files.readdirSync(dir)')),
+    inFunction(read('extra().readdirSync(dir)')),
+    `${HEAD}declare const files: typeof fs; export function f(dir) { ${read('files.readdirSync(dir)')} }`,
     `${HEAD}declare const L: string[]; export function f(dir) { ${read('L')} }`,
     `${HEAD}let { readdirSync } = require('node:fs'); export function f(dir, extra) { readdirSync = extra; ${read('readdirSync(dir)')} }`,
     `import { readdirSync } from "node:fs"; ${HEAD}export function f(dir, extra) { const readdirSync = extra.make(); ${read('readdirSync(dir)')} }`,

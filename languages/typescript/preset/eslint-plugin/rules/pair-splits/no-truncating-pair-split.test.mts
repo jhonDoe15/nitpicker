@@ -9,6 +9,7 @@ function flagged(code: string, separator = ':') {
 
 tester.run('no-truncating-pair-split', rule, {
   valid: [
+    'export const artifact = (row: Row) => row.coordinates.split(":")[1];',
     'export const artifact = (coordinates: string) => coordinates.split(":")[1];',
     'let parts: string[]; parts = text.split(":");',
     'export const [key, ...rest] = text.split(":");',

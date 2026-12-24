@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import type { Scope } from '@typescript-eslint/utils/ts-eslint';
+import { AST_NODE_TYPES, TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
 import { resolvedFile } from '../../../test-assertions/copied-constants/copied-constants-views.mts';
+
+const { DefinitionType } = TSESLint.Scope;
 
 const PACKAGE = 'msw/node';
 const FACTORY = 'setupServer';
@@ -13,8 +14,8 @@ export function guardsUnhandled(text: string): boolean {
   return OWN_GUARD.test(text);
 }
 
-export function isFactoryBinding(definition: Scope.Definition | undefined): boolean {
-  if (definition?.type !== 'ImportBinding') {
+export function isFactoryBinding(definition: TSESLint.Scope.Definition | undefined): boolean {
+  if (definition?.type !== DefinitionType.ImportBinding) {
     return false;
   }
   const { node, parent } = definition;
@@ -27,17 +28,23 @@ export function isFactoryBinding(definition: Scope.Definition | undefined): bool
   );
 }
 
+function importedFactory(statement: TypeScript.Statement): string | undefined {
+  if (!(ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))) {
+    return undefined;
+  }
+  const named = statement.importClause?.namedBindings;
+  const elements =
+    statement.moduleSpecifier.text === PACKAGE && named !== undefined && ts.isNamedImports(named)
+      ? named.elements
+      : [];
+  return elements.find((one) => (one.propertyName ?? one.name).text === FACTORY)?.name.text;
+}
+
 function factoryName(source: TypeScript.SourceFile): string | undefined {
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
-      continue;
-    }
-    const named = statement.importClause?.namedBindings;
-    if (statement.moduleSpecifier.text === PACKAGE && named && ts.isNamedImports(named)) {
-      const found = named.elements.find((one) => (one.propertyName ?? one.name).text === FACTORY);
-      if (found) {
-        return found.name.text;
-      }
+    const factory = importedFactory(statement);
+    if (factory !== undefined) {
+      return factory;
     }
   }
   return undefined;
@@ -95,7 +102,7 @@ function declares(file: string, name: string): boolean {
 }
 
 export function importsServerFrom(
-  definition: Extract<Scope.Definition, { type: 'ImportBinding' }>,
+  definition: Extract<TSESLint.Scope.Definition, { type: 'ImportBinding' }>,
   containing: string,
 ): boolean {
   const { node, parent } = definition;

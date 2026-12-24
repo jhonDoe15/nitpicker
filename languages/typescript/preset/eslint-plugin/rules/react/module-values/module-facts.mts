@@ -1,7 +1,6 @@
-import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { ts } from '../../typed/typescript-views.mts';
+import { ts, untypedExpression } from '../../typed/typescript-views.mts';
 import { DEFAULT_EXPORT } from '../../../../syntax/exported-components.mts';
 import { fileExports } from '../../../../syntax/module-facts.mts';
 import { readTextFile } from '../support/file-reads.mts';
@@ -47,25 +46,10 @@ const LOCAL = 'local';
 const EXPORT = 'export';
 const factsCache: StampedCache<ModuleFacts | undefined> = new Map();
 
-function unwrappedValue(expression: TypeScript.Expression): TypeScript.Expression {
-  const chain = [expression];
-  for (const current of chain) {
-    if (
-      ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isNonNullExpression(current)
-    ) {
-      chain.push(current.expression);
-    }
-  }
-  return lastOf(chain, expression);
-}
-
 const OTHER: ValueShape = { kind: 'other' };
 
 function simpleCalleeOf(expression: TypeScript.Expression): CalleeShape | undefined {
-  const callee = unwrappedValue(expression);
+  const callee = untypedExpression(expression);
   if (ts.isIdentifier(callee)) {
     return { kind: 'name', name: callee.text };
   }
@@ -75,7 +59,7 @@ function simpleCalleeOf(expression: TypeScript.Expression): CalleeShape | undefi
 }
 
 function calleeShapeOf(expression: TypeScript.Expression): CalleeShape | undefined {
-  const callee = unwrappedValue(expression);
+  const callee = untypedExpression(expression);
   const inner = ts.isCallExpression(callee) ? simpleCalleeOf(callee.expression) : undefined;
   return ts.isCallExpression(callee) && inner !== undefined
     ? { kind: 'call', callee: inner, argumentCount: callee.arguments.length }
@@ -83,7 +67,7 @@ function calleeShapeOf(expression: TypeScript.Expression): CalleeShape | undefin
 }
 
 function shapeOf(expression: TypeScript.Expression): ValueShape {
-  const value = unwrappedValue(expression);
+  const value = untypedExpression(expression);
   if (ts.isIdentifier(value)) {
     return { kind: 'name', name: value.text };
   }

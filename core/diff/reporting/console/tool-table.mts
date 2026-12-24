@@ -1,4 +1,4 @@
-import { pluralize } from './style.mts';
+import { pluralize } from '../style/style.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 const DIFF_COUNTS = ['base', 'head', 'new', 'resolved', 'unchanged', 'changedMetrics'];

@@ -561,6 +561,7 @@ a `null` status, and `process.exit(null)` exits with 0.
 Git in another folder: `nitpicker/no-inherited-git-environment` (in `eslint-lint`) reports a `git` child process that changes a
 repository, moved to another folder, that keeps the caller's environment, in test code. With `GIT_DIR` or `GIT_INDEX_FILE` set, as under a git hook, git writes to that repository
 instead. A file that handles git's variables, and options or an `env` the file does not spell out, pass.
+`pmd/GitWithInheritedEnvironmentInTest` (Java) and `rust-rules/no-inherited-git-environment-in-tests` report the same in Java and Rust test code.
 
 Buffered output that grows: `nitpicker/no-buffered-growing-output` (production source, in `eslint-lint`) reports
 a buffered `child_process` or `execa` call whose output is read when the command's output grows with the project

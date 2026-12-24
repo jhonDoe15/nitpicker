@@ -71,7 +71,7 @@ export function referencesOf(
   return findVariable(context, node, name)?.references ?? [];
 }
 
-function soleDefinition(
+export function soleDefinition(
   context: SourceContext,
   node: TSESTree.Identifier,
 ): TSESLint.Scope.Definition | undefined {

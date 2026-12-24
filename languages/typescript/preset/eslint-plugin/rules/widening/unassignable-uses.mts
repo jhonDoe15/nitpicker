@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type TypeScript from 'typescript';
 import { typeServices } from '../security/security-values.mts';
+import { ts } from '../typed/typescript-views.mts';
 
 type Context = Readonly<TSESLint.RuleContext<string, []>>;
 
@@ -12,15 +12,17 @@ export function isNeededByUse(context: Context, declarator: TSESTree.VariableDec
   }
   const checker = services.program.getTypeChecker();
   const inferred = services.getTypeAtLocation(value);
-  return context.sourceCode.getDeclaredVariables(declarator).some((variable) =>
-    variable.references.some((reference) => {
-      const identifier = reference.identifier as TSESTree.Node;
-      if (identifier.type !== AST_NODE_TYPES.Identifier || reference.init === true) {
-        return false;
-      }
-      const use = services.esTreeNodeToTSNodeMap.get(identifier) as TypeScript.Expression;
+  return context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
+    .filter(
+      (reference) =>
+        reference.identifier.type === AST_NODE_TYPES.Identifier && reference.init !== true,
+    )
+    .map((reference) => services.esTreeNodeToTSNodeMap.get(reference.identifier))
+    .filter(ts.isIdentifier)
+    .some((use) => {
       const expected = checker.getContextualType(use);
       return expected !== undefined && !checker.isTypeAssignableTo(inferred, expected);
-    }),
-  );
+    });
 }
