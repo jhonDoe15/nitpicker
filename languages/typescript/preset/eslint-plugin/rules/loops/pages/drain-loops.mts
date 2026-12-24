@@ -1,9 +1,11 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { findVariable } from '../../analysis/constant-resolution.mts';
 import type { Context } from '../../security/security-values.mts';
-import { nameOf, identifierName } from '../../typed/node-views.mts';
+import { contains, nameOf, identifierName } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
-import { chainArguments, chainFrom, outerCalls, type Call } from '../builders/chain-execution.mts';
+import { chainArguments, type Call } from '../builders/chain-execution.mts';
+import { resultTarget, takesPage } from './page-reads.mts';
 import {
   descendants,
   isTestedLoop,
@@ -11,50 +13,18 @@ import {
   type LoopNode,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
-import { bodyDeclaredNames, itemNames, referencedNames } from './loop-names.mts';
-import { lastOf } from '../../../../../../../shared/lists/lists.mts';
+import { isWholePart, withMadeValues } from '../parts/part-values.mts';
+import { numberedPageNames } from './numbered-pages.mts';
+import { bodyDeclaredNames, itemNames, referencedNames } from '../repeats/loop-names.mts';
 
-const PAGE_KEYS = new Set(['take', 'limit', 'batchSize', 'pageSize', 'perPage', 'first', 'size']);
-const PAGE_METHODS = new Set(['take', 'limit', 'top']);
-const drained = new WeakMap<LoopNode, ReadonlySet<string>>();
+type Variable = TSESLint.Scope.Variable;
+
+const pagesByLoop = new WeakMap<LoopNode, Pages>();
 
 function isCall(node: TSESTree.Node): node is Call {
   return (
     node.type === AST_NODE_TYPES.CallExpression ||
     node.type === AST_NODE_TYPES.TaggedTemplateExpression
-  );
-}
-
-function isPageKey(node: TSESTree.Node): boolean {
-  const key =
-    node.type === AST_NODE_TYPES.Property && !node.computed ? nameOf(node.key) : undefined;
-  return key !== undefined && PAGE_KEYS.has(key);
-}
-
-function takesPage(call: Call, visitorKeys: VisitorKeys): boolean {
-  const limited = outerCalls(call).some(
-    (outer) =>
-      outer.type === AST_NODE_TYPES.CallExpression &&
-      outer.callee.type === AST_NODE_TYPES.MemberExpression &&
-      PAGE_METHODS.has(String(nameOf(outer.callee.property))),
-  );
-  return (
-    limited ||
-    chainArguments(call).some((argument) =>
-      descendants(argument, visitorKeys, isFunction).some(isPageKey),
-    )
-  );
-}
-
-function resultName(call: Call): string | undefined {
-  const top = lastOf(chainFrom(call), call);
-  const value = top.parent?.type === AST_NODE_TYPES.AwaitExpression ? top.parent : top;
-  const holder = value.parent;
-  if (holder?.type === AST_NODE_TYPES.VariableDeclarator && holder.init === value) {
-    return identifierName(holder.id);
-  }
-  return identifierName(
-    holder?.type === AST_NODE_TYPES.AssignmentExpression ? holder.left : undefined,
   );
 }
 
@@ -116,8 +86,8 @@ function usesLoopState(call: Call, loop: LoopNode, visitorKeys: VisitorKeys): bo
   );
 }
 
-function isPageRead(call: Call, loop: TestedLoop, visitorKeys: VisitorKeys): string | undefined {
-  const name = resultName(call);
+function drainedName(call: Call, loop: TestedLoop, visitorKeys: VisitorKeys): string | undefined {
+  const name = identifierName(resultTarget(call));
   const drains =
     name !== undefined &&
     takesPage(call, visitorKeys) &&
@@ -126,27 +96,55 @@ function isPageRead(call: Call, loop: TestedLoop, visitorKeys: VisitorKeys): str
   return drains ? name : undefined;
 }
 
-function drainResults(loop: TestedLoop, visitorKeys: VisitorKeys): ReadonlySet<string> {
-  return cachedValue(drained, loop, () => {
-    const names = descendants(loop.body, visitorKeys, isFunction)
+type Pages = { readonly drained: readonly Variable[]; readonly walked: readonly Variable[] };
+
+function pagesReadBy(call: Call, loop: TestedLoop, context: Context): Pages {
+  const { visitorKeys } = context.sourceCode;
+  const name = drainedName(call, loop, visitorKeys);
+  const names = name === undefined ? numberedPageNames(call, loop, visitorKeys) : [name];
+  const variables = names
+    .map((each) => findVariable(context, call, each))
+    .filter((variable) => variable !== undefined);
+  return name === undefined
+    ? { drained: [], walked: variables }
+    : { drained: variables, walked: [] };
+}
+
+function readsPage({ drained: rows, walked }: Pages): boolean {
+  return rows.length + walked.length > 0;
+}
+
+function pagesOf(loop: TestedLoop, context: Context): Pages {
+  return cachedValue(pagesByLoop, loop, () => {
+    const pages = descendants(loop.body, context.sourceCode.visitorKeys, isFunction)
       .filter(isCall)
-      .map((call) => isPageRead(call, loop, visitorKeys))
-      .filter((name) => name !== undefined);
-    return new Set(names);
+      .map((call) => pagesReadBy(call, loop, context));
+    const rows = pages.flatMap((page) => page.drained);
+    const read = [...rows, ...pages.flatMap((page) => page.walked)];
+    return { drained: rows, walked: withMadeValues(read, { loop, child: loop.body }, context) };
   });
+}
+
+function passesOn(call: Call, { drained: rows, walked }: Pages, context: Context): boolean {
+  const inputs = chainArguments(call);
+  function mentions(variable: Variable, taken: (identifier: TSESTree.Node) => boolean): boolean {
+    return variable.references.some(
+      ({ identifier }) => inputs.some((input) => contains(input, identifier)) && taken(identifier),
+    );
+  }
+  return (
+    rows.some((variable) => mentions(variable, () => true)) ||
+    walked.some((variable) => mentions(variable, (identifier) => isWholePart(identifier, context)))
+  );
 }
 
 export function isDrainCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
   if (!isTestedLoop(loop)) {
     return false;
   }
-  const { visitorKeys } = context.sourceCode;
-  const results = drainResults(loop, visitorKeys);
-  if (results.size === 0) {
-    return false;
-  }
-  const passesPage = chainArguments(call).some((argument) =>
-    [...referencedNames(argument, visitorKeys)].some((name) => results.has(name)),
+  const pages = pagesOf(loop, context);
+  return (
+    readsPage(pages) &&
+    (passesOn(call, pages, context) || readsPage(pagesReadBy(call, loop, context)))
   );
-  return passesPage || isPageRead(call, loop, visitorKeys) !== undefined;
 }

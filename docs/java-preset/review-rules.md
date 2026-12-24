@@ -76,7 +76,13 @@ does not make one), retry loops (a `try` that returns or breaks on success and a
 the loop go on), file system calls (one read or write per file has no batch form), the batch forms
 (`saveAll`, `deleteAll`, `deleteAllById`, `findAllById` and similar, called once per chunk), a call
 that passes the loop's own element when that element is a collection (also through a query chain
-such as `createQuery(...).setParameter("ids", chunk).getResultList()`), the `...Async` calls
+such as `createQuery(...).setParameter("ids", chunk).getResultList()`), or a slice of a list that the
+loop steps along by more than one (`ids.subList(start, end)` with `start += 500`), also when a local
+variable, a copy, a map (`Map.of("ids", chunk)`), a parameter object or an earlier step of the chain
+holds it, unless an outer loop repeats the whole walk per item, `addBatch`, `clearBatch` and
+`clearParameters` on a JDBC statement, an `executeBatch` behind a condition (`if (++count % 100 == 0)`)
+that stands between it and the `addBatch`, or after an inner loop that adds the rows of one chunk, a
+`commit()` right after such an `executeBatch`, the `...Async` calls
 (`HttpClient.sendAsync`, which the fan-out rules own), `Optional` and `Mono` callbacks (one value, no
 loop; `Flux` and stream callbacks still count), parameter binders (`set*` on a
 `PreparedStatement`, `setParameter` and the like on a JPA query), header calls (`header`,
