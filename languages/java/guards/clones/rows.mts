@@ -7,6 +7,10 @@ const ARGUMENT = String.raw`\s*(?:"(?:[^"\\]|\\.)*"|[\w$.]+)\s*`;
 const REGISTRATION = new RegExp(
   String.raw`^[\w$.]+\.(?:put|add|register)\(${ARGUMENT}(?:,${ARGUMENT})*\);$`,
 );
+const LITERAL = String.raw`(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)+'|-?\d[\w.]*)`;
+const LITERAL_ROW = new RegExp(String.raw`^${LITERAL}(?:\s*,\s*${LITERAL})*\s*[)\]}]*[,;]?$`);
+const ROW_END = /[)\]},;]+$/;
+const CALL_OPENING = /^[\w$.<>]+\($/;
 const BLOCK_BODY = /(?:->|\))\s*\{/;
 
 function isRowMember({ kind, code }: Member): boolean {
@@ -26,10 +30,13 @@ function linesOfMembers(side: OutlinedWindow, isWanted: (member: Member) => bool
   return new Set(members.flatMap((member) => linesOfMember(member, side.window)));
 }
 
-function declarationRows(side: OutlinedWindow): string[] | undefined {
+type Rows = { readonly texts: readonly string[]; readonly holdsLiterals: boolean };
+
+function rowsOf(side: OutlinedWindow): Rows | undefined {
   const headers = linesOfMembers(side, ({ kind }) => kind === 'header');
   const declarations = linesOfMembers(side, isRowMember);
-  const rows: string[] = [];
+  const texts: string[] = [];
+  let holdsLiterals = false;
   for (const line of codeLineNumbers(side)) {
     const text = String(side.outline.lines[line - 1])
       .trim()
@@ -37,12 +44,19 @@ function declarationRows(side: OutlinedWindow): string[] | undefined {
     if (PUNCTUATION_ONLY.test(text) || headers.has(line)) {
       continue;
     }
-    if (!(declarations.has(line) || REGISTRATION.test(text))) {
+    const isLiteral = LITERAL_ROW.test(text);
+    if (!(
+      isLiteral ||
+      declarations.has(line) ||
+      REGISTRATION.test(text) ||
+      CALL_OPENING.test(text)
+    )) {
       return undefined;
     }
-    rows.push(text.replace(/[,;]$/, ''));
+    holdsLiterals ||= isLiteral;
+    texts.push(text.replace(isLiteral ? ROW_END : /[,;]$/, ''));
   }
-  return rows;
+  return { texts, holdsLiterals };
 }
 
 function sharedRows(left: readonly string[], right: readonly string[]): number {
@@ -58,12 +72,24 @@ function sharedRows(left: readonly string[], right: readonly string[]): number {
   return shared;
 }
 
+function longestSharedRun(left: readonly string[], right: readonly string[]): number {
+  let longest = 0;
+  let runs: number[] = [];
+  for (const row of left) {
+    runs = right.map((other, at) => (row === other ? (runs[at - 1] ?? 0) + 1 : 0));
+    longest = Math.max(longest, ...runs);
+  }
+  return longest;
+}
+
 export function isDistinctRows(first: OutlinedWindow, second: OutlinedWindow): boolean {
-  const left = declarationRows(first);
-  const right = declarationRows(second);
+  const left = rowsOf(first);
+  const right = rowsOf(second);
   if (left === undefined || right === undefined) {
     return false;
   }
-  const needed = Math.min(MINIMUM_LINES, left.length, right.length);
-  return needed > 0 && sharedRows(left, right) < needed;
+  const needed = Math.min(MINIMUM_LINES, left.texts.length, right.texts.length);
+  const inOrder = left.holdsLiterals || right.holdsLiterals;
+  const shared = (inOrder ? longestSharedRun : sharedRows)(left.texts, right.texts);
+  return needed > 0 && shared < needed;
 }
