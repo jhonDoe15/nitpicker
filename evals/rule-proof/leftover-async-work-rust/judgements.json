@@ -1,0 +1,58 @@
+{
+  "87fca3503698": {
+    "verdict": "true",
+    "reason": "The server's Db starts a purge task; run returns after telling it to stop, without waiting for it."
+  },
+  "8b7147a8ffff": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "0fbf3cdac545": {
+    "verdict": "true",
+    "reason": "Db::new spawns the purge task and drops its handle, so it runs on after the call."
+  },
+  "1c56406afeb1": {
+    "verdict": "true",
+    "reason": "Db::new spawns the purge task and drops its handle, so it runs on after the call."
+  },
+  "f68e9d5197c1": {
+    "verdict": "true",
+    "reason": "Db::new spawns the purge task and drops its handle, so it runs on after the call."
+  },
+  "37e48acf07f9": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "44e7eb6cf129": {
+    "verdict": "true",
+    "reason": "buffer spawns the task that serves the channel and returns without its handle."
+  },
+  "c4f33b464b0b": {
+    "verdict": "true",
+    "reason": "The server's Db starts a purge task; run returns after telling it to stop, without waiting for it."
+  },
+  "4633dfebf7dc": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "5bb2ddb37573": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "28c2a4ed6a18": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "fb1d6a53a4d5": {
+    "verdict": "true",
+    "reason": "The server's Db starts a purge task; run returns after telling it to stop, without waiting for it."
+  },
+  "46fc1d396957": {
+    "verdict": "true",
+    "reason": "The spawn's handle is dropped, so the task runs on after the call."
+  },
+  "e53897e98fd7": {
+    "verdict": "true",
+    "reason": "The server's Db starts a purge task; run returns after telling it to stop, without waiting for it."
+  }
+}

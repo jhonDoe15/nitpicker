@@ -22,6 +22,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
+pub use scope::plain as plain_name;
 pub use manifest::{Dependency, Package};
 pub use resolve::Model;
 pub use scope::plain;

@@ -995,6 +995,37 @@ Known limits:
 - Unreachable code is read like any other, and `off` does not remove a listener.
 - A path longer than 8 calls keeps its first 7 and its last.
 
+## Engine leftover work, Rust (`engine/src/rust/starts/`)
+
+What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks
+`starts::model(files)` and gets, for each call that starts something: `via` (`task`, `blocking`, `thread`, `pool`),
+`waited` (the handle is stored in or pushed into a field, or aborted), the `task` that runs apart, the `site` of the spawn and the
+call `path`. A handle that is awaited, joined, returned or passed on is not a start. An `async fn` passes on what it
+starts only where it is awaited.
+
+`rust-starts --files <list> [--out <file>]` writes every start in the findings report format; no run includes it.
+Only `.rs` files are read; a file that cannot be parsed is a hand-back.
+
+The spawns known are those of `tokio`, `std::thread`, `async_std`, `actix_web::rt`, `actix_rt`, `rayon` and
+`wasm_bindgen_futures`, by the path the crate model gives the call. A glob import the engine cannot read hides that
+path, so a spawn written from its crate is taken as written.
+
+Known limits:
+
+- Only calls named by a path, `self.` or `Self::` are followed: not a method on another value, a trait object or a
+  call through a macro. A spawn method on a value is read only when `Builder::new`, `Handle::current` or
+  `Runtime::new` makes the value in the same chain or `let`.
+- Macro bodies are not read, so a spawn inside one is missed and a handle used inside one counts as handed on.
+- Of several functions with one path (`cfg` variants, two trait impls on a type) only the kinds of start every one
+  of them makes are passed on. A trait's default method is not followed from a call on the implementing type, nor is
+  `<Self>::`.
+- `block_on` and `timeout` are not read as awaiting the future they are given.
+- A handle assigned through a reference or placed in a struct literal counts as handed on, even if it is only kept.
+- Closures are read as part of the caller only for `for_each`, `any`, `all`, `retain`, `and_then`, `map_err`,
+  `scope` and awaited `async` blocks; lazy adapters such as `map` are not.
+  What a spawned block itself leaves running is not added to the caller.
+- A path longer than 8 calls keeps its first 7 and its last.
+
 ## TypeScript preset (`languages/typescript/`)
 
 - **Typed call tsconfig.** `runTypedCheckParts` (`languages/typescript/adapters/typed-engine/typed-checks.mts`) writes each project's tsconfig into the call's temporary folder with one entry per line. The compiler's `rootDir` defaults to that folder, so every file of the package gets a "not under 'rootDir'" program diagnostic, and its related information quotes the tsconfig line that lists the file: written on one line, that line is the whole tsconfig, and the program diagnostics the engine asks for when it opens the project grew to 12 MB on a 260-file package (#4410).
