@@ -1,5 +1,5 @@
-import { languageLevel, lintCompatible, lintCompiler } from '../../lint/javac-options.mts';
-import { posix } from '../../lint/lint-staging.mts';
+import { languageLevel, lintCompatible, lintCompiler } from '../../javac/javac-options.mts';
+import { posix } from '../../javac/lint-staging.mts';
 import { type LintCompiler, type LintPlan } from '../lint-plan.mts';
 
 export const posixOf: (file: string) => string = posix;

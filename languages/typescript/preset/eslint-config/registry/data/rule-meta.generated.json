@@ -5540,6 +5540,19 @@
             }
           }
         },
+        "react-no-out-of-order-response": {
+          "file": "rules/react/responses/react-no-out-of-order-response.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Disallow showing the answer of a request started on each change without checking that it is still the latest one"
+            },
+            "schema": [],
+            "messages": {
+              "outOfOrder": "Each change starts another `{{reader}}`, and answers can arrive in another order than they were asked for: when an older one comes last, `{{setter}}` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `{{setter}}`."
+            }
+          }
+        },
         "react-no-random-key": {
           "file": "rules/react/render/react-no-random-key.mjs",
           "meta": {

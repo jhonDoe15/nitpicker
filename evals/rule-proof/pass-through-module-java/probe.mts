@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   DESIGN_FACTS_FAILURE_RULE,
@@ -6,9 +6,19 @@ import {
 } from '../../../languages/java/adapters/design/design-findings.mts';
 
 const [directory = '', rule = '', out = ''] = process.argv.slice(2);
+const SOURCES = 'src/main/java';
+const modules = readdirSync(directory, { recursive: true, encoding: 'utf8' })
+  .map((entry) => entry.replaceAll('\\', '/'))
+  .filter((entry) => entry === SOURCES || entry.endsWith(`/${SOURCES}`))
+  .toSorted();
 const found = designFindings({
   projectRoot: path.resolve(directory),
-  listModules: () => [{ dir: '.', sourceRoots: ['src/main/java'], published: false }],
+  listModules: () =>
+    modules.map((root) => ({
+      dir: path.posix.normalize(path.posix.join(root, '../../..')),
+      sourceRoots: [root],
+      published: false,
+    })),
   policy: undefined,
 });
 const failed = found.find((finding) => finding.rule === DESIGN_FACTS_FAILURE_RULE);

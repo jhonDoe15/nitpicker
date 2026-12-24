@@ -1,0 +1,74 @@
+{
+  "issue": 5000,
+  "language": "typescript",
+  "rules": ["unread-result-field"],
+  "expect": "Reports a field that a function returns and no caller reads, only when every caller is known. No wrong reports.",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/unused-result/findings.mts",
+    "{dir}",
+    "{list}",
+    "{out}",
+    "unread-result-field",
+    "every-folder"
+  ],
+  "gate": ["eslint-lint"],
+  "cases": [
+    {
+      "name": "dub-payout-filters",
+      "kind": "fix",
+      "repo": "https://github.com/dubinc/dub",
+      "commit": "284a858af089d086b46090640791b75a4374b2a0",
+      "fixed": "531baf0e2c6d9c5d293071fe446e80bd867a8a88",
+      "files": ["apps/web/app/(ee)/partners.dub.co/(dashboard)/payouts"],
+      "at": [
+        {
+          "file": "apps/web/app/(ee)/partners.dub.co/(dashboard)/payouts/use-payout-filters.tsx",
+          "lines": [10, 10]
+        }
+      ]
+    },
+    {
+      "name": "memos-drag-and-drop",
+      "kind": "fix",
+      "repo": "https://github.com/usememos/memos",
+      "commit": "40585607f44a5b346e969918d776b4d9167dc08e",
+      "fixed": "792d58b74dec07a15803be1bd6dbebce06eb9571",
+      "files": ["web/src/components/MemoEditor"],
+      "at": [
+        {
+          "file": "web/src/components/MemoEditor/hooks/useDragAndDrop.ts",
+          "lines": [3, 3]
+        }
+      ]
+    },
+    {
+      "name": "actual",
+      "kind": "sample",
+      "repo": "https://github.com/actualbudget/actual",
+      "commit": "258dcab21006784c4419768f7601b92eae43d767",
+      "files": ["packages"]
+    },
+    {
+      "name": "documenso",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "e745c9ec339f1b16d2f8d181b6457323fb33ebe5",
+      "files": ["."]
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "repo": "https://github.com/openstatusHQ/openstatus",
+      "commit": "3836510556f349550ae6a1e2c67a70eeeb001f74",
+      "files": ["apps", "packages"]
+    },
+    {
+      "name": "karakeep",
+      "kind": "sample",
+      "repo": "https://github.com/karakeep-app/karakeep",
+      "commit": "28ae67526755479b13a91ac89d34eb711638841b",
+      "files": ["apps", "packages", "tools"]
+    }
+  ]
+}

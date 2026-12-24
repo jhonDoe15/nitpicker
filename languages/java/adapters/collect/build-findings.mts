@@ -9,7 +9,8 @@ import { runMavenPreset } from '../../maven/maven-build.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import { detectJavaBuild } from '../../catalog/java-build.mts';
-import { mergedRoots, readModuleReport } from '../../builds/java-modules.mts';
+import { mergedRoots } from '../../builds/java-modules.mts';
+import { readModuleReport } from './module-report.mts';
 import { resolveKotlinRun } from '../kotlin/kotlin-run.mts';
 import { type failingTestsUnlessStopped, withRootSourceRoots } from '../red-base/tests-failed.mts';
 import { gradleDesignFindings, mavenDesignFindings } from '../design/design-modules.mts';
@@ -83,6 +84,7 @@ function reportsAfterGradleExited(
       reportRoot: reportBase,
       manifest: fieldOf(report, 'manifest'),
     });
+    const buildIndex = path.join(reportBase, INDEX_REPORT);
     const read = readJavaFindings(projectRoot, {
       ...readOptions(options.policy),
       formatAdvice: fieldOf(kotlinRun, 'advice'),
@@ -91,8 +93,9 @@ function reportsAfterGradleExited(
       completeBuild: isWholeBuild(report, failedTools, projectRoot),
       unseenModules: missesModules(report, failedTools, projectRoot),
       awaitEffects,
+      buildIndex,
     });
-    const index = { projectRoot, report: path.join(reportBase, INDEX_REPORT) };
+    const index = { projectRoot, report: buildIndex };
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
     return {
       findings: [
@@ -191,6 +194,7 @@ function reportsAfterMavenExited(
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,
     unseenModules: run.unseenModules,
+    buildIndex: run.buildIndexReport,
   });
   const index = { projectRoot, report: run.buildIndexReport };
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);

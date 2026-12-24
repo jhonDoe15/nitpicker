@@ -2168,7 +2168,9 @@ remove it. The same rules run on every preset whose column in the
 - `forwarding-chain`: two or more forwarding hops in a row across modules that change nothing
   (same parameters in order, same types, result returned as is).
 - `disjoint-consumer-groups`: one class whose callers split into separate groups that each use
-  fields of their own and share no field or helper.
+  fields of their own and share no field or helper. In every group two or more members must call
+  other project code, so settings, builders and data classes are left out, and so is a class that
+  works only through libraries.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
   two or more modules (coordinates and other numeric kernels are left out).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
@@ -2187,6 +2189,10 @@ remove it. The same rules run on every preset whose column in the
   own the whole operation.
 - `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
   passes it or every call passes the same constant that the body branches on.
+- `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
+  thing to its result, such as the same fallback or the same second call, so it could do it itself.
+- `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
+  returns that none of its callers reads.
 - `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
   reads, such as a result with an `error` member that every call drops.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose

@@ -6,7 +6,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 16] = [
+const RULES: [&str; 17] = [
     "no-runtime-exclusive-props-check",
     "react-controlled-input",
     "react-effect-needs-dependencies",
@@ -18,6 +18,7 @@ const RULES: [&str; 16] = [
     "react-no-effect-event-handling",
     "react-no-hardcoded-colors",
     "react-no-leaked-effect-resource",
+    "react-no-out-of-order-response",
     "react-no-random-key",
     "react-no-render-side-effect",
     "react-no-stale-state-update",

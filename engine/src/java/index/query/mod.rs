@@ -5,10 +5,13 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 mod getters;
 mod graph;
+mod open;
 
 const PUBLIC_OR_PROTECTED: u32 = 0x0001 | 0x0004;
 const PRIVATE: u32 = 0x0002;
 const STATIC: u32 = 0x0008;
+const INTERFACE: u32 = 0x0200;
+const ABSTRACT: u32 = 0x0400;
 const CALLED_BY_THE_PLATFORM: [&str; 11] = [
     "equals(Ljava/lang/Object;)Z",
     "hashCode()I",

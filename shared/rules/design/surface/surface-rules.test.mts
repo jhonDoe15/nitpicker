@@ -86,10 +86,13 @@ describe('data-clump', () => {
 });
 
 const orders = owner('src/orders/orders.ts', 'Orders');
-const create = fn(orders, 'create', { ownFields: ['drafts'] });
-const cancel = fn(orders, 'cancel', { ownFields: ['drafts'] });
-const exportCsv = fn(orders, 'exportCsv', { ownFields: ['format'] });
-const exportPdf = fn(orders, 'exportPdf', { ownFields: ['format'] });
+const time = owner('src/time/clock.ts');
+const clock = fn(time, 'now');
+const works = { calls: [{ target: clock.id, line: 2 }] };
+const create = fn(orders, 'create', { ownFields: ['drafts'], ...works });
+const cancel = fn(orders, 'cancel', { ownFields: ['drafts'], ...works });
+const exportCsv = fn(orders, 'exportCsv', { ownFields: ['format'], ...works });
+const exportPdf = fn(orders, 'exportPdf', { ownFields: ['format'], ...works });
 const members = [create, cancel, exportCsv, exportPdf];
 const usage: readonly (readonly [string, readonly DesignCallable[]])[] = [
   ['src/checkout/buy.ts', [create, cancel]],
@@ -102,8 +105,12 @@ function consumers(extra: readonly Fields[] = []) {
     fn(owner(file), 'use', { calls: used.map(({ id }) => ({ target: id, line: 3 })) }),
   );
   return designFacts({
-    types: [orders, ...users.map(({ file }) => owner(file))],
-    callables: [...members.map((member, index) => ({ ...member, ...extra[index] })), ...users],
+    types: [orders, time, ...users.map(({ file }) => owner(file))],
+    callables: [
+      clock,
+      ...members.map((member, index) => ({ ...member, ...extra[index] })),
+      ...users,
+    ],
   });
 }
 
@@ -135,8 +142,8 @@ describe('disjoint-consumer-groups', () => {
   it('keeps the groups that use fields when another group uses none', () => {
     const drafts = { ownFields: ['drafts'] };
     const format = { ownFields: ['format'] };
-    const extra = fn(orders, 'trim');
-    const other = fn(orders, 'pad');
+    const extra = fn(orders, 'trim', works);
+    const other = fn(orders, 'pad', works);
     const facts = consumers([drafts, drafts, format, format]);
     const user = fn(owner('src/text/use.ts'), 'use', {
       calls: [extra, other].map(({ id }) => ({ target: id, line: 3 })),
@@ -151,6 +158,16 @@ describe('disjoint-consumer-groups', () => {
       'disjoint-consumer-groups',
     );
     expect(finding?.message).toContain('serves 2 separate groups');
+  });
+
+  it('passes a class where only one group does work, such as settings read in two places', () => {
+    const settings = [{}, {}, { calls: [] }, { calls: [] }];
+    expect(designRun(consumers(settings), 'disjoint-consumer-groups')).toEqual([]);
+  });
+
+  it('passes a group with a single member that makes a call', () => {
+    const extra = [{}, {}, {}, { calls: [] }];
+    expect(designRun(consumers(extra), 'disjoint-consumer-groups')).toEqual([]);
   });
 
   it('passes groups of functions that hold no state', () => {

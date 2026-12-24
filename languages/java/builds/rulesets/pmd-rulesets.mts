@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { targetRelease } from '../lint/javac-options.mts';
+import { targetRelease } from '../javac/javac-options.mts';
 import type { LintCompiler } from '../typed/lint-plan.mts';
 import { escapeRegExp } from '../typed/regex-views.mts';
 import { escapeXml } from '../typed/xml-views.mts';

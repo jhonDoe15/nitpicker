@@ -84,6 +84,32 @@ function mavenProject(modules: readonly string[]) {
   };
 }
 
+const LOOPS = {
+  'lib/src/main/java/demo/RateClient.java':
+    'package demo;\npublic class RateClient {\n' +
+    '    public int findRate(int id) { return id * 2; }\n}\n',
+  'lib/src/main/java/demo/QuoteClient.java':
+    'package demo;\npublic class QuoteClient {\n' +
+    '    public int findQuote(int id) { return id * 2; }\n}\n',
+  'app/src/main/java/app/Rates.java':
+    'package app;\nimport demo.RateClient;\npublic class Rates {\n' +
+    '    public int sum(RateClient client, int[] ids) {\n        int total = 0;\n' +
+    '        for (int id : ids) { total += client.findRate(id); }\n        return total;\n    }\n}\n',
+  'app/src/main/java/app/Quotes.java':
+    'package app;\nimport demo.QuoteClient;\npublic class Quotes {\n' +
+    '    public int sum(QuoteClient client, int[] ids) {\n        int total = 0;\n' +
+    '        for (int id : ids) { total += client.findQuote(id); }\n        return total;\n    }\n}\n',
+  'remote/src/main/java/remote/HttpQuoteClient.java':
+    'package remote;\npublic class HttpQuoteClient extends demo.QuoteClient {\n' +
+    '    @Override public int findQuote(int id) { return -id; }\n}\n',
+};
+
+function loopFiles(root: string, options: object) {
+  return collectJavaFindings(root, { ...options, policy: { quick: true } })
+    .filter(({ rule }) => rule === 'IoCallInLoop')
+    .map(({ path: file }) => file);
+}
+
 describe.skipIf(!enabled)('the build index of a Gradle build', () => {
   it.each([
     ['every module whole', [], []],
@@ -174,6 +200,17 @@ describe.skipIf(!enabled)('the build index of a whole Gradle run', () => {
     ).toEqual(['lib/src/main/java/demo/Each.java']);
   }, 180_000);
 
+  it('drops IoCallInLoop for an in-memory client of another module that no module overrides', () => {
+    const needsLib = "dependencies { implementation project(':lib') }";
+    const root = projectWith({
+      ...LOOPS,
+      'settings.gradle': "include 'lib', 'app', 'remote'\n",
+      'build.gradle': `${build(needsLib)}project(':remote') { ${needsLib} }\n`,
+    });
+
+    expect(loopFiles(root, { gradle })).toEqual(['app/src/main/java/app/Quotes.java']);
+  }, 180_000);
+
   it('knows that a module needs another whose classes it takes as files', () => {
     const root = projectWith({
       ...SOURCES,
@@ -209,6 +246,18 @@ describe.skipIf(!enabled)('the build index of a whole Gradle run', () => {
 });
 
 describe.skipIf(!enabled)('the build index of a Maven build', () => {
+  it('drops IoCallInLoop for an in-memory client of another module that no module overrides', () => {
+    const {
+      'pom.xml': parent,
+      'lib/pom.xml': lib,
+      'app/pom.xml': app,
+    } = mavenProject(['lib', 'app', 'remote']);
+    const poms = { 'pom.xml': parent, 'lib/pom.xml': lib, 'app/pom.xml': app };
+    const root = projectWith({ ...LOOPS, ...poms, 'remote/pom.xml': pom('remote', NEEDS_LIB) });
+
+    expect(loopFiles(root, { maven })).toEqual(['app/src/main/java/app/Quotes.java']);
+  }, 180_000);
+
   it.each([
     ['every module whole', [], null],
     [
