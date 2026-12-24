@@ -4,7 +4,7 @@ import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { answeredWith, capturedLint } from './capture/capture-lint.mts';
 import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
-import { argumentFileToken } from './javac-options.mts';
+import { argumentFileToken } from '../javac/javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
   LINT_CACHE,
@@ -14,7 +14,7 @@ import {
   type Reuse,
 } from './lint-baseline.mts';
 import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
-import { posix, stageSources } from './lint-staging.mts';
+import { posix, stageSources } from '../javac/lint-staging.mts';
 import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';

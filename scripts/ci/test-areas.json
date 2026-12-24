@@ -442,6 +442,9 @@
       "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.test.mts",
       "kind": "not-a-call",
       "calls": [
+        "import(path['join'](root, 'x.mjs'))",
+        "import(a)",
+        "import(node.path.join(root, \"x.mjs\"))",
         "import(base - offset)",
         "import(resolve(root, 'x.mjs'))",
         "import(configPath)",

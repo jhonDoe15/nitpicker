@@ -1,6 +1,6 @@
-import { nameResolver, typeName } from '../spring/spring-names.mts';
-import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
-import type { BlockingResolver } from '../typed/kotlin-flow-types.mts';
+import { nameResolver, typeName } from '../spring-names.mts';
+import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
+import type { BlockingResolver } from '../../typed/kotlin-flow-types.mts';
 
 const resolverOf: (file: KotlinFile, declared: Set<string>) => (name: string) => string[] =
   nameResolver;
