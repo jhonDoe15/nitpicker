@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import {
   trackTemporaryPath,
   untrackTemporaryPath,
@@ -36,7 +36,9 @@ function withStyleFile<Result>(style: unknown, use: (file: string | undefined) =
   if (style === undefined) {
     return use(undefined);
   }
-  const directory = trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-style-')));
+  const directory = trackPath(
+    mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-kotlin-style-')),
+  );
   try {
     const file = path.join(directory, STYLE_FILE);
     writeFileSync(file, JSON.stringify(style));

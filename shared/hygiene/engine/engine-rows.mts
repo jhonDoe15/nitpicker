@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { runEngineSync, writtenFile } from '../../engine/engine-run.mts';
 import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../values/readers.mts';
@@ -18,7 +18,7 @@ export type EngineRequest = {
 };
 
 function engineRows({ binary, commandArguments }: EngineRequest): readonly unknown[] {
-  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-hygiene-'));
+  const scratch = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-hygiene-'));
   try {
     function list(name: string, files: readonly string[] = []): string {
       return writtenFile(path.join(scratch, name), `${files.join('\n')}\n`);

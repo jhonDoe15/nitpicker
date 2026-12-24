@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../engine/engine-binary.mts';
 import { engineEnvironment } from '../../../engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../../../engine/engine-rows.mts';
@@ -43,7 +43,7 @@ function verdictsFromEngine(
   if (asked.length === 0) {
     return [];
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-solver-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-solver-'));
   try {
     const input = path.join(folder, 'questions.jsonl');
     const out = path.join(folder, 'answers.jsonl');

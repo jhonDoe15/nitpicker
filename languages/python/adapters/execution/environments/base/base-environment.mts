@@ -1,6 +1,6 @@
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { insideProject } from '../../../../libraries/project-files.mts';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   trackTemporaryPath as untypedTrack,
@@ -76,7 +76,9 @@ function requirementsPlan(
     label: 'pip',
     steps: () => {
       const { lines, constraints } = safeRequirements(projectRoot, names);
-      const scratch = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-base-')));
+      const scratch = trackTemporaryPath(
+        mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-base-')),
+      );
       const requirementsFile = path.join(scratch, 'requirements.txt');
       writeLines(requirementsFile, lines, (line) => line);
       return {
