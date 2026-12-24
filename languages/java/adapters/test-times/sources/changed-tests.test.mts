@@ -29,6 +29,7 @@ const UNTOUCHED = [
   ['a class with constructor arguments', 'class CartSpec(\n  val a: Int = 1,\n) : Library()\n'],
   ['an object', 'object CartSpec : StringSpec({\n  "adds" { }\n})\n'],
   ['a class after a class literal', 'val type = Any::class\nclass CartSpec : StringSpec({ })\n'],
+  ['a class sharing its line with a declaration', 'class CartSpec : Library(); val shared = 1\n'],
 ] as const;
 
 describe('a slow test beside other classes of its file', () => {
@@ -85,6 +86,12 @@ describe('a slow test beside other classes of its file', () => {
     expect(reported({ [SPECS]: kotlin(after) }, { [SPECS]: kotlin(before) })).toEqual([
       [SPECS, undefined],
     ]);
+  });
+});
+
+describe('a slow test whose class has no source in the project', () => {
+  it('is not counted as changed', () => {
+    expect(reported({}, {}, 'shop.GeneratedSpec')).toEqual([]);
   });
 });
 

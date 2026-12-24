@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
+import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from './lint-output.mts';
 
 const trees = temporaryTrees('nitpicker-lint-output-');
 
@@ -259,6 +259,27 @@ describe('hasUnreadWarnings', () => {
     ],
   ])('tells %s', (_, lines, expected) => {
     expect(hasUnreadWarnings(`${lines.join('\n')}\n`)).toBe(expected);
+  });
+});
+
+describe('withoutWarnings', () => {
+  const CAST = 'src/A.java:4: warning: [cast] redundant cast to List';
+  const LOG = [
+    ...[CAST, '  f((List) a, (List) b);', '    ^'],
+    ...[CAST, '  f((List) a, (List) b);', '              ^'],
+    ...['src/A.java:5: warning: [cast] redundant cast to List', '  g((List) a);', '    ^'],
+    '3 warnings',
+    '',
+  ];
+
+  it('drops one warning with its source lines for each header it is given', () => {
+    expect(withoutWarnings(LOG.join('\n'), [CAST])).toBe(LOG.slice(3).join('\n'));
+    expect(withoutWarnings(LOG.join('\n'), [CAST, CAST])).toBe(LOG.slice(6).join('\n'));
+  });
+
+  it('leaves the log alone for no header and for one that is not in it', () => {
+    expect(withoutWarnings(LOG.join('\n'), [])).toBe(LOG.join('\n'));
+    expect(withoutWarnings(LOG.join('\n'), [CAST.replace('A', 'B')])).toBe(LOG.join('\n'));
   });
 });
 

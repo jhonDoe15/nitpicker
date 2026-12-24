@@ -72,9 +72,12 @@ describe('whether a type check asks for global diagnostics', () => {
     expect(await asks({ target: 99 }, files)).toBe(false);
   });
 
-  it('finds a using declaration in a UTF-16 file', async () => {
-    const file = path.join(root, 'wide.ts');
-    writeFileSync(file, Buffer.from('\uFEFF{ using a = b(); }', 'utf16le'));
+  it.each([
+    ['little', (bytes: Buffer) => bytes],
+    ['big', (bytes: Buffer) => bytes.swap16()],
+  ])('finds a using declaration in a %s-endian UTF-16 file', async (order, ordered) => {
+    const file = path.join(root, `wide-${order}.ts`);
+    writeFileSync(file, ordered(Buffer.from('\uFEFF{ using a = b(); }', 'utf16le')));
     expect(await asks({ lib: ['lib.es2024.d.ts'] }, [file])).toBe(true);
   });
 

@@ -87,13 +87,12 @@ function suggestion(
   sites: readonly DecisionSite[],
   index: DesignIndex,
 ): string {
-  const home = sites.find(({ callable }) => callable.file === owner.type.file);
-  if (home !== undefined) {
-    const answer = `${displayName(home.callable, index)} already answers it next to ${owner.type.name}`;
-    return `${answer}; call it from the other places`;
-  }
   const form = owner.type.kind === 'enum' ? 'function' : 'method or function';
-  return `give ${owner.type.name} one ${form} that answers it, and call it from each place`;
+  const advice = `give ${owner.type.name} one ${form} that answers it, and call it from each place`;
+  const home = sites.find(({ callable }) => callable.file === owner.type.file);
+  return home === undefined
+    ? advice
+    : `${advice}, or call ${displayName(home.callable, index)} if answering it is all that does`;
 }
 
 export function repeatedPolicyDecisionFindings(

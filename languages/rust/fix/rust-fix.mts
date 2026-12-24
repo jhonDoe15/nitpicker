@@ -74,11 +74,12 @@ function formatted(
 function inMemberPackage(context: RustContext, workspace: CargoWorkspace, file: string): boolean {
   const root = path.resolve(context.projectRoot);
   const members = new Set(workspace.packages.map(({ manifestPath }) => path.resolve(manifestPath)));
-  const folder = ancestorDirectories(path.dirname(containedPath(root, file))).find(
-    (candidate) => candidate === root || existsSync(path.join(candidate, MANIFEST)),
-  );
-  const manifest = path.join(folder ?? root, MANIFEST);
-  return existsSync(manifest) && (members.has(manifest) || members.has(realpathSync(manifest)));
+  const folders = ancestorDirectories(path.dirname(containedPath(root, file)));
+  const manifest = folders
+    .slice(0, folders.indexOf(root) + 1)
+    .map((folder) => path.join(folder, MANIFEST))
+    .find((candidate) => existsSync(candidate));
+  return manifest !== undefined && (members.has(manifest) || members.has(realpathSync(manifest)));
 }
 
 function rustFormatter(

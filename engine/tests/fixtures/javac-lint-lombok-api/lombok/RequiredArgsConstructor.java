@@ -7,4 +7,6 @@ import java.lang.annotation.Target;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.SOURCE)
-public @interface RequiredArgsConstructor {}
+public @interface RequiredArgsConstructor {
+    String staticName() default "";
+}

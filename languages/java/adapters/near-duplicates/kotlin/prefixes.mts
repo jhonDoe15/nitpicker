@@ -24,9 +24,6 @@ function isChain(node: Node): boolean {
 function prefixOperand(node: Node): Node | undefined {
   const pending = [node];
   for (const current of pending) {
-    if (current.hasError) {
-      return undefined;
-    }
     if (isPrefix(current)) {
       return required(current, 'argument');
     }

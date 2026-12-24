@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { placesOf } from '../../../../../../shared/rules/design/test-support/places.mts';
 import { type ProjectFacts, byId, factsOfFiles } from '../../test-support/project.mts';
 
 const FILES = {
@@ -162,5 +163,40 @@ describe('calls, forwards and references at unusual sites', () => {
     ['src/calls.ts#Maker.make', [{ target: 'src/calls.ts#Thing.constructor', line: 25 }]],
   ])('gives no receiver to the construction or element in %s', (id, calls) => {
     expect(byId(facts.callables, id).calls).toEqual(calls);
+  });
+
+  it('places a call that is a whole statement in the list it runs in', () => {
+    const steps = factsOfFiles({
+      'src/job.ts': `
+export class Job { open(): void {} async send(): Promise<void> {} close(): void {} }
+export async function run(job: Job, mode: number): Promise<void> {
+  job.open();
+  try {
+    await job.send();
+    try { job.send(); } finally { job.close(); }
+  } catch { job.close(); } finally { job.close(); }
+  switch (mode) { case 1: job.open(); job.close(); break; default: job.open(); }
+  void job.open();; (await job.send());
+  if (mode > 2) job.close();
+  return job.send();
+}
+`,
+    });
+
+    expect(placesOf(byId(steps.callables, 'src/job.ts#run').calls ?? [])).toEqual([
+      'open 0:0',
+      'send 0:1',
+      'send 0:2',
+      'close 0:3',
+      'close 1:0',
+      'close 0:4',
+      'open 2:0',
+      'close 2:1',
+      'open 3:0',
+      'open 0:6',
+      'send 0:7',
+      'close',
+      'send',
+    ]);
   });
 });

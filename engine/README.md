@@ -291,6 +291,15 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
+and Maven runs drop `PathFromParameter` there. Every call in the build outside tests must pass a literal, a constant, a
+system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A constant
+is a `static final` string literal of the calling class or a compile-time constant written `Name.FIELD`; a static import is
+not followed. A method keeps its finding when its module is published or not whole, when a string or resource names it,
+when a method reference takes it, when it or a method it overrides carries an annotation `unused_methods/framework.rs`
+does not list as harmless, when its class or a class below it carries such a one or extends a type outside the build,
+when its name starts with `set` or it takes `...`, when it assigns the parameter, when a caller is not Java, and when
+only tests call it. So does a line that also builds a path in a lambda, a constructor or a field.
 `sharedTestBases` lists the classes named like a test that a class of another module extends (`test_bases.rs`); the same
 runs drop `TestClassWithoutTestCases` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
@@ -2033,7 +2042,10 @@ fixture and a still-reported twin for each.
   - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
   - no class of the file extends the job class, which could call its `run()` through `super`;
   - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
-    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+    and the top-level class names it nowhere but bare or on `this` in the job class itself. A package-private field
+    counts too when no class of the run extends the job class and no other top-level class of its
+    file or package takes a field of that name from the job class or from an object of unknown type
+    (`entries/package_uses.rs`).
 
   The rest of the file is read once per top-level class, and only for a class that has a job entry.
 
@@ -4774,10 +4786,21 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
-The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
-the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
-found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
-and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
+Known differences from javac:
+
+- A cast to a raw type that the code does not compile without is not reported (#5113), when the engine can show it: a
+  branch of the `?:` or `switch` it is on does not fit the type arguments the place wants
+  (`List<Integer> x = (List) (f ? raw : names)`), or the call it is on returns a type javac infers and fits two
+  overloads (`new EnumMap((Class) load())`). javac calls such a cast redundant because the operand has that type once
+  it is there. The report names each as `needed-cast`, so that nitpicker drops the row javac gives for a file handed
+  back to it. Needed casts that only a full type inference can tell are still reported, as javac does.
+- With `--lombok` (#4519) the members Lombok writes come from the class files of the compile (`--classes`), and a row on
+  a field is given once, where javac gives it once more for each member Lombok wrote from the field. A type annotation
+  that is part of a raw type's name (`found raw type: @lombok.NonNull List`) is left out. A file with
+  `@Getter(lazy = true)`, `@Delegate`, `@ExtensionMethod` or a Lombok annotation the engine does not know is handed back.
+
+`parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json` and the class files of the
+`lombok` fixtures, and a test in `tests/javac_lint.rs` lists what differs on them.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then

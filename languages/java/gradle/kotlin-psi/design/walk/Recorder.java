@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.collect.Branches;
+import nitpicker.kotlinpsi.design.collect.Statements;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Source;
 import nitpicker.kotlinpsi.design.model.Ty;
@@ -79,7 +80,8 @@ final class Recorder {
         m(
             "target", target.id, "line", source.line(call.getCalleeExpression()), "receiver", key,
             "cleanup", cleanup(), "branch", branches.active(),
-            "mutation", target.constructor() ? null : mutations.of(Ps.selectorCall(call))));
+            "mutation", target.constructor() ? null : mutations.of(Ps.selectorCall(call)),
+            "statement", key == null ? null : Statements.placeOf(Ps.selectorCall(call))));
   }
 
   void closeAfterUse(KtExpression receiver, KtCallExpression call) {

@@ -1,0 +1,72 @@
+{
+  "id": "caller-protocol-java",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "shenyu",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "halo",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "export-session",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1c9e8b93afb7",
+          "rule": "caller-protocol",
+          "file": "src/main/java/se/citerus/dddsample/export/ExportSession.java",
+          "line": 3,
+          "message": "3 callers repeat the same steps on ExportSession: begin -> write -> finish (OwnerExport.export (src/main/java/se/citerus/dddsample/export/OwnerExport.java:5), PetExport.export (src/main/java/se/citerus/dddsample/export/PetExport.java:5), VisitExport.export (src/main/java/se/citerus/dddsample/export/VisitExport.java:5)). Give ExportSession one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/main/java/se/citerus/dddsample/export/ExportSession.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "28589f8f62c4",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/se/citerus/dddsample/export/ExportSession.java",
+          "line": 3,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

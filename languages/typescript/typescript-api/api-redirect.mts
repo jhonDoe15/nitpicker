@@ -85,8 +85,8 @@ function resolvedOrUndefined(
   }
 }
 
-function fromPackage(context: ResolveContext): boolean {
-  return context.parentURL?.includes('/node_modules/') === true;
+function packageImporter({ parentURL }: ResolveContext): string | undefined {
+  return parentURL?.includes('/node_modules/') === true ? parentURL : undefined;
 }
 
 function apiFile(apiRoot: string, specifier: string): string {
@@ -106,12 +106,13 @@ function keptByProject(file: string, parent: string): boolean {
 
 export function apiResolution(apiRoot: string): ResolveHook {
   return (specifier, context, nextResolve) => {
-    if (!(API_SPECIFIER.test(specifier) && fromPackage(context))) {
+    const importer = packageImporter(context);
+    if (importer === undefined || !API_SPECIFIER.test(specifier)) {
       return nextResolve(specifier, context);
     }
     const installed = resolvedOrUndefined(nextResolve, 'typescript', context);
     const file = installed?.url.startsWith('file:') === true ? fileURLToPath(installed.url) : '';
-    if (file !== '' && (drivesApi(file) || keptByProject(file, context.parentURL ?? ''))) {
+    if (file !== '' && (drivesApi(file) || keptByProject(file, importer))) {
       return nextResolve(specifier, context);
     }
     const bundled = apiFile(apiRoot, specifier);

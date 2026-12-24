@@ -13,7 +13,7 @@ export const ROOT_CONTEXT: AlignContext = Object.freeze({
   callee: false,
 });
 
-const MATCHED_CONDITION = 'let_condition';
+const PATTERN_HOLDERS = new Set<string | undefined>(['let_condition', 'match_pattern']);
 const WRITE_TARGETS: Readonly<Record<string, number>> = {
   declare: 1,
   parameter: 1,
@@ -25,7 +25,7 @@ const WRITE_TARGETS: Readonly<Record<string, number>> = {
 function isWritten({ kind, value }: TreeNode, index: number): boolean {
   return (
     WRITE_TARGETS[kind] === index ||
-    (kind === 'expression' && value === MATCHED_CONDITION && index === 0)
+    (kind === 'expression' && PATTERN_HOLDERS.has(value) && index === 0)
   );
 }
 
