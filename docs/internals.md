@@ -494,6 +494,35 @@ It does not see actions declared inside a component, a change by id that the act
 an action that checks who is signed in but not whether the record is theirs. Like the other `structure` rules it reads
 the configured source roots only.
 
+## Requests without a route (`engine/src/typescript/missing_routes/`)
+
+`nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
+listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
+folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
+live.
+
+An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
+`pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
+to `fetch`, axios, `sendBeacon` or `EventSource` in one step, also from another package.
+
+A finding is one of two kinds. Every route that Next.js may pick for the address refuses the method: an `app` route
+file accepts what it exports, and a `pages/api` handler takes every method unless a check of the method, alone and at
+its start, ends in an error, or its last branch does. Or nothing serves the address although the app has another route
+under its first segment. `data.subject` is `PATCH /api/templates/*` or `/api/teams`.
+
+A value in an address that is named like a record id stands for the dynamic segment beside it. Any other value may
+also name a fixed route or hold several segments. A method and an address that depend on the same condition are paired.
+
+It stays silent when something else may answer: a rewrite or redirect of the Next.js, Vercel or Netlify settings
+that covers the address or cannot be read, a page, public file or static file name, a static export, a mock server,
+a Vercel function in `api/`, a middleware that rewrites, names the address or imports a package other than a few
+that only let through or refuse, and another JavaScript server or Next.js app with the route. A server or app in
+another package silences only a missing route. It is silent too for an address, method or `fetch` it cannot read for
+certain.
+
+It does not follow objects of helper methods, forms, chat hooks or `Request` objects, other frameworks with file
+routes, or addresses that lack the `basePath`.
+
 ## Props kept in state (`engine/src/typescript/stale_copy/`)
 
 `nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and

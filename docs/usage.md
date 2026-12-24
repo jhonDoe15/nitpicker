@@ -2226,6 +2226,9 @@ remove it. The same rules run on every preset whose column in the
 - `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
   record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
   that the action leaves to a helper is not followed.
+- `request-without-route` (TypeScript and JavaScript): a request from a Next.js app to an address of its own that
+  no route serves, or with a method that the route refuses. Forms, helper objects and `Request` objects are not
+  followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.

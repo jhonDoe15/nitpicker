@@ -1,0 +1,45 @@
+=== a_repository_with_two_next_apps_and_a_package
+--- package.json
+{ "private": true, "workspaces": ["apps/*", "packages/*"] }
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@acme/http": ["packages/http/src/index.ts"] } } }
+--- packages/http/package.json
+{ "name": "@acme/http", "main": "src/index.ts" }
+--- packages/http/src/index.ts
+export class HttpError extends Error {}
+export async function send<T>(address: string, options?: RequestInit): Promise<T> {
+  const answer = await fetch(address, { credentials: 'same-origin', ...options });
+  if (!answer.ok) throw new HttpError(answer.statusText);
+  return answer.json();
+}
+export const ping = () => fetch('/api/ping');
+--- apps/web/package.json
+{ "name": "web", "dependencies": { "next": "16.0.0", "@acme/http": "workspace:*" } }
+--- apps/web/app/api/members/route.ts
+export async function GET() { return Response.json([]); }
+--- apps/web/app/api/members/[memberId]/route.ts
+export async function PATCH() { return Response.json({}); }
+--- apps/web/app/(dashboard)/members/page.tsx
+'use client';
+import { send } from '@acme/http';
+export default function Members() {
+  const load = () => send('/api/members');
+  const invite = (email: string) =>
+    send('/api/members', { method: 'POST', body: email }); //~ POST /api/members
+  const promote = (memberId: string) => send(`/api/members/${memberId}`, { method: 'PATCH' });
+  const remove = (memberId: string) =>
+    send(`/api/members/${memberId}`, { method: 'DELETE' }); //~ DELETE /api/members/*
+  const billing = () => send('/api/billing');
+  const usage = () => send('/api/usage'); //~ /api/usage
+  return <button onClick={() => [load, invite, promote, remove, billing, usage]}>members</button>;
+}
+--- apps/admin/package.json
+{ "name": "admin", "dependencies": { "next": "16.0.0" } }
+--- apps/admin/next.config.js
+module.exports = { basePath: '/admin' };
+--- apps/admin/app/api/billing/route.ts
+export async function GET() { return Response.json({}); }
+--- apps/admin/lib/billing.ts
+export const billing = () => fetch('/admin/api/billing');
+export const refund = () => fetch('/admin/api/billing', { method: 'POST' }); //~ POST /admin/api/billing
+export const members = () => fetch('/api/members');

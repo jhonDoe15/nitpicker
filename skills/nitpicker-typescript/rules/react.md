@@ -51,6 +51,8 @@ exception route in the message: write that form, don't work around the rule.
 - A server action checks who is signed in, and that this user may change this record, before it writes, also when only
   a protected page calls it: every action the browser imports is a public endpoint
   (`structure/server-action-without-auth`, report-only).
+- A request to an own API route names a route that exists, with a method that the route file exports
+  (`structure/request-without-route`, report-only).
 - A component that copies a prop into `useState` gets a `key` that changes with the record it shows, such as
   `<EditForm key={user.id} user={user} />`, when its parent can pick another record while it stays on screen
   (`structure/stale-prop-copy`, report-only).

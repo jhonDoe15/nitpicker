@@ -1,0 +1,179 @@
+=== a_method_that_the_route_file_does_not_export
+--- app/api/templates/[id]/route.ts
+export async function GET() { return Response.json({}); }
+export async function PUT() { return Response.json({}); }
+export async function DELETE() { return Response.json({}); }
+--- app/templates/[id]/edit/page.tsx
+'use client';
+export default function Edit({ params }: { params: { id: string } }) {
+  const save = async (values: object) => {
+    const body = JSON.stringify(values);
+    await fetch(`/api/templates/${params.id}`, { method: 'PATCH', body }); //~ PATCH /api/templates/*
+  };
+  return <button onClick={() => save({ title: 'a' })}>save</button>;
+}
+=== a_request_without_a_method_is_a_get
+--- app/api/reports/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/reports.ts
+export const reports = () => fetch('/api/reports').then((answer) => answer.json()); //~ GET /api/reports
+export const cached = () => fetch('/api/reports', { cache: 'no-store' }); //~ GET /api/reports
+=== a_fixed_path_that_only_the_dynamic_route_takes
+--- app/api/documents/[id]/route.ts
+export async function GET() { return Response.json({}); }
+export async function DELETE() { return Response.json({}); }
+--- lib/documents.ts
+export const compile = () => fetch('/api/documents/latex', { method: 'POST' }); //~ POST /api/documents/latex
+export const read = () => fetch('/api/documents/latex');
+=== a_fixed_route_wins_over_the_dynamic_one_that_has_the_method
+--- app/api/posts/new/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/posts/[id]/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/posts.ts
+export const draft = () => fetch('/api/posts/new'); //~ GET /api/posts/new
+=== one_branch_of_the_method_is_not_accepted
+--- app/api/cart/route.ts
+export async function POST() { return Response.json({}); }
+export async function PUT() { return Response.json({}); }
+--- hooks/use-cart.ts
+export const edit = (quantity: number) =>
+  fetch('/api/cart', { method: quantity === 0 ? 'DELETE' : 'PUT', body: `${quantity}` }); //~ DELETE /api/cart
+=== the_method_that_belongs_to_the_address_of_the_same_condition
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+export async function POST() { return Response.json({}); }
+--- app/api/users/[id]/route.ts
+export async function GET() { return Response.json({}); }
+export async function PATCH() { return Response.json({}); }
+--- lib/users.ts
+export async function save(user: { id?: string }) {
+  const address = user.id ? `/api/users/${user.id}` : '/api/users';
+  const method = user.id ? 'PUT' : 'POST';
+  return fetch(address, { method, body: JSON.stringify(user) }); //~ PUT /api/users/*
+}
+=== a_record_id_never_means_the_fixed_route_beside_it
+--- app/api/posts/[id]/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/posts/order/route.ts
+export async function PATCH() { return Response.json({}); }
+--- lib/posts.ts
+export const rename = (post: { id: string }, title: string) =>
+  fetch(`/api/posts/${post.id}`, { method: 'PATCH', body: title }); //~ PATCH /api/posts/*
+export const retitle = (postId: string) =>
+  fetch(`/api/posts/${encodeURIComponent(postId)}`, { method: 'PATCH' }); //~ PATCH /api/posts/*
+=== a_longer_route_does_not_help_a_record_id
+--- app/api/conversations/[id]/route.ts
+export async function DELETE() { return Response.json({}); }
+--- app/api/conversations/[id]/messages/route.ts
+export async function PATCH() { return Response.json({}); }
+--- lib/sync.ts
+export const update = (id: number) =>
+  fetch(`/api/conversations/${id}`, { method: 'PATCH' }); //~ PATCH /api/conversations/*
+=== patch_in_lower_case_is_another_method
+--- app/api/tasks/route.ts
+export async function PATCH() { return Response.json({}); }
+export async function POST() { return Response.json({}); }
+--- lib/tasks.ts
+export const finish = () => fetch('/api/tasks', { method: 'patch' }); //~ patch /api/tasks
+export const add = () => fetch('/api/tasks', { method: 'post' });
+=== a_type_a_comment_or_a_lower_case_export_is_no_handler
+--- app/api/notes/route.ts
+export type PUT = { title: string };
+export async function GET() { return Response.json([]); }
+export async function patch() { return Response.json({}); }
+// export async function DELETE() { return Response.json({}); }
+async function POST() { return Response.json({}); }
+--- lib/notes.ts
+export const put = () => fetch('/api/notes', { method: 'PUT' }); //~ PUT /api/notes
+export const patch = () => fetch('/api/notes', { method: 'PATCH' }); //~ PATCH /api/notes
+export const drop = () => fetch('/api/notes', { method: 'DELETE' }); //~ DELETE /api/notes
+export const post = () => fetch('/api/notes', { method: 'POST' }); //~ POST /api/notes
+=== a_handler_exported_as_default_answers_nothing_in_a_route_file
+--- app/api/ping/route.ts
+export default function handler() { return Response.json({}); }
+--- lib/ping.ts
+export const ping = () => fetch('/api/ping'); //~ GET /api/ping
+=== handlers_exported_again_under_other_names_count_by_their_new_name
+--- lib/handlers.ts
+export async function read() { return Response.json({}); }
+--- app/api/feed/route.ts
+import { read } from '../../../lib/handlers';
+export { read as GET };
+--- app/api/items/route.ts
+export { read as POST } from '../../../lib/handlers';
+--- lib/feed.ts
+export const push = () => fetch('/api/feed', { method: 'POST' }); //~ POST /api/feed
+export const items = () => fetch('/api/items'); //~ GET /api/items
+=== everything_exported_again_from_a_module_that_can_be_read
+--- lib/handlers.ts
+export const GET = () => Response.json({});
+--- app/api/feed/route.ts
+export * from '../../../lib/handlers';
+--- lib/feed.ts
+export const push = () => fetch('/api/feed', { method: 'POST' }); //~ POST /api/feed
+=== a_catch_all_route_with_the_wrong_handlers
+--- app/api/files/[...path]/route.ts
+export const { GET, HEAD } = { GET: () => new Response(), HEAD: () => new Response() };
+--- lib/files.ts
+export const drop = (name: string) =>
+  fetch(`/api/files/images/${name}`, { method: 'DELETE' }); //~ DELETE /api/files/images/*
+=== a_page_handler_that_lets_only_some_methods_in
+--- pages/api/orders.ts
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).end();
+  res.json({});
+}
+--- pages/api/items/[id].ts
+export default function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'DELETE') {
+    res.setHeader('Allow', 'GET, DELETE');
+    res.status(400).json({ error: 'Method not allowed' });
+    return;
+  }
+  res.json({});
+}
+--- pages/api/tags.ts
+export default function handler({ method }, res) {
+  if (!['GET', 'POST'].includes(method)) throw new Error('Invalid method');
+  res.json({});
+}
+--- lib/shop.ts
+export const orders = () => fetch('/api/orders'); //~ GET /api/orders
+export const rename = (id: string) => fetch(`/api/items/${id}`, { method: 'PUT' }); //~ PUT /api/items/*
+export const drop = () => fetch('/api/tags', { method: 'DELETE' }); //~ DELETE /api/tags
+=== a_page_handler_that_refuses_every_other_method_at_its_end
+--- pages/api/orders.ts
+const handler = async (req, res) => {
+  switch (req.method) {
+    case 'GET':
+      return res.json([]);
+    case 'POST': {
+      return res.status(201).json({});
+    }
+    default:
+      return res.status(405).end(`Method ${req.method} Not Allowed`);
+  }
+};
+export default handler;
+--- pages/api/items.ts
+export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    return res.json([]);
+  } else if (req.method === 'POST') {
+    return res.json({});
+  } else {
+    return res.status(405).end();
+  }
+}
+--- lib/shop.ts
+export const drop = () => fetch('/api/orders', { method: 'DELETE' }); //~ DELETE /api/orders
+export const put = () => fetch('/api/items', { method: 'PUT' }); //~ PUT /api/items
+=== a_route_in_a_folder_that_looks_like_build_output_or_a_test
+--- app/api/graph/[id]/build/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/test/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/graph.ts
+export const built = (id: string) => fetch(`/api/graph/${id}/build`); //~ GET /api/graph/*/build
+export const run = () => fetch('/api/test', { method: 'POST' }); //~ POST /api/test

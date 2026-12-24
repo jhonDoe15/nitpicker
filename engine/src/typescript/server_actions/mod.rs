@@ -3,6 +3,7 @@
 //! public endpoint, also when only a protected page calls it.
 mod graph;
 mod names;
+pub(crate) use names::is_id;
 mod scan;
 
 use crate::engine::report::{self, Reason};

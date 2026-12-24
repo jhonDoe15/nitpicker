@@ -4,6 +4,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   listItemFetch: 'list-item-fetch',
   undefinedClientEnv: 'undefined-client-env',
   serverActionWithoutAuth: 'server-action-without-auth',
+  requestWithoutRoute: 'request-without-route',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
@@ -42,6 +43,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_SCRIPTS,
       limit:
         "report-only: an exported function of a `'use server'` module that a component or hook imports and that itself updates or deletes the record whose id its caller passes, without a check of who is signed in, in an app where most writing actions, and three or more, make one; an action that only creates, only counts, picks the record by a secret, is named like part of signing in or like something visitors do, writes through a database client that acts as the signed-in user, or calls something that may be a check is left alone",
+    },
+    {
+      id: ids.requestWithoutRoute,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a request from a Next.js app to an address of its own with a method that the route file does not export, or that no route serves while the app has other routes under the same first segment; addresses that a rewrite, redirect, middleware, page, public file, mock or other server may answer, static exports, requests whose address, method or `fetch` cannot be read, and requests in tests, stories and shared packages are left alone',
     },
     {
       id: ids.stalePropCopy,

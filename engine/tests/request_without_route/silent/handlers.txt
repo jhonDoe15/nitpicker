@@ -1,0 +1,136 @@
+=== handlers_exported_in_every_usual_way
+--- lib/handlers.ts
+export const read = () => new Response();
+export const POST = () => new Response();
+--- app/api/a/route.ts
+export const GET = withAuth(async () => new Response());
+export const POST = GET, PUT = GET;
+function withAuth(handler) { return handler; }
+--- app/api/b/route.ts
+const handler = () => new Response();
+export { handler as GET, handler as POST };
+--- app/api/c/route.ts
+import { handlers } from '../../../auth';
+export const { GET, POST } = handlers;
+--- app/api/d/route.ts
+export { read as GET, POST } from '../../../lib/handlers';
+--- app/api/e/route.ts
+export * from '../../../lib/handlers';
+--- app/api/f/route.ts
+import { toNextJsHandler } from 'better-auth/next-js';
+export const { GET, POST: POST } = toNextJsHandler({});
+--- lib/all.ts
+const send = { method: 'POST' };
+export const all = () => [
+  fetch('/api/a'), fetch('/api/a', { method: 'PUT' }),
+  fetch('/api/b'), fetch('/api/b', send),
+  fetch('/api/c'), fetch('/api/c', send),
+  fetch('/api/d'), fetch('/api/d', send),
+  fetch('/api/e', send),
+  fetch('/api/f'), fetch('/api/f', send),
+];
+=== everything_exported_again_from_a_module_that_cannot_be_read
+--- app/api/feed/route.ts
+export * from '@acme/feed-routes';
+--- app/api/items/route.js
+module.exports = require('../../../lib/items');
+--- lib/feed.ts
+export const push = () => [fetch('/api/feed', { method: 'POST' }), fetch('/api/items', { method: 'POST' })];
+=== head_comes_with_get_and_options_with_every_route
+--- app/api/files/route.ts
+export async function GET() { return new Response(); }
+--- lib/files.ts
+export const size = () => fetch('/api/files', { method: 'HEAD' });
+export const allowed = () => fetch('/api/files', { method: 'OPTIONS' });
+=== a_method_in_lower_case_that_fetch_corrects
+--- app/api/tasks/route.ts
+export async function POST() { return new Response(); }
+export async function PUT() { return new Response(); }
+export async function DELETE() { return new Response(); }
+--- lib/tasks.ts
+export const all = () => ['post', 'put', 'delete'].map((method) => fetch('/api/tasks', { method }));
+export const add = () => fetch('/api/tasks', { method: 'post' });
+export const put = () => fetch('/api/tasks', { method: 'Put' });
+export const drop = () => fetch('/api/tasks', { method: 'delete' });
+=== a_page_handler_that_takes_every_method_or_does_not_say
+--- pages/api/any.ts
+export default function handler(req, res) { res.json({ method: req.method }); }
+--- pages/api/some.ts
+export default function handler(req, res) {
+  if (req.method === 'POST') console.log(req.body);
+  res.json({});
+}
+--- pages/api/rest.ts
+export default function handler(req, res) {
+  if (req.method === 'POST') return create(req, res);
+  if (req.method === 'DELETE') return res.status(405).end();
+  return list(req, res);
+}
+--- pages/api/router.ts
+import { createRouter } from 'next-connect';
+const router = createRouter();
+router.get((req, res) => res.json([])).use(extra);
+export default router.handler();
+--- pages/api/checked.ts
+import { allow } from '../../lib/allow';
+export default allow(['GET'], (req, res) => res.json([]));
+--- lib/all.ts
+export const all = () => ['any', 'some', 'rest', 'router', 'checked'].map((name) => name);
+export const any = () => fetch('/api/any', { method: 'DELETE' });
+export const some = () => fetch('/api/some', { method: 'PUT' });
+export const rest = () => fetch('/api/rest');
+export const router = () => fetch('/api/router', { method: 'POST' });
+export const checked = () => fetch('/api/checked', { method: 'POST' });
+=== a_page_handler_whose_refusal_depends_on_more_than_the_method
+--- pages/api/revalidate.ts
+export default function handler(req, res) {
+  if (req.method !== 'POST' && process.env.NODE_ENV === 'production') return res.status(405).end();
+  if (req.method !== 'POST') console.warn('use POST');
+  res.json({});
+}
+--- pages/api/callback.ts
+export default function handler(req, res) {
+  if (req.method !== 'GET') return res.status(200).end();
+  res.json({});
+}
+--- lib/revalidate.ts
+export const revalidate = () => [fetch('/api/revalidate'), fetch('/api/callback', { method: 'POST' })];
+=== a_page_handler_that_lets_the_method_in
+--- pages/api/orders.ts
+export default function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end();
+  res.json({});
+}
+--- pages/api/items.ts
+export default function handler(req, res) {
+  switch (req.method) {
+    case 'GET':
+    case 'PUT':
+      return res.json([]);
+    default:
+      return res.status(405).end();
+  }
+}
+--- lib/shop.ts
+export const all = () => [
+  fetch('/api/orders'),
+  fetch('/api/orders', { method: 'POST' }),
+  fetch('/api/items', { method: 'PUT' }),
+  fetch('/api/items'),
+];
+=== a_page_handler_that_answers_a_method_before_it_refuses_the_rest
+--- pages/api/orders.ts
+export default function handler(req, res) {
+  if (req.method === 'GET') return res.json([]);
+  if (req.method !== 'POST') return res.status(405).end();
+  res.json({});
+}
+--- pages/api/items.ts
+export default function handler(req, res) {
+  if (req.query.strict) {
+    if (req.method !== 'POST') return res.status(405).end();
+  }
+  res.json([]);
+}
+--- lib/shop.ts
+export const all = () => [fetch('/api/orders'), fetch('/api/items')];

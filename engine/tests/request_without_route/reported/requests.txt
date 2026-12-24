@@ -1,0 +1,87 @@
+=== the_address_put_together_in_other_ways
+--- app/api/tasks/[id]/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/tasks.ts
+const API = '/api/tasks';
+const options = { method: 'PATCH', body: '{}' };
+export const joined = (id: string) => fetch('/api/tasks/' + id, { method: 'PATCH' }); //~ PATCH /api/tasks/*
+export const constant = (id: string) => fetch(`${API}/${id}?full=1`, options); //~ PATCH /api/tasks/*
+export const origin = (id: string) =>
+  fetch(`${window.location.origin}/api/tasks/${id}#a`, options); //~ PATCH /api/tasks/*
+export const slash = (id: string) => window.fetch(`/api/tasks/${id}/`, options); //~ PATCH /api/tasks/*
+export const spread = (id: string) =>
+  fetch(`${API}/${id}`, { ...options, method: 'PUT' as const }); //~ PUT /api/tasks/*
+=== an_address_object_of_the_same_site
+--- app/api/search/route.ts
+export async function POST() { return Response.json([]); }
+--- lib/search.ts
+export function search(text: string) {
+  const url = new URL('/api/search', window.location.origin);
+  url.searchParams.set('q', text);
+  return fetch(url); //~ GET /api/search
+}
+export const suggest = () => fetch(new URL('/api/suggest', location.href).toString()); //~ /api/suggest
+=== a_query_glued_to_the_address
+--- app/api/search/route.ts
+export async function POST() { return Response.json([]); }
+--- lib/search.ts
+export function search(text?: string) {
+  const query = text ? `?q=${text}` : '';
+  return fetch(`/api/search${query}`); //~ GET /api/search
+}
+=== addresses_kept_in_another_module
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/addresses.ts
+export const TASKS = '/api/tasks';
+export const API = { tasks: '/api/tasks', teams: '/api/teams' } as const;
+--- lib/tasks.ts
+import { API, TASKS } from './addresses';
+export const add = () => fetch(TASKS, { method: 'POST' }); //~ POST /api/tasks
+export const teams = () => fetch(API.teams); //~ /api/teams
+export const tasks = () => fetch(API.tasks);
+=== axios_in_each_of_its_forms
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/tasks.ts
+import axios from 'axios';
+export const add = () => axios.post('/api/tasks', { title: 'a' }); //~ POST /api/tasks
+export const put = () => axios.put<{ id: string }>('/api/tasks', {}, { timeout: 100 }); //~ PUT /api/tasks
+export const drop = () => axios.delete('/api/tasks'); //~ DELETE /api/tasks
+export const whole = () => axios({ url: '/api/tasks', method: 'patch' }); //~ PATCH /api/tasks
+export const request = () => axios.request({ method: 'POST', url: '/api/tasks' }); //~ POST /api/tasks
+export const teams = () => axios.get('/api/teams'); //~ /api/teams
+export const read = () => axios('/api/tasks');
+=== an_axios_client_with_an_address_of_this_site
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+import axios from 'axios';
+export const api = axios.create({ baseURL: '/api', timeout: 1000 });
+export default axios.create({ headers: { 'x-app': 'shop' } });
+--- lib/tasks.ts
+import http, { api } from './http';
+export const add = () => api.post('/tasks', {}); //~ POST /api/tasks
+export const same = () => api.get('tasks');
+export const teams = () => api.get('teams'); //~ /api/teams
+export const drop = () => http.delete('/api/tasks'); //~ DELETE /api/tasks
+=== a_beacon_is_a_post_and_an_event_source_a_get
+--- app/api/track/route.ts
+export async function GET() { return new Response(); }
+--- app/api/events/route.ts
+export async function POST() { return new Response(); }
+--- lib/track.ts
+export const track = () => navigator.sendBeacon('/api/track', '{}'); //~ POST /api/track
+export const listen = () => new EventSource('/api/events'); //~ GET /api/events
+=== a_request_in_server_code_or_plain_javascript
+--- src/app/api/tasks/route.js
+export const GET = async () => Response.json([]);
+--- src/lib/tasks.js
+export async function add() {
+  return await fetch('/api/tasks', { method: 'POST' }); //~ POST /api/tasks
+}
+--- src/app/tasks/page.jsx
+export default async function Page() {
+  const answer = await fetch('/api/teams'); //~ /api/teams
+  return <p>{answer.status}</p>;
+}

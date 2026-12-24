@@ -82,6 +82,7 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/engine-checks/project-checks/engine-rule-findings.mjs',
   'shared/engine-checks/project-checks/script-checks.mjs',
   'shared/engine-checks/project-checks/server-actions/server-actions.mjs',
+  'shared/engine-checks/project-checks/missing-routes/missing-routes.mjs',
   'shared/project-rules/families/stated-rules.mjs',
   'shared/project-rules/families/project-check-rules.mjs',
 ];

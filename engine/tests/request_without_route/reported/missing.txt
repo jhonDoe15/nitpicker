@@ -1,0 +1,194 @@
+=== an_address_that_no_file_serves
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/settings/page.tsx
+'use client';
+export default function Settings() {
+  const remove = async () => {
+    const answer = await fetch('/api/user/delete-account', { method: 'DELETE' }); //~ /api/user/delete-account
+    if (!answer.ok) throw new Error('failed');
+  };
+  return <button onClick={remove}>delete</button>;
+}
+=== the_method_does_not_have_to_be_known
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const send = (options: RequestInit) => fetch('/api/members', options); //~ /api/members
+=== an_address_one_folder_too_short_or_too_long
+--- app/api/auth/admin/route.ts
+export async function GET() { return new Response(null); }
+--- lib/admin.ts
+export const short = () => fetch('/api/admin'); //~ /api/admin
+export const long = () => fetch('/api/auth/admin/list'); //~ /api/auth/admin/list
+=== a_record_below_a_route_that_has_none
+--- app/api/kg/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/graph.ts
+export const build = (docId: string) => fetch(`/api/kg/${docId}/build`, { method: 'POST' }); //~ /api/kg/*/build
+export const one = (docId: string) => fetch(`/api/kg/${docId}`); //~ /api/kg/*
+=== a_catch_all_needs_at_least_one_segment
+--- app/api/files/[...path]/route.ts
+export async function GET() { return new Response(); }
+--- app/api/pages/[[...path]]/route.ts
+export async function GET() { return new Response(); }
+--- lib/files.ts
+export const files = () => fetch('/api/files'); //~ /api/files
+export const pages = () => fetch('/api/pages');
+=== another_case_is_another_address
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const users = () => fetch('/api/Users'); //~ /api/Users
+=== a_private_folder_serves_nothing
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/_internal/jobs/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/jobs.ts
+export const jobs = () => fetch('/api/_internal/jobs'); //~ /api/_internal/jobs
+=== the_names_of_groups_and_slots_are_not_in_the_address
+--- app/api/(shop)/orders/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/orders.ts
+export const orders = () => fetch('/api/shop/orders'); //~ /api/shop/orders
+=== a_file_beside_the_route_is_no_route
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/users/export.ts
+export async function GET() { return new Response(); }
+--- app/api/reports/route.test.ts
+export async function GET() { return new Response(); }
+--- lib/users.ts
+export const all = () => fetch('/api/users/export'); //~ /api/users/export
+export const reports = () => fetch('/api/reports'); //~ /api/reports
+=== a_route_that_was_commented_out_or_written_as_mjs
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/teams/route.mjs
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_file_of_the_pages_folder_without_the_pages_ending
+--- next.config.js
+module.exports = { pageExtensions: ['page.tsx', 'page.ts'] };
+--- pages/api/users.page.ts
+export default (req, res) => res.json([]);
+--- pages/api/teams.ts
+export default (req, res) => res.json([]);
+--- lib/teams.ts
+export const users = () => fetch('/api/users');
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_failure_that_the_code_swallows_still_never_works
+--- app/api/contacts/route.ts
+export async function GET() { return Response.json([]); }
+--- hooks/use-tags.ts
+export async function tags() {
+  try {
+    const answer = await fetch('/api/tags').catch(() => null); //~ /api/tags
+    return answer?.ok ? answer.json() : [];
+  } catch {
+    return [];
+  }
+}
+=== both_addresses_of_a_condition_are_requested
+--- app/api/likes/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/likes.ts
+export const toggle = (on: boolean) => fetch(on ? '/api/likes' : '/api/unlike', { method: 'POST' }); //~ /api/unlike
+=== an_address_outside_api_beside_routes_of_its_own
+--- app/auth/confirm/route.ts
+export async function GET() { return new Response(); }
+--- app/auth/login/page.tsx
+export default function Login() { return <form />; }
+--- lib/auth.ts
+export const logout = () => fetch('/auth/logout', { method: 'POST' }); //~ /auth/logout
+=== rules_of_the_config_that_do_not_cover_the_address
+--- next.config.ts
+import { withSentryConfig } from '@sentry/nextjs';
+const config = {
+  async rewrites() {
+    return [
+      { source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' },
+      { source: '/api/v:version(\\d+)/:path*', destination: 'https://api.example.com/:path*' },
+    ];
+  },
+  async redirects() {
+    return [{ source: '/home', destination: '/', permanent: true }];
+  },
+  async headers() {
+    return [{ source: '/api/:path*', headers: [{ key: 'x-robots-tag', value: 'noindex' }] }];
+  },
+};
+export default withSentryConfig(config);
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+export const newer = () => fetch('/api/v2/teams');
+=== a_middleware_that_only_lets_through_or_refuses
+--- middleware.ts
+import { NextResponse } from 'next/server';
+export function middleware(request) {
+  if (request.nextUrl.pathname.startsWith('/api') && !request.cookies.get('session')) {
+    return NextResponse.json({ error: 'Sign in' }, { status: 401 });
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: ['/((?!_next).*)', '/(api|trpc)(.*)'] };
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_middleware_that_rewrites_only_pages
+--- src/middleware.ts
+import { NextResponse } from 'next/server';
+export function middleware(request) {
+  return NextResponse.rewrite(new URL(`/en${request.nextUrl.pathname}`, request.url));
+}
+export const config = { matcher: ['/((?!api|_next/static|favicon.ico).*)'] };
+--- src/app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- src/lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== vercel_settings_that_send_nothing_elsewhere
+--- vercel.json
+{ "crons": [{ "path": "/api/teams", "schedule": "0 2 * * *" }], "headers": [{ "source": "/api/(.*)", "headers": [] }] }
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_middleware_of_a_known_sign_in_package
+--- middleware.ts
+import { clerkMiddleware } from '@clerk/nextjs/server';
+export default clerkMiddleware();
+export const config = { matcher: ['/((?!_next).*)', '/(api|trpc)(.*)'] };
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_middleware_that_refreshes_the_session_in_a_file_of_the_project
+--- lib/session.ts
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse } from 'next/server';
+export async function updateSession(request) {
+  const answer = NextResponse.next({ request });
+  await createServerClient('', '', { cookies: request.cookies }).auth.getUser();
+  return answer;
+}
+--- middleware.ts
+import { updateSession } from './lib/session';
+export async function middleware(request) { return await updateSession(request); }
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== pages_with_values_that_do_not_fit_the_address
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/[locale]/page.tsx
+export default function Page() { return <p>page</p>; }
+--- app/blog/[...slug]/page.tsx
+export default function Page() { return <p>page</p>; }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
