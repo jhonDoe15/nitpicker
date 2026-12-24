@@ -21,6 +21,7 @@ import { rule as ruleNoUnclosedFileDescriptor } from '../../rules/resources/desc
 import { rule as ruleNoUncoercedRequestInput } from '../../rules/request-inputs/no-uncoerced-request-input.mts';
 import { rule as ruleNoUncollectedTests } from '../../test-isolation/no-uncollected-tests.mts';
 import { rule as ruleNoUndefinedOnlyEnvCheck } from '../../rules/config/no-undefined-only-env-check.mts';
+import { rule as ruleNoUndefinedOrmFilter } from '../../test-quality/teardown-filters/no-undefined-orm-filter.mts';
 import { rule as ruleNoUnencodedUrlPart } from '../../rules/urls/construction/no-unencoded-url-part.mts';
 import { rule as ruleNoUnescapedCssSelector } from '../../rules/selectors/no-unescaped-css-selector.mts';
 import { rule as ruleNoUnescapedFilterValue } from '../../rules/patterns/filters/no-unescaped-filter-value.mts';
@@ -123,6 +124,7 @@ export const partRules = {
   'no-uncoerced-request-input': ruleNoUncoercedRequestInput,
   'no-uncollected-tests': ruleNoUncollectedTests,
   'no-undefined-only-env-check': ruleNoUndefinedOnlyEnvCheck,
+  'no-undefined-orm-filter': ruleNoUndefinedOrmFilter,
   'no-unencoded-url-part': ruleNoUnencodedUrlPart,
   'no-unescaped-css-selector': ruleNoUnescapedCssSelector,
   'no-unescaped-filter-value': ruleNoUnescapedFilterValue,
