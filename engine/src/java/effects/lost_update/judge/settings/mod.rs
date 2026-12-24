@@ -1,10 +1,11 @@
+mod pools;
+
 use super::databases::{Database, database, demoted};
 use crate::java::effects::classes::index::ClassIndex;
 use crate::java::live_jobs::settings::files::Files;
 use std::collections::BTreeSet;
-use std::path::Path;
 
-const LEVELS: &[&str] = &["transactionisolation", "transactionisolationname"];
+const LEVELS: &[&str] = &["transactionisolation", "transactionisolationname", "transactionisolationlevel"];
 const FIRST_STATEMENTS: &[&str] = &["initsql", "initsqls"];
 const DRIVERS: &[(&str, Database)] = &[
     ("org/postgresql/Driver", Database::PostgreSql),
@@ -18,7 +19,6 @@ const DRIVERS: &[(&str, Database)] = &[
     ("io/cockroachdb/jdbc/CockroachDriver", Database::Other),
 ];
 const MARIADB: &str = "org/mariadb/jdbc/Driver";
-const ADVICE: &[&str] = &["<tx:advice", "TransactionInterceptor", "TransactionProxyFactoryBean"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -109,7 +109,9 @@ impl Settings {
                     let text = std::fs::read_to_string(file.path()).unwrap_or_default();
                     files.read(&text, name.ends_with(".properties"));
                 } else if name.ends_with(".xml") {
-                    settings.advised |= advised(file.path());
+                    let text = std::fs::read_to_string(file.path()).unwrap_or_default();
+                    settings.advised |= pools::advised(&text);
+                    settings.levels.extend(pools::levels(&text));
                 }
             }
         }
@@ -160,10 +162,6 @@ impl Settings {
         }
         Some((first, set.first().copied()))
     }
-}
-
-fn advised(path: &Path) -> bool {
-    std::fs::read_to_string(path).is_ok_and(|text| ADVICE.iter().any(|mark| text.contains(mark)))
 }
 
 #[cfg(test)]

@@ -43,6 +43,7 @@ const RELATIONS: &[&str] = &[
     "Ljakarta/persistence/OneToMany;",
     "Ljavax/persistence/OneToMany;",
 ];
+const IMMUTABLE: &str = "Lorg/hibernate/annotations/Immutable;";
 const LOCKING: &str = "Lorg/hibernate/annotations/OptimisticLocking;";
 const EXCLUDED: &str = "Lorg/hibernate/annotations/OptimisticLock;";
 const NUMBERS: &[&str] = &[
@@ -145,7 +146,8 @@ impl Tables<'_> {
             let transient = property.field.access & ACC_TRANSIENT != 0;
             number(&property.field.desc) && written && plain && !given && !transient
         };
-        self.property(class, name, kept).unwrap_or(false)
+        let never_written = |header: &Header| header.class().is_some_and(|class| class.annotation(IMMUTABLE).is_some());
+        !self.lineage(class).iter().flatten().any(never_written) && self.property(class, name, kept).unwrap_or(false)
     }
 
     fn versioned(&self, class: &str, descs: &[&str]) -> Option<bool> {

@@ -139,6 +139,9 @@ impl Walk<'_> {
             self.save(&saved, library, at);
             return Some(saved);
         }
+        if &*member.name == "delete" {
+            self.delete(arguments.first()?, at);
+        }
         let annotation = method.and_then(|method| method.annotation(LOCK));
         let mode = annotation.map(|lock| annotations::enum_value(Some(lock), "value").unwrap_or("?"));
         let lock = lock_mode(mode);

@@ -2,6 +2,7 @@ pub mod databases;
 pub mod places;
 mod protection;
 mod reasons;
+mod rows;
 pub mod settings;
 
 use super::data::{Change, Library, Query};
@@ -74,6 +75,7 @@ impl Walk<'_> {
                 self.judge_change(number, library, Some(at));
             }
         }
+        self.create(object);
     }
 
     fn judge_change(&mut self, number: usize, library: Library, stored: Option<Site>) {
@@ -117,7 +119,8 @@ impl Walk<'_> {
     }
 
     fn is_a_row(&self, way: &Value) -> bool {
-        way.row().is_some() || self.class_made(way).is_some_and(|_| self.id_of(way).is_some())
+        let is_new = |id: &Value| self.created.iter().any(|row| row.generated && row.key == *id);
+        way.row().is_some() || self.class_made(way).and_then(|_| self.id_of(way)).is_some_and(|id| !is_new(&id))
     }
 
     fn id_of(&self, object: &Value) -> Option<Value> {

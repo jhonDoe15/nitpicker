@@ -65,6 +65,13 @@ pub struct Hold {
     pub after: usize,
 }
 
+pub struct Created {
+    pub transaction: usize,
+    pub entity: Arc<str>,
+    pub key: Value,
+    pub generated: bool,
+}
+
 pub struct Change {
     pub object: Value,
     pub owner: Arc<str>,
@@ -141,7 +148,7 @@ impl Walk<'_> {
             managed: library == Library::Jpa,
             late: false,
         };
-        read.locked = self.holds.iter().any(|hold| self.covers(hold, &read));
+        read.locked = self.holds.iter().any(|hold| self.covers(hold, &read)) || self.is_created(&read);
         read
     }
 
@@ -163,55 +170,6 @@ impl Walk<'_> {
         self.reads.push(read);
         let number = self.reads.len() - 1;
         if column { Value::Number(number) } else { Value::Row(number) }
-    }
-
-    fn loaded_before(&self, read: &Read) -> bool {
-        self.reads.iter().enumerate().any(|(number, earlier)| {
-            let same = earlier.managed && earlier.column.is_none() && earlier.transaction == read.transaction;
-            same && !earlier.locked && self.same_row(number, read.entity.as_deref(), &read.keys)
-        })
-    }
-
-    fn covers(&self, hold: &Hold, read: &Read) -> bool {
-        if hold.transaction != read.transaction && hold.transaction.is_some() {
-            return false;
-        }
-        let shown = hold.keys.iter().any(|(_, value)| value.ways().iter().all(Value::is_key));
-        let same = |(_, held): &(String, Value)| read.keys.iter().any(|(_, key)| key.meets(held));
-        let through = |(_, key): &(String, Value)| hold.row.is_some_and(|row| key.comes_from(row));
-        !shown || hold.keys.iter().any(same) || read.keys.iter().any(through)
-    }
-
-    pub fn same_row(&self, number: usize, entity: Option<&str>, keys: &Keys) -> bool {
-        let read = &self.reads[number];
-        let id = read.entity.as_deref().and_then(|entity| self.world.tables.id(entity));
-        let of_the_object = |(column, value): &(String, Value)| {
-            let name = id.as_deref().filter(|id| self.is_id(read.entity.as_deref(), id, column));
-            name.is_some_and(|id| value.meets(&Value::Row(number).field(id)))
-        };
-        if keys.iter().any(of_the_object) {
-            return true;
-        }
-        let named = |column: &str| self.key_name(entity, column);
-        let of_read = |column: &str| self.key_name(read.entity.as_deref(), column);
-        let partner = |(column, value): &(String, Value)| {
-            keys.iter().find(|(other, _)| named(other) == of_read(column)).map(|(_, other)| other.meets(value))
-        };
-        let answers: Vec<Option<bool>> = read.keys.iter().map(partner).collect();
-        !answers.is_empty() && answers.iter().all(|answer| *answer == Some(true))
-    }
-
-    fn is_id(&self, entity: Option<&str>, id: &str, column: &str) -> bool {
-        let stored = entity.map(|entity| self.world.tables.column(entity, id));
-        column == names::plain(id) || stored.as_deref() == Some(column)
-    }
-
-    fn key_name(&self, entity: Option<&str>, column: &str) -> String {
-        let id = entity.and_then(|entity| self.world.tables.id(entity));
-        match id {
-            Some(id) if self.is_id(entity, &id, column) => "id".to_string(),
-            _ => column.to_string(),
-        }
     }
 
     pub fn update(&mut self, text: &str, source: &Source, bind: Bind, at: Site) {

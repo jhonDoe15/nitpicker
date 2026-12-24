@@ -1,8 +1,6 @@
 use super::super::values::Value;
-use super::super::values::names;
 use super::scopes::locks;
 use super::{Context, Frame, Function, Site, Walk};
-use crate::java::bytecode::annotations::Annotation;
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC};
 use crate::java::bytecode::descriptor;
@@ -17,15 +15,7 @@ use std::sync::Arc;
 
 const DEEPEST: usize = 14;
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
-const OF_A_ROW: &[&str] = &["persistence/", "hibernate/", "springframework/data/"];
 const REWRITES: &[&str] = &["copyProperties", "map", "updateValue", "populate", "merge", "copyNonNullProperties"];
-
-fn locked_by_annotation<'a>(mut annotations: impl Iterator<Item = &'a Annotation>) -> bool {
-    annotations.any(|annotation| {
-        let name = annotation.desc.trim_end_matches(';').rsplit(['/', '$']).next().unwrap_or_default();
-        names::lock_type(name) && !OF_A_ROW.iter().any(|package| annotation.desc.contains(package))
-    })
-}
 
 impl Walk<'_> {
     pub(in super::super) fn call(
@@ -54,6 +44,7 @@ impl Walk<'_> {
         }
         if &*member.name == "<init>" {
             self.built(member, &arguments);
+            self.defined(member, &arguments);
             return Value::Unknown;
         }
         if let Some(value) = self.data_call(at, member, &arguments, fixed) {
@@ -136,8 +127,9 @@ impl Walk<'_> {
         self.frames.push(Frame { flow: flow.clone(), caller, this, slots, values, returned });
         let opened = self.transactional(flow, proxied);
         let lock = flow.def().access & ACC_SYNCHRONIZED != 0
-            || locked_by_annotation(flow.def().annotations())
-            || locked_by_annotation(flow.owner.class.annotations());
+            || self.world.guards.everywhere && proxied
+            || self.world.guards.hold(flow.def().annotations())
+            || self.world.guards.hold(flow.owner.class.annotations());
         self.held += usize::from(lock);
         let apart = proxied && caller.is_some() && flow.def().annotation(ASYNC).is_some();
         if apart {

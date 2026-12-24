@@ -82,6 +82,10 @@ impl Walk<'_> {
                 self.save(&saved, Library::Jpa, at);
                 Some(saved)
             }
+            "remove" | "delete" => {
+                self.delete(argument?, at);
+                None
+            }
             "lock" => {
                 self.lock_row(argument?, mode(arguments.get(2)));
                 Some(Value::Unknown)

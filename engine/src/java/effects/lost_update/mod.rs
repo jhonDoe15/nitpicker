@@ -1,3 +1,4 @@
+mod annotated;
 mod data;
 mod judge;
 mod roots;
@@ -8,6 +9,7 @@ use super::flow::program::Program;
 use super::races::check_then_write;
 use super::report::Report;
 use judge::Finding;
+use roots::Kind;
 use std::collections::{HashMap, HashSet};
 use walk::Walk;
 
@@ -34,7 +36,10 @@ pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
         for column in walk.written {
             writers.entry(column).or_default().insert(number);
         }
-        found.extend(walk.found.into_iter().map(|finding| (finding, root.alone.then_some(number))));
+        if root.kind != Kind::InsideThePublisher {
+            let alone = (root.kind == Kind::Alone).then_some(number);
+            found.extend(walk.found.into_iter().map(|finding| (finding, alone)));
+        }
     }
     let shared = |finding: &Finding, alone: usize| {
         let others = |column: &String| writers.get(column).is_some_and(|roots| roots.iter().any(|root| *root != alone));

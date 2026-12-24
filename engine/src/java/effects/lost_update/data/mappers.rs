@@ -160,6 +160,10 @@ impl Walk<'_> {
                 self.save(&argument?.clone(), Library::MyBatis, at);
                 Some(self.make(None))
             }
+            "insert" | "save" => {
+                self.create(argument?);
+                None
+            }
             "update" => {
                 let wrapper = arguments.last()?.clone();
                 let whole = arguments.len() == 3 && argument != Some(&Value::Nothing);

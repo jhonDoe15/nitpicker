@@ -17,16 +17,29 @@ fn sources(folder: &str) -> Vec<PathBuf> {
     found
 }
 
+fn stubs() -> Vec<PathBuf> {
+    let own = sources("lost_update_paths/stubs");
+    let class = |file: &Path| file.to_string_lossy().split("/stubs/").last().map(str::to_string);
+    let replaced: Vec<_> = own.iter().map(|file| class(file)).collect();
+    let shared = sources("lost_update/stubs").into_iter().filter(|file| !replaced.contains(&class(file)));
+    shared.chain(own).collect()
+}
+
 fn rows(package: &str, url: &str) -> Vec<Value> {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-lost-update-paths").join(package);
+    rows_with(package, package, &[("application.properties", &format!("spring.datasource.url={url}"))])
+}
+
+fn rows_with(name: &str, package: &str, settings: &[(&str, &str)]) -> Vec<Value> {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-lost-update-paths").join(name);
     let _ = std::fs::remove_dir_all(&root);
     let (stubs, cases, resources) = (root.join("stubs"), root.join("cases"), root.join("resources"));
     std::fs::create_dir_all(&resources).expect("work folder");
-    let all = sources("lost_update/stubs").into_iter().chain(sources("lost_update_paths/stubs"));
-    run(Command::new("javac").args(["-proc:none", "-d"]).arg(&stubs).args(all));
+    run(Command::new("javac").args(["-proc:none", "-d"]).arg(&stubs).args(self::stubs()));
     let of_package = sources(&format!("lost_update_paths/cases/{package}"));
     run(Command::new("javac").args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(&cases).args(of_package));
-    std::fs::write(resources.join("application.properties"), format!("spring.datasource.url={url}")).expect("settings");
+    for (file, text) in settings {
+        std::fs::write(resources.join(file), text).expect("settings");
+    }
     let (input, output) = (root.join("input.txt"), root.join("effects.json"));
     let folders = [("main", &cases), ("classpath", &stubs), ("resources", &resources)];
     let lines: String = folders.iter().map(|(kind, folder)| format!("{kind} {}\n", folder.display())).collect();
@@ -76,4 +89,42 @@ fn a_store_that_check_then_write_reports_is_named() {
     assert_eq!(methods(&lost), ["\"Till.useOnceMore\"", "\"Till.count\""]);
     assert_eq!(lost[0]["alsoReportedBy"], "CheckThenWriteWithoutLock");
     assert_eq!(lost[1].get("alsoReportedBy"), None);
+}
+
+#[test]
+fn jobs_and_listeners_that_run_alone_count_only_when_another_one_writes_too() {
+    assert_eq!(reported("alone", "jdbc:postgresql://db/meters"), marked("alone"));
+}
+
+#[test]
+fn a_listener_that_runs_inside_the_publisher_is_left_alone() {
+    assert_eq!(reported("events", "jdbc:postgresql://db/meters"), marked("events"));
+}
+
+#[test]
+fn guards_in_code_annotations_and_definitions_are_known() {
+    assert_eq!(reported("guarded", "jdbc:postgresql://db/meters"), marked("guarded"));
+}
+
+#[test]
+fn rows_that_no_other_request_changes_are_left_alone() {
+    assert_eq!(reported("rows", "jdbc:postgresql://db/meters"), marked("rows"));
+}
+
+#[test]
+fn a_strict_level_of_quarkus_or_an_xml_pool_is_read() {
+    let url = "spring.datasource.url=jdbc:postgresql://db/meters";
+    let quarkus = "quarkus.datasource.jdbc.url=jdbc:postgresql://db/meters";
+    let level = |level: &str| format!("{quarkus}\nquarkus.datasource.jdbc.transaction-isolation-level={level}");
+    let pool = |level: &str| format!("<bean><property name=\"transactionIsolation\" value=\"{level}\"/></bean>");
+    let inside = |name: &str, settings: &[(&str, &str)]| {
+        let rows = rows_with(name, "rows", settings);
+        rows.iter().filter(|row| row["rule"] == "LostUpdate" && row["reason"] != "none").count()
+    };
+    assert_eq!(inside("quarkus-strict", &[("application.properties", &level("serializable"))]), 0);
+    assert_eq!(inside("quarkus", &[("application.properties", &level("read-committed"))]), 5);
+    let strict = pool("TRANSACTION_SERIALIZABLE");
+    assert_eq!(inside("xml-strict", &[("application.properties", url), ("beans.xml", &strict)]), 0);
+    let plain = pool("TRANSACTION_READ_COMMITTED");
+    assert_eq!(inside("xml", &[("application.properties", url), ("beans.xml", &plain)]), 5);
 }

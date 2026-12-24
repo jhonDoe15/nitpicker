@@ -37,6 +37,7 @@ const SAME_LIST: &[&str] = &[
     "toArray",
 ];
 const RENEWED: &[&str] = &["valueOf", "toString", "parseInt", "parseLong", "decode", "fromString", "toBigInteger"];
+const SAME_TEXT: &[&str] = &["trim", "strip", "toUpperCase", "toLowerCase", "intern", "toString"];
 const LISTS: &[&str] = &["java/util/", "java/lang/Iterable", "org/springframework/data/domain/"];
 
 fn ends_as_list(name: &str) -> bool {
@@ -60,10 +61,22 @@ impl Walk<'_> {
         }
     }
 
+    fn comes_from_outside(&self, value: &Value) -> bool {
+        match value {
+            Value::Parameter(place) => *place > 0,
+            Value::Made(_) => self.class_made(value).is_none(),
+            Value::Field(inner, _) | Value::Item(inner, _) => self.comes_from_outside(inner),
+            _ => false,
+        }
+    }
+
     pub fn library_call(&mut self, at: Site, member: &Member, arguments: &[Value], fixed: bool) -> Option<Value> {
         let owner = &*member.owner;
         let name = &*member.name;
         let first = arguments.first().cloned();
+        if owner == "java/lang/String" && SAME_TEXT.contains(&name) {
+            return first;
+        }
         if NUMBERS.contains(&owner) || owner == "java/util/UUID" || owner == "java/lang/String" && fixed {
             return self.number_call(at, member, arguments);
         }
@@ -100,9 +113,14 @@ impl Walk<'_> {
             return Some(Value::math(Step::Add, arguments[0].clone(), arguments[1].clone(), at.frame));
         }
         if name == "max" || name == "min" {
-            return Some(Value::any(arguments.iter().cloned()));
+            return Some(self.one_of(name, arguments));
         }
         (name.ends_with("Value") || RENEWED.contains(&name)).then(|| arguments.first().cloned())?
+    }
+
+    fn one_of(&self, name: &str, arguments: &[Value]) -> Value {
+        let given = name == "max" && arguments.iter().flat_map(Value::ways).any(|way| self.comes_from_outside(way));
+        if given { Value::Unknown } else { Value::any(arguments.iter().cloned()) }
     }
 
     fn step(at: Site, step: Step, arguments: &[Value]) -> Option<Value> {
@@ -112,7 +130,7 @@ impl Walk<'_> {
 
     fn math_call(&mut self, at: Site, name: &str, arguments: &[Value]) -> Option<Value> {
         match name {
-            "max" | "min" => Some(Value::any(arguments.iter().cloned())),
+            "max" | "min" => Some(self.one_of(name, arguments)),
             "abs" | "round" | "floor" | "ceil" | "toIntExact" | "rint" => arguments.first().cloned(),
             "clamp" => Some(Value::any(arguments.iter().cloned())),
             "addExact" => Self::step(at, Step::Add, arguments),
@@ -131,7 +149,7 @@ impl Walk<'_> {
             "subtract" => Self::step(at, Step::Subtract, arguments),
             "multiply" | "divide" => Self::step(at, Step::Scale, arguments),
             "negate" => Self::step(at, Step::Scale, &[arguments.first()?.clone(), Value::Int(-1)]),
-            "max" | "min" => Some(Value::any(arguments.iter().cloned())),
+            "max" | "min" => Some(self.one_of(name, arguments)),
             "setScale" | "round" | "stripTrailingZeros" | "abs" | "plus" => arguments.first().cloned(),
             _ if name.ends_with("Value") || name.ends_with("ValueExact") => arguments.first().cloned(),
             _ => None,

@@ -1,5 +1,7 @@
+pub mod aspects;
 pub mod locks;
 
+use super::super::annotated::above;
 use super::super::judge::Reason;
 use super::super::judge::settings::Level;
 use super::super::values::Value;
@@ -15,6 +17,8 @@ use crate::java::effects::scopes::TRANSACTIONAL;
 const CONTAINERS: &[&str] = &["Stateless;", "Stateful;", "Singleton;", "MessageDriven;"];
 const OPERATIONS: &str = "org/springframework/transaction/support/TransactionOperations";
 const TEMPLATE: &str = "org/springframework/transaction/support/TransactionTemplate";
+const DEFINITION: &str = "org/springframework/transaction/support/DefaultTransactionDefinition";
+const DEEPEST: usize = 5;
 
 pub struct Transaction {
     pub level: Level,
@@ -49,35 +53,41 @@ enum Found {
     Declared(Declared),
 }
 
-fn of_annotation(index: &ClassIndex, one: &Annotation, on_the_method: bool) -> Found {
+fn of_annotation(index: &ClassIndex, one: &Annotation, on_the_method: bool, deep: usize) -> Found {
     if TRANSACTIONAL.contains(&&*one.desc) {
         return Found::Declared(declared(one, on_the_method));
     }
-    let Some(header) = index.library(internal_name(&one.desc)) else {
+    let name = internal_name(&one.desc);
+    if index.library(name).is_none() {
         let name = one.desc.to_ascii_lowercase();
         return if name.contains("transact") { Found::Unclear } else { Found::Nothing };
-    };
-    let Some(composed) = header.class().and_then(|class| class.any_annotation(TRANSACTIONAL)) else {
-        let container = one.desc.contains("/ejb/") && CONTAINERS.iter().any(|end| one.desc.ends_with(end));
-        return if container { Found::Unclear } else { Found::Nothing };
-    };
-    let mut found = declared(composed, on_the_method);
-    if !one.values.is_empty() {
-        found.level = Level::Unknown;
     }
-    Found::Declared(found)
+    if one.desc.contains("/ejb/") && CONTAINERS.iter().any(|end| one.desc.ends_with(end)) {
+        return Found::Unclear;
+    }
+    let around = above(index, name).into_iter().filter(|_| deep < DEEPEST);
+    let found = around.map(|outer| of_annotation(index, &outer, on_the_method, deep + 1));
+    match found.into_iter().find(|found| !matches!(found, Found::Nothing)) {
+        Some(Found::Declared(found)) if !one.values.is_empty() => {
+            Found::Declared(Declared { level: Level::Unknown, ..found })
+        }
+        found => found.unwrap_or(Found::Nothing),
+    }
 }
 
 impl Walk<'_> {
     fn declaration_of(&self, flow: &MethodFlow) -> Found {
         let index = &self.program().index;
-        let own = flow.def().annotations().map(|one| of_annotation(index, one, true));
+        let own = flow.def().annotations().map(|one| of_annotation(index, one, true, 0));
         let class = flow.owner_name();
         let ancestors = index.ancestors(class);
         let of_class = |name: &str| {
             let header = index.header(name);
             let class = header.class()?;
-            class.annotations().map(|one| of_annotation(index, one, false)).find(|one| !matches!(one, Found::Nothing))
+            class
+                .annotations()
+                .map(|one| of_annotation(index, one, false, 0))
+                .find(|one| !matches!(one, Found::Nothing))
         };
         let on_the_method = own.into_iter().find(|one| !matches!(one, Found::Nothing));
         let around = || {
@@ -153,10 +163,29 @@ impl Walk<'_> {
         self.transactions[number].open = false;
     }
 
+    pub fn defined(&mut self, member: &Member, arguments: &[Value]) {
+        let index = &self.program().index;
+        let Some((this, given)) = arguments.split_first() else { return };
+        if given.is_empty() || !index.is_subtype_of_any(&member.owner, &[TEMPLATE, DEFINITION]) {
+            return;
+        }
+        let level = if member.desc.contains("/TransactionDefinition;") {
+            let plain = |class: std::sync::Arc<str>| &*class == DEFINITION;
+            let of = given.last().unwrap_or(&Value::Unknown);
+            let unset = if self.class_made(of).is_some_and(plain) { Level::Default } else { Level::Unknown };
+            self.templates.get(of).copied().unwrap_or(unset)
+        } else if &*member.owner == TEMPLATE {
+            return;
+        } else {
+            Level::Unknown
+        };
+        self.templates.insert(this.clone(), level);
+    }
+
     pub fn template(&mut self, at: Site, member: &Member, arguments: &[Value]) -> Option<Value> {
         let index = &self.program().index;
         let this = arguments.first()?;
-        if index.is_subtype(&member.owner, TEMPLATE) && member.name.starts_with("set") {
+        if index.is_subtype_of_any(&member.owner, &[TEMPLATE, DEFINITION]) && member.name.starts_with("set") {
             let level = match (&*member.name, arguments.get(1)) {
                 ("setIsolationLevel", Some(Value::Int(number))) => Level::numbered(*number),
                 ("setTimeout" | "setName", _) => return Some(Value::Unknown),

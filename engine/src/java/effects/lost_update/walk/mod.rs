@@ -6,7 +6,7 @@ pub mod scopes;
 
 use super::data::entities::Tables;
 use super::data::mappers::Builder;
-use super::data::{Change, Hold, Read};
+use super::data::{Change, Created, Hold, Read};
 use super::judge::settings::{Level, Settings};
 use super::judge::{Finding, Reason};
 use super::values::Value;
@@ -16,6 +16,7 @@ use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::reach;
 use crate::java::effects::races::repositories::Repositories;
 use scopes::Transaction;
+use scopes::aspects::Guards;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -27,6 +28,7 @@ pub struct World<'a> {
     pub repositories: Repositories<'a>,
     pub settings: Settings,
     pub levels_in_code: bool,
+    pub guards: Guards,
     pub woven: bool,
     pub after: RefCell<HashMap<(usize, usize), Rc<Vec<bool>>>>,
 }
@@ -75,6 +77,7 @@ pub struct Walk<'a> {
     pub(super) transactions: Vec<Transaction>,
     pub(super) reads: Vec<Read>,
     pub(super) holds: Vec<Hold>,
+    pub(super) created: Vec<Created>,
     pub(super) changes: Vec<Change>,
     heap: HashMap<(Value, Arc<str>), Vec<Kept>>,
     lists: HashMap<Value, Vec<Value>>,
@@ -103,6 +106,7 @@ impl<'a> Walk<'a> {
             transactions: Vec::new(),
             reads: Vec::new(),
             holds: Vec::new(),
+            created: Vec::new(),
             changes: Vec::new(),
             heap: HashMap::new(),
             lists: HashMap::new(),
@@ -147,6 +151,11 @@ impl<'a> Walk<'a> {
         self.callers(first)
             .into_iter()
             .find_map(|one| others.iter().find(|other| other.frame == one.frame).map(|other| (one, *other)))
+    }
+
+    pub(super) fn always(&self, first: Site, then: Site) -> bool {
+        let Some((from, to)) = self.meeting(first, then) else { return false };
+        reach::always(&self.frames[from.frame].flow, from.index, to.index)
     }
 
     pub(super) fn leads(&self, first: Site, second: Site) -> bool {

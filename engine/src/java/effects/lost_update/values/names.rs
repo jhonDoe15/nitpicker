@@ -19,6 +19,11 @@ const UNCOUNTED: &[&str] = &[
     "deadline",
     "until",
     "cursor",
+    "checkpoint",
+    "watermark",
+    "last",
+    "latest",
+    "next",
     "offset",
     "depth",
     "sort",
@@ -27,7 +32,7 @@ const UNCOUNTED: &[&str] = &[
 const UNCOUNTED_AT_THE_END: &[&str] = &[
     "order", "position", "index", "idx", "rank", "step", "stage", "round", "turn", "seat", "question", "page", "at",
     "time", "slot", "place", "no", "id", "phase", "row", "column", "col", "code", "type", "status", "state", "month",
-    "year", "nesting",
+    "year", "nesting", "block", "height",
 ];
 const TRIES: &[&str] = &["attempt", "try", "trie"];
 const OF_A_PERSON: &[&str] = &[
@@ -54,7 +59,8 @@ const OF_A_PERSON: &[&str] = &[
     "invalid",
 ];
 const AMOUNTS: &[&str] = &["stock", "inventory"];
-const ONE_WRITER: &[&str] = &["job", "task", "queue", "import", "migration", "outbox", "worker", "scheduler"];
+const ONE_WRITER: &[&str] =
+    &["job", "task", "queue", "import", "migration", "outbox", "worker", "scheduler", "checkpoint", "cursor"];
 const LOCKS: &[&str] = &["lock", "locked", "locking", "mutex", "semaphore", "synchronized", "exclusive"];
 const NO_LOCK_WHEN_FIRST: &[&str] = &["is", "has", "set", "un", "release", "check", "clear", "remove", "delete"];
 const VERSIONS: &[&str] =
@@ -145,6 +151,8 @@ mod tests {
             "price",
             "seq_no",
             "currentPage",
+            "lastScannedBlock",
+            "nextNumber",
         ];
         others.iter().for_each(|name| assert!(!counted(name), "{name}"));
     }

@@ -1,4 +1,4 @@
-use super::super::data::{Change, Library};
+use super::super::data::{Change, Created, Library};
 use super::super::values::{Value, names};
 use super::{Kept, Site, Walk};
 use std::sync::Arc;
@@ -40,7 +40,9 @@ impl Walk<'_> {
         let guarded = self.guarded();
         let mut kept = std::mem::take(&mut self.changes);
         let replaced = |change: &Change| {
-            change.object == *object && change.field == *name && value.holds(&change.value) && self.leads(change.at, at)
+            let same = change.object == *object && change.field == *name;
+            let put_back = || *value == object.field(name) && self.always(change.at, at);
+            same && (value.holds(&change.value) && self.leads(change.at, at) || put_back())
         };
         kept.retain(|change| !replaced(change));
         self.changes = kept;
@@ -53,6 +55,28 @@ impl Walk<'_> {
             guarded,
             judged: false,
         });
+    }
+
+    pub fn create(&mut self, object: &Value) {
+        let Some(transaction) = self.context.transaction else { return };
+        for object in self.members(object) {
+            let Some(entity) = self.class_made(&object) else { continue };
+            let Some(id) = self.world.tables.id(&entity) else { continue };
+            let mut key = self.read_field(&object, &id, self.now);
+            let generated = !key.ways().iter().any(Value::is_key);
+            if generated {
+                key = self.make(None);
+                let kept = Kept { value: key.clone(), at: self.now };
+                self.heap.entry((object, Arc::from(id))).or_default().push(kept);
+            }
+            self.created.push(Created { transaction, entity, key, generated });
+        }
+    }
+
+    pub fn delete(&mut self, object: &Value, at: Site) {
+        let mut kept = std::mem::take(&mut self.changes);
+        kept.retain(|change| change.object != *object || !self.always(change.at, at));
+        self.changes = kept;
     }
 
     pub fn forget_fields(&mut self, object: &Value) {

@@ -4,7 +4,10 @@ use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 
 const PERSISTENCE: &[&str] = &["jakarta/persistence/", "javax/persistence/", "org/hibernate/"];
-const REDIS_CLAIMS: &[&str] = &["setIfAbsent", "setnx", "setNX", "trySet", "putIfAbsent"];
+const CLAIMS: &[&str] = &["setIfAbsent", "setnx", "setNX", "trySet", "putIfAbsent"];
+const CLAIMS_OF_A_FLAG: &[&str] = &["compareAndSet", "weakCompareAndSet", "compareAndExchange"];
+const CONDITIONS_OF_REDIS: &[&str] = &["/SetParams;", "/SetArgs;", "$SetOption;"];
+const SCRIPTS: &[&str] = &["eval", "evalsha", "evalSha", "fcall"];
 const MANUAL: &[(&str, &str)] = &[
     ("PlatformTransactionManager", "getTransaction"),
     ("TransactionManager", "begin"),
@@ -26,6 +29,18 @@ pub fn manual_transaction(member: &Member) -> bool {
     MANUAL.iter().any(|(owner, name)| simple(&member.owner) == *owner && &*member.name == *name)
 }
 
+pub fn claims(member: &Member) -> bool {
+    let (owner, name, desc) = (&*member.owner, &*member.name, &*member.desc);
+    let of_a_flag = owner.starts_with("java/util/concurrent/atomic/")
+        && CLAIMS_OF_A_FLAG.iter().any(|start| name.starts_with(start));
+    let package = owner.to_ascii_lowercase();
+    let of_redis = ["redis", "lettuce", "redisson"].iter().any(|library| package.contains(library));
+    let conditional = name == "set"
+        && (CONDITIONS_OF_REDIS.iter().any(|end| desc.contains(end)) || desc.matches("java/lang/String;").count() > 3);
+    let script = SCRIPTS.contains(&name) || desc.contains("/RedisScript;");
+    CLAIMS.contains(&name) || of_a_flag || of_redis && (conditional || script)
+}
+
 impl Walk<'_> {
     pub fn takes_a_lock(&self, member: &Member, arguments: &[Value], fixed: bool) -> bool {
         if &*member.name == "<init>" || self.reads_rows(member) {
@@ -35,7 +50,7 @@ impl Walk<'_> {
             let of_a_query = member.name.starts_with("setLock") || member.name.starts_with("setHint");
             return of_a_query || &*member.name == "buildLockRequest";
         }
-        if REDIS_CLAIMS.contains(&&*member.name) {
+        if claims(member) {
             return true;
         }
         let of_a_row = arguments
