@@ -24,7 +24,7 @@
           "rule": "ValidationProviderMissing",
           "file": "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
           "line": 7,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `store`: its runtime class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `store` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
           "verdict": "true"
         }
       ],
@@ -62,7 +62,7 @@
           "rule": "ValidationProviderMissing",
           "file": "shifting/src/main/java/com/shifting/ShiftingApplication.java",
           "line": 9,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `updateBookingStatus`: its runtime class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `updateBookingStatus` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
           "verdict": "true"
         }
       ],
@@ -100,7 +100,7 @@
           "rule": "ValidationProviderMissing",
           "file": "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
           "line": 7,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `createEvent`: its runtime class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `createEvent` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
           "verdict": "true"
         }
       ],
@@ -138,7 +138,7 @@
           "rule": "ValidationProviderMissing",
           "file": "server/src/main/java/com/project/server/ServerApplication.java",
           "line": 7,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `createCollege` and 1 more parameter: its runtime class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `createCollege` and 1 more ask for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
           "verdict": "true"
         }
       ],
@@ -176,7 +176,7 @@
           "rule": "ValidationProviderMissing",
           "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
           "line": 22,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `requestsCreatePost`: `3933596d1db14963aa381f188037cd8018c08351d2d27af31a023e9d429f5d41.jar` only provides `javax.validation`, and this Spring version looks for a `jakarta.validation` provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `requestsCreatePost` asks for it): `3933596d1db14963aa381f188037cd8018c08351d2d27af31a023e9d429f5d41.jar` provides only `javax.validation`, and this Spring version looks for a `jakarta.validation` provider. Use the version that `spring-boot-starter-validation` brings.",
           "verdict": "true"
         }
       ],
@@ -222,7 +222,7 @@
           "rule": "ValidationProviderMissing",
           "file": "src/main/java/org/example/springboot_project_first/SpringBootProjectFirstApplication.java",
           "line": 7,
-          "message": "Nothing checks the validation annotations of this application, for example on a parameter of `submitQuiz`: its runtime class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
+          "message": "Spring checks none of the validation annotations of this application (a parameter of `submitQuiz` asks for it): its class path has no Bean Validation provider, and Spring starts without one. Add `spring-boot-starter-validation`.",
           "verdict": "true"
         }
       ],

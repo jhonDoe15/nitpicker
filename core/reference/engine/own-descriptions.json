@@ -9,7 +9,7 @@
     "HttpClientWithoutBootBuilder": "Set-up code of a Boot application with Actuator or tracing that gives a RestClient, WebClient or RestTemplate its own timeouts without the auto-configured builder, so the client is not instrumented.",
     "SpringSecurityShadowedMatcher": "A Spring Security authorization rule with a path that an earlier rule of the same chain already matches, with another access, so it never applies there.",
     "ConfigurationPropertiesNotValidated": "A @ConfigurationProperties class with validation constraints that is not @Validated, so Spring Boot never checks them.",
-    "ValidationProviderMissing": "A Spring Boot application with @Valid or @Validated and constraints but no Bean Validation provider on its runtime class path, so nothing is checked.",
+    "ValidationProviderMissing": "A Spring Boot application with @Valid or @Validated and constraints but no Bean Validation provider that Spring can use on its class path, so nothing is checked.",
     "NestedConstraintsNotCascaded": "A field of a validated type holding a class with constraints but no @Valid, so those constraints are never checked.",
     "ThreadLocalNeverRemoved": "A private or package-private ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field that main code sets and never removes, read across every main file of the module.",
     "RequireExplicitNullMarking": "A top-level class with neither @NullMarked nor @NullUnmarked on it, its package or its module (NullAway).",

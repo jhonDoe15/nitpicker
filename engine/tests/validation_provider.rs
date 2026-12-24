@@ -71,7 +71,10 @@ fn an_application_without_a_provider_is_reported_once_on_its_class() {
     let found = on(&ASKING, &[BOOT, SPRING_6]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].starts_with("Application.java:7 "), "{found:?}");
-    assert!(found[0].contains("a parameter of `create`: its runtime class path has no Bean Validation provider"), "{found:?}");
+    assert!(
+        found[0].contains("(a parameter of `create` asks for it): its class path has no Bean Validation provider"),
+        "{found:?}"
+    );
     assert_eq!(on(&ASKING, &[BOOT]).len(), 1);
 }
 
@@ -82,18 +85,49 @@ fn a_provider_counts_only_for_the_namespace_spring_reads() {
     assert!(on(&ASKING, &[BOOT, JAVAX]).is_empty());
     let found = on(&ASKING, &[BOOT, SPRING_6, JAVAX]);
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].contains("`library` only provides `javax.validation`"), "{found:?}");
+    let older = on(&ASKING, &[BOOT, JAKARTA]);
+    assert_eq!(older.len(), 1, "{older:?}");
+    assert!(older[0].contains("`library` provides only `jakarta.validation`"), "{older:?}");
+    assert!(found[0].contains("`library` provides only `javax.validation`"), "{found:?}");
 }
 
 #[test]
 fn every_entry_of_the_class_path_is_read() {
     let folder = folder();
-    let entries = vec![holding(&folder, "boot", &[BOOT, SPRING_6]), folder.join("not-built.jar"), holding(&folder, "validator", &[JAKARTA])];
+    let entries = vec![
+        holding(&folder, "boot", &[BOOT, SPRING_6]),
+        folder.join("not-built.jar"),
+        holding(&folder, "validator", &[JAKARTA]),
+    ];
     assert!(found(&ASKING, Some(entries.clone()), &folder).is_empty());
     assert_eq!(found(&ASKING, Some(entries[..2].to_vec()), &folder).len(), 1);
     fs::write(folder.join("broken.jar"), "not a jar").expect("file");
     assert!(found(&ASKING, Some(vec![entries[0].clone(), folder.join("broken.jar")]), &folder).is_empty());
     assert!(found(&ASKING, None, &folder).is_empty());
+    let _ = fs::remove_dir_all(folder);
+}
+
+#[test]
+fn jars_and_zips_are_read() {
+    let folder = folder();
+    let archive = |name: &str, held: &[&str]| {
+        let entry = folder.join(name);
+        let mut writer = zip::ZipWriter::new(fs::File::create(&entry).expect("jar"));
+        for name in held {
+            writer
+                .start_file(*name, zip::write::SimpleFileOptions::default())
+                .expect("entry");
+        }
+        writer.finish().expect("jar");
+        entry
+    };
+    let boot = archive("boot.jar", &[BOOT, SPRING_6]);
+    let starter = archive("starter.jar", &["META-INF/MANIFEST.MF"]);
+    assert_eq!(found(&ASKING, Some(vec![boot.clone(), starter]), &folder).len(), 1);
+    for name in ["validator.jar", "validator.JAR", "validator.zip"] {
+        let entries = vec![boot.clone(), archive(name, &[JAKARTA])];
+        assert!(found(&ASKING, Some(entries), &folder).is_empty(), "{name}");
+    }
     let _ = fs::remove_dir_all(folder);
 }
 
@@ -113,4 +147,6 @@ fn an_own_validator_or_a_server_deployment_keeps_it_silent() {
     let missing = [BOOT, SPRING_6];
     assert!(on(&with(&["ServerInitializer.java"]), &missing).is_empty());
     assert!(on(&with(&["OwnValidator.java"]), &missing).is_empty());
+    assert!(on(&with(&["BinderValidator.java"]), &missing).is_empty());
+    assert!(on(&with(&["GeneratedValidator.java"]), &missing).is_empty());
 }

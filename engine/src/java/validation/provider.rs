@@ -1,6 +1,7 @@
-//! `ValidationProviderMissing` (#5012): Spring looks for a Bean Validation provider at start-up and goes on without one
-//! when there is none, so in a Spring Boot application with only the annotations on its class path, `@Valid` and
-//! `@Validated` check nothing. The class path comes from the build (`--main-classpath`); without it nothing is reported.
+//! `ValidationProviderMissing` (#5012): Spring looks for a Bean Validation provider at start-up and goes on without
+//! one when there is none, so in a Spring Boot application with only the annotations on its class path, `@Valid` and
+//! `@Validated` check nothing. The class path comes from the build (`--main-classpath`); without it nothing is
+//! reported.
 use super::shape::{CASCADE, marked};
 use super::{PROPERTIES, VALIDATED, constraint, simple};
 use crate::engine::finding::Finding;
@@ -23,8 +24,9 @@ const APPLICATION: [&str; 2] = [
 /// A parameter Spring fills and then hands to its validator.
 const FILLED: [&str; 5] = ["RequestBody", "RequestPart", "ModelAttribute", "Payload", "Argument"];
 const HANDLERS: [&str; 2] = ["Controller", "RestController"];
-/// The code sets up a validator of its own, or is deployed to a server that may bring the provider.
-const SILENCED_BY: [&str; 9] = [
+/// The code sets up a validator of its own, validates with another library, or is deployed to a server that may bring
+/// the provider.
+const SILENCED_BY: [&str; 11] = [
     "SpringBootServletInitializer",
     "LocalValidatorFactoryBean",
     "OptionalValidatorFactoryBean",
@@ -34,6 +36,8 @@ const SILENCED_BY: [&str; 9] = [
     "org.springframework.validation.*",
     "setValidator(",
     "addValidators(",
+    "replaceValidators(",
+    "io.avaje.validation",
 ];
 const BOOT: &str = "org/springframework/boot/SpringApplication.class";
 /// In Spring Framework from version 6 on, which reads the `jakarta` annotations.
@@ -58,7 +62,8 @@ pub struct ValidationProviderMissing(Mutex<Seen>);
 struct Held {
     boot: bool,
     spring_6: bool,
-    jakarta: bool,
+    /// The entry with a provider for `jakarta.validation`.
+    jakarta: Option<String>,
     /// The entry with a provider for `javax.validation`.
     javax: Option<String>,
 }
@@ -71,28 +76,34 @@ impl Held {
             let [boot, spring_6, jakarta, javax] = held_names(entry, [BOOT, SPRING_6, JAKARTA, JAVAX])?;
             held.boot |= boot;
             held.spring_6 |= spring_6;
-            held.jakarta |= jakarta;
-            if javax && held.javax.is_none() {
-                held.javax = entry.file_name().map(|name| name.to_string_lossy().into_owned());
-            }
+            let name = || entry.file_name().map(|name| name.to_string_lossy().into_owned());
+            held.jakarta = held.jakarta.or_else(|| name().filter(|_| jakarta));
+            held.javax = held.javax.or_else(|| name().filter(|_| javax));
         }
         Some(held)
     }
 
-    /// Why Spring finds no provider; `None` when it finds one, or when this is no Spring Boot class path.
+    /// Why Spring finds no provider, and what to do; `None` when it finds one or when this is no Spring Boot class
+    /// path.
     fn problem(&self) -> Option<String> {
         if !self.boot {
             return None;
         }
-        match (self.spring_6, self.jakarta, &self.javax) {
-            (true, false, Some(old)) => Some(format!(
-                "`{old}` only provides `javax.validation`, and this Spring version looks for a `jakarta.validation` \
-                 provider"
+        let (read, other, found, unread) = match self.spring_6 {
+            true => ("jakarta", "javax", &self.jakarta, &self.javax),
+            false => ("javax", "jakarta", &self.javax, &self.jakarta),
+        };
+        match (found, unread) {
+            (Some(_), _) => None,
+            (None, Some(entry)) => Some(format!(
+                "`{entry}` provides only `{other}.validation`, and this Spring version looks for a `{read}.validation` \
+                 provider. Use the version that `spring-boot-starter-validation` brings."
             )),
-            (true, false, None) | (false, _, None) => {
-                Some("its runtime class path has no Bean Validation provider".to_string())
-            }
-            _ => None,
+            (None, None) => Some(
+                "its class path has no Bean Validation provider, and Spring starts without one. Add \
+                 `spring-boot-starter-validation`."
+                    .to_string(),
+            ),
         }
     }
 }
@@ -101,7 +112,10 @@ fn held_names<const N: usize>(entry: &Path, wanted: [&str; N]) -> Option<[bool; 
     if entry.is_dir() {
         return Some(wanted.map(|name| entry.join(name).is_file()));
     }
-    if entry.extension().is_none_or(|extension| extension != "jar") {
+    let archive = ["jar", "zip"]
+        .iter()
+        .any(|known| entry.extension().is_some_and(|written| written.eq_ignore_ascii_case(known)));
+    if !archive {
         return Some([false; N]);
     }
     let file = std::fs::File::open(entry).ok()?;
@@ -140,15 +154,12 @@ fn asks<'f>(file: &'f SourceFile, scope: &FileScope, parameter: Node) -> Option<
 
 fn message(problem: &str, asked: &[(String, usize, String)]) -> String {
     let (_, _, method) = &asked[0];
-    let more = match asked.len() {
-        1 => String::new(),
-        2 => " and 1 more parameter".to_string(),
-        count => format!(" and {} more parameters", count - 1),
+    let asking = match asked.len() {
+        1 => format!("a parameter of `{method}` asks for it"),
+        2 => format!("a parameter of `{method}` and 1 more ask for it"),
+        count => format!("a parameter of `{method}` and {} more ask for it", count - 1),
     };
-    format!(
-        "Nothing checks the validation annotations of this application, for example on a parameter of `{method}`{more}: \
-         {problem}, and Spring starts without one. Add `spring-boot-starter-validation`."
-    )
+    format!("Spring checks none of the validation annotations of this application ({asking}): {problem}")
 }
 
 impl FileRule for ValidationProviderMissing {

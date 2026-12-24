@@ -114,7 +114,7 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
     scope: MAIN_SOURCES_ONLY,
     spring: true,
     message:
-      'Add spring-boot-starter-validation. The annotations alone check nothing: Spring looks for a Bean Validation provider such as Hibernate Validator when it starts, and without one it goes on and ignores every @Valid and @Validated.',
+      'Add spring-boot-starter-validation. If a provider is there but for the other namespace (javax or jakarta), drop its pinned version. The annotations alone check nothing: Spring looks for a Bean Validation provider such as Hibernate Validator when it starts, and without one it goes on and ignores every @Valid and @Validated.',
   },
   {
     rule: 'BypassedCollaborator',

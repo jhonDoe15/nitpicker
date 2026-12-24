@@ -35,18 +35,6 @@
     "verdict": "unrelated",
     "reason": "It is about the shape, name or annotations of the application class, not about validation."
   },
-  "1c529bad9d49": {
-    "verdict": "true",
-    "reason": "The build declares jakarta.validation-api alone, so ten @Valid parameters are never checked. The fix replaces it with the starter, and 14 controller tests pass again."
-  },
-  "818afef7fb2f": {
-    "verdict": "unrelated",
-    "reason": "It is about the shape, name or annotations of the application class, not about validation."
-  },
-  "7e4a49ce1721": {
-    "verdict": "unrelated",
-    "reason": "It is about the shape, name or annotations of the application class, not about validation."
-  },
   "a866d7ca094b": {
     "verdict": "true",
     "reason": "Nineteen @Valid parameters and no provider in the resolved class path; the fix adds the starter and nothing else in the build."
