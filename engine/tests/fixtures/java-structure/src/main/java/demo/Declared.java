@@ -34,6 +34,10 @@ abstract class Declared<T extends Number> {
     }
   }
 
+  interface Users extends BaseRepo {
+    Order findByNameAndAgeAndCityAndZip(String name, int age, String city, String zip);
+  }
+
   interface Finder extends Comparable<Finder> {
     Order findByNameAndAgeAndCityAndZip(String name, int age, String city, String zip);
 

@@ -55,8 +55,16 @@
   },
   {
    "file": "src/main/java/demo/Declared.java",
-   "name": "Declared.Finder",
+   "name": "Declared.Users",
    "start": 37,
+   "kind": "interface",
+   "methods": 1,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared.Finder",
+   "start": 41,
    "kind": "interface",
    "methods": 2,
    "fields": 0
@@ -64,7 +72,7 @@
   {
    "file": "src/main/java/demo/Declared.java",
    "name": "Declared.Options",
-   "start": 43,
+   "start": 47,
    "kind": "annotation",
    "methods": 1,
    "fields": 0

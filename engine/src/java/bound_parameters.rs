@@ -67,6 +67,7 @@ fn is_binding(written: &str, imports: &[String]) -> bool {
     })
 }
 
+const REPOSITORIES: &[&str] = &["Repository", "Repo", "Dao", "DAO"];
 const SUBJECTS: &[&str] =
     &["find", "read", "get", "query", "search", "stream", "count", "exists", "delete", "remove"];
 
@@ -100,6 +101,6 @@ fn extends_repository(file: &SourceFile, owner: Node) -> bool {
         .flat_map(|list| children(list))
         .any(|kind| {
             let erased = if kind.kind() == "generic_type" { kind.child(0).unwrap_or(kind) } else { kind };
-            file.text_of(erased).ends_with("Repository")
+            REPOSITORIES.iter().any(|end| file.text_of(erased).ends_with(end))
         })
 }

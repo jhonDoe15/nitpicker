@@ -45,7 +45,8 @@ Part of the [Java preset guide](../java-preset.md).
   Retrofit's. A method without a body (abstract, or in an interface) is a unit with `declaration` set, checked for its
   parameters only: it has no statements, and CRAP and coverage leave it out. Its implementations carry `@Override` and are not checked, so the signature is reported once, where it
   is declared (#4712). Not checked: `native` methods, whose signature the library fixes, annotation elements, and a
-  query that a repository interface spells in the method name (`findByNameAndAge`, `derivedQuery`), because Spring
+  query that a repository interface (one extending a type named `...Repository`, `...Repo` or `...Dao`) spells in the
+  method name (`findByNameAndAge`, `derivedQuery`), because Spring
   Data takes one argument per property.
   Anonymous, local and member class bodies,
   lambdas and initializer blocks are separate units and do not count towards the method that

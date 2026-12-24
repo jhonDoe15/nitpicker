@@ -188,9 +188,29 @@
  },
  {
   "file": "src/main/java/demo/Declared.java",
-  "name": "Declared.Finder.findByNameAndAgeAndCityAndZip",
+  "name": "Declared.Users.findByNameAndAgeAndCityAndZip",
   "start": 38,
   "end": 38,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Users.findByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true,
+  "derivedQuery": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Finder.findByNameAndAgeAndCityAndZip",
+  "start": 42,
+  "end": 42,
   "lines": 1,
   "statements": 0,
   "maxControlNesting": 0,
@@ -208,8 +228,8 @@
  {
   "file": "src/main/java/demo/Declared.java",
   "name": "Declared.Finder.fetch",
-  "start": 40,
-  "end": 40,
+  "start": 44,
+  "end": 44,
   "lines": 1,
   "statements": 0,
   "maxControlNesting": 0,

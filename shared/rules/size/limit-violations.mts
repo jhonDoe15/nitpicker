@@ -140,6 +140,7 @@ function isExcused(
 ): boolean {
   return (
     (metricName === 'lines' && linesReportedOutside) ||
+    (metricName !== FIXED_BY_API && entry['declaration'] === true) ||
     (metricName === FIXED_BY_API && signatureFixedByApi(entry))
   );
 }

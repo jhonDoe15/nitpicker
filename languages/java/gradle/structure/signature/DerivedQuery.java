@@ -12,7 +12,7 @@ public final class DerivedQuery {
           "(?:find|read|get|query|search|stream|count|exists|delete|remove)"
               + "(?:[A-Z0-9]\\w*)?By[A-Z]\\w*");
   private static final Pattern WRITTEN_QUERY = Pattern.compile("(?:.*\\.)?(?:Native)?Query");
-  private static final String REPOSITORY = "Repository";
+  private static final Pattern REPOSITORY = Pattern.compile(".*(?:Repository|Repo|Dao|DAO)");
 
   private DerivedQuery() {}
 
@@ -29,6 +29,6 @@ public final class DerivedQuery {
   private static boolean isRepository(Tree type) {
     Tree erased =
         type instanceof ParameterizedTypeTree parameterized ? parameterized.getType() : type;
-    return erased.toString().endsWith(REPOSITORY);
+    return REPOSITORY.matcher(erased.toString()).matches();
   }
 }
