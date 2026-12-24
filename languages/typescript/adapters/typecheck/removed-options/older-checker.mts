@@ -9,20 +9,10 @@ import {
   supportsRedirect,
 } from '../../../typescript-api/api-redirect.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { REMOVED_IN_5_5 } from './inherited-config.mts';
 
 const EVERY_DEPRECATION = '6.0';
 const UNSET_IN_EXTENDING_CONFIG = fieldOf(parseJson('{"value":null}'), 'value');
-const REMOVED_IN_5_5 = [
-  'charset',
-  'importsNotUsedAsValues',
-  'keyofStringsOnly',
-  'noImplicitUseStrict',
-  'noStrictGenericChecks',
-  'out',
-  'preserveValueImports',
-  'suppressExcessPropertyErrors',
-  'suppressImplicitAnyIndexErrors',
-];
 const DEFAULTS_BEFORE_6: Readonly<Record<string, unknown>> = {
   noUncheckedSideEffectImports: false,
   strict: false,
