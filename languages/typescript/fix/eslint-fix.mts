@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { layoutTransformFor } from '../preset/tool-configs.mts';
+import { tsconfigTransformFor } from '../preset/tool-configs.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import type { FixFile, FixStep } from '../../../core/fix/typed/fix-types.mts';
 import {
@@ -154,11 +154,10 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
   const worker = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-eslint-fix-')));
   try {
     const policyFile = String(eslintPolicy.policyFiles[0]);
-    const transform = layoutTransformFor(policyFile, layout);
     linked = linkPolicyFile(
       path.join(PACKAGE_ROOT, policyFile),
       path.join(projectRoot, `${RUN_FILE_PREFIX}fix-tsconfig.json`),
-      transform === undefined ? undefined : forOlderCompilers(transform),
+      forOlderCompilers(tsconfigTransformFor(policyFile, layout)),
     );
     runPasses(settings, { files, linked, totals, workerDirectory: worker });
   } catch (error) {

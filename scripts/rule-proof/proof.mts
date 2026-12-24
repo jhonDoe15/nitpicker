@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { detachLocalGitVariables } from '../../core/diff/git/environment/local-variables.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { parseArgs } from 'node:util';
 import { fieldOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
@@ -28,12 +29,14 @@ export type Setup = {
 };
 
 type Session = { readonly setup: Setup; readonly proof: Proof };
+type Seen = { readonly findings: CaseRun['before']; readonly unread: readonly string[] };
 
 const USAGE =
   'usage: proof <run|check|pending|cost> <id or folder> [--engine <binary>] [--cache <dir>]';
 const VERBS: readonly string[] = ['run', 'check', 'pending', 'cost'];
 const CASE_FILE = 'case file';
 const PROVEN: Selection = 'proven';
+const NOTHING: Seen = { findings: [], unread: [] };
 
 function versions(one: Case): { readonly before: Version; readonly after: Version | undefined } {
   if (one.kind === 'seeded') {
@@ -55,39 +58,60 @@ function withCheckout<Result>(
   }
 }
 
-function seen(session: Session, wanted: Wanted, selections: readonly Selection[]) {
+function withObserver<Result>(
+  session: Session,
+  wanted: Wanted,
+  use: (observed: (selection: Selection) => Seen) => Result,
+): Result {
   const { setup, proof } = session;
   return withCheckout(session, wanted, (found) => {
     const lineOf = lineReader(found);
-    return selections.map((selection) => {
+    const { processors, at } = wanted.one;
+    return use((selection) => {
       const observed = observe(
-        { engine: setup.engine, proof, found, processors: wanted.one.processors },
+        { engine: setup.engine, proof, found, processors },
         selection,
-        wanted.one.at.map(({ file }) => file),
+        at.map(({ file }) => file),
       );
       return { findings: keyed(observed, lineOf), unread: observed.unread };
     });
   });
 }
 
+function firstRun(session: Session, one: Case, version: Version): { own: Seen; others: Seen } {
+  const compared = one.kind !== 'sample' && !session.proof.fact;
+  return withObserver(session, { proof: session.proof, one, version }, (observed) => ({
+    own: observed(PROVEN),
+    others: compared ? observed('others') : NOTHING,
+  }));
+}
+
+function laterRun(session: Session, one: Case, version: Version | undefined): Seen {
+  return version === undefined
+    ? NOTHING
+    : withObserver(session, { proof: session.proof, one, version }, (observed) => observed(PROVEN));
+}
+
+function gateRun(session: Session, one: Case, version: Version, known: Seen): Seen {
+  const { setup, proof } = session;
+  if (one.kind === 'sample' || proof.gate.length === 0) {
+    return NOTHING;
+  }
+  const { others, unread } = gateOthers({ ...setup, proof, one, version }, known.findings);
+  return { findings: others, unread };
+}
+
 function caseRun(session: Session, one: Case): CaseRun {
-  const { proof } = session;
   const { before, after } = versions(one);
-  const selections: readonly Selection[] =
-    one.kind === 'sample' || proof.fact ? [PROVEN] : [PROVEN, 'others'];
-  const [own, others] = seen(session, { proof, one, version: before }, selections);
-  const [later] =
-    after === undefined ? [] : seen(session, { proof, one, version: after }, [PROVEN]);
-  const gate =
-    one.kind === 'sample' || proof.gate.length === 0
-      ? undefined
-      : gateOthers({ ...session.setup, proof, one, version: before }, others?.findings ?? []);
-  const unread = [own, others, later, gate].flatMap((observed) => observed?.unread ?? []);
+  const { own, others } = firstRun(session, one, before);
+  const later = laterRun(session, one, after);
+  const gate = gateRun(session, one, before, others);
+  const unread = [own, others, later, gate].flatMap((observed) => observed.unread);
   return {
     one,
-    before: own?.findings ?? [],
-    after: later?.findings ?? [],
-    others: [...(others?.findings ?? []), ...(gate?.others ?? [])],
+    before: own.findings,
+    after: later.findings,
+    others: [...others.findings, ...gate.findings],
     unread: [...new Set(unread)].toSorted(),
   };
 }
@@ -269,6 +293,6 @@ export function main(args: readonly string[], root: string): number {
   return runProof(setupOf(root, values.engine, values.cache), verb, folder);
 }
 
-if (process.argv[1] === import.meta.filename) {
-  process.exitCode = main(process.argv.slice(2), path.resolve(import.meta.dirname, '../..'));
-}
+whenInvoked(import.meta.url, (args) => {
+  process.exitCode = main(args, path.resolve(import.meta.dirname, '../..'));
+});

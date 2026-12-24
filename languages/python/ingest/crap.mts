@@ -169,24 +169,16 @@ function coveragePercent(summary: CoverageSummary): number {
     : smallest(measures.map(([covered, total]) => (covered / total) * 100));
 }
 
-function namedLike(
-  candidates: readonly FunctionCoverage[],
-  fn: ScoredFunction,
-): FunctionCoverage[] {
-  return candidates.filter(({ name }) => name === fn.name);
-}
-
 function matchFunction(
   candidates: readonly FunctionCoverage[],
   fn: ScoredFunction,
 ): FunctionCoverage | undefined {
-  return namedLike(candidates, fn)
-    .filter(
-      ({ first, last }) =>
-        first !== undefined && last !== undefined && fn.start <= first && last <= fn.end,
-    )
-    .reduce<FunctionCoverage | undefined>(
-      (best, next) => (best === undefined || Number(next.first) < Number(best.first) ? next : best),
-      undefined,
-    );
+  return candidates.find(
+    ({ name, first, last }) =>
+      name === fn.name &&
+      first !== undefined &&
+      last !== undefined &&
+      fn.start <= first &&
+      last <= fn.end,
+  );
 }

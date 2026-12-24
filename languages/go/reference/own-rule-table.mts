@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { textOf } from '../../../shared/values/readers.mts';
 
 export type OwnRuleRow = { readonly reports: string; readonly allowed: string };
 
@@ -20,8 +21,8 @@ export function ownRuleTable(guide: string = readFileSync(GUIDE, 'utf8')): Map<s
       if (found === undefined) {
         return [];
       }
-      const [reports, allowed] = (found['cells'] ?? '').split(CELL_END);
-      return [[found['rule'] ?? '', { reports: cellText(reports), allowed: cellText(allowed) }]];
+      const [reports, allowed] = textOf(found['cells']).split(CELL_END);
+      return [[textOf(found['rule']), { reports: cellText(reports), allowed: cellText(allowed) }]];
     }),
   );
 }
