@@ -128,6 +128,7 @@ export type KotlinFile = Omit<
   lockAcquisitions?: LockAcquisition[];
   fieldWrites?: FieldWrite[];
   lockedCalls?: LockedCall[];
+  openCalls?: LockedCall[];
   lockHosts?: Record<string, string>;
   bindings?: BindingFact[];
   lookups?: LookupFact[];

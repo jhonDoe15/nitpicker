@@ -27,11 +27,18 @@ public final class Locking {
   private final List<Object> acquisitions = new ArrayList<>();
   private final List<Object> writes = new ArrayList<>();
   private final List<Object> lockedCalls = new ArrayList<>();
+  private final List<Object> openCalls = new ArrayList<>();
+  private final Set<String> privateFunctions = new HashSet<>();
   private final Map<String, String> hosts =
       new TreeMap<>(Map.of("synchronized", "synchronized", "withLock", "withLock"));
 
   public Locking(KtFile file, IntUnaryOperator lineOf) {
     this.lineOf = lineOf;
+    for (KtNamedFunction function : PsiTreeUtil.findChildrenOfType(file, KtNamedFunction.class)) {
+      if (function.hasModifier(KtTokens.PRIVATE_KEYWORD)) {
+        privateFunctions.add(function.getName());
+      }
+    }
     for (KtImportDirective directive : file.getImportDirectives()) {
       var path = directive.getImportPath();
       if (path == null || path.isAllUnder()) {
@@ -49,8 +56,11 @@ public final class Locking {
 
   public void call(KtCallExpression call, Frame frame) {
     String host = nameOf(call.getCalleeExpression());
-    if (host != null && ownCall(call) && (synchronizedFunction(call) || insideLock(frame))) {
-      lockedCalls.add(m("name", host, "scopes", frame == null ? List.of() : frame.chain()));
+    if (host != null && ownCall(call)) {
+      boolean held = synchronizedFunction(call) || insideLock(frame);
+      if (held || privateFunctions.contains(host)) {
+        (held ? lockedCalls : openCalls).add(m("name", host, "scopes", frame == null ? List.of() : frame.chain()));
+      }
     }
     host = host == null ? null : hosts.get(host);
     if (host == null || call.getLambdaArguments().isEmpty()) {
@@ -90,8 +100,12 @@ public final class Locking {
   }
 
   public Map<String, Object> result() {
-    return m("lockAcquisitions", acquisitions, "fieldWrites", writes, "lockedCalls", lockedCalls,
+    Map<String, Object> result = m("lockAcquisitions", acquisitions, "fieldWrites", writes, "lockedCalls", lockedCalls,
         "lockHosts", new LinkedHashMap<String, Object>(hosts));
+    if (!openCalls.isEmpty()) {
+      result.put("openCalls", openCalls);
+    }
+    return result;
   }
 
   private static boolean ownCall(KtCallExpression call) {

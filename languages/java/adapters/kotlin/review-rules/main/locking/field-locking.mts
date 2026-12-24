@@ -1,7 +1,7 @@
 import { FIELD_LOCKING_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
-import type { ClassScope, FieldWrite } from './locking-types.mts';
+import type { ClassScope, FieldWrite, LockedCall } from './locking-types.mts';
 import type { ClassIndex, LockSite } from './locking-sites.mts';
 import { classView, enclosingClass, heldLocks, unitOf } from './lock-scopes.mts';
 
@@ -76,10 +76,40 @@ function writesOf(file: KotlinFile, view: ClassIndex): Entry[] {
   });
 }
 
+function callsIn(calls: readonly LockedCall[] | undefined, klass: string): LockedCall[] {
+  return (calls ?? []).filter((call) => enclosingClass(call)?.qualified === klass);
+}
+
+function reachedOnlyLocked(file: KotlinFile, klass: string): Set<string> {
+  const locked = callsIn(file.lockedCalls, klass);
+  const open = callsIn(file.openCalls, klass);
+  const candidates = file.functions.filter(
+    ({ owner, visibility }) => owner === klass && visibility === 'private',
+  );
+  const reached = new Set<string>();
+  let grown = true;
+  while (grown) {
+    grown = false;
+    for (const { name } of candidates) {
+      const sites = [...locked, ...open].filter((call) => call.name === name);
+      if (
+        !reached.has(name) &&
+        sites.length > 0 &&
+        sites.every((call) => locked.includes(call) || reached.has(unitOf(call)?.name ?? ''))
+      ) {
+        reached.add(name);
+        grown = true;
+      }
+    }
+  }
+  return reached;
+}
+
 function calledLocked(entry: Entry, file: KotlinFile): boolean {
-  return (file.lockedCalls ?? []).some(
-    (call) =>
-      call.name === entry.member && enclosingClass(call)?.qualified === entry.klass.qualified,
+  const klass = entry.klass.qualified;
+  return (
+    callsIn(file.lockedCalls, klass).some((call) => call.name === entry.member) ||
+    reachedOnlyLocked(file, klass).has(entry.member)
   );
 }
 
