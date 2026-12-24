@@ -1,0 +1,115 @@
+## a stream searched for one key in a loop
+    void names(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+        }
+    }
+## a test for any match in a stream step
+    List<Order> known(List<Order> orders, List<User> users) {
+        return orders.stream()
+            .filter(order -> users.stream().anyMatch(user -> Objects.equals(user.id(), order.userId()))) // reported
+            .toList();
+    }
+## contains on collected ids, in a loop
+    void added(List<User> before, List<User> after) {
+        List<String> known = before.stream().map(User::id).toList();
+        for (User user : after) {
+            if (!known.contains(user.id())) { // reported
+                use(user);
+            }
+        }
+    }
+## contains on ids collected with a collector and declared with var
+    List<User> added(List<User> before, List<User> after) {
+        var known = before.stream().map(User::id).collect(Collectors.toList());
+        return after.stream().filter(user -> !known.contains(user.id())).toList(); // reported
+    }
+## contains on a copy of another list
+    long shared(Set<String> ids, List<User> users) {
+        List<String> wanted = new ArrayList<>(ids);
+        return users.stream().filter(user -> wanted.contains(user.id())).count(); // reported
+    }
+## contains passed as a method reference
+    long shared(List<User> users, List<String> ids) {
+        List<String> known = users.stream().map(User::id).toList();
+        return ids.stream().filter(known::contains).count(); // reported
+    }
+## the children of every parent
+    void menu(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            show(user, orders.stream().filter(order -> order.userId().equals(user.id())).toList()); // reported
+        }
+    }
+## the children of every parent as one stream
+    List<Order> all(List<User> users, List<Order> orders) {
+        return users.stream()
+            .flatMap(user -> orders.stream().filter(order -> order.userId().equals(user.id()))) // reported
+            .toList();
+    }
+## the number of children of every parent
+    void counts(List<User> users, List<Order> orders) {
+        users.forEach(user -> use(orders.stream().filter(o -> o.userId().equals(user.id())).count())); // reported
+    }
+## two keys that must both match
+    void stock(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream() // reported
+                .filter(user -> user.id().equals(order.userId()) && user.team().equals(order.team()))
+                .findFirst());
+        }
+    }
+## a list that a record hands out
+    record Input(List<Order> orders, List<User> users) {}
+
+    void names(Input input) {
+        for (Order order : input.orders()) {
+            use(input.users().stream().filter(user -> user.id().equals(order.userId())).findAny()); // reported
+        }
+    }
+## a list that a getter hands out
+    interface Bundle {
+        List<User> getUsers();
+    }
+
+    void names(List<Order> orders, Bundle bundle) {
+        orders.forEach(order ->
+            use(bundle.getUsers().stream().anyMatch(user -> user.id().equals(order.userId())))); // reported
+    }
+## the values of a map searched by another key
+    void names(List<Order> orders, Map<String, User> byEmail) {
+        for (Order order : orders) {
+            use(byEmail.values().stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+        }
+    }
+## a loop in a loop that only looks for a match
+    void names(List<Order> orders, List<User> users, Map<String, String> names) {
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.id().equals(order.userId())) {
+                    names.put(order.id(), user.name());
+                    break;
+                }
+            }
+        }
+    }
+## an inner loop that skips every item without a match
+    void pairs(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) { // reported
+                if (!order.userId().equals(user.id())) {
+                    continue;
+                }
+                show(user, order);
+            }
+        }
+    }
+## loops that count positions
+    void names(List<Order> orders, List<User> users) {
+        for (int i = 0; i < orders.size(); i++) {
+            for (int j = 0; j < users.size(); j++) { // reported
+                if (orders.get(i).userId().equals(users.get(j).id())) {
+                    show(users.get(j), orders.get(i));
+                }
+            }
+        }
+    }

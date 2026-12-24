@@ -1,0 +1,162 @@
+## a short list written out in the class
+    private static final List<User> ROBOTS = List.of(new User("a", "x", "bot"), new User("b", "x", "job"));
+
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            use(ROBOTS.stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## a short list written out in the method
+    void robots(List<Order> orders) {
+        List<User> robots = Arrays.asList(new User("a", "x", "bot"), new User("b", "x", "job"));
+        orders.forEach(order -> use(robots.stream().anyMatch(user -> user.id().equals(order.userId()))));
+    }
+## only the first few elements are looked up
+    List<Optional<User>> preview(List<Order> orders, List<User> users) {
+        return orders.stream().limit(3)
+            .map(order -> users.stream().filter(user -> user.id().equals(order.userId())).findFirst())
+            .toList();
+    }
+## the loop runs over values written out here
+    void roles(List<User> users) {
+        for (String role : List.of("owner", "editor")) {
+            use(users.stream().filter(user -> user.team().equals(role)).findFirst());
+        }
+    }
+## the search runs once, because the loop ends with it
+    Optional<User> first(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.total() > 0) {
+                return users.stream().filter(user -> user.id().equals(order.userId())).findFirst();
+            }
+        }
+        return Optional.empty();
+    }
+## a list of unknown size that comes in as a parameter, tested for one value
+    List<User> visible(List<User> users, List<String> teams) {
+        return users.stream().filter(user -> teams.contains(user.team())).toList();
+    }
+## collected into a set
+    List<User> added(List<User> before, List<User> after) {
+        var known = before.stream().map(User::id).collect(Collectors.toSet());
+        return after.stream().filter(user -> !known.contains(user.id())).toList();
+    }
+## contains on text
+    long matches(List<User> users, List<String> words) {
+        String text = words.stream().collect(Collectors.joining(" "));
+        return users.stream().filter(user -> text.contains(user.name())).count();
+    }
+## the collected list changes in the loop
+    void take(List<User> users, List<Order> orders) {
+        List<String> free = users.stream().map(User::id).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (free.contains(order.userId())) {
+                free.remove(order.userId());
+            }
+        }
+    }
+## a list collected again for every element
+    void perTeam(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            List<String> own = orders.stream().map(Order::team).toList();
+            use(own.contains(user.team()));
+        }
+    }
+## a filter by a range for every element
+    void larger(List<Order> orders) {
+        for (Order order : orders) {
+            use(orders.stream().filter(other -> other.total() > order.total()).toList());
+        }
+    }
+## one key or another
+    void either(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream()
+                .filter(user -> user.id().equals(order.userId()) || user.team().equals(order.team()))
+                .findFirst());
+        }
+    }
+## a key and a range
+    void both(List<Order> orders, List<Order> others) {
+        for (Order order : orders) {
+            use(others.stream()
+                .filter(other -> other.userId().equals(order.userId()) && other.total() < order.total())
+                .findFirst());
+        }
+    }
+## the element hands out its own list
+    interface Group {
+        String leadId();
+
+        List<User> getUsers();
+    }
+
+    void leads(List<Group> groups) {
+        for (Group group : groups) {
+            use(group.getUsers().stream().filter(user -> user.id().equals(group.leadId())).findFirst());
+        }
+    }
+## a helper receives the owner of the list and may change it
+    interface Bundle {
+        List<User> getUsers();
+    }
+
+    void sync(List<Order> orders, Bundle bundle) {
+        for (Order order : orders) {
+            refresh(bundle);
+            use(bundle.getUsers().stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## a query is not a list that is handed out
+    interface Users {
+        List<User> findByTeam(String team);
+    }
+
+    void teams(List<Order> orders, Users users) {
+        for (Order order : orders) {
+            use(users.findByTeam(order.team()).stream().filter(u -> u.id().equals(order.userId())).findFirst());
+        }
+    }
+## every pair of a grid is used
+    void grid(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.userId().equals(user.id())) {
+                    use(order);
+                }
+                show(user, order);
+            }
+        }
+    }
+## pairs that do not match are used too
+    void grid(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.userId().equals(user.id())) {
+                    use(order);
+                } else {
+                    show(user, order);
+                }
+            }
+        }
+    }
+## each pair of one list is compared once
+    void twins(List<User> users) {
+        for (int i = 0; i < users.size(); i++) {
+            for (int j = i + 1; j < users.size(); j++) {
+                if (users.get(i).name().equals(users.get(j).name())) {
+                    use(users.get(j));
+                }
+            }
+        }
+    }
+## the inner test reads only the inner item
+    void open(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.team().equals("open")) {
+                    show(user, order);
+                }
+            }
+        }
+    }
