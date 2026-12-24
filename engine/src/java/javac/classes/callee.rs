@@ -3,7 +3,25 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 const RETURN_TYPE_LAST: &[&str] = &["Function", "BiFunction", "IntFunction", "LongFunction", "DoubleFunction"];
-const PARAMETER_TYPES_ONLY: &[&str] = &["Consumer", "Predicate", "Operator", "Comparator"];
+const PARAMETER_TYPES_ONLY: &[&str] = &[
+    "BiConsumer",
+    "BiPredicate",
+    "BinaryOperator",
+    "Comparator",
+    "Consumer",
+    "ObjDoubleConsumer",
+    "ObjIntConsumer",
+    "ObjLongConsumer",
+    "Predicate",
+    "ToDoubleBiFunction",
+    "ToDoubleFunction",
+    "ToIntBiFunction",
+    "ToIntFunction",
+    "ToLongBiFunction",
+    "ToLongFunction",
+    "UnaryOperator",
+];
+const INHERITANCE: &[&str] = &["superclass", "super_interfaces", "extends_interfaces"];
 
 type Variables = BTreeSet<String>;
 
@@ -15,8 +33,8 @@ struct Parameter {
 
 /// What the numbering of the classes in a call's arguments depends on. `infers` tells whether the compiler works out
 /// type arguments of the called method itself: a class body on `<>` then waits for them, and so does a lambda without
-/// parameter types whose parameters have one of those types. A method the file does not declare counts as inferring,
-/// with no parameter known.
+/// parameter types whose parameters have one of those types. A method the file does not declare, or leaves in doubt,
+/// counts as inferring, with no parameter known.
 #[derive(PartialEq)]
 pub(super) struct Callee {
     pub infers: bool,
@@ -26,15 +44,21 @@ pub(super) struct Callee {
 impl Callee {
     pub fn of(file: &SourceFile, call: Node) -> Callee {
         let unknown = Callee { infers: true, parameters: Vec::new() };
-        if !order_depends_on_callee(file, call) {
+        let late = late_arguments(file, call);
+        if !order_depends_on_callee(file, &late) {
             return unknown;
         }
-        let infers = match call.kind() {
-            "object_creation_expression" => super::diamond(file, call),
-            "enum_constant" | "explicit_constructor_invocation" => false,
-            _ if call.child_by_field_name("type_arguments").is_some() => false,
-            _ => return declared(file, call).unwrap_or(unknown),
-        };
+        if call.kind() == "method_invocation" {
+            if call.child_by_field_name("type_arguments").is_some() {
+                return Callee { infers: false, parameters: Vec::new() };
+            }
+            let Some(mut callee) = declared(file, call) else { return unknown };
+            if late.iter().any(|argument| passes_untyped_lambda(*argument)) {
+                callee.parameters.clear();
+            }
+            return callee;
+        }
+        let infers = super::diamond(file, call) || names_generic_constructor(file, call);
         Callee { infers, parameters: Vec::new() }
     }
 
@@ -53,11 +77,14 @@ impl Callee {
     }
 }
 
+fn late_arguments<'t>(file: &SourceFile, call: Node<'t>) -> Vec<Node<'t>> {
+    let list = call.child_by_field_name("arguments").or_else(|| children(call).into_iter().find(|part| part.kind() == "argument_list"));
+    list.map(super::arguments_of).unwrap_or_default().into_iter().filter(|argument| super::decided_late(file, *argument)).collect()
+}
+
 /// Only two or more late arguments can swap places, and only around a class body on `<>` or a lambda without
 /// parameter types. Every other call is left alone, so that a big class is not searched once per call.
-fn order_depends_on_callee(file: &SourceFile, call: Node) -> bool {
-    let list = call.child_by_field_name("arguments").or_else(|| children(call).into_iter().find(|part| part.kind() == "argument_list"));
-    let late: Vec<Node> = list.map(super::arguments_of).unwrap_or_default().into_iter().filter(|argument| super::decided_late(file, *argument)).collect();
+fn order_depends_on_callee(file: &SourceFile, late: &[Node]) -> bool {
     late.len() > 1 && late.iter().any(|argument| super::inferred_class(file, super::unwrapped(*argument)) || has_untyped_lambda(*argument))
 }
 
@@ -70,21 +97,59 @@ fn has_untyped_lambda(argument: Node) -> bool {
     }
 }
 
+/// A call that is handed a lambda without parameter types waits like the lambda does, so the two keep their order.
+fn passes_untyped_lambda(argument: Node) -> bool {
+    let call = super::unwrapped(argument);
+    let list = children(call).into_iter().find(|part| part.kind() == "argument_list");
+    matches!(call.kind(), "method_invocation" | "object_creation_expression")
+        && list.map(super::arguments_of).unwrap_or_default().into_iter().any(|inner| has_untyped_lambda(inner) || passes_untyped_lambda(inner))
+}
+
+fn any_node(file: &SourceFile, holds: impl Fn(Node) -> bool) -> bool {
+    let mut found = false;
+    walk(file.tree.root_node(), |node| found = found || holds(node));
+    found
+}
+
+/// Whether the call may run a constructor of the file that has type parameters of its own. `this(...)`, `super(...)`
+/// and enum constants name no class, so any such constructor counts.
+fn names_generic_constructor(file: &SourceFile, call: Node) -> bool {
+    let created = call.child_by_field_name("type").map(|written| {
+        let raw = children(written).into_iter().next().filter(|_| written.kind() == "generic_type").unwrap_or(written);
+        file.text_of(raw).rsplit('.').next().unwrap_or_default()
+    });
+    any_node(file, |node| {
+        node.kind() == "constructor_declaration"
+            && children(node).iter().any(|part| part.kind() == "type_parameters")
+            && created.is_none_or(|created| node.child_by_field_name("name").is_some_and(|own| file.text_of(own) == created))
+    })
+}
+
+fn inherits(body: Node) -> bool {
+    parent(body).is_some_and(|owner| {
+        matches!(owner.kind(), "object_creation_expression" | "enum_constant")
+            || children(owner).iter().any(|part| INHERITANCE.contains(&part.kind()))
+    })
+}
+
 /// The method an unqualified call names, when the nearest class around the call that declares the name leaves no doubt
-/// about what matters here.
+/// about what matters here. A class on the way that inherits may take the method from another class of the file.
 fn declared(file: &SourceFile, call: Node) -> Option<Callee> {
     if call.child_by_field_name("object").is_some_and(|object| object.kind() != "this") {
         return None;
     }
     let name = file.text_of(call.child_by_field_name("name")?);
     let count = super::arguments_of(call.child_by_field_name("arguments")?).len();
+    let is_named = |member: Node| member.kind() == "method_declaration" && member.child_by_field_name("name").is_some_and(|own| file.text_of(own) == name);
     let mut around = parent(call);
+    let mut inherited = false;
     while let Some(holder) = around {
-        let named: Vec<Node> = children(holder)
-            .into_iter()
-            .filter(|member| member.kind() == "method_declaration" && member.child_by_field_name("name").is_some_and(|own| file.text_of(own) == name))
-            .collect();
+        inherited = inherited || (holder.kind().ends_with("_body") && inherits(holder));
+        let named: Vec<Node> = children(holder).into_iter().filter(|member| is_named(*member)).collect();
         if !named.is_empty() {
+            if inherited && any_node(file, |node| is_named(node) && parent(node).is_none_or(|body| body.id() != holder.id())) {
+                return None;
+            }
             let mut fitting = named.into_iter().filter(|method| takes(*method, count)).map(|method| signature(file, method));
             let first = fitting.next()?;
             return fitting.all(|other| other == first).then_some(first);
@@ -145,7 +210,7 @@ fn lambda_parameter_types<'t>(file: &SourceFile, written: Node<'t>) -> Vec<Node<
     if RETURN_TYPE_LAST.contains(&name) {
         types.pop();
         types
-    } else if PARAMETER_TYPES_ONLY.iter().any(|suffix| name.ends_with(suffix)) || (name.starts_with("To") && name.ends_with("Function")) {
+    } else if PARAMETER_TYPES_ONLY.contains(&name) {
         types
     } else {
         Vec::new()

@@ -144,4 +144,52 @@ class Waiting {
             untyped(text -> new Object() { int first; }, Box.of(new Object() { int second; }, null));
         }
     }
+
+    interface RowConsumer<R> {
+        R read(String text);
+    }
+
+    static <R> R rows(RowConsumer<R> reader, Object more) {
+        return null;
+    }
+
+    static <T> void testedTwice(Predicate<T> one, Predicate<T> other, T more) {
+    }
+
+    static class GenericConstructor {
+        <T> GenericConstructor(Box<T> box, Object more) {
+        }
+
+        GenericConstructor() {
+            this(new Box<>(null) { int second; }, Box.of(new Object() { int first; }, null));
+        }
+
+        static void create() {
+            new GenericConstructor(new Box<>(null) { int second; }, Box.of(new Object() { int first; }, null));
+        }
+    }
+
+    static class InheritsOverload extends Base {
+        void overloaded(String text, Object more) {
+        }
+
+        void call() {
+            overloaded(new Box<>(null) { int second; }, Box.of(new Object() { int first; }, null));
+        }
+    }
+
+    static class Base {
+        <T> void overloaded(Box<T> box, Object more) {
+        }
+    }
+
+    static class InDoubt {
+        static void ownInterface() {
+            rows(text -> new Object() { int first; }, Box.of(new Object() { int second; }, null));
+        }
+
+        static void lambdaInsideACall() {
+            testedTwice(one -> new Object() { int first; } == null, Predicate.not(two -> new Object() { int second; } == null), "");
+        }
+    }
 }

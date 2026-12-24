@@ -522,7 +522,7 @@ engine is found.
 | Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings, class folders `compileJava` does not write) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there, and an engine rule runs there for a file the engine hands back; not for the engine's rules when it is off, missing or fails | rules left to port |
 | typed lint (tsgolint, or the linter inside tsrs) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; the typed rules the engine would run do not start there when it is off, missing or fails | rules left to port |
 | coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
@@ -2037,8 +2037,8 @@ rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the pa
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
 `IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
 engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
-Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine hands back; an engine that is
-off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
+Lombok, project SpotBugs settings, class folders `compileJava` does not write) still runs SpotBugs, with a run note
+that says why, and so does a module the engine hands back; an engine that is off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module outside the engine's plan, or one the engine hands back, still starts SpotBugs; an engine failure leaves a notice instead (#4501). The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
@@ -4763,10 +4763,14 @@ found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and 
 and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
-  the order the compiler works through the code: members in source order, and inside a call the receiver, then
-  the plain arguments, then the arguments whose meaning depends on the chosen method (a lambda, a parenthesized
+  the order the compiler works through the code: members in source order, and inside a call the plain
+  arguments, then the receiver, then the arguments whose meaning depends on the chosen method (a lambda, a parenthesized
   or conditional expression, a `switch` expression, a call without written type arguments, a `new` with `<>`).
   An anonymous class gets its own number between the two groups of its arguments, or after both with `<>`.
+  When the called method infers type arguments of its own, two kinds of late arguments wait until after the others:
+  a class body on `<>`, and a lambda without parameter types whose parameter types mention an inferred type
+  variable. The engine reads that from a method of the same file called without a qualifier or on `this`
+  (`src/java/javac/classes/callee.rs`); any other method counts as inferring, with no lambda that waits.
 - A lambda becomes `lambda$<place>$<n>`: `n` counts per class in source order, an inner lambda before the one
   around it; the place is the method, `new` for constructors, initializer blocks and instance fields, `static`
   for static initializers and fields, and the class name for a field of a local class (empty for an anonymous
@@ -4809,6 +4813,7 @@ parameter types). Listing the names takes 11.1 s wall, 35.7 s CPU and 0.6 GB for
 
 All 29 SpotBugs findings inside lambdas on the seven code bases name a method the engine produces.
 
-Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method can be numbered
-in the opposite order when the type of the first depends on the second; an anonymous class written with `<>`
+Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method of another file, or
+where the type of the first depends on the result of the second, can be numbered in the opposite order, and so can
+the other calls whose method the engine does not settle (#5866); an anonymous class written with `<>`
 whose argument holds another anonymous class skips a number; a lambda parameter typed with an anonymous class.
