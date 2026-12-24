@@ -1,8 +1,9 @@
 //! What a behaviour does for a source file that no compiler looked at: the installed package, else the lockfile, else
 //! the declared range.
 use super::super::{Answer, range};
-use super::lockfiles::{Asked, has_lockfile, locked_versions};
+use super::lockfiles::{Asked, Declaring, has_lockfile, locked_versions};
 use super::ranges::Spans;
+use super::resolved;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -23,23 +24,22 @@ fn installed_folder(from: &Path, name: &str) -> Option<PathBuf> {
     from.ancestors().map(|folder| folder.join("node_modules").join(name)).find(|folder| folder.join("package.json").is_file())
 }
 
-/// The answer for the package Node would load, none when it is not installed.
-fn installed_answer(folder: &Path, wanted: &Wanted) -> Option<Answer> {
+/// The version of the package Node would load, none when it is not installed. Empty when it is another package.
+fn installed_version(folder: &Path, wanted: &Wanted) -> Option<Vec<String>> {
     let found = match wanted.through {
         None => installed_folder(folder, wanted.library)?,
         Some(client) => {
             let client = installed_folder(folder, client)?;
-            let real = std::fs::canonicalize(&client).unwrap_or(client);
-            match installed_folder(&real, wanted.library) {
+            match installed_folder(&std::fs::canonicalize(&client).unwrap_or(client), wanted.library) {
                 Some(found) => found,
-                None => return Some(Answer::Unknown),
+                None => return Some(Vec::new()),
             }
         }
     };
-    let Some(manifest) = json(&found.join("package.json")) else { return Some(Answer::Unknown) };
+    let manifest = json(&found.join("package.json")).unwrap_or_default();
     let text = |key: &str| manifest.get(key).and_then(Value::as_str);
     let renamed = text("name").is_some_and(|name| name != wanted.library);
-    Some(range::answer(wanted.versions, text("version").filter(|_| !renamed)))
+    Some(vec![text("version").filter(|_| !renamed).unwrap_or_default().to_string()])
 }
 
 fn declared_range(folder: &Path, library: &str) -> Option<String> {
@@ -47,52 +47,37 @@ fn declared_range(folder: &Path, library: &str) -> Option<String> {
     SECTIONS.iter().find_map(|section| manifest.get(section)?.get(library)?.as_str().map(str::to_string))
 }
 
-fn agreed(versions: &[String], range: &str) -> Answer {
-    let mut answers = versions.iter().map(|version| range::answer(range, Some(version)));
-    let first = answers.next().unwrap_or(Answer::Unknown);
-    if answers.all(|answer| answer == first) { first } else { Answer::Unknown }
+/// The folders from this one up to the repository's.
+fn repository_folders(folder: &Path) -> Vec<&Path> {
+    let folders: Vec<&Path> = folder.ancestors().collect();
+    let top = folders.iter().position(|current| current.join(".git").exists());
+    folders[..top.map_or(folders.len(), |top| top + 1)].to_vec()
 }
 
-/// The answer of the files that say what would be installed, looked for no further up than the repository.
-fn stated_answer(folder: &Path, wanted: &Wanted) -> Answer {
-    let mut searched: Vec<&Path> = Vec::new();
-    for current in folder.ancestors() {
-        searched.push(current);
-        if current.join(".git").exists() {
-            break;
-        }
-    }
-    let direct = searched.iter().filter(|_| wanted.through.is_none());
-    let declaring = direct.copied().find_map(|current| declared_range(current, wanted.library).map(|range| (current, range)));
-    let declared = match declaring.as_ref().map(|(_, range)| range.as_str()) {
-        Some(range) => match range.strip_prefix("npm:") {
-            Some(alias) => match alias.strip_prefix(wanted.library).and_then(|rest| rest.strip_prefix('@')) {
-                Some(range) => Some(range),
-                None => return Answer::Unknown,
-            },
-            None => Some(range),
-        },
-        None => None,
-    };
-    let start = declaring.as_ref().map_or(folder, |(current, _)| current);
-    let lock_root = searched.into_iter().find(|current| start.starts_with(current) && current.join("package.json").is_file() && has_lockfile(current));
-    let locked = lock_root.map(|root| {
-        let importer = start.strip_prefix(root).unwrap_or(start).to_string_lossy().replace('\\', "/");
-        locked_versions(root, &Asked { library: wanted.library, importer: declared.map(|_| importer.as_str()), declared })
-    });
-    let locked = locked.unwrap_or_default();
-    let spans = declared.and_then(Spans::read);
-    let from_range = spans.as_ref().zip(Spans::read(wanted.versions)).map_or(Answer::Unknown, |(declared, behaviour)| declared.answer(&behaviour));
-    if locked.is_empty() {
-        return from_range;
-    }
-    let from_lock = agreed(&locked, wanted.versions);
-    let fits = |version: &String| spans.as_ref().is_none_or(|spans| range::release(version).is_some_and(|release| spans.contains(release)));
-    if from_lock == from_range || locked.iter().any(fits) { from_lock } else { Answer::Unknown }
+fn stated_versions(folder: &Path, library: &str, declared: Option<(&Path, &str)>) -> Vec<String> {
+    let start = declared.map_or(folder, |(current, _)| current);
+    let is_root = |current: &&Path| current.join("package.json").is_file() && has_lockfile(current);
+    let Some(root) = repository_folders(start).into_iter().find(is_root) else { return Vec::new() };
+    let importer = start.strip_prefix(root).unwrap_or(start).to_string_lossy().replace('\\', "/");
+    locked_versions(root, &Asked { library, project: declared.map(|(_, range)| Declaring { importer: &importer, range }) })
 }
 
 pub fn answer(source_file: &Path, wanted: &Wanted) -> Answer {
-    let absolute = std::path::absolute(source_file).unwrap_or_else(|_| source_file.to_path_buf());
+    let absolute = resolved(&std::path::absolute(source_file).unwrap_or_else(|_| source_file.to_path_buf()));
     let Some(folder) = absolute.parent() else { return Answer::Unknown };
-    installed_answer(folder, wanted).unwrap_or_else(|| stated_answer(folder, wanted))
+    let searched = if wanted.through.is_none() { repository_folders(folder) } else { Vec::new() };
+    let declaring = searched.into_iter().find_map(|current| Some((current, declared_range(current, wanted.library)?)));
+    let alias = format!("npm:{}@", wanted.library);
+    if declaring.as_ref().is_some_and(|(_, range)| range.starts_with("npm:") && !range.starts_with(&alias)) {
+        return Answer::Unknown;
+    }
+    let declared = declaring.as_ref().map(|(current, range)| (*current, range.strip_prefix(&alias).unwrap_or(range)));
+    let spans = declared.and_then(|(_, range)| Spans::read(range));
+    let from_range = spans.as_ref().zip(Spans::read(wanted.versions)).map_or(Answer::Unknown, |(declared, behaviour)| declared.answer(&behaviour));
+    let used = installed_version(folder, wanted).unwrap_or_else(|| stated_versions(folder, wanted.library, declared));
+    let mut answers = used.iter().map(|version| range::answer(wanted.versions, Some(version)));
+    let first = answers.next().unwrap_or(from_range);
+    let is_in_range = |version: &String| spans.as_ref().is_none_or(|spans| range::release(version).is_some_and(|release| spans.contains(release)));
+    let is_expected = first == from_range || used.iter().all(is_in_range);
+    if answers.all(|answer| answer == first) && is_expected { first } else { Answer::Unknown }
 }

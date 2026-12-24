@@ -16,7 +16,7 @@ type Behaviour = {
 const RELEASE = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u;
 const BOUND = /^(>=|<)(\d+\.\d+\.\d+)$/u;
 
-function releaseOf(version: string): Release | undefined {
+export function parseRelease(version: string): Release | undefined {
   const match = RELEASE.exec(version);
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
 }
@@ -31,7 +31,7 @@ export function isBefore(left: Release, right: Release): boolean {
 
 function isWithin(release: Release, bound: string): boolean {
   const [, operator, version = ''] = BOUND.exec(bound) ?? [];
-  const limit = releaseOf(version);
+  const limit = parseRelease(version);
   if (limit === undefined) {
     throw new Error(`${bound} is not a version bound such as >=1.2.3 or <2.0.0`);
   }
@@ -39,7 +39,7 @@ function isWithin(release: Release, bound: string): boolean {
 }
 
 export function rangeAnswer(versions: string, version: string | undefined): BehaviourAnswer {
-  const release = releaseOf(version ?? '');
+  const release = parseRelease(version ?? '');
   if (release === undefined) {
     return 'unknown';
   }

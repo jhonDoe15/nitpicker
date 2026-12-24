@@ -36,7 +36,8 @@ fn parts_of(version: &str) -> Option<Vec<u64>> {
 
 fn comparator(text: &str) -> Option<Span> {
     let operator = OPERATORS.into_iter().find(|operator| text.starts_with(operator)).unwrap_or_default();
-    let parts = parts_of(&text[operator.len()..])?;
+    let version = &text[operator.len()..];
+    let parts = parts_of(version).filter(|_| !version.is_empty())?;
     let from = floor(&parts);
     let Some(last) = parts.len().checked_sub(1) else { return (!matches!(operator, "<" | ">")).then_some(ALL) };
     let caret = parts.iter().position(|part| *part > 0).unwrap_or(last);
@@ -66,7 +67,8 @@ fn is_empty(span: Span) -> bool {
 /// One alternative of a range: comparators that all hold, or `1.2.3 - 2.3`.
 fn alternative(text: &str) -> Option<Span> {
     if let Some((lowest, highest)) = text.split_once(" - ") {
-        return Some(overlap(comparator(&format!(">={}", lowest.trim()))?, comparator(&format!("<={}", highest.trim()))?));
+        let span = overlap(comparator(&format!(">={}", lowest.trim()))?, comparator(&format!("<={}", highest.trim()))?);
+        return Some(span).filter(|span| !is_empty(*span));
     }
     let mut span = ALL;
     let mut operator = "";

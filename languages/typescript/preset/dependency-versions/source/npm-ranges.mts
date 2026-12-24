@@ -8,7 +8,8 @@ import {
   type VersionSpan,
 } from '../../../../../shared/library-behaviours/version-spans.mts';
 
-const COMPARATOR = /^(?<operator>>=|<=|~>|[<>=^~])?v*(?<version>[^-+]*)/u;
+const OPERATOR = /^(?:>=|<=|~>|[<>=^~])/u;
+const DECORATION = /^v+|[-+].*$/gu;
 const VERSION = /^\d+(?:\.\d+){0,2}$/u;
 const WILDCARD = /(?:^|\.)(?:[xX*](?:\.\S*)?)?$/u;
 const DETACHED_OPERATOR = /(?<=(?:^|\s)(?:>=|<=|~>|[<>=^~]))\s+/gu;
@@ -31,10 +32,13 @@ const SPANS: Readonly<Record<string, (parts: readonly number[]) => VersionSpan>>
 };
 
 function comparatorSpan(text: string): VersionSpan | undefined {
-  const { operator = '=', version = '' } = COMPARATOR.exec(text)?.groups ?? {};
+  const operator = OPERATOR.exec(text)?.[0] ?? '=';
+  const version = text.replace(OPERATOR, '').replaceAll(DECORATION, '');
   const numbers = version.replace(WILDCARD, '');
   if (numbers === '') {
-    return operator === '<' || operator === '>' ? undefined : EVERY_VERSION;
+    const matchesNothing = operator === '<' || operator === '>';
+    const isUnfinished = version === '' && text !== '';
+    return matchesNothing || isUnfinished ? undefined : EVERY_VERSION;
   }
   return VERSION.test(numbers)
     ? SPANS[operator === '~>' ? '~' : operator]?.(numbers.split('.').map(Number))

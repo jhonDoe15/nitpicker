@@ -9,7 +9,9 @@ export function releaseOf([major = 0, minor = 0, patch = 0]: readonly number[]):
 }
 
 export function releaseAfter(parts: readonly number[], index: number): Release {
-  return releaseOf([...parts.slice(0, index), (parts[index] ?? 0) + 1]);
+  return releaseOf(
+    parts.slice(0, index + 1).map((part, position) => (position === index ? part + 1 : part)),
+  );
 }
 
 export function caretIndex(parts: readonly number[]): number {
