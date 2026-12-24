@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ASTUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { contains, scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import type { Chunk } from './chunk-sources.mts';
@@ -10,6 +10,9 @@ export type Use =
 
 const MATCHERS = new Set(['includes', 'indexOf', 'startsWith', 'endsWith', 'match', 'search']);
 const TEXT_ENCODINGS = new Set(['utf8', 'utf-8']);
+const PLAIN_SEARCHES = new Set(['includes', 'indexOf', 'startsWith', 'endsWith']);
+const ASCII_SAFE_ENCODINGS = new Set([...TEXT_ENCODINGS, 'ascii', 'latin1', 'binary']);
+const LARGEST_BYTE = 0xff;
 
 function isTextEncoding(encoding: TSESTree.Node | undefined): boolean {
   return (
@@ -154,10 +157,39 @@ function matcherName(text: TSESTree.Node): string | undefined {
   return undefined;
 }
 
-function matchedUse(text: TSESTree.Node): Use | undefined {
+function searchesOneByte(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  call: TSESTree.Node | undefined,
+  rawChunk: boolean,
+): boolean {
+  if (call?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const [separator, ...rest] = call.arguments.map(
+    (argument) => ASTUtils.getStaticValue(argument, sourceCode.getScope(argument))?.value,
+  );
+  if (rest.some((value) => typeof value === 'string' && !ASCII_SAFE_ENCODINGS.has(value))) {
+    return false;
+  }
+  if (typeof separator === 'number') {
+    return rawChunk && Number.isInteger(separator) && separator >= 0 && separator <= LARGEST_BYTE;
+  }
+  return typeof separator === 'string' && separator.length === 1 && separator <= '\x7f';
+}
+
+function matchedUse(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  text: TSESTree.Node,
+  rawChunk: boolean,
+): Use | undefined {
   const method = matcherName(text) ?? (isFirstArgumentOfMethod(text, 'test') ? 'test' : undefined);
   const node = text.parent;
-  return node === undefined || method === undefined ? undefined : { kind: 'matched', node, method };
+  if (node === undefined || method === undefined) {
+    return undefined;
+  }
+  return PLAIN_SEARCHES.has(method) && searchesOneByte(sourceCode, node.parent, rawChunk)
+    ? undefined
+    : { kind: 'matched', node, method };
 }
 
 function decodeCall(
@@ -182,7 +214,9 @@ function textUses(
 ): Use[] {
   return textNodes(sourceCode, identifier).flatMap(
     (text): Use | readonly Use[] =>
-      collectedUse(sourceCode, text, scopeNode) ?? matchedUse(text) ?? [],
+      collectedUse(sourceCode, text, scopeNode) ??
+      matchedUse(sourceCode, text, text === identifier) ??
+      [],
   );
 }
 

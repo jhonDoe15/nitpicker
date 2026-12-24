@@ -1435,8 +1435,10 @@ Chunkwise stream text: `nitpicker/no-chunkwise-stream-text` (production source, 
 inside a `'data'` listener or a `for await` loop over a stream whose chunk is a `Buffer`, `Uint8Array` or untyped
 stream chunk without `setEncoding`, string accumulation of the chunk (`text += chunk`, `chunk.toString()`), a
 `TextDecoder.decode(chunk)` without `{ stream: true }`, and `includes`, `indexOf`, `startsWith` or a regex test on the
-chunk alone, which corrupt split multibyte characters or miss a split message. Streams read with a string encoding
+chunk alone, which corrupt split multibyte characters or miss a split message. A search for one byte or one ASCII
+character (`chunk.includes(10)`, `text.indexOf('\n')`) cannot be split and is not reported. Streams read with a string encoding
 (`createReadStream(path, 'utf8')`, `setEncoding`) and `Readable.from` (which yields strings) are not reported.
+
 Dropped log arguments: `nitpicker/no-dropped-log-arguments` (production source, in `eslint-lint`, when the project
 depends on pino, bunyan or winston) reports a `trace` to `fatal` call whose literal message has fewer placeholders than
 values (pino: the extra values are dropped; winston without `format.splat()`: every value after a message with a
