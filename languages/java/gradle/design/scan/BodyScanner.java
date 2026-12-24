@@ -47,10 +47,8 @@ public final class BodyScanner extends ScopeScanner {
     Tree initializer = tree.getInitializer();
     scan(initializer, null);
     Tree type = tree.getType();
-    boolean inferred =
-        type == null || (type instanceof IdentifierTree id && id.getName().contentEquals("var"));
     String name = tree.getName().toString();
-    Ty ty = inferred ? typer.typeOf(initializer, ctx) : typer.tyOf(type, ctx);
+    Ty ty = Names.isInferred(type) ? typer.typeOf(initializer, ctx) : typer.tyOf(type, ctx);
     ctx.declare(name, ty);
     mutations.declared(name, initializer);
     return null;
