@@ -75,33 +75,13 @@ export function comparisonKey(
   const normalizedPath = normalizeGitPath(finding.path);
   const movedPath = moves.files.get(normalizedPath) ?? movedFolder(normalizedPath, moves);
   const packages = packagesOf(normalizedPath, movedPath, moves);
+  const names = { moves, packages, own: moves.bare.get(normalizedPath) };
   const cycle = parseCycleIdentity(finding.identity);
-  const packageIdentity = remapPackageIdentity(finding, moves.packageNames);
   const canonical =
     cycle === undefined
-      ? sortedPair({
-          path: packageIdentity?.path ?? movedPath ?? normalizedPath,
-          identity: canonicalSpecifiers(
-            remapNames(
-              remapRootPrefix(
-                remapIdentityPaths(
-                  remapModuleSuffix(packageIdentity?.identity ?? finding.identity, moves),
-                  moves,
-                ),
-                moves.directories,
-              ),
-              { moves, packages, own: moves.bare.get(normalizedPath) },
-            ),
-            normalizedPath,
-            { stems: moves.stems, newFilePath: movedPath },
-          ),
-        })
+      ? sortedPair(movedCanonical(finding, { names, normalizedPath, movedPath }))
       : remapCycle(cycle, moves);
-  const symbol = remapNames(remapIdentityPaths(finding.symbol ?? '', moves), {
-    moves,
-    packages,
-    own: moves.bare.get(normalizedPath),
-  });
+  const symbol = remapNames(remapIdentityPaths(finding.symbol ?? '', moves), names);
   return JSON.stringify([
     finding.tool,
     finding.rule,
@@ -111,6 +91,31 @@ export function comparisonKey(
     finding.classification,
     finding.metric?.name ?? '',
   ]);
+}
+
+function movedCanonical(
+  finding: Pick<TrackedFinding, 'path' | 'identity'>,
+  {
+    names,
+    normalizedPath,
+    movedPath,
+  }: {
+    readonly names: NameContext;
+    readonly normalizedPath: string;
+    readonly movedPath: string | undefined;
+  },
+): Canonical {
+  const { moves } = names;
+  const packageIdentity = remapPackageIdentity(finding, moves.packageNames);
+  const suffixed = remapModuleSuffix(packageIdentity?.identity ?? finding.identity, moves);
+  const rooted = remapRootPrefix(remapIdentityPaths(suffixed, moves), moves.directories);
+  return {
+    path: packageIdentity?.path ?? movedPath ?? normalizedPath,
+    identity: canonicalSpecifiers(remapNames(rooted, names), normalizedPath, {
+      stems: moves.stems,
+      newFilePath: movedPath,
+    }),
+  };
 }
 
 function packagesOf(
@@ -139,13 +144,26 @@ function remapPackageIdentity(
     return undefined;
   }
   const edge = PACKAGE_EDGE.exec(identity);
-  if (edge !== null) {
-    const [, source = '', target = ''] = edge;
-    return {
-      identity: `package-edge:${packageNames.get(source) ?? source}->${packageNames.get(target) ?? target}`,
-      path: findingPath === source ? packageNames.get(source) : undefined,
-    };
-  }
+  return edge === null
+    ? remapPackageMetric(identity, packageNames)
+    : remapPackageEdge(edge, findingPath, packageNames);
+}
+
+function remapPackageEdge(
+  [, source = '', target = '']: RegExpExecArray,
+  findingPath: string,
+  packageNames: Moves,
+): { readonly identity: string; readonly path: string | undefined } {
+  return {
+    identity: `package-edge:${packageNames.get(source) ?? source}->${packageNames.get(target) ?? target}`,
+    path: findingPath === source ? packageNames.get(source) : undefined,
+  };
+}
+
+function remapPackageMetric(
+  identity: string,
+  packageNames: Moves,
+): { readonly identity: string } | undefined {
   const metric = PACKAGE_METRIC.exec(identity);
   const moved = packageNames.get(metric?.[1] ?? '');
   return moved === undefined ? undefined : { identity: `package:${moved}:${String(metric?.[2])}` };

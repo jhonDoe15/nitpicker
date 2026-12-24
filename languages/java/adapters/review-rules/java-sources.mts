@@ -24,7 +24,14 @@ const listFiles: (
 const matcherOf: (glob: string) => { test: (file: string) => boolean } = globMatcher;
 
 const JAVA_EXTENSION = '.java';
-const SKIPPED_DIRECTORIES = new Set(['.git', '.gradle', 'build', 'node_modules', 'out', 'target']);
+export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
+  '.git',
+  '.gradle',
+  'build',
+  'node_modules',
+  'out',
+  'target',
+]);
 const LITERALS = new RegExp(
   [
     String.raw`"""[\s\S]*?"""`,

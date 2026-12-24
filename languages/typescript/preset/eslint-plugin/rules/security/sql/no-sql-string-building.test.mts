@@ -34,6 +34,10 @@ tester.run('no-sql-string-building', noSqlStringBuilding, {
     'const BASE = "SELECT * FROM users"; export const all = () => pool.query(BASE + " ORDER BY name");',
     'export const page = (n) => pool.query(`SELECT * FROM users LIMIT ${Number(n)}`);',
     'export const page = (n) => pool.query(`SELECT * FROM users LIMIT ${Math.min(n, 100)}`);',
+    ...['~id', 'void id', '-id', '!id', 'typeof id', 'delete box.id'].map(
+      (value) =>
+        `export const find = (id, box) => db.query(\`select * from t where a = \${${value}}\`);`,
+    ),
     'export const page = (items) => pool.query(`SELECT * FROM users LIMIT ${items.length}`);',
     'export const many = (ids) => pool.query(`SELECT * FROM users WHERE id IN (${ids.map(() => "?").join(",")})`, ids);',
     'export const many = (ids) => { const marks = ids.map((_, i) => `$${i + 1}`).join(", "); return pool.query(`SELECT * FROM users WHERE id IN (${marks})`, ids); };',

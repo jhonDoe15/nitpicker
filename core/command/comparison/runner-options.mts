@@ -1,4 +1,4 @@
-import { allRecipes } from '../../fix/engine/all-recipes.mts';
+import { allRecipes } from '../../fix/recipes/all-recipes.mts';
 import type { ComparisonCli } from './run-context.mts';
 
 export function runnerOptions(cli: ComparisonCli): Record<string, unknown> {

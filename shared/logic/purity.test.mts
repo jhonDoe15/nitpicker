@@ -48,6 +48,7 @@ describe('kinds of pure library calls', () => {
       'read',
     ],
     ['a random number', member(name('Math'), 'random'), undefined],
+    ['a call of a pure static method', member(name('Integer'), 'compare'), 'static'],
     ['a call to own code', name('load'), undefined],
   ])('classifies %s', (_case, callee, kind) => {
     expect(pureCallKind(callee)).toBe(kind);

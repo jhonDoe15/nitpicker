@@ -7,6 +7,7 @@ import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 
 type Language = Extract<PresetId, 'kotlin' | 'java' | 'go' | 'python' | 'typescript'>;
 type Types = ReadonlyMap<string, string>;
+type Sides = readonly [call: TreeNode, other: TreeNode];
 type Relation = { node: TreeNode; call: TreeNode; operator: string; number: number };
 export type ResultRangeSlip = { node: TreeNode; subject: string; fix: string };
 
@@ -20,6 +21,12 @@ const FLIPPED = new Map([
   ['<=', '>='],
   ['>', '<'],
   ['>=', '<='],
+]);
+const BEYOND_SIGN = new Map<string, (number: number) => boolean>([
+  ['>', (number) => number >= 1],
+  ['>=', (number) => number >= 2],
+  ['<', (number) => number <= -1],
+  ['<=', (number) => -number >= 2],
 ]);
 const SIGN_ONLY: Readonly<Partial<Record<Language, ReadonlySet<string>>>> = {
   kotlin: new Set(['compareTo', COMPARE, 'compareValues']),
@@ -106,20 +113,20 @@ function methodName(call: TreeNode): string {
   return name.slice(name.lastIndexOf('.') + 1);
 }
 
+function relation(node: TreeNode, [call, other]: Sides, operator: string): Relation[] {
+  const number = numberOf(other);
+  return call.kind !== 'call' || number === undefined ? [] : [{ node, call, operator, number }];
+}
+
 function relationOf(node: TreeNode): Relation[] {
   const [left, right] = node.children;
   if (left === undefined || right === undefined) {
     return [];
   }
-  const isCallLeft = left.kind === 'call';
-  const call = isCallLeft ? left : right;
-  const number = numberOf(isCallLeft ? right : left);
-  if (call.kind !== 'call' || number === undefined) {
-    return [];
-  }
   const written = textOf(node.value);
-  const operator = isCallLeft ? written : (FLIPPED.get(written) ?? written);
-  return [{ node, call, operator, number }];
+  return left.kind === 'call'
+    ? relation(node, [left, right], written)
+    : relation(node, [right, left], FLIPPED.get(written) ?? written);
 }
 
 function comparisons(tree: TreeNode): Relation[] {
@@ -134,18 +141,7 @@ function comparisons(tree: TreeNode): Relation[] {
 }
 
 function isSignOnlyMisuse({ operator, number }: Relation): boolean {
-  if (number === 0) {
-    return false;
-  }
-  if (EQUALITY.has(operator)) {
-    return true;
-  }
-  return (
-    (operator === '>' && number >= 1) ||
-    (operator === '>=' && number >= 2) ||
-    (operator === '<' && number <= -1) ||
-    (operator === '<=' && -number >= 2)
-  );
+  return number !== 0 && (EQUALITY.has(operator) || BEYOND_SIGN.get(operator)?.(number) === true);
 }
 
 function receiverType(call: TreeNode, types: Types): string | undefined {

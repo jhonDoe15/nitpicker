@@ -29,6 +29,7 @@ const STATEMENT_TARGETS = new Map<
 ]);
 const SUSPENDING = new Set(['await', 'yield', 'yield from']);
 const OPAQUE_VALUE = /^[a-z_]+:/iu;
+const INERT_VALUE = /^(?:dimensions:(?:\[\])+|(?:method_)?reference:[\w.]*::\w+)$/u;
 const OPAQUE_KINDS = new Set(['statement', 'expression']);
 
 function nameScope(scope: FlowScope): { get(name: string): Term } {
@@ -82,10 +83,12 @@ export function fact(
 }
 
 function isOpaque(node: FlowNode): boolean {
+  const value = textOf(node.value);
   return (
     OPAQUE_KINDS.has(node.kind) &&
     node.children.length === 0 &&
-    OPAQUE_VALUE.test(textOf(node.value))
+    OPAQUE_VALUE.test(value) &&
+    !INERT_VALUE.test(value)
   );
 }
 

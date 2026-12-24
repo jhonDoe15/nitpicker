@@ -128,6 +128,17 @@ describe('loadDependencyGraph', () => {
     expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
   });
 
+  it('cruises a project with an option only TypeScript 7 knows', async () => {
+    const root = project();
+    writeFileTree(root, {
+      'base.json': '{ "compilerOptions": { "checkers": 4 } }',
+      'tsconfig.json':
+        '{ "extends": "./base.json", "files": [], "references": [{ "path": "./sub" }] }',
+    });
+
+    expect(sources(await loadDependencyGraph(requestFor(root)))).toEqual(ALL_SOURCES);
+  });
+
   describe('with two cruises of one root in the same process', () => {
     let root: string;
     let graphs: unknown[];

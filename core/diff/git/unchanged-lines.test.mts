@@ -6,6 +6,7 @@ import {
   lineMapOf,
   parseChangedLines,
 } from './test-support/projects/changed-lines-views.mts';
+import { alignHunks } from './unchanged-lines.mts';
 
 const repositories = changeRepositories();
 
@@ -232,6 +233,18 @@ describe('files the alignment leaves to the line diff', () => {
       ranges: [[1, 700]],
       carried: [],
     });
+  });
+
+  it('does not align a source too long to tokenize', () => {
+    const sources = { base: 'x = 1\n'.repeat(200_000), head: 'x = 1\n' };
+
+    expect(alignHunks([], 'x.py', sources)).toBeUndefined();
+  });
+
+  it('compares the text of a file without a path by its words alone', () => {
+    const map = lineMapOf({ sources: { base: 'a   b', head: 'a b' } });
+
+    expect(map.hasSameText({ line: 1 }, { line: 1 })).toBe(true);
   });
 
   it('counts every line as changed when the sources are not at hand', () => {

@@ -69,6 +69,10 @@ tester.run('no-unguarded-deleted-items', rule, {
     body(
       'export function show() { for (const item of items) { if (!isLive(item)) continue; console.log(item.id); } }',
     ),
+    body(
+      'export function show() { for (const { id, ...rest } of items) { if (!isLive(rest)) continue; console.log(id); } }',
+    ),
+    body('export const some = items.map(({ id, ...rest }) => (isLive(rest) ? id : ""));'),
     body('export function mark() { for (const item of items) { item.isDeleted = true; } }'),
     body('export const ids = stats.map((stat) => stat.id);'),
     body(

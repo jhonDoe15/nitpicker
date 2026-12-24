@@ -9,8 +9,14 @@ import { globMatcher } from '../paths/glob.mts';
 import { didYouMean } from '../messages/closest-match.mts';
 import { fieldOf, fieldsOf, mappedFields, textOf, textsOf } from '../values/readers.mts';
 
-type LimitKey =
-  'testTimeoutMs' | 'hookTimeoutMs' | 'testDeclarationCeilingMs' | 'hookDeclarationCeilingMs';
+export const TIMEOUT_LIMIT_KEYS = [
+  'testTimeoutMs',
+  'hookTimeoutMs',
+  'testDeclarationCeilingMs',
+  'hookDeclarationCeilingMs',
+] as const;
+
+type LimitKey = (typeof TIMEOUT_LIMIT_KEYS)[number];
 type Limits = Partial<Record<LimitKey, number>>;
 type Tiers = {
   readonly testTimeoutMs: number;
@@ -36,12 +42,6 @@ export const TEST_TIMEOUT_LANGUAGES: readonly string[] = [
   'java',
   'kotlin',
   'python',
-];
-export const TIMEOUT_LIMIT_KEYS: readonly LimitKey[] = [
-  'testTimeoutMs',
-  'hookTimeoutMs',
-  'testDeclarationCeilingMs',
-  'hookDeclarationCeilingMs',
 ];
 export const TIMEOUT_PROJECT_KEYS: readonly string[] = ['language', 'include'];
 export const TIMEOUT_SECTION_KEYS: readonly string[] = ['defaults', 'languages', 'projects'];
@@ -207,14 +207,17 @@ function withIntegrationFloors(limits: Tiers, integration: unknown): Tiers {
     : limits;
 }
 
+function subjectLanguage(selectedLanguage: unknown, context: Context, config: unknown): unknown {
+  return selectedLanguage ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+}
+
 export function resolveTestTimeouts(config: unknown = {}, context: Context = {}): ResolvedTimeouts {
   const thresholds = { ...TEST_TIME_DEFAULTS, ...fieldsOf(fieldOf(config, 'thresholds')) };
   const tests = fieldOf(fieldOf(fieldOf(config, 'tools'), 'tests'), 'timeouts') ?? {};
   validateTestTimeouts(tests);
   const settings = fieldsOf(tests);
   const selected = matchingProject(projectsOf(settings['projects'] ?? {}), context);
-  const language =
-    selected?.[1].language ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+  const language = subjectLanguage(selected?.[1].language, context, config);
   validateLanguage(language, 'timeout subject language');
   const tiers = {
     testTimeoutMs:

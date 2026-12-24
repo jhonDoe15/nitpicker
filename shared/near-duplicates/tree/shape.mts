@@ -55,7 +55,7 @@ function checked(node: RawNode | undefined): CheckedNode {
   return { ...node, kind: node.kind };
 }
 
-function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
+function checkArity(node: CheckedNode, children: readonly TreeNode[]): void {
   const arity = ARITY[node.kind];
   const valuedBreak = node.kind === 'break' && children.length === 1;
   if (arity !== undefined && children.length !== arity && !valuedBreak) {
@@ -63,6 +63,9 @@ function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
       `near-duplicate tree: ${node.kind} needs ${String(arity)} children, got ${String(children.length)}`,
     );
   }
+}
+
+function checkBlockSlots(node: CheckedNode, children: readonly TreeNode[]): void {
   const misplaced = (BLOCK_SLOTS[node.kind] ?? []).find(
     (slot) => present(children[slot]).kind !== 'block',
   );
@@ -71,9 +74,18 @@ function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
       `near-duplicate tree: child ${String(misplaced)} of ${node.kind} must be a block`,
     );
   }
+}
+
+function checkBinding(node: CheckedNode): void {
   if (node.kind === 'name' && !BINDINGS.has(node.binding ?? '')) {
     throw new Error('near-duplicate tree: a name needs binding bound or free');
   }
+}
+
+function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
+  checkArity(node, children);
+  checkBlockSlots(node, children);
+  checkBinding(node);
 }
 
 function copyOf(node: CheckedNode, children: readonly TreeNode[]): TreeNode {

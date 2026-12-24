@@ -54,7 +54,8 @@ fn limited(view: &View, call: u32) -> Option<u32> {
 
 fn unpacked(view: &View, choice: u32) -> Option<u32> {
     let block = view.field(choice, "body")?;
-    let answers: Vec<&u32> = view.children(block).iter().filter(|arm| !pattern(view, **arm).starts_with("Err")).collect();
+    let arms = view.children(block).iter();
+    let answers: Vec<&u32> = arms.filter(|arm| !pattern(view, **arm).starts_with("Err")).collect();
     let [answer] = answers.as_slice() else { return None };
     let kept = view.field(**answer, "value").map(|value| view.text(value))?;
     (pattern(view, **answer) == format!("Ok({kept})")).then(|| view.field(choice, "value")).flatten()

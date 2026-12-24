@@ -86,6 +86,7 @@ export function moduleManifest({
     testGuava: hasJar(classpaths.testCompile, GUAVA_JAR),
     testAwaitility: hasJar(classpaths.testCompile, AWAITILITY_JAR),
     published: module['published'],
+    runtimeModules: classpaths.runtimeModules,
     runsFailsafe: module['runsFailsafe'],
     compiler: module['compiler'],
   };

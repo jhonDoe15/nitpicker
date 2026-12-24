@@ -473,6 +473,11 @@ describe('pass-through-module over modules and repositories', () => {
       });
     expect(designRun(facts([around]), RULE)).toHaveLength(1);
     expect(designRun(facts([around, through]), RULE)).toEqual([]);
+    const route = fn(owner('src/order/order.controller.ts'), 'list', {
+      calls: through.calls,
+      owner: undefined,
+    });
+    expect(designRun(facts([around, route]), RULE)).toEqual([]);
   });
 });
 

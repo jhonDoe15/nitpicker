@@ -1,8 +1,6 @@
-import type { SolverBudget } from '../../logic/typed/solver-types.mts';
 import { memo } from './typed/memo.mts';
-import { decidingFactWithin, relevantFacts, solveFacts } from '../../logic/sync/solve-facts.mts';
+import { relevantFacts } from '../../logic/sync/solve-facts.mts';
 import { solverBudget } from '../../logic/sync/budget.mts';
-import { hasModels } from '../../logic/models/models.mts';
 import { key } from '../../logic/terms.mts';
 import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
 import { coercionSites } from './coercions.mts';
@@ -11,16 +9,15 @@ import { conditionChecks } from './flow.mts';
 import { enumConstants } from './flow/arms/arms.mts';
 import { withValueEquality } from './flow/values/equals.mts';
 import { lambdaStatements } from './flow/nested.mts';
-import { chainOperands, isChain, sitesIn } from './flow/sites.mts';
+import { chainOperands, factsAtEnd, isChain, sitesIn } from './flow/sites.mts';
 import { stableNames } from './flow/stability.mts';
 import { declaredTypes } from './models/types.mts';
 import { shadowedNames } from './predicate-reading/shadowing.mts';
-import { helperNote } from '../../logic/models/helper-note.mts';
 import { integerNames, parametersOf } from './slips/declared-names.mts';
 import { probeSlips } from './slips/probe.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { numberOr } from '../../values/readers.mts';
-import type { Term, Verdict } from '../../logic/typed/term-types.mts';
+import type { Term } from '../../logic/typed/term-types.mts';
 import type {
   Check,
   DecidedOptions,
@@ -30,37 +27,18 @@ import type {
   FlowScope,
   Found,
   Scan,
+  Site,
   Slip,
 } from './typed/decided-types.mts';
+import { decide, reasonFor, VALUE_PART } from './verdicts/decide.mts';
 
 type Reported = Found | Slip;
-type Decision = {
-  readonly verdict: Verdict;
-  readonly basis: readonly Fact[];
-  readonly query: Term;
-};
 type CheckOptions = {
   readonly facts: readonly Fact[];
   readonly part?: string;
   readonly query?: Term | undefined;
 };
-type Proof = { readonly verdict: Verdict; readonly solver: SolverBudget };
-
-const MAX_CHECKS = 200;
-const VALUE_PART = 'value';
 const NO_TERM: Term = { kind: 'none', value: undefined, children: [], range: undefined };
-
-function isDecided(value: unknown): value is 'true' | 'false' {
-  return value === 'true' || value === 'false';
-}
-const TOGETHER = 'the conditions before it decide it together';
-
-function reasonFor(facts: readonly Fact[], query: Term, { verdict, solver }: Proof): string {
-  const deciding = decidingFactWithin(solver, { facts, query, verdict });
-  const decidingTerm = deciding !== undefined && 'term' in deciding ? deciding.term : undefined;
-  const terms = decidingTerm === undefined ? [query] : [query, decidingTerm];
-  return `${deciding?.reason ?? TOGETHER}${helperNote(terms)}`;
-}
 
 function armFacts(scan: Scan, earlier: readonly FlowNode[] = []): Fact[] {
   let facts: Fact[] = [];
@@ -77,61 +55,10 @@ function armFacts(scan: Scan, earlier: readonly FlowNode[] = []): Fact[] {
   return facts;
 }
 
-function provingFacts(
-  known: readonly Fact[],
-  query: Term,
-  { verdict, solver }: Proof,
-): readonly Fact[] | undefined {
-  const own = known.filter(({ assertion }) => !assertion);
-  if (own.length === known.length) {
-    return known;
-  }
-  const alone = solveFacts(
-    own.map(({ term }) => term),
-    query,
-    solver,
-  );
-  if (alone === verdict) {
-    return own;
-  }
-  return verdict === 'false' ? undefined : known;
-}
-
 function collectSlips(scan: Scan, root: FlowNode, facts: readonly Fact[]): void {
   if (scan.slipsOnly) {
     appendAll(scan.slips, probeSlips(scan, root, relevantFacts(facts, namesOf(root))));
   }
-}
-
-function decide(
-  scan: Scan,
-  node: FlowNode,
-  {
-    facts,
-    part,
-    query,
-  }: { readonly facts: readonly Fact[]; readonly part: string; readonly query: Term | undefined },
-): Decision | undefined {
-  const seen = part === VALUE_PART ? scan.coerced : scan.checked;
-  const isReported = scan.found.some((reported) => reported.node === node);
-  if (query === undefined || seen.has(node) || isReported || seen.size >= MAX_CHECKS) {
-    return undefined;
-  }
-  const known = relevantFacts(facts, namesOf(node));
-  if (known.length === 0 && !hasModels([query])) {
-    return undefined;
-  }
-  seen.add(node);
-  const verdict = solveFacts(
-    known.map(({ term }: Fact) => term),
-    query,
-    scan.solver,
-  );
-  if (!isDecided(verdict)) {
-    return undefined;
-  }
-  const basis = provingFacts(known, query, { verdict, solver: scan.solver });
-  return basis === undefined ? undefined : { verdict, basis, query };
 }
 
 function conditionQuery(scan: Scan, node: FlowNode): Term | undefined {
@@ -167,15 +94,15 @@ function operandFact(scan: Scan, chain: FlowNode, operand: FlowNode): Fact[] {
 }
 
 function checkChain(scan: Scan, node: FlowNode, facts: readonly Fact[]): void {
-  if (check(scan, node, { facts }) || !isChain(node)) {
+  if (check(scan, node, { facts: factsAtEnd(node, facts, scan.flow) }) || !isChain(node)) {
     return;
   }
-  let left: Fact[] = [];
+  let left = facts;
   const repeated = new Set<string>();
   for (const operand of chainOperands(node)) {
     const operandKey = key(conditionTerm(operand, scan.scope) ?? NO_TERM);
     if (!repeated.has(operandKey)) {
-      check(scan, operand, { facts: [...facts, ...left], part: 'operand' });
+      check(scan, operand, { facts: factsAtEnd(operand, left, scan.flow), part: 'operand' });
     }
     repeated.add(operandKey);
     const effects = effectsOf([operand], scan.flow);
@@ -230,6 +157,27 @@ function flowOf(tree: FlowNode, scope: FlowScope): Flow {
   return { scope, mutable, effects: memo(), views: memo(), stable, seen: new WeakSet() };
 }
 
+function checkedSites(found: Check, flow: Flow): Site[] {
+  return found.condition === undefined
+    ? sitesIn(present(found.expression), flow)
+    : [{ node: found.condition, extra: [] }];
+}
+
+function checkFound(scan: Scan, found: Check): void {
+  if (found.expression !== undefined) {
+    collectSlips(scan, found.expression, found.facts);
+  }
+  for (const site of checkedSites(found, scan.flow)) {
+    const known = [...found.facts, ...armFacts(scan, site.earlier), ...site.extra];
+    checkChain(scan, site.node, known);
+  }
+  checkCoercions(scan, found.condition ?? found.expression, found.facts);
+}
+
+function byStart(left: Reported, right: Reported): number {
+  return numberOr(left.node.start, Number.NaN) - numberOr(right.node.start, Number.NaN);
+}
+
 export function decidedConditions(
   source: FlowNode,
   options: DecidedOptions & { readonly slipsOnly: true },
@@ -253,21 +201,8 @@ export function decidedConditions(source: FlowNode, options: DecidedOptions): Re
     parameters: parametersOf(tree),
   };
   for (const found of unitChecks(tree, flow)) {
-    if (found.expression !== undefined) {
-      collectSlips(scan, found.expression, found.facts);
-    }
-    const sites =
-      found.condition === undefined
-        ? sitesIn(present(found.expression), flow)
-        : [{ node: found.condition, extra: [] }];
-    for (const site of sites) {
-      const known = [...found.facts, ...armFacts(scan, site.earlier), ...site.extra];
-      checkChain(scan, site.node, known);
-    }
-    checkCoercions(scan, found.condition ?? found.expression, found.facts);
+    checkFound(scan, found);
   }
   const reported: Reported[] = scan.slipsOnly ? scan.slips : scan.found;
-  return reported.toSorted(
-    (left, right) => numberOr(left.node.start, Number.NaN) - numberOr(right.node.start, Number.NaN),
-  );
+  return reported.toSorted(byStart);
 }

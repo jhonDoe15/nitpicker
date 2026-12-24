@@ -140,18 +140,25 @@ function topLevelPairs({
   readonly extension: string;
   readonly newPath: string;
 }): NamePair[] {
+  const rest = extension === 'py' ? packageRootedSegments(to, packageDirs, newPath) : undefined;
+  const importable =
+    rest !== undefined &&
+    rest.every((segment) => IDENTIFIER.test(segment)) &&
+    !(rest.length === 1 && rest[0] === name);
+  return importable ? [[name, rest.join('.')]] : [];
+}
+
+function packageRootedSegments(
+  to: readonly string[],
+  packageDirs: ReadonlySet<string>,
+  newPath: string,
+): readonly string[] | undefined {
   const isPackage = path.posix.basename(newPath) === `${PYTHON_PACKAGE}.py`;
   const checked = to.slice(0, isPackage ? to.length : to.length - 1);
   const dirs = checked.map((_, index) => to.slice(0, index + 1).join('/'));
   const start = dirs.length === 0 ? 0 : dirs.findIndex((directory) => packageDirs.has(directory));
-  const rest = to.slice(start);
-  const valid =
-    extension === 'py' &&
-    start !== -1 &&
-    dirs.slice(start).every((directory) => packageDirs.has(directory)) &&
-    rest.every((segment) => IDENTIFIER.test(segment)) &&
-    !(rest.length === 1 && rest[0] === name);
-  return valid ? [[name, rest.join('.')]] : [];
+  const rooted = start !== -1 && dirs.slice(start).every((directory) => packageDirs.has(directory));
+  return rooted ? to.slice(start) : undefined;
 }
 
 function pairAt(

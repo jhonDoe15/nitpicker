@@ -59,12 +59,11 @@ fn stepped_names(lp: Node) -> HashSet<String> {
     nodes.filter(|node| is_identifier_assignment(*node) && is_arithmetic_self_update(*node) && !is_counter_step(*node)).filter_map(left_name).collect()
 }
 
-fn is_paging_loop(lp: Node) -> bool {
+fn is_paging_loop(lp: Node, nodes: &[Node]) -> bool {
     let Some(test) = lp.node("test").filter(|_| !is_open_loop(lp)) else { return true };
     let tested: HashSet<String> = descendants(test, is_function).into_iter().filter(|node| node.is("Identifier")).filter_map(|node| name_of(Some(node))).collect();
-    let Some(body) = lp.node("body") else { return false };
-    descendants(body, is_function).into_iter().any(|node| {
-        is_identifier_assignment(node) && left_name(node).is_some_and(|name| tested.contains(&name)) && !is_arithmetic_self_update(node)
+    nodes.iter().any(|node| {
+        is_identifier_assignment(*node) && left_name(*node).is_some_and(|name| tested.contains(&name)) && !is_arithmetic_self_update(*node)
     })
 }
 
@@ -90,11 +89,47 @@ fn binding_of(node: Node) -> Option<(Option<Node>, Option<Node>, bool)> {
     node.is("VariableDeclarator").then(|| (node.node("id"), node.node("init"), false))
 }
 
-fn loop_assignments(lp: Node) -> HashMap<String, bool> {
+/// `derivesFrom`: the value holds the call, or reads one of the names.
+fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
+    value.contains(call) || !names.is_disjoint(&names_in(value))
+}
+
+/// `resultNames`: the names bound to the call's result, or to a value read from one of them.
+fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
+    let bindings: Vec<(Node, Node)> = nodes.iter().filter_map(|node| binding_of(*node)).filter_map(|(target, value, _)| target.zip(value)).collect();
+    let mut names = HashSet::new();
+    loop {
+        let known = names.len();
+        for (target, value) in &bindings {
+            if !target.is("MemberExpression") && derives_from(*value, call, &names) {
+                names.extend(names_in(*target));
+            }
+        }
+        if names.len() == known {
+            return names;
+        }
+    }
+}
+
+/// `nodesPerPass`: the nodes of the loop body, and the assignments of a `for` update that wait for the next page or
+/// read the call's result.
+fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
+    let mut nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
+    let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else { return nodes };
+    let results = result_names(call, &nodes);
+    nodes.extend(descendants(update, is_function).into_iter().filter(|node| is_identifier_assignment(*node)).filter(|node| {
+        let Some(right) = node.node("right") else { return false };
+        let mut names = results.clone();
+        left_name(*node).map(|name| names.remove(&name));
+        descendants(right, is_function).iter().any(|each| each.is("AwaitExpression")) || derives_from(right, call, &names)
+    }));
+    nodes
+}
+
+fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
     let mut varying = HashMap::new();
-    let Some(body) = lp.node("body") else { return varying };
-    for node in descendants(body, is_function) {
-        let Some((Some(target), Some(value), assigned)) = binding_of(node) else { continue };
+    for node in nodes {
+        let Some((Some(target), Some(value), assigned)) = binding_of(*node) else { continue };
         let Some(name) = name_of(Some(target)).filter(|_| target.is("Identifier")) else { continue };
         let sources: Vec<String> = names_in(value).into_iter().filter(|each| *each != name).collect();
         let carried = assigned && !sources.is_empty();
@@ -114,10 +149,11 @@ pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
     if polling || inputs.iter().any(|name| stepped.contains(name)) {
         return true;
     }
-    if !is_paging_loop(lp) {
+    let nodes = nodes_per_pass(call, lp);
+    if !is_paging_loop(lp, &nodes) {
         return false;
     }
-    let varying = loop_assignments(lp);
+    let varying = loop_assignments(&nodes);
     let changing: Vec<&String> = inputs.iter().filter(|name| varying.contains_key(*name)).collect();
     let carried = changing.iter().any(|name| varying.get(*name) == Some(&true));
     if is_open_loop(lp) { carried } else { changing.is_empty() || carried }

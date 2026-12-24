@@ -1,9 +1,10 @@
 import type TypeScript from 'typescript';
 import { parentOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
 import { isHelperName } from '../queries/soft-delete/columns.mts';
-import { assignsFlag, flagOf, mentionsFlag, type Flag } from './flags.mts';
+import { assignsFlag, destructuresFlag, flagOf, mentionsFlag, type Flag } from './flags.mts';
 import {
   expressionIncludesDeleted,
+  innerReceiver,
   parameterSlot,
   type ParameterSlot,
 } from './including-deleted.mts';
@@ -64,13 +65,20 @@ function callsHelperOn(body: TypeScript.Node, elementNames: readonly string[]): 
   return false;
 }
 
+function callbackReads(callback: Callback, name: string): boolean {
+  return (
+    mentionsFlag(callback.body, name) ||
+    callback.parameters.some((parameter) => destructuresFlag(parameter, name))
+  );
+}
+
 function callGuards(call: TypeScript.CallExpression, name: string): boolean {
   const { expression } = call;
   const method = ts.isPropertyAccessExpression(expression) ? expression.name.text : undefined;
   const callback = call.arguments.find(isCallbackFunction);
   const named = method ?? (ts.isIdentifier(expression) ? expression.text : undefined);
   return (
-    (callback !== undefined && mentionsFlag(callback.body, name)) ||
+    (callback !== undefined && callbackReads(callback, name)) ||
     (named !== undefined && isHelperName(named)) ||
     call.arguments.some(isHelperReference)
   );
@@ -86,8 +94,10 @@ function receiverGuards(receiver: TypeScript.Expression, name: string): boolean 
       return true;
     }
     const { expression } = current;
-    if (ts.isPropertyAccessExpression(expression)) {
-      pending.push(withoutParentheses(expression.expression));
+    const outer = ts.isPropertyAccessExpression(expression) ? expression.expression : undefined;
+    const next = innerReceiver(current) ?? outer;
+    if (next !== undefined) {
+      pending.push(withoutParentheses(next));
     }
   }
   return false;
@@ -116,6 +126,7 @@ function describe({ checker, element, parts, elementNames }: Subject): Iteration
   const guarded =
     flag.narrowed ||
     mentionsFlag(parts.body, flag.name) ||
+    destructuresFlag(element, flag.name) ||
     callsHelperOn(parts.body, elementNames) ||
     receiverGuards(parts.receiver, flag.name);
   return {
@@ -130,7 +141,11 @@ function describe({ checker, element, parts, elementNames }: Subject): Iteration
 }
 
 function nameOf(declaration: TypeScript.ParameterDeclaration | TypeScript.VariableDeclaration) {
-  return ts.isIdentifier(declaration.name) ? [declaration.name.text] : [];
+  const { name } = declaration;
+  const whole = ts.isObjectBindingPattern(name)
+    ? name.elements.filter((element) => element.dotDotDotToken !== undefined)
+    : [declaration];
+  return whole.flatMap((each) => (ts.isIdentifier(each.name) ? [each.name.text] : []));
 }
 
 function isWritten(access: TypeScript.ElementAccessExpression): boolean {
@@ -240,11 +255,12 @@ function loopIteration(
   const declaration = ts.isVariableDeclarationList(node.initializer)
     ? node.initializer.declarations[0]
     : undefined;
-  if (declaration === undefined || !ts.isIdentifier(declaration.name)) {
+  if (declaration === undefined) {
     return undefined;
   }
   const parts = { node, body: node.statement, receiver: node.expression, kind: 'for...of' };
-  return describe({ checker, element: declaration, parts, elementNames: nameOf(declaration) });
+  const element = ts.isIdentifier(declaration.name) ? declaration : declaration.name;
+  return describe({ checker, element, parts, elementNames: nameOf(declaration) });
 }
 
 function iterationAt(
