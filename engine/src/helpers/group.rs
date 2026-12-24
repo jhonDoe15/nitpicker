@@ -25,7 +25,7 @@ fn usable(row: &Row) -> bool {
 }
 
 fn result(row: &Row) -> Option<&str> {
-    row.traits.guard.as_deref().or(row.result.as_deref())
+    row.traits.guard.as_deref().or(row.returns.as_deref())
 }
 
 fn group(members: &[&Row], reach: &Reach) -> Group {

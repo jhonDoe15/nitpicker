@@ -1,4 +1,5 @@
 use super::Source;
+use super::tokens::{Token, lex};
 
 const KEYWORDS: &[&str] = &[
     "return",
@@ -160,4 +161,28 @@ pub fn path(source: &Source, scope: Option<&str>, written: &str) -> Option<Strin
 
 pub fn member(source: &Source, name: &str) -> Option<String> {
     source.members.contains(name).then(|| format!("{name}@{}", source.file))
+}
+
+pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String {
+    let tokens = lex(written, source.language != "rust");
+    let mut found = String::new();
+    for (at, token) in tokens.iter().enumerate() {
+        let after = |mark: &str| at > 0 && matches!(tokens.get(at - 1), Some(Token::Mark(one)) if *one == mark);
+        let doubled = at > 1 && matches!(tokens.get(at - 2), Some(Token::Mark(":")));
+        match token {
+            Token::Word(name) if !after(".") && !(after(":") && doubled) && !after("'") => {
+                let globbed = source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);
+                match source.origins.get(*name) {
+                    Some(origin) => found.push_str(origin),
+                    None => match scope.filter(|_| globbed) {
+                        Some(scope) => found.push_str(&format!("{scope}?{name}")),
+                        None => found.push_str(name),
+                    },
+                }
+            }
+            Token::Word(text) | Token::Quoted(text) | Token::Mark(text) => found.push_str(text),
+        }
+        found.push(' ');
+    }
+    found
 }

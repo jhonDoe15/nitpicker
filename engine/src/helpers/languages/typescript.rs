@@ -7,7 +7,7 @@ use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
-use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSAccessibility, TSType, TSTypeName};
+use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSAccessibility, TSType, TSTypeName, TSTypeParameterDeclaration};
 use oxc_span::GetSpan;
 use std::collections::HashMap;
 
@@ -56,11 +56,19 @@ impl Found<'_> {
         }
     }
 
+    fn bounded(&mut self, parameters: Option<&TSTypeParameterDeclaration>) {
+        let Some(span) = parameters.map(GetSpan::span) else { return };
+        if let Some(added) = self.declared.last_mut() {
+            added.extra = self.file.text[span.start as usize..span.end as usize].to_string();
+        }
+    }
+
     fn function(&mut self, unit: String, name: &str, function: &Function, start: u32) {
         let result = function.return_type.as_deref().map(|written| &written.type_annotation);
         let traits = self.traits(function.type_parameters.is_some(), function.r#async, result);
         let traits = Traits { generator: function.generator, ..traits };
         self.add(unit, name, start, traits);
+        self.bounded(function.type_parameters.as_deref());
     }
 
     fn value(&mut self, name: &str, value: &Expression, start: u32) {
@@ -69,6 +77,7 @@ impl Found<'_> {
                 let result = arrow.return_type.as_deref().map(|written| &written.type_annotation);
                 let traits = self.traits(arrow.type_parameters.is_some(), arrow.r#async, result);
                 self.add(name.to_string(), name, start, traits);
+                self.bounded(arrow.type_parameters.as_deref());
             }
             Expression::FunctionExpression(function) => self.function(name.to_string(), name, function, start),
             _ => {}

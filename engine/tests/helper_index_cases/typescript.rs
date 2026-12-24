@@ -12,6 +12,10 @@ fn bound(name: &'static str, one: &str, other: &str) -> Case {
     )
 }
 
+fn alike(name: &'static str, text: &str) -> Case {
+    case(name, &[("package.json", "{\"name\":\"p\"}"), ("src/a.ts", text), ("src/b.ts", text)])
+}
+
 fn copies() -> Vec<Case> {
     vec![
         bound("let", "let K = 1;\n", "let K = 2;\n"),
@@ -21,6 +25,12 @@ fn copies() -> Vec<Case> {
         bound("object pattern", "const { K } = { K: 1 };\n", "const { K } = { K: 2 };\n"),
         bound("block var", "{ var K = 1; }\n", "{ var K = 2; }\n"),
         bound("namespace", "namespace K {}\n", "namespace K {}\n"),
+        alike("parameter of another type", "type N = { v: number };\nexport const f = (n: N) => n.v * 3;\n"),
+        alike(
+            "constraint of another type",
+            "type N = { v: number };\nexport function f<T extends N>(n: T) { return n.v * 3; }\n",
+        ),
+        alike("returns its parameter", "export const f = (a: number) => a;\n"),
         bound("import equals", "import K = require('./k1');\n", "import K = require('./k2');\n"),
     ]
 }

@@ -41,6 +41,8 @@ pub struct Row {
     pub tree: Tree,
     #[serde(skip)]
     pub names: Vec<String>,
+    #[serde(skip)]
+    pub returns: Option<String>,
 }
 
 const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
@@ -88,7 +90,7 @@ fn shape(body: &Node) -> BodyShape {
         return BodyShape::Logic;
     };
     let value = if only.is("return") || only.is("evaluate") { only.child(0) } else { only };
-    if value.is("literal") || (value.is("name") && !value.is_bound()) {
+    if value.is("literal") || value.is("name") {
         return BodyShape::Constant;
     }
     if value.is("member") && value.child(0).category() == "expression" && value.child(0).children.is_empty() {
@@ -130,7 +132,11 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
     let mut inner = Vec::new();
     pre_order(block, &mut inner);
     let modifiers = unit.tree.value.as_deref().unwrap_or("");
-    let signature = format!("{types:?}|{:?}|{modifiers}|{}", body.origins, declared.extra);
+    let scope = names::fallback(source, &unit.name);
+    let qualified = |written: &str| names::qualified(source, scope.as_deref(), written);
+    let resolved: Vec<Option<String>> = types.iter().map(|one| one.as_deref().map(qualified)).collect();
+    let signature = format!("{resolved:?}|{:?}|{modifiers}|{}", body.origins, qualified(&declared.extra));
+    let returns = unit.tree.children.first().and_then(text_of).map(|written| qualified(&written));
     let uses_this = inner.iter().any(|node| node.is("this"));
     let mut traits = declared.traits.clone();
     traits.instance |= uses_this;
@@ -154,6 +160,7 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
         traits,
         tree: block.clone(),
         names,
+        returns,
     })
 }
 

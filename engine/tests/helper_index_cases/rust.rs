@@ -12,6 +12,25 @@ fn pair(name: &'static str, one: &str, other: &str, body: &str) -> Case {
     case(name, &[PACKAGE, BOTH, ("src/a.rs", &written(one)), ("src/b.rs", &written(other))])
 }
 
+fn alike(name: &'static str, one: &str, other: &str) -> Case {
+    case(name, &[PACKAGE, BOTH, ("src/a.rs", one), ("src/b.rs", other)])
+}
+
+fn typed() -> Vec<Case> {
+    let maker = |owner: &str| {
+        format!("pub struct {owner}(i64); impl {owner} {{ pub fn make(a: i64) -> Self {{ Self(a * 7) }} }}\n")
+    };
+    let bounded = "pub trait V { fn v(&self) -> i64; }\npub fn f<T: V>(t: T) -> i64 { t.v() * 2 }\n";
+    let owned = "pub struct N(pub i64);\npub fn f(n: &N) -> i64 { n.0 * 3 }\n";
+    let given = "pub fn f(a: i64) -> i64 { a }\n";
+    vec![
+        alike("Self of another type", &maker("P"), &maker("Q")),
+        alike("bound of another trait", bounded, bounded),
+        alike("parameter of another type", owned, owned),
+        alike("returns its parameter", given, given),
+    ]
+}
+
 fn copies() -> Vec<Case> {
     let traited = |result: u8| {
         format!("trait G {{ fn go(self) -> i64; }} impl G for i64 {{ fn go(self) -> i64 {{ {result} }} }}\n")
@@ -74,5 +93,5 @@ pub fn rust() -> Cases {
             ("src/b.rs", "pub fn u(q: &mut Vec<i64>) { if q.len() > 1 { return; } q.push(1); q.push(2); }\n"),
         ],
     );
-    Cases { copies: copies(), expressions: vec![early], spelled: vec![spelled], calls: calls() }
+    Cases { copies: copies().into_iter().chain(typed()).collect(), expressions: vec![early], spelled: vec![spelled], calls: calls() }
 }
