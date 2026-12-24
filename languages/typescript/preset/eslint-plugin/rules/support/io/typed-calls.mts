@@ -11,11 +11,10 @@ import {
   type ImplementationState,
   type TsFunction,
 } from './implementations.mts';
-import { isGeneratedPrismaClient } from '../../contracts/prisma-client.mts';
-import { libraryKind, packageFromPath, type AsyncCheck } from './packages/packages.mts';
+import { declaringPackage } from './packages/declaring-package.mts';
+import { libraryKind, type AsyncCheck } from './packages/packages.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
-const GENERATED_CLIENT = '.prisma/client';
 const PLAIN_VALUES = new Set<string | undefined>(['String', 'Number', 'Array', 'ReadonlyArray']);
 
 type TsView = CallView<TypeScript.Identifier>;
@@ -77,11 +76,7 @@ function declarationPackage(
   if (program.isSourceFileDefaultLibrary(file)) {
     return 'lib';
   }
-  return (
-    ambientModule(declaration) ??
-    packageFromPath(file.fileName) ??
-    (isGeneratedPrismaClient(file.fileName) ? GENERATED_CLIENT : undefined)
-  );
+  return ambientModule(declaration) ?? declaringPackage(file);
 }
 
 function typeDeclaration(

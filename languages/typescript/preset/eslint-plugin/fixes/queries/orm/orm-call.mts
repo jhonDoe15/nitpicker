@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
 import { calleeDeclaration } from '../../../rules/support/io/implementations.mts';
-import { packageFromPath } from '../../../rules/support/io/packages/packages.mts';
+import { declaringPackage } from '../../../rules/support/io/packages/declaring-package.mts';
 import { declarationsOf, isReference, ts } from '../../../rules/typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { packageVersion } from './project-files.mts';
@@ -40,7 +40,7 @@ function ownerOf(declaration: TypeScript.Declaration): string | undefined {
 
 function declaredPackage(type: TypeScript.Type): string | undefined {
   const [declaration] = declarationsOf(type.getSymbol());
-  return declaration && packageFromPath(declaration.getSourceFile().fileName);
+  return declaration && declaringPackage(declaration.getSourceFile());
 }
 
 function isTypeormRepository(type: TypeScript.Type): boolean {
@@ -95,11 +95,15 @@ function declaredOf(context: Context, call: TSESTree.CallExpression): Site | und
   if (declaration === undefined) {
     return undefined;
   }
-  const file = declaration.getSourceFile().fileName;
-  const pkg = packageFromPath(file);
+  const source = declaration.getSourceFile();
+  const pkg = declaringPackage(source);
   return pkg === undefined
     ? undefined
-    : { services, declared: { file, pkg, owner: ownerOf(declaration) }, method: name.text };
+    : {
+        services,
+        declared: { file: source.fileName, pkg, owner: ownerOf(declaration) },
+        method: name.text,
+      };
 }
 
 type Found = Pick<OrmCall, 'orm' | 'entity' | 'model'>;
