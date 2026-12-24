@@ -17,6 +17,8 @@ mod handles;
 mod messages;
 mod pools;
 mod spring;
+
+pub(crate) use spring::{async_enabled, proxied};
 mod tasks;
 mod values;
 

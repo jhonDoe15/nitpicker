@@ -25,7 +25,7 @@ const BEANS: handles::Calls = &[
     ("org/springframework/beans/factory/ObjectFactory", &["getObject", "getIfAvailable", "getIfUnique"]),
 ];
 
-pub fn async_enabled(program: &Program) -> bool {
+pub(crate) fn async_enabled(program: &Program) -> bool {
     program.index.project_classes().iter().any(|node| node.class.annotation(ENABLE).is_some())
 }
 
@@ -74,7 +74,7 @@ fn outermost(class: &str) -> &str {
 /// Whether the call reaches the object's own proxy. It does not on `this`, nor on an object the code makes. Where
 /// the receiver could be `this` by another route (the same class, or a function object's body) only a field the
 /// code did not make itself is taken to hold the proxy.
-fn proxied(program: &Program, call: &Call) -> bool {
+pub(crate) fn proxied(program: &Program, call: &Call) -> bool {
     let flow = &call.flow;
     if !flow.analyzed() {
         return false;
