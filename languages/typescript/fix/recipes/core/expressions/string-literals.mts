@@ -20,7 +20,7 @@ function escaped(character: string): string {
   if (known !== undefined) {
     return known;
   }
-  const code = character.codePointAt(0) ?? 0;
+  const code = Number(character.codePointAt(0));
   return `\\u${code.toString(HEX).padStart(UNICODE_DIGITS, '0')}`;
 }
 

@@ -3,7 +3,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Project } from '../typed/project-types.mts';
 
 type PlannedDeletion = { readonly name: string; readonly deleted: boolean };
@@ -27,27 +26,13 @@ type Declines = {
   readonly fileReferenceProblem: (project: Project, target: string) => string | undefined;
 };
 
-function isProjectModel(value: unknown): value is ProjectModel {
-  return typeof fieldOf(value, 'withProject') === 'function';
-}
-
-function isDeclines(value: unknown): value is Declines {
-  return typeof fieldOf(value, 'fileReferenceProblem') === 'function';
-}
-
 function loadedModel(): ProjectModel {
-  const loaded: unknown = require(modulePath('../model/project-model.mjs'));
-  if (!isProjectModel(loaded)) {
-    throw new TypeError('The project model does not load');
-  }
+  const loaded: ProjectModel = require(modulePath('../model/project-model.mjs'));
   return loaded;
 }
 
 function loadedDeclines(): Declines {
-  const loaded: unknown = require(modulePath('../edits/declines.mjs'));
-  if (!isDeclines(loaded)) {
-    throw new TypeError('The edit declines do not load');
-  }
+  const loaded: Declines = require(modulePath('../edits/declines.mjs'));
   return loaded;
 }
 

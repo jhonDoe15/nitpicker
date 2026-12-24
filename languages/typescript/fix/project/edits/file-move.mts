@@ -20,7 +20,7 @@ function moveEdits(
   if (own.length === 0) {
     return [...others, { type: 'move', from, to }];
   }
-  const text = composed(project.read(from) ?? '', own);
+  const text = composed(String(project.read(from)), own);
   return [...others, { type: 'delete', path: from }, { type: 'write', path: to, text }];
 }
 

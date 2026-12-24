@@ -13,20 +13,20 @@ type ReuseFindings = (
   environment: unknown,
 ) => readonly ToolFinding[];
 
-function isReuseModule(value: unknown): value is { readonly reuseFindings: ReuseFindings } {
-  return typeof fieldOf(value, 'reuseFindings') === 'function';
+export function findingLine({
+  location,
+}: {
+  readonly location?: ToolFinding['location'] | undefined;
+}): number {
+  return location?.line ?? 1;
 }
 
 export function reuseFindingsFor(context: FixContext, rule: string): ToolFinding[] {
-  const loaded: unknown = require(
+  const { reuseFindings }: { readonly reuseFindings: ReuseFindings } = require(
     checkoutModulePath(
       path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
     ),
   );
-  if (!isReuseModule(loaded)) {
-    throw new TypeError('The reuse findings module does not export reuseFindings');
-  }
-  const { reuseFindings } = loaded;
   const environment = fieldOf(context.inputs, 'policyEnvironment') ?? {};
   return reuseFindings(
     { projectRoot: context.projectRoot, analyzerName: 'structure' },
