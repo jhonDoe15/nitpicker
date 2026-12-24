@@ -11,6 +11,8 @@ const READERS: readonly Reader[] =
 const GROUPS = [
   ['parameters a library fixes', RULE_IDS.functionParameters, 'fixed-signatures'],
   ['parameters the author chose', RULE_IDS.functionParameters, 'own-signatures'],
+  ['nesting through list callbacks', RULE_IDS.functionControlNesting, 'nested-callbacks'],
+  ['nesting that list callbacks do not add', RULE_IDS.functionControlNesting, 'flat-callbacks'],
 ] as const;
 
 describe.each(READERS)('function limits, read by %s', (reader) => {
