@@ -54,10 +54,12 @@ COPY languages/ /opt/nitpicker/languages/
 COPY docs/ /opt/nitpicker/docs/
 COPY spec/ /opt/nitpicker/spec/
 COPY scripts/reference/ /opt/nitpicker/scripts/reference/
-COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs
+COPY scripts/typescript/emit.mjs scripts/typescript/ship-compilers.mjs /opt/nitpicker/scripts/typescript/
 COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine
 RUN cd /opt/nitpicker \
-    && npm ci --omit=dev --no-audit --no-fund \
+    && npm ci --no-audit --no-fund \
+    && node scripts/typescript/ship-compilers.mjs \
+    && npm prune --omit=dev --no-audit --no-fund \
     && node scripts/typescript/emit.mjs \
     && chmod +x core/cli.mjs \
     && find core shared languages -name '*.mts' -delete \

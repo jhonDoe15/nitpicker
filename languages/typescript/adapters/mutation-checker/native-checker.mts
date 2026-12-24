@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { findPackageJSON } from 'node:module';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,7 @@ import type { StrykerConfig } from '../../preset/project-configs/project-config-
 import { apiEntry, nativeDiagnostics } from '../typecheck/native-diagnostics.mts';
 import type { NativeOutcome } from '../typecheck/native-api.mts';
 import { strykerPlugins } from './plugin.mts';
+import { errorCode } from '../../typescript-api/api-redirect.mts';
 
 type Typecheck = { readonly clean: boolean; readonly native: boolean };
 
@@ -32,9 +34,21 @@ const PROBE_OPTIONS = { noEmit: true, incremental: false };
 
 const STRYKER_NATIVE_SUBPATH = './unstable/sync';
 
+function installedForStryker(): string | undefined {
+  try {
+    return findPackageJSON('@typescript/native', import.meta.url);
+  } catch (error) {
+    if (errorCode(error) === 'ERR_MODULE_NOT_FOUND') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 export function strykerNativePreviewLoads(subpath: string = STRYKER_NATIVE_SUBPATH): boolean {
-  const manifest = fileURLToPath(import.meta.resolve('@typescript/native/package.json'));
+  const manifest = installedForStryker();
   return (
+    manifest !== undefined &&
     fieldOf(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'exports'), subpath) !== undefined
   );
 }

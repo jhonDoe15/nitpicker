@@ -1,0 +1,34 @@
+import { cpSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { findPackageJSON } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const FOLDERS = 'core/tooling/compilers/compiler-folders.json';
+const SHIPPED_ROOT = 'compilers';
+
+export function shipCompilers(root = PACKAGE_ROOT) {
+  const folders = JSON.parse(readFileSync(path.join(root, FOLDERS), 'utf8'));
+  const from = pathToFileURL(path.join(root, 'package.json'));
+  cleanCompilers(root);
+  for (const [name, folder] of Object.entries(folders)) {
+    const source = path.dirname(findPackageJSON(name, from));
+    cpSync(source, path.join(root, folder), {
+      recursive: true,
+      dereference: true,
+      filter: (file) => path.basename(file) !== 'node_modules',
+    });
+  }
+}
+
+export function cleanCompilers(root = PACKAGE_ROOT) {
+  rmSync(path.join(root, SHIPPED_ROOT), { recursive: true, force: true });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  if (process.argv.includes('--clean')) {
+    cleanCompilers();
+  } else {
+    shipCompilers();
+  }
+}
