@@ -80,8 +80,7 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/paths/glob.mjs',
   'shared/engine/stated-values/stated-values.mjs',
   'shared/engine/project-checks/engine-rule-findings.mjs',
-  'shared/engine/project-checks/list-item-fetches.mjs',
-  'shared/engine/project-checks/client-env.mjs',
+  'shared/engine/project-checks/script-checks.mjs',
   'shared/project-rules/families/stated-rules.mjs',
   'shared/project-rules/families/project-check-rules.mjs',
 ];

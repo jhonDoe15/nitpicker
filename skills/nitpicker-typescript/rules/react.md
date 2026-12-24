@@ -48,6 +48,9 @@ exception route in the message: write that form, don't work around the rule.
   variables spelled out as `process.env.NEXT_PUBLIC_NAME`: no private name, `const { X } = process.env`,
   `process.env[name]` or `schema.parse(process.env)`. In a Vite app, `import.meta.env` names start with `VITE_`
   (`structure/undefined-client-env`, report-only).
+- A component that copies a prop into `useState` gets a `key` that changes with the record it shows, such as
+  `<EditForm key={user.id} user={user} />`, when its parent can pick another record while it stays on screen
+  (`structure/stale-prop-copy`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
   `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })` or `s.items.filter(...)`
   alone (`nitpicker/react-no-unstable-selector-result`).

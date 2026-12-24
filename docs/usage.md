@@ -2228,6 +2228,11 @@ remove it. The same rules run on every preset whose column in the
 - `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
   and reads an environment variable that the bundler leaves undefined there, often in a shared module that
   a client component imports.
+- `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
+  the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
+  showing, and saving, the first record.
+- `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
+  `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
 
 Two of them do fail, because they are not a guess:
 

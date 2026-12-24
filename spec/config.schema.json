@@ -1703,7 +1703,9 @@
                     "conflicting-default",
                     "library-copy",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "stale-prop-copy",
+                    "lossy-json-type"
                   ]
                 }
               }
@@ -1982,7 +1984,9 @@
                     "conflicting-default",
                     "library-copy",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "stale-prop-copy",
+                    "lossy-json-type"
                   ]
                 }
               }
@@ -2249,6 +2253,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2582,6 +2590,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3298,6 +3310,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3573,6 +3589,10 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "stale-prop-copy",
+                            "structure/stale-prop-copy",
+                            "lossy-json-type",
+                            "structure/lossy-json-type",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3969,7 +3989,11 @@
         "list-item-fetch",
         "structure/list-item-fetch",
         "undefined-client-env",
-        "structure/undefined-client-env"
+        "structure/undefined-client-env",
+        "stale-prop-copy",
+        "structure/stale-prop-copy",
+        "lossy-json-type",
+        "structure/lossy-json-type"
       ]
     }
   }
