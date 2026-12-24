@@ -6,8 +6,8 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const UNTYPED: [&str; 10] =
-    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "realpaths.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
+const UNTYPED: [&str; 11] =
+    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "realpath-bases.ts", "realpaths.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
 const UNTYPED_RULES: &str = "no-unanchored-affix-replace,no-prefix-without-boundary,no-unguarded-json-parse,\
                              no-accumulating-group-spread,no-raised-test-timeout,\
                              require-promise-reject,no-filtered-positional-pairing,\

@@ -1909,10 +1909,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
   because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  accepts `/srv-other`. The base itself may pass as well (`full !== base && !full.startsWith(base + path.sep)`,
+  or `full === base || full.startsWith(base + path.sep)`), when both halves name the same variable or the same
+  member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
