@@ -97,6 +97,14 @@ tester.run('report-module-load-effects for main guards', rule, {
       'if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)',
       '{ for (const name of names) { await check(name); } }',
     ].join(' '),
+    ...["import url from 'node:url';", "import * as url from 'url';"].map(
+      (line) => `${line} if (import.meta.url === url.pathToFileURL(process.argv[1]).href) run();`,
+    ),
+    [
+      "import * as fs from 'node:fs';",
+      "import url from 'node:url';",
+      'if (import.meta.url === url.pathToFileURL(fs.realpathSync(process.argv[1])).href) run();',
+    ].join(' '),
     'if (require.main === module) { run(); }',
     'if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) { run(); }',
     "import process from 'node:process'; if (import.meta.url === process.argv[1]) { await run(); }",
@@ -153,6 +161,18 @@ tester.run('report-module-load-effects for main guards', rule, {
         "import { pathToFileURL } from './url.mjs';",
         'if (import.meta.url === pathToFileURL(process.argv[1]).href) { fetch("x"); }',
       ].join(' '),
+      ...[
+        "import url from './url.mjs';",
+        "import { url } from 'node:url';",
+        "import url from 'node:fs';",
+        'const url = { pathToFileURL: () => import.meta };',
+        '',
+      ].map(
+        (line) =>
+          `${line} if (import.meta.url === url.pathToFileURL(process.argv[1]).href) { fetch("x"); }`,
+      ),
+      "import url from 'node:url'; if (import.meta.url === url[pathToFileURL](process.argv[1]).href) { fetch('x'); }",
+      "import url from 'node:url'; if (import.meta.url === url.format(process.argv[1]).href) { fetch('x'); }",
       [
         urlImport,
         "import { realpathSync } from './fs.mjs';",
