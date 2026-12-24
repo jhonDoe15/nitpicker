@@ -688,7 +688,9 @@
     },
     "stateValue": {
       "type": "object",
-      "required": ["class"],
+      "required": [
+        "class"
+      ],
       "properties": {
         "class": {
           "enum": [
@@ -723,10 +725,16 @@
         },
         "from": {
           "type": "object",
-          "required": ["origin", "name"],
+          "required": [
+            "origin",
+            "name"
+          ],
           "properties": {
             "origin": {
-              "enum": ["field", "name"]
+              "enum": [
+                "field",
+                "name"
+              ]
             },
             "name": {
               "type": "string"
@@ -736,10 +744,19 @@
         },
         "how": {
           "type": "object",
-          "required": ["as"],
+          "required": [
+            "as"
+          ],
           "properties": {
             "as": {
-              "enum": ["same", "copy", "member", "length", "empty", "compare"]
+              "enum": [
+                "same",
+                "copy",
+                "member",
+                "length",
+                "empty",
+                "compare"
+              ]
             },
             "of": {
               "type": "string"
@@ -752,7 +769,11 @@
     },
     "stateCheck": {
       "type": "object",
-      "required": ["subject", "operator", "other"],
+      "required": [
+        "subject",
+        "operator",
+        "other"
+      ],
       "properties": {
         "subject": {
           "$ref": "#/definitions/stateValue"
@@ -775,7 +796,14 @@
     },
     "state": {
       "type": "object",
-      "required": ["schemaVersion", "engine", "command", "handBacks", "language", "files"],
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "language",
+        "files"
+      ],
       "properties": {
         "schemaVersion": {
           "const": 1
@@ -793,13 +821,20 @@
           }
         },
         "language": {
-          "enum": ["java", "rust", "typescript"]
+          "enum": [
+            "java",
+            "rust",
+            "typescript"
+          ]
         },
         "files": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["file", "owners"],
+            "required": [
+              "file",
+              "owners"
+            ],
             "properties": {
               "file": {
                 "type": "string"
@@ -808,13 +843,27 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["name", "kind", "line", "extends", "fields", "methods", "writes"],
+                  "required": [
+                    "name",
+                    "kind",
+                    "line",
+                    "extends",
+                    "fields",
+                    "methods",
+                    "writes"
+                  ],
                   "properties": {
                     "name": {
                       "type": "string"
                     },
                     "kind": {
-                      "enum": ["class", "enum", "record", "struct", "component"]
+                      "enum": [
+                        "class",
+                        "enum",
+                        "record",
+                        "struct",
+                        "component"
+                      ]
                     },
                     "line": {
                       "type": "integer",
@@ -834,7 +883,14 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["name", "line", "type", "initial", "open", "shared"],
+                        "required": [
+                          "name",
+                          "line",
+                          "type",
+                          "initial",
+                          "open",
+                          "shared"
+                        ],
                         "properties": {
                           "name": {
                             "type": "string"
@@ -925,7 +981,10 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "required": ["field", "before_write"],
+                              "required": [
+                                "field",
+                                "before_write"
+                              ],
                               "properties": {
                                 "field": {
                                   "type": "string"
@@ -947,10 +1006,18 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "required": ["leave", "writes"],
+                              "required": [
+                                "leave",
+                                "writes"
+                              ],
                               "properties": {
                                 "leave": {
-                                  "enum": ["return", "throw", "suspend", "call"]
+                                  "enum": [
+                                    "return",
+                                    "throw",
+                                    "suspend",
+                                    "call"
+                                  ]
                                 },
                                 "writes": {
                                   "type": "array",
@@ -2214,10 +2281,7 @@
             "required": ["id", "unknown", "problems", "types", "members", "references", "bytes"],
             "properties": {
               "id": { "type": "string" },
-              "unknown": {
-                "type": ["string", "null"],
-                "description": "Why its symbols cannot be answered."
-              },
+              "unknown": { "type": ["string", "null"], "description": "Why its symbols cannot be answered." },
               "problems": { "type": "array", "items": { "type": "string" } },
               "types": { "type": "integer" },
               "members": { "type": "integer" },
