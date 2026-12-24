@@ -59,7 +59,7 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 
 fn lint(folder: &str, files: &[&str], rules: &str, compiler: Option<&Path>) -> Vec<Row> {
     let root = fixtures().join(folder);
-    let scratch = |extension: &str| std::env::temp_dir().join(format!("nitpicker-misfires-{folder}-{}.{extension}", std::process::id()));
+    let scratch = |extension: &str| std::env::temp_dir().join(format!("nitpicker-misfires-{}-{}.{extension}", folder.replace('/', "-"), std::process::id()));
     let (list, out) = (scratch("tsv"), scratch("json"));
     let line = |file: &str| {
         let settings = match file {
@@ -102,6 +102,19 @@ fn typed_rules_stay_silent_on_the_misfire_cases() {
 #[test]
 fn other_spellings_report_only_the_real_findings() {
     assert_eq!(lint("shapes", &SHAPES, SHAPE_RULES, None), expected("shapes.expected.json"));
+}
+
+#[test]
+fn types_and_functions_of_other_files_settle_what_a_name_holds() {
+    let rules = "no-partial-output-assertion,require-tree-sitter-error-check";
+    let files = ["lists/membership.test.ts", "trees/walks.ts"];
+    assert_eq!(lint("declared", &files, rules, None), expected("declared.expected.json"));
+}
+
+#[test]
+fn a_file_that_imports_a_broken_one_goes_back_to_the_javascript_rules() {
+    let found = lint("declared/lists", &["broken.test.ts"], "no-partial-output-assertion", None);
+    assert_eq!(found.iter().map(|row| row[1].as_str().expect("rule")).collect::<Vec<_>>(), ["!parse"]);
 }
 
 #[test]

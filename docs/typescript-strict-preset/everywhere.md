@@ -2487,7 +2487,10 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   that recovers from errors puts an error node in place of any expected child, and the rest of the tree looks normal.
   Exported functions are reported too: only a check in the function itself or in a same-file caller counts, an export
   or a mention at the top level of the file does not (a top-level mention counts only when the top level of the file
-  has a check). Not reported: `?.` access, text-only reads.
+  has a check). Not reported: `?.` access, text-only reads,
+  and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
+  `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
+  than tree-sitter.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

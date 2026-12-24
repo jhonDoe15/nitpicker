@@ -69,5 +69,6 @@ it('leaves out walks over a converted tree and reports every walk that may read 
     'export const generic = <Shape>(value: Shape) => value.children[0];',
     'return current.children[0];',
     'return current.children[0];',
+    'export const structural = (value: { children: readonly Shape[]; text: string }) => value.children[0];',
   ]);
 });
