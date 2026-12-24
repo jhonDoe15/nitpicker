@@ -107,13 +107,17 @@ function assertedArgument(
 ): TSESTree.CallExpressionArgument | undefined {
   const checker = services.program.getTypeChecker();
   const signature = checker.getResolvedSignature(services.esTreeNodeToTSNodeMap.get(call));
-  const predicate =
-    signature === undefined ? undefined : checker.getTypePredicateOfSignature(signature);
   const file = signature?.declaration?.getSourceFile();
-  const isProject =
-    file !== undefined && !file.isDeclarationFile && !file.fileName.includes('node_modules');
-  const index = assertedParameter(predicate);
-  return index !== undefined && isProject ? call.arguments[index] : undefined;
+  if (
+    signature === undefined ||
+    file === undefined ||
+    file.isDeclarationFile ||
+    file.fileName.includes('node_modules')
+  ) {
+    return undefined;
+  }
+  const index = assertedParameter(checker.getTypePredicateOfSignature(signature));
+  return index === undefined ? undefined : call.arguments[index];
 }
 
 function projectFact(

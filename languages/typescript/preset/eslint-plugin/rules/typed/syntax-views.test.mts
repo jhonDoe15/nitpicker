@@ -1,7 +1,14 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import { programOf } from '../../test-support/parser-program.mts';
-import { isExportedStatement, literalValue, soleReturnedValue } from './syntax-views.mts';
+import { probed } from '../../test-support/probes/probe.mts';
+import { functionBinding } from './node-views.mts';
+import {
+  isExportedStatement,
+  literalValue,
+  onlySpread,
+  soleReturnedValue,
+} from './syntax-views.mts';
 
 function initializer(code: string): TSESTree.Expression {
   const [statement] = programOf(code).body;
@@ -49,5 +56,26 @@ describe('syntax views', () => {
   it('gives no returned value for a bare return', () => {
     expect(returned('const f = () => { return; };')).toBe(undefined);
     expect(returned('const f = () => { return 1; };')?.type).toBe(AST_NODE_TYPES.Literal);
+  });
+
+  it('names a function after the variable that holds it', () => {
+    const names = probed(
+      'const f = () => 1; const { g } = () => 2;',
+      'ArrowFunctionExpression',
+      (node) => functionBinding(node)?.name,
+    );
+
+    expect(names).toEqual(['f', undefined]);
+  });
+
+  it.each([
+    ['const all = [...rows];', AST_NODE_TYPES.Identifier],
+    ['const all = [rows];', undefined],
+    ['const all = [...rows, 1];', undefined],
+  ])('finds the only thing spread in %s', (code, expected) => {
+    const list = initializer(code);
+    const spread = list.type === AST_NODE_TYPES.ArrayExpression ? onlySpread(list) : list;
+
+    expect(spread?.type).toBe(expected);
   });
 });

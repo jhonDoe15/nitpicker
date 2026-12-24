@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
 import { createGoContext } from '../go-steps.mts';
 import type { Spawn } from '../go-types.mts';
 import { lintCommand, newerToolchain, sourceHash, toolCommand } from './go-tools.mts';
@@ -93,6 +94,27 @@ describe('installing the Go tools', () => {
     const first = toolCommand(context, 'gofumpt');
     expect(toolCommand(context, 'gofumpt')).toEqual(first);
     expect(calls.map(({ args }) => args[0])).toEqual(['install']);
+  });
+
+  it('fails with the installer error when the install leaves no tool behind', () => {
+    const projectRoot = temporaryRoot('go-project-');
+    const context = createGoContext({
+      projectRoot,
+      reportRoot: projectRoot,
+      spawn: () => ({ status: 1, stdout: '', stderr: 'no network' }),
+      environment: { XDG_CACHE_HOME: temporaryRoot('go-cache-') },
+    });
+
+    let thrown: unknown;
+    try {
+      toolCommand(context, 'gofumpt');
+    } catch (error) {
+      thrown = error;
+    }
+    expect([fieldOf(thrown, 'rule'), fieldOf(thrown, 'message')]).toEqual([
+      'go-tool-install-failed',
+      'go install exited 1:\nno network',
+    ]);
   });
 
   it('refuses a tool it has no version for', () => {

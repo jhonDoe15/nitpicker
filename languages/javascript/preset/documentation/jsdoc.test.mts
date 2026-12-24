@@ -364,4 +364,13 @@ describe('tags the JSDoc type checks skip', () => {
       ]),
     ).toEqual([{ tag: 'param', type: 'boolean', name: '[quiet]' }]);
   });
+
+  it('flags a tri-state returned type and leaves a tag that declares no type alone', () => {
+    expect(
+      triStateBooleanTags([
+        { tag: 'returns', type: 'boolean|null' },
+        { tag: 'see', type: 'boolean|null' },
+      ]),
+    ).toEqual([{ tag: 'returns', type: 'boolean|null' }]);
+  });
 });

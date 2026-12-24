@@ -5,9 +5,10 @@ import { compositeParts } from './key-shapes.mts';
 import { isPathKey } from './path-keys.mts';
 import { hasStringIndex, partKind, receiverTypeName } from './part-types.mts';
 
-const MAP_METHODS = new Set(['set', 'get', 'has', 'delete']);
-const SET_METHODS = new Set(['add', 'has', 'delete']);
-const LOOKUP_METHODS = new Set(['get', 'has', 'delete']);
+const SHARED_METHODS = ['has', 'delete'];
+const SET_METHODS = new Set(['add', ...SHARED_METHODS]);
+const LOOKUP_METHODS = new Set(['get', ...SHARED_METHODS]);
+const MAP_METHODS = new Set(['set', ...LOOKUP_METHODS]);
 const MIN_STRING_PARTS = 2;
 const GENERATED = /Date\.now|Math\.random|randomUUID|randomBytes|nanoid|uuid/iu;
 const MAP_TYPES = new Set(['Map', 'WeakMap']);

@@ -306,7 +306,7 @@ ruleTester.run(
       },
       {
         filename: '/repo/src/main/features/handler.ts',
-        code: 'const made = factories[kind](); const other = makeFactory()();',
+        code: 'const made = factories[kind](); const other = makeFactory()(); (async () => {})(); [make][0]();',
       },
     ],
     invalid: [
