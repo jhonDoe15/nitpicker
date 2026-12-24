@@ -2333,9 +2333,9 @@ remove it. The same rules run on every preset whose column in the
 - `request-without-route` (TypeScript and JavaScript): a request from a Next.js app to an address of its own that
   no route serves, or with a method that the route refuses. Forms, helper objects and `Request` objects are not
   followed.
-- `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
-  the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
-  showing, and saving, the first record.
+- `stale-prop-copy` (TypeScript and JavaScript): a React component that keeps the first value of a prop, in its own
+  state, a form library or an input's `defaultValue`, where the parent can pick another record while the component
+  stays on screen without a `key` that changes, so an edit form goes on showing, and saving, the first record.
 - `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
   key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
 - `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that

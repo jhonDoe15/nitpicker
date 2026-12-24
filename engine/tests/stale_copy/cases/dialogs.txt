@@ -1,0 +1,184 @@
+=== a_dialog_that_is_always_there_keeps_the_first_record_while_closed
+--- form.tsx
+import { useState } from 'react';
+import { Dialog, DialogContent } from './ui/dialog';
+export function EditDialog({ user, open, onOpenChange, onSave }) {
+  const [name, setName] = useState(user?.name ?? '');
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent><input value={name} onChange={(e) => setName(e.target.value)} /><button onClick={() => onSave(name)} /></DialogContent>
+    </Dialog>
+  );
+}
+--- list.tsx
+import { useState } from 'react';
+import { EditDialog } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const close = (open) => { if (!open) setEditing(null); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <EditDialog user={editing} open={editing !== null} onOpenChange={close} /> //~ EditDialog.user
+    </div>
+  );
+}
+=== a_dialog_that_draws_nothing_while_closed_still_keeps_its_state
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, open, onSave }) {
+  const [name, setName] = useState(user?.name ?? '');
+  if (!open || !user) return null;
+  return <div className="modal"><input value={name} onChange={(e) => setName(e.target.value)} /><button onClick={() => onSave(name)} /></div>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const edit = (user) => { setPicked(user); setOpen(true); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => edit(user)}>Edit</button>)}
+      <Form open={open} user={picked} /> //~ Form.user
+    </div>
+  );
+}
+=== a_dialog_that_copies_the_record_when_it_opens_is_fine
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(user.name);
+  const change = (next) => { if (next) setName(user.name); setOpen(next); };
+  return <Dialog open={open} onOpenChange={change}><DialogTrigger /><input value={name} onChange={(e) => setName(e.target.value)} /></Dialog>;
+}
+=== a_form_inside_a_dialog_that_drops_its_content_is_made_again
+--- list.tsx
+import { useState } from 'react';
+import * as Radix from '@radix-ui/react-dialog';
+import MuiDialog from '@mui/material/Dialog';
+import { Sheet, SheetContent } from './ui/sheet';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const close = () => setEditing(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <Radix.Root open={!!editing} onOpenChange={close}><Radix.Content><Form user={editing} /></Radix.Content></Radix.Root>
+      <MuiDialog open={!!editing} onClose={close}><Form user={editing} /></MuiDialog>
+      <Sheet open={!!editing} onOpenChange={close}><SheetContent><Form user={editing} /></SheetContent></Sheet>
+    </div>
+  );
+}
+=== a_dialog_that_is_told_to_keep_its_content_keeps_the_first_record
+--- list.tsx
+import { useState } from 'react';
+import * as Radix from '@radix-ui/react-dialog';
+import MuiDialog from '@mui/material/Dialog';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const close = () => setEditing(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <MuiDialog keepMounted open={!!editing} onClose={close}><Form user={editing} /></MuiDialog> //~ Form.user
+      <Radix.Root open={!!editing}><Radix.Content forceMount><Form user={editing} /></Radix.Content></Radix.Root> //~ Form.user
+      <Radix.Root open={!!editing}><Radix.Portal forceMount><Radix.Content forceMount><Form user={editing} /></Radix.Content></Radix.Portal></Radix.Root> //~ Form.user
+      <Radix.Root open={!!editing}><Radix.Portal><Radix.Content forceMount><Form user={editing} /></Radix.Content></Radix.Portal></Radix.Root>
+      <dialog open={!!editing}><Form user={editing} /></dialog> //~ Form.user
+      <MuiDialog keepMounted={false} open={!!editing} onClose={close}><Form user={editing} /></MuiDialog>
+    </div>
+  );
+}
+=== an_ant_design_modal_or_drawer_keeps_its_content_unless_told_to_drop_it
+--- list.tsx
+import { useState } from 'react';
+import { Drawer, Modal } from 'antd';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const close = () => setEditing(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <Modal open={!!editing} onCancel={close}><Form user={editing} /></Modal> //~ Form.user
+      <Drawer open={!!editing} onClose={close}><Form user={editing} /></Drawer> //~ Form.user
+      <Modal open={!!editing} onCancel={close} destroyOnHidden><Form user={editing} /></Modal>
+      <Drawer open={!!editing} onClose={close} destroyOnClose><Form user={editing} /></Drawer>
+      <Modal open={!!editing} onCancel={close}>{editing && <Form user={editing} />}</Modal> //~ Form.user
+      <Drawer open={!!editing} onClose={close}>{editing && <Form user={editing} />}</Drawer>
+      {editing && <Modal open onCancel={close}><Form user={editing} /></Modal>}
+      <Modal open={!!editing} onCancel={close}><Form key={editing?.id} user={editing} /></Modal>
+    </div>
+  );
+}
+=== a_modal_of_the_project_itself_is_not_the_one_of_ant_design
+--- list.tsx
+import { useState } from 'react';
+import { Modal } from './modal';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>Edit</button>)}
+      <Modal open={!!editing} onCancel={() => setEditing(null)}><Form user={editing} /></Modal>
+    </div>
+  );
+}
+--- modal.tsx
+export const Modal = ({ open, children }) => (open ? <div className="modal">{children}</div> : null);
+=== a_form_beside_the_list_that_another_state_opened_stays_for_the_next_record
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => { setEditing(user); setShowForm(true); }}>Edit</button>)}
+      {showForm && <Form user={editing} />} //~ Form.user
+    </div>
+  );
+}
+=== a_form_that_the_next_pick_closes_first_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const pick = (user) => { setEditing(user); setShowForm(false); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => pick(user)}>{user.name}</button>)}
+      <button onClick={() => setShowForm(true)}>Edit</button>
+      {showForm && <Form user={editing} />}
+    </div>
+  );
+}
+=== a_dialog_over_the_page_that_another_state_opened_closes_before_the_next_pick
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onClose }) {
+  const [name, setName] = useState(user.name);
+  return <Dialog open onOpenChange={onClose}><input value={name} onChange={(e) => setName(e.target.value)} /></Dialog>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => { setEditing(user); setShowForm(true); }}>Edit</button>)}
+      {showForm && <Form user={editing} onClose={() => setShowForm(false)} />}
+    </div>
+  );
+}

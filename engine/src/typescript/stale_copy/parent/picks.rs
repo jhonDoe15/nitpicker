@@ -1,5 +1,7 @@
 //! Whether a value handed to a setter is another entry, and not a new version of the same one.
+use super::rows::{handed_to, runs_with_row};
 use super::states::{Followed, States};
+use crate::typescript::row_fetches::find::Module;
 use crate::typescript::stale_copy::child::callee_name;
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
@@ -19,6 +21,7 @@ const ENDS: [&str; 8] = [
 ];
 
 pub struct Picks<'s, 'n, 'b> {
+    pub module: Module<'b, 'b>,
     pub states: &'s States<'n, 'b>,
     pub followed: Followed,
 }
@@ -72,7 +75,7 @@ impl<'b> Picks<'_, '_, 'b> {
                     None => self.is_row_parameter(symbol, depth + 1),
                 }
             }
-            Expression::StaticMemberExpression(member) => deeper(&member.object),
+            Expression::StaticMemberExpression(member) => member.property.name == "original" || deeper(&member.object),
             Expression::AwaitExpression(waited) => deeper(&waited.argument),
             Expression::LogicalExpression(either) => deeper(&either.left) || deeper(&either.right),
             Expression::ComputedMemberExpression(_) => true,
@@ -114,6 +117,14 @@ impl<'b> Picks<'_, '_, 'b> {
                 return place == 0;
             }
             AstKind::JSXExpressionContainer(_) => return self.is_choice(function),
+            AstKind::ObjectProperty(property) => {
+                let name = self.states.nodes.text(property.key.span());
+                if name == "render" && place == 1 {
+                    return true;
+                }
+                return handed_to(self.states.nodes, function)
+                    .is_some_and(|(call, name)| runs_with_row(self.states, self.module, call, name, place));
+            }
             _ => {}
         }
         let Some(name) = self.states.own_name(function) else {

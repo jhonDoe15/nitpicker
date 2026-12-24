@@ -55,7 +55,7 @@ exception route in the message: write that form, don't work around the rule.
   (`structure/server-action-without-auth`, report-only).
 - A request to an own API route names a route that exists, with a method that the route file exports
   (`structure/request-without-route`, report-only).
-- A component that copies a prop into `useState` gets a `key` that changes with the record it shows, such as
+- A component that copies a prop into `useState`, form `defaultValues` or an input's `defaultValue` gets a `key` that changes with the record it shows, such as
   `<EditForm key={user.id} user={user} />`, when its parent can pick another record while it stays on screen
   (`structure/stale-prop-copy`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,

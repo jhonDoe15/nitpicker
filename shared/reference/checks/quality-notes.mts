@@ -32,8 +32,8 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
   ],
   'stale-prop-copy': [
-    'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
-    'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
+    'A component that keeps the first value of a prop (in `useState`, a form library or `defaultValue`), rendered without a `key` where its parent can hand it another record while it stays on screen, such as an edit form beside a list of records.',
+    'React and the form libraries read a starting value once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
   ],
   'no-imported-state-change': [

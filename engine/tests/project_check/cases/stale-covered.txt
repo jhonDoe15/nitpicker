@@ -286,33 +286,6 @@ export function Page({ user }: any) {
   const [busy, setBusy] = useState(false);
   return <div><button onClick={() => setBusy(next())} /><Form user={busy ? user : user} /></div>;
 }
-=== lazy-block
-export function Form({ user, onSave }: any) {
-  const [name, setName] = useState(() => { return user.name; });
-  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
-}
-export function List({ users }: any) {
-  const [picked, setPicked] = useState(users[0]);
-  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
-}
-=== template
-export function Form({ user, onSave }: any) {
-  const [name, setName] = useState(`${user.name}`);
-  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
-}
-export function List({ users }: any) {
-  const [picked, setPicked] = useState(users[0]);
-  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
-}
-=== trim
-export function Form({ user, onSave }: any) {
-  const [name, setName] = useState(user.name.trim());
-  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
-}
-export function List({ users }: any) {
-  const [picked, setPicked] = useState(users[0]);
-  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
-}
 === literal-set
 export function Form({ user, onSave }: any) {
   const [name, setName] = useState(user.name);

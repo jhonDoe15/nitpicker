@@ -1,9 +1,10 @@
 //! What a component does with a state that started as a prop.
 use super::callee_name;
-use super::props::Props;
+use super::derive::Sources;
+use super::forms::once;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::Expression;
+use oxc_ast::ast::{Argument, CallExpression, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::LogicalOperator;
@@ -11,7 +12,7 @@ use std::collections::BTreeSet;
 
 pub struct Uses<'n, 'b> {
     pub nodes: &'n Nodes<'b>,
-    pub props: Props<'n, 'b>,
+    pub props: Sources<'n, 'b>,
     pub body: Span,
     pub component: NodeId,
 }
@@ -22,6 +23,10 @@ fn is_effect(name: &str) -> bool {
             name,
             "useState" | "useMemo" | "useCallback" | "useRef" | "useReducer" | "useContext" | "useId"
         )
+}
+
+fn runs_once(call: &CallExpression) -> bool {
+    matches!(call.arguments.get(1), Some(Argument::ArrayExpression(list)) if list.elements.is_empty())
 }
 
 impl Uses<'_, '_> {
@@ -99,11 +104,13 @@ impl Uses<'_, '_> {
         let nodes = self.nodes.semantic.nodes();
         let sets = |region: Span| self.reaches(region, &|span| self.nodes.names(span).any(|name| name == setter));
         let hook = self.nodes.within(self.body).any(|(_, kind)| match kind {
-            AstKind::CallExpression(call) if callee_name(call).is_some_and(is_effect) => sets(call.span),
+            AstKind::CallExpression(call) if callee_name(call).is_some_and(is_effect) => {
+                !runs_once(call) && sets(call.span)
+            }
             _ => false,
         });
         hook || self.nodes.uses(setter).any(|id| match nodes.parent_kind(id) {
-            AstKind::CallExpression(call) => {
+            AstKind::CallExpression(call) if !once(self.nodes, id) => {
                 let rendering = self.nodes.function(id) == Some(self.component);
                 rendering || call.arguments.iter().any(|argument| self.reads(argument.span(), prop))
             }

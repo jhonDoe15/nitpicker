@@ -37,15 +37,6 @@ export function Page({ users, initial, api }: any) {
   const [user, setUser] = useState(initial);
   return <Suspense><button onClick={() => setUser(users[1])} /><Form user={user} /></Suspense>;
 }
-=== row-hide 8
-export function Form({ user, onSave }: any) {
-  const [name, setName] = useState(user.name);
-  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
-}
-export function Page({ users, initial, api }: any) {
-  const [user, setUser] = useState(initial);
-  return <div>{users.filter((u: any) => !user).map((u: any) => <a key={u.id} onClick={() => setUser(u)} />)}{user && <Form user={user} />}</div>;
-}
 === swap-type 8
 export function Form({ user, onSave }: any) {
   const [name, setName] = useState(user.name);

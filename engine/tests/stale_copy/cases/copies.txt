@@ -1,0 +1,218 @@
+=== a_text_built_from_the_prop_is_a_copy //~ Form.user
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(`${user.first} ${user.last}`);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+=== a_method_of_the_prop_gives_a_copy //~ Form.user
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(user.name?.trim().toLowerCase() ?? '');
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+=== a_starting_function_with_a_body_gives_a_copy //~ Form.user
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(() => { const { name } = user; return name; });
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+=== a_helper_that_builds_the_draft_keeps_it //~ Form.user
+--- form.tsx
+import { useState } from 'react';
+const toDraft = (user) => ({ name: user.name, tags: user.tags ?? [] });
+export function Form({ user, onSave }) {
+  const [draft, setDraft] = useState(toDraft(user));
+  return <form onSubmit={() => onSave(draft)}><Fields value={draft} onChange={setDraft} /></form>;
+}
+=== a_variable_or_memo_between_the_prop_and_the_state_changes_nothing //~ Form.user
+--- form.tsx
+import { useMemo, useState } from 'react';
+export function Form({ user, onSave }) {
+  const start = useMemo(() => ({ name: user.name, age: user.age }), [user]);
+  const [draft, setDraft] = useState(start);
+  return <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} onBlur={() => onSave(draft)} />;
+}
+=== a_reducer_that_starts_with_the_prop_keeps_it //~ Form.user
+--- form.tsx
+import { useReducer } from 'react';
+export function Form({ user, onSave }) {
+  const [draft, dispatch] = useReducer(reduce, user, (from) => ({ name: from.name }));
+  return <input value={draft.name} onChange={(e) => dispatch({ type: 'name', name: e.target.value })} onBlur={() => onSave(draft)} />;
+}
+const reduce = (draft, action) => ({ ...draft, name: action.name });
+=== a_reducer_that_gets_the_new_prop_follows_it
+--- form.tsx
+import { useEffect, useReducer } from 'react';
+export function Form({ user, onSave }) {
+  const [draft, dispatch] = useReducer(reduce, user);
+  useEffect(() => dispatch({ type: 'load', user }), [user]);
+  return <input value={draft.name} onChange={(e) => dispatch({ type: 'name', name: e.target.value })} onBlur={() => onSave(draft)} />;
+}
+const reduce = (draft, action) => (action.type === 'load' ? action.user : { ...draft, name: action.name });
+=== a_hook_of_the_project_that_copies_what_it_is_given_keeps_it //~ Form.user
+--- form.tsx
+import { useUserDraft } from './use-user-draft';
+export function Form({ user, onSave }) {
+  const { draft, rename } = useUserDraft(user);
+  return <input value={draft.name} onChange={(e) => rename(e.target.value)} onBlur={() => onSave(draft)} />;
+}
+--- use-user-draft.ts
+import { useState } from 'react';
+export function useUserDraft(user) {
+  const [draft, setDraft] = useState({ name: user.name });
+  return { draft, rename: (name) => setDraft({ name }) };
+}
+=== a_hook_of_the_project_that_follows_what_it_is_given_is_fine
+--- form.tsx
+import { useUserDraft } from './use-user-draft';
+export function Form({ user, onSave }) {
+  const { draft, rename } = useUserDraft(user);
+  return <input value={draft.name} onChange={(e) => rename(e.target.value)} onBlur={() => onSave(draft)} />;
+}
+--- use-user-draft.ts
+import { useEffect, useState } from 'react';
+export function useUserDraft(user) {
+  const [draft, setDraft] = useState({ name: user.name });
+  useEffect(() => setDraft({ name: user.name }), [user]);
+  return { draft, rename: (name) => setDraft({ name }) };
+}
+=== a_hook_that_cannot_be_read_may_follow_the_prop
+--- form.tsx
+import { useDraft } from 'some-drafts';
+export function Form({ user, onSave }) {
+  const [draft, setDraft] = useDraft(user);
+  return <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} onBlur={() => onSave(draft)} />;
+}
+=== an_effect_that_runs_once_does_not_follow_the_prop //~ Form.user
+--- form.tsx
+import { useEffect, useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(user.name);
+  useEffect(() => { setName(user.name); }, []);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+=== an_effect_that_copies_when_the_form_opens_or_the_id_changes_follows_it
+--- form.tsx
+import { useEffect, useState } from 'react';
+export function Form({ user, open, onSave }) {
+  const [name, setName] = useState(user.name);
+  const [mail, setMail] = useState(user.mail);
+  useEffect(() => { if (open) setName(user.name); }, [open]);
+  useEffect(() => { setMail(user.mail); }, [user.id]);
+  return <form onSubmit={() => onSave({ name, mail })}><Fields value={name} onChange={setName} /><Fields value={mail} onChange={setMail} /></form>;
+}
+=== one_field_that_is_forgotten_in_the_effect_is_still_kept //~ Form.user
+--- form.tsx
+import { useEffect, useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(user.name);
+  const [mail, setMail] = useState(user.mail);
+  useEffect(() => { setName(user.name); }, [user]);
+  return <form onSubmit={() => onSave({ name, mail })}><Fields value={name} onChange={setName} /><Fields value={mail} onChange={setMail} /></form>;
+}
+=== a_form_that_is_emptied_after_saving_does_not_follow_the_prop //~ Form.user
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [name, setName] = useState(user.name);
+  const save = async () => { await onSave(name); setName(''); };
+  return <form onSubmit={save}><input value={name} onChange={(e) => setName(e.target.value)} /></form>;
+}
+=== a_prop_named_initial_or_default_is_kept_too_when_the_parent_picks_another_record
+--- form.tsx
+import { useState } from 'react';
+export function Form({ initial, onSave }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Whole({ defaultUser, onSave }) {
+  const [draft, setDraft] = useState(defaultUser);
+  return <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} onBlur={() => onSave(draft)} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form, Whole } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      {editing && <Form initial={editing} />} //~ Form.initial
+      {editing && <Whole defaultUser={editing} />} //~ Whole.defaultUser
+    </div>
+  );
+}
+=== a_plain_value_that_every_keystroke_hands_back_is_not_judged
+--- form.tsx
+import { useState } from 'react';
+export function Picker({ defaultColor, onChange }) {
+  const [color, setColor] = useState(defaultColor);
+  return <input value={color} onChange={(e) => { setColor(e.target.value); onChange(e.target.value); }} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Picker } from './form';
+export function List({ colors }) {
+  const [color, setColor] = useState(colors[0]);
+  return (
+    <div style={{ color }}>
+      {colors.map((each) => <button key={each} onClick={() => setColor(each)}>{each}</button>)}
+      <Picker defaultColor={color} onChange={setColor} />
+    </div>
+  );
+}
+=== a_value_that_the_child_itself_hands_back_is_no_other_record
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onChange }) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onChange({ ...user, name })} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return <main><h1>{picked.name}</h1><Form user={picked} onChange={setPicked} /></main>;
+}
+=== a_ref_that_remembers_the_last_prop_is_no_copy
+--- form.tsx
+import { useRef } from 'react';
+export function Form({ user }) {
+  const last = useRef(user.name);
+  const changed = last.current !== user.name;
+  return <p className={changed ? 'flash' : ''}>{user.name}</p>;
+}
+=== a_draft_that_is_kept_for_each_record_is_fine
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [drafts, setDrafts] = useState({ [user.id]: user.name });
+  const name = drafts[user.id] ?? user.name;
+  return <input value={name} onChange={(e) => setDrafts({ ...drafts, [user.id]: e.target.value })} onBlur={() => onSave(name)} />;
+}
+=== a_form_that_hands_back_the_saved_record_still_keeps_the_first_pick
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Form user={picked} onSave={setPicked} /> //~ Form.user
+    </div>
+  );
+}
+=== a_flag_worked_out_from_the_record_holds_nothing_of_it
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onSave }) {
+  const [mode, setMode] = useState(user ? 'edit' : 'new');
+  const [advanced, setAdvanced] = useState(!!user?.rules?.length);
+  const [many, setMany] = useState(user.tags.length > 3);
+  return <form onSubmit={onSave}><Mode value={mode} onChange={setMode} /><More open={advanced} onOpen={setAdvanced} /><More open={many} onOpen={setMany} /></form>;
+}
