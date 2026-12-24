@@ -47,6 +47,14 @@ describe('JaCoCo branches from a report with attributes left out', () => {
     expect(ingestJacocoBranches(xml).findings).toEqual([]);
   });
 
+  it('skips a line with branches and no line number', () => {
+    const xml =
+      '<report><package name="a"><sourcefile name="A.java">' +
+      '<line mb="1" cb="1"/></sourcefile></package></report>';
+
+    expect(ingestJacocoBranches(xml, { sourceText: () => 'class A {}' }).findings).toEqual([]);
+  });
+
   it('skips a line past the end of the source it belongs to', () => {
     const xml =
       '<report><package name="a"><sourcefile name="A.java">' +
