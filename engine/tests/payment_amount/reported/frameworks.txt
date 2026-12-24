@@ -1,0 +1,244 @@
+=== a Next.js route reads the price from the JSON body
+--- app/api/checkout/route.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: «amount», product_data: { name: productId } } },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== a Next.js route wrapped in a sign-in helper is still a route
+--- app/api/checkout/route.ts
+import { stripe } from '../../../lib/stripe';
+import { withUser } from '../../../lib/with-user';
+export const POST = withUser(async (request: Request, user: { id: string }) => {
+  const { courseId, amount } = await request.json();
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'eur', metadata: { courseId } });
+  return Response.json({ secret: intent.client_secret });
+});
+=== a Next.js route reads the price from the query string
+--- app/api/pay/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { stripe } from '../../../lib/stripe';
+export async function GET(request: NextRequest) {
+  const price = Number(request.nextUrl.searchParams.get('price'));
+  const intent = await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return NextResponse.json({ secret: intent.client_secret });
+}
+=== a pages router handler in JavaScript charges the cart that the browser sent
+--- pages/api/stripe.js
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.status(405).end('Method Not Allowed');
+    return;
+  }
+  const params = {
+    submit_type: 'pay',
+    mode: 'payment',
+    line_items: req.body.map((item) => ({
+      price_data: {
+        currency: 'usd',
+        product_data: { name: item.name },
+        unit_amount: «item.price * 100»,
+      },
+      quantity: item.quantity,
+    })),
+    success_url: `${req.headers.origin}/success`,
+  };
+  const session = await stripe.checkout.sessions.create(params);
+  res.status(200).json(session);
+}
+=== an Express route reads the total from the body
+--- server/index.ts
+import express from 'express';
+import Stripe from 'stripe';
+const app = express();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+app.use(express.json());
+app.post('/create-payment-intent', async (req, res) => {
+  const intent = await stripe.paymentIntents.create({ amount: «req.body.total», currency: 'usd' });
+  res.json({ clientSecret: intent.client_secret });
+});
+=== an Express controller is a handler although its route is in another file
+--- controllers/payment.ts
+import type { Request, Response, NextFunction } from 'express';
+import { stripe } from '../lib/stripe';
+import { catchErrors } from '../lib/errors';
+export const newPayment = catchErrors(async (req: Request, res: Response, next: NextFunction) => {
+  const { courseId } = req.body;
+  const payment = await stripe.paymentIntents.create({
+    amount: «req.body.amount»,
+    currency: 'usd',
+    metadata: { courseId },
+  });
+  res.status(201).json({ secret: payment.client_secret });
+});
+=== a Fastify route
+--- src/routes/pay.ts
+import type { FastifyInstance } from 'fastify';
+import { stripe } from '../lib/stripe';
+export async function payRoutes(fastify: FastifyInstance) {
+  fastify.post('/pay', async (request, reply) => {
+    const body = request.body as { planId: string; amount: number };
+    const intent = await stripe.paymentIntents.create({ amount: «body.amount», currency: 'usd' });
+    return reply.send({ secret: intent.client_secret, plan: body.planId });
+  });
+}
+=== a NestJS controller with a body object
+--- src/bookings/bookings.controller.ts
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import Stripe from 'stripe';
+import { SignedInGuard } from '../auth/signed-in.guard';
+import { BookingDto } from './booking.dto';
+@Controller('bookings')
+export class BookingsController {
+  private readonly stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+  @UseGuards(SignedInGuard)
+  @Post('checkout')
+  async checkout(@Body() dto: BookingDto) {
+    const { ticketPrice, seats, showName } = dto;
+    const lines = [
+      {
+        price_data: { currency: 'inr', product_data: { name: showName }, unit_amount: «ticketPrice * 100» },
+        quantity: seats,
+      },
+    ];
+    return this.stripe.checkout.sessions.create({ mode: 'payment', line_items: lines });
+  }
+}
+--- src/bookings/booking.dto.ts
+import { IsInt, IsNumber, IsString, Min } from 'class-validator';
+export class BookingDto {
+  @IsString() showName: string;
+  @IsNumber() @Min(1) ticketPrice: number;
+  @IsInt() @Min(1) seats: number;
+}
+=== a NestJS controller with one field of the body
+--- src/pay.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { StripeClient } from './stripe.client';
+@Controller('pay')
+export class PayController {
+  constructor(private readonly client: StripeClient) {}
+  @Post()
+  pay(@Body('price') price: number, @Body('title') title: string) {
+    return this.client.stripe.paymentIntents.create({ amount: «price», currency: 'usd', description: title });
+  }
+}
+=== a tRPC procedure
+--- src/server/routers/payment.ts
+import { z } from 'zod';
+import { protectedProcedure, router } from '../trpc';
+import { stripe } from '../../lib/stripe';
+export const paymentRouter = router({
+  createSession: protectedProcedure
+    .input(z.object({ roomId: z.string(), amount: z.number().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer_email: ctx.session.user.email,
+        line_items: [
+          {
+            quantity: 1,
+            price_data: { currency: 'thb', product_data: { name: 'Room' }, unit_amount: «input.amount * 100» },
+          },
+        ],
+      });
+      return { url: session.url };
+    }),
+});
+=== a server action with form data
+--- app/actions.ts
+'use server';
+import { redirect } from 'next/navigation';
+import { stripe } from '../lib/stripe';
+export async function buy(form: FormData) {
+  const price = Number(form.get('price'));
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: { currency: 'eur', product_data: { name: 'Print' }, unit_amount: «Math.round(price * 100)» },
+      },
+    ],
+  });
+  redirect(session.url!);
+}
+=== the arguments of a server action come from the browser
+--- app/actions.ts
+'use server';
+import { stripe } from '../lib/stripe';
+import type { CartItem } from '../lib/types';
+export async function createCheckout(items: CartItem[]) {
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: items.map((item) => ({
+      quantity: item.quantity,
+      price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: «item.price * 100» },
+    })),
+  });
+  return session.url;
+}
+=== a server action marked inside its function
+--- app/shop/page.tsx
+import { stripe } from '../../lib/stripe';
+export default function Page() {
+  async function buy(productId: string, price: number) {
+    'use server';
+    await stripe.paymentIntents.create({ amount: «price», currency: 'usd', metadata: { productId } });
+  }
+  return <Shop onBuy={buy} />;
+}
+=== a Hono route with validated JSON
+--- src/routes/checkout.ts
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { stripe } from '../lib/stripe';
+import { orderSchema } from '../schemas';
+export const checkout = new Hono().post('/', zValidator('json', orderSchema), async (c) => {
+  const { orderId, amount } = c.req.valid('json');
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'usd', metadata: { orderId } });
+  return c.json({ secret: intent.client_secret });
+});
+--- src/schemas.ts
+import { z } from 'zod';
+export const orderSchema = z.object({ orderId: z.string(), amount: z.number().positive() });
+=== a SvelteKit endpoint takes the request from its event
+--- src/routes/order/+server.ts
+import { json } from '@sveltejs/kit';
+import { stripe } from '$lib/server/stripe';
+export const POST = async ({ request }) => {
+  const { cart } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: cart.map((entry) => ({
+      quantity: entry.count,
+      price_data: { currency: 'usd', product_data: { name: entry.title }, unit_amount: «entry.amount» },
+    })),
+  });
+  return json({ url: session.url });
+};
+=== a Nitro handler reads the body with a function
+--- server/api/pay.post.ts
+import { stripe } from '../utils/stripe';
+export default defineEventHandler(async (event) => {
+  const body = await readBody(event);
+  const intent = await stripe.paymentIntents.create({ amount: «body.total», currency: 'eur' });
+  return { secret: intent.client_secret };
+});
+=== the amount in short form
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
