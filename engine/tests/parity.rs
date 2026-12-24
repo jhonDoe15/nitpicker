@@ -85,6 +85,12 @@ fn same_as_pmd(case: &str, rules: &str) {
             assert!(!found.contains_key(&row), "{case}: {row:?} copies a wrong PMD finding");
         }
     }
+    if let Ok(listed) = std::fs::read_to_string(wrong.with_file_name(format!("{case}-pmd-missed.json"))) {
+        let unseen: Vec<Row> = serde_json::from_str(&listed).expect("rows");
+        for row in unseen {
+            *expected.entry(row).or_default() += 1;
+        }
+    }
     let missed: Vec<&Row> = expected.iter().filter(|(row, count)| found.get(*row).unwrap_or(&0) < count).map(|(row, _)| row).collect();
     let extra: Vec<&Row> = found.iter().filter(|(row, count)| expected.get(*row).unwrap_or(&0) < count).map(|(row, _)| row).collect();
     assert!(missed.is_empty() && extra.is_empty(), "{case}: missed {missed:?}, extra {extra:?}");
@@ -242,7 +248,8 @@ fn types_and_signatures_match_what_pmd_resolves() {
     same_as_pmd("types", "types");
 }
 
-/// PMD erases the supertypes of a raw type, so a raw `Serde` is no `Closeable` there, and a type variable is exactly no class.
+/// A type variable is exactly no class, as in PMD. PMD also drops the supertypes of a raw type, so that a raw `Serde` is
+/// no `Closeable` there; Java keeps them, and `raw-pmd-missed.json` lists what PMD misses for it.
 #[test]
 fn raw_types_and_type_variables_match_pmd() {
     same_as_pmd("raw", "raw");
