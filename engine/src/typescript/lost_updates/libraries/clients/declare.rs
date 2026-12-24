@@ -6,11 +6,13 @@ use crate::typescript::lost_updates::value::{Client, Library, Table, Value, Vers
 use std::rc::Rc;
 
 pub fn database_of_import(source: &str) -> Database {
-    let source = source.strip_prefix("@mikro-orm/").map_or(source, |driver| match driver {
-        "postgresql" => "pg",
-        "mysql" => "mysql2",
-        other => other,
-    });
+    let source = source
+        .strip_prefix("@mikro-orm/")
+        .map_or(source, |driver| match driver {
+            "postgresql" => "pg",
+            "mysql" => "mysql2",
+            other => other,
+        });
     let driver = source.strip_prefix("drizzle-orm/").unwrap_or(source);
     match driver {
         "pg" | "node-postgres" | "postgres" | "postgres-js" | "vercel-postgres" | "@vercel/postgres" => {
@@ -36,7 +38,11 @@ fn mongoose_version(schema: Option<&Value>) -> Version {
 
 impl Machine<'_> {
     pub(super) fn model_table(&mut self, name: &str, version: Version, database: Database, library: Library) -> Value {
-        let table = Rc::new(Table { name: name.to_string(), version, ..Table::default() });
+        let table = Rc::new(Table {
+            name: name.to_string(),
+            version,
+            ..Table::default()
+        });
         match self.client(library, database) {
             Value::Client(client) => Value::Handle(client, table),
             _ => Value::Unknown,
@@ -70,16 +76,20 @@ impl Machine<'_> {
                 "createClient" | "createServerClient" | "createBrowserClient",
             ) => self.client(Library::Supabase, Database::Postgres),
             ("knex", _) => {
-                let driver = first.get("client").and_then(Value::text).map_or(Database::Unknown, provider);
+                let driver = first
+                    .get("client")
+                    .and_then(Value::text)
+                    .map_or(Database::Unknown, provider);
                 self.client(Library::Knex, driver)
             }
             ("postgres", "default") | ("postgres", "*") => self.client(Library::Sql, Database::Postgres),
             ("mysql2/promise" | "mysql2" | "mysql", "createPool" | "createConnection") => {
                 let found = self.client(Library::Sql, Database::MySqlDriver);
                 match (found, last) {
-                    (Value::Client(client), "createPool") => {
-                        Value::Client(Rc::new(Client { pooled: true, ..(*client).clone() }))
-                    }
+                    (Value::Client(client), "createPool") => Value::Client(Rc::new(Client {
+                        pooled: true,
+                        ..(*client).clone()
+                    })),
                     (found, _) => found,
                 }
             }
@@ -115,11 +125,16 @@ impl Machine<'_> {
     fn sequelize(&mut self, options: Option<&Value>) -> Value {
         let dialect = options.and_then(|options| options.get("dialect")).and_then(Value::text);
         let database = dialect.map_or(Database::Unknown, provider);
-        let defined = options.and_then(|options| options.get("define")).and_then(|define| define.get("version"));
+        let defined = options
+            .and_then(|options| options.get("define"))
+            .and_then(|define| define.get("version"));
         match self.client(Library::Sequelize, database) {
             Value::Client(client) => {
                 let versioned = defined.is_some_and(Value::is_true);
-                Value::Client(Rc::new(Client { versioned, ..(*client).clone() }))
+                Value::Client(Rc::new(Client {
+                    versioned,
+                    ..(*client).clone()
+                }))
             }
             other => other,
         }
@@ -137,12 +152,15 @@ impl Machine<'_> {
                     _ => None,
                 });
                 let database = adapter.unwrap_or(self.prisma_database());
-                let level =
-                    first.get("transactionOptions").and_then(|options| options.get("isolationLevel")).map(level_of);
+                let level = first
+                    .get("transactionOptions")
+                    .and_then(|options| options.get("isolationLevel"))
+                    .map(level_of);
                 match self.client(Library::Prisma, database) {
-                    Value::Client(client) => {
-                        Value::Client(Rc::new(Client { level: level.unwrap_or_default(), ..(*client).clone() }))
-                    }
+                    Value::Client(client) => Value::Client(Rc::new(Client {
+                        level: level.unwrap_or_default(),
+                        ..(*client).clone()
+                    })),
                     other => other,
                 }
             }
@@ -166,14 +184,23 @@ impl Machine<'_> {
                     other => other,
                 }
             }
-            ("sequelize", "Sequelize" | "default") => {
-                self.sequelize(values.iter().rev().find(|v| v.get("dialect").or_else(|| v.get("define")).is_some()))
-            }
+            ("sequelize", "Sequelize" | "default") => self.sequelize(
+                values
+                    .iter()
+                    .rev()
+                    .find(|v| v.get("dialect").or_else(|| v.get("define")).is_some()),
+            ),
             ("typeorm", "DataSource") => {
-                let kind = first.get("type").and_then(Value::text).map_or(Database::Unknown, provider);
+                let kind = first
+                    .get("type")
+                    .and_then(Value::text)
+                    .map_or(Database::Unknown, provider);
                 let level = first.get("isolationLevel").map(level_of).unwrap_or_default();
                 match self.client(Library::TypeOrm, kind) {
-                    Value::Client(client) => Value::Client(Rc::new(Client { level, ..(*client).clone() })),
+                    Value::Client(client) => Value::Client(Rc::new(Client {
+                        level,
+                        ..(*client).clone()
+                    })),
                     other => other,
                 }
             }

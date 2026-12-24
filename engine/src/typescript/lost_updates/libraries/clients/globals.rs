@@ -2,9 +2,9 @@
 use super::classes::table_of_class;
 use super::declare::database_of_import;
 use crate::typescript::lost_updates::eval::Machine;
-use crate::typescript::lost_updates::ir::{Class, Kind, Node, Stmt};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::{Client, Derived, Library, Value};
+use crate::typescript::syntax::{Class, Kind, Node, Stmt};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -16,7 +16,9 @@ impl Machine<'_> {
             "Number" | "parseInt" | "parseFloat" | "BigInt" | "Math.floor" | "Math.round" | "Math.abs"
             | "Math.ceil" | "Math.trunc" | "Number.parseFloat" | "Number.parseInt" => first,
             "Math.max" | "Math.min" => {
-                let joined = values.into_iter().fold(Value::Unknown, |found, next| self.either(found, next));
+                let joined = values
+                    .into_iter()
+                    .fold(Value::Unknown, |found, next| self.either(found, next));
                 match self.parts(&joined) {
                     Some(found) if found.parts.iter().any(|part| part.summed) => {
                         Self::derived(Derived { clamped: true, ..found })
@@ -24,7 +26,9 @@ impl Machine<'_> {
                     _ => joined,
                 }
             }
-            "require" => first.text().map_or(Value::Unknown, |source| Value::Package(source.into(), "*".into())),
+            "require" => first
+                .text()
+                .map_or(Value::Unknown, |source| Value::Package(source.into(), "*".into())),
             _ => {
                 let name = path.rsplit('.').next().unwrap_or(path);
                 let _ = at;
@@ -78,9 +82,15 @@ impl Machine<'_> {
         match value {
             Value::Builder(builder) => self.execute(&builder),
             Value::List(items)
-                if depth < 4 && items.iter().any(|item| matches!(item, Value::Builder(_) | Value::List(_))) =>
+                if depth < 4
+                    && items
+                        .iter()
+                        .any(|item| matches!(item, Value::Builder(_) | Value::List(_))) =>
             {
-                let items = items.iter().map(|item| self.settle_within(item.clone(), depth + 1)).collect();
+                let items = items
+                    .iter()
+                    .map(|item| self.settle_within(item.clone(), depth + 1))
+                    .collect();
                 Value::List(Rc::new(items))
             }
             other => other,
@@ -157,7 +167,7 @@ impl Machine<'_> {
         let constructor = class.methods.iter().find(|method| method.name == "constructor");
         let param = constructor.and_then(|constructor| {
             constructor.params.iter().find(|param| {
-                matches!(&param.pattern, crate::typescript::lost_updates::ir::Pattern::Name(known) if known == name)
+                matches!(&param.pattern, crate::typescript::syntax::Pattern::Name(known) if known == name)
                     && (param.is_property || !param.decorators.is_empty())
             })
         });
@@ -177,7 +187,9 @@ impl Machine<'_> {
         for (file, module) in project.modules.iter().enumerate() {
             for statement in &module.body {
                 let Stmt::Let(_, Some(value)) = statement else { continue };
-                let Kind::New(callee, arguments) = &value.kind else { continue };
+                let Kind::New(callee, arguments) = &value.kind else {
+                    continue;
+                };
                 if !matches!(&callee.kind, Kind::Name(name) if name == "DataSource") {
                     continue;
                 }
@@ -218,6 +230,9 @@ impl Machine<'_> {
     }
 
     pub fn with_tx(client: &Rc<Client>, tx: Option<usize>) -> Value {
-        Value::Client(Rc::new(Client { tx, ..(**client).clone() }))
+        Value::Client(Rc::new(Client {
+            tx,
+            ..(**client).clone()
+        }))
     }
 }

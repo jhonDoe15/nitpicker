@@ -1,0 +1,229 @@
+=== the toJSON of the schema removes the hash
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema(
+  { email: String, password: String },
+  { toJSON: { transform: (_doc, ret) => { delete ret.password; return ret; } } },
+);
+export const User = model('User', schema);
+const adminSchema = new Schema({ email: String, password: String });
+adminSchema.methods.toJSON = function () {
+  const { password, ...admin } = this.toObject();
+  return admin;
+};
+export const Admin = model('Admin', adminSchema);
+const guestSchema = new Schema({ email: String, password: String });
+guestSchema.set('toJSON', { transform: (_doc, ret) => { ret.password = undefined; } });
+export const Guest = model('Guest', guestSchema);
+--- src/users.ts
+import { Admin, Guest, User } from './models/user';
+export const register = async (req, res) => res.status(201).json(await User.create(req.body));
+export const show = async (req, res) => res.json({ user: await User.findById(req.params.id) });
+export const admins = async (_req, res) => res.json(await Admin.find());
+export const guests = async (_req, res) => res.json(await Guest.find());
+=== a plugin of the schema may remove it
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+import privatePaths from 'mongoose-private-paths';
+const schema = new Schema({ email: String, password: { type: String, private: true } });
+schema.plugin(privatePaths);
+export const User = model('User', schema);
+--- src/users.ts
+import { User } from './models/user';
+export const list = async (_req, res) => res.json(await User.find());
+=== the class of the row has a toJSON of its own
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+  toJSON() {
+    return { id: this.id };
+  }
+}
+--- src/models/admin.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from './connection';
+export const Admin = sequelize.define('Admin', { email: DataTypes.STRING, password: DataTypes.STRING });
+Admin.prototype.toJSON = function () {
+  const values = { ...this.get() };
+  delete values.password;
+  return values;
+};
+--- src/users.ts
+import { dataSource } from './data-source';
+import { Admin } from './models/admin';
+import { User } from './user.entity';
+export const list = async (_req, res) => res.json(await dataSource.getRepository(User).find());
+export const admins = async (_req, res) => res.json(await Admin.findAll());
+=== Exclude with the interceptor of the whole app
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Exclude() @Column() password: string;
+}
+--- src/main.ts
+import { ClassSerializerInterceptor } from '@nestjs/common';
+import { NestFactory, Reflector } from '@nestjs/core';
+import { AppModule } from './app.module';
+const app = await NestFactory.create(AppModule);
+app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
+await app.listen(3000);
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get()
+  list() {
+    return this.users.find();
+  }
+  @Get('page')
+  async page() {
+    const [items, total] = await this.users.findAndCount();
+    return { items, total };
+  }
+}
+=== Exclude with the interceptor of a module
+--- src/user.entity.ts
+import { Exclude, Expose } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+@Exclude()
+export class User {
+  @Expose() @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+}
+--- apps/a/src/app.module.ts
+import { ClassSerializerInterceptor, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { UsersController } from './users.controller';
+@Module({
+  controllers: [UsersController],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: ClassSerializerInterceptor }],
+})
+export class AppModule {}
+--- apps/a/src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { dataSource } from '../../../src/data-source';
+import { User } from '../../../src/user.entity';
+@Controller('users')
+export class UsersController {
+  @Get()
+  list() {
+    return dataSource.getRepository(User).find();
+  }
+}
+=== Exclude read by hand
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Exclude() @Column() password: string;
+}
+--- src/users.ts
+import { instanceToPlain } from 'class-transformer';
+import { dataSource } from './data-source';
+import { User } from './user.entity';
+export const list = async (_req, res) => res.json(instanceToPlain(await dataSource.getRepository(User).find()));
+=== an interceptor of the project that turns the row into a view
+--- prisma/schema.prisma < user.prisma
+--- src/serialize.interceptor.ts
+import { UseInterceptors } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { map } from 'rxjs';
+class SerializeInterceptor {
+  constructor(private readonly dto: any) {}
+  intercept(_context, next) {
+    return next.handle().pipe(map((data) => plainToInstance(this.dto, data, { excludeExtraneousValues: true })));
+  }
+}
+export const Serialize = (dto) => UseInterceptors(new SerializeInterceptor(dto));
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+import { Serialize } from './serialize.interceptor';
+import { UserView } from './user.view';
+@Controller('users')
+@Serialize(UserView)
+export class UsersController {
+  constructor(private readonly prisma: PrismaService) {}
+  @Get()
+  list() {
+    return this.prisma.user.findMany();
+  }
+}
+=== the output schema of a tRPC procedure
+--- prisma/schema.prisma < user.prisma
+--- src/routers/user.ts
+import { z } from 'zod';
+import { publicProcedure, router } from '../trpc';
+const PublicUser = z.object({ id: z.string(), name: z.string().nullable() });
+export const users = router({
+  list: publicProcedure.output(z.array(PublicUser)).query(({ ctx }) => ctx.prisma.user.findMany()),
+});
+=== the response schema of a Fastify route
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+const user = { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } };
+export async function users(app) {
+  app.get('/users/:id', { schema: { response: { 200: user } } }, async (request) => {
+    return prisma.user.findUnique({ where: { id: request.params.id } });
+  });
+}
+=== a GraphQL resolver, whose schema names the fields that go out
+--- src/user.entity.ts
+import { Field, ID, ObjectType } from '@nestjs/graphql';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@ObjectType()
+@Entity()
+export class User {
+  @Field(() => ID) @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() password: string;
+}
+--- src/user.resolver.ts
+import { Query, Resolver } from '@nestjs/graphql';
+import { dataSource } from './data-source';
+import { User } from './user.entity';
+@Resolver(() => User)
+export class UserResolver {
+  @Query(() => [User])
+  users() {
+    return dataSource.getRepository(User).find();
+  }
+}
+=== the app cleans every answer
+--- prisma/schema.prisma < user.prisma
+--- src/app.ts
+import express from 'express';
+import { prisma } from './db';
+const app = express();
+app.set('json replacer', (key, value) => (['password', 'resetToken'].includes(key) ? undefined : value));
+app.get('/users', async (_req, res) => {
+  res.json(await prisma.user.findMany());
+});
+=== a middleware of the project replaces the json method
+--- prisma/schema.prisma < user.prisma
+--- src/app.ts
+import express from 'express';
+import { prisma } from './db';
+import { redact } from './redact';
+const app = express();
+app.use((_req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => json(redact(body));
+  next();
+});
+app.get('/users', async (_req, res) => {
+  res.json(await prisma.user.findMany());
+});

@@ -1,8 +1,8 @@
 //! What the code holds while it runs: clients, tables, rows and the numbers taken from them.
 pub mod rows;
 
-use super::ir::{Class, Function};
 use super::project::databases::Database;
+use crate::typescript::syntax::{Class, Function};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -150,7 +150,11 @@ pub struct Builder {
 impl Value {
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
-            Value::Object(items) => items.iter().rev().find(|item| &*item.key == key).map(|item| &item.value),
+            Value::Object(items) => items
+                .iter()
+                .rev()
+                .find(|item| &*item.key == key)
+                .map(|item| &item.value),
             _ => None,
         }
     }
@@ -167,7 +171,11 @@ impl Value {
     }
 
     pub fn object(items: Vec<(&str, Value)>) -> Value {
-        let items = items.into_iter().map(|(key, value)| Item { key: key.into(), value, at: 0 });
+        let items = items.into_iter().map(|(key, value)| Item {
+            key: key.into(),
+            value,
+            at: 0,
+        });
         Value::Object(Rc::new(items.collect()))
     }
 

@@ -1,0 +1,173 @@
+=== the other fields are taken without the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  const { password: _, resetToken, ...safe } = user;
+  res.json(safe);
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany();
+  res.json(users.map(({ password, resetToken, ...user }) => user));
+}
+export async function posts(_req, res) {
+  const posts = await prisma.post.findMany({ include: { author: true } });
+  res.json(posts.map(({ author, ...post }) => ({ ...post, author: author.name })));
+}
+=== the secrets are emptied or deleted before the answer
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (user) {
+    delete user.password;
+    delete user['resetToken'];
+  }
+  res.json(user);
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany();
+  users.forEach((user) => {
+    user.password = '';
+    user.resetToken = null;
+  });
+  res.json(users);
+}
+export async function named(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json({ ...user, password: undefined, resetToken: undefined });
+}
+export async function copied(req, res) {
+  const answer = { ...(await prisma.user.findUnique({ where: { id: req.params.id } })) };
+  Reflect.deleteProperty(answer, 'password');
+  delete answer.resetToken;
+  res.json(answer);
+}
+=== a Mongoose document is emptied in ways that work
+--- src/models/user.ts < user.mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function unset(req, res) {
+  const user = await User.findById(req.params.id);
+  user.password = undefined;
+  res.json(user);
+}
+export async function setter(req, res) {
+  const user = await User.findById(req.params.id);
+  user.set('password', undefined);
+  res.json(user);
+}
+export async function plain(req, res) {
+  const user = (await User.findById(req.params.id)).toObject();
+  delete user.password;
+  res.json(user);
+}
+export async function lean(req, res) {
+  const user = await User.findById(req.params.id).lean();
+  delete user.password;
+  res.json(user);
+}
+export async function rest(req, res) {
+  const user = await User.findById(req.params.id);
+  const { password, ...others } = user._doc;
+  res.json(others);
+}
+=== only some fields are copied
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+const toUser = (row) => ({ id: row.id, name: row.name, hasPassword: !!row.password });
+class UserDto {
+  constructor(user) {
+    this.id = user.id;
+    this.name = user.name;
+  }
+}
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json({ id: user.id, name: user.name });
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany();
+  res.json(users.map(toUser));
+}
+export async function dto(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(new UserDto(user));
+}
+=== lodash and helpers of the project remove the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/exclude.ts
+export function exclude(row, keys) {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
+}
+export function sanitize(user) {
+  const { password, resetToken, ...safe } = user;
+  return safe;
+}
+--- src/users.ts
+import { omit, pick } from 'lodash';
+import { prisma } from './db';
+import { exclude, sanitize } from './exclude';
+const find = (id: string) => prisma.user.findUnique({ where: { id } });
+export const omitted = async (req, res) => res.json(omit(await find(req.params.id), ['password', 'resetToken']));
+export const picked = async (req, res) => res.json(pick(await find(req.params.id), 'id', 'name'));
+export const excluded = async (req, res) => res.json(exclude(await find(req.params.id), ['password', 'resetToken']));
+export const sanitized = async (req, res) => res.json({ user: sanitize(await find(req.params.id)) });
+=== a schema keeps only the fields that it lists
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { z } from 'zod';
+import { prisma } from './db';
+const PublicUser = z.object({ id: z.string(), name: z.string().nullable() });
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(PublicUser.parse(user));
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany();
+  res.json(z.array(PublicUser).parse(users));
+}
+=== a copy into a class that keeps only its own fields
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { Expose, plainToInstance } from 'class-transformer';
+import { prisma } from './db';
+class UserView {
+  @Expose() id: string;
+}
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(plainToInstance(UserView, user, { excludeExtraneousValues: true }));
+}
+=== the service gives the row away without its hash
+--- src/user.entity.ts < user.typeorm
+--- src/users.service.ts
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Injectable()
+export class UsersService {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  withPassword(email: string) {
+    return this.users.findOneBy({ email });
+  }
+  async profile(email: string) {
+    const { password, ...profile } = await this.withPassword(email);
+    return profile;
+  }
+}
+--- src/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { UsersService } from './users.service';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly service: UsersService) {}
+  @Get(':email')
+  show(@Param('email') email: string) {
+    return this.service.profile(email);
+  }
+}

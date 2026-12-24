@@ -1,6 +1,6 @@
 use super::Machine;
-use crate::typescript::lost_updates::ir::{Entry, Kind, Node};
 use crate::typescript::lost_updates::value::{Item, Value};
+use crate::typescript::syntax::{Entry, Kind, Node};
 use std::rc::Rc;
 
 const MAX_ITEMS: usize = 256;
@@ -26,6 +26,7 @@ impl Machine<'_> {
             Kind::This => self.this.clone(),
             Kind::Number(number) => Value::Number(*number),
             Kind::Bool(truth) => Value::Bool(*truth),
+            Kind::Null => Value::Unknown,
             Kind::Text(text) => Value::Text(text.as_str().into()),
             Kind::Template(texts, holes) => self.template(texts, holes),
             Kind::Tagged(tag, texts, holes) => self.tagged(node.at, tag, texts, holes),
@@ -59,7 +60,7 @@ impl Machine<'_> {
                 let other = self.eval(other);
                 self.either(then, other)
             }
-            Kind::Negated(inner) => {
+            Kind::Negated(inner) | Kind::Delete(inner) => {
                 self.eval(inner);
                 Value::Unknown
             }
@@ -75,6 +76,14 @@ impl Machine<'_> {
             Kind::Step(target, operator) => {
                 let operator = if *operator == "++" { "+=" } else { "-=" };
                 self.assign(node.at, target, operator, Value::Number(1.0))
+            }
+            Kind::Element(element) => {
+                let given = element.attributes.iter().map(|(_, value)| value);
+                for node in given.chain(&element.children) {
+                    let value = self.eval(node);
+                    self.run_handler(value);
+                }
+                Value::Unknown
             }
             Kind::Many(nodes) => nodes.iter().fold(Value::Unknown, |_, node| {
                 let value = self.eval(node);
@@ -107,9 +116,17 @@ impl Machine<'_> {
             let value = self.eval(&entry.value);
             match &entry.key {
                 Some(key) => {
-                    let value = if key == "set" { value } else { self.placed(value, entry.at, false) };
+                    let value = if key == "set" {
+                        value
+                    } else {
+                        self.placed(value, entry.at, false)
+                    };
                     items.retain(|item| *item.key != **key);
-                    items.push(Item { key: key.as_str().into(), value, at: entry.at });
+                    items.push(Item {
+                        key: key.as_str().into(),
+                        value,
+                        at: entry.at,
+                    });
                 }
                 None => self.spread(value, &mut items),
             }
@@ -125,7 +142,11 @@ impl Machine<'_> {
                     items.push(item.clone());
                 }
             }
-            Value::Row(row) | Value::Rows(row) => items.push(Item { key: "...".into(), value: Value::Row(row), at: 0 }),
+            Value::Row(row) | Value::Rows(row) => items.push(Item {
+                key: "...".into(),
+                value: Value::Row(row),
+                at: 0,
+            }),
             _ => {}
         }
     }

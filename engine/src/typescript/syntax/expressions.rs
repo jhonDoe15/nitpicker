@@ -32,26 +32,53 @@ fn called(callee: Box<Node>, mut arguments: Vec<Node>, at: u32) -> Kind {
     if method == "session" {
         let session = arguments.remove(0);
         given.truncate(2);
-        let entry = Entry { at, key: Some("session".to_string()), value: session };
-        given.push(Node { at, kind: Kind::Object(vec![entry]) });
+        let entry = Entry {
+            at,
+            key: Some("session".to_string()),
+            value: session,
+        };
+        given.push(Node {
+            at,
+            kind: Kind::Object(vec![entry]),
+        });
     } else {
         let value = arguments.remove(1);
         let Kind::Text(column) = arguments.remove(0).kind else {
             return Kind::Call(update, given);
         };
         let filter = given.remove(0);
-        let spread = Entry { at, key: None, value: filter };
-        let entry = Entry { at, key: Some(column), value };
-        given.insert(0, Node { at, kind: Kind::Object(vec![spread, entry]) });
+        let spread = Entry {
+            at,
+            key: None,
+            value: filter,
+        };
+        let entry = Entry {
+            at,
+            key: Some(column),
+            value,
+        };
+        given.insert(
+            0,
+            Node {
+                at,
+                kind: Kind::Object(vec![spread, entry]),
+            },
+        );
     }
     Kind::Call(update, given)
 }
 
 fn after_an_update(callee: &Node, arguments: &[Node]) -> Option<&'static str> {
     const UPDATES: [&str; 4] = ["updateOne", "updateMany", "findOneAndUpdate", "findByIdAndUpdate"];
-    let Kind::Member(inner, method) = &callee.kind else { return None };
-    let Kind::Call(update, given) = &inner.kind else { return None };
-    let Kind::Member(_, name) = &update.kind else { return None };
+    let Kind::Member(inner, method) = &callee.kind else {
+        return None;
+    };
+    let Kind::Call(update, given) = &inner.kind else {
+        return None;
+    };
+    let Kind::Member(_, name) = &update.kind else {
+        return None;
+    };
     if !UPDATES.contains(&name.as_str()) || given.len() < 2 {
         return None;
     }
@@ -64,23 +91,33 @@ fn after_an_update(callee: &Node, arguments: &[Node]) -> Option<&'static str> {
 
 fn argument(argument: &Argument) -> Node {
     match argument {
-        Argument::SpreadElement(spread) => Node { at: spread.span.start, kind: Kind::Spread(boxed(&spread.argument)) },
+        Argument::SpreadElement(spread) => Node {
+            at: spread.span.start,
+            kind: Kind::Spread(boxed(&spread.argument)),
+        },
         other => other.as_expression().map_or_else(|| unknown(other.span().start), node),
     }
 }
 
 pub fn unknown(at: u32) -> Node {
-    Node { at, kind: Kind::Unknown }
+    Node {
+        at,
+        kind: Kind::Unknown,
+    }
 }
 
 fn entry(property: &ObjectPropertyKind) -> Entry {
     match property {
-        ObjectPropertyKind::ObjectProperty(property) => {
-            Entry { at: property.span.start, key: key_name(&property.key), value: node(&property.value) }
-        }
-        ObjectPropertyKind::SpreadProperty(spread) => {
-            Entry { at: spread.span.start, key: None, value: node(&spread.argument) }
-        }
+        ObjectPropertyKind::ObjectProperty(property) => Entry {
+            at: property.span.start,
+            key: key_name(&property.key),
+            value: node(&property.value),
+        },
+        ObjectPropertyKind::SpreadProperty(spread) => Entry {
+            at: spread.span.start,
+            key: None,
+            value: node(&spread.argument),
+        },
     }
 }
 
@@ -91,9 +128,10 @@ fn quasis(template: &TemplateLiteral) -> (Vec<String>, Vec<Node>) {
 
 fn element(element: &ArrayExpressionElement) -> Node {
     match element {
-        ArrayExpressionElement::SpreadElement(spread) => {
-            Node { at: spread.span.start, kind: Kind::Spread(boxed(&spread.argument)) }
-        }
+        ArrayExpressionElement::SpreadElement(spread) => Node {
+            at: spread.span.start,
+            kind: Kind::Spread(boxed(&spread.argument)),
+        },
         other => other.as_expression().map_or_else(|| unknown(other.span().start), node),
     }
 }
@@ -108,7 +146,9 @@ fn simple_target(target: &SimpleAssignmentTarget) -> Node {
         SimpleAssignmentTarget::ComputedMemberExpression(member) => {
             Kind::Index(boxed(&member.object), boxed(&member.expression))
         }
-        other => other.get_expression().map_or(Kind::Unknown, |expression| node(expression).kind),
+        other => other
+            .get_expression()
+            .map_or(Kind::Unknown, |expression| node(expression).kind),
     };
     Node { at, kind }
 }
@@ -119,9 +159,11 @@ fn target(target: &AssignmentTarget) -> Option<Node> {
 
 fn chained(element: &ChainElement) -> Kind {
     match element {
-        ChainElement::CallExpression(call) => {
-            called(boxed(&call.callee), call.arguments.iter().map(argument).collect(), call.span.start)
-        }
+        ChainElement::CallExpression(call) => called(
+            boxed(&call.callee),
+            call.arguments.iter().map(argument).collect(),
+            call.span.start,
+        ),
         ChainElement::TSNonNullExpression(inner) => node(&inner.expression).kind,
         ChainElement::StaticMemberExpression(member) => {
             Kind::Member(boxed(&member.object), member.property.name.to_string())
@@ -146,13 +188,16 @@ pub fn node(expression: &Expression) -> Node {
             Kind::Member(boxed(&member.object), member.field.name.to_string())
         }
         Expression::ComputedMemberExpression(member) => Kind::Index(boxed(&member.object), boxed(&member.expression)),
-        Expression::CallExpression(call) => {
-            called(boxed(&call.callee), call.arguments.iter().map(argument).collect(), call.span.start)
-        }
+        Expression::CallExpression(call) => called(
+            boxed(&call.callee),
+            call.arguments.iter().map(argument).collect(),
+            call.span.start,
+        ),
         Expression::NewExpression(new) => Kind::New(boxed(&new.callee), new.arguments.iter().map(argument).collect()),
         Expression::ChainExpression(chain) => chained(&chain.expression),
         Expression::NumericLiteral(number) => Kind::Number(number.value),
         Expression::BooleanLiteral(boolean) => Kind::Bool(boolean.value),
+        Expression::NullLiteral(_) => Kind::Null,
         Expression::StringLiteral(text) => Kind::Text(text.value.as_str().unwrap_or_default().to_string()),
         Expression::TemplateLiteral(template) => {
             let (texts, holes) = quasis(template);
@@ -171,6 +216,9 @@ pub fn node(expression: &Expression) -> Node {
         Expression::ConditionalExpression(choice) => {
             Kind::Choice(boxed(&choice.test), boxed(&choice.consequent), boxed(&choice.alternate))
         }
+        Expression::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+            Kind::Delete(boxed(&unary.argument))
+        }
         Expression::UnaryExpression(unary) => Kind::Negated(boxed(&unary.argument)),
         Expression::AwaitExpression(awaited) => Kind::Await(boxed(&awaited.argument)),
         Expression::ArrowFunctionExpression(arrow) => Kind::Function(super::declarations::arrow(arrow)),
@@ -186,8 +234,8 @@ pub fn node(expression: &Expression) -> Node {
             Kind::Step(Box::new(simple_target(&update.argument)), update.operator.as_str())
         }
         Expression::SequenceExpression(sequence) => Kind::Many(sequence.expressions.iter().map(node).collect()),
-        Expression::JSXElement(element) => Kind::Many(super::declarations::handlers(element)),
-        Expression::JSXFragment(fragment) => Kind::Many(super::declarations::children(&fragment.children)),
+        Expression::JSXElement(element) => Kind::Element(Box::new(super::markup::element(element))),
+        Expression::JSXFragment(fragment) => Kind::Many(super::markup::children(&fragment.children)),
         _ => Kind::Unknown,
     };
     Node { at, kind }

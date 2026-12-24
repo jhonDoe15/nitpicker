@@ -1,9 +1,9 @@
 //! The tables and clients that classes, decorators and injected types declare.
 use crate::typescript::lost_updates::eval::Machine;
 use crate::typescript::lost_updates::eval::access::named_table;
-use crate::typescript::lost_updates::ir::{Class, Kind, Node, Stmt, TypeName};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::{Client, Library, Table, Value, Version};
+use crate::typescript::syntax::{Class, Kind, Node, Stmt, TypeName};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,8 +48,12 @@ impl Machine<'_> {
         let project = self.project;
         let options = project.modules[file].body.iter().find_map(|statement| {
             let Stmt::Expr(node) = statement else { return None };
-            let Kind::Call(callee, arguments) = &node.kind else { return None };
-            let Kind::Member(object, method) = &callee.kind else { return None };
+            let Kind::Call(callee, arguments) = &node.kind else {
+                return None;
+            };
+            let Kind::Member(object, method) = &callee.kind else {
+                return None;
+            };
             let own = matches!(&object.kind, Kind::Name(name) if *name == class.name);
             (own && method == "init").then(|| arguments.get(1)).flatten()
         })?;
@@ -64,16 +68,27 @@ impl Machine<'_> {
             None if client.versioned => Version::Sequelize,
             _ => Version::None,
         };
-        let table = Rc::new(Table { name: class.name.clone(), version, ..Table::default() });
+        let table = Rc::new(Table {
+            name: class.name.clone(),
+            version,
+            ..Table::default()
+        });
         Some(Value::Handle(client.clone(), table))
     }
 
     pub fn defined_model(&mut self, client: Rc<Client>, values: &[Value]) -> Value {
         let name = values.first().and_then(Value::text).unwrap_or_default();
-        let versioned = values.get(2).and_then(|options| options.get("version")).is_some_and(Value::is_true);
+        let versioned = values
+            .get(2)
+            .and_then(|options| options.get("version"))
+            .is_some_and(Value::is_true);
         let table = Rc::new(Table {
             name: name.to_string(),
-            version: if versioned || client.versioned { Version::Sequelize } else { Version::None },
+            version: if versioned || client.versioned {
+                Version::Sequelize
+            } else {
+                Version::None
+            },
             ..Table::default()
         });
         Value::Handle(client, table)

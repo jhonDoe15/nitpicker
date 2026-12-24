@@ -51,14 +51,31 @@ impl Condition {
     pub fn id(id: Value) -> Condition {
         match id {
             Value::Object(_) => Condition::of(&id),
-            id => Condition { key: vec![("id".into(), id)], limits: Vec::new() },
+            id => Condition {
+                key: vec![("id".into(), id)],
+                limits: Vec::new(),
+            },
         }
     }
 }
 
 fn is_operator(key: &str) -> bool {
     let key = key.trim_start_matches('$');
-    ["gt", "gte", "lt", "lte", "not", "ne", "in", "nin", "notIn", "contains", "startsWith", "exists"].contains(&key)
+    [
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "not",
+        "ne",
+        "in",
+        "nin",
+        "notIn",
+        "contains",
+        "startsWith",
+        "exists",
+    ]
+    .contains(&key)
 }
 
 pub fn items(value: &Value) -> &[Item] {
@@ -70,7 +87,9 @@ pub fn items(value: &Value) -> &[Item] {
 
 impl Machine<'_> {
     pub fn tx_of(&self, client: &Client) -> Option<usize> {
-        let ambient = self.ambient.filter(|_| self.ambient_libraries.contains(&client.library));
+        let ambient = self
+            .ambient
+            .filter(|_| self.ambient_libraries.contains(&client.library));
         client.tx.or_else(|| self.open.get(&client.id).copied()).or(ambient)
     }
 
@@ -112,12 +131,15 @@ impl Machine<'_> {
 
 impl Machine<'_> {
     pub fn columns(&self, data: &Value) -> Vec<Column> {
-        let columns = items(data).iter().filter(|item| &*item.key != "...").map(|item| Column {
-            name: item.key.to_string(),
-            value: item.value.get("set").unwrap_or(&item.value).clone(),
-            at: item.at,
-            file: self.file,
-        });
+        let columns = items(data)
+            .iter()
+            .filter(|item| &*item.key != "...")
+            .map(|item| Column {
+                name: item.key.to_string(),
+                value: item.value.get("set").unwrap_or(&item.value).clone(),
+                at: item.at,
+                file: self.file,
+            });
         columns.collect()
     }
 
@@ -146,15 +168,28 @@ impl Machine<'_> {
             .key
             .iter()
             .filter(|(column, value)| {
-                write.data.iter().any(|set| moves_state(column, value, &set.name, &set.value, false))
+                write
+                    .data
+                    .iter()
+                    .any(|set| moves_state(column, value, &set.name, &set.value, false))
             })
             .map(|(column, _)| column)
             .collect();
         if claims.is_empty() {
             return;
         }
-        let key = write.key.iter().filter(|(column, _)| !claims.contains(&column)).cloned().collect();
-        self.claimed.push(Held { tx: 0, table: write.table.clone(), key, after: 0 });
+        let key = write
+            .key
+            .iter()
+            .filter(|(column, _)| !claims.contains(&column))
+            .cloned()
+            .collect();
+        self.claimed.push(Held {
+            tx: 0,
+            table: write.table.clone(),
+            key,
+            after: 0,
+        });
     }
 
     /// Writes a row object back: every number that was changed in it and in what it holds.

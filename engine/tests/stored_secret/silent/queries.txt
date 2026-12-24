@@ -1,0 +1,196 @@
+=== the query selects other columns
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+const publicUser = { id: true, name: true } as const;
+export async function show(req, res) {
+  res.json(await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, name: true } }));
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany({ select: publicUser });
+  res.json(users);
+}
+export async function register(req, res) {
+  const user = await prisma.user.create({ data: req.body, select: { ...publicUser, password: false } });
+  res.status(201).json(user);
+}
+=== the query leaves every secret out
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+const secrets = { password: true, resetToken: true };
+export async function list(_req, res) {
+  res.json(await prisma.user.findMany({ omit: secrets }));
+}
+=== the client leaves the secrets out of every query
+--- prisma/schema.prisma < user.prisma
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient({ omit: { user: { password: true, resetToken: true } } });
+--- src/users.ts
+import { prisma } from './db';
+export async function register(req, res) {
+  res.json(await prisma.user.create({ data: { email: req.body.email, password: req.body.password } }));
+}
+=== an extension of the client replaces the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+const hidden = { needs: {}, compute: () => undefined };
+export const prisma = new PrismaClient().$extends({ result: { user: { password: hidden, resetToken: hidden } } });
+--- src/users.ts
+import { prisma } from './db';
+export const list = async (_req, res) => res.json(await prisma.user.findMany());
+=== the author of a post without the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/posts.ts
+import { prisma } from './db';
+export async function posts(_req, res) {
+  const posts = await prisma.post.findMany({ include: { author: { select: { name: true } } } });
+  res.json(posts);
+}
+export async function feed(_req, res) {
+  const author = { omit: { password: true, resetToken: true } };
+  res.json(await prisma.post.findMany({ include: { author } }));
+}
+export async function plain(_req, res) {
+  res.json(await prisma.post.findMany());
+}
+=== answers of the database that hold no row
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function count(_req, res) {
+  res.json({ users: await prisma.user.count() });
+}
+export async function clear(_req, res) {
+  res.json(await prisma.user.deleteMany());
+}
+export async function many(req, res) {
+  res.json(await prisma.user.createMany({ data: req.body.users.map((user) => ({ ...user, password: '' })) }));
+}
+export async function groups(_req, res) {
+  res.json(await prisma.user.groupBy({ by: ['name'], _count: true }));
+}
+=== Drizzle takes some columns, or leaves the hash out
+--- src/schema.ts < user.drizzle
+--- src/users.ts
+import { eq, getTableColumns } from 'drizzle-orm';
+import { db } from './db';
+import { posts, users } from './schema';
+const { passwordHash, ...safeColumns } = getTableColumns(users);
+export async function names(_req, res) {
+  res.json(await db.select({ id: users.id, email: users.email }).from(users));
+}
+export async function list(_req, res) {
+  res.json(await db.select(safeColumns).from(users));
+}
+export async function show(req, res) {
+  const user = await db.query.users.findFirst({ where: eq(users.id, req.params.id), columns: { passwordHash: false } });
+  res.json(user);
+}
+export async function register(req, res) {
+  const [user] = await db.insert(users).values(req.body).returning({ id: users.id });
+  res.status(201).json(user);
+}
+export async function latest(_req, res) {
+  res.json(await db.query.posts.findMany({ with: { author: { columns: { id: true, email: true } } } }));
+}
+export async function feed(_req, res) {
+  const author = { email: users.email };
+  res.json(await db.select({ title: posts.title, author }).from(posts).innerJoin(users, eq(posts.authorId, users.id)));
+}
+=== TypeORM hides the column or selects others
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() email: string;
+  @Column({ select: false }) password: string;
+  @Column({ nullable: true }) refreshToken: string;
+}
+--- src/users.ts
+import { dataSource } from './data-source';
+import { User } from './user.entity';
+const repository = dataSource.getRepository(User);
+export async function show(req, res) {
+  res.json(await repository.findOne({ where: { id: req.params.id }, select: ['id', 'email'] }));
+}
+export async function list(_req, res) {
+  res.json(await repository.find({ select: { id: true, email: true } }));
+}
+export async function search(_req, res) {
+  res.json(await repository.createQueryBuilder('user').select(['user.id', 'user.email']).getMany());
+}
+export async function rename(req, res) {
+  res.json(await repository.update(req.params.id, { email: req.body.email }));
+}
+=== Mongoose hides the field or selects others
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+export const User = model('User', new Schema({ email: String, password: { type: String, select: false } }));
+export const Admin = model('Admin', new Schema({ email: String, password: String }));
+export const Post = model('Post', new Schema({ title: String, admin: { type: Schema.Types.ObjectId, ref: 'Admin' } }));
+--- src/users.ts
+import { Admin, Post, User } from './models/user';
+export async function list(_req, res) {
+  res.json(await User.find().lean());
+}
+export async function admins(_req, res) {
+  res.json(await Admin.find().select('-password'));
+}
+export async function emails(_req, res) {
+  res.json(await Admin.find({}, 'email'));
+}
+export async function rename(req, res) {
+  const options = { new: true, projection: { password: 0 } };
+  res.json(await Admin.findByIdAndUpdate(req.params.id, { email: req.body.email }, options));
+}
+export async function posts(_req, res) {
+  res.json(await Post.find().populate('admin', 'email'));
+}
+export async function latest(_req, res) {
+  res.json(await Post.find().populate({ path: 'admin', select: '-password' }));
+}
+export async function counted(_req, res) {
+  const joined = { $lookup: { from: 'admins', localField: 'admin', foreignField: '_id', as: 'admin' } };
+  res.json(await Post.aggregate([joined, { $project: { title: 1, 'admin.email': 1 } }]));
+}
+=== Sequelize leaves the hash out
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from './connection';
+export const User = sequelize.define('User', { email: DataTypes.STRING, password: DataTypes.STRING });
+export const Admin = sequelize.define(
+  'Admin',
+  { email: DataTypes.STRING, password: DataTypes.STRING },
+  { defaultScope: { attributes: { exclude: ['password'] } } },
+);
+--- src/users.ts
+import { Admin, User } from './models/user';
+export async function show(req, res) {
+  res.json(await User.findByPk(req.params.id, { attributes: { exclude: ['password'] } }));
+}
+export async function list(_req, res) {
+  res.json(await User.findAll({ attributes: ['id', 'email'] }));
+}
+export async function admins(_req, res) {
+  res.json(await Admin.findAll());
+}
+=== SQL that names other columns
+--- src/users.ts
+import bcrypt from 'bcrypt';
+import { pool } from './pool';
+export async function login(req, res) {
+  const { rows } = await pool.query('SELECT id, password_hash FROM users WHERE email = $1', [req.body.email]);
+  if (!(await bcrypt.compare(req.body.password, rows[0].password_hash))) return res.sendStatus(401);
+  const profile = await pool.query('SELECT id, email FROM users WHERE id = $1', [rows[0].id]);
+  return res.json(profile.rows[0]);
+}
+export async function register(req, res) {
+  const hash = await bcrypt.hash(req.body.password, 10);
+  const sql = 'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email';
+  const { rows } = await pool.query(sql, [req.body.email, hash]);
+  res.status(201).json(rows[0]);
+}

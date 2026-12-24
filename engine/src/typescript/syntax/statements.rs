@@ -16,9 +16,13 @@ pub fn pattern(binding: &BindingPattern) -> Pattern {
             });
             Pattern::Object(fields.collect(), rest)
         }
-        BindingPattern::ArrayPattern(array) => {
-            Pattern::Array(array.elements.iter().map(|element| element.as_ref().map(pattern)).collect())
-        }
+        BindingPattern::ArrayPattern(array) => Pattern::Array(
+            array
+                .elements
+                .iter()
+                .map(|element| element.as_ref().map(pattern))
+                .collect(),
+        ),
         BindingPattern::AssignmentPattern(assignment) => pattern(&assignment.left),
     }
 }
@@ -44,9 +48,10 @@ fn one(each: &Statement) -> Vec<Stmt> {
 
 fn left(left: &ForStatementLeft) -> Option<Pattern> {
     match left {
-        ForStatementLeft::VariableDeclaration(declaration) => {
-            declaration.declarations.first().map(|declarator| pattern(&declarator.id))
-        }
+        ForStatementLeft::VariableDeclaration(declaration) => declaration
+            .declarations
+            .first()
+            .map(|declarator| pattern(&declarator.id)),
         _ => None,
     }
 }

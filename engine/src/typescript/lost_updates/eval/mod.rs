@@ -5,11 +5,11 @@ mod expressions;
 mod scopes;
 mod sums;
 
-use super::ir::{Pattern, Stmt};
 use super::judge::Finding;
 use super::project::Project;
 use super::value::rows::{Held, Row, Transaction};
 use super::value::{Closure, Value};
+use crate::typescript::syntax::{Pattern, Stmt};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -179,7 +179,8 @@ impl<'p> Machine<'p> {
         }
         match value {
             Value::Derived(derived) => {
-                self.handed_out.extend(derived.parts.iter().map(|part| identity(&**part)));
+                self.handed_out
+                    .extend(derived.parts.iter().map(|part| identity(&**part)));
             }
             Value::Sql(_, values) | Value::List(values) => {
                 values.iter().for_each(|value| self.hand_out(value, depth + 1))
@@ -189,7 +190,7 @@ impl<'p> Machine<'p> {
         }
     }
 
-    pub fn closure(&mut self, function: Arc<super::ir::Function>) -> Value {
+    pub fn closure(&mut self, function: Arc<crate::typescript::syntax::Function>) -> Value {
         Value::Function(Rc::new(Closure {
             file: self.file,
             function,
@@ -231,6 +232,8 @@ impl<'p> Machine<'p> {
         self.scopes = saved_scopes;
         self.this = saved_this;
         self.file = saved_file;
-        returns.into_iter().fold(Value::Unknown, |found, next| self.either(found, next))
+        returns
+            .into_iter()
+            .fold(Value::Unknown, |found, next| self.either(found, next))
     }
 }

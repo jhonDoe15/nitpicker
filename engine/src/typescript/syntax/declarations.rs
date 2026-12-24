@@ -1,13 +1,11 @@
 //! Functions, classes and what a module imports and exports.
-use super::expressions::{key_name, node, unknown};
+use super::expressions::{key_name, node};
 use super::statements::{pattern, statement, statements};
 use super::{Class, Function, Import, Kind, Module, Node, Param, Property, Stmt, TypeName};
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, Declaration, Decorator, ExportDefaultDeclarationKind, FormalParameters,
-    ImportDeclarationSpecifier, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXExpression, Program,
-    Statement, TSType, TSTypeAnnotation, TSTypeName,
+    ImportDeclarationSpecifier, Program, Statement, TSType, TSTypeAnnotation, TSTypeName,
 };
-use oxc_span::GetSpan;
 use std::sync::Arc;
 
 fn text(value: Option<&str>) -> String {
@@ -31,11 +29,18 @@ fn type_of(annotation: Option<&TSTypeAnnotation>) -> TypeName {
         Some(TSType::TSTypeReference(inner)) => Some(type_name(&inner.type_name)),
         _ => None,
     };
-    TypeName { name: type_name(&reference.type_name), argument }
+    TypeName {
+        name: type_name(&reference.type_name),
+        argument,
+    }
 }
 
 fn decorators(list: &[Decorator]) -> Vec<Node> {
     list.iter().map(|decorator| node(&decorator.expression)).collect()
+}
+
+fn serves(body: &oxc_ast::ast::FunctionBody) -> bool {
+    body.directives.iter().any(|one| one.directive.as_str() == "use server")
 }
 
 fn params(list: &FormalParameters) -> Vec<Param> {
@@ -53,24 +58,47 @@ pub fn arrow(arrow: &ArrowFunctionExpression) -> Arc<Function> {
         ArrowFunctionBody::FunctionBody(body) => statements(&body.statements),
         other => vec![Stmt::Return(other.as_expression().map(node))],
     };
-    Arc::new(Function { name: String::new(), params: params(&arrow.params), body, decorators: Vec::new() })
+    let is_action = match &arrow.body {
+        ArrowFunctionBody::FunctionBody(body) => serves(body),
+        _ => false,
+    };
+    let params = params(&arrow.params);
+    Arc::new(Function {
+        name: String::new(),
+        is_action,
+        params,
+        body,
+        decorators: Vec::new(),
+    })
 }
 
 pub fn function(function: &oxc_ast::ast::Function, name: &str) -> Arc<Function> {
     Arc::new(Function {
         name: name.to_string(),
+        is_action: function.body.as_deref().is_some_and(serves),
         params: params(&function.params),
-        body: function.body.as_ref().map(|body| statements(&body.statements)).unwrap_or_default(),
+        body: function
+            .body
+            .as_ref()
+            .map(|body| statements(&body.statements))
+            .unwrap_or_default(),
         decorators: Vec::new(),
     })
 }
 
 pub fn class(class: &oxc_ast::ast::Class) -> Arc<Class> {
     use oxc_ast::ast::ClassElement;
-    let parent = class.heritage.as_ref().and_then(|parent| match node(&parent.expression).kind {
-        Kind::Name(name) => Some(name),
-        _ => None,
-    });
+    let parent = class
+        .heritage
+        .as_ref()
+        .and_then(|parent| match node(&parent.expression).kind {
+            Kind::Name(name) => Some(name),
+            Kind::Call(callee, _) => match callee.kind {
+                Kind::Name(name) => Some(name),
+                _ => None,
+            },
+            _ => None,
+        });
     let (mut properties, mut methods) = (Vec::new(), Vec::new());
     for element in &class.body.body {
         match element {
@@ -93,37 +121,11 @@ pub fn class(class: &oxc_ast::ast::Class) -> Arc<Class> {
     }
     Arc::new(Class {
         name: class.id.as_ref().map(|id| id.name.to_string()).unwrap_or_default(),
+        decorators: decorators(&class.decorators),
         parent,
         properties,
         methods,
     })
-}
-
-/// The functions a piece of markup hands to the browser.
-pub fn handlers(element: &JSXElement) -> Vec<Node> {
-    let mut found = Vec::new();
-    for attribute in &element.opening_element.attributes {
-        if let JSXAttributeItem::Attribute(attribute) = attribute
-            && let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value
-            && let Some(expression) = container.expression.as_expression()
-        {
-            found.push(node(expression));
-        }
-    }
-    found.extend(children(&element.children));
-    found
-}
-
-pub fn children(list: &[JSXChild]) -> Vec<Node> {
-    let each = list.iter().filter_map(|child| match child {
-        JSXChild::Element(element) => Some(Node { at: element.span.start, kind: Kind::Many(handlers(element)) }),
-        JSXChild::ExpressionContainer(container) => match &container.expression {
-            JSXExpression::EmptyExpression(_) => None,
-            other => Some(other.as_expression().map_or_else(|| unknown(other.span().start), node)),
-        },
-        _ => None,
-    });
-    each.collect()
 }
 
 fn declared_names(declaration: &Declaration, found: &mut Module) {
@@ -188,7 +190,9 @@ fn default_export(kind: &ExportDefaultDeclarationKind, found: &mut Module) {
                 found.exports.push((name, local.clone()));
                 return;
             }
-            found.body.push(Stmt::Let(super::Pattern::Name(name.clone()), Some(value)));
+            found
+                .body
+                .push(Stmt::Let(super::Pattern::Name(name.clone()), Some(value)));
             found.exports.push((name.clone(), name));
         }
     }
@@ -210,7 +214,11 @@ pub fn module(program: &Program) -> Module {
                         }
                         ImportDeclarationSpecifier::ImportNamespaceSpecifier(one) => (one.local.name.to_string(), None),
                     };
-                    found.imports.push(Import { local, source: source.clone(), name });
+                    found.imports.push(Import {
+                        local,
+                        source: source.clone(),
+                        name,
+                    });
                 }
             }
             Statement::ExportDeclaration(export) => declared_names(&export.declaration, &mut found),
