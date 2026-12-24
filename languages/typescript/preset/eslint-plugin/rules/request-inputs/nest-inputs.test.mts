@@ -207,3 +207,16 @@ tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
     ),
   ],
 });
+
+tester.run('no-uncoerced-request-input: types written in other ways', rule, {
+  valid: [
+    controller("@Get() list(@Query('page') page: (string | undefined)) { return page; }"),
+    `${ZOD}const Schema = z.object({})();\nclass ListDto extends createZodDto(Schema) {}\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,
+    `${controller('@Get() list(@Query() query: Dtos.Listing) { return query; }')}\nnamespace Dtos { export class Listing { page!: number; } }`,
+  ],
+  invalid: [
+    invalid(controller("@Get() list(@Query('size') size: (number | undefined)) { return size; }"), [
+      ['unconverted', { field: 'size' }],
+    ]),
+  ],
+});

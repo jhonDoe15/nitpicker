@@ -4,6 +4,7 @@ import {
   concurrencyLimitFix,
 } from '../../../fixes/reactive/concurrency-limit-fix.mts';
 import type { Context } from '../../security/security-values.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
 import { skipped } from '../io-origin.mts';
 import { mappings, workerOf, type Site } from '../sites.mts';
 import { lazyScope, reportSites, type FanOutScope } from '../unbounded-fan-out.mts';
@@ -26,11 +27,7 @@ function mappedBefore(
   call: TSESTree.CallExpression,
   collection: TSESTree.Node,
 ): Site[] {
-  const pipe = call.parent;
-  if (pipe.type !== AST_NODE_TYPES.CallExpression) {
-    return [];
-  }
-  const operators = pipe.arguments;
+  const operators = nodeChildren(call.parent);
   const previous = operators[operators.indexOf(call) - 1];
   const isMap =
     previous?.type === AST_NODE_TYPES.CallExpression &&

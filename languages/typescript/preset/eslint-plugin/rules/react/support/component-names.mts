@@ -21,7 +21,7 @@ export function isServerFile(filename: string): boolean {
 }
 
 export function functionLabel(fn: TSESTree.Node): string | undefined {
-  const named = 'id' in fn ? nameOf(fn.id) : undefined;
+  const named = nameOf('id' in fn && fn.id);
   return named ?? declaredThrough(fn.parent);
 }
 

@@ -23,19 +23,15 @@ function factsOfTest(flow: FlowContext, { test, holds }: Guard): Fact[] {
   return whole.length === 0 && isChain ? factsAfter(flow, chainOperands(test), holds) : whole;
 }
 
-function runBefore(node: TSESTree.Node): TSESTree.Node[] {
-  const { parent } = node;
-  if (parent === undefined) {
-    return [];
-  }
+function runBefore(parent: TSESTree.Node, site: TSESTree.Node): TSESTree.Node[] {
   const earlier =
     parent.type === AST_NODE_TYPES.ConditionalExpression ? [parent.test] : syntaxChildren(parent);
-  return earlier.filter((each) => each.range[1] <= node.range[0] && !isFunction(each));
+  return earlier.filter((each) => each.range[1] <= site.range[0] && !isFunction(each));
 }
 
 function runBetween(branch: TSESTree.Node, site: TSESTree.Node): TSESTree.Node[] {
   const path = chainOf(site, (node) => (node === branch ? undefined : node.parent));
-  return path.filter((node) => node !== branch).flatMap(runBefore);
+  return path.slice(1).flatMap((parent) => runBefore(parent, site));
 }
 
 function isWrittenIn(flow: FlowContext, branch: TSESTree.Node, known: Fact): boolean {

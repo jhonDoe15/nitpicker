@@ -433,3 +433,18 @@ tester.run('no-in-memory-query predicates that depend on the rows themselves', r
     errors: errors('filter'),
   })),
 });
+
+tester.run('no-in-memory-query: callbacks that read something else', rule, {
+  valid: [
+    inService(TYPEORM, 'return (await repo.find()).filter(({ status }) => status.length === 3);'),
+    inService(TYPEORM, 'return (await repo.find()).filter((row) => ids.status === "a");'),
+    inService(
+      TYPEORM,
+      'return (await repo.find()).reduce(({ sum }, row) => ({ sum: sum + row.total }), { sum: 0 });',
+    ),
+  ],
+  invalid: ['({ meta }) => meta.kind === "a"'].map((callback) => ({
+    code: filtered(callback),
+    errors: errors('filter'),
+  })),
+});

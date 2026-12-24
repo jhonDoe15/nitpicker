@@ -39,7 +39,7 @@ export type Goal = {
   readonly depth: number;
   value: MaybeOrigin;
   children: Goal[];
-  combine: (values: MaybeOrigin[]) => MaybeOrigin;
+  combine?: (values: MaybeOrigin[]) => MaybeOrigin;
 };
 export type Link = {
   readonly node: TSESTree.Node | undefined;

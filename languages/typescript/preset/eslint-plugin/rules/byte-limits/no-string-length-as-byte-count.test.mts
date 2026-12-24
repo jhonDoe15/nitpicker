@@ -74,3 +74,10 @@ typedTester.run('no-string-length-as-byte-count with types', rule, {
     typed('declare function read(): string; export const over = read().length > MAX_BYTES;', COUNT),
   ],
 });
+
+tester.run('no-string-length-as-byte-count: loops without a test', rule, {
+  valid: [
+    'export function f(text: string) { for (let i = 0; ; i += CHUNK_BYTES) { if (i > text.size) break; } }',
+  ],
+  invalid: [],
+});

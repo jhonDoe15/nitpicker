@@ -154,3 +154,22 @@ tester.run('settle-pending-on-close deferred calls', rule, {
     ),
   ],
 });
+
+tester.run('settle-pending-on-close: a collection declared without a value', rule, {
+  valid: [
+    factory(
+      'let pending; return { send(id, cb) { pending.set(id, cb); }, close() { pending.clear(); } };',
+    ),
+  ],
+  invalid: [],
+});
+
+tester.run('settle-pending-on-close: a typed collection filled later', rule, {
+  valid: [],
+  invalid: [
+    bad(
+      inClass,
+      'pending: Map<string, (value: string) => void>; send(id, cb) { this.pending.set(id, cb); } close() { this.pending.clear(); }',
+    ),
+  ],
+});

@@ -144,7 +144,7 @@ function namedParameter(
     return undefined;
   }
   const symbol = checker.getSymbolAtLocation(parameter.name);
-  return symbol === undefined ? undefined : { name: parameter.name, symbol };
+  return symbol && { name: parameter.name, symbol };
 }
 
 function stepInto(

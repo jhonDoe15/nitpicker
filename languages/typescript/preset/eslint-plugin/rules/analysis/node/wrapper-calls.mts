@@ -66,7 +66,7 @@ function pushChildren(
   visitorKeys: SourceContext['sourceCode']['visitorKeys'],
   node: TSESTree.Node,
 ): void {
-  for (const key of visitorKeys[node.type] ?? []) {
+  for (const key of [visitorKeys[node.type]].flat().filter((name) => name !== undefined)) {
     const value: unknown = Reflect.get(node, key);
     if (Array.isArray(value)) {
       appendAll(pending, value.filter(isNode));

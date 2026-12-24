@@ -8,7 +8,7 @@ import {
   isStreamOrigin,
   listensForError,
   namedStreams,
-  pipeReceiver,
+  type PipeCall,
   receiverListens,
   resultUsed,
   streamBindings,
@@ -62,9 +62,9 @@ function recordListener(
   }
 }
 
-function dropsErrors(env: PipeEnv, facts: Facts, outer: TSESTree.CallExpression): boolean {
+function dropsErrors(env: PipeEnv, facts: Facts, outer: PipeCall): boolean {
   const pipes = chainOfPipes(outer);
-  const root = pipeReceiver(lastOf(pipes.slice(0, 1), outer));
+  const root = lastOf(pipes.slice(0, 1), outer).callee.object;
   const middles = pipes.slice(0, -1).flatMap((each) => each.arguments.slice(0, 1));
   function unhandled(stream: TSESTree.Node): boolean {
     const name = namedStreams(env.sourceCode, stream);
@@ -95,7 +95,7 @@ export const rule: TSESLint.RuleModule<'dropsErrors'> = {
     const { sourceCode } = context;
     const env = { sourceCode, bindings: streamBindings(sourceCode.ast) };
     const facts: Facts = { handled: new Set<string>(), completed: new Set<string>() };
-    const chains: TSESTree.CallExpression[] = [];
+    const chains: PipeCall[] = [];
 
     return {
       CallExpression(call: TSESTree.CallExpression) {

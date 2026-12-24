@@ -22,14 +22,14 @@ export type Listen = {
 };
 
 function identifierNames(
-  node: TSESTree.Node | TSESTree.FunctionExpression['id'] | undefined,
+  node: TSESTree.Node | TSESTree.FunctionExpression['id'] | false | undefined,
 ): string[] {
-  return node?.type === AST_NODE_TYPES.Identifier ? [node.name] : [];
+  return node !== false && node?.type === AST_NODE_TYPES.Identifier ? [node.name] : [];
 }
 
 function ownerNames(owner: TSESTree.Node): string[] {
   const parent = owner.parent;
-  const own = 'id' in owner ? identifierNames(owner.id) : [];
+  const own = identifierNames('id' in owner && owner.id);
   const declared =
     parent?.type === AST_NODE_TYPES.VariableDeclarator ? identifierNames(parent.id) : [];
   const method =

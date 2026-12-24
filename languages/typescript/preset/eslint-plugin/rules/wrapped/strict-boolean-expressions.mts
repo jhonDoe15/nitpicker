@@ -139,15 +139,15 @@ function keepsReport(
   context: Context<MessageId, Options>,
 ): boolean {
   const node = reportedNode(descriptor);
-  if (node === undefined) {
-    return true;
-  }
-  return !(
-    ALWAYS_SETTLED.has(descriptor.messageId) ||
-    isBitTest(node) ||
-    isComparatorChainLink(node) ||
-    fallsBackToZero(node) ||
-    isUntyped(node, context)
+  return (
+    node === undefined ||
+    !(
+      ALWAYS_SETTLED.has(descriptor.messageId) ||
+      isBitTest(node) ||
+      isComparatorChainLink(node) ||
+      fallsBackToZero(node) ||
+      isUntyped(node, context)
+    )
   );
 }
 

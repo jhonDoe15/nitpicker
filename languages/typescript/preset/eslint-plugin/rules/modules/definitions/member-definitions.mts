@@ -1,7 +1,7 @@
 import { containedValues } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { chainOf, depthFirst } from '../../typed/node-views.mts';
+import { chainOf, depthFirst, isUndeclared } from '../../typed/node-views.mts';
 import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 
@@ -182,7 +182,7 @@ function isGlobalDescriptor(context: SourceContext, callee: TSESTree.Node): bool
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === GLOBAL_OBJECT &&
-    (findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length ?? 0) === 0 &&
+    isUndeclared(context.sourceCode, callee.object) &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
     DESCRIPTOR_CALLS.has(callee.property.name)
   );
@@ -211,7 +211,7 @@ function isMemberAssignmentLink(context: SourceContext, node: TSESTree.Node): bo
 }
 
 function isGlobalName(context: SourceContext, identifier: TSESTree.Identifier): boolean {
-  return (findVariable(context, identifier, identifier.name)?.defs.length ?? 0) === 0;
+  return isUndeclared(context.sourceCode, identifier);
 }
 
 function isExportTarget(context: SourceContext, node: TSESTree.Node): boolean {

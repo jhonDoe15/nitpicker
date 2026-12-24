@@ -119,3 +119,13 @@ typescriptRuleTester().run('no-chunkwise-stream-text without types', rule, {
   valid: ['let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });'],
   invalid: [],
 });
+
+tester.run('no-chunkwise-stream-text: targets the rule does not resolve', rule, {
+  valid: [
+    body('child.stdout.on("data", (chunk) => { missing += chunk; });'),
+    body(
+      'let out: unknown = ""; child.stdout.on("data", (chunk) => { (out as string) += chunk; });',
+    ),
+  ],
+  invalid: [],
+});

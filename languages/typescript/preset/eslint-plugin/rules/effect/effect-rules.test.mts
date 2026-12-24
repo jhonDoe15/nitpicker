@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { effectNoServiceConstructorImportsRule } from './effect-no-service-constructor-imports.mts';
-import { effectPreferMatchRule } from './effect-prefer-match.mts';
+import {
+  effectNoServiceConstructorImportsRule,
+  rule as noServiceConstructorImports,
+} from './effect-no-service-constructor-imports.mts';
+import { effectPreferMatchRule, rule as preferMatch } from './effect-prefer-match.mts';
 
 const ruleTester = typescriptRuleTester();
 const EFFECT = { validation: ['effect'], logger: [] };
@@ -97,4 +100,15 @@ ruleTester.run(
     valid: [{ code: "import { makeUserRepo } from './users/repo';", filename: caller }],
     invalid: [],
   },
+);
+
+ruleTester.run('effect-prefer-match with the libraries of the run', preferMatch, {
+  valid: ['const label = status === "a" ? "A" : status === "b" ? "B" : "C";'],
+  invalid: [],
+});
+
+ruleTester.run(
+  'effect-no-service-constructor-imports with the libraries of the run',
+  noServiceConstructorImports,
+  { valid: ["import { makeUserRepo } from './users/repo';"], invalid: [] },
 );

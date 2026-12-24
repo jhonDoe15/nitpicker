@@ -61,6 +61,8 @@ tester.run('no-costly-collection-form reduce suggestion declines', rule, {
     comparing('(a, b) => { const d = a.t - b.t; return d; }'),
     comparing('(a, b, c) => a.t - b.t'),
     comparing('(a) => a.t'),
+    comparing('(a, b) => a.id.trim().length - b.id.trim().length'),
+    declines('[...rows].sort((a, b) => a.t - b.t).at(0)', 'rows: { t: number; note: unknown }[]'),
     comparing('(a, b) => a.t - b.id.length'),
     comparing('(a, b) => a.id.length - b.t'),
     comparing('(a, b) => byTime(a, b)'),

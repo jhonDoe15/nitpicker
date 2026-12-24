@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { isPresenceOnly, outermost } from '../type-lookups/lookup-sites.mts';
+import { declarationsOf } from '../typed/typescript-views.mts';
 import { chainOf } from '../typed/node-views.mts';
 import { picksAtMostOne } from './unique-members.mts';
 
@@ -32,7 +33,7 @@ export function isMemberList(context: Context, member: TSESTree.MemberExpression
   return (
     symbol !== undefined &&
     MEMBER_LIST_TYPES.has(symbol.name) &&
-    (symbol.declarations ?? []).some((declaration) =>
+    declarationsOf(symbol).some((declaration) =>
       isTypeScriptDeclared(declaration.getSourceFile().fileName),
     )
   );
@@ -171,7 +172,7 @@ function guardedSingleMember(context: Context, member: TSESTree.MemberExpression
     .getText(member.object)
     .replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&');
   const guard = new RegExp(`${owner}\\.types\\.length\\s*[!=]==?\\s*1\\b`, 'u');
-  return guard.test(context.sourceCode.getText(current ?? member));
+  return guard.test(context.sourceCode.getText(current));
 }
 
 export function orderedPick(context: Context, member: TSESTree.MemberExpression): Pick | undefined {

@@ -15,6 +15,7 @@ export type Step = {
   readonly name: string | undefined;
   readonly call: TSESTree.CallExpression;
   readonly object: TSESTree.Node;
+  readonly property: TSESTree.Node;
 };
 export type ChainShape = { readonly root: TSESTree.Node | undefined; readonly steps: Step[] };
 export type QueryChain = ChainShape & {
@@ -69,7 +70,8 @@ function stepOf(node: TSESTree.Node): Step | undefined {
   ) {
     return undefined;
   }
-  return { name: memberName(callee), call, object: unwrapped(callee.object) };
+  const { object, property } = callee;
+  return { name: memberName(callee), call, object: unwrapped(object), property };
 }
 
 export function chainSteps(node: TSESTree.Node): ChainShape {
@@ -102,7 +104,7 @@ function builderVariable(context: Context, identifier: MaybeNode): Builder | und
     return undefined;
   }
   const variable = findVariable(context, identifier, identifier.name);
-  return variable ? initialised(variable) : undefined;
+  return variable && initialised(variable);
 }
 
 function initialised(variable: Builder['variable']): Builder | undefined {

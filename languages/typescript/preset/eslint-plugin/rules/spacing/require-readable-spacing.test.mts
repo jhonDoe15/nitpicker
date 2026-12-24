@@ -115,3 +115,8 @@ ruleTester.run('require-readable-spacing', rule, {
     },
   ],
 });
+
+ruleTester.run('require-readable-spacing in a static block', rule, {
+  valid: cases([lines('class A {', '  static {', '    run();', '  }', '}')]),
+  invalid: [],
+});

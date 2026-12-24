@@ -69,6 +69,11 @@ tester.run('no-io-in-loop with types', ioInLoop, {
     loop('viewer.update(id);', viewer),
     loop('repo.create({ id });', typeorm),
     loop('entities.push(repo.create({ id }));', typeorm),
+    loop('const made = repo.create({ id }); use(made);', typeorm),
+    loop(
+      'entities.push(repo.create({ id }));',
+      "import { Repository } from 'typeorm';\ndeclare const repo: Repository<any>;\n",
+    ),
     `${typeorm}${body('const entities = ids.map((id) => repo.create({ id })); void entities;')}`,
     loop("const qb = repo.createQueryBuilder('a'); builders.push(qb);", typeorm),
     loop("sub.push(repo.createQueryBuilder('a').where('a.id = :id', { id }));", typeorm),

@@ -115,3 +115,10 @@ typescriptRuleTester().run('no-falsy-error-check', rule, {
     },
   ],
 });
+
+tester.run('no-falsy-error-check: a tripled negation', rule, {
+  valid: [],
+  invalid: [
+    typed(code('type P = { error: unknown }; function f(p: P) { return !!!p.error; }'), TRUTHINESS),
+  ],
+});
