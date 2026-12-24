@@ -109,11 +109,8 @@ function tomlSettings(text: string): CoverageSections | undefined {
       };
 }
 
-function settingsOf([name, text]: readonly [string, string]): CoverageSettings | undefined {
-  const candidate = PROJECT_FILES.find((file) => file.name === name);
-  if (candidate === undefined) {
-    return undefined;
-  }
+function settingsOf(candidate: CoverageProjectFile, text: string): CoverageSettings | undefined {
+  const { name } = candidate;
   const { value, error } = attempt(() =>
     candidate.prefixes.length === 0 ? tomlSettings(text) : iniSettings(text, candidate),
   );
@@ -135,10 +132,12 @@ function absoluteOmits(projectRoot: string, value: unknown): string[] {
 
 export function readCoverageSettings(root: string): FoundCoverage | undefined {
   const names = PROJECT_FILES.map(({ name }) => name);
-  for (const [name, text] of readFileEntries(root, names)) {
-    const settings = settingsOf([name, text]);
+  const texts = new Map(readFileEntries(root, names));
+  for (const candidate of PROJECT_FILES) {
+    const text = texts.get(candidate.name);
+    const settings = text === undefined ? undefined : settingsOf(candidate, text);
     if (settings !== undefined) {
-      return { file: name, ...settings };
+      return { file: candidate.name, ...settings };
     }
   }
   return undefined;
@@ -203,7 +202,7 @@ function projectSettings(context: CoverageContext): {
     looked: LOOKED,
     configRoot: layers.configRoot,
   });
-  return { layers, found: 'run' in found ? found : undefined };
+  return { layers, found };
 }
 
 function optedSettings(

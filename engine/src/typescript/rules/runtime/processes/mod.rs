@@ -7,6 +7,7 @@ pub mod callees;
 pub mod events;
 pub mod messages;
 pub mod output;
+pub mod repository;
 pub mod resolve;
 pub mod results;
 pub mod timeouts;

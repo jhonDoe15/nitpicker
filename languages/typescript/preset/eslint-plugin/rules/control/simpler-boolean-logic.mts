@@ -8,7 +8,7 @@ import {
 import { isTermPart, toTerm, type Term } from '../analysis/logic/estree-terms.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
 import { typeServices } from '../security/security-values.mts';
-import { ancestorsOf, depthFirst, isNode, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { isTestOf } from './test-positions.mts';
 
@@ -62,19 +62,8 @@ const TYPE_SYNTAX = new Set<string>([
   'TSTypeParameterInstantiation',
 ]);
 
-function childNodes(node: TSESTree.Node, visitorKeys: SourceCode['visitorKeys']): TSESTree.Node[] {
-  return (visitorKeys[node.type] ?? [])
-    .flatMap((field): unknown[] => {
-      const child: unknown = Reflect.get(node, field) ?? [];
-      return Array.isArray(child) ? child : [child];
-    })
-    .filter(isNode);
-}
-
 function typeSyntaxRanges(sourceCode: SourceCode): Range[] {
-  const nodes = depthFirst<TSESTree.Node>(sourceCode.ast, (node) =>
-    childNodes(node, sourceCode.visitorKeys),
-  );
+  const nodes = depthFirst<TSESTree.Node>(sourceCode.ast, nodeChildren);
   return [...nodes].filter(({ type }) => TYPE_SYNTAX.has(type)).map(({ range }) => range);
 }
 

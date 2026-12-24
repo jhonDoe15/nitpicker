@@ -91,23 +91,19 @@ async function writeRecording(taken: ProcessCoverage, output: string): Promise<v
   await rm(compact, { recursive: true, force: true });
 }
 
-export async function recordChildCoverage(recording: Recording): Promise<number> {
-  const { root, command, sources, environment, warn } = recording;
-  const output = insideFolder(root, recording.output, 'The output folder');
-  const directory = path.join(output, 'raw');
-  const sourceLengths = new Map(
-    await Promise.all(
-      sources.map(async (file): Promise<[string, number]> => {
-        const source = await readFile(file, 'utf8');
-        return [pathToFileURL(file).href, source.length];
-      }),
-    ),
-  );
-  let taken: ProcessCoverage = { result: [] };
-  function fold(settledBefore: number): void {
-    taken = folded(taken, { directory, sourceLengths, settledBefore, warn });
-  }
-  await mkdir(directory, { recursive: true });
+async function lengthsOf(sources: readonly string[]): Promise<Map<string, number>> {
+  const lengths = sources.map(async (file): Promise<[string, number]> => {
+    const source = await readFile(file, 'utf8');
+    return [pathToFileURL(file).href, source.length];
+  });
+  return new Map(await Promise.all(lengths));
+}
+
+async function exitCodeWhileFolding(
+  { root, command, environment, settleMs = SETTLE_MS, foldIntervalMs }: Recording,
+  directory: string,
+  fold: (settledBefore: number) => void,
+): Promise<number> {
   const [executable = '', ...args] = command;
   const child = spawn(executable, args, {
     cwd: root,
@@ -115,22 +111,38 @@ export async function recordChildCoverage(recording: Recording): Promise<number>
     env: { ...environment, NODE_V8_COVERAGE: directory },
     timeout: COMMAND_TIMEOUT_MS,
   });
-  const settleMs = recording.settleMs ?? SETTLE_MS;
   const timer = setInterval(() => {
     fold(Date.now() - settleMs);
-  }, recording.foldIntervalMs ?? FOLD_INTERVAL_MS);
+  }, foldIntervalMs ?? FOLD_INTERVAL_MS);
   try {
     const closed: unknown[] = await once(child, 'close');
     const code = closed[0];
+    return typeof code === 'number' ? code : 1;
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+export async function recordChildCoverage(recording: Recording): Promise<number> {
+  const { root, sources, warn } = recording;
+  const output = insideFolder(root, recording.output, 'The output folder');
+  const directory = path.join(output, 'raw');
+  const sourceLengths = await lengthsOf(sources);
+  let taken: ProcessCoverage = { result: [] };
+  function fold(settledBefore: number): void {
+    taken = folded(taken, { directory, sourceLengths, settledBefore, warn });
+  }
+  await mkdir(directory, { recursive: true });
+  try {
+    const code = await exitCodeWhileFolding(recording, directory, fold);
     try {
       fold(Number.POSITIVE_INFINITY);
       await writeRecording(taken, output);
     } catch (error) {
       warn(`nothing was recorded: ${String(error)}`);
     }
-    return typeof code === 'number' ? code : 1;
+    return code;
   } finally {
-    clearInterval(timer);
     await rm(directory, { recursive: true, force: true });
   }
 }

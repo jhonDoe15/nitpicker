@@ -1,4 +1,9 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import {
+  AST_NODE_TYPES,
+  TSESLint,
+  type ParserServicesWithTypeInformation,
+  type TSESTree,
+} from '@typescript-eslint/utils';
 import { isSideEffectFree as untypedIsSideEffectFree } from '../../../../../../shared/logic/purity.mts';
 import {
   NO_EFFECTS,
@@ -16,6 +21,7 @@ import { inside, isFunction, syntaxChildren } from './syntax.mts';
 export type MaybeNode = TSESTree.Node | TSESTree.IfStatement['alternate'] | undefined;
 export type FlowContext = {
   readonly sourceCode: SourceCode;
+  readonly services: ParserServicesWithTypeInformation;
   readonly mutable: ReadonlySet<string>;
   readonly effects: WeakMap<TSESTree.Node, Effects>;
   readonly captured: Map<TSESTree.Node, readonly Fact[]>;
@@ -36,16 +42,7 @@ function isPureCall(node: TSESTree.Node, sourceCode: SourceCode): boolean {
   return node.type === AST_NODE_TYPES.CallExpression && isSideEffectFree(toTerm(node, sourceCode));
 }
 
-function written(node: TSESTree.Node): Written | undefined {
-  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
-    return { target: node.left };
-  }
-  if (node.type === AST_NODE_TYPES.UpdateExpression) {
-    return { target: node.argument };
-  }
-  if (node.type === AST_NODE_TYPES.VariableDeclarator) {
-    return { target: node.id };
-  }
+function writtenByStatement(node: TSESTree.Node): Written | undefined {
   if (node.type === AST_NODE_TYPES.ForOfStatement || node.type === AST_NODE_TYPES.ForInStatement) {
     return { target: node.left };
   }
@@ -56,6 +53,19 @@ function written(node: TSESTree.Node): Written | undefined {
     return node.operator === 'delete' ? { target: node.argument } : undefined;
   }
   return undefined;
+}
+
+function written(node: TSESTree.Node): Written | undefined {
+  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+    return { target: node.left };
+  }
+  if (node.type === AST_NODE_TYPES.UpdateExpression) {
+    return { target: node.argument };
+  }
+  if (node.type === AST_NODE_TYPES.VariableDeclarator) {
+    return { target: node.id };
+  }
+  return writtenByStatement(node);
 }
 
 function isUnsteadyRead(node: TSESTree.Node, services: SourceCode['parserServices']): boolean {
@@ -126,7 +136,9 @@ export const afterEffects: AfterEffects = afterEffectsWith(false);
  */
 export function mutableNames(sourceCode: SourceCode): Set<string> {
   const { scopeManager } = sourceCode;
-  const reassigned = (scopeManager?.scopes ?? [])
+  const reassigned = [scopeManager?.scopes]
+    .flat()
+    .filter((scope) => scope !== undefined)
     .flatMap((scope) => scope.variables)
     .filter(
       (variable) =>
@@ -134,8 +146,9 @@ export function mutableNames(sourceCode: SourceCode): Set<string> {
         variable.references.some((reference) => reference.isWrite() && !reference.init),
     )
     .map((variable) => variable.name);
-  const unresolved = (scopeManager?.globalScope?.through ?? []).map(
-    (reference) => reference.identifier.name,
-  );
+  const unresolved = [scopeManager?.globalScope?.through]
+    .flat()
+    .filter((reference) => reference !== undefined)
+    .map((reference) => reference.identifier.name);
   return new Set([...reassigned, ...unresolved]);
 }

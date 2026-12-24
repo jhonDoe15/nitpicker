@@ -67,18 +67,15 @@ function nameOfKey(name: TypeScript.PropertyName): string | undefined {
 function entriesOf(filter: TypeScript.ObjectLiteralExpression): Entry[] | undefined {
   const entries: Entry[] = [];
   for (const property of filter.properties) {
-    const name =
-      ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)
-        ? nameOfKey(property.name)
-        : undefined;
+    if (!(ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property))) {
+      return undefined;
+    }
+    const name = nameOfKey(property.name);
     if (name === undefined || COMBINATORS.has(name)) {
       return undefined;
     }
-    if (ts.isPropertyAssignment(property)) {
-      entries.push({ name, value: property.initializer });
-    } else if (ts.isShorthandPropertyAssignment(property)) {
-      entries.push({ name, value: property.name });
-    }
+    const value = ts.isPropertyAssignment(property) ? property.initializer : property.name;
+    entries.push({ name, value });
   }
   return entries.length === 0 ? undefined : entries;
 }
@@ -108,6 +105,14 @@ function modelOf(receiver: TypeScript.Expression): string | undefined {
   return ts.isPropertyAccessExpression(receiver) ? receiver.name.text : undefined;
 }
 
+function queryOf(
+  argument: TypeScript.Expression | undefined,
+): Pick<Site, 'filter' | 'entries'> | undefined {
+  const filter = argument === undefined ? undefined : filterOf(argument);
+  const entries = filter === undefined ? undefined : entriesOf(filter);
+  return filter === undefined || entries === undefined ? undefined : { filter, entries };
+}
+
 function siteOf(node: TypeScript.Node): Site | undefined {
   if (!(ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression))) {
     return undefined;
@@ -115,11 +120,10 @@ function siteOf(node: TypeScript.Node): Site | undefined {
   const { expression } = node;
   const [argument] = node.arguments;
   const model = modelOf(expression.expression);
-  const filter = argument === undefined ? undefined : filterOf(argument);
-  const entries = filter === undefined ? undefined : entriesOf(filter);
+  const query = queryOf(argument);
   const found = METHODS.has(expression.name.text) && model !== undefined;
-  return found && filter !== undefined && entries !== undefined
-    ? { call: node, model: model.toLowerCase(), label: model, filter, entries }
+  return found && query !== undefined
+    ? { call: node, model: model.toLowerCase(), label: model, ...query }
     : undefined;
 }
 

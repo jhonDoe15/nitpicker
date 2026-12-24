@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { routeOf, routed, run, summary } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
-import { file, klass } from '../test-support/loose-facts.mts';
+import { file, importOf, klass } from '../test-support/loose-facts.mts';
 import { enumMessage, enumPredicateFindings } from './enum-predicates.mts';
 
 const status = klass('Status', { kind: 'enum', entries: ['NEW', 'PAID', 'SHIPPED', 'CANCELLED'] });
@@ -272,5 +272,21 @@ describe('enum declarations reached through other imports', () => {
     ];
 
     expect(run(enumPredicateFindings, files)).toEqual([]);
+  });
+});
+
+describe('same-named enums in two packages', () => {
+  it('reads the enum of a star-imported package', () => {
+    const other = klass('Status', { kind: 'enum', entries: ['OPEN', 'CLOSED'] });
+    const files = [
+      file({ file: 'a/Status.kt', package: 'a', classes: [status] }),
+      file({ file: 'b/Status.kt', package: 'b', classes: [other] }),
+    ];
+    const user = (path: string) =>
+      file({ predicates: [SETTLED], imports: [importOf(path, { all: true })] });
+    const found = (path: string) => summary(run(enumPredicateFindings, [...files, user(path)]));
+
+    expect(found('a')).toEqual([`${ENUM_PREDICATE_RULE} isSettled 4`]);
+    expect(found('c')).toEqual([]);
   });
 });

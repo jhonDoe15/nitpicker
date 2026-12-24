@@ -14,7 +14,7 @@ import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-p
 import { readGoModule } from './go-module.mts';
 import { run } from './go-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import type { GoContext } from '../go-types.mts';
+import type { GoContext, ToolContext } from '../go-types.mts';
 import { privateCacheFolder } from '../../../../core/tooling/cache-folder/writable-folder.mts';
 
 type GoTool = { readonly module: string; readonly version: string };
@@ -117,7 +117,7 @@ function sourceFile(source: string, name: string) {
   return readFileSync(containedPath(source, name));
 }
 
-function buildProgram(context: GoContext, { name, source, rule, env, toolchain = '' }: Program) {
+function buildProgram(context: ToolContext, { name, source, rule, env, toolchain = '' }: Program) {
   const directory = path.join(
     cacheRoot(context.environment),
     `go-${name}-${sourceHash(source, toolchain)}`,
@@ -131,7 +131,7 @@ function buildProgram(context: GoContext, { name, source, rule, env, toolchain =
   });
 }
 
-export function inspectCommand(context: GoContext): string {
+export function inspectCommand(context: ToolContext): string {
   return buildProgram(context, {
     name: 'inspect',
     source: INSPECT_SOURCE,

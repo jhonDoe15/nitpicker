@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGoContext } from '../typed/go-run-readers.mts';
+import { createGoContext } from '../go-steps.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { run } from './go-process.mts';
 

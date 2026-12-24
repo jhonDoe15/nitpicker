@@ -33,25 +33,38 @@ function firstVariable(
   return sourceCode.getDeclaredVariables(node)[0];
 }
 
+function listenerReceiver(callee: TSESTree.Node): TSESTree.Expression | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    LISTENERS.has(callee.property.name)
+    ? callee.object
+    : undefined;
+}
+
+function dataHandler(
+  node: TSESTree.CallExpression,
+): TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | undefined {
+  const [event, handler] = node.arguments;
+  const isData = event?.type === AST_NODE_TYPES.Literal && event.value === 'data';
+  return isData &&
+    (handler?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+      handler?.type === AST_NODE_TYPES.FunctionExpression)
+    ? handler
+    : undefined;
+}
+
 export function dataListener(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
 ): Chunk | undefined {
-  const { callee } = node;
-  const [event, handler] = node.arguments;
-  const registers =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    LISTENERS.has(callee.property.name);
-  const isFunction =
-    handler?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    handler?.type === AST_NODE_TYPES.FunctionExpression;
-  const isData = event?.type === AST_NODE_TYPES.Literal && event.value === 'data';
-  const variable = isFunction ? firstVariable(sourceCode, handler) : undefined;
-  return registers && isData && isFunction && variable !== undefined
-    ? { variable, receiver: callee.object, scopeNode: handler }
-    : undefined;
+  const receiver = listenerReceiver(node.callee);
+  const handler = dataHandler(node);
+  if (receiver === undefined || handler === undefined) {
+    return undefined;
+  }
+  const variable = firstVariable(sourceCode, handler);
+  return variable === undefined ? undefined : { variable, receiver, scopeNode: handler };
 }
 
 export function streamLoop(

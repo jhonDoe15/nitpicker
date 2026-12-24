@@ -324,4 +324,33 @@ describe('the Python facts bundle', () => {
       ['Config', true, undefined],
     ]);
   });
+
+  it('marks conditional, local and star imports, and keeps the kind of a doc comment', () => {
+    const extra = { conditional: true, local: true };
+    const comment = { line: 2, name: 'Order', qualifier: 'Order', lines: 1, detailed: false };
+    const report = bundle({
+      'src/shop/orders/cart.py': file({
+        imports: [statement(3, 'shop.orders.lines', [['*']], extra)],
+        docComments: [{ ...comment, kind: 'type' }],
+      }),
+      'src/shop/orders/lines.py': file(),
+    });
+
+    expect(report.imports).toEqual([
+      {
+        from: 'src/shop/orders/cart.py',
+        to: 'src/shop/orders/lines.py',
+        names: [{ name: '*' }],
+        reexport: false,
+        role: 'production',
+        line: 3,
+        typeOnly: false,
+        conditional: true,
+        local: true,
+      },
+    ]);
+    expect(report.docComments).toEqual([
+      { file: 'src/shop/orders/cart.py', ...comment, kind: 'type' },
+    ]);
+  });
 });

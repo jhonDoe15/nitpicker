@@ -8,13 +8,13 @@ import type { RuleHint } from '../hint-types.mts';
 
 const LOOKED_UP = /^(\S+) \(looked up as (\S+)\)$/u;
 
-function specDescription(subject = ''): string {
+function specDescription(subject: string): string {
   return subject.startsWith('patch of ')
     ? `The ${subject} has no \`autospec\`, so the replacement accepts any call and keeps passing when the signature changes`
     : `\`${subject}\` has no spec, so it answers any attribute and any call and keeps passing when the class changes`;
 }
 
-function lookupDescription(subject = ''): string {
+function lookupDescription(subject: string): string {
   const match = LOOKED_UP.exec(subject);
   if (match === null) {
     return `\`${subject}\` is patched where it is defined, not where the code looks it up`;

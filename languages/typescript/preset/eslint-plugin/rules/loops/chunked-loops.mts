@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type { Context } from '../security/security-values.mts';
 import { hasArrayType } from '../support/checked-types.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
-import { contains } from '../typed/node-views.mts';
+import { contains, isNode } from '../typed/node-views.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { calleeName } from '../typed/syntax-views.mts';
 import { childrenOf, type EnclosingLoop, type LoopNode } from './loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -51,12 +52,9 @@ function callbackChunks(
   callback: FunctionNode,
 ): readonly TSESLint.Scope.Variable[] {
   const [param] = callback.params;
-  const call = callback.parent;
-  const callee = call.type === AST_NODE_TYPES.CallExpression ? call.callee : undefined;
-  const iterable = callee?.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
+  const iterables = [fieldOf(fieldOf(callback.parent, 'callee'), 'object')].filter(isNode);
   const isChunk =
-    param !== undefined &&
-    ((iterable !== undefined && isChunkSource(iterable)) || isTypedChunk(context, param));
+    param !== undefined && (iterables.some(isChunkSource) || isTypedChunk(context, param));
   return isChunk
     ? declaredIn(context, callback).filter((variable) =>
         variable.defs.some((def) => contains(param, def.name)),

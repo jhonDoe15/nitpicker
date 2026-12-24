@@ -19,17 +19,19 @@ const BASE_CLASS_ORMS: readonly (readonly [string, string, string])[] = [
 const PRISMA = '@prisma/client';
 
 function packageOfSymbol(symbol: TypeScript.Symbol | undefined): string | undefined {
-  const declaration = symbol?.declarations?.[0];
-  return declaration === undefined ? undefined : packageOf(declaration.getSourceFile().fileName);
+  return symbol?.declarations
+    ?.slice(0, 1)
+    .map((declaration) => packageOf(declaration.getSourceFile().fileName))[0];
 }
 
 function decoratedOrm(
   checker: TypeScript.TypeChecker,
   symbol: TypeScript.Symbol,
 ): string | undefined {
-  const declarations = (symbol.declarations ?? []).filter((declaration) =>
-    ts.isClassLike(declaration),
-  );
+  const declarations = [symbol.declarations]
+    .flat()
+    .filter((declaration) => declaration !== undefined)
+    .filter((declaration) => ts.isClassLike(declaration));
   return DECORATOR_ORMS.find(([packageName]) =>
     declarations.some((declaration) =>
       decoratorNames(checker, declaration, [packageName]).includes('Entity'),
@@ -112,12 +114,8 @@ const MONGOOSE_DOC_TYPE = 2;
 function entityName(
   checker: TypeScript.TypeChecker,
   type: TypeScript.Type,
-  orm: string,
-): string | undefined {
-  const symbol = type.getSymbol();
-  if (symbol === undefined) {
-    return undefined;
-  }
+  { orm, symbol }: { readonly orm: string; readonly symbol: TypeScript.Symbol },
+): string {
   if (
     orm !== 'Mongoose' ||
     symbol.name !== MONGOOSE_DOCUMENT ||
@@ -145,9 +143,16 @@ function entityOf(checker: TypeScript.TypeChecker, type: TypeScript.Type): Entit
   if (model !== undefined) {
     return { name: model, orm: 'Prisma' };
   }
-  const orm = (type.flags & ts.TypeFlags.Object) === 0 ? undefined : classOrm(checker, type);
-  const name = orm === undefined ? undefined : entityName(checker, type, orm);
-  return orm === undefined || name === undefined ? undefined : { name, orm };
+  return ormEntity(checker, type);
+}
+
+function ormEntity(checker: TypeScript.TypeChecker, type: TypeScript.Type): Entity | undefined {
+  const symbol = type.getSymbol();
+  if (symbol === undefined || (type.flags & ts.TypeFlags.Object) === 0) {
+    return undefined;
+  }
+  const orm = classOrm(checker, type);
+  return orm === undefined ? undefined : { name: entityName(checker, type, { orm, symbol }), orm };
 }
 
 export function entitiesIn(checker: TypeScript.TypeChecker, type: TypeScript.Type): Entity[] {

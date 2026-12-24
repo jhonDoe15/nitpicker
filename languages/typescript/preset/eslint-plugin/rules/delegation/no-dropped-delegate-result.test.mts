@@ -85,3 +85,34 @@ tester.run('no-dropped-delegate-result without types skips library mutators', ru
     { code: 'class A { static add(x) { this.constructor.add.call(this, x); } }', errors },
   ],
 });
+
+tester.run('no-dropped-delegate-result with computed and unusual bindings', rule, {
+  valid: [
+    'class A { update(x) { this.delegate[update](x); } }',
+    'class A { update(x) { this.delegate[0](x); } }',
+    'class A { update(x) { this.delegate[name].call(this.delegate, x); } }',
+    "class A { ['update'](x) { this.delegate.update(x); } }",
+    'const o = { 1(x) { this.delegate.update(x); } };',
+    'A.prototype[name] = function (x) { this.delegate.update(x); };',
+    '[update] = function (x) { this.delegate.update(x); };',
+    '({ update } = function (x) { this.delegate.update(x); });',
+    'const { update } = function (x) { this.delegate.update(x); };',
+    'class A { update(x): Promise<undefined> { this.delegate.update(x); } }',
+  ],
+  invalid: [
+    {
+      code: "class A { update(x) { this.delegate['update'](x); } }",
+      errors: [
+        {
+          messageId: 'droppedDelegateResult',
+          data: { name: 'update', callee: "this.delegate['update']" },
+        },
+      ],
+    },
+    { code: "const o = { 'update'(x) { this.delegate.update(x); } };", errors },
+    { code: 'update = function (x) { this.delegate.update(x); };', errors },
+    { code: 'class A { update(x): Chain { this.delegate.update(x); } }', errors },
+    { code: 'class A { update(x): string { this.delegate.update(x); } }', errors },
+    { code: 'class A { update(x): Promise<number> { this.delegate.update(x); } }', errors },
+  ],
+});

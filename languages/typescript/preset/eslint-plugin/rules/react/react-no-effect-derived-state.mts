@@ -5,6 +5,7 @@ import {
   nodeChildren,
   variableNamed,
   type SourceCode,
+  isUndeclared,
 } from '../typed/node-views.mts';
 import {
   calleeNameOf,
@@ -46,9 +47,9 @@ function runsOnce(effectCall: TSESTree.CallExpression): boolean {
   );
 }
 
-function declaredName(fn: FunctionNode): TSESTree.Identifier | undefined {
+function declaredName(fn: FunctionNode): TSESTree.FunctionDeclaration['id'] | undefined {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id ?? undefined;
+    return fn.id;
   }
   const declarator = fn.parent;
   return declarator.type === AST_NODE_TYPES.VariableDeclarator &&
@@ -118,7 +119,7 @@ function isCalledSynchronouslyIn(
   effect: FunctionNode,
 ): boolean {
   const name = declaredName(fn);
-  const variable = name === undefined ? undefined : variableNamed(sourceCode, name);
+  const variable = name ? variableNamed(sourceCode, name) : undefined;
   return (
     variable?.references.some(
       ({ identifier }) =>
@@ -167,7 +168,7 @@ function isFixedValue(node: OptionalNode): boolean {
 
 function isStorage(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
-    return storageNames.has(node.name) && (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
+    return storageNames.has(node.name) && isUndeclared(sourceCode, node);
   }
   return (
     node.type === AST_NODE_TYPES.MemberExpression &&

@@ -35,6 +35,15 @@ tester.run('no-unescaped-pattern-translation', rule, {
   ],
   invalid: [
     regex(
+      "export function allow(value: string) { const source = value.replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*'); return new RegExp(source); }",
+    ),
+    regex(
+      "export function allow(value: string) { return new RegExp(value[method]('a').replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*')); }",
+    ),
+    regex(
+      "export function allow(value: string) { return new RegExp(helpers[0](value).replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*')); }",
+    ),
+    regex(
       `export function allow(value: string, path: string) { const source = value.replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*'); return new RegExp(\`^\${source}$\`).test(path); }`,
     ),
     regex(

@@ -13,6 +13,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-dropped-subscription-handle', TYPED],
   ['no-early-wait-on-started-work', TYPED],
   ['no-growing-process-arguments', {}],
+  ['no-inherited-git-environment', {}],
   ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],
   ['no-parse-held-across-project-read', {}],

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf } from '../../../../../../../../shared/values/readers.mts';
-import { file, fn, klass, type Loose } from '../../spring-test-facts.mts';
-import { nameResolver } from '../../spring-names.mts';
+import { file, fn, importOf, klass, parameter, type Loose } from '../../spring-test-facts.mts';
+import { argument } from '../../../test-support/loose-facts.mts';
+import { lockedScope, overloads } from '../../spring-scopes.mts';
+import { nameResolver, stringValues, typeArguments } from '../../spring-names.mts';
 import { ASPECT, DATA_REPOSITORIES } from '../../spring-types.mts';
 import type { SourceFile, SpringView } from '../../typed/spring-shapes.mts';
 import { componentOf, elementOf, memberOf } from '../member-types.mts';
@@ -155,5 +157,35 @@ describe('types that a Kotlin project declares', () => {
     });
 
     expect([...adviceTargets(context)]).toEqual(['demo.Audited', 'demo.Traced']);
+  });
+});
+
+describe('Kotlin names and their candidates', () => {
+  it('prefers the declared type of a star-imported package over the built-in one', () => {
+    const imports = [importOf('shop', { all: true })];
+    const resolve = nameResolver(source({ imports }), new Set(['shop.Order']));
+
+    expect(resolve('Order')).toEqual(['shop.Order']);
+  });
+
+  it('reads no type arguments or strings from a missing text', () => {
+    expect(typeArguments(undefined)).toEqual([]);
+    expect(stringValues(undefined)).toEqual([]);
+  });
+});
+
+describe('Kotlin overloads and locks', () => {
+  it('picks the Long overload for a Long literal', () => {
+    const named = ['Long', 'String'].map((type) =>
+      fn('pay', { parameters: [parameter('a', type)] }),
+    );
+    const call = { name: 'pay', line: 2, scope: 1, arguments: [argument('5L')] };
+    const found: unknown = Reflect.apply(overloads, undefined, [anyView(), call, named]);
+
+    expect(found).toEqual([named[0]]);
+  });
+
+  it('finds no lock around code outside a function', () => {
+    expect(lockedScope(anyView(), undefined)).toBe(false);
   });
 });

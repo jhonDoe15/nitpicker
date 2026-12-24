@@ -18,7 +18,7 @@ function readAction(): unknown {
 function wrapped(text: string): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const word of text.match(/`[^`]*`\S*|\S+/gu) ?? []) {
+  for (const [word] of text.matchAll(/`[^`]*`\S*|\S+/gu)) {
     if (line !== '' && line.length + 1 + word.length > WIDTH) {
       lines.push(line);
       line = `  ${word}`;

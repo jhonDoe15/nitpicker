@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, nameOf, type SourceCode } from '../typed/node-views.mts';
 import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patterns.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'recursion' | 'domainRecursion' | 'mutualRecursion';
 type Edge = {
@@ -115,7 +116,10 @@ function edgesTo(variable: TSESLint.Scope.Variable): Edge[] {
 }
 
 function callGraph(sourceCode: SourceCode): Edge[] {
-  const scopes = sourceCode.scopeManager?.scopes ?? [];
+  const scopes = [sourceCode.getScope(sourceCode.ast)];
+  for (const scope of scopes) {
+    appendAll(scopes, scope.childScopes);
+  }
   return scopes.flatMap((scope) => scope.variables).flatMap(edgesTo);
 }
 
@@ -130,7 +134,7 @@ function reachableFrom(start: TSESTree.Node, edges: readonly Edge[]): Set<TSESTr
 }
 
 function idName(node: TSESTree.Node | undefined): string | undefined {
-  return node !== undefined && 'id' in node ? nameOf(node.id) : undefined;
+  return nameOf(Reflect.get(Object(node), 'id'));
 }
 
 function functionName(fn: TSESTree.Node): string | undefined {

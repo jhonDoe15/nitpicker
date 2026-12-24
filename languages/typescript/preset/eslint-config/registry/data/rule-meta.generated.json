@@ -2475,6 +2475,19 @@
             }
           }
         },
+        "no-inherited-git-environment": {
+          "file": "rules/processes/repository/no-inherited-git-environment.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Disallow running git in another folder with the inherited git variables"
+            },
+            "schema": [],
+            "messages": {
+              "inherited": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed."
+            }
+          }
+        },
         "no-internal-module-mocks": {
           "file": "rules/test-runtime/assertions/no-internal-module-mocks.mjs",
           "meta": {

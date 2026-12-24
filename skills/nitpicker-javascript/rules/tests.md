@@ -47,6 +47,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   matches fails the test instead of reaching the network (`nitpicker/no-unhandled-request-passthrough`).
 - Start a test container from a fixed version, `new PostgreSqlContainer('postgres:17.2')`, never an
   untagged or `:latest` image (`nitpicker/no-moving-image-in-tests`).
+- Give a `git` command that runs in another folder an environment without the `GIT_` variables: under a git hook they
+  point git at your own repository (`nitpicker/no-inherited-git-environment`).
 - Sort directory listings and glob results before an ordered comparison
   (`expect(readdirSync(dir).sort()).toEqual([...])`): `nitpicker/no-listing-order-in-assertions`.
 - Do not assert a limit below one second on measured time, upper or lower

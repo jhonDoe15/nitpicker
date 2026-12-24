@@ -306,6 +306,7 @@
   "eslint/nitpicker/no-aggregate-package-for-one-member": ["performance"],
   "eslint/nitpicker/no-wrapper-only-timeout": ["bug"],
   "eslint/nitpicker/no-head-cut-error-output": ["bug"],
+  "eslint/nitpicker/no-inherited-git-environment": ["tests", "bug"],
   "eslint/nitpicker/require-compiler-file-name": ["bug"],
   "eslint/nitpicker/no-single-shape-manifest-field": ["bug"],
   "eslint/nitpicker/require-readable-spacing": ["style"],

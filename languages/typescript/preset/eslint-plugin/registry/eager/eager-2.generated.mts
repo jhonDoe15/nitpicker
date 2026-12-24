@@ -1,3 +1,4 @@
+import { rule as ruleNoLazyRelationInLoop } from '../../rules/effects/no-lazy-relation-in-loop.mts';
 import { rule as ruleNoListenOnAllInterfaces } from '../../rules/listeners/no-listen-on-all-interfaces.mts';
 import { rule as ruleNoListingOrderInAssertions } from '../../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
 import { rule as ruleNoLoadedRowsSavedBack } from '../../rules/queries/rows/no-loaded-rows-saved-back.mts';
@@ -97,9 +98,9 @@ import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/n
 import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
 import { rule as ruleNoSurrogateSplittingCut } from '../../rules/text-truncation/no-surrogate-splitting-cut.mts';
 import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
-import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
 
 export const partRules = {
+  'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
   'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
   'no-loaded-rows-saved-back': ruleNoLoadedRowsSavedBack,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
   'no-surrogate-splitting-cut': ruleNoSurrogateSplittingCut,
   'no-swapped-arguments': ruleNoSwappedArguments,
-  'no-switched-off-tests': ruleNoSwitchedOffTests,
 };

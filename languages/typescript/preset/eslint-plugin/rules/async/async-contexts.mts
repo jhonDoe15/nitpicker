@@ -105,14 +105,8 @@ function chainRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return root?.type === AST_NODE_TYPES.Identifier ? root : undefined;
 }
 
-function declaredType(identifier: TSESTree.Node): TSESTree.Identifier | undefined {
-  const annotation =
-    identifier.type === AST_NODE_TYPES.Identifier ||
-    identifier.type === AST_NODE_TYPES.ObjectPattern ||
-    identifier.type === AST_NODE_TYPES.ArrayPattern ||
-    identifier.type === AST_NODE_TYPES.RestElement
-      ? identifier.typeAnnotation?.typeAnnotation
-      : undefined;
+function declaredType(binding: TSESTree.BindingName): TSESTree.Identifier | undefined {
+  const annotation = binding.typeAnnotation?.typeAnnotation;
   return annotation?.type === AST_NODE_TYPES.TSTypeReference
     ? chainRoot(annotation.typeName)
     : undefined;
@@ -126,13 +120,14 @@ function isFrameworkInstance(
   const root = chainRoot(receiver);
   const definition =
     root === undefined ? undefined : findVariable(context, root, root.name)?.defs[0];
-  if (definition?.type === DefinitionType.Variable && definition.node.init !== null) {
-    return names.has(chainRoot(definition.node.init)?.name ?? '');
+  return definition !== undefined && names.has(originOf(definition)?.name ?? '');
+}
+
+function originOf(definition: TSESLint.Scope.Definition): TSESTree.Identifier | undefined {
+  if (definition.type === DefinitionType.Variable && definition.node.init !== null) {
+    return chainRoot(definition.node.init);
   }
-  return (
-    definition?.type === DefinitionType.Parameter &&
-    names.has(declaredType(definition.name)?.name ?? '')
-  );
+  return definition.type === DefinitionType.Parameter ? declaredType(definition.name) : undefined;
 }
 
 function isRouteCall(

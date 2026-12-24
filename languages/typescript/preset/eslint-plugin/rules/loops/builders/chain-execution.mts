@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { isTerminalMethod } from '../../support/flow/consumed.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { chainOf, nameOf } from '../../typed/node-views.mts';
 import { enclosingFunction } from '../../typed/syntax-views.mts';
 
@@ -10,7 +11,7 @@ const EXECUTED = 'executed';
 const UNKNOWN = 'unknown';
 
 export type Execution = typeof EXECUTED | 'unexecuted' | typeof UNKNOWN;
-type Direct = Execution | 'variable';
+type Direct = Execution | TSESTree.Identifier;
 
 const PROMISE_STEPS = new Set(['then', 'catch', 'finally', 'run', 'all', 'execute']);
 const COMBINATORS = new Set(['all', 'allSettled', 'any', 'race']);
@@ -151,41 +152,35 @@ function assignmentTarget(top: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
-function directExecution(node: TSESTree.Node): Direct {
-  const links = chainFrom(node);
-  const top = links.at(-1) ?? node;
+function parentExecution(top: TSESTree.Node): Direct | undefined {
   const { parent } = top;
-  if (links.some(isExecutingStep) || parent?.type === AST_NODE_TYPES.AwaitExpression) {
-    return EXECUTED;
-  }
   if (parent?.type === AST_NODE_TYPES.ReturnStatement) {
     return returned(top);
   }
   if (parent?.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === top) {
     return callbackResult(parent);
   }
-  if (isCombinatorArgument(top)) {
-    return EXECUTED;
-  }
+  return isCombinatorArgument(top) ? EXECUTED : undefined;
+}
+
+function storedExecution(top: TSESTree.Node): Direct {
   const target = assignmentTarget(top);
   if (target !== undefined) {
-    return target.type === AST_NODE_TYPES.Identifier ? 'variable' : EXECUTED;
+    return target.type === AST_NODE_TYPES.Identifier ? target : EXECUTED;
   }
   return !isCollected(top) && isDiscardedArgument(top) ? 'unexecuted' : UNKNOWN;
 }
 
-function assignedVariable(top: TSESTree.Node, context: Context) {
-  const { parent } = top;
-  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
-    return context.sourceCode.getDeclaredVariables(parent).at(0);
+function directExecution(node: TSESTree.Node): Direct {
+  const links = chainFrom(node);
+  const top = lastOf(links, node);
+  if (links.some(isExecutingStep) || top.parent?.type === AST_NODE_TYPES.AwaitExpression) {
+    return EXECUTED;
   }
-  const target = parent?.type === AST_NODE_TYPES.AssignmentExpression ? parent.left : undefined;
-  return target?.type === AST_NODE_TYPES.Identifier
-    ? findVariable(context, target, target.name)
-    : undefined;
+  return parentExecution(top) ?? storedExecution(top);
 }
 
-function isRunLater(variable: ReturnType<typeof assignedVariable>): boolean {
+function isRunLater(variable: ReturnType<typeof findVariable>): boolean {
   return (variable?.references ?? []).some(
     (reference) =>
       !reference.init && !reference.isWrite() && directExecution(reference.identifier) === EXECUTED,
@@ -194,9 +189,8 @@ function isRunLater(variable: ReturnType<typeof assignedVariable>): boolean {
 
 export function executionOf(call: Call, context: Context): Execution {
   const direct = directExecution(call);
-  if (direct !== 'variable') {
+  if (typeof direct === 'string') {
     return direct;
   }
-  const top = chainFrom(call).at(-1) ?? call;
-  return isRunLater(assignedVariable(top, context)) ? EXECUTED : 'unexecuted';
+  return isRunLater(findVariable(context, direct, direct.name)) ? EXECUTED : 'unexecuted';
 }

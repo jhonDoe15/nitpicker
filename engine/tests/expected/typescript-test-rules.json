@@ -1963,7 +1963,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   62,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   71
  ],
@@ -1981,7 +1981,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   27
  ],
@@ -1990,7 +1990,7 @@
   "nitpicker/no-partial-output-assertion",
   5,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   5,
   25
  ],
@@ -2017,7 +2017,7 @@
   "nitpicker/no-partial-output-assertion",
   3,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   3,
   10
  ],
@@ -2026,7 +2026,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   1,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   7
  ],
@@ -2044,7 +2044,7 @@
   "nitpicker/no-partial-output-assertion",
   6,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   6,
   13
  ],
@@ -2053,7 +2053,7 @@
   "nitpicker/no-partial-output-assertion",
   8,
   19,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   8,
   26
  ],
@@ -2062,7 +2062,7 @@
   "nitpicker/no-partial-output-assertion",
   9,
   22,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   9,
   29
  ],
@@ -2071,8 +2071,17 @@
   "nitpicker/no-partial-output-assertion",
   15,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   15,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  16,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  16,
   25
  ],
  [
@@ -2080,7 +2089,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   25
  ],
@@ -2089,7 +2098,7 @@
   "nitpicker/no-partial-output-assertion",
   5,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   5,
   25
  ],
@@ -2098,7 +2107,7 @@
   "nitpicker/no-partial-output-assertion",
   6,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   6,
   25
  ],
@@ -2107,7 +2116,7 @@
   "nitpicker/no-partial-output-assertion",
   7,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   7,
   25
  ],
@@ -2116,7 +2125,7 @@
   "nitpicker/no-partial-output-assertion",
   8,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   8,
   25
  ],

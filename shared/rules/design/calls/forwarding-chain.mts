@@ -17,7 +17,7 @@ function isTyped(type: string | undefined): boolean {
   return type !== undefined && !UNTYPED.has(type);
 }
 
-function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boolean {
+export function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boolean {
   const { arguments: passed } = forward;
   const params = callable.params ?? [];
   return (
@@ -27,7 +27,11 @@ function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boo
   );
 }
 
-function sameContract(from: DesignCallable, forward: DesignForward, to: DesignCallable): boolean {
+export function sameContract(
+  from: DesignCallable,
+  forward: DesignForward,
+  to: DesignCallable,
+): boolean {
   const params = from.params ?? [];
   const targetParams = to.params ?? [];
   return (

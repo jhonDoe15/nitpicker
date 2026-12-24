@@ -53,6 +53,26 @@ describe('telling a test file from a source file', () => {
 });
 
 describe('the collection options for the rules script', () => {
+  it.each([['--deselect'], ['--ignore'], ['-k'], ['-m']])(
+    'ignore a trailing %s that names no value',
+    (flag) => {
+      const config = { ...readPytestConfig('/nonexistent'), addopts: ['-q', flag] };
+
+      expect(Reflect.apply(collectionOptions, undefined, [config])).toEqual({
+        pythonFiles: config.pythonFiles,
+        pythonClasses: config.pythonClasses,
+        pythonFunctions: config.pythonFunctions,
+        norecursedirs: config.norecursedirs,
+        testpaths: [],
+        deselected: [],
+        ignored: [],
+        ignoredGlobs: [],
+        keywords: [],
+        marks: [],
+      });
+    },
+  );
+
   it('lift the deselecting options out of addopts', () => {
     const base = fieldsOf(readPytestConfig('/nonexistent'));
     const config = {

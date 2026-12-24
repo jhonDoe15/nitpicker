@@ -47,7 +47,10 @@ function javaImport(text: string, type: string): string | undefined {
 export function javaSupers(context: ProjectContext, candidate: string): Super[] {
   const text = javaSource(context, candidate);
   const simple = candidate.slice(candidate.lastIndexOf('.') + 1);
-  const extended = text === undefined ? undefined : javaExtends(simple).exec(text)?.[1];
+  if (text === undefined) {
+    return [];
+  }
+  const extended = javaExtends(simple).exec(text)?.[1];
   if (extended === undefined) {
     return [];
   }
@@ -56,7 +59,7 @@ export function javaSupers(context: ProjectContext, candidate: string): Super[] 
     .split(',')
     .map((type) => typeName(type))
     .flatMap((type) => {
-      const imported = type.includes('.') ? type : javaImport(text ?? '', type);
+      const imported = type.includes('.') ? type : javaImport(text, type);
       return imported === undefined
         ? exactly([`org.springframework.data.repository.${type}`, `${packageName}.${type}`])
         : exactly([imported]);

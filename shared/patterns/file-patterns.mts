@@ -10,3 +10,4 @@ export const DEPENDENCY_FOLDER_PATH = /(?:^|\/)node_modules\//u;
 export const TEST_SUPPORT_FOLDER_PATH = /(?:^|\/)test-support\//u;
 export const DOMAIN_FOLDER_PATH = /(?:^|\/)features\/[^/]+\/domain\//u;
 export const DRIVE_ROOT = /^[A-Za-z]:\//u;
+export const HIDDEN_FOLDER_PATH = /(?:^|\/)\.[^/]+\//u;

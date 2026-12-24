@@ -247,3 +247,15 @@ tester.run('react-no-hardcoded-colors', reactNoHardcodedColors, {
     ]),
   ],
 });
+
+tester.run('react-no-hardcoded-colors outside a style position', reactNoHardcodedColors, {
+  valid: [
+    "const byColor = { '#bada55': 1 };",
+    'const a = <a href="#bada55">x</a>;',
+    "track('red');",
+    "const a = <a title={'red'}>x</a>;",
+    "const names = ['red'];",
+    "function pick() { return 'red'; }",
+  ].map((code) => ({ filename: component, code })),
+  invalid: invalid([['const a = css`color: #bada55; content: "\\u";`;', '#bada55']]),
+});

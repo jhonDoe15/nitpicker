@@ -13,6 +13,7 @@ const TYPES_0 = [
   type({
     file: 'zoo/Animal.java',
     symbol: 'Animal',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [{ name: 'noises', mutable: true, private: true }],
@@ -36,6 +37,7 @@ const CALLABLES_0 = [
     file: 'zoo/Animal.java',
     owner: 'Animal',
     member: 'noises',
+    generics: 'List<String>',
     line: 11,
     kind: 'accessor',
     returns: 'List',

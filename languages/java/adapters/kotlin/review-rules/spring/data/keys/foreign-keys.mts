@@ -65,7 +65,7 @@ function leadsOf(text: string | undefined, call: RegExp, values: RegExp): string
   if (text.includes(RAW_STRING)) {
     return undefined;
   }
-  const found = [...text.matchAll(values)].map(([, literal]) => stringValue(literal) ?? '');
+  const found = [...text.matchAll(values)].map(([, literal]) => present(stringValue(literal)));
   const calls = [...text.matchAll(call)].length;
   return ARRAY.test(text) && found.length === calls ? found : undefined;
 }

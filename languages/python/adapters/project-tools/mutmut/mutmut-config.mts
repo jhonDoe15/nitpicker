@@ -124,6 +124,27 @@ function sourceOf(table: Fields): unknown {
   return table['source_paths'] ?? table['paths_to_mutate'];
 }
 
+function sourcePaths(
+  table: Fields,
+  {
+    sourceRoots,
+    appliesProject,
+    fail,
+  }: { sourceRoots: readonly string[]; appliesProject: boolean; fail: FailWith },
+): unknown {
+  const needsProjectSource = sourceRoots.includes('.');
+  const projectSource = appliesProject || needsProjectSource ? sourceOf(table) : undefined;
+  if (needsProjectSource && projectSource === undefined) {
+    throw fail(
+      [
+        'mutmut needs the directories to mutate:',
+        'set "python.sourceRoots" in nitpicker.config.json or source_paths in [tool.mutmut]',
+      ].join(' '),
+    );
+  }
+  return projectSource ?? sourceRoots;
+}
+
 function mutmutSettings({ context, fail }: MutmutRequest): Fields {
   const layers = toolLayers(context, MUTMUT_TOOL);
   const found = readProject(layers.configRoot, fail);
@@ -133,19 +154,12 @@ function mutmutSettings({ context, fail }: MutmutRequest): Fields {
     );
   }
   const table = found?.table ?? {};
-  const { sourceRoots } = context.project;
-  const needsProjectSource = sourceRoots.includes('.');
-  const projectSource = layers.appliesProject || needsProjectSource ? sourceOf(table) : undefined;
-  if (needsProjectSource && projectSource === undefined) {
-    throw fail(
-      [
-        'mutmut needs the directories to mutate:',
-        'set "python.sourceRoots" in nitpicker.config.json or source_paths in [tool.mutmut]',
-      ].join(' '),
-    );
-  }
   const nitpicker = {
-    source_paths: projectSource ?? sourceRoots,
+    source_paths: sourcePaths(table, {
+      sourceRoots: context.project.sourceRoots,
+      appliesProject: layers.appliesProject,
+      fail,
+    }),
     do_not_mutate: unique([
       ...mutmutTestPatterns({ django: isDjangoProject(context.projectRoot) }),
       ...excludedPatterns(context.exclude),
@@ -198,12 +212,16 @@ function readProject(root: string, fail: FailWith): MutmutConfig | undefined {
   return value;
 }
 
+function keptText(pyproject: string, fail: FailWith): string {
+  try {
+    return withoutMutmutTable(readOptional(pyproject));
+  } catch (error) {
+    throw unparsable(error, fail);
+  }
+}
+
 export function writeMutmutConfig({ context, fail }: MutmutRequest): void {
   const settings = mutmutSettings({ context, fail });
   const pyproject = path.join(context.projectRoot, PYPROJECT);
-  const { value: kept, error } = attempt(() => withoutMutmutTable(readOptional(pyproject)));
-  if (error !== undefined) {
-    throw unparsable(error, fail);
-  }
-  writeFileSync(pyproject, `${kept ?? ''}\n${sectionText(settings)}`);
+  writeFileSync(pyproject, `${keptText(pyproject, fail)}\n${sectionText(settings)}`);
 }

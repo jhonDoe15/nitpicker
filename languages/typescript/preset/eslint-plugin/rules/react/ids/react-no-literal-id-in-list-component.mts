@@ -38,6 +38,34 @@ function addIds(known: Set<string> | undefined, text: string): Set<string> {
   return ids;
 }
 
+type References = Map<FunctionNode, Set<string>>;
+type Attribute = {
+  readonly node: TSESTree.JSXAttribute;
+  readonly key: string | undefined;
+  readonly text: string;
+};
+
+function reference(references: References, node: TSESTree.Node, text: string): void {
+  const owner = enclosingComponent(node);
+  if (owner !== undefined) {
+    references.set(owner.fn, addIds(references.get(owner.fn), text));
+  }
+}
+
+function addCandidate(candidates: Candidate[], { node, key, text }: Attribute): boolean {
+  const owner = key === 'id' && text !== '' ? enclosingComponent(node) : undefined;
+  if (owner !== undefined) {
+    candidates.push({ attribute: node, value: text, fn: owner.fn, name: owner.name });
+  }
+  return owner !== undefined;
+}
+
+function addReference(references: References, { node, key, text }: Attribute): void {
+  if (key !== undefined && referenceAttributes.has(key)) {
+    reference(references, node, text);
+  }
+}
+
 export const rule: TSESLint.RuleModule<'literalId'> = {
   meta: {
     type: 'problem',
@@ -56,29 +84,19 @@ export const rule: TSESLint.RuleModule<'literalId'> = {
     const references = new Map<FunctionNode, Set<string>>();
     const listed = new Set<string>();
 
-    function reference(node: TSESTree.Node, text: string): void {
-      const owner = enclosingComponent(node);
-      if (owner !== undefined) {
-        references.set(owner.fn, addIds(references.get(owner.fn), text));
-      }
-    }
-
     return {
       JSXAttribute(node: TSESTree.JSXAttribute) {
         const key = node.name.type === AST_NODE_TYPES.JSXIdentifier ? node.name.name : undefined;
         const text = literalText(node.value ?? undefined);
-        const owner = text === undefined ? undefined : enclosingComponent(node);
-        if (key === 'id' && text !== undefined && owner !== undefined && text !== '') {
-          candidates.push({ attribute: node, value: text, fn: owner.fn, name: owner.name });
-        } else if (key !== undefined && text !== undefined && referenceAttributes.has(key)) {
-          reference(node, text);
+        if (text !== undefined && !addCandidate(candidates, { node, key, text })) {
+          addReference(references, { node, key, text });
         }
       },
       CallExpression(node: TSESTree.CallExpression) {
         const method = calledMethod(node);
         const text = literalText(node.arguments[0]);
         if (method !== undefined && lookupMethods.has(method) && text !== undefined) {
-          reference(node, text);
+          reference(references, node, text);
         }
       },
       JSXOpeningElement(node: TSESTree.JSXOpeningElement) {
