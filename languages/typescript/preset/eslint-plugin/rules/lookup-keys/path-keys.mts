@@ -8,6 +8,7 @@ import {
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { depthFirst, functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { onlySpread } from '../typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
 type Variable = TSESLint.Scope.Variable;
@@ -83,18 +84,12 @@ function iteratedBy(definition: TSESLint.Scope.Definition): Node | undefined {
 }
 
 function iteratedCollection(iterated: Node | undefined): Node | undefined {
-  const element = iterated?.type === AST_NODE_TYPES.ArrayExpression ? iterated.elements : undefined;
-  const [spread] = element ?? [];
-  const source =
-    element?.length === 1 && spread?.type === AST_NODE_TYPES.SpreadElement
-      ? spread.argument
-      : iterated;
-  const view = source?.type === AST_NODE_TYPES.CallExpression ? plainMember(source.callee) : source;
-  return view?.type === AST_NODE_TYPES.MemberExpression &&
-    source?.type === AST_NODE_TYPES.CallExpression &&
-    KEY_VIEWS.has(nameOf(view.property))
-    ? view.object
-    : source;
+  const spread =
+    iterated?.type === AST_NODE_TYPES.ArrayExpression ? onlySpread(iterated) : undefined;
+  const source = spread ?? iterated;
+  const view =
+    source?.type === AST_NODE_TYPES.CallExpression ? plainMember(source.callee) : undefined;
+  return view !== undefined && KEY_VIEWS.has(nameOf(view.property)) ? view.object : source;
 }
 
 function givenVariables(context: SourceContext, variable: Variable): (Variable | undefined)[] {

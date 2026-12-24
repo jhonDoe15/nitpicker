@@ -66,20 +66,24 @@ const OTHER = 'other';
 const ARRAY = 'array';
 type ArrayShape = typeof ARRAY | typeof OTHER | readonly TSESTree.TypeNode[];
 
+function referenceShape({ typeName, typeArguments }: TSESTree.TSTypeReference): ArrayShape {
+  const name = typeName.type === AST_NODE_TYPES.Identifier ? typeName.name : '';
+  const [argument] = typeArguments?.params ?? [];
+  if (name === 'Readonly' && argument !== undefined) {
+    return [argument];
+  }
+  return ARRAY_TYPE_NAMES.has(name) ? ARRAY : OTHER;
+}
+
 function arrayShape(type: TSESTree.TypeNode): ArrayShape {
   if (type.type === AST_NODE_TYPES.TSTypeOperator) {
-    return type.typeAnnotation === undefined ? OTHER : [type.typeAnnotation];
+    return [type.typeAnnotation].filter((inner) => inner !== undefined);
   }
   if (type.type === AST_NODE_TYPES.TSUnionType) {
     return type.types.filter((member) => !EMPTY_TYPES.has(member.type));
   }
   if (type.type === AST_NODE_TYPES.TSTypeReference) {
-    const name = type.typeName.type === AST_NODE_TYPES.Identifier ? type.typeName.name : '';
-    const [argument] = type.typeArguments?.params ?? [];
-    if (name === 'Readonly' && argument !== undefined) {
-      return [argument];
-    }
-    return ARRAY_TYPE_NAMES.has(name) ? ARRAY : OTHER;
+    return referenceShape(type);
   }
   const written =
     type.type === AST_NODE_TYPES.TSArrayType || type.type === AST_NODE_TYPES.TSTupleType;

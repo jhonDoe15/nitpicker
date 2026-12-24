@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant, stringValue } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf, isNode } from '../../typed/node-views.mts';
 import { PUBLISHED_IMAGES } from './published-images.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'moving', []>>;
@@ -16,6 +16,15 @@ function fromLibrary(source: string): boolean {
   return source === 'testcontainers' || source.startsWith('@testcontainers/');
 }
 
+function importsContainer({ imported, parent }: TSESTree.ImportSpecifier): boolean {
+  return (
+    imported.type === AST_NODE_TYPES.Identifier &&
+    imported.name.endsWith('Container') &&
+    parent.type === AST_NODE_TYPES.ImportDeclaration &&
+    fromLibrary(parent.source.value)
+  );
+}
+
 function isContainer(context: Context, callee: TSESTree.Node | undefined): boolean {
   if (callee?.type !== AST_NODE_TYPES.Identifier) {
     return false;
@@ -24,10 +33,7 @@ function isContainer(context: Context, callee: TSESTree.Node | undefined): boole
   return (
     definition?.type === TSESLint.Scope.DefinitionType.ImportBinding &&
     definition.node.type === AST_NODE_TYPES.ImportSpecifier &&
-    definition.node.imported.type === AST_NODE_TYPES.Identifier &&
-    definition.node.imported.name.endsWith('Container') &&
-    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
-    fromLibrary(definition.parent.source.value)
+    importsContainer(definition.node)
   );
 }
 
@@ -37,7 +43,7 @@ function superClassOf(node: TSESTree.Node): TSESTree.Node | undefined {
       ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
       ancestor.type === AST_NODE_TYPES.ClassExpression,
   );
-  return owner?.superClass ?? undefined;
+  return isNode(owner?.superClass) ? owner.superClass : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'moving'> = {

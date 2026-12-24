@@ -69,6 +69,18 @@ function onlyStored(call: TSESTree.Node, callback: TSESTree.Node): boolean {
     );
 }
 
+function memberAction(
+  sourceCode: SourceCode,
+  callee: TSESTree.MemberExpression,
+): string | undefined {
+  const name = calleeNameOf(callee);
+  if (name === undefined || MEMBERS.has(name) || REQUESTS.has(name)) {
+    return name;
+  }
+  const owner = isList(sourceCode, callee.object) ? undefined : nameOf(callee.object);
+  return MOVES.has(name) && ROUTERS.has(owner) ? name : undefined;
+}
+
 function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
@@ -78,13 +90,9 @@ function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefin
     const { name } = callee;
     return REQUESTS.has(name) || isStateSetter(sourceCode, callee) ? name : undefined;
   }
-  const name = calleeNameOf(callee);
-  if (name === undefined || callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const owner = isList(sourceCode, callee.object) ? undefined : nameOf(callee.object);
-  const moves = MOVES.has(name) && ROUTERS.has(owner);
-  return moves || MEMBERS.has(name) || REQUESTS.has(name) ? name : undefined;
+  return callee.type === AST_NODE_TYPES.MemberExpression
+    ? memberAction(sourceCode, callee)
+    : undefined;
 }
 
 function wantedOf(

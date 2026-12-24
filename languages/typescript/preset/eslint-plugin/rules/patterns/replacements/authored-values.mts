@@ -44,16 +44,13 @@ function isObjectEntry(context: SourceContext, node: TSESTree.MemberExpression):
   );
 }
 
-function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
-  const holder = pattern.parent;
-  if (holder.type === AST_NODE_TYPES.VariableDeclarator) {
-    const loop = holder.parent.parent;
-    return loop.type === AST_NODE_TYPES.ForOfStatement ? loop.right : undefined;
-  }
+function callbackIterated(
+  holder: TSESTree.ArrowFunctionExpression,
+  pattern: TSESTree.ArrayPattern,
+): Node | undefined {
   const call = holder.parent;
   if (
-    holder.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
-    call?.type !== AST_NODE_TYPES.CallExpression ||
+    call.type !== AST_NODE_TYPES.CallExpression ||
     call.callee.type !== AST_NODE_TYPES.MemberExpression
   ) {
     return undefined;
@@ -64,19 +61,22 @@ function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
   return holder.params[reducing ? 1 : 0] === pattern ? object : undefined;
 }
 
-function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean {
-  const name: Node | undefined = findVariable(context, node, node.name)?.defs[0]?.name;
-  const pattern = name?.parent;
-  if (pattern?.type !== AST_NODE_TYPES.ArrayPattern) {
-    return false;
+function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
+  const holder = pattern.parent;
+  if (holder.type === AST_NODE_TYPES.VariableDeclarator) {
+    const loop = holder.parent.parent;
+    return loop.type === AST_NODE_TYPES.ForOfStatement ? loop.right : undefined;
   }
-  const index = pattern.elements.findIndex((element) => element === name);
-  const iterated = iteratedBy(pattern);
-  const table = iterated === undefined ? undefined : tableOf(context, iterated);
+  return holder.type === AST_NODE_TYPES.ArrowFunctionExpression
+    ? callbackIterated(holder, pattern)
+    : undefined;
+}
+
+function hasWrittenColumn(context: SourceContext, iterated: Node, index: number): boolean {
+  const table = tableOf(context, iterated);
   return (
-    iterated !== undefined &&
     !isChanged(context, iterated) &&
-    table?.type === AST_NODE_TYPES.ArrayExpression &&
+    table.type === AST_NODE_TYPES.ArrayExpression &&
     table.elements.length > 0 &&
     table.elements.every(
       (row) =>
@@ -86,6 +86,17 @@ function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean 
           .some((entry) => isNode(entry) && isWritten(context, entry)),
     )
   );
+}
+
+function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean {
+  const name: Node | undefined = findVariable(context, node, node.name)?.defs[0]?.name;
+  const pattern = name?.parent;
+  if (pattern?.type !== AST_NODE_TYPES.ArrayPattern) {
+    return false;
+  }
+  const index = pattern.elements.findIndex((element) => element === name);
+  const iterated = iteratedBy(pattern);
+  return iterated !== undefined && hasWrittenColumn(context, iterated, index);
 }
 
 export function isAuthoredText(context: SourceContext, node: Node): boolean {

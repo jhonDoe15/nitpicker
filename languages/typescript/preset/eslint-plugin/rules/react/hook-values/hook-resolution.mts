@@ -48,11 +48,18 @@ function isNamedExport(statement: TypeScript.Statement): boolean {
   );
 }
 
+function declaredFunction(
+  statement: TypeScript.FunctionDeclaration,
+  name: string,
+): Declared | undefined {
+  return statement.name?.text === name && statement.body !== undefined
+    ? { callable: plainCallable(statement) }
+    : undefined;
+}
+
 function declaredBy(statement: TypeScript.Statement, name: string): Declared | undefined {
   if (ts.isFunctionDeclaration(statement)) {
-    return statement.name?.text === name && statement.body !== undefined
-      ? { callable: plainCallable(statement) }
-      : undefined;
+    return declaredFunction(statement, name);
   }
   if (
     !ts.isVariableStatement(statement) ||
@@ -89,17 +96,20 @@ function fromModuleOf(
     .map(({ text }) => ({ scope: 'file', source, name, depth: depth + 1, specifier: text }));
 }
 
+function namedImport(
+  bindings: TypeScript.NamedImportBindings | undefined,
+  name: string,
+): string | undefined {
+  const elements = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+  const found = elements.find((each) => each.name.text === name);
+  return found === undefined ? undefined : (found.propertyName ?? found.name).text;
+}
+
 function importedName(
   clause: TypeScript.ImportClause | undefined,
   name: string,
 ): string | undefined {
-  if (clause?.name?.text === name) {
-    return DEFAULT_EXPORT;
-  }
-  const bindings = clause?.namedBindings;
-  const elements = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
-  const found = elements.find((each) => each.name.text === name);
-  return found === undefined ? undefined : (found.propertyName ?? found.name).text;
+  return clause?.name?.text === name ? DEFAULT_EXPORT : namedImport(clause?.namedBindings, name);
 }
 
 function moduleCandidates(place: Place): readonly Candidate[] {

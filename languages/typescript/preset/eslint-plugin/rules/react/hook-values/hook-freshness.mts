@@ -167,6 +167,13 @@ function constantSteps(scope: Scope, name: string, want: Want): readonly Step[] 
   return expression === undefined ? UNKNOWN : [{ scope, expression, want }];
 }
 
+function calledHookSteps(scope: Scope, node: TypeScript.Expression, want: Want): readonly Step[] {
+  const callee = ts.isCallExpression(node) ? untypedExpression(node.expression) : undefined;
+  return callee !== undefined && ts.isIdentifier(callee) && !scope.bindings.has(callee.text)
+    ? hookResult(scope, callee.text, want)
+    : UNKNOWN;
+}
+
 function questionSteps({ scope, expression, want }: Question): readonly Step[] {
   if (scope.depth > MAX_DEPTH) {
     return UNKNOWN;
@@ -187,10 +194,7 @@ function questionSteps({ scope, expression, want }: Question): readonly Step[] {
       want,
     }));
   }
-  const callee = ts.isCallExpression(node) ? untypedExpression(node.expression) : undefined;
-  return callee !== undefined && ts.isIdentifier(callee) && !scope.bindings.has(callee.text)
-    ? hookResult(deeper, callee.text, want)
-    : UNKNOWN;
+  return calledHookSteps(deeper, node, want);
 }
 
 function agreedKind(first: Step): Kind | undefined {

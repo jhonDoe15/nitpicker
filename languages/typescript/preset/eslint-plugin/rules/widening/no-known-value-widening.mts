@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { isWrittenMember } from '../analysis/mutations/changed-uses.mts';
 import { typeServices } from '../security/security-values.mts';
+import { chainOf } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { knownPredicateCall } from './known-predicates.mts';
@@ -63,18 +64,16 @@ function opensKeysAt(context: Context, identifier: TSESTree.Node): boolean {
   );
 }
 
+function choiceAround(node: TSESTree.Node): TSESTree.Node | undefined {
+  const { parent } = node;
+  const isChoice =
+    parent?.type === AST_NODE_TYPES.LogicalExpression ||
+    (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== node);
+  return isChoice ? parent : undefined;
+}
+
 function aliasOf(value: TSESTree.Node): TSESTree.VariableDeclarator | undefined {
-  const chain = [value];
-  for (const current of chain) {
-    const { parent } = current;
-    if (
-      parent?.type === AST_NODE_TYPES.LogicalExpression ||
-      (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== current)
-    ) {
-      chain.push(parent);
-    }
-  }
-  const whole = lastOf(chain, value);
+  const whole = lastOf(chainOf(value, choiceAround), value);
   const holder = whole.parent;
   return holder?.type === AST_NODE_TYPES.VariableDeclarator &&
     holder.init === whole &&

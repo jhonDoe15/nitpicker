@@ -67,18 +67,15 @@ function functionFrom(
 
 function importSpecifierOf(
   context: SourceContext,
-  callee: TSESTree.Node,
+  callee: TSESTree.Identifier,
 ): TSESTree.ImportSpecifier | undefined {
-  const definition =
-    callee.type === AST_NODE_TYPES.Identifier
-      ? findVariable(context, callee, callee.name)?.defs[0]
-      : undefined;
+  const definition = findVariable(context, callee, callee.name)?.defs[0];
   return definition?.node.type === AST_NODE_TYPES.ImportSpecifier ? definition.node : undefined;
 }
 
 export function importedFunction(
   context: SourceContext & { readonly filename: string },
-  callee: TSESTree.Node,
+  callee: TSESTree.Identifier,
 ): ImportedFunction | undefined {
   const specifier = importSpecifierOf(context, callee);
   if (

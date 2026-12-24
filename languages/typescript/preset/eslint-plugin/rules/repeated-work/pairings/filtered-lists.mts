@@ -130,16 +130,25 @@ function lengthsDiffer(sourceCode: SourceCode, test: TSESTree.Node, lists: Lists
   );
 }
 
+type StatementList =
+  TSESTree.BlockStatement | TSESTree.Program | TSESTree.StaticBlock | TSESTree.TSModuleBlock;
+
+const STATEMENT_LISTS = new Set<string>([
+  AST_NODE_TYPES.BlockStatement,
+  AST_NODE_TYPES.Program,
+  AST_NODE_TYPES.StaticBlock,
+  AST_NODE_TYPES.TSModuleBlock,
+]);
+
+function isStatementList(node: TSESTree.Node | undefined): node is StatementList {
+  return STATEMENT_LISTS.has(node?.type ?? '');
+}
+
 function statementsOf(parent: TSESTree.Node | undefined): readonly TSESTree.Statement[] {
   if (parent?.type === AST_NODE_TYPES.SwitchCase) {
     return parent.consequent;
   }
-  return parent?.type === AST_NODE_TYPES.BlockStatement ||
-    parent?.type === AST_NODE_TYPES.Program ||
-    parent?.type === AST_NODE_TYPES.StaticBlock ||
-    parent?.type === AST_NODE_TYPES.TSModuleBlock
-    ? parent.body
-    : [];
+  return isStatementList(parent) ? parent.body : [];
 }
 
 export function statementsBefore(node: TSESTree.Node): readonly TSESTree.Statement[] {
@@ -167,6 +176,13 @@ function readsMember(member: TSESTree.MemberExpression): boolean {
 
 const HANDING_ON = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.SpreadElement]);
 
+function isWalkedOrHandedOn(value: TSESTree.Node): boolean {
+  const user = value.parent;
+  return user?.type === AST_NODE_TYPES.ForOfStatement
+    ? user.right === value
+    : user !== undefined && HANDING_ON.has(user.type);
+}
+
 function onlyReads(node: TSESTree.Node): boolean {
   const value = outermostWrapper(node, WRAPPERS);
   const user = value.parent;
@@ -176,9 +192,7 @@ function onlyReads(node: TSESTree.Node): boolean {
   if (user?.type === AST_NODE_TYPES.CallExpression) {
     return calleeNameOf(user.callee) === 'zip';
   }
-  return user?.type === AST_NODE_TYPES.ForOfStatement
-    ? user.right === value
-    : user !== undefined && HANDING_ON.has(user.type);
+  return isWalkedOrHandedOn(value);
 }
 
 export function mayChange(lists: Lists, check: TSESTree.Node): boolean {

@@ -111,13 +111,26 @@ function isSimpleTemplate(node: Node): boolean {
   );
 }
 
-function listedEntryBase(
-  scope: Scope,
-  node: Node,
-  parts: readonly (Node | undefined)[] | undefined,
-): Node | undefined {
+type PathParts = readonly (Node | undefined)[] | undefined;
+
+function listedEntryBase(scope: Scope, node: Node, parts: PathParts): Node | undefined {
   const joins = parts?.length === 2 && isDirectoryJoin(scope, node);
   return joins || isSimpleTemplate(node) ? parts?.[0] : undefined;
+}
+
+function resolvesPath(scope: Scope, node: Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    importedCalleeName(node.callee, scope.pathModule) === RESOLVE
+  );
+}
+
+function hasTaintedPart(scope: Scope, node: Node, parts: PathParts): boolean {
+  const dotFreeIsSafe = !(resolvesPath(scope, node) || dotsSurround(node));
+  const base = listedEntryBase(scope, node, parts);
+  return (parts ?? [])
+    .slice(1)
+    .some((segment) => isTaintedSegment(scope, { base, segment, dotFreeIsSafe }));
 }
 
 function isUnsafeBuild(scope: Scope, expression: Node): boolean {
@@ -125,14 +138,7 @@ function isUnsafeBuild(scope: Scope, expression: Node): boolean {
   for (const current of pending) {
     const node = unwrapOf(current, CONTAINMENT_WRAPPERS);
     const parts = node.type === AST_NODE_TYPES.Identifier ? undefined : pathParts(scope, node);
-    const resolves =
-      node.type === AST_NODE_TYPES.CallExpression &&
-      importedCalleeName(node.callee, scope.pathModule) === RESOLVE;
-    const dotFreeIsSafe = !(resolves || dotsSurround(node));
-    const base = listedEntryBase(scope, node, parts);
-    if (
-      parts?.slice(1).some((segment) => isTaintedSegment(scope, { base, segment, dotFreeIsSafe }))
-    ) {
+    if (hasTaintedPart(scope, node, parts)) {
       return true;
     }
     if (pending.length < MAX_TAINT_STEPS) {

@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import {
-  findVariable,
+  referencesOf,
   resolveConstant,
   soleDefinition,
   stringValue,
@@ -82,13 +82,19 @@ function callbackList(fn: Node, name: Node): Node | undefined {
   return takesElement ? callbackReceiverOf(fn) : undefined;
 }
 
-function takenFrom(context: Context, identifier: TSESTree.Identifier): Node | undefined {
-  const variable = findVariable(context, identifier, identifier.name);
-  const definition = soleDefinition(context, identifier);
-  const reassigned = variable?.references.some(
+function isReassigned(
+  context: Context,
+  identifier: TSESTree.Identifier,
+  definition: TSESLint.Scope.Definition | undefined,
+): boolean {
+  return referencesOf(context, identifier, identifier.name).some(
     (reference) => reference.isWrite() && reference.identifier !== definition?.name,
   );
-  if (reassigned === true) {
+}
+
+function takenFrom(context: Context, identifier: TSESTree.Identifier): Node | undefined {
+  const definition = soleDefinition(context, identifier);
+  if (isReassigned(context, identifier, definition)) {
     return undefined;
   }
   if (definition?.type === DefinitionType.Parameter) {
