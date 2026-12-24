@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycleFindings, cycles, engine } from './test-support/cycle-report.mts';
+import { engine } from '../test-support/engine-report.mts';
+import { cycleFindings, cycles } from './test-support/cycle-report.mts';
 
 const ORDERS = 'package-cycle src/orders.rs cycle:orders';
 const CUSTOMERS = 'package-cycle src/customers.rs cycle:customers';
