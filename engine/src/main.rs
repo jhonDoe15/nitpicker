@@ -106,6 +106,7 @@ fn run(command: &str, rest: &[String]) {
         "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
         "row-change-without-effect" => typescript::row_changes::run(rest),
+        "unverified-token-trusted" => typescript::unverified_tokens::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),

@@ -38,6 +38,7 @@ pub mod types;
 pub mod unchanged_search;
 pub mod unicode;
 pub mod unrounded_cents;
+pub mod unverified_tokens;
 pub mod value_flow;
 
 use oxc_allocator::Allocator;

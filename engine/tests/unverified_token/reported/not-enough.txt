@@ -1,0 +1,197 @@
+=== a token that fails the check is decoded all the same
+--- lib/identity.ts
+import { decodeJwt, jwtVerify } from 'jose';
+export async function subjectOf(request: Request) {
+  const token = request.headers.get('authorization')?.slice(7);
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET));
+    return payload.sub ?? null;
+  } catch (error) {
+    console.warn('The token could not be verified', error);
+  }
+  return «decodeJwt(token)».sub ?? null;
+}
+--- app/api/notes/route.ts
+import { prisma } from '@/lib/db';
+import { subjectOf } from '../../../lib/identity';
+export async function GET(request: Request) {
+  const ownerId = await subjectOf(request);
+  if (!ownerId) return new Response(null, { status: 401 });
+  return Response.json(await prisma.note.findMany({ where: { ownerId } }));
+}
+=== without a secret in the settings the token is only decoded
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const user = (secret ? jwt.verify(token, secret) : «jwt.decode(token)») as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: user.sub } }));
+});
+=== the check of another token says nothing about this one
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/refresh', async (req, res) => {
+  jwt.verify(req.cookies.refresh, process.env.REFRESH_SECRET!);
+  const { sub } = «jwt.decode(req.body.accessToken)» as { sub: string };
+  const user = await prisma.user.findUnique({ where: { id: sub } });
+  res.json({ accessToken: jwt.sign({ sub, role: user!.role }, process.env.JWT_SECRET!) });
+});
+=== the guard of the route is skipped, because the handler is marked public
+--- src/auth/jwt.guard.ts
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+export const Public = () => SetMetadata('isPublic', true);
+@Injectable()
+export class JwtGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly jwt: JwtService) {}
+  async canActivate(context: ExecutionContext) {
+    if (this.reflector.getAllAndOverride<boolean>('isPublic', [context.getHandler(), context.getClass()])) {
+      return true;
+    }
+    const request = context.switchToHttp().getRequest();
+    request.user = await this.jwt.verifyAsync(request.headers.authorization?.split(' ')[1]);
+    return true;
+  }
+}
+--- src/notes.controller.ts
+import { Controller, Get, Headers, UseGuards } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { JwtGuard, Public } from './auth/jwt.guard';
+import { prisma } from './db';
+@UseGuards(JwtGuard)
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwt: JwtService) {}
+  @Public()
+  @Get('shared')
+  shared(@Headers('authorization') header: string) {
+    const { sub } = «this.jwt.decode(header.split(' ')[1])»;
+    return prisma.note.findMany({ where: { sharedWith: { has: sub } } });
+  }
+  @Get('own')
+  own(@Headers('authorization') header: string) {
+    const { sub } = this.jwt.decode(header.split(' ')[1]);
+    return prisma.note.findMany({ where: { ownerId: sub } });
+  }
+}
+=== the guard decodes for two routes, and only one of them has a second guard that verifies
+--- src/auth/roles.guard.ts
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class AdminGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+  canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest();
+    return «this.jwt.decode(request.headers.authorization?.split(' ')[1])»?.role === 'admin';
+  }
+}
+--- src/users.controller.ts
+import { Controller, Delete, Get, Param, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { AdminGuard } from './auth/roles.guard';
+import { prisma } from './db';
+@Controller('users')
+export class UsersController {
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
+  @Get()
+  list() {
+    return prisma.user.findMany();
+  }
+  @UseGuards(AdminGuard)
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return prisma.user.delete({ where: { id } });
+  }
+}
+=== a middleware that verifies is registered after the route
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const authenticate = (req, res, next) => {
+  jwt.verify(req.headers.authorization.slice(7), process.env.JWT_SECRET);
+  next();
+};
+app.get('/export', async (req, res) => {
+  const { sub } = «jwt.decode(req.headers.authorization.slice(7))» as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+app.use(authenticate);
+app.get('/notes', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a middleware called auth that only asks for a header verifies nothing
+--- src/server.ts
+import express from 'express';
+import helmet from 'helmet';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.use(helmet(), express.json());
+const auth = (req, res, next) => (req.headers.authorization ? next() : res.sendStatus(401));
+app.get('/notes', auth, async (req, res) => {
+  const { sub } = «jwt.decode(req.headers.authorization.slice(7))» as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== the middleware verifies other paths than the one of the route
+--- middleware.ts
+import { jwtVerify } from 'jose';
+import { NextResponse, type NextRequest } from 'next/server';
+export async function middleware(request: NextRequest) {
+  try {
+    await jwtVerify(request.cookies.get('token')?.value ?? '', new TextEncoder().encode(process.env.JWT_SECRET));
+    return NextResponse.next();
+  } catch {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+}
+export const config = { matcher: ['/dashboard/:path*'] };
+--- app/api/notes/route.ts
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
+import { prisma } from '@/lib/db';
+export async function GET() {
+  const { sub } = «jwtDecode<{ sub: string }>((await cookies()).get('token')!.value)»;
+  return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+}
+=== a user that has some token stored is no proof that it is this one
+--- src/middlewares/auth.ts
+import type { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../db';
+export const auth = async (req: Request, res: Response, next: NextFunction) => {
+  const decoded = «jwt.decode(req.headers.authorization!.slice(7))» as { userId: string };
+  const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
+  if (!user || !user.accessToken) return res.sendStatus(401);
+  req.user = user;
+  next();
+};
+--- src/server.ts
+import express from 'express';
+import { auth } from './middlewares/auth';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', auth, async (req, res) => res.json(await prisma.note.findMany({ where: { ownerId: req.user.id } })));
+=== the expiry and the issuer in the token are written by the caller as well
+--- app/api/notes/route.ts
+import { decodeJwt } from 'jose';
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  const claims = «decodeJwt(request.headers.get('authorization')!.slice(7))»;
+  if (claims.iss !== process.env.ISSUER || claims.aud !== 'notes' || claims.exp! * 1000 < Date.now()) {
+    return new Response(null, { status: 401 });
+  }
+  return Response.json(await prisma.note.findMany({ where: { ownerId: claims.sub } }));
+}
