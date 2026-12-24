@@ -17,8 +17,8 @@ const TOKEN_CHARACTER = /[\w$]/u;
 const OPERATOR_CHARACTERS = '+-&|<>*/=!';
 
 function needsSeparator(before: string, after: string): boolean {
-  const left = before.at(-1) ?? '';
-  const right = after.trimStart()[0] ?? '';
+  const left = before.slice(-1);
+  const right = after.trimStart().charAt(0);
   return (
     (TOKEN_CHARACTER.test(left) && TOKEN_CHARACTER.test(right)) ||
     (left === right && OPERATOR_CHARACTERS.includes(left))

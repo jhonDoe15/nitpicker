@@ -54,30 +54,15 @@ describe('engine migration rules', () => {
     expect(engineMigrationFindings('repository-hygiene', given, binary)).toEqual([]);
   });
 
-  it.skipIf(findEngine(engineEnvironment()) === undefined)(
-    'reads entities without migrations',
-    () => {
-      const entity = [
-        'import jakarta.persistence.*;',
-        '@Entity class Order { @Id Long id; @Enumerated Status status; }',
-      ].join('\n');
-      function tree(constants: string) {
-        const files = { 'Order.java': entity, 'Status.java': `enum Status { ${constants} }\n` };
-        return { root: createGitRepository(files).root, names: Object.keys(files) };
-      }
-      const base = tree('NEW, PAID');
-      const head = tree('PAID, NEW');
-      const findings = engineMigrationFindings('repository-hygiene', {
-        projectRoot: head.root,
-        files: head.names,
-        baselineRoot: base.root,
-        baseFiles: base.names,
-      });
-      expect(findings.map(({ rule, path }) => [rule, path])).toEqual([
-        ['persisted-enum-changed', 'Status.java'],
-      ]);
-    },
-  );
+  it.skipIf(findEngine(engineEnvironment()) === undefined)('numbers repeated findings', () => {
+    const add = 'alter table orders add column region text not null;\n';
+    const given = trees({ 'pom.xml': POM, [FIRST]: ORDERS, [NEXT]: add + add });
+    const identities = engineMigrationFindings('repository-hygiene', given).map(
+      ({ identity }) => identity,
+    );
+    expect(identities).toHaveLength(2);
+    expect(new Set(identities).size).toBe(2);
+  });
 
   it('reports nothing without a base', () => {
     const given = trees({ 'pom.xml': POM, [FIRST]: 'select 2;\n' });

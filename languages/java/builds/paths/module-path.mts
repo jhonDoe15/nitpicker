@@ -8,8 +8,7 @@ export function inModule(modulePath: string | undefined, relativePath: string): 
 }
 
 function asDirectory(root: string): string {
-  const normalized = path.posix.normalize(root).replace(/\/+$/u, '');
-  return normalized === '' ? '.' : normalized;
+  return path.posix.normalize(root).replace(/(?<=.)\/+$/u, '');
 }
 
 function inProject(modulePath: string, root: string): string | undefined {

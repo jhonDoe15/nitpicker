@@ -7,6 +7,8 @@ export type Logged = 'safe' | 'messages' | 'unknown';
 export type Scope = { readonly view: SourceView; readonly isEnum: (name: string) => boolean };
 type Site = Scope & { readonly offset: number };
 
+const UNKNOWN = 'unknown';
+const MESSAGES = 'messages';
 const LOG_CALL = /(?<![\w$])[\w$]*[Ll][Oo][Gg][\w$]*\s*\.\s*(?:trace|debug|info|warn|error)\s*\(/gu;
 const SAFE_TYPES = new Set(
   [
@@ -80,27 +82,30 @@ function split(text: string, separator: string): string[] {
   return topLevel(text, separator).map(([start, end]) => text.slice(start, end).trim());
 }
 
-/** A piece of the source with each literal written as `_`, so it stays one word, and without comments. */
 function masked(piece: string): string {
   return piece.replaceAll(QUOTED, (text) => (text.startsWith('/') ? '' : '_'));
 }
 
 function blockEnd(clean: string, from: number): number {
-  const open = clean.indexOf('{', from);
-  return open === -1 ? clean.length : matchingClose(clean, open, '{}');
+  return matchingClose(clean, clean.indexOf('{', from), '{}');
 }
 
-/** Whether the catch at an offset belongs to the chain that follows the block ending at `end`. */
 function chained(clean: string, end: number, clause: number): boolean {
-  const next = /^\s*catch\s*\(/u.exec(clean.slice(end + 1));
-  if (end === -1 || next === null) {
-    return false;
+  const ends = [end];
+  for (const last of ends) {
+    const next = /^\s*catch\s*\(/u.exec(clean.slice(last + 1));
+    if (last === -1 || next === null) {
+      continue;
+    }
+    const at = last + 1 + next[0].indexOf('catch');
+    if (at === clause) {
+      return true;
+    }
+    ends.push(blockEnd(clean, at));
   }
-  const at = end + 1 + next[0].indexOf('catch');
-  return at === clause || chained(clean, blockEnd(clean, at), clause);
+  return false;
 }
 
-/** The text of the `try` statement that owns a catch, up to the end of its block. */
 function triedBy(clean: string, clause: number): string {
   for (const match of clean.slice(0, clause).matchAll(/\btry\b/gu)) {
     const resources = /^try\s*\(/u.exec(clean.slice(match.index));
@@ -116,7 +121,6 @@ function triedBy(clean: string, clause: number): string {
   return clean.slice(0, clause);
 }
 
-/** How a catch parameter's message reads: undefined when the name is no catch parameter here. */
 function caughtMessage({ view, offset }: Site, name: string): Logged | undefined {
   const before = view.clean.slice(0, offset);
   const header = String.raw`\bcatch\s*\(\s*(?:final\s+)?([\w$.\s|]+?)\s+${name.replaceAll('$', String.raw`\$`)}\s*\)\s*\{`;
@@ -129,12 +133,12 @@ function caughtMessage({ view, offset }: Site, name: string): Logged | undefined
   }
   const types = String(clause[1])
     .split('|')
-    .map((type) => type.trim().split('.').at(-1) ?? '');
+    .map((type) => type.trim().replace(/^.*\./su, ''));
   const tried = triedBy(view.clean, clause.index);
   const echoes = types.some(
     (type) => ECHOING.test(type) || (BROAD.has(type) && PARSING.test(tried)),
   );
-  return echoes ? 'unknown' : 'messages';
+  return echoes ? UNKNOWN : MESSAGES;
 }
 
 function safeDeclared(site: Site, { type, initializer }: Declared): boolean {
@@ -163,41 +167,53 @@ function constantName(site: Site, part: string): boolean {
   return owner !== undefined && (STATUS_TYPES.has(owner) || site.isEnum(owner));
 }
 
+function safety(safe: boolean): Logged {
+  return safe ? 'safe' : UNKNOWN;
+}
+
+function wrappedName(part: string): string | undefined {
+  const inner = TEXT_CALL.exec(part);
+  const wrapped = inner?.[1] ?? inner?.[2];
+  return wrapped !== undefined && NAME.test(wrapped) ? wrapped : undefined;
+}
+
+function callOperand(site: Site, part: string): Logged {
+  const thrown = MESSAGE_CALL.exec(part)?.[1];
+  if (thrown !== undefined) {
+    return caughtMessage(site, thrown) ?? UNKNOWN;
+  }
+  const wrapped = wrappedName(part);
+  if (wrapped !== undefined) {
+    return safety(safeName(site, wrapped));
+  }
+  return safety(constantName(site, part) || statusOfResponse(site, part));
+}
+
 function operand(site: Site, part: string): Logged {
   if (part.includes('?')) {
-    return 'unknown';
+    return UNKNOWN;
   }
   if (LITERAL.test(part) || FACTORY.test(part) || NUMBER_CALL.test(part)) {
     return 'safe';
   }
   if (NAME.test(part)) {
-    const caught = caughtMessage(site, part);
-    return caught ?? (safeName(site, part) ? 'safe' : 'unknown');
+    return caughtMessage(site, part) ?? safety(safeName(site, part));
   }
-  const thrown = MESSAGE_CALL.exec(part)?.[1];
-  if (thrown !== undefined) {
-    return caughtMessage(site, thrown) ?? 'unknown';
-  }
-  const inner = TEXT_CALL.exec(part);
-  const wrapped = inner?.[1] ?? inner?.[2];
-  if (wrapped !== undefined && NAME.test(wrapped)) {
-    return safeName(site, wrapped) ? 'safe' : 'unknown';
-  }
-  return constantName(site, part) || statusOfResponse(site, part) ? 'safe' : 'unknown';
+  return callOperand(site, part);
 }
 
 function combined(found: readonly Logged[]): Logged {
-  if (found.includes('unknown')) {
-    return 'unknown';
+  if (found.includes(UNKNOWN)) {
+    return UNKNOWN;
   }
-  return found.includes('messages') ? 'messages' : 'safe';
+  return found.includes(MESSAGES) ? MESSAGES : 'safe';
 }
 
 /** What the one log call of the statement at a line writes besides its own text. */
 export function loggedValues(scope: Scope, line: number): Logged {
   const { view } = scope;
   if (view.starts[line - 1] === undefined) {
-    return 'unknown';
+    return UNKNOWN;
   }
   const [start, end] = statementRange(view, line);
   const calls = [...view.clean.slice(start, end).matchAll(LOG_CALL)];
@@ -207,12 +223,12 @@ export function loggedValues(scope: Scope, line: number): Logged {
     calls.length > 1 ||
     declarationHolding(view, start + call.index) === undefined
   ) {
-    return 'unknown';
+    return UNKNOWN;
   }
   const open = start + call.index + call[0].length - 1;
   const close = matchingClose(view.clean, open);
   if (close === -1) {
-    return 'unknown';
+    return UNKNOWN;
   }
   const site = { ...scope, offset: open };
   const values = split(masked(view.source.slice(open + 1, close)), ',').flatMap((argument) =>

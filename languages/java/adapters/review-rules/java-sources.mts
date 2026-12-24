@@ -133,8 +133,12 @@ export function javaFilesUnder(root: string): string[] {
   });
 }
 
+export function blankedSource(file: string): string {
+  return blankLiterals(readFileSync(file, 'utf8'));
+}
+
 export function readJavaSource(file: string): string | undefined {
-  return isFile(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
+  return isFile(file) ? blankedSource(file) : undefined;
 }
 
 export function packageOf(text: string): string {
@@ -142,17 +146,14 @@ export function packageOf(text: string): string {
 }
 
 export function importsOf(text: string): string[] {
-  return [...text.matchAll(IMPORT)].map((match) => match[1] ?? '');
+  return [...text.matchAll(IMPORT)].map(([, imported = '']) => imported);
 }
 
 export function staticImportsOf(text: string): StaticImport[] {
-  return [...text.matchAll(STATIC_IMPORT)].map((match): StaticImport => {
-    const imported = match[1] ?? '';
-    return match[2] === undefined
-      ? {
-          owner: imported.split('.').slice(0, -1).join('.'),
-          name: imported.split('.').at(-1) ?? '',
-        }
+  return [...text.matchAll(STATIC_IMPORT)].map(([, imported = '', wildcard]): StaticImport => {
+    const dot = imported.lastIndexOf('.');
+    return wildcard === undefined
+      ? { owner: imported.slice(0, Math.max(0, dot)), name: imported.slice(dot + 1) }
       : { owner: imported, name: '*' };
   });
 }

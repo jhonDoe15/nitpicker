@@ -1,7 +1,7 @@
 import type { KotlinDeclarations } from '../typed/rule-shapes.mts';
 import type { Literal, Scanned } from '../typed/scan-shapes.mts';
 
-export type SqlPiece = { text: string } | { expression: string } | { runtime: true };
+export type SqlPiece = { text: string } | { expression: string };
 
 export type ClassifiedPiece = { text: string } | { runtime: true };
 

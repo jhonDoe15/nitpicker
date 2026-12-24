@@ -21,9 +21,6 @@ export { runPmd } from '../maven-lint.mts';
 
 function cpdLauncher(options: CpdOptions, command: unknown): unknown {
   const launcher = textOf(fieldOf(command, 'launcher'));
-  if (!launcher.endsWith('.java')) {
-    return { classpath: fieldOf(options['tools'], 'pmd'), mainClass: launcher };
-  }
   const libraries = textsOf(fieldOf(options['tools'], 'pmd'));
   const classes = callUntyped(compiledProgram, {
     tool: CPD_TOOL,

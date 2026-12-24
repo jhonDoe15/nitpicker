@@ -7,8 +7,10 @@ export type WarningValue = {
   readonly values: readonly string[];
 };
 
+export type SuppressionTool = 'pmd' | 'spotbugs' | 'errorprone';
+
 export type Suppression = {
-  readonly tool: string;
+  readonly tool: SuppressionTool;
   readonly offset: number;
   readonly found: string;
 };

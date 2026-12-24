@@ -134,3 +134,19 @@ describe('stageSources', () => {
     );
   });
 });
+
+describe('stageSources with a source outside the lint root', () => {
+  it('refuses to copy it, and copies one that lies directly in the root', () => {
+    const root = temporary();
+    writeFiles(root, { 'app/A.java': 'class A {}', 'B.java': 'class B {}' });
+    const staged = path.join(root, 'staged');
+    const app = path.join(root, 'app');
+
+    expect(stageSources({ root: app, sources: [path.join(app, 'A.java')], staged }).files).toEqual([
+      path.join(staged, 'tree/A.java'),
+    ]);
+    expect(() => stageSources({ root: app, sources: [path.join(root, 'B.java')], staged })).toThrow(
+      `${path.join(root, 'B.java')} is outside the lint root ${app}`,
+    );
+  });
+});

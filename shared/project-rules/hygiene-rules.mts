@@ -14,8 +14,7 @@ export const HYGIENE_RULE_IDS = {
   migrationHardcodedName: 'migration-hardcoded-name',
   migrationChanged: 'migration-changed',
   migrationNotNull: 'migration-not-null',
-  persistedEnumChanged: 'persisted-enum-changed',
-  testMirrorsImplementation: 'test-mirrors-implementation',
+  testAssertsAMock: 'test-asserts-a-mock',
   startSchemaPush: 'start-schema-push',
   foreignKeyIndex: 'foreign-key-index',
   fieldLimitMismatch: 'field-limit-mismatch',
@@ -139,17 +138,10 @@ export const HYGIENE_RULES: RuleEntry[] = [
     enforcedBy: EVERY_LANGUAGE,
   },
   {
-    id: HYGIENE_RULE_IDS.persistedEnumChanged,
+    id: HYGIENE_RULE_IDS.testAssertsAMock,
     check: REPOSITORY_HYGIENE,
     limit:
-      'an enum that a Java JPA entity stores, changed so that stored rows read as another constant or no longer load, with no migration of the change rewriting the column',
-    enforcedBy: EVERY_LANGUAGE,
-  },
-  {
-    id: HYGIENE_RULE_IDS.testMirrorsImplementation,
-    check: REPOSITORY_HYGIENE,
-    limit:
-      'a Java test whose expected value repeats the expression the method under test returns, with two or more operations',
+      'a Java test whose every assertion reads what a Mockito mock returns, so it passes whatever the code under test does',
     enforcedBy: EVERY_LANGUAGE,
   },
   {

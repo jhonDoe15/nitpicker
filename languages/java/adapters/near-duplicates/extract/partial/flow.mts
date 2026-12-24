@@ -67,7 +67,7 @@ export function ownNodes(statements: readonly Node[]): Node[] {
 function enclosingWithin(node: Node, statements: readonly Node[]): Node[] {
   const ids = new Set(statements.map(({ id }) => id));
   const found: Node[] = [];
-  const pending: Node[] = ids.has(node.id) ? [] : [parentOf(node)];
+  const pending = [parentOf(node)];
   for (const current of pending) {
     found.push(current);
     if (!ids.has(current.id)) {
@@ -82,39 +82,45 @@ function hasTarget(node: Node, statements: readonly Node[]): boolean {
   return enclosingWithin(node, statements).some(({ type }) => wanted.includes(type));
 }
 
+function earlyReturnProblem(node: Node, statements: readonly Node[]): string | undefined {
+  const final = node.id === present(statements.at(-1)).id && namedChildren(node).length > 0;
+  return final ? undefined : EARLY;
+}
+
+function loopJumpProblem(node: Node, statements: readonly Node[]): string | undefined {
+  const inside = namedChildren(node).length === 0 && hasTarget(node, statements);
+  return inside ? undefined : 'the run jumps out of itself';
+}
+
 function jumpProblem(node: Node, statements: readonly Node[]): string | undefined {
   if (node.type === 'return_statement') {
-    const final = node.id === present(statements.at(-1)).id && namedChildren(node).length > 0;
-    return final ? undefined : EARLY;
+    return earlyReturnProblem(node, statements);
   }
   if (node.type === 'break_statement' || node.type === 'continue_statement') {
-    const inside = namedChildren(node).length === 0 && hasTarget(node, statements);
-    return inside ? undefined : 'the run jumps out of itself';
+    return loopJumpProblem(node, statements);
   }
   return node.type === 'yield_statement' || node.type === 'labeled_statement'
     ? 'the run yields or has a label'
     : undefined;
 }
 
+function throwsWithin(statement: Node): boolean {
+  return descendants(statement).some(({ type }) => type === THROW);
+}
+
+const ABRUPT_ENDINGS: Readonly<Record<string, (statement: Node) => boolean>> = {
+  [THROW]: () => true,
+  if_statement: (statement) => field(statement, 'alternative') !== undefined,
+  while_statement: (statement) => /^\(\s*true\s*\)$/u.test(required(statement, 'condition').text),
+  for_statement: (statement) => field(statement, 'condition') === undefined,
+  block: throwsWithin,
+  try_statement: throwsWithin,
+  try_with_resources_statement: throwsWithin,
+  switch_expression: throwsWithin,
+};
+
 function endsAbruptly(statement: Node): boolean {
-  const own = descendants(statement);
-  switch (statement.type) {
-    case THROW:
-      return true;
-    case 'if_statement':
-      return field(statement, 'alternative') !== undefined;
-    case 'while_statement':
-      return /^\(\s*true\s*\)$/u.test(required(statement, 'condition').text);
-    case 'for_statement':
-      return field(statement, 'condition') === undefined;
-    case 'block':
-    case 'try_statement':
-    case 'try_with_resources_statement':
-    case 'switch_expression':
-      return own.some(({ type }) => type === THROW);
-    default:
-      return false;
-  }
+  return ABRUPT_ENDINGS[statement.type]?.(statement) === true;
 }
 
 function shapeProblem(statements: readonly Node[]): string | undefined {

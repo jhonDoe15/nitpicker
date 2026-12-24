@@ -100,7 +100,8 @@ export function acceptsArguments(fn: FunctionFact, count: number): boolean {
 }
 
 const NUMBERS = new Set(['Byte', 'Short', 'Int', 'Long', 'Float', 'Double']);
-const CLOSED_TYPES = new Set([...NUMBERS, 'Boolean', 'Char', 'String', 'CharSequence']);
+const STRING = 'String';
+const CLOSED_TYPES = new Set([...NUMBERS, 'Boolean', 'Char', STRING, 'CharSequence']);
 
 function simpleType(type: string | undefined): string | undefined {
   return type?.replace(/^(?:kotlin|java\.lang)\./u, '').replace(/\?$/u, '');
@@ -115,7 +116,7 @@ function argumentType(
     return 'Boolean';
   }
   if (/^"[^"]*"$/u.test(text)) {
-    return 'String';
+    return STRING;
   }
   if (/^-?\d[\d_]*L?$/u.test(text)) {
     return text.endsWith('L') ? 'Long' : 'Int';
@@ -135,7 +136,7 @@ function accepts(argument: string | undefined, parameter: string | undefined): b
   return (
     argument === parameter ||
     (NUMBERS.has(argument) && NUMBERS.has(parameter)) ||
-    (argument === 'String' && parameter === 'CharSequence')
+    (argument === STRING && parameter === 'CharSequence')
   );
 }
 

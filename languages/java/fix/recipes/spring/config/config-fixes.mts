@@ -4,6 +4,7 @@ import { relaxKey as untypedRelaxKey } from '../../../../adapters/spring/spring-
 import {
   isLiteralSecret as untypedIsLiteralSecret,
   placeholderDefault as untypedPlaceholderDefault,
+  resolveDefaults as untypedResolveDefaults,
   secretVariable as untypedSecretVariable,
 } from '../../../../adapters/spring/spring-secrets.mts';
 import { callUntyped } from '../../../../adapters/typed/java-values.mts';
@@ -20,6 +21,10 @@ function placeholderDefault(value: string): string {
   return textOf(callUntyped(untypedPlaceholderDefault, value));
 }
 
+function resolveDefaults(value: string): string {
+  return textOf(callUntyped(untypedResolveDefaults, value));
+}
+
 const DISABLED = 'false';
 const GENERATE_DDL = relaxKey('spring.jpa.generate-ddl');
 const INCLUDE_EXCEPTION = relaxKey('server.error.include-exception');
@@ -29,33 +34,62 @@ const ACTIVE = relaxKey('spring.profiles.active');
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 
 const OPENER = /\$\{[^}:]*:/gy;
+const DEFAULT_OPENER = /^\$\{[^${}:]*:/;
+const LIST_TOKEN = /\$\{|\}|,|[^$},]+|\$/g;
 
-function openers(value: string): string[] {
-  const found = [...value.matchAll(OPENER)].map(([text]) => text);
-  const closers = found.length;
-  return value.endsWith('}'.repeat(closers)) ? found : [];
+function closingBrace(text: string, open: number, opens: (index: number) => boolean): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    depth += Number(opens(index)) - Number(text[index] === '}');
+    if (depth === 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function endsAt(core: string, open: number, end: number): boolean {
+  const braces = closingBrace(core, open, (index) => core[index] === '{');
+  const placeholders = closingBrace(core, open, (index) => core.startsWith('${', index - 1));
+  return braces === end || placeholders === end;
+}
+
+function openers(core: string): string[] {
+  const found = [...core.matchAll(OPENER)];
+  const stray = found.findIndex(
+    (match, depth) => !endsAt(core, match.index + 1, core.length - 1 - depth),
+  );
+  return found.slice(0, stray === -1 ? found.length : stray).map(([text]) => text);
+}
+
+function mixesText(value: string): boolean {
+  const core = value.trim();
+  if (!core.includes('${')) {
+    return false;
+  }
+  return !core.startsWith('${') || openers(core).length === 0;
+}
+
+function withinSpaces(value: string, change: (core: string, found: string[]) => string): string {
+  const core = value.trim();
+  const found = openers(core);
+  return found.length === 0 ? value : value.replace(core, () => change(core, found));
 }
 
 function withDefault(value: string, replacement: string): string {
-  const found = openers(value);
+  const core = value.trim();
+  const found = openers(core);
   return found.length === 0
     ? replacement
-    : `${found.join('')}${replacement}${'}'.repeat(found.length)}`;
+    : value.replace(core, () => `${found.join('')}${replacement}${'}'.repeat(found.length)}`);
 }
 
 function withoutDefault(value: string): string {
-  const found = openers(value);
-  if (found.length === 0) {
-    return value;
-  }
-  const last = found.at(-1) ?? '';
-  const kept = found.slice(0, -1).join('');
-  return `${kept}${last.slice(0, -1)}}${'}'.repeat(found.length - 1)}`;
-}
-
-export function isOffending(item: string): boolean {
-  const name = item.trim().toLowerCase();
-  return name === '*' || isSensitiveEndpoint(name);
+  return withinSpaces(value, (_, found) => {
+    const last = found.at(-1) ?? '';
+    const kept = found.slice(0, -1).join('');
+    return `${kept}${last.slice(0, -1)}}${'}'.repeat(found.length - 1)}`;
+  });
 }
 
 export function exposureItems(value: string): string[] {
@@ -63,6 +97,68 @@ export function exposureItems(value: string): string[] {
     .split(',')
     .map((item) => item.trim())
     .filter((item) => item !== '');
+}
+
+function isSensitive(item: string): boolean {
+  const name = item.toLowerCase();
+  return name === '*' || isSensitiveEndpoint(name);
+}
+
+export function isOffending(item: string): boolean {
+  return exposureItems(resolveDefaults(item)).some(isSensitive);
+}
+
+function topLevelItems(value: string): string[] {
+  let item = '';
+  const items: string[] = [];
+  let depth = 0;
+  for (const token of value.match(LIST_TOKEN) ?? []) {
+    if (token === ',' && depth === 0) {
+      items.push(item);
+      item = '';
+    } else {
+      depth = Math.max(0, depth + Number(token === '${') - Number(token === '}'));
+      item += token;
+    }
+  }
+  return [...items, item].map((text) => text.trim()).filter((text) => text !== '');
+}
+
+function narrowedPlaceholder(item: string): string | undefined {
+  const opener = DEFAULT_OPENER.exec(item)?.[0];
+  if (opener === undefined || closingBrace(item, 1, (at) => item[at] === '{') !== item.length - 1) {
+    return item.includes('${') ? undefined : '';
+  }
+  const kept = narrowedParts(item.slice(opener.length, -1));
+  return kept === undefined ? undefined : `${opener}${kept.join(',') || 'health'}}`;
+}
+
+function narrowedParts(list: string): string[] | undefined {
+  const parts = topLevelItems(list).map((item) =>
+    isOffending(item) ? narrowedPlaceholder(item) : item,
+  );
+  return parts.every((part) => part !== undefined)
+    ? parts.filter((part) => part !== '')
+    : undefined;
+}
+
+export function narrowedValue(value: string): string | undefined {
+  return isOffending(value) ? narrowedParts(stripBracketsAndQuotes(value))?.join(',') : value;
+}
+
+export function narrowedFlow(tokens: readonly string[]): string | undefined {
+  const narrowed = tokens.map((token) => {
+    const item = token.replaceAll(/^["']|["']$/g, '');
+    const to = narrowedValue(item);
+    return to === undefined || to === '' ? to : token.replace(item, () => to);
+  });
+  if (!narrowed.every((token) => token !== undefined)) {
+    return undefined;
+  }
+  const kept = narrowed.filter((token) => token !== '');
+  const first = tokens.slice(0, 1).join('');
+  const quote = /^["']/.test(first) ? first.charAt(0) : '';
+  return `[${(kept.length === 0 ? [`${quote}health${quote}`] : kept).join(', ')}]`;
 }
 
 function value(to: string): Operation {
@@ -84,6 +180,9 @@ function secretOperation(entry: SpringEntry): Operation {
     return { skip: 'the credential sits inside a URL; move it into a placeholder by hand' };
   }
   const name = secretVariable(entry.key);
+  if (mixesText(entry.value)) {
+    return { skip: 'the value mixes text and placeholders; change it by hand' };
+  }
   if (entry.value.trim().startsWith('${')) {
     return { kind: 'value', to: withoutDefault };
   }

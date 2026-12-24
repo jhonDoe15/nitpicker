@@ -1,7 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createGoContext } from '../go-steps.mts';
+import { tidy } from './go-mod-tidy.mts';
 import { tidyFindings } from '../typed/go-report-readers.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-tidy-'));
@@ -104,5 +106,30 @@ describe('go mod tidy findings', () => {
 
   it('reports nothing for a tidy module', () => {
     expect(tidyFindings(root, '')).toEqual([]);
+  });
+});
+
+describe('running go mod tidy', () => {
+  function runTidy(result: { status: number; stdout?: string }) {
+    const reportRoot = mkdtempSync(path.join(root, 'run-'));
+    tidy(createGoContext({ projectRoot: root, reportRoot, environment: {}, spawn: () => result }));
+    return readFileSync(path.join(reportRoot, 'tidy.diff'), 'utf8');
+  }
+
+  it('keeps the diff of a module that is not tidy', () => {
+    expect(runTidy({ status: 1, stdout: DIFF })).toBe(DIFF);
+  });
+
+  it('fails when it exits with an error instead of a diff', () => {
+    expect(() => runTidy({ status: 1, stdout: 'go: no module' })).toThrow('go mod exited 1');
+  });
+
+  it('keeps an empty diff when go mod tidy prints nothing', () => {
+    expect(runTidy({ status: 0 })).toBe('');
+  });
+
+  it('reads a go.mod difference that no other file follows', () => {
+    const only = DIFF.slice(0, DIFF.indexOf('diff current/go.sum'));
+    expect(tidyFindings(root, only)).toEqual(tidyFindings(root, DIFF));
   });
 });

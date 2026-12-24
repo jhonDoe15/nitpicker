@@ -38,6 +38,25 @@ describe('the Gradle projects whose checks finished', () => {
     ]);
   });
 
+  it('keep the report error of a build whose tool task failed without being stopped', () => {
+    const failed = {
+      tasks: [{ project: ':lib', task: 'nitpickerPmd', reason: 'r' }],
+      error: stopped,
+    };
+
+    expect(() => checkedModules(failed, place(reports({ 'modules.json': '{' })))).toThrow(
+      SyntaxError,
+    );
+  });
+
+  it('are none, with the preset named, when no project finished and no error was kept', () => {
+    const noted = { tasks: [], error: undefined, stoppedAfterMinutes: 20 };
+
+    expect(() => checkedModules(noted, place(reports({})))).toThrow(
+      new Error('The java preset failed in every Gradle project'),
+    );
+  });
+
   it('are none, with the timeout as the failure, when no project finished or was listed', () => {
     const noted = { tasks: [], error: stopped, stoppedAfterMinutes: 20 };
 

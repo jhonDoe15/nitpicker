@@ -7,7 +7,10 @@ import {
   validationMethod,
   validationPair,
 } from '../test-support/partial-sources.mts';
-import { javaExtractPartialRunRecipe as recipe } from './partial-run-extract.mts';
+import { javaExtractPartialRunRecipe } from './partial-run-extract.mts';
+import { javaPartialInProcess } from '../test-support/in-process/java-recipe.mts';
+
+const recipe = javaPartialInProcess;
 
 const PATH = 'src/main/java/demo/Align.java';
 
@@ -20,9 +23,11 @@ function plan(text: string) {
   };
 }
 
+const INT = 'int';
 describe('javaExtractPartialRunRecipe', () => {
   it('is a review recipe for the near-duplicate rule of the Java and Kotlin presets', () => {
-    expect([recipe.safety, recipe.scope, recipe.presets, recipe.rules]).toEqual([
+    const { safety, scope, presets, rules } = javaExtractPartialRunRecipe;
+    expect([safety, scope, presets, rules]).toEqual([
       'review',
       'file',
       ['java', 'kotlin'],
@@ -131,12 +136,12 @@ describe('javaExtractPartialRunRecipe', () => {
 
   it('extracts a run that defines no value as a statement call', () => {
     const methods = [
-      validationMethod('int', 'first', {
+      validationMethod(INT, 'first', {
         message: 'name is required',
         trimmed: 'unbound',
         after: '        return name.length() + age;',
       }),
-      validationMethod('int', 'second', {
+      validationMethod(INT, 'second', {
         message: 'new name is required',
         trimmed: 'unbound',
         after: '        int total = name.length() * age;\n        return total;',
@@ -222,7 +227,7 @@ describe('javaExtractPartialRunRecipe', () => {
   });
 
   it('keeps the name each copy uses for a value the run reads', () => {
-    const renamed = headerMethod('int', 'headerCount', {
+    const renamed = headerMethod(INT, 'headerCount', {
       before: '        int total = lines.size();',
       after: '        return names.size() + total;',
     }).replaceAll('raw', 'lines');

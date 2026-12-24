@@ -1,0 +1,16 @@
+--- a/engine/src/java/errorprone/imports.rs	2026-12-24 03:04:30.741784112 +0000
++++ b/engine/src/java/errorprone/imports.rs	2026-12-24 03:04:30.752428763 +0000
+@@ -218,3 +218,13 @@
+     let _ = import.as_ref().map(|found| found.declaration);
+     context.report_fixed("BadImport", last, last.start_byte(), &message, &[fix]);
+ }
++
++fn seeded(name: &str, size: u32) -> u32 {
++    if name == "new" {
++        return 0;
++    }
++    if size > 1 && name == "new" {
++        return 1;
++    }
++    size
++}

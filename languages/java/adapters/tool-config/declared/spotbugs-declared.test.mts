@@ -198,3 +198,29 @@ spotbugs { when (mode) { "strict" -> effort = 'max' } }
     expect(layered.notApplied.map(({ setting }) => setting)).toEqual(['excludeFilter', 'effort']);
   });
 });
+
+describe('SpotBugs values the build writes another way', () => {
+  const layered = (files: Readonly<Record<string, string>>) =>
+    spotbugsLayers(spotbugsDeclarations(readDeclaredBuild(sourceOf(files))), {
+      projectWins: true,
+    });
+  const pom = (configuration: string) =>
+    `<project><build><plugins><plugin><artifactId>spotbugs-maven-plugin</artifactId>
+<configuration>${configuration}</configuration></plugin></plugins></build></project>`;
+
+  it('keeps the default for a report level or threshold it does not know', () => {
+    expect([
+      layered({ 'build.gradle': 'spotbugs { reportLevel = custom }\n' }).threshold,
+      layered({ 'pom.xml': pom('<threshold>loudest</threshold>') }).threshold,
+    ]).toEqual(['medium', 'medium']);
+  });
+
+  it('takes the highest of the efforts declared, whatever their order', () => {
+    const files = {
+      'a/pom.xml': pom('<effort>max</effort>'),
+      'b/pom.xml': pom('<effort>more</effort>'),
+    };
+
+    expect(layered(files).effort).toBe('max');
+  });
+});

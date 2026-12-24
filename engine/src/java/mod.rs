@@ -34,6 +34,7 @@ mod statements;
 pub(crate) mod pmd;
 mod thread_local_setters;
 mod thread_locals;
+pub mod validation;
 mod typed_rules;
 pub(crate) mod types;
 mod visibility;
@@ -66,6 +67,8 @@ impl Java {
         rules.push(Box::new(wiring::SelfBuiltClient));
         rules.push(Box::new(wiring::HandBuiltBean));
         rules.push(Box::new(security_matchers::SpringSecurityShadowedMatcher));
+        rules.push(Box::new(validation::ConfigurationPropertiesNotValidated::default()));
+        rules.push(Box::new(validation::NestedConstraintsNotCascaded::default()));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

@@ -4,32 +4,24 @@ import { isAbstract } from '../../../adapters/test-runtime/test-sources.mts';
 import { exceptedOf, GENERATED } from '../logic/tree-fix-recipe.mts';
 import { projectTexts } from '../source/project-sources.mts';
 import { gradleFix, type GradleGroup, type Planned, type TestClassFile } from './gradle-task.mts';
-import { COLLECTED_NAME, FAILSAFE_NAME, mavenRename } from './maven-rename.mts';
+import { COLLECTED_NAME, FAILSAFE_NAME, mavenRename, simpleName } from './maven-rename.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Module = { readonly prefix: string; readonly set: string };
+type ModuleClass = TestClassFile & { readonly module: Module };
 type Reader = (name: string) => string | undefined;
 
 const RULE = 'test-runtime/test-not-run';
-const TEST_FILE = /^(?<prefix>(?:.*\/)?)src\/(?<set>[^/]+)\/(?:java|kotlin|groovy)\/.+\.java$/u;
+const TEST_FILE = /^((?:.*\/)?)src\/([^/]+)\/(?:java|kotlin|groovy)\/.+\.java$/u;
 const GRADLE_FILES = ['build.gradle.kts', 'build.gradle'];
 
 function moduleOf(name: string): Module | undefined {
-  const groups = TEST_FILE.exec(name)?.groups;
-  return groups === undefined
-    ? undefined
-    : { prefix: groups['prefix'] ?? '', set: groups['set'] ?? '' };
-}
-
-function prefixOf(name: string): string {
-  return moduleOf(name)?.prefix ?? '';
-}
-
-function simpleOf(name: string): string {
-  return name.slice(name.lastIndexOf('/') + 1).replace(/\.java$/u, '');
+  const found = TEST_FILE.exec(name);
+  return found === null ? undefined : { prefix: textOf(found[1]), set: textOf(found[2]) };
 }
 
 function isTestClass({ path, text }: TestClassFile): boolean {
-  return TEST_DECLARATION.test(text) && !isAbstract(text, simpleOf(path));
+  return TEST_DECLARATION.test(text) && !isAbstract(text, simpleName(path));
 }
 
 function noteOf(file: string, declined: string): string {
@@ -37,33 +29,31 @@ function noteOf(file: string, declined: string): string {
 }
 
 function gradleGroups(
-  classes: readonly TestClassFile[],
+  classes: readonly ModuleClass[],
   read: Reader,
   scripts: readonly { readonly path: string; readonly text: string }[],
 ): GradleGroup[] {
   const grouped = Map.groupBy(
-    classes.filter(({ path }) => !['main', 'test'].includes(moduleOf(path)?.set ?? 'main')),
-    ({ path }) => `${prefixOf(path)}\0${moduleOf(path)?.set ?? ''}`,
+    classes.filter(({ module }) => !['main', 'test'].includes(module.set)),
+    ({ module }) => `${module.prefix}\0${module.set}`,
   );
-  return [...grouped.values()].flatMap((group) => {
-    const [first] = group;
-    const found = first === undefined ? undefined : moduleOf(first.path);
-    const buildFile = GRADLE_FILES.map((name) => `${found?.prefix ?? ''}${name}`).find(
-      (name) => read(name) !== undefined,
-    );
-    const buildText = buildFile === undefined ? undefined : read(buildFile);
-    return found === undefined || buildFile === undefined || buildText === undefined
-      ? []
-      : [
-          {
-            buildFile,
-            buildText,
-            set: found.set,
-            classes: group,
-            scripts: scripts.filter(({ path }) => path !== buildFile).map(({ text }) => text),
-          },
-        ];
-  });
+  return [...grouped.values()].flatMap((group) =>
+    group.slice(0, 1).flatMap((first) =>
+      GRADLE_FILES.flatMap((name) => {
+        const buildFile = `${first.module.prefix}${name}`;
+        const buildText = read(buildFile);
+        return buildText === undefined ? [] : [{ buildFile, buildText }];
+      })
+        .slice(0, 1)
+        .map((build) => ({
+          ...build,
+          set: first.module.set,
+          first,
+          classes: group,
+          scripts: scripts.filter(({ path }) => path !== build.buildFile).map(({ text }) => text),
+        })),
+    ),
+  );
 }
 
 export const unrunTestsRecipe: FixRecipe = {
@@ -78,18 +68,19 @@ export const unrunTestsRecipe: FixRecipe = {
     }
     const isExcepted = exceptedOf(inputs);
     const classes = files
-      .filter(
-        ({ path }) =>
-          moduleOf(path) !== undefined && !GENERATED.test(path) && !isExcepted(RULE, path),
-      )
+      .flatMap((file): ModuleClass[] => {
+        const module = moduleOf(file.path);
+        const skipped = GENERATED.test(file.path) || isExcepted(RULE, file.path);
+        return module === undefined || skipped ? [] : [{ ...file, module }];
+      })
       .filter(isTestClass);
     const maven = classes.filter(
-      ({ path }) =>
-        moduleOf(path)?.set === 'test' &&
-        FAILSAFE_NAME.test(simpleOf(path)) &&
-        !COLLECTED_NAME.test(simpleOf(path)) &&
-        read(`${prefixOf(path)}pom.xml`) !== undefined &&
-        !GRADLE_FILES.some((name) => read(`${prefixOf(path)}${name}`) !== undefined),
+      ({ path, module }) =>
+        module.set === 'test' &&
+        FAILSAFE_NAME.test(simpleName(path)) &&
+        !COLLECTED_NAME.test(simpleName(path)) &&
+        read(`${module.prefix}pom.xml`) !== undefined &&
+        !GRADLE_FILES.some((name) => read(`${module.prefix}${name}`) !== undefined),
     );
     const texts = classes.length === 0 ? [] : projectTexts(projectRoot, read);
     const failsafeBuilt = texts.some(
@@ -106,7 +97,7 @@ export const unrunTestsRecipe: FixRecipe = {
         }),
       })),
       ...gradleGroups(classes, read, scripts).map((group) => ({
-        file: group.classes[0]?.path ?? group.buildFile,
+        file: group.first.path,
         result: gradleFix(group),
       })),
     ];

@@ -17,18 +17,22 @@ const FORMS: Readonly<Record<'java' | 'kotlin', { prefix: string; host: string }
 
 function messageFor(kind: string | undefined, kotlin: boolean): string {
   const form = FORMS[kotlin ? 'kotlin' : 'java'];
-  const messages: Record<string, string> = {
-    prefix:
-      'A text prefix check also accepts siblings that only share the text ' +
-      `(\`/foo\` matches \`/foobar\`). Compare whole segments: \`${form.prefix}\`, or use \`Path.startsWith\`.`,
-    suffix:
+  if (kind === 'suffix') {
+    return (
       'A host suffix check also accepts `evilexample.com` for `example.com`. ' +
-      `Compare \`${form.host}\`.`,
-    origin:
+      `Compare \`${form.host}\`.`
+    );
+  }
+  if (kind === 'origin') {
+    return (
       'A URL prefix without a boundary also accepts `http://localhost.attacker.example`. ' +
-      'Parse the value and compare `URI.getHost()` or the origin for equality.',
-  };
-  return messages[kind ?? ''] ?? '';
+      'Parse the value and compare `URI.getHost()` or the origin for equality.'
+    );
+  }
+  return (
+    'A text prefix check also accepts siblings that only share the text ' +
+    `(\`/foo\` matches \`/foobar\`). Compare whole segments: \`${form.prefix}\`, or use \`Path.startsWith\`.`
+  );
 }
 
 export const affixBoundaryRule: MinedRule = {

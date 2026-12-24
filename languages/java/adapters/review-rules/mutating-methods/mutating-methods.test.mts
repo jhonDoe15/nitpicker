@@ -109,3 +109,9 @@ describe('MutatingMethodInDomain in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('a Kotlin parameter written without a type', () => {
+  it('is not judged', () => {
+    expect(lines(kotlin('  fun a(items) { items.add("x") }'))).toEqual([]);
+  });
+});

@@ -24,7 +24,7 @@ import {
   kotlinNodesOf,
   outerClassOf,
   roundTripFindings,
-  testOnlyFindings,
+  classUseFindings,
   testRuntimeFindings,
   type Cycles,
   type CouplingRun,
@@ -196,26 +196,25 @@ function couplingFindings(
   if (complete.length === 0) {
     return [];
   }
-  const [single] = complete;
-  if (complete.length === 1 && single?.qualifier === '') {
-    return couplingFindingsOf(single.reportRoot, {
+  function coupling(
+    reportRoot: string,
+    listed: readonly ReportProject[],
+    files: Map<string, string | undefined> | undefined,
+  ): JavaFinding[] {
+    return couplingFindingsOf(reportRoot, {
       projectRoot,
       sourceRoots: manifest.sourceRoots ?? [],
-      kotlin: kotlin ? kotlinNodes([single]) : undefined,
-      files: undefined,
+      kotlin: kotlin ? kotlinNodes(listed) : undefined,
+      files,
       layout,
       features,
     });
   }
-  const files = mergeProjects(projectRoot, complete, mergedRoot);
-  return couplingFindingsOf(mergedRoot, {
-    projectRoot,
-    sourceRoots: manifest.sourceRoots ?? [],
-    kotlin: kotlin ? kotlinNodes(complete) : undefined,
-    files,
-    layout,
-    features,
-  });
+  const [single] = complete;
+  if (complete.length === 1 && single?.qualifier === '') {
+    return coupling(single.reportRoot, complete, undefined);
+  }
+  return coupling(mergedRoot, complete, mergeProjects(projectRoot, complete, mergedRoot));
 }
 
 export function reportModuleProjects(
@@ -285,7 +284,7 @@ export function projectWideReport(
       layout: features.layout,
       features: withClassFiles(features.cycles),
     }),
-    ...testOnlyFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
+    ...classUseFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
   const review = { projects, kotlin, policy };

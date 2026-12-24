@@ -74,3 +74,30 @@ describe('a callback that a statement builds and drops', () => {
     expect(dropped(inTest(body))).toEqual([]);
   });
 });
+
+describe('where a statement starts before a dropped callback', () => {
+  it.each([
+    ['a line after a value', '        val a = 1\n        hasLength(a)'],
+    ['a try body', '        try { hasLength(3) } finally { close() }'],
+    ['a loop body', '        for (name in names) { hasLength(3) }'],
+    ['a run on a call result', '        names().run { hasLength(3) }'],
+    ['a run on a safe receiver', '        names?.run { hasLength(3) }'],
+    [
+      'a when branch after a braced branch',
+      '        when (kind()) {\n            1 -> {}\n            else -> hasLength(3)\n        }',
+    ],
+  ])('reports %s', (_label, body) => {
+    expect(dropped(inTest(body))).toHaveLength(1);
+  });
+
+  it('allows a call that only follows an arrow outside every brace', () => {
+    const text = `${JUNIT_HEAD}class NameTest {
+${HELPERS}
+    @Test
+    fun checks() = x -> hasLength(3)
+}
+`;
+
+    expect(dropped(text)).toEqual([]);
+  });
+});

@@ -31,7 +31,9 @@ function declarationRows(side: OutlinedWindow): string[] | undefined {
   const declarations = linesOfMembers(side, isRowMember);
   const rows: string[] = [];
   for (const line of codeLineNumbers(side)) {
-    const text = (side.outline.lines[line - 1] ?? '').trim().replaceAll(/\s+/g, ' ');
+    const text = String(side.outline.lines[line - 1])
+      .trim()
+      .replaceAll(/\s+/g, ' ');
     if (PUNCTUATION_ONLY.test(text) || headers.has(line)) {
       continue;
     }

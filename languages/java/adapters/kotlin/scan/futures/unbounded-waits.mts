@@ -7,13 +7,11 @@ import { escapeRegExp } from '../typed/typed-scan.mts';
 import { EVIDENCE_CALLS } from '../../review-rules/blocking/blocking-catalog.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Hit = { rule: string; offset: number };
 
-const REACTOR = EVIDENCE_CALLS.find(({ names }) => names.includes('block')) ?? {
-  names: [],
-  imports: [],
-};
+const REACTOR = present(EVIDENCE_CALLS.find(({ names }) => names.includes('block')));
 const REACTOR_IMPORT = new RegExp(
   String.raw`^[ \t]*import\s+(?:${REACTOR.imports.map((prefix) => prefix.replaceAll('.', String.raw`\.`)).join('|')})`,
   'm',

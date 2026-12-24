@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../../shared/values/readers.mts';
 import type { Parser, RawUnitToken, UnitToken } from './unit-shapes.mts';
 
@@ -140,7 +141,7 @@ function withClosers(tokens: UnitToken[]): UnitToken[] {
     if (isOperator(token, OPENING)) {
       open.push(index);
     } else if (isOperator(token, CLOSERS) && open.length > 0) {
-      closers.set(open.pop() ?? index, index);
+      closers.set(present(open.pop()), index);
     }
   }
   return tokens.map((token, index) =>

@@ -1,0 +1,93 @@
+{
+  "id": "skipped-construction-check",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jenkins-slave",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "60a16869aa2d",
+          "rule": "skipped-construction-check",
+          "file": "core/src/main/java/hudson/model/Slave.java",
+          "line": 298,
+          "message": "Slave.setNumExecutors stores numExecutors without the check a constructor makes: numExecutors > 0",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "camel-throttler",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e04a1dbcd52a",
+          "rule": "skipped-construction-check",
+          "file": "core/camel-core-processor/src/main/java/org/apache/camel/processor/TotalRequestsThrottler.java",
+          "line": 463,
+          "message": "TotalRequestsThrottler.setTimePeriodMillis stores timePeriodMillis without the check a constructor makes: timePeriodMillis > 0",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "camel-branch-conditions",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "netty-bulk-header-setter",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5d09a7fb2023",
+          "rule": "skipped-construction-check",
+          "file": "codec-redis/src/main/java/io/netty/handler/codec/redis/BulkStringHeaderRedisMessage.java",
+          "line": 57,
+          "message": "BulkStringHeaderRedisMessage.setBulkStringLength stores bulkStringLength without the check a constructor makes: bulkStringLength > 0",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

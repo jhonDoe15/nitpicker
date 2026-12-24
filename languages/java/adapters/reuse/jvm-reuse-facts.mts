@@ -4,7 +4,6 @@ import {
   listOf,
   optionalText,
   parseJson,
-  textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import {
@@ -51,6 +50,15 @@ const baselinePathsOf: (options: {
   baselineMovesFile: unknown;
 }) => Map<string, string> = untypedBaselinePathsOf;
 const pathInside: (root: string, file: string) => string = untypedPathInside;
+const sourceFilesOf: (
+  root: string,
+  options: {
+    projects: readonly ReuseProject[];
+    kotlin: boolean;
+    exclude: readonly string[] | undefined;
+    test: boolean;
+  },
+) => ReadonlyMap<string, unknown> = untypedProjectSourceFiles;
 
 const REUSE_TOOL = 'structure';
 const COUPLING_TOOL = 'coupling';
@@ -80,18 +88,11 @@ function projectSourceFiles(
   projectRoot: string,
   { projects, kotlin = false, exclude, analyzeGeneratedSources }: ReuseFactsOptions,
 ): Map<string, ReuseProject> {
-  const found: unknown = callUntyped(untypedProjectSourceFiles, projectRoot, {
-    projects,
-    kotlin,
-    exclude,
-  });
-  const entries =
-    found instanceof Map
-      ? Array.from(found.entries(), (entry): [string, ReuseProject] => [
-          textOf(entry[0]),
-          projectOf(entry[1]),
-        ])
-      : [];
+  const found = sourceFilesOf(projectRoot, { projects, kotlin, exclude, test: false });
+  const entries = Array.from(found, ([file, project]): [string, ReuseProject] => [
+    file,
+    projectOf(project),
+  ]);
   return new Map(
     analyzeGeneratedSources
       ? entries

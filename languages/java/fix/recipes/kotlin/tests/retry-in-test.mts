@@ -9,6 +9,7 @@ import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex, escapeRegExp, splitArguments } from '../shared/kotlin-scan.mts';
 import type { KotlinEdit, KotlinFound } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
+import { largest } from '../../../../../../shared/lists/lists.mts';
 
 const RULE = 'RetryInTest';
 const JUPITER_TEST = 'org.junit.jupiter.api.Test';
@@ -59,9 +60,9 @@ function dropArgument({ code, open, wanted, bare }: Drop): KotlinEdit | undefine
       : { start: open + 1, end: close, text: '' };
   }
   const next = trimmed[index + 1];
-  const previous = trimmed[index - 1];
+  const previous = trimmed.slice(0, index).map(({ end }) => end);
   return next === undefined
-    ? { start: previous?.end ?? part.start, end: part.end, text: '' }
+    ? { start: largest(previous), end: part.end, text: '' }
     : { start: part.start, end: next.start, text: '' };
 }
 
@@ -144,8 +145,9 @@ function annotationEdits(
     return [];
   }
   const target =
-    importsOf(scanned).aliases.get(parsed.name)?.target ?? parsed.name.split('.').at(-1);
-  if (RETRY_NAMES.has(target ?? '')) {
+    importsOf(scanned).aliases.get(parsed.name)?.target ??
+    parsed.name.split('.').slice(-1).join('');
+  if (RETRY_NAMES.has(target)) {
     return replaceRetry(scanned, parsed, { offset, found });
   }
   const { open } = parsed;
@@ -207,22 +209,21 @@ function editsFor(
   return kind === 'config' ? callEdits(scanned, offset, CONFIG_CALL) : [];
 }
 
+function retryFixes(scanned: TestScanned): KotlinFound[] {
+  const found = retriesInTests(scanned, discoverSuites(scanned)).toSorted(
+    (left, right) => left.offset - right.offset,
+  );
+  return found.flatMap((entry) => {
+    const edits = editsFor(scanned, entry, found);
+    return edits.length === 0 ? [] : [{ offset: entry.offset, edits }];
+  });
+}
+
 export const kotlinRetryInTestRecipe = kotlinRecipe({
   id: 'kotlin-retry-in-test',
   rules: [{ tool: 'pmd', rule: RULE }],
   safety: 'review',
   where: 'test',
-  find(_, { text }): KotlinFound[] {
-    const scanned = scanTestFile(text);
-    if (scanned === undefined) {
-      return [];
-    }
-    const found = retriesInTests(scanned, discoverSuites(scanned)).toSorted(
-      (left, right) => left.offset - right.offset,
-    );
-    return found.flatMap((entry) => {
-      const edits = editsFor(scanned, entry, found);
-      return edits.length === 0 ? [] : [{ offset: entry.offset, edits }];
-    });
-  },
+  find: (_, { text }) =>
+    [scanTestFile(text)].filter((scanned) => scanned !== undefined).flatMap(retryFixes),
 });

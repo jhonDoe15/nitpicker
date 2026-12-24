@@ -89,6 +89,17 @@ function flagsAfter(
 
 const LINE_END_CHARACTER = /\n|\r(?!\n)/u;
 
+type Position = { readonly line: number; readonly column?: number | undefined };
+
+function literalAt(text: string, { line, column = 1 }: Position) {
+  const offset = offsetOf(text, { line, column }, LINE_END_CHARACTER);
+  const [restOfLine = ''] = text.slice(offset).split(/\r\n|\r|\n/u, 1);
+  const quote = restOfLine.indexOf('"');
+  const start = offset + quote;
+  const literal = quote === -1 ? undefined : javaStringLiteral(text, start);
+  return literal === undefined ? undefined : { ...literal, start };
+}
+
 function patternAt(projectRoot: string, finding: JavaFinding): PatternSite | undefined {
   const file = pathInside(projectRoot, finding.path);
   const line = finding.location?.line;
@@ -96,16 +107,11 @@ function patternAt(projectRoot: string, finding: JavaFinding): PatternSite | und
     return undefined;
   }
   const text = readFileSync(file, 'utf8');
-  const column = finding.location?.column ?? 1;
-  const offset = offsetOf(text, { line, column }, LINE_END_CHARACTER);
-  const [restOfLine = ''] = text.slice(offset).split(/\r\n|\r|\n/u, 1);
-  const quote = restOfLine.indexOf('"');
-  const start = offset + quote;
-  const literal = quote === -1 ? undefined : javaStringLiteral(text, start);
+  const literal = literalAt(text, { line, column: finding.location?.column });
   if (literal === undefined) {
     return undefined;
   }
-  const flags = flagsAfter(text, { start, end: literal.end });
+  const flags = flagsAfter(text, { start: literal.start, end: literal.end });
   return flags === undefined ? undefined : { pattern: literal.value, flags };
 }
 

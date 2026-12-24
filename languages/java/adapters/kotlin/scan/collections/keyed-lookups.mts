@@ -63,7 +63,7 @@ function lookupKey(body: string): string | undefined {
 
 function scopeAfter(code: string, from: number): { start: number; end: number } {
   const open = code.indexOf('{', from);
-  return { start: from, end: open === -1 ? code.length : closingIndex(code, open) };
+  return { start: from, end: closingIndex(code, open) };
 }
 
 function declarationOf(

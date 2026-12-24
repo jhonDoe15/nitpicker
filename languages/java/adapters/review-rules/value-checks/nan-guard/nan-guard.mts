@@ -1,3 +1,4 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
 import { NAN_GUARD_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { declarations, eachFrame, ownUses, textsOf } from '../scan.mts';
 import type { Declaration, ValueCheck, ValueFound } from '../scan.mts';
@@ -31,20 +32,26 @@ function isParsed(source: SourceFile, { at, end }: Declaration): boolean {
   });
 }
 
+function staticArgument(tokens: readonly Token[], index: number): string | undefined {
+  const argument = tokens[index + 2];
+  const staticForm = OWNERS.has(textAt(tokens, index - 2)) && textAt(tokens, index - 1) === '.';
+  const taken = staticForm && textAt(tokens, index + 1) === '(';
+  return taken && argument?.kind === 'identifier' ? argument.text : undefined;
+}
+
+function receiverName(tokens: readonly Token[], index: number): string | undefined {
+  const receiver = tokens[index - 2];
+  const dotted = textAt(tokens, index - 1) === '.' && receiver?.kind === 'identifier';
+  return dotted ? receiver.text : undefined;
+}
+
 function nanCallAt(tokens: readonly Token[], index: number): NanCall | undefined {
   const token = tokens[index];
-  if (token === undefined || token.text !== 'isNaN') {
+  if (token?.text !== 'isNaN') {
     return undefined;
   }
-  const { line } = token;
-  const staticForm = OWNERS.has(tokens[index - 2]?.text ?? '') && tokens[index - 1]?.text === '.';
-  const argument = tokens[index + 2];
-  if (staticForm && tokens[index + 1]?.text === '(' && argument?.kind === 'identifier') {
-    return { index, name: argument.text, line };
-  }
-  const receiver = tokens[index - 2];
-  const dotted = tokens[index - 1]?.text === '.' && receiver?.kind === 'identifier';
-  return dotted ? { index, name: receiver.text, line } : undefined;
+  const name = staticArgument(tokens, index) ?? receiverName(tokens, index);
+  return name === undefined ? undefined : { index, name, line: token.line };
 }
 
 function nanCalls(source: SourceFile, { from, to }: Span): NanCall[] {
@@ -61,8 +68,7 @@ function nanCalls(source: SourceFile, { from, to }: Span): NanCall[] {
 function isBounded(source: SourceFile, range: Span, name: string): boolean {
   const { tokens } = source;
   return ownUses(source, range, name).some(
-    (use) =>
-      RELATIONS.has(tokens[use + 1]?.text ?? '') || RELATIONS.has(tokens[use - 1]?.text ?? ''),
+    (use) => RELATIONS.has(textAt(tokens, use + 1)) || RELATIONS.has(textAt(tokens, use - 1)),
   );
 }
 

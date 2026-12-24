@@ -1,3 +1,4 @@
+import { lineAt, openerAt } from '../max-value-sums/source/positions.mts';
 import { startsNewLine } from '../max-value-sums/source/source-file.mts';
 import type { SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
@@ -15,11 +16,15 @@ const TYPE_WINDOW = 4;
 
 export type Constants = ReadonlyMap<string, number>;
 
+function millisPer(unit: string | undefined): number {
+  return DURATION_UNITS.get(unit ?? '') ?? 1;
+}
+
 function namedValue(text: string, constants: Constants): number | undefined {
   const [, name = '', unit] = NAMED_UNIT.exec(text) ?? [];
   if (unit !== undefined) {
     const value = constants.get(name);
-    return value === undefined ? undefined : value * (DURATION_UNITS.get(unit) ?? 1);
+    return value === undefined ? undefined : value * millisPer(unit);
   }
   return constants.get(text.slice(text.lastIndexOf('.') + 1));
 }
@@ -29,7 +34,7 @@ function operandValue(text: string, constants: Constants): number | undefined {
   if (digits === undefined) {
     return namedValue(text, constants);
   }
-  return Number(digits.replaceAll('_', '')) * (DURATION_UNITS.get(unit ?? '') ?? 1);
+  return Number(digits.replaceAll('_', '')) * millisPer(unit);
 }
 
 function productValue(term: string, constants: Constants): number | undefined {
@@ -61,7 +66,7 @@ export function evaluate(
 }
 
 function declaredWords(source: SourceFile, name: number): string[] {
-  const line = source.tokens[name]?.line ?? 0;
+  const line = lineAt(source.tokens, name);
   const before = source.tokens
     .slice(0, name)
     .reverse()
@@ -73,7 +78,7 @@ function declaredWords(source: SourceFile, name: number): string[] {
 function isConstantDeclaration(source: SourceFile, name: number): boolean {
   const words = declaredWords(source, name);
   if (source.kotlin) {
-    return words.includes('const') || (words.includes('val') && (source.opener[name] ?? -1) === -1);
+    return words.includes('const') || (words.includes('val') && openerAt(source, name) === -1);
   }
   return words.includes('static') && words.includes('final');
 }

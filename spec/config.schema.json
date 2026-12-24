@@ -389,10 +389,8 @@
                         "repository-hygiene/migration-changed",
                         "migration-not-null",
                         "repository-hygiene/migration-not-null",
-                        "persisted-enum-changed",
-                        "repository-hygiene/persisted-enum-changed",
-                        "test-mirrors-implementation",
-                        "repository-hygiene/test-mirrors-implementation",
+                        "test-asserts-a-mock",
+                        "repository-hygiene/test-asserts-a-mock",
                         "start-schema-push",
                         "repository-hygiene/start-schema-push",
                         "foreign-key-index",
@@ -1661,8 +1659,7 @@
                     "migration-not-null",
                     "foreign-key-index",
                     "field-limit-mismatch",
-                    "persisted-enum-changed",
-                    "test-mirrors-implementation",
+                    "test-asserts-a-mock",
                     "start-schema-push",
                     "musl-default-allocator",
                     "lint-check-suppressed-everywhere",
@@ -1690,7 +1687,10 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "helper-copy",
+                    "restated-schema",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -1928,8 +1928,7 @@
                     "migration-not-null",
                     "foreign-key-index",
                     "field-limit-mismatch",
-                    "persisted-enum-changed",
-                    "test-mirrors-implementation",
+                    "test-asserts-a-mock",
                     "start-schema-push",
                     "musl-default-allocator",
                     "lint-check-suppressed-everywhere",
@@ -1957,7 +1956,10 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "helper-copy",
+                    "restated-schema",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -2124,10 +2126,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
-                            "persisted-enum-changed",
-                            "repository-hygiene/persisted-enum-changed",
-                            "test-mirrors-implementation",
-                            "repository-hygiene/test-mirrors-implementation",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -2205,6 +2205,12 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2438,10 +2444,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
-                            "persisted-enum-changed",
-                            "repository-hygiene/persisted-enum-changed",
-                            "test-mirrors-implementation",
-                            "repository-hygiene/test-mirrors-implementation",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -2519,6 +2523,12 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2648,6 +2658,7 @@
                             "effects/DeletedItemInMemory",
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
+                            "effects/StaticIoAccess",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -2917,10 +2928,8 @@
                         "repository-hygiene/migration-changed",
                         "migration-not-null",
                         "repository-hygiene/migration-not-null",
-                        "persisted-enum-changed",
-                        "repository-hygiene/persisted-enum-changed",
-                        "test-mirrors-implementation",
-                        "repository-hygiene/test-mirrors-implementation",
+                        "test-asserts-a-mock",
+                        "repository-hygiene/test-asserts-a-mock",
                         "start-schema-push",
                         "repository-hygiene/start-schema-push",
                         "foreign-key-index",
@@ -3133,10 +3142,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
-                            "persisted-enum-changed",
-                            "repository-hygiene/persisted-enum-changed",
-                            "test-mirrors-implementation",
-                            "repository-hygiene/test-mirrors-implementation",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -3214,6 +3221,12 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3293,8 +3306,7 @@
               "sourceRoots": false,
               "testRoots": false,
               "excludedGlobs": false,
-              "entryPoints": false,
-              "sharedRoots": false
+              "entryPoints": false
             }
           },
           "tools": {
@@ -3390,10 +3402,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
-                            "persisted-enum-changed",
-                            "repository-hygiene/persisted-enum-changed",
-                            "test-mirrors-implementation",
-                            "repository-hygiene/test-mirrors-implementation",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -3471,6 +3481,12 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3505,23 +3521,7 @@
           "java": false,
           "testConsole": false,
           "protocols": false
-        },
-        "allOf": [
-          {
-            "if": {
-              "not": {
-                "required": ["history"],
-                "properties": {
-                  "history": {
-                    "required": ["coChange"],
-                    "properties": { "coChange": { "const": true } }
-                  }
-                }
-              }
-            },
-            "then": { "properties": { "layout": { "properties": { "featureRoots": false } } } }
-          }
-        ]
+        }
       }
     }
   ],
@@ -3815,10 +3815,8 @@
         "repository-hygiene/foreign-key-index",
         "field-limit-mismatch",
         "repository-hygiene/field-limit-mismatch",
-        "persisted-enum-changed",
-        "repository-hygiene/persisted-enum-changed",
-        "test-mirrors-implementation",
-        "repository-hygiene/test-mirrors-implementation",
+        "test-asserts-a-mock",
+        "repository-hygiene/test-asserts-a-mock",
         "start-schema-push",
         "repository-hygiene/start-schema-push",
         "musl-default-allocator",
@@ -3862,7 +3860,13 @@
         "restated-list",
         "structure/restated-list",
         "second-library",
-        "structure/second-library"
+        "structure/second-library",
+        "helper-copy",
+        "structure/helper-copy",
+        "restated-schema",
+        "structure/restated-schema",
+        "list-item-fetch",
+        "structure/list-item-fetch"
       ]
     }
   }

@@ -1,0 +1,10 @@
+{
+  "6db218f71034": {
+    "verdict": "true",
+    "reason": "The only check is a matches! whose result is dropped; the fix wraps it in assert!."
+  },
+  "358f8384f429": {
+    "verdict": "debatable",
+    "reason": "A construction smoke test: it asserts nothing, and may be kept on purpose."
+  }
+}

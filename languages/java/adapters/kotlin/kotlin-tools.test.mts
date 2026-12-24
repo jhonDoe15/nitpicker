@@ -1,4 +1,6 @@
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { kotlinStyleFiles } from './kotlin-tools.mts';
 import { kotlinProjects } from './test-support/kotlin-project.mts';
 import { resolveKotlinTools } from './test-support/kotlin-tools-views.mts';
 import type { Tools, ToolOptions } from './test-support/kotlin-tools-views.mts';
@@ -114,6 +116,47 @@ describe('formatter detection', () => {
     expect(
       resolveKotlinTools(base, { policyRoot: head, toolPrecedence: PROJECT_KTFMT }).ktfmtStyle,
     ).toBe('google');
+  });
+});
+
+describe('a Maven build', () => {
+  it('takes the ktfmt style from the facts Maven gave, not from the build files', () => {
+    const facts = { build: 'maven', ktfmtStyle: 'google' };
+
+    expect(toolsOf({ 'build.gradle.kts': 'ktfmt()' }, { facts }).ktfmtStyle).toBe('google');
+  });
+});
+
+describe('kotlinStyleFiles', () => {
+  const files = {
+    '.editorconfig': 'root = true\n',
+    'build.gradle.kts': 'ktfmt()',
+    'config/detekt.yml': '',
+    'own.yml': '',
+  };
+  const listed = (...tools: string[]) =>
+    Object.fromEntries(tools.map((tool) => [tool, { precedence: ['project', 'nitpicker'] }]));
+
+  it.each([
+    ['nothing for a project that lists no tool', {}, []],
+    [
+      'the editorconfig and the build when ktfmt is listed',
+      { tools: listed('ktfmt') },
+      ['.editorconfig', 'build.gradle.kts'],
+    ],
+    [
+      'the editorconfig alone when ktlint is listed',
+      { tools: listed('ktlint'), kotlin: { formatter: 'ktlint' } },
+      ['.editorconfig'],
+    ],
+    ['the detekt config when detekt is listed', { tools: listed('detekt') }, ['config/detekt.yml']],
+    ['the configured detekt config', { kotlin: { detektConfig: 'own.yml' } }, ['own.yml']],
+  ])('names %s', (_name, config, expected) => {
+    const root = project(files);
+
+    expect(kotlinStyleFiles(config, root).map((file) => path.relative(root, file))).toEqual(
+      expected.map((file) => path.normalize(file)),
+    );
   });
 });
 

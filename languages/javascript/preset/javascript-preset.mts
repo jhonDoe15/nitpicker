@@ -1,6 +1,6 @@
 import { fieldOf } from '../../../shared/values/readers.mts';
 
-const JAVASCRIPT_PRESET = 'javascript';
+export const JAVASCRIPT_PRESET = 'javascript';
 
 export const JAVASCRIPT_EXTENSIONS = ['js', 'mjs', 'cjs', 'jsx'];
 

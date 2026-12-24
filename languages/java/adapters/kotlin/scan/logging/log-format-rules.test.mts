@@ -177,3 +177,17 @@ describe('logFormatArguments', () => {
     ]);
   });
 });
+
+describe('operands and arguments that are not names', () => {
+  it('reports a concatenated call that holds a sum of its own', () => {
+    expect(found(JBOSS, 'log.infof("cache %s " + name.drop(1 + 1), name)')).toEqual([
+      '1 LogFormatArguments',
+    ]);
+  });
+
+  it('reads the type of a number literal argument', () => {
+    expect(found(JBOSS, 'log.infof("has %d", 42)')).toEqual([]);
+    expect(found(JBOSS, 'log.infof("has %d", "42")')).toEqual(['1 LogFormatArguments']);
+    expect(found(JBOSS, 'log.infof("has %d", name.length)')).toEqual([]);
+  });
+});

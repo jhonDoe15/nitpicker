@@ -24,7 +24,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'feature-internal-import': [
     'A production module outside a feature that imports a module behind the public face of that feature.',
     'A feature that others reach into cannot change its internals without breaking them.',
-    "Import the feature's public face (its index file or package `__init__`), or export what you need from it.",
+    "Import the feature's public face (its index file, package `__init__` or Rust root module), or export what you need from it.",
   ],
   'shared-imports-feature': [
     'A production module under a shared root that imports a feature module.',
@@ -152,15 +152,10 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
-  'persisted-enum-changed': [
-    'An enum stored by a JPA entity whose constants move, disappear or are renamed.',
-    'Rows already stored read as another constant, or fail to load, and no test on an empty database sees it.',
-    'Append new constants at the end, or add a migration that rewrites the stored values.',
-  ],
-  'test-mirrors-implementation': [
-    'A Java test whose expected value is the same expression the method under test returns.',
-    'A wrong formula is then wrong on both sides and the test still passes.',
-    'Write the expected value itself, or derive it in another way than the code does.',
+  'test-asserts-a-mock': [
+    'A Java test whose every assertion reads what a mock returns.',
+    'The mock answers from its stubbing or its defaults, so the test passes whatever the code under test does.',
+    'Assert what production code returned or changed; mock only its collaborators.',
   ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
@@ -262,10 +257,25 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
+  'helper-copy': [
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
+    'A fix or a new case reaches one copy and not the others.',
+    'Delete the copy and call the named function.',
+  ],
   'second-library': [
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
     'Every reader has to know both, and the same helper gets written once for each.',
     'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
+  'list-item-fetch': [
+    'A list over runtime data whose rendered component, or a component or hook below it, asks TanStack Query or SWR for data keyed by the entry.',
+    'A list of 100 rows sends 100 requests, and the list and the fetch are usually in different files, so neither looks wrong.',
+    'Fetch the data for all entries in one request above the list, or return it with the list, and pass it down.',
   ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',

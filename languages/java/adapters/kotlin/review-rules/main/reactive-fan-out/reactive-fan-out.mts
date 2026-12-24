@@ -42,8 +42,8 @@ function amount(limit: number | undefined): string {
     : `, up to ${String(limit)} at once (Reactor's default concurrency)`;
 }
 
-function label(text: string | undefined): string {
-  const flat = (text ?? '').trim().replaceAll(/\s+/gu, ' ');
+function label(text: string): string {
+  const flat = text.trim().replaceAll(/\s+/gu, ' ');
   return flat.length <= MAX_LABEL ? flat : 'the collection';
 }
 

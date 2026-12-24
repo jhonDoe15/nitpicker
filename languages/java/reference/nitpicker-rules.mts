@@ -35,6 +35,7 @@ import { valueCheckEntries } from './review-entries/mined/value-checks.mts';
 import { minedEntries } from './review-entries/mined/mined-rules.mts';
 import { commentEntries } from './review-entries/comments/comment-entries.mts';
 import { fixedDelayEntry } from './review-entries/fixed-delay.mts';
+import { needlessPublicEntry } from './review-entries/visibility/needless-public.mts';
 import { mutatingMethodEntry } from './review-entries/mutating-method.mts';
 import { delegateSkipsDefaultEntry } from './review-entries/wrappers/delegate-skips-default.mts';
 import { hiddenInheritedFieldEntry } from './review-entries/fields/hidden-inherited-field.mts';
@@ -44,6 +45,7 @@ import { springContextEntry } from './review-entries/tests/spring-context.mts';
 import { selfRecursionEntry } from './review-entries/self-recursion.mts';
 import { springConfigForms } from './spring-config-messages.mts';
 import { roundTripMessage } from '../../../shared/rules/round-trips/round-trips.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 const GUIDE = 'docs/java-preset.md';
 const GUIDE_LABEL = 'Java preset guide';
@@ -59,10 +61,7 @@ const TEST_RULES = new Set(['spring-test-placement', 'spring-no-dirties-context'
 const DDD_PREFIX = 'ddd-';
 
 function archunitAdvice(rule: string): string {
-  const message = SPRING_ARCH_MESSAGES[rule];
-  if (message === undefined) {
-    throw new Error(`No ArchUnit message for ${rule}`);
-  }
+  const message = required(SPRING_ARCH_MESSAGES[rule], `ArchUnit message for ${rule}`);
   return message({
     simple: TEST_RULES.has(rule) ? '<Name>Test' : '<Class>',
     detail: SAMPLE_DETAILS[rule] ?? '<detail>',
@@ -136,7 +135,7 @@ function springConfigEntries(): RuleEntry[] {
 }
 
 function formatEntry(style: string): RuleEntry {
-  const { tool, label } = JAVA_FORMATTER_TOOLS[style] ?? { tool: style, label: style };
+  const { tool, label } = required(JAVA_FORMATTER_TOOLS[style], `Java formatter ${style}`);
   return ruleEntry({
     ...JVM,
     tool,
@@ -258,6 +257,7 @@ export function jvmNitpickerEntries(): RuleEntry[] {
     selfRecursionEntry(),
     fixedDelayEntry(),
     mutatingMethodEntry(),
+    needlessPublicEntry(),
     delegateSkipsDefaultEntry(),
     hiddenInheritedFieldEntry(),
     formatEntry('google'),

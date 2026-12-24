@@ -2,6 +2,7 @@ import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../
 import { toolTaskKeepsProject } from '../../gradle-reports/failed-task-reports.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type FailedToolTask = {
   readonly project: string;
@@ -58,19 +59,23 @@ function reasonOf(first: string, rest: string): string {
 export function failedToolTasks(output: string): FailedToolTask[] | undefined {
   const problems = [...output.replaceAll('\r\n', '\n').matchAll(WENT_WRONG)];
   const tasks = problems.flatMap(({ groups }) => {
-    const first = groups?.['first'] ?? '';
+    const first = present(groups?.['first']);
     const found = FAILED_TOOL_TASK.exec(first)?.groups;
     return found === undefined
       ? []
       : [
           {
-            project: found['project'] === '' ? ROOT_PROJECT : (found['project'] ?? ROOT_PROJECT),
-            task: found['task'] ?? '',
-            reason: reasonOf(first, groups?.['rest'] ?? ''),
+            project: present(found['project']) || ROOT_PROJECT,
+            task: present(found['task']),
+            reason: reasonOf(first, present(groups?.['rest'])),
           },
         ];
   });
   return problems.length > 0 && tasks.length === problems.length ? tasks : undefined;
+}
+
+function taskKey({ project, task }: FailedToolTask): string {
+  return JSON.stringify([project, task]);
 }
 
 function withFailedTasks(
@@ -81,8 +86,8 @@ function withFailedTasks(
   if (tasks === undefined) {
     return undefined;
   }
-  const known = new Set(noted.tasks.map(({ project, task }) => `${project}:${task}`));
-  const added = tasks.filter(({ project, task }) => !known.has(`${project}:${task}`));
+  const known = new Set(noted.tasks.map(taskKey));
+  const added = tasks.filter((task) => !known.has(taskKey(task)));
   return { ...noted, tasks: noted.tasks.concat(added), error: noted.error ?? error };
 }
 

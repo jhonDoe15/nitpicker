@@ -1,6 +1,7 @@
 import { withoutGroups } from '../shared/boundaries.mts';
 import { headerOf, kindOfBody } from '../shared/body-kind.mts';
 import { afterGroup, enclosingOpen, escapeRegExp } from '../shared/kotlin-scan.mts';
+import { captured } from '../shared/captured.mts';
 
 const KNOWN_SUPERTYPES = new Set([
   ...['Any', 'Exception', 'RuntimeException', 'Throwable', 'Error', 'IllegalStateException'],
@@ -22,7 +23,8 @@ function supertypeNames(header: string): string[] {
   return flat
     .slice(colon + 1)
     .split(',')
-    .flatMap((part) => /^\s*([A-Za-z_][\w.]*)/u.exec(part)?.[1] ?? []);
+    .flatMap((part) => [...part.matchAll(/^\s*([A-Za-z_][\w.]*)/gu)])
+    .map((match) => captured(match, 1));
 }
 
 function declaredIn(code: string, name: string): boolean {

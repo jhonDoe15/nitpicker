@@ -1,7 +1,10 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from './declarations.mts';
-import { eligible, newBefore } from './returns.mts';
-import type { Declared, ClassInfo, MethodInfo, Nullable } from './declarations.mts';
+import { eligible } from './returns.mts';
+import type { Declared, ClassInfo, Nullable } from './declarations.mts';
+import type { MethodInfo } from './model/methods.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 
 export type ProjectClass = ClassInfo & {
@@ -74,17 +77,9 @@ function targetIn(cls: ProjectClass, name: string, count: number): Target | 'abs
   return { owner: cls.name, file: cls.file, key, method: first, nullable: found[0] };
 }
 
-function enclosingClasses(scope: Scope, index: number): ProjectClass[] | undefined {
+function enclosingClasses(scope: Scope, index: number): ProjectClass[] {
   const { source } = scope.model;
   const chain = enclosingOpeners(source.opener, index);
-  const anonymous = chain.some(
-    (open) =>
-      source.tokens[open - 1]?.text === ')' &&
-      newBefore(source.tokens, source.partner[open - 1] ?? 0),
-  );
-  if (anonymous) {
-    return undefined;
-  }
   const byOpen = new Map(scope.model.classes.map((cls) => [cls.open, cls]));
   return chain.flatMap((open) => byOpen.get(open) ?? []);
 }
@@ -140,30 +135,33 @@ type Callable = {
   readonly classes: ProjectClass[];
 };
 
-function callableAt(scope: Scope, index: number): Callable | undefined {
-  const { tokens, partner } = scope.model.source;
-  const close = partner[index + 1] ?? -1;
-  const before = tokens[index - 1]?.text;
-  const classes = enclosingClasses(scope, index);
+function isCallSite(source: SourceFile, index: number): boolean {
+  const { tokens } = source;
   const token = tokens[index];
-  const callable =
+  return (
     token?.kind === 'identifier' &&
     !NOT_CALLS.has(token.text) &&
-    tokens[index + 1]?.text === '(' &&
-    close >= 0 &&
-    before !== 'new' &&
-    before !== '::';
-  if (!callable || classes === undefined) {
+    textAt(tokens, index + 1) === '(' &&
+    partnerAt(source, index + 1) >= 0 &&
+    !['new', '::'].includes(textAt(tokens, index - 1))
+  );
+}
+
+function callableAt(scope: Scope, index: number): Callable | undefined {
+  const { source } = scope.model;
+  const classes = enclosingClasses(scope, index);
+  if (!isCallSite(source, index)) {
     return undefined;
   }
-  const count = splitTopLevel(scope.model.source, { from: index + 2, to: close }).length;
+  const close = partnerAt(source, index + 1);
+  const count = splitTopLevel(source, { from: index + 2, to: close }).length;
   return { close, count, classes };
 }
 
 function ownCall(scope: Scope, index: number, call: Callable): Resolved | undefined {
   const { tokens } = scope.model.source;
-  const text = tokens[index]?.text ?? '';
-  const dotted = tokens[index - 1]?.text === '.';
+  const text = textAt(tokens, index);
+  const dotted = textAt(tokens, index - 1) === '.';
   const at = call.classes.findIndex((each) => each.methods.some((method) => method.name === text));
   const imported = at < 0 && !dotted ? importedOwner(scope, text) : undefined;
   const cls = at < 0 ? imported : call.classes[at];
@@ -176,8 +174,8 @@ function ownCall(scope: Scope, index: number, call: Callable): Resolved | undefi
 function receiverCall(scope: Scope, index: number, call: Callable): Resolved | undefined {
   const { tokens } = scope.model.source;
   const receiver = tokens[index - 2];
-  const qualified = tokens[index - QUALIFIER_DOT]?.text === '.';
-  const field = qualified && tokens[index - QUALIFIER_THIS]?.text === 'this';
+  const qualified = textAt(tokens, index - QUALIFIER_DOT) === '.';
+  const field = qualified && textAt(tokens, index - QUALIFIER_THIS) === 'this';
   if (receiver?.kind !== 'identifier' || (qualified && !field)) {
     return undefined;
   }
@@ -206,38 +204,8 @@ export function siteAt(scope: Scope, index: number): Site | undefined {
   const target =
     resolved === undefined
       ? undefined
-      : targetIn(resolved.cls, scope.model.source.tokens[index]?.text ?? '', resolved.count);
+      : targetIn(resolved.cls, textAt(scope.model.source.tokens, index), resolved.count);
   return resolved === undefined || typeof target !== 'object'
     ? undefined
     : { name: index, start: resolved.start, close: resolved.close, target };
-}
-
-const COPYING_TYPES = new Set([
-  'ArrayList',
-  'LinkedList',
-  'HashSet',
-  'LinkedHashSet',
-  'TreeSet',
-  'HashMap',
-  'LinkedHashMap',
-  'TreeMap',
-  'ArrayDeque',
-  'PriorityQueue',
-  'String',
-]);
-const COPYING_CALLS = /^(?:unmodifiable\w+|synchronized\w+|copyOf|addAll|putAll)$/u;
-export function copyingCall(source: SourceFile, at: number): string | undefined {
-  const { tokens, opener } = source;
-  const open = opener[at] ?? -1;
-  const direct = tokens[at - 1]?.text === '(' && tokens[at + 1]?.text === ')';
-  const name =
-    tokens[open - 1]?.text === '>'
-      ? tokens.slice(0, open - 1).findLastIndex((token) => token.text === '<') - 1
-      : open - 1;
-  const callee = tokens[name]?.text ?? '';
-  const constructs = tokens[name - 1]?.text === 'new';
-  const copies = constructs ? COPYING_TYPES.has(callee) : COPYING_CALLS.test(callee);
-  return direct && copies && tokens[open]?.text === '('
-    ? `${constructs ? 'new ' : ''}${callee}`
-    : undefined;
 }

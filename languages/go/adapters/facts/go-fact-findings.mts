@@ -95,24 +95,22 @@ function findings(
     analyzerName?: string;
   },
 ) {
-  return rules.length === 0
-    ? []
-    : sharedFactFindings(facts, {
-        language: LANGUAGE,
-        analyzerName,
-        rules,
-        policy: {
-          exceptions: policy.exceptions ?? [],
-          ...(policy.layout === undefined ? {} : { layout: policy.layout }),
-          ...(policy.testConsole === undefined ? {} : { testConsole: policy.testConsole }),
-          ...(policy.protocols === undefined ? {} : { protocols: policy.protocols }),
-        },
-        publicFace: PUBLIC_FACES.go,
-        duplicatesAcrossPackages: true,
-        siblingCopiesAcrossPackages: true,
-        privateCopyFix: PRIVATE_COPY_FIX,
-        ...(baseline === undefined ? {} : { baseline }),
-      });
+  return sharedFactFindings(facts, {
+    language: LANGUAGE,
+    analyzerName,
+    rules,
+    policy: {
+      exceptions: policy.exceptions ?? [],
+      ...(policy.layout === undefined ? {} : { layout: policy.layout }),
+      ...(policy.testConsole === undefined ? {} : { testConsole: policy.testConsole }),
+      ...(policy.protocols === undefined ? {} : { protocols: policy.protocols }),
+    },
+    publicFace: PUBLIC_FACES.go,
+    duplicatesAcrossPackages: true,
+    siblingCopiesAcrossPackages: true,
+    privateCopyFix: PRIVATE_COPY_FIX,
+    ...(baseline === undefined ? {} : { baseline }),
+  });
 }
 
 function copyBaseline(baseline: Baseline | undefined) {

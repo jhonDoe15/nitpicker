@@ -5,7 +5,7 @@ import { engineHygieneFindings } from './engine-rows.mts';
 import type { RepositoryContext } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
 
-const FORWARDED = new Set<string>([HYGIENE_RULE_IDS.testMirrorsImplementation]);
+const FORWARDED = new Set<string>([HYGIENE_RULE_IDS.testAssertsAMock]);
 const JAVA_TEST = /(?:^|\/)src\/(?:[^/]*[tT]est|testFixtures)\/.*\.java$/u;
 
 export function engineTestFindings(
@@ -21,7 +21,7 @@ export function engineTestFindings(
     binary,
     rules: FORWARDED,
     commandArguments: (list) => [
-      'mirrored-expectations',
+      'mock-assertions',
       '--root',
       projectRoot,
       '--files',

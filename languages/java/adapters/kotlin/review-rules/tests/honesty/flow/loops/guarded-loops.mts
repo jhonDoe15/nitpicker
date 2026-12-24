@@ -1,3 +1,4 @@
+import { groupOf } from '../../../typed/indexing.mts';
 import type { Span, TestScanned } from '../../../typed/discovery-types.mts';
 import type { Construct } from '../../../typed/rule-types.mts';
 import { escapeRegExp } from '../../../discovery/text-scan.mts';
@@ -56,7 +57,7 @@ function sizedBefore(scanned: TestScanned, loop: Loop, name: string): boolean {
 function writtenNames({ code }: TestScanned, { construct, body }: Loop): string[] {
   const before = code.slice(body.start, construct.from);
   const written = construct.scans.flatMap(({ start, end }) =>
-    [...code.slice(start, end).matchAll(WRITE)].map((match) => match.groups?.['name'] ?? ''),
+    [...code.slice(start, end).matchAll(WRITE)].map((match) => groupOf(match, 1)),
   );
   return [...new Set(written)].filter((name) =>
     new RegExp(String.raw`(?<![\w.])var\s+${escapeRegExp(name)}\b`, 'u').test(before),
