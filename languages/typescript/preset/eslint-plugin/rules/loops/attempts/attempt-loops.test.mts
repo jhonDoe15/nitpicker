@@ -37,7 +37,7 @@ const SILENT = [
   ],
   [
     'counts the rows of a tagged query',
-    `${THREE} { const added = await prisma.$executeRaw\`insert into days values (${'${day}'})\`; if (added) return; }`,
+    `${THREE} { const added = await prisma.$executeRaw\`insert into days values (\${day})\`; if (added) return; }`,
   ],
   ['leaves with an answer', `${THREE} { ${ADD} if (data && !error) return data; }`],
   [

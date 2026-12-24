@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberRoot, nameOf } from '../../typed/node-views.mts';
-import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
+import { calleeName, literalValue } from '../../typed/syntax-views.mts';
 import { chainArguments, type Call } from '../builders/chain-execution.mts';
 import { namesIn } from '../repeats/loop-names.mts';
 import {
