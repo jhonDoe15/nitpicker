@@ -1,4 +1,5 @@
 import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
+import { TYPESCRIPT_FILE } from '../../patterns/file-patterns.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
 import {
@@ -9,7 +10,6 @@ import {
 
 const SCRIPTS = /./u;
 const RENDERING = /\.[jt]sx$/u;
-const TYPED = /\.[cm]?tsx?$/u;
 
 const CHECKS = [
   {
@@ -34,7 +34,7 @@ const CHECKS = [
     rule: PROJECT_CHECK_RULE_IDS.lossyJsonType,
     label: 'the check for types that JSON cannot hold',
     unchecked: 'Dates, maps and sets in the types of JSON values',
-    reads: TYPED,
+    reads: TYPESCRIPT_FILE,
   },
 ];
 

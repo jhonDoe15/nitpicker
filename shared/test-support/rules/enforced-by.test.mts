@@ -88,7 +88,7 @@ const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
 
 const JSON_TYPES_ONLY_IN_TYPESCRIPT = {
   file: 'shared/engine-checks/project-checks/script-checks.mts',
-  evidence: /const TYPED = \/\\\.\[cm\]\?tsx\?\$\/u;/u,
+  evidence: /reads: TYPESCRIPT_FILE,/u,
 };
 
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
