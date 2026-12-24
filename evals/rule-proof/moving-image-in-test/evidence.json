@@ -8,7 +8,7 @@
     "false": 0,
     "debatable": 0,
     "same": 0,
-    "unrelated": 2,
+    "unrelated": 3,
     "other": 0,
     "unjudged": 0
   },
@@ -86,6 +86,14 @@
           "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
           "line": 22,
           "message": "'6379' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "29abc25b906f",
+          "rule": "UnclosedInlineResource",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 22,
+          "message": "This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.",
           "verdict": "unrelated"
         },
         {

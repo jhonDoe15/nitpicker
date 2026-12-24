@@ -30,5 +30,9 @@
   "cc66a4c32968": {
     "verdict": "true",
     "reason": "The example's tests start mongo:latest while other tests of the repository pin mongo:7.0."
+  },
+  "29abc25b906f": {
+    "verdict": "unrelated",
+    "reason": "A closeable finding on the same line."
   }
 }
