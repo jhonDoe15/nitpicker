@@ -671,13 +671,13 @@
       "rule": "unused-dependency",
       "paths": ["package.json"],
       "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
-      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the require.resolve that finds them."
+      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
     },
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
       "packages": ["ts-jest", "tsx"],
-      "reason": "Integration tests write projects that name ts-jest as a Jest preset or start tsx, and those projects load them from this repository's node_modules."
+      "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
     },
     {
       "rule": "unused-dependency",
