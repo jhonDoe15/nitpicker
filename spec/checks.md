@@ -1626,7 +1626,9 @@ as `pmd/ConfigurationReadOutsideCompositionRoot`, with or without Spring; in a S
 Query order: `nitpicker/no-unordered-query` (strict preset, production source) reports a query that takes a
 page of rows (`limit`, `offset`, `take`, `skip`, a cursor, or SQL `LIMIT`, `OFFSET` or `FETCH`) or builds an
 `array_agg`/`json_agg` list with no ORDER BY, so which rows come back can change between runs. It reads Kysely,
-Knex, TypeORM and Drizzle builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. The same
+Knex, TypeORM, Drizzle and Mongoose builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. It
+stays silent when the order cannot change the result: one row by its `id`, rows that are only counted, and a batch
+that the same function deletes or updates. The same
 rule runs as `unordered-query` in the Python preset (SQLAlchemy, Django querysets, SQL text),
 `pmd/UnorderedQuery` in the Java preset (JPQL and SQL text, `setMaxResults`/`setFirstResult`, criteria queries,
 unsorted `PageRequest`) and `kotlin-source/UnorderedQuery` in the Kotlin preset. The text analysis is shared:

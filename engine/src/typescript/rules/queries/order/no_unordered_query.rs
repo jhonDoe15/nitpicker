@@ -3,20 +3,20 @@
 use super::options::unordered_option_pages;
 use super::sql_order::GapKind;
 use super::texts::sql_gaps;
+use super::uses::{is_order_free_chain, is_page_step, is_single_row, named, only_counted_text};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::queries::chains::{Step, chain_steps, is_opaque, is_ordered, is_outermost_step, is_write, query_chain, step_names};
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
+use crate::typescript::rules::queries::mongoose_models::unsorted_model_page;
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unordered-query";
-const PAGE_STEPS: [&str; 4] = ["limit", "offset", "take", "skip"];
 const SELECTION_STEPS: [&str; 4] = ["select", "selectAll", "addSelect", "columns"];
 const COUNT_STEPS: [&str; 3] = ["count", "countAll", "countDistinct"];
-const SINGLE_ROW_STEPS: [&str; 2] = ["limit", "take"];
 const AGGREGATE_NAMES: [&str; 3] = ["array_agg", "json_agg", "jsonb_agg"];
 const FORM_LENGTH: usize = 40;
 const EXCEPTION: &str = "An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.";
@@ -41,10 +41,6 @@ enum Message {
 struct Tracker<'c, 'a, 's> {
     scope: QueryScope<'c, 'a, 's>,
     reported: Vec<(u32, u32, Message, String)>,
-}
-
-fn named(step: &Step, names: &[&str]) -> bool {
-    step.name.as_deref().is_some_and(|name| names.contains(&name))
 }
 
 fn utf16_length(text: &str) -> usize {
@@ -89,13 +85,6 @@ impl Tracker<'_, '_, '_> {
     }
 }
 
-fn is_single_row(steps: &[Step]) -> bool {
-    let pages: Vec<&Step> = steps.iter().filter(|step| named(step, &PAGE_STEPS)).collect();
-    let Some(first) = pages.first() else { return false };
-    let value = if pages.len() == 1 { first.call.nodes("arguments").first().copied().map(unwrapped) } else { None };
-    named(first, &SINGLE_ROW_STEPS) && value.is_some_and(|value| value.is("Literal") && value.get("value") == Value::Number(1.0))
-}
-
 fn inside_exists(node: Node) -> bool {
     let Some(call) = node.parent().filter(|call| call.is("CallExpression") && call.nodes("arguments").contains(&node)) else { return false };
     let Some(callee) = call.node("callee").map(unwrapped) else { return false };
@@ -129,11 +118,14 @@ fn unordered_subquery(argument: Option<Node>) -> bool {
 fn check_chain<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
     let chain = if inside_exists(node) { None } else { query_chain(&tracker.scope, node) };
     if let Some(chain) = chain.filter(|chain| !(is_write(&chain.names) || is_opaque(&chain.names) || is_ordered(&chain.names))) {
-        let page = chain.steps.iter().find(|step| named(step, &PAGE_STEPS));
+        let page = chain.steps.iter().find(|step| is_page_step(step));
         let existence = is_single_row(&chain.steps) && tracker.is_constant_selection(&chain.steps);
-        if let Some(page) = page.filter(|_| !existence) {
+        if let Some(page) = page.filter(|_| !existence && !is_order_free_chain(&tracker.scope, &chain, node)) {
             tracker.report_step(page, Message::Page);
         }
+    }
+    if let Some(page) = unsorted_model_page(&tracker.scope.module, node) {
+        tracker.report_step(&page, Message::Page);
     }
     if tracker.scope.has(Library::Kysely) {
         let steps = chain_steps(node).steps;
@@ -158,8 +150,11 @@ fn check_call<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
 
 fn check_text<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
     for gap in sql_gaps(tracker.scope.module.scopes, node) {
-        let message = if gap.kind == GapKind::Aggregate { Message::Aggregate } else { Message::Page };
-        tracker.report(node, message, gap.form);
+        if gap.kind == GapKind::Aggregate {
+            tracker.report(node, Message::Aggregate, gap.form);
+        } else if !only_counted_text(tracker.scope.module.scopes, node, tracker.scope.module.source(node)) {
+            tracker.report(node, Message::Page, gap.form);
+        }
     }
 }
 

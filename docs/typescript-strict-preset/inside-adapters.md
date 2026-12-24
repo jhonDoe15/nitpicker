@@ -131,8 +131,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `OFFSET` or `FETCH` and no `ORDER BY` at the same level. The second form is a list built by
   `array_agg`, `json_agg` or `jsonb_agg` without `ORDER BY` inside, Kysely `fn.jsonAgg` or
   `fn.agg('array_agg', ...)` without `.orderBy(...)`, and `jsonArrayFrom` over a subquery with
-  no `orderBy`. `limit(1)` (or `LIMIT 1`) is allowed when the query selects only a constant or a
-  count; a chain that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to
+  no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
+  `limit` or `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
+  not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
+  only a constant or a count, or that asks for one row by its `id`; rows that are only counted or
+  tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
+  deletes or updates and that the query then no longer finds. A chain that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to
   another function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin
   `UnorderedQuery` and Python `unordered-query`.
