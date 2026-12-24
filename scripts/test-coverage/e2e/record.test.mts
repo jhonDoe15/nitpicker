@@ -31,6 +31,12 @@ function branchCounts(output: string): unknown {
   return Object.values(fieldOf(fieldOf(recorded, source), 'b') ?? {}).at(-1);
 }
 
+const typed = path.join(root, 'typed.mts');
+writeFileSync(
+  typed,
+  "const sign = (value: number): string => (value < 0 ? 'minus' : 'plus');\nsign(-1);\n",
+);
+
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('recording what a command runs in its processes', () => {
@@ -39,6 +45,21 @@ describe('recording what a command runs in its processes', () => {
 
     expect(code).toBe(0);
     expect(branchCounts('one')).toEqual([1, 0]);
+  });
+
+  it('counts a TypeScript source that Node ran with its types stripped', async () => {
+    await record('typed', [process.execPath, typed], { sources: [typed] });
+
+    const recorded = jsonFile(path.join(root, 'typed', RECORDED_FILE));
+    expect(Object.values(fieldOf(fieldOf(recorded, typed), 'b') ?? {})).toEqual([[1, 0]]);
+  });
+
+  it('keeps the exit code when the coverage cannot be written', async () => {
+    mkdirSync(path.join(root, 'blocked', RECORDED_FILE), { recursive: true });
+
+    const code = await record('blocked', [process.execPath, source, '1']);
+
+    expect(code).toBe(0);
   });
 
   it('adds the coverage the test process recorded itself', async () => {

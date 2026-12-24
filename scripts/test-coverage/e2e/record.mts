@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -10,7 +11,7 @@ import {
 import { writeV8Coverage } from '../../../languages/typescript/adapters/test-runners/v8-coverage/v8-coverage.mts';
 import { jsonFile } from '../../../shared/values/json/json-file.mts';
 import { fieldsOf } from '../../../shared/values/readers.mts';
-import { type ProcessCoverage, folded } from './process-coverage.mts';
+import { type ProcessCoverage, folded, ranLength, sourceUrlComment } from './process-coverage.mts';
 
 export const RECORDED_FILE = 'e2e-coverage.json';
 
@@ -47,14 +48,30 @@ function coveredFiles(file: string): [string, Coverage][] {
   return Object.entries(fieldsOf(jsonFile(file))).map(([name, data]) => [name, fieldsOf(data)]);
 }
 
+function writeStrippedCopies(taken: ProcessCoverage, directory: string): void {
+  mkdirSync(directory, { recursive: true });
+  for (const [index, script] of taken.result.entries()) {
+    const source = readFileSync(fileURLToPath(script.url), 'utf8');
+    if (ranLength(script) === source.length) {
+      continue;
+    }
+    const ran = `${stripTypeScriptTypes(source, { mode: 'strip' })}${sourceUrlComment(script.url)}`;
+    writeFileSync(
+      path.join(directory, `${String(index)}.json`),
+      JSON.stringify({ url: script.url, source: ran }),
+    );
+  }
+}
+
 async function writeRecording(taken: ProcessCoverage, output: string): Promise<void> {
   const compact = path.join(output, 'compact');
   const childFile = path.join(compact, 'converted', 'coverage.json');
-  mkdirSync(compact, { recursive: true });
+  const copies = path.join(compact, 'sources');
+  writeStrippedCopies(taken, copies);
   writeFileSync(path.join(compact, 'merged.json'), JSON.stringify(taken));
   await writeV8Coverage({
     coverageDirectory: compact,
-    sourcesDirectory: undefined,
+    sourcesDirectory: copies,
     sourceFiles: taken.result.map(({ url }) => fileURLToPath(url)),
     outputFile: childFile,
   });
@@ -92,8 +109,12 @@ export async function recordChildCoverage(recording: Recording): Promise<number>
   );
   try {
     const [code] = await once(child, 'close');
-    fold(Number.POSITIVE_INFINITY);
-    await writeRecording(taken, output);
+    try {
+      fold(Number.POSITIVE_INFINITY);
+      await writeRecording(taken, output);
+    } catch (error) {
+      warn(`nothing was recorded: ${String(error)}`);
+    }
     return typeof code === 'number' ? code : 1;
   } finally {
     clearInterval(timer);

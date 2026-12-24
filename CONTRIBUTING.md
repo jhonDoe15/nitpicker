@@ -356,7 +356,11 @@ roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
-finding fails only on a line the change adds or edits. The required `self-gate` check also fails
+finding fails only on a line the change adds or edits. The job first waits, at most an hour, for the
+end-to-end suites of the same commit and adds what they reached to the merged coverage
+([scripts/test-coverage](scripts/test-coverage/README.md#end-to-end-suites)). A suite that did not run
+or finish adds nothing, and a local `npm run check` has none of these counts, so it can report
+branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
 ### Which tests a pull request runs
@@ -380,7 +384,7 @@ Everything runs, with no selection, in these cases:
 - the changed files cannot be listed completely;
 - a changed file configures how every test runs (`package.json`, `package-lock.json`,
   `tsconfig.json`, `.npmrc`, `nitpicker.config.json`, `.github/workflows/**`, `scripts/ci/**`,
-  `scripts/test-shards/**`, or anything the Vitest configuration, its global setup or its
+  `scripts/test-shards/**`, `scripts/test-coverage/e2e/**`, or anything the Vitest configuration, its global setup or its
   coverage provider imports);
 - a changed file is read by no test and matches no rule in `test-areas.json`, or a deleted file is
   not named by any import or path literal;

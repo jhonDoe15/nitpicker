@@ -37,6 +37,14 @@ function merged(coverages: readonly ProcessCoverage[]): ProcessCoverage {
   return merge(coverages);
 }
 
+export function sourceUrlComment(url: string): string {
+  return `\n\n//# sourceURL=${url}`;
+}
+
+export function ranLength({ functions }: Script): number | undefined {
+  return functions[0]?.ranges[0]?.endOffset;
+}
+
 export function sourceScripts(
   taken: unknown,
   sourceLengths: ReadonlyMap<string, number>,
@@ -45,7 +53,11 @@ export function sourceScripts(
     .filter((script) => isScript(script))
     .filter((script) => {
       const length = sourceLengths.get(script.url);
-      return length !== undefined && script.functions[0]?.ranges[0]?.endOffset === length;
+      const ran = ranLength(script);
+      return (
+        length !== undefined &&
+        (ran === length || ran === length + sourceUrlComment(script.url).length)
+      );
     });
 }
 
