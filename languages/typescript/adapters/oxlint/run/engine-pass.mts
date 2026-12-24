@@ -29,8 +29,7 @@ import { reactSettings } from '../plan/react-version.mts';
 import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
 import { type TypesSource, typesSource } from './typed-sessions/types-source.mts';
 import {
-  asksForNarrowedKeys,
-  hasDeprecationRule,
+  filesToNarrow,
   NARROWED_KEYS_RULE,
   withNarrowedKeys,
 } from './narrowed-keys/narrowed-keys.mts';
@@ -64,6 +63,7 @@ type EnginePass = {
   readonly requests: EngineRequests;
   readonly trace?: Trace | undefined;
   readonly parityOracle?: 'javascript-rules' | undefined;
+  readonly oxlintFollows?: boolean;
 };
 
 type EngineLint = {
@@ -80,7 +80,7 @@ type EngineRules = {
   readonly testingLibrary: boolean;
   readonly types: TypesSource | undefined;
   readonly typedFiles: ReadonlySet<string>;
-  readonly narrowedKeys: boolean;
+  readonly narrowedFiles: ReadonlySet<string>;
 };
 
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
@@ -138,6 +138,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   );
   const wanted = new Set(groups.flatMap((group) => residualRules(plan, group)));
   const types = wanted.size > 0 ? typesSource(pass) : undefined;
+  const narrows = types !== undefined && pass.oxlintFollows === true;
   const usable = plugin.filter(
     (ruleId) => !requests.isTypedOnEngine(ruleId) || (types !== undefined && wanted.has(ruleId)),
   );
@@ -146,7 +147,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     testingLibrary,
     types,
     typedFiles: new Set(types === undefined ? [] : groups.flatMap((group) => group.files)),
-    narrowedKeys: types !== undefined && asksForNarrowedKeys(plan, pass.environment),
+    narrowedFiles: narrows ? filesToNarrow(plan, pass.environment) : new Set(),
   };
 }
 
@@ -160,9 +161,9 @@ function engineArguments(
   const groups = plan.groups.filter(
     (group) =>
       Object.keys(group.rules).some((id) => chosen.has(id)) ||
-      (rules.narrowedKeys && hasDeprecationRule(group.rules)),
+      group.files.some((file) => rules.narrowedFiles.has(file)),
   );
-  const probes = rules.narrowedKeys ? [NARROWED_KEYS_RULE] : [];
+  const probes = rules.narrowedFiles.size > 0 ? [NARROWED_KEYS_RULE] : [];
   const lines = new Map(
     groups.flatMap((group) =>
       group.files.map((file) => [file, listedLine(pass, { group, file, chosen })] as const),
@@ -235,7 +236,10 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
     return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
   }
   const { files, out, run } = await withTypedSessions(
-    { environment: pass.environment, fileCount: rules.typedFiles.size },
+    {
+      environment: pass.environment,
+      fileCount: new Set([...rules.typedFiles, ...rules.narrowedFiles]).size,
+    },
     (compilers) => runEngine(pass, rules, { binary, compilers }),
   );
   if (run.status !== 0) {
@@ -288,7 +292,7 @@ export async function withEngineLint<Result>(
     await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(await engineReplay({ ...pass, directory }));
+    return await lint(await engineReplay({ ...pass, directory, oxlintFollows: true }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

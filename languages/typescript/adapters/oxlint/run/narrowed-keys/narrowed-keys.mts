@@ -10,16 +10,18 @@ export const NARROWED_KEYS_RULE = '_NarrowedDeprecatedKeys';
 const NO_DEPRECATED = '@typescript-eslint/no-deprecated';
 const REPORTED_NAME = `nitpicker/${NARROWED_KEYS_RULE}`;
 
-export function hasDeprecationRule(rules: Readonly<Record<string, unknown>>): boolean {
+function hasDeprecationRule(rules: Readonly<Record<string, unknown>>): boolean {
   return Object.hasOwn(rules, NO_DEPRECATED);
 }
 
-/** Whether the linter of this run reports such keys: the one inside tsrs does, the pinned tsgolint does not. */
-export function asksForNarrowedKeys(plan: OxlintPlan, environment: Environment): boolean {
-  return (
-    plan.groups.some(({ rules }) => hasDeprecationRule(rules)) &&
-    typedLinterOf(readHeadPolicyFile(environment), environment).name === 'tsrs'
-  );
+/** The files whose linter reports such keys: the one inside tsrs does, the pinned tsgolint does not. */
+export function filesToNarrow(plan: OxlintPlan, environment: Environment): ReadonlySet<string> {
+  const files = plan.groups
+    .filter(({ rules }) => hasDeprecationRule(rules))
+    .flatMap((group) => group.files);
+  const reported =
+    files.length > 0 && typedLinterOf(readHeadPolicyFile(environment), environment).name === 'tsrs';
+  return new Set(reported ? files : []);
 }
 
 /** Splits the rows about such keys from the findings of the other rules. */

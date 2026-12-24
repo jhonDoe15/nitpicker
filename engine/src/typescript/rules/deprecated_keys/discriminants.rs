@@ -10,13 +10,14 @@ use std::borrow::Cow;
 
 const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
 const NOTHING: u32 = type_flags::NULL | type_flags::UNDEFINED | type_flags::VOID;
+const UNKNOWN_SHAPE: u32 = type_flags::ANY_OR_UNKNOWN | type_flags::INSTANTIABLE;
 
 pub struct Discriminant<'v> {
     name: Cow<'v, str>,
     value: Node<'v>,
 }
 
-/// A literal, or a name or a member such as `Kind.Member` whose type may be one constant.
+/// A literal, or a name or a member such as `Kind.Member` whose type may be a constant.
 fn may_be_constant(value: Node) -> bool {
     let value = unwrap(value, ASSERTIONS);
     match value.kind() {
@@ -46,20 +47,50 @@ fn constant(kind: &Type) -> Option<Value> {
     kind.value.clone().filter(|_| kind.flags & type_flags::STRING_OR_NUMBER_LITERAL != 0)
 }
 
-fn accepts(types: &mut Types, declared: &Type, given: &Value) -> bool {
+/// Every constant a value of the type can be; `None` when it can be anything else.
+fn constants(types: &mut Types, kind: &Type) -> Option<Vec<Value>> {
+    types.parts(kind).iter().map(constant).collect()
+}
+
+fn accepts(types: &mut Types, declared: &Type, given: &[Value]) -> bool {
     types.parts(declared).iter().any(|part| match constant(part) {
-        Some(value) => value == *given,
+        Some(value) => given.contains(&value),
         None => part.flags & NOTHING == 0,
     })
 }
 
+/// Whether an object spread into the literal may bring the property along.
+fn may_bring(types: &mut Types, spread: Node, name: &str) -> bool {
+    let argument = spread.node("argument").and_then(|argument| types.type_at(argument.start(), argument.end()));
+    let Some(argument) = argument else { return true };
+    types.parts(&argument).iter().any(|part| part.flags & UNKNOWN_SHAPE != 0 || types.property(part, name).is_some())
+}
+
+/// Whether a spread after the property may replace its value.
+fn is_overwritten(types: &mut Types, literal: Node, discriminant: &Discriminant) -> bool {
+    let properties = literal.nodes("properties").into_iter();
+    let mut later = properties.filter(|property| property.is("SpreadElement") && property.start() > discriminant.value.start());
+    later.any(|spread| may_bring(types, spread, &discriminant.name))
+}
+
+/// The names and values that say which member of the union the literal is.
+pub fn givens(types: &mut Types, literal: Node) -> Vec<(String, Vec<Value>)> {
+    let mut givens = Vec::new();
+    for discriminant in discriminants_of(literal) {
+        let kind = types.type_at(discriminant.value.start(), discriminant.value.end());
+        let Some(values) = kind.and_then(|kind| constants(types, &kind)) else { continue };
+        if !is_overwritten(types, literal, &discriminant) {
+            givens.push((discriminant.name.into_owned(), values));
+        }
+    }
+    givens
+}
+
 /// Whether nothing the literal says rules this member out. A property the member lacks says nothing.
-pub fn can_be(types: &mut Types, member: &Type, given: &[Discriminant]) -> bool {
-    given.iter().all(|discriminant| {
-        let Some(property) = types.property(member, &discriminant.name) else { return true };
+pub fn can_be(types: &mut Types, member: &Type, givens: &[(String, Vec<Value>)]) -> bool {
+    givens.iter().all(|(name, values)| {
+        let Some(property) = types.property(member, name) else { return true };
         let declared: Option<Type> = types.about("getTypeOfSymbol", property.id, json!({ "symbol": property.id }));
-        let Some(declared) = declared else { return true };
-        let given = types.type_at(discriminant.value.start(), discriminant.value.end());
-        given.as_ref().and_then(constant).is_none_or(|given| accepts(types, &declared, &given))
+        declared.is_none_or(|declared| accepts(types, &declared, values))
     })
 }

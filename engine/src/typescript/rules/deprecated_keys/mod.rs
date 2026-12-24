@@ -9,7 +9,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, symbol_flags, type_flags};
-use discriminants::{Discriminant, can_be, discriminants_of};
+use discriminants::{can_be, discriminants_of, givens};
 use serde::Deserialize;
 use serde_json::json;
 use std::borrow::Cow;
@@ -104,7 +104,7 @@ fn narrowed_keys(types: &mut Types, literal: Node, expected: &Type) -> Vec<u32> 
     if deprecated.is_empty() {
         return Vec::new();
     }
-    let given: Vec<Discriminant> = discriminants_of(literal);
+    let given = givens(types, literal);
     let all = types.parts(&union);
     let members: Vec<Type> = all.iter().filter(|member| can_be(types, member, &given)).cloned().collect();
     if members.len() == all.len() {

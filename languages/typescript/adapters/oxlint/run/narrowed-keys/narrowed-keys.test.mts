@@ -5,7 +5,7 @@ import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
 import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
 import type { LintResult, OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import {
-  asksForNarrowedKeys,
+  filesToNarrow,
   NARROWED_KEYS_RULE,
   withNarrowedKeys,
   withoutNarrowedKeys,
@@ -78,15 +78,15 @@ describe('the deprecated keys of other union members', () => {
   it('are asked for only when the linter that reports them runs the rule', () => {
     const plan = planWith({ [DEPRECATED]: 'error' });
 
-    expect(asksForNarrowedKeys(plan, environmentWith('tsgolint'))).toBe(false);
-    expect(asksForNarrowedKeys(planWith({ 'no-var': 'error' }), environmentWith('tsrs'))).toBe(
-      false,
+    expect(filesToNarrow(plan, environmentWith('tsgolint'))).toEqual(new Set());
+    expect(filesToNarrow(planWith({ 'no-var': 'error' }), environmentWith('tsrs'))).toEqual(
+      new Set(),
     );
   });
 
   it.skipIf(process.platform === 'win32')('are asked for with the linter inside tsrs', () => {
     const plan = planWith({ [DEPRECATED]: 'error' });
 
-    expect(asksForNarrowedKeys(plan, environmentWith('tsrs'))).toBe(true);
+    expect(filesToNarrow(plan, environmentWith('tsrs'))).toEqual(new Set(['src/a.ts']));
   });
 });

@@ -56,12 +56,18 @@ type Untagged =
 
 declare function use(node: Member | EnumMember | undefined): void;
 declare function useThree(node: Member | EnumMember | Method): void;
+declare function useCall(node: { type: 'member' | 'call'; computed: boolean } | EnumMember): void;
 declare function useOther(node: Other | EnumMember): void;
 declare function useEither(node: Method | EnumMember): void;
 declare function useUntagged(node: Untagged): void;
 declare function useOptional(node: Optional): void;
 declare const type: 'member';
 declare const either: 'member' | 'enum';
+declare const perhaps: { type?: 'enum' };
+declare const anything: any;
+declare const size: { size: number };
+declare const twoOthers: 'enum' | 'method';
+declare const memberOrCall: 'member' | 'call';
 declare const rest: { type: 'member' };
 declare const computed: boolean;
 
@@ -74,6 +80,17 @@ use({ type, computed: true }); // narrowed: computed
 use({ type: type, computed: true }); // narrowed: computed
 use({ type: either, computed: true });
 use({ computed: true, ...rest });
+use({ type: 'member', computed: true, ...size }); // narrowed: computed
+use({ type: 'member', computed: true, ...perhaps });
+use({ ...perhaps, type: 'member', computed: true }); // narrowed: computed
+use({ type: 'member', computed: true, ...(computed && { type: 'enum' as const }) });
+use({ type: 'member', computed: true, ...anything });
+useThree({ type: either, computed: true });
+useThree({ type: twoOthers, computed: true });
+useCall({ type: memberOrCall, computed: true }); // narrowed: computed
+export function spread<T extends object>(more: T) {
+  use({ type: 'member', computed: true, ...more });
+}
 useThree({ type: 'member', computed: true }); // narrowed: computed
 useThree({ type: 'method', computed: true });
 useOther({ type: 'member', computed: true }); // narrowed: computed

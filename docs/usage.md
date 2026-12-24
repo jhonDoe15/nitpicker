@@ -4605,7 +4605,8 @@ wrong: `no-unnecessary-type-assertion` misses a cast that does nothing on a call
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
-the reports. It does so only where it loads the project's types anyway, for the typed rules of the preset.
+the reports. They stay where the engine does not run, where it cannot read a file, and in a project
+without a typed rule of nitpicker's own, for which the engine would have to load the types first.
 
 On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
 report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works

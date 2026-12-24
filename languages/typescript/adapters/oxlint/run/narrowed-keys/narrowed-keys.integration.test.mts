@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
+import { typedLinterOf } from '../../programs/typed-linter/typed-linter-choice.mts';
 import { removedAfterAll } from '../../test-support/engine-stub.mts';
 import { createProject, lintProject, presetModule } from '../../test-support/oxlint-project.mts';
 
@@ -17,10 +18,10 @@ const policy = [
   '    },',
   "    plugins: { nitpicker: nitpickerRules, '@typescript-eslint': tseslint.plugin },",
   '    rules: {',
-  "      'nitpicker/no-mutating-method-in-domain': 'error',",
   "      '@typescript-eslint/no-deprecated': 'error',",
   '    },',
   '  },',
+  "  { files: ['src/domain/**'], rules: { 'nitpicker/no-mutating-method-in-domain': 'error' } },",
   '];',
 ].join('\n');
 
@@ -36,15 +37,17 @@ const source = [
   "use({ type: 'enum', computed: true });",
 ].join('\n');
 
+const typedPolicy = { tools: { eslint: { typedLinter: 'tsrs' } } };
 const root = createProject('nitpicker-narrowed-keys-run-', {
   'policy.mjs': policy,
-  'policy.json': JSON.stringify({ tools: { eslint: { typedLinter: 'tsrs' } } }),
+  'policy.json': JSON.stringify(typedPolicy),
   'package.json': JSON.stringify({ name: 'app' }),
   'tsconfig.json': JSON.stringify({
     compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
     include: ['src/**/*.ts'],
   }),
   'src/keys.ts': source,
+  'src/domain/keys.ts': source,
 });
 removedAfterAll(root);
 
@@ -52,6 +55,8 @@ describe.skipIf(process.platform === 'win32' || findEngine(process.env) === unde
   'no-deprecated in the linter inside tsrs',
   () => {
     it('reports a key only on the union member that deprecates it', async () => {
+      expect(typedLinterOf(typedPolicy, process.env).name).toBe('tsrs');
+
       const results = await lintProject({
         root,
         patterns: ['src/**/*.ts'],
@@ -59,10 +64,18 @@ describe.skipIf(process.platform === 'win32' || findEngine(process.env) === unde
         environment: { ...process.env, [HEAD_POLICY_ENV]: path.join(root, 'policy.json') },
       });
 
-      const places = results.flatMap(({ messages }) =>
-        messages.map(({ ruleId, line, column }) => [ruleId, line, column]),
+      const places = results.flatMap(({ filePath, messages }) =>
+        messages.map(({ ruleId, line, column }) => [
+          path.relative(root, filePath),
+          ruleId,
+          line,
+          column,
+        ]),
       );
-      expect(places).toEqual([['@typescript-eslint/no-deprecated', 9, 21]]);
+      expect(places.sort()).toEqual([
+        ['src/domain/keys.ts', '@typescript-eslint/no-deprecated', 9, 21],
+        ['src/keys.ts', '@typescript-eslint/no-deprecated', 9, 21],
+      ]);
     });
   },
 );
