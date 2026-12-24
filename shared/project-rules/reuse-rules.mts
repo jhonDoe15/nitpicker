@@ -83,7 +83,7 @@ export function reuseRules(ids: ReuseIds, reactEnforcedBy: LanguageColumns): Rul
       id: ids.duplicateDefinition,
       check: STRUCTURE_TOOL,
       limit:
-        'a used literal `const`, function or `type` with one name and text in two modules of a package (Java and Kotlin: a source file is a module, a static, `object` or top-level function a function; Go: top-level functions outside build-constrained files, a `.go` file is a module and the packages of a Go module are one package). A package-private Java `static` number of at most 10,000 is not compared',
+        'a used literal `const`, function or `type` with one name and text in two modules of a package (Java and Kotlin: a source file is a module, a static, `object` or top-level function a function; Go: top-level functions outside build-constrained files, a `.go` file is a module and the packages of a Go module are one package). A package-private Java `static` number or a Kotlin `internal const val` of at most 10,000 is not compared',
     },
     {
       id: ids.siblingCopyEdit,
