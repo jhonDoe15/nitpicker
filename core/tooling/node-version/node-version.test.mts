@@ -59,3 +59,17 @@ describe('unloadableNodeMessage', () => {
     );
   });
 });
+
+describe('a range that is not a floor', () => {
+  it('is quoted as it is written, and rejects no version', () => {
+    expect([
+      unsupportedNodeMessage('1.0.0', '^22.14'),
+      bunMessage('1.4.2', '^22.14'),
+      unloadableNodeMessage('v23.1.0', '^22.14', new Error('broken')),
+    ]).toEqual([
+      undefined,
+      "nitpicker does not run on Bun 1.4.2. Run it with Node.js ^22.14 or newer (for example npx nitpicker); installing your project's packages with Bun is supported.",
+      'nitpicker could not load on Node.js 23.1.0: broken. Use an LTS release of Node.js ^22.14 or newer.',
+    ]);
+  });
+});

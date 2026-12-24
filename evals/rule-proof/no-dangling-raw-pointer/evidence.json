@@ -1,0 +1,51 @@
+{
+  "id": "no-dangling-raw-pointer",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "pageant-name-buffer",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c98bba1cf714",
+          "rule": "no-dangling-raw-pointer",
+          "file": "pageant/src/namedpipes.rs",
+          "line": 87,
+          "message": "`name_ptr` points into `name_buf`, and `name_buf = ..` on line 83 frees or may move that buffer, so this use reads freed memory: take the pointer after the last change, or keep an index.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sqlx-sqlite-ffi",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

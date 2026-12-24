@@ -113,3 +113,31 @@ describe('test-only-export over facts', () => {
     ).toEqual([]);
   });
 });
+
+describe('test-only-export over re-exports that go round', () => {
+  it('follows a cycle of re-exports once', () => {
+    const facts = factFixture('test-only');
+    const barrel = (from: string, to: string) => ({
+      from,
+      to,
+      names: [{ name: '*' }],
+      reexport: true,
+    });
+    const imports = [
+      ...(facts.imports ?? []),
+      barrel('lib/a.py', 'lib/b.py'),
+      barrel('lib/b.py', 'lib/a.py'),
+      { from: 'lib/main.py', to: 'lib/a.py', names: [{ name: 'missing' }] },
+    ];
+
+    const modules = [
+      ...(facts.modules ?? []),
+      { file: 'lib/a.py', role: 'production' },
+      { file: 'lib/b.py', role: 'production' },
+    ];
+
+    expect(rows(findingsOf({ ...facts, modules, imports }, [RULE]))).toEqual(
+      rows(findingsOf(facts, [RULE])),
+    );
+  });
+});

@@ -132,8 +132,7 @@ fn listed_in(file: &str) -> Vec<String> {
     text.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect()
 }
 
-fn whole_project(request: &java::project::Request) -> (Vec<FileState>, Vec<Value>) {
-    let (files, hand_backs) = java::project::read(request);
+fn lowered((files, hand_backs): (Vec<(String, Vec<facts::Declared>)>, Vec<Value>)) -> (Vec<FileState>, Vec<Value>) {
     let states = files
         .into_iter()
         .map(|(file, declared)| FileState { file, owners: declared.into_iter().map(paths::owner).collect() })
@@ -192,16 +191,19 @@ pub fn run(args: &[String]) {
     if !whole && !(published.is_empty() && other.is_empty()) {
         usage("--other and --published need --whole-project");
     }
-    if whole && language != "java" {
-        usage("--whole-project needs --language java");
+    if whole && language == "rust" {
+        usage("--whole-project needs --language java or typescript");
     }
-    if skipped && !whole {
-        usage("--skipped-checks needs --whole-project");
+    if skipped && !(whole && language == "java") {
+        usage("--skipped-checks needs --whole-project and --language java");
     }
     let mut checked = None;
-    let (states, hand_backs) = if whole {
+    let (states, hand_backs) = if whole && language == "typescript" {
+        let request = typescript::project::Request { project: &project, files: names, published, other };
+        lowered(typescript::project::read(&request))
+    } else if whole {
         let request = java::project::Request { project: &project, files: names, published, other, options };
-        let read = whole_project(&request);
+        let read = lowered(java::project::read(&request));
         checked = skipped.then(|| skipped_checks(&read.0, request));
         read
     } else {

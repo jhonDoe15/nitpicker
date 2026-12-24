@@ -232,3 +232,29 @@ describe('TypeScript and JavaScript sources', () => {
     expect(() => normalize('', 'a.rb', 'ruby')).toThrow('Unknown syntax ruby');
   });
 });
+
+describe('brackets at the edges of a source', () => {
+  it.each([
+    ['python', 'a.py', '[1, 2]\n', '0'],
+    ['kotlin', 'a.kt', '(1)\n', '(0)'],
+    ['java', 'A.java', '(1);\n', '(0);'],
+    ['java', 'A.java', '{1, 2}\n', '{0,0}'],
+    ['java', 'A.java', 'a) + 1;\n', '_)+0;'],
+  ])('normalizes a %s file named %s holding %j', (syntax, fileName, text, expected) => {
+    expect(squash(normalize(text, fileName, syntax))).toBe(expected);
+  });
+
+  it('needs the typescript api for typescript', () => {
+    expect(() => normalizeSource({ text: 'x', fileName: 'a.ts', syntax: 'typescript' })).toThrow(
+      new TypeError('Normalizing typescript needs the typescript api'),
+    );
+  });
+
+  it('reads a negative number as data and keeps what a JSX spread computes', () => {
+    const plain = squash(normalize('const a = [1, 2];\n', 'a.ts', 'typescript'));
+    const spread = squash(normalize('const b = <A {...load(c)} />;\n', 'a.tsx', 'typescript'));
+
+    expect(squash(normalize('const a = [-1, 2];\n', 'a.ts', 'typescript'))).toBe(plain);
+    expect(spread).toBe('const_=_(_);');
+  });
+});

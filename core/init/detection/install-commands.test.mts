@@ -43,6 +43,18 @@ describe('package manager detection', () => {
     );
   });
 
+  it('reads a yarn declaration without a number as a Berry release', () => {
+    const field = 'yarn@stable';
+    const root = project({
+      'package.json': JSON.stringify({ packageManager: field }),
+      '.yarnrc.yml': NODE_MODULES_LINKER,
+    });
+
+    expect(describePackageManager(root)).toEqual(
+      manager(root, 'yarn', { major: 3, declaration: { directory: root, field } }),
+    );
+  });
+
   it('reads the packageManager field over the lockfile, with the Yarn major', () => {
     const field = 'yarn@4.5.0';
     const root = project({

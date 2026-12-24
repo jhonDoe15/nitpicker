@@ -71,3 +71,13 @@ describe('projects that share the base checkout', () => {
     expect(sharing([row('web'), row('web/admin')])).toEqual([]);
   });
 });
+
+describe('a build that includes one by an absolute path', () => {
+  it('is left out of the sharing projects', () => {
+    const elsewhere = path.join(root, 'elsewhere');
+    const rows = [row('s1'), row('s2'), row('s3')];
+    writeFileSync(path.join(root, 's3', 'settings.gradle'), `includeBuild("${elsewhere}")\n`);
+
+    expect(sharingProjects(rows, []).map(({ path: folder }) => folder)).toEqual(['s1', 's2']);
+  });
+});

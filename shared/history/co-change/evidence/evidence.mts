@@ -1,3 +1,4 @@
+import { byText } from '../../../text-order/by-text.mts';
 import { CO_CHANGE_EXAMPLES } from '../../../project-rules/hygiene-rules.mts';
 import type {
   CoChangeSettings,
@@ -140,13 +141,6 @@ export function collectEvidence({
   };
 }
 
-function compareNames(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
-}
-
 function areNested(first: string, second: string): boolean {
   return second.startsWith(`${first}/`) || first.startsWith(`${second}/`);
 }
@@ -156,7 +150,7 @@ function describePair(
   { names, commitsOf }: CollectedEvidence,
 ): EvidencePair {
   const [firstId = 0, secondId = 0] = [Math.floor(key / ID_SPAN), key % ID_SPAN].toSorted(
-    (left, right) => compareNames(names[left] ?? '', names[right] ?? ''),
+    (left, right) => byText(names[left] ?? '', names[right] ?? ''),
   );
   const firstCommits = commitsOf[firstId] ?? 0;
   const secondCommits = commitsOf[secondId] ?? 0;
