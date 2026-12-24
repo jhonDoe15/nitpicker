@@ -56,7 +56,10 @@ describe.each(['SpringProxyMethodVisibility', 'SpringProxySelfCall'])('%s', (rul
 
 describe('springRuleset', () => {
   it('passes the project annotations to both proxy rules and keeps the other Spring rules', () => {
-    const text = springRuleset({ proxied: ['shop.Audited', 'shop.Outer$Later'], constraints: [] });
+    const text = springRuleset(
+      { proxied: ['shop.Audited', 'shop.Outer$Later'], constraints: [] },
+      { concurrentSchedules: false },
+    );
 
     expect([...text.matchAll(/<rule ref="([^"]+)"/gu)].map((match) => match[1])).toEqual([
       SPRING_RULESET,
@@ -100,8 +103,8 @@ describe('springRuleset for a project whose scheduler runs tasks concurrently', 
     ['app/src/main/resources/application-prod.properties', 'spring.threads.virtual.enabled=true\n'],
     ['src/main/java/shop/Jobs.java', 'class Jobs { Object s = new SimpleAsyncTaskScheduler(); }\n'],
   ])('tells the fixed rate rule about %s', (name, text) => {
-    expect(rulesetFor({ [name]: text })).toContain(
-      '<property name="projectConcurrentSchedules" value="true"/>',
+    expect(rulesetFor({ [name]: text })).toBe(
+      springRuleset({ proxied: [], constraints: [] }, { concurrentSchedules: true }),
     );
   });
 

@@ -11,6 +11,7 @@ import {
 import {
   CALL_SEPARATORS,
   MEMBER_SEPARATORS,
+  memberKey,
   named,
   typeFile,
   visibleTargets,
@@ -46,7 +47,7 @@ function typeUses(
   }: { fqn: string; name: string; member: string | undefined; module: string },
 ): Use[] {
   const file = typeFile(index, fqn, module);
-  const usesMember = member !== undefined && index.members.has(`${file}\0${name}.${member}`);
+  const usesMember = member !== undefined && index.members.has(memberKey(file, name, member));
   return [
     { file, name, alias: fqn },
     ...(usesMember ? [{ file, name: `${name}.${member}`, alias: `${fqn}.${member}` }] : []),
@@ -92,7 +93,7 @@ function boundUses(
     const usesMember =
       target.type === true &&
       member !== undefined &&
-      index.members.has(`${target.file}\0${memberName}`);
+      index.members.has(memberKey(target.file, target.name, member));
     return usesMember
       ? [own, { file: target.file, ...named(memberName, `${local}.${member}`) }]
       : [own];

@@ -2,6 +2,7 @@ pub mod facts;
 mod formats;
 mod libraries;
 mod lists;
+mod shapes;
 mod trees;
 mod typescript;
 
@@ -13,7 +14,7 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
-const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE];
+const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
     Finding {
@@ -47,7 +48,12 @@ fn read(project: &Path, relative: &str) -> Result<Option<Stated>, Value> {
         Family::Rust => read_tree(&path, &crate::rust::Rust, true, &mut stated),
     });
     match parsed.and_then(|read| read) {
-        Ok(()) => Ok(Some(stated)),
+        Ok(()) => {
+            if !stated.shapes.types.is_empty() {
+                stated.shapes.exact = shapes::exact_optional(project, relative);
+            }
+            Ok(Some(stated))
+        }
         Err(reason) => Err(lost(&reason)),
     }
 }
@@ -114,6 +120,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == libraries::RULE) {
         found.extend(libraries::findings(&stated));
+    }
+    if rules.iter().any(|rule| rule == shapes::RULE) {
+        found.extend(shapes::findings(&stated));
     }
     found.sort();
     let findings: Vec<Value> = found
