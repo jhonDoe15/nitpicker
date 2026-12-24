@@ -1,6 +1,8 @@
 package nitpicker.errorprone.compile;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import nitpicker.errorprone.flags.CrashSite;
 
 public record Outcome(List<String> entries, List<String> errors, Map<CrashSite, String> crashes) {

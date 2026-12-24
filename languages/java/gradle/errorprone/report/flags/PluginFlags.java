@@ -1,7 +1,10 @@
 package nitpicker.errorprone.flags;
 
-import java.util.*;
-import nitpicker.errorprone.arguments.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import nitpicker.errorprone.arguments.ArgumentsFile;
 
 public record PluginFlags(Checks checks, List<String> packages, Set<Trait> traits) {
   public enum Trait {

@@ -1,12 +1,26 @@
 package nitpicker.errorprone.jobs;
 
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.FileVisitOption;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
-import javax.tools.*;
-import nitpicker.errorprone.arguments.*;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import nitpicker.errorprone.arguments.ArgumentsFile;
+import nitpicker.errorprone.arguments.Options;
 
 public final class FixChecks implements AutoCloseable {
   private static final List<String> COMPILER_PACKAGES =

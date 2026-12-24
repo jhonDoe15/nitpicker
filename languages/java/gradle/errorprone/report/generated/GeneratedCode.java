@@ -1,8 +1,13 @@
 package nitpicker.errorprone.generated;
 
 import com.sun.source.util.JavacTask;
-import java.util.*;
-import javax.tools.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
 
 public final class GeneratedCode {
   private GeneratedCode() {}

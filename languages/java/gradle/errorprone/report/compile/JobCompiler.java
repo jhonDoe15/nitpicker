@@ -1,9 +1,14 @@
 package nitpicker.errorprone.compile;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import nitpicker.errorprone.arguments.Options;
-import nitpicker.errorprone.flags.*;
+import nitpicker.errorprone.flags.CrashSite;
+import nitpicker.errorprone.flags.PluginFlags;
 import nitpicker.errorprone.jobs.Job;
 
 public final class JobCompiler {

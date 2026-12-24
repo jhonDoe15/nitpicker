@@ -1,10 +1,19 @@
 package nitpicker.errorprone.jobs;
 
-import java.io.*;
-import java.nio.file.*;
-import java.util.*;
-import nitpicker.errorprone.arguments.*;
-import nitpicker.errorprone.flags.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import nitpicker.errorprone.arguments.ArgumentsFile;
+import nitpicker.errorprone.arguments.Options;
+import nitpicker.errorprone.flags.Checks;
+import nitpicker.errorprone.flags.Exclusions;
+import nitpicker.errorprone.flags.PluginFlags;
 import nitpicker.errorprone.sources.OwnPackages;
 
 public record SourceSet(ArgumentsFile arguments, List<String> options, boolean immutableInReach) {

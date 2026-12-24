@@ -1,8 +1,10 @@
 package nitpicker.errorprone.generated;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Locale;
-import javax.tools.*;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
 
 public record MovedDiagnostic(
     Diagnostic<? extends JavaFileObject> diagnostic, long at, long line, long column)

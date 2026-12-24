@@ -1,7 +1,10 @@
 package nitpicker.errorprone.generated.positions;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.Tree;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 public record Move(Tree tree, int from) {
   public static List<Move> member(Tree member, int at, Set<String> written) {

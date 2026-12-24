@@ -1,13 +1,20 @@
 package nitpicker.errorprone;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
-import nitpicker.errorprone.arguments.*;
-import nitpicker.errorprone.compile.*;
-import nitpicker.errorprone.flags.*;
-import nitpicker.errorprone.jobs.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import nitpicker.errorprone.arguments.ArgumentsFile;
+import nitpicker.errorprone.compile.Outcome;
+import nitpicker.errorprone.flags.Checks;
+import nitpicker.errorprone.jobs.FixChecks;
+import nitpicker.errorprone.jobs.Job;
+import nitpicker.errorprone.jobs.JobPlanner;
 
 public final class ErrorProneReport {
   private static final int FIRST_ARGUMENTS_FILE = 2;

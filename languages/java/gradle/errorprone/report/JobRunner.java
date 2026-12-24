@@ -1,10 +1,18 @@
 package nitpicker.errorprone;
 
 import java.io.IOException;
-import java.util.*;
-import java.util.concurrent.*;
-import java.util.stream.*;
-import nitpicker.errorprone.compile.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import nitpicker.errorprone.compile.JobCompiler;
+import nitpicker.errorprone.compile.Outcome;
 import nitpicker.errorprone.jobs.Job;
 
 record JobRunner(Settings settings) {

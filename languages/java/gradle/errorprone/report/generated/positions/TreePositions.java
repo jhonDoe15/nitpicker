@@ -1,7 +1,8 @@
 package nitpicker.errorprone.generated.positions;
 
 import com.sun.source.tree.Tree;
-import java.lang.reflect.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 public final class TreePositions {
   private static final String TREE = "com.sun.tools.javac.tree.JCTree";

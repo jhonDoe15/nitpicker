@@ -1,8 +1,12 @@
 package nitpicker.errorprone.jobs;
 
 import java.io.IOException;
-import java.util.*;
-import nitpicker.errorprone.sources.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import nitpicker.errorprone.sources.LombokConfig;
+import nitpicker.errorprone.sources.Slices;
 
 record Part(List<String> files, boolean unsuppressed, int slice, int slices) {
   static List<Part> of(List<String> sources, int workers) throws IOException {

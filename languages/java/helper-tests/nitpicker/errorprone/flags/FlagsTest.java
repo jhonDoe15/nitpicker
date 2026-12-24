@@ -1,8 +1,11 @@
 package nitpicker.errorprone.flags;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.*;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import nitpicker.errorprone.flags.PluginFlags.Trait;
 import org.junit.jupiter.api.Test;
 

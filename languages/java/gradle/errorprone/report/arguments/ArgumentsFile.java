@@ -1,9 +1,12 @@
 package nitpicker.errorprone.arguments;
 
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 public record ArgumentsFile(Path file, List<String> head, List<String> sources) {

@@ -1,9 +1,11 @@
 package nitpicker.errorprone.compile;
 
-import java.util.*;
-import java.util.regex.*;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.tools.*;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
 import nitpicker.errorprone.generated.SourceFiles;
 
 final class Entries {

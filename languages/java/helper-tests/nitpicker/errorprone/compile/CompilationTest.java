@@ -1,12 +1,17 @@
 package nitpicker.errorprone.compile;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.source.util.JavacTask;
 import java.io.IOException;
-import java.nio.file.*;
-import java.util.*;
-import javax.tools.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
 import nitpicker.errorprone.Parsed;
 import nitpicker.errorprone.Parsed.Found;
 import nitpicker.errorprone.flags.CrashSite;

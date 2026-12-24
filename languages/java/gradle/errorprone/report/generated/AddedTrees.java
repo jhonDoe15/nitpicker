@@ -1,11 +1,30 @@
 package nitpicker.errorprone.generated;
 
-import com.sun.source.tree.*;
-import com.sun.source.util.*;
-import java.io.*;
-import java.util.*;
-import javax.tools.*;
-import nitpicker.errorprone.generated.positions.*;
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.PrimitiveIterator;
+import java.util.Set;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
+import nitpicker.errorprone.generated.positions.FreeOffsets;
+import nitpicker.errorprone.generated.positions.Marks;
+import nitpicker.errorprone.generated.positions.Move;
+import nitpicker.errorprone.generated.positions.TreePositions;
 
 final class AddedTrees extends TreePathScanner<Void, Boolean> {
   record Result(Added added, List<Move> moves) {}

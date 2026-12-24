@@ -1,10 +1,14 @@
 package nitpicker.errorprone.jobs;
 
-import java.io.*;
-import java.util.*;
-import nitpicker.errorprone.arguments.*;
-import nitpicker.errorprone.flags.*;
-import nitpicker.errorprone.sources.*;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import nitpicker.errorprone.arguments.ArgumentsFile;
+import nitpicker.errorprone.arguments.JavacOptions;
+import nitpicker.errorprone.flags.Checks;
+import nitpicker.errorprone.sources.ImmutableReach;
+import nitpicker.errorprone.sources.Slices;
 
 public record JobPlanner(Checks checks, FixChecks fixChecks, int workers) {
   public List<Job> jobs(ArgumentsFile arguments) throws IOException {

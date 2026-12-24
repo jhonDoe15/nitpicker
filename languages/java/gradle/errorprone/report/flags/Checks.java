@@ -2,9 +2,11 @@ package nitpicker.errorprone.flags;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
-import java.util.regex.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public record Checks(String json) {
   private static final Pattern NAME = Pattern.compile("\"([^\"]+)\"");

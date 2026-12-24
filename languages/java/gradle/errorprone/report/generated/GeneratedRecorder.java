@@ -1,8 +1,18 @@
 package nitpicker.errorprone.generated;
 
-import com.sun.source.tree.*;
-import com.sun.source.util.*;
-import java.util.*;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TaskEvent;
+import com.sun.source.util.TaskListener;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.Trees;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import nitpicker.errorprone.generated.positions.Move;
 
 final class GeneratedRecorder implements TaskListener {

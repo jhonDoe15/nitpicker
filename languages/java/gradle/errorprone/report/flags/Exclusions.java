@@ -1,9 +1,12 @@
 package nitpicker.errorprone.flags;
 
 import java.io.File;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
-import nitpicker.errorprone.arguments.*;
+import nitpicker.errorprone.arguments.ArgumentsFile;
+import nitpicker.errorprone.arguments.Options;
 
 public final class Exclusions {
   static final String FLAG = "-XepExcludedPaths:";

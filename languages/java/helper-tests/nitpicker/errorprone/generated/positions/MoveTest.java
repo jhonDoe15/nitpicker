@@ -1,10 +1,14 @@
 package nitpicker.errorprone.generated.positions;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import java.io.IOException;
-import java.util.*;
+import java.util.List;
+import java.util.Set;
 import nitpicker.errorprone.Parsed;
 import org.junit.jupiter.api.Test;
 

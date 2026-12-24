@@ -1,6 +1,8 @@
 package nitpicker.errorprone.generated;
 
-import com.sun.source.util.*;
+import com.sun.source.util.TaskEvent;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.Trees;
 import java.nio.file.Path;
 import java.util.Optional;
 import javax.tools.JavaFileObject;

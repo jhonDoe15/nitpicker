@@ -2,14 +2,27 @@ package nitpicker.errorprone.compile;
 
 import com.sun.source.util.JavacTask;
 import java.io.IOException;
-import java.nio.charset.*;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.*;
-import java.util.regex.*;
-import javax.tools.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 import nitpicker.errorprone.arguments.JavacOptions;
 import nitpicker.errorprone.flags.CrashSite;
-import nitpicker.errorprone.generated.*;
+import nitpicker.errorprone.generated.Added;
+import nitpicker.errorprone.generated.GeneratedCode;
+import nitpicker.errorprone.generated.SourceFiles;
 import nitpicker.errorprone.sources.LombokConfig;
 
 record Compilation(Outcome outcome, boolean compiled) {

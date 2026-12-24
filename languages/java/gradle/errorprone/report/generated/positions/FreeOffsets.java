@@ -1,6 +1,8 @@
 package nitpicker.errorprone.generated.positions;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.PrimitiveIterator;
 
 public final class FreeOffsets {
   private static final String BLOCK_QUOTE = "\"\"\"";
