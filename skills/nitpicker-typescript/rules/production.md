@@ -76,6 +76,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   wrap them in a `try` with a `catch` that keeps the raw text or answers 400 (`nitpicker/no-unhandled-url-parse`).
 - Build an `Intl` formatter or an `Ajv` instance with fixed options once, at module scope or in a
   class field, not per call (`nitpicker/reusable-object-per-call`).
+- The same holds for a `zod` object schema made of fixed parts and for `Handlebars.compile`,
+  `ejs.compile`, `_.template` and `new MarkdownIt` with fixed arguments. In a loop, a callback or a
+  comparator, use one `Intl` formatter or collator instead of `toLocaleString` or `localeCompare`
+  with options.
 - Test an environment variable for a value, not only for `undefined`: `if (!process.env.API_URL)`,
   `process.env.PORT || '3000'`, or a schema with `z.string().min(1)`. `API_URL=` gives `''`, which passes
   `!== undefined`, `in` and `??` (`nitpicker/no-undefined-only-env-check`).

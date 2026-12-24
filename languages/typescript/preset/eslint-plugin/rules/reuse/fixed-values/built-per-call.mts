@@ -1,0 +1,170 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { findVariable, referencesOf } from '../../analysis/constant-resolution.mts';
+import { isStartupFunction } from '../../async/async-contexts.mts';
+import { bindingsOf, type ModuleBindings } from '../../security/imported-names.mts';
+import { memberName, type Context } from '../../security/security-values.mts';
+import { constantArguments } from '../constant-arguments.mts';
+import type { Call } from '../kinds/construction-kinds.mts';
+import { enclosingFunction, inCatch, runsOnce } from '../kinds/per-call.mts';
+import { isFixedSchema } from './fixed-expression.mts';
+
+export type Libraries = {
+  readonly zod: ModuleBindings;
+  readonly handlebars: ModuleBindings;
+  readonly ejs: ModuleBindings;
+  readonly lodash: ModuleBindings;
+  readonly markdown: ModuleBindings;
+};
+
+const SCHEMAS = new Set(['object', 'strictObject', 'looseObject']);
+const PARSES = new Set(['parse', 'safeParse', 'parseAsync', 'safeParseAsync', 'spa']);
+const RENDERS = new Set(['render', 'renderInline', 'parse', 'parseInline']);
+const SETUPS = new Set(['use', 'enable', 'disable', 'set']);
+
+export function librariesOf(program: TSESTree.Program): Libraries {
+  return {
+    zod: bindingsOf(program, new Set(['zod', 'zod/v3', 'zod/v4'])),
+    handlebars: bindingsOf(program, new Set(['handlebars'])),
+    ejs: bindingsOf(program, new Set(['ejs'])),
+    lodash: bindingsOf(program, new Set(['lodash', 'lodash-es'])),
+    markdown: bindingsOf(program, new Set(['markdown-it'])),
+  };
+}
+
+function zodNames({ named, namespaces }: ModuleBindings): Set<string> {
+  const z = [...named].filter(([, imported]) => imported === 'z').map(([local]) => local);
+  return new Set([...namespaces, ...z]);
+}
+
+function ownerOf(context: Context, callee: TSESTree.Node, names: ReadonlySet<string>): boolean {
+  if (callee.type !== AST_NODE_TYPES.Identifier || !names.has(callee.name)) {
+    return false;
+  }
+  const scope = findVariable(context, callee, callee.name)?.scope.type;
+  return scope === undefined || scope === 'module' || scope === 'global';
+}
+
+function templateType(context: Context, libraries: Libraries, node: Call): string | undefined {
+  const { callee } = node;
+  if (node.type === AST_NODE_TYPES.NewExpression) {
+    return ownerOf(context, callee, libraries.markdown.namespaces) ? 'MarkdownIt' : undefined;
+  }
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return undefined;
+  }
+  const method = memberName(callee);
+  if (method === 'compile' && ownerOf(context, callee.object, libraries.handlebars.namespaces)) {
+    return 'Handlebars.compile';
+  }
+  if (method === 'compile' && ownerOf(context, callee.object, libraries.ejs.namespaces)) {
+    return 'ejs.compile';
+  }
+  return method === 'template' && ownerOf(context, callee.object, libraries.lodash.namespaces)
+    ? '_.template'
+    : undefined;
+}
+
+function isSchema(context: Context, zod: ReadonlySet<string>, node: Call): boolean {
+  const { callee } = node;
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    ownerOf(context, callee.object, zod) &&
+    SCHEMAS.has(memberName(callee) ?? '')
+  );
+}
+
+function methodCall(
+  node: TSESTree.Node,
+): { readonly name: string; readonly call: TSESTree.CallExpression } | undefined {
+  const member = node.parent;
+  if (member?.type !== AST_NODE_TYPES.MemberExpression || member.object !== node) {
+    return undefined;
+  }
+  const call = member.parent;
+  const name = memberName(member);
+  return name !== undefined && call.type === AST_NODE_TYPES.CallExpression && call.callee === member
+    ? { name, call }
+    : undefined;
+}
+
+function chainTop(node: TSESTree.Node, stops: ReadonlySet<string>): TSESTree.Node {
+  const next = methodCall(node);
+  return next === undefined || stops.has(next.name) ? node : chainTop(next.call, stops);
+}
+
+function isCalled(node: TSESTree.Node): boolean {
+  return node.parent?.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node;
+}
+
+function everyUse(
+  context: Context,
+  node: TSESTree.Node,
+  allowed: (use: TSESTree.Node) => boolean,
+): boolean {
+  const { parent } = node;
+  if (
+    parent?.type !== AST_NODE_TYPES.VariableDeclarator ||
+    parent.parent.kind !== 'const' ||
+    parent.id.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return false;
+  }
+  const uses = referencesOf(context, parent.id, parent.id.name)
+    .map(({ identifier }) => identifier)
+    .filter((identifier) => identifier !== parent.id);
+  return uses.length > 0 && uses.every((use) => allowed(use as TSESTree.Node));
+}
+
+function parsedAtOnce(context: Context, top: TSESTree.Node): boolean {
+  const parses = (node: TSESTree.Node) => PARSES.has(methodCall(node)?.name ?? '');
+  return parses(top) || everyUse(context, top, parses);
+}
+
+function fixedSetup(context: Context, node: TSESTree.Node): boolean {
+  const next = methodCall(node);
+  if (next === undefined) {
+    return false;
+  }
+  if (RENDERS.has(next.name)) {
+    return true;
+  }
+  return SETUPS.has(next.name) && constantArguments(context, next.call);
+}
+
+function renderedAtOnce(context: Context, node: TSESTree.Node): boolean {
+  const next = methodCall(node);
+  if (next !== undefined && SETUPS.has(next.name)) {
+    return constantArguments(context, next.call) && renderedAtOnce(context, next.call);
+  }
+  return (
+    RENDERS.has(next?.name ?? '') || everyUse(context, node, (use) => fixedSetup(context, use))
+  );
+}
+
+function perCall(context: Context, node: TSESTree.Node): boolean {
+  const fn = enclosingFunction(node);
+  return fn !== undefined && !runsOnce(fn) && !inCatch(node, fn) && !isStartupFunction(context, fn);
+}
+
+export function builtPerCall(
+  context: Context,
+  libraries: Libraries,
+  node: Call,
+): string | undefined {
+  const zod = zodNames(libraries.zod);
+  if (isSchema(context, zod, node)) {
+    const top = chainTop(node, PARSES);
+    const fixed =
+      parsedAtOnce(context, top) && perCall(context, node) && isFixedSchema(context, top, zod);
+    return fixed ? 'z.object' : undefined;
+  }
+  const type = templateType(context, libraries, node);
+  if (type === undefined || !constantArguments(context, node) || !perCall(context, node)) {
+    return undefined;
+  }
+  const used =
+    type === 'MarkdownIt'
+      ? renderedAtOnce(context, node)
+      : isCalled(node) || everyUse(context, node, isCalled);
+  return used ? type : undefined;
+}

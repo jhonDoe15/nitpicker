@@ -1,6 +1,6 @@
 //! Synchronous Node APIs inside async functions and request handlers. Ported from `sync-node-apis.mts` and
 //! `async-contexts.mts`.
-mod contexts;
+pub(in crate::typescript::rules) mod contexts;
 mod families;
 mod followed;
 mod handlers;

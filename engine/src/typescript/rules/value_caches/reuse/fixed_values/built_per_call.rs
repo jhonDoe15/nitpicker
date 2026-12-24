@@ -1,0 +1,138 @@
+//! `fixed-values/built-per-call.mts`: a schema or a template built from fixed parts on every call.
+use super::fixed_expression::is_fixed_schema;
+use super::super::constants::constant_arguments;
+use super::super::per_call::{enclosing_function, in_catch, runs_once};
+use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::module_values::{Bindings, bindings_of};
+use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
+use crate::typescript::rules::security_values::member_name;
+use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::view::Node;
+use std::collections::HashSet;
+
+const SCHEMAS: [&str; 3] = ["object", "strictObject", "looseObject"];
+const PARSES: [&str; 5] = ["parse", "safeParse", "parseAsync", "safeParseAsync", "spa"];
+const RENDERS: [&str; 4] = ["render", "renderInline", "parse", "parseInline"];
+const SETUPS: [&str; 4] = ["use", "enable", "disable", "set"];
+
+pub struct Libraries {
+    zod: HashSet<String>,
+    handlebars: Bindings,
+    ejs: Bindings,
+    lodash: Bindings,
+    markdown: Bindings,
+}
+
+pub fn libraries_of(program: Node) -> Libraries {
+    let zod = bindings_of(program, &["zod", "zod/v3", "zod/v4"]);
+    let mut names: HashSet<String> = zod.namespaces.iter().cloned().collect();
+    names.extend(zod.named.iter().filter(|(_, imported)| *imported == "z").map(|(local, _)| local.clone()));
+    Libraries {
+        zod: names,
+        handlebars: bindings_of(program, &["handlebars"]),
+        ejs: bindings_of(program, &["ejs"]),
+        lodash: bindings_of(program, &["lodash", "lodash-es"]),
+        markdown: bindings_of(program, &["markdown-it"]),
+    }
+}
+
+fn owned_by(scopes: &Scopes, callee: Option<Node>, names: &HashSet<String>) -> bool {
+    let Some(callee) = callee.filter(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| names.contains(name.as_ref()))) else { return false };
+    scopes
+        .declared_named(callee)
+        .and_then(|symbol| scopes.scope_of(symbol))
+        .is_none_or(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
+}
+
+fn namespaced(scopes: &Scopes, callee: Option<Node>, bindings: &Bindings) -> bool {
+    owned_by(scopes, callee, &bindings.namespaces.iter().cloned().collect())
+}
+
+fn template_type(scopes: &Scopes, libraries: &Libraries, node: Node) -> Option<&'static str> {
+    let callee = node.node("callee")?;
+    if node.is("NewExpression") {
+        return namespaced(scopes, Some(callee), &libraries.markdown).then_some("MarkdownIt");
+    }
+    if !callee.is("MemberExpression") {
+        return None;
+    }
+    let method = member_name(callee)?;
+    let owner = callee.node("object");
+    match method.as_str() {
+        "compile" if namespaced(scopes, owner, &libraries.handlebars) => Some("Handlebars.compile"),
+        "compile" if namespaced(scopes, owner, &libraries.ejs) => Some("ejs.compile"),
+        "template" if namespaced(scopes, owner, &libraries.lodash) => Some("_.template"),
+        _ => None,
+    }
+}
+
+fn is_schema(scopes: &Scopes, zod: &HashSet<String>, node: Node) -> bool {
+    node.node("callee").is_some_and(|callee| {
+        callee.is("MemberExpression")
+            && owned_by(scopes, callee.node("object"), zod)
+            && member_name(callee).is_some_and(|name| SCHEMAS.contains(&name.as_str()))
+    })
+}
+
+fn method_call(node: Node) -> Option<(String, Node)> {
+    let member = node.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(node))?;
+    let call = member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))?;
+    Some((member_name(member)?, call))
+}
+
+fn chain_top(node: Node) -> Node {
+    match method_call(node) {
+        Some((name, call)) if !PARSES.contains(&name.as_str()) => chain_top(call),
+        _ => node,
+    }
+}
+
+fn is_called(node: Node) -> bool {
+    node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+}
+
+fn every_use<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, allowed: impl Fn(Node<'v>) -> bool) -> bool {
+    let Some(parent) = node.parent().filter(|parent| parent.is("VariableDeclarator")) else { return false };
+    let is_const = parent.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
+    let Some(id) = parent.node("id").filter(|id| is_const && id.is("Identifier")) else { return false };
+    let Some(symbol) = scopes.declared_named(id) else { return false };
+    let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != id).collect();
+    !uses.is_empty() && uses.into_iter().all(allowed)
+}
+
+fn parsed_at_once<'v>(scopes: &Scopes<'_, 'v>, top: Node<'v>) -> bool {
+    let parses = |node| method_call(node).is_some_and(|(name, _)| PARSES.contains(&name.as_str()));
+    parses(top) || every_use(scopes, top, parses)
+}
+
+fn fixed_setup(scopes: &Scopes, node: Node) -> bool {
+    let Some((name, call)) = method_call(node) else { return false };
+    RENDERS.contains(&name.as_str()) || SETUPS.contains(&name.as_str()) && constant_arguments(scopes, call)
+}
+
+fn rendered_at_once(scopes: &Scopes, node: Node) -> bool {
+    match method_call(node) {
+        Some((name, call)) if SETUPS.contains(&name.as_str()) => constant_arguments(scopes, call) && rendered_at_once(scopes, call),
+        Some((name, _)) if RENDERS.contains(&name.as_str()) => true,
+        _ => every_use(scopes, node, |reference| fixed_setup(scopes, reference)),
+    }
+}
+
+fn per_call<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
+    enclosing_function(node).is_some_and(|function| !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function))
+}
+
+pub fn built_per_call<'v>(env: Env<'_, '_, 'v>, libraries: &Libraries, node: Node<'v>) -> Option<&'static str> {
+    let scopes = env.scopes;
+    if node.is("CallExpression") && is_schema(scopes, &libraries.zod, node) {
+        let top = chain_top(node);
+        let fixed = parsed_at_once(scopes, top) && per_call(env, node) && is_fixed_schema(scopes, top, &libraries.zod);
+        return fixed.then_some("z.object");
+    }
+    let kind = template_type(scopes, libraries, node)?;
+    if !constant_arguments(scopes, node) || !per_call(env, node) {
+        return None;
+    }
+    let used = if kind == "MarkdownIt" { rendered_at_once(scopes, node) } else { is_called(node) || every_use(scopes, node, is_called) };
+    used.then_some(kind)
+}

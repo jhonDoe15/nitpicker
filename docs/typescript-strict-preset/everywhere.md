@@ -3039,6 +3039,17 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `nitpicker/no-shared-stateful-regex` wants a `g` or `y` regex created where it is used. The Java,
   Kotlin and Python presets report the same mistake as `pmd/ReusableObjectPerCall` and
   `reusable-object-per-call`.
+  The same rule reports two more forms. A schema or template that is built from fixed parts and used
+  at once: `z.object`, `strictObject` and `looseObject` of `zod` that are only parsed with,
+  `Handlebars.compile`, `ejs.compile`, lodash `_.template` and `new MarkdownIt` with constant
+  arguments, inside a function that runs on every call. A schema is silent when it reads a parameter,
+  a local, a `let` of the file or a global that changes, or calls anything outside `zod` while it is
+  built (a translated message, `new Date()`); so is one that is returned, stored, or handed to
+  another function, and a parser that gets a plugin. And `toLocaleString`, `toLocaleDateString`,
+  `toLocaleTimeString` or `localeCompare` with constant options in a loop, an iteration callback or a
+  comparator, when the locale is the same for every element: build one `Intl` formatter or collator
+  and use it for every element. A list of up to 20 values written in the file, a call without
+  options and code that runs once when the file loads are not reported.
 - `nitpicker/no-undefined-only-env-check` (production code): an environment variable tested only
   for being missing counts an empty value as set. `API_URL=` gives `''`, which passes
   `process.env.API_URL !== undefined`, so the feature turns on with nothing to use. Reported: an
