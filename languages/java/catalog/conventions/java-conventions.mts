@@ -1,6 +1,7 @@
 import { COLUMNS } from '../../../../shared/conventions/settings.mts';
 import {
   FORMATTER_VERSION,
+  IMPORT_FORMS,
   MIN_FILES,
   SAMPLE_LIMIT,
   TEST_SOURCE_GLOB,
@@ -96,6 +97,7 @@ const JAVA_IMPORTS = {
   options: [EXPLICIT, 'wildcard'],
   optionLabels: { [EXPLICIT]: 'explicit only', wildcard: 'wildcards allowed' },
   fallback: EXPLICIT,
+  ...IMPORT_FORMS,
   files: JAVA_FILES,
 };
 
@@ -105,6 +107,7 @@ const JAVA_TEST_STATIC = {
   options: [EXPLICIT, 'wildcard'],
   optionLabels: { [EXPLICIT]: 'explicit only', wildcard: 'wildcards allowed' },
   fallback: EXPLICIT,
+  ...IMPORT_FORMS,
   files: [`${TEST_SOURCE_GLOB}*.java`],
 };
 
