@@ -141,3 +141,31 @@ describe('kotlinHttpTimeoutRecipe on builders that are not built', () => {
     );
   });
 });
+
+describe('kotlinHttpTimeoutRecipe on a connection that is a property', () => {
+  const OPEN = 'val c = url.openConnection() as HttpURLConnection';
+  const TIMED = [OPEN, 'c.connectTimeout = 10_000', 'c.readTimeout = 10_000'];
+
+  it.each([
+    'class A(url: URL)',
+    'class A(url: URL) : Base(url), Closeable',
+    'object A',
+    'class A { companion object',
+    'val a = object : Base()',
+  ])('writes no statements into the body of %s', (header) => {
+    const text = `${header} {\n    ${OPEN}\n}\n`;
+
+    expect(applyRecipe(kotlinHttpTimeoutRecipe, text)).toBe(text);
+  });
+
+  it.each([
+    'class A(url: URL) {\n  init',
+    'class A {\n  fun f(url: URL)',
+    'class A(url: URL) {\n  class E : Exception()\n\n  init',
+    'class A\n\nfun f(url: URL)',
+  ])('still sets the timeouts inside %j', (header) => {
+    const body = (lines: string[]) => `${header} {\n${lines.map((l) => `    ${l}\n`).join('')}}\n`;
+
+    expect(applyRecipe(kotlinHttpTimeoutRecipe, body([OPEN]))).toBe(body(TIMED));
+  });
+});

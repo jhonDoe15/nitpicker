@@ -1,5 +1,6 @@
 import type { Source } from '../source/java-source.mts';
 import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { enclosingOpen, matchingOpenParen } from '../kotlin/shared/kotlin-scan.mts';
 import { resolves, type Found } from './http-calls.mts';
 
 const URL_TYPE = { simple: 'URL', fqn: 'java.net.URL' };
@@ -15,6 +16,9 @@ const DECLARATION = new RegExp(
   'gmu',
 );
 
+const TYPE_HEADER = /(?<![\w.])(?:class|interface|enum|record)\s+\w[^;{}]*$/u;
+const CREATED_TYPE = /\bnew\s+[\w.]+\s*(?:<[^(){};]*>\s*)?$/u;
+
 type Use = {
   readonly code: string;
   readonly name: string;
@@ -29,6 +33,17 @@ function usedOnlyThroughCalls({ code, name, from, to }: Use): boolean {
       .matchAll(new RegExp(String.raw`(?<![\w.$])${escapeRegExp(name)}\b`, 'gu')),
   ];
   return uses.every(({ index }) => /^\s*\./u.test(code.slice(from + index + name.length, to)));
+}
+
+function isField(code: string, offset: number): boolean {
+  const header = code.slice(0, enclosingOpen(code, offset)).trimEnd();
+  if (TYPE_HEADER.test(header)) {
+    return true;
+  }
+  return (
+    header.endsWith(')') &&
+    CREATED_TYPE.test(header.slice(0, matchingOpenParen(header, header.length - 1)))
+  );
 }
 
 export function connectionFixes(source: Source): Found[] {
@@ -48,6 +63,7 @@ export function connectionFixes(source: Source): Found[] {
     const settled =
       method !== undefined &&
       typed &&
+      !isField(source.code, found.index) &&
       !source.code.slice(method.open, method.close).includes('setReadTimeout') &&
       usedOnlyThroughCalls({ code: source.code, name, from: end, to: method.close });
     return settled
