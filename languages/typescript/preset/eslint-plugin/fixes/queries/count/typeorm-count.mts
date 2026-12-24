@@ -3,6 +3,7 @@ import { calleeDeclaration, calleeFamily } from '../../../rules/queries/receiver
 import { TYPEORM } from '../../../rules/database/orm-modules.mts';
 import { memberName, type Context } from '../../../rules/security/security-values.mts';
 import type { TextEdit } from '../../edits/text.mts';
+import { memberCallee } from '../../support/calls.mts';
 import { isPlainObject, keyName } from '../../support/objects.mts';
 import { hasProperty } from '../../../rules/support/checked-types.mts';
 import { ownerIndex } from '../typeorm-receivers.mts';
@@ -34,7 +35,7 @@ function optionEdits(
   )) {
     return undefined;
   }
-  const kept = options.properties.filter((property) => KEPT.has(keyName(property) ?? ''));
+  const kept = options.properties.filter((property) => KEPT.has(String(keyName(property))));
   if (kept.length === options.properties.length) {
     return [];
   }
@@ -45,27 +46,37 @@ function optionEdits(
   return [{ range: options.range, text: `{ ${text} }` }];
 }
 
-export function typeormCountEdits(
+function renamedFinder(
   context: Context,
   call: TSESTree.CallExpression,
-): TextEdit[] | undefined {
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
-    return undefined;
-  }
-  const method = memberName(callee) ?? '';
+  { object, method }: { readonly object: TSESTree.Expression; readonly method: string },
+): { readonly renamed: string; readonly index: number } | undefined {
   const renamed = RENAMED.get(method);
   const index = ownerIndex(calleeDeclaration(context, call));
   const fits =
     renamed !== undefined &&
     index !== undefined &&
     calleeFamily(context, call) === TYPEORM &&
-    hasProperty(context, callee.object, renamed) &&
+    hasProperty(context, object, renamed) &&
     call.arguments.length <= index + 1 &&
     call.arguments.every((argument) => argument.type !== AST_NODE_TYPES.SpreadElement);
-  if (!fits) {
+  return fits ? { renamed, index } : undefined;
+}
+
+export function typeormCountEdits(
+  context: Context,
+  call: TSESTree.CallExpression,
+): TextEdit[] | undefined {
+  const callee = memberCallee(call);
+  if (callee === undefined) {
     return undefined;
   }
+  const method = String(memberName(callee));
+  const finder = renamedFinder(context, call, { object: callee.object, method });
+  if (finder === undefined) {
+    return undefined;
+  }
+  const { renamed, index } = finder;
   const options =
     method === 'find'
       ? optionEdits(context, {

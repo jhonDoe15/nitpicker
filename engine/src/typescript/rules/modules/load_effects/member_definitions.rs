@@ -4,6 +4,8 @@ use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const DESCRIPTOR_CALLS: [&str; 3] = ["assign", "defineProperty", "defineProperties"];
+const ARITHMETIC: [&str; 12] = ["+", "-", "*", "/", "%", "**", "<<", ">>", ">>>", "|", "&", "^"];
+const SIGNS: [&str; 2] = ["+", "-"];
 const VALUE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
 
 fn last_of<'v>(start: Node<'v>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Node<'v> {
@@ -65,11 +67,29 @@ fn is_local_member(scopes: &Scopes, node: Node) -> bool {
     member_root(node).is_some_and(|root| is_local_definition(scopes, root))
 }
 
+fn has_operator(node: Node, kind: &str, operators: &[&str]) -> bool {
+    node.is(kind) && node.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref()))
+}
+
+fn is_arithmetic(node: Node) -> bool {
+    has_operator(node, "BinaryExpression", &ARITHMETIC)
+}
+
+fn is_signed(node: Node) -> bool {
+    has_operator(node, "UnaryExpression", &SIGNS)
+}
+
 fn nested_values(node: Node) -> Vec<Node> {
-    if !node.is("ObjectExpression") {
-        return Vec::new();
+    if node.is("ObjectExpression") {
+        return node.nodes("properties").into_iter().filter_map(|property| if property.is("Property") { property.node("value") } else { Some(property) }).collect();
     }
-    node.nodes("properties").into_iter().filter_map(|property| if property.is("Property") { property.node("value") } else { Some(property) }).collect()
+    if node.is("ArrayExpression") {
+        return node.list("elements").into_iter().flatten().collect();
+    }
+    if is_arithmetic(node) {
+        return node.node("left").into_iter().chain(node.node("right")).collect();
+    }
+    if is_signed(node) { node.node("argument").into_iter().collect() } else { Vec::new() }
 }
 
 fn is_definition_leaf(value: Node) -> bool {
@@ -85,13 +105,13 @@ fn is_definition_part(node: Node) -> bool {
     if node.is("ObjectExpression") {
         return node.nodes("properties").into_iter().all(|property| property.is("Property") && is_plain_key(property));
     }
-    is_definition_leaf(node)
+    node.is("ArrayExpression") || is_arithmetic(node) || is_signed(node) || is_definition_leaf(node)
 }
 
-fn is_definition_value(value: Node) -> bool {
+fn all_parts(value: Node, is_part: impl Fn(Node) -> bool) -> bool {
     let mut pending = vec![value];
     while let Some(node) = pending.pop() {
-        if !is_definition_part(node) {
+        if !is_part(node) {
             return false;
         }
         pending.extend(nested_values(node));
@@ -99,8 +119,20 @@ fn is_definition_value(value: Node) -> bool {
     true
 }
 
+fn is_definition_value(value: Node) -> bool {
+    all_parts(value, is_definition_part)
+}
+
+fn is_exported_value(value: Node) -> bool {
+    all_parts(value, |node| is_definition_part(node) && !node.is("ClassExpression"))
+}
+
+fn is_global_name(scopes: &Scopes, node: Node, name: &str) -> bool {
+    scopes.variable_by_name(name, node.start()).is_none_or(|symbol| scopes.defs(symbol).is_empty())
+}
+
 fn is_global_object(scopes: &Scopes, node: Node) -> bool {
-    node.is("Identifier") && node.name().as_deref() == Some("Object") && scopes.variable_by_name("Object", node.start()).is_none_or(|symbol| scopes.defs(symbol).is_empty())
+    node.is("Identifier") && node.name().as_deref() == Some("Object") && is_global_name(scopes, node, "Object")
 }
 
 fn is_descriptor_call(scopes: &Scopes, call: Node) -> bool {
@@ -117,6 +149,30 @@ fn is_member_assignment_link(scopes: &Scopes, node: Node) -> bool {
     node.is("AssignmentExpression")
         && node.text("operator").as_deref() == Some("=")
         && node.node("left").is_some_and(|left| left.is("MemberExpression") && is_local_member(scopes, left))
+}
+
+fn is_export_target(scopes: &Scopes, node: Node) -> bool {
+    let Some(root) = member_root(node) else { return false };
+    let Some(name) = root.name().filter(|name| is_global_name(scopes, root, name)) else { return false };
+    if name == "exports" {
+        return true;
+    }
+    let mut member = node;
+    while let Some(object) = member.node("object").filter(|object| member.is("MemberExpression") && object.is("MemberExpression")) {
+        member = object;
+    }
+    let exports = member.node("property").and_then(|property| property.name()).as_deref() == Some("exports");
+    name == "module" && member.is("MemberExpression") && !member.flag("computed") && exports
+}
+
+fn is_export_link(scopes: &Scopes, node: Node) -> bool {
+    has_operator(node, "AssignmentExpression", &["="]) && node.node("left").is_some_and(|left| is_export_target(scopes, left))
+}
+
+pub fn is_constant_export(scopes: &Scopes, expression: Node) -> bool {
+    let chain = assignment_chain(expression);
+    let Some((value, links)) = chain.split_last() else { return false };
+    !links.is_empty() && links.iter().all(|link| is_export_link(scopes, *link)) && is_exported_value(*value)
 }
 
 pub fn is_member_definition(scopes: &Scopes, expression: Node) -> bool {

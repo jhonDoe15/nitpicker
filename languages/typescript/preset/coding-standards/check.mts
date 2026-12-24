@@ -44,17 +44,17 @@ export async function collectSignals(
   return results.flatMap((result) => resultSignals(root, result));
 }
 
-function resultSignals(root: string, result: LintResult): Signal[] {
+export function resultSignals(root: string, result: LintResult): Signal[] {
   const file = path.relative(root, result.filePath).replaceAll('\\', '/');
-  if (result.messages.some((message) => message.fatal === true)) {
-    return [unparsedSignal(file, result.messages)];
+  const fatal = result.messages.find((message) => message.fatal === true);
+  if (fatal !== undefined) {
+    return [unparsedSignal(file, fatal.message)];
   }
   const lines = readFileSync(result.filePath, 'utf8').split(/\r\n|\r|\n/u);
   return result.messages.map((message) => messageSignal(file, lines, message));
 }
 
-function unparsedSignal(file: string, messages: readonly LintMessage[]): Signal {
-  const reason = messages.find((message) => message.fatal === true)?.message ?? 'parse failed';
+function unparsedSignal(file: string, reason: string): Signal {
   return {
     file,
     rule: 'unparsed-file',

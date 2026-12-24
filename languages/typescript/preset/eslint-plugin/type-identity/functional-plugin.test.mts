@@ -174,3 +174,13 @@ describe('prefer-immutable-types on a file without type information', () => {
     );
   });
 });
+
+describe('prefer-immutable-types handed something that is not a rule context', () => {
+  it('listens to nothing', () => {
+    const rule = functionalPlugin.rules['prefer-immutable-types'];
+
+    const context = { cwd: '/repo', filename: '/repo/a.ts', sourceCode: {} };
+
+    expect(Reflect.apply(rule.create.bind(rule), undefined, [context])).toEqual({});
+  });
+});

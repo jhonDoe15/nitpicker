@@ -24,6 +24,7 @@ import { dryRun } from './dry-run.mts';
 import { createJournal, journalWriter } from './journal.mts';
 import { journalPath } from './journal-file.mts';
 import { applyPatch, treeOf } from './test-support/tree.mts';
+import { directWriter } from '../engine/writer.mts';
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -90,7 +91,7 @@ function sample() {
   return root;
 }
 
-function fixTree(root: string, writer?: FixWriter) {
+function fixTree(root: string, writer: FixWriter = directWriter(root)) {
   const files = Object.keys(FILES).map((name) => ({ path: name }));
   return runRecipes({
     projectRoot: root,

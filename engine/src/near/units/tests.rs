@@ -27,6 +27,7 @@ const JAVA: Grammar = Grammar {
     parameter_type: "type",
     parameters: &[("formal_parameter", Part::Field("name"))],
     declares: &[("formal_parameter", "name")],
+    pattern_type: None,
     identifier: "identifier",
     fold: Fold::Runs,
     quotes: &['"'],
@@ -73,4 +74,16 @@ fn a_label_that_comes_again_is_numbered() {
 fn tokens_count_words_strings_and_marks() {
     assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'']), 10);
     assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'', '`']), 7);
+}
+
+#[test]
+fn the_type_a_pattern_matches_is_not_a_name_it_declares() {
+    let text = "fn read(value: Input) {\n    let Alpha(item) = value;\n    let shapes::Beta { size: width } = item;\n    keep(shapes, width);\n}\n";
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_rust::LANGUAGE.into()).expect("grammar");
+    let tree = parser.parse(text, None).expect("tree");
+    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
+    let found = kinds(&units(&file, "a.rs", &crate::rust::units::GRAMMAR, &NoHooks)[0].tree);
+    assert!(found.contains("expression=tuple_struct_pattern(name=Alpha@free name=item@bound)"), "{found}");
+    assert!(found.contains("name=shapes@free name=width@bound"), "{found}");
 }

@@ -45,7 +45,7 @@ function productionCode(sources: readonly RustSource[]) {
 
 function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {
   const testRun = runTests(context, workspace);
-  const sources = readRustSources(context.projectRoot);
+  const sources = readRustSources(context.projectRoot, context.environment);
   const { lineOf, functionText } = lineReader(sources);
   const functions =
     testRun.coverage === undefined
@@ -82,7 +82,7 @@ function mutation(
     return [];
   }
   const run = runMutants(context, workspace);
-  const { lineOf } = lineReader(readRustSources(context.projectRoot));
+  const { lineOf } = lineReader(readRustSources(context.projectRoot, context.environment));
   return mutationFindings(run, {
     projectRoot: context.projectRoot,
     workspaceRoot: workspace.workspaceRoot,

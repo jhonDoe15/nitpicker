@@ -19,6 +19,7 @@
       "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
+      "scripts/test-engine/global-setup.mts",
       "scripts/issues/score-labels-cli.mts",
       "scripts/platforms/native-tools.mts",
       "scripts/process-log/summarize-cli.mts",
@@ -113,6 +114,11 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
       "reason": "The reuse step hands the engine lookup the environment this process was started with; it is reached from the Java report readers and the ahead-of-time reuse build, and no composition root above them passes a config down."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["shared/processes/run-folder/run-folder.mts"],
+      "reason": "The scheduler names the run's folder in the environment of each analyzer it starts, and a host process gets a new environment per task, so the folder is read at each use, as buildOnce does."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",

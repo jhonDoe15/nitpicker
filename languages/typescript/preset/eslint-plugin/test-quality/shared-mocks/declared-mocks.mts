@@ -69,9 +69,8 @@ export function declaredMocks(
 ): Shared[] {
   const variables = context.sourceCode.getDeclaredVariables(node);
   if (node.id.type === AST_NODE_TYPES.Identifier) {
-    const kind = isMockCreation(apis, node.init ?? undefined)
-      ? mockKind(apis, node.init ?? undefined)
-      : undefined;
+    const init = node.init ?? undefined;
+    const kind = isMockCreation(apis, init) ? mockKind(apis, init) : undefined;
     return kind === undefined
       ? []
       : variables.map((variable) => ({ variable, node: node.id, kind }));
@@ -79,7 +78,9 @@ export function declaredMocks(
   const names = new Set(hoistedMocks(apis, node));
   return variables
     .filter((variable) => names.has(variable.name))
-    .map((variable) => ({ variable, node: variable.defs[0]?.name ?? node, kind: 'vitest' }));
+    .flatMap((variable) =>
+      variable.defs.slice(0, 1).map((def) => ({ variable, node: def.name, kind: 'vitest' })),
+    );
 }
 
 function mockKind(apis: RunnerApis, init: TSESTree.Node | undefined): string | undefined {

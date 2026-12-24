@@ -10,6 +10,7 @@ import {
   runRecipes,
   sharedInputs,
 } from '../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../core/fix/typed/views/fix-views.mts';
 import type {
   FixFile,
   FixOutcome,
@@ -25,7 +26,7 @@ import { type PatchEntries, errorProneRecipes } from './errorprone/recipes/error
 import { JVM_RECIPES } from './recipes/jvm-recipes.mts';
 import { SPRING_CONFIG_FILE } from './recipes/spring/config/config-targets.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import { formatSteps } from './format/format-steps.mts';
+import { formatSteps, namedFormatterFiles } from './format/format-steps.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
@@ -122,6 +123,23 @@ function fixFilesOf(settings: JvmSettings, accepts: (name: string) => boolean) {
   return collectFixFiles({ repositoryRoot, projectRoot, baseRef, scope, accepts, allFiles });
 }
 
+function filesToFormat(
+  settings: JvmSettings,
+  files: readonly FixFile[],
+  before: Bytes,
+): readonly FixFile[] {
+  if (settings.selectedRules.length === 0) {
+    return files;
+  }
+  const chosen = new Set(
+    [
+      ...changedFiles(settings.projectRoot, files, before),
+      ...namedFormatterFiles(settings, files),
+    ].map(({ path: name }) => name),
+  );
+  return files.filter(({ path: name }) => chosen.has(name));
+}
+
 export function fixJvm(settings: JvmSettings): FixOutcome {
   const { projectRoot, selectedRules } = settings;
   const accepts = acceptsOf(settings);
@@ -132,8 +150,7 @@ export function fixJvm(settings: JvmSettings): FixOutcome {
   const before = readBytes(projectRoot, files);
   const patch = patchAttempt(settings, files, comparison.mergeBaseSha);
   const recipes = recipeRun({ settings, files, accepts, patchEntries: patch.entries });
-  const formatted =
-    selectedRules.length === 0 ? recipes.files : changedFiles(projectRoot, recipes.files, before);
+  const formatted = filesToFormat(settings, recipes.files, before);
   const outcomes = formatSteps(settings, formatted, comparison.mergeBaseSha);
   return {
     fixedFiles: rewrittenPaths(projectRoot, files, before),

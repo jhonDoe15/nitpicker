@@ -19,9 +19,7 @@ function optionPattern(keys: readonly string[]): RegExp {
 }
 
 function entriesOf(value: string): string[] {
-  const quoted = [...value.matchAll(QUOTED)].flatMap((match) =>
-    match[2] === undefined ? [] : [match[2]],
-  );
+  const quoted = [...value.matchAll(QUOTED)].map(([, , text]) => String(text));
   if (quoted.length > 0) {
     return quoted;
   }
@@ -40,7 +38,7 @@ export function withoutComments(text: string, file: string): string {
 }
 
 export function optionEntries(text: string, keys: readonly string[]): string[] {
-  return [...text.matchAll(optionPattern(keys))].flatMap(([, value]) => entriesOf(value ?? ''));
+  return [...text.matchAll(optionPattern(keys))].flatMap(([, value]) => entriesOf(String(value)));
 }
 
 export function rootDirIn(text: string): string | undefined {
@@ -48,8 +46,5 @@ export function rootDirIn(text: string): string | undefined {
 }
 
 export function scriptPreloads(command: string): string[] {
-  return [...command.matchAll(SCRIPT_PRELOAD)].flatMap((match) => {
-    const preload = match[2] ?? match[3];
-    return preload === undefined ? [] : [preload];
-  });
+  return [...command.matchAll(SCRIPT_PRELOAD)].map((match) => String(match[2] ?? match[3]));
 }

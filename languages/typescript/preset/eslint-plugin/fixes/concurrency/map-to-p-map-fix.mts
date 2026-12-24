@@ -5,7 +5,7 @@ import { ancestorsOf } from '../../rules/typed/node-views.mts';
 import { hasCommentIn, replacing, type ReportFix } from '../support/ranges.mts';
 import { isUnderDeadline } from './facts/deadline-guard.mts';
 import { hasPlainItems } from './facts/element-types.mts';
-import { callbackFunction, mapShape, mayBeSparse } from './facts/map-shape.mts';
+import { callbackFunction, mapShape, mayBeSparse, type MapShape } from './facts/map-shape.mts';
 import { importingDependency, planWithImport } from './facts/package-facts.mts';
 import { isStableReceiver } from './facts/stable-receiver.mts';
 import { FAN_OUT_LIMIT } from './p-map-fix.mts';
@@ -15,6 +15,16 @@ const DEPENDENCY = { module: 'p-map', local: 'pMap', esmOnlyFrom: 5 };
 function runsInAsyncCode(call: TSESTree.CallExpression): boolean {
   const fn = ancestorsOf(call).find(isFunctionNode);
   return fn === undefined ? call.parent.type === AST_NODE_TYPES.AwaitExpression : fn.async;
+}
+
+function cannotBound(context: Context, call: TSESTree.CallExpression, shape: MapShape): boolean {
+  return (
+    mayBeSparse(shape.receiver) ||
+    !isStableReceiver(context, shape) ||
+    callbackFunction(context, shape.callback) === undefined ||
+    !hasPlainItems(context, shape.receiver) ||
+    isUnderDeadline(context, call)
+  );
 }
 
 export function mapToPMapFix(
@@ -27,11 +37,7 @@ export function mapToPMapFix(
     shape === undefined ||
     hasCommentIn(sourceCode, call.range) ||
     !runsInAsyncCode(call) ||
-    mayBeSparse(shape.receiver) ||
-    !isStableReceiver(context, shape) ||
-    callbackFunction(context, shape.callback) === undefined ||
-    !hasPlainItems(context, shape.receiver) ||
-    isUnderDeadline(context, call)
+    cannotBound(context, call, shape)
   ) {
     return undefined;
   }

@@ -283,3 +283,75 @@ tester.run('no-module-level-mutable-state through aliases and Reflect', noModule
     },
   ],
 });
+
+const syncImports = 'import { readFileSync } from "node:fs"; import path from "node:path";';
+const relativeCheck = (test: string): string =>
+  `const full = path.join(BASE, name); const rel = path.relative(BASE, full); if (${test}) { throw new Error(); } return readFile(full);`;
+const helper = (declaration: string, call: string): string =>
+  `${syncImports} ${declaration} export function f(name) { const full = path.join("/srv", name); ${call} return readFileSync(full); }`;
+const THROWING = 'if (!file.startsWith("/srv/")) { throw new Error(); }';
+const unsafePath = [{ messageId: 'unsafePath' as const }];
+
+tester.run('no-unsafe-path-join with a separator-exact relative check', noUnsafePathJoin, {
+  valid: [
+    relativeCheck('rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)'),
+    relativeCheck('rel.startsWith(".." + path.sep) || ".." === rel'),
+  ]
+    .map((body) => ({ code: inFunction(body) }))
+    .concat({
+      code: `${syncImports} export function f(name) { const full = path.join("/srv", name); const rel = path.relative("/srv", full); if (rel !== ".." && !rel.startsWith(\`..\${path.sep}\`)) { return readFileSync(full); } return ""; }`,
+    }),
+  invalid: [
+    relativeCheck('rel.startsWith(`..${path.sep}`)'),
+    relativeCheck('rel === ".."'),
+    relativeCheck('rel === ".." || rel.startsWith("../")'),
+    relativeCheck('rel === ".." && rel.startsWith(`..${path.sep}`)'),
+    relativeCheck('rel !== ".." || rel.startsWith(`..${path.sep}`)'),
+    relativeCheck('rel === ".." || rel.startsWith(`..${name}`)'),
+  ].map((body) => ({ code: inFunction(body), errors: unsafePath })),
+});
+
+tester.run('no-unsafe-path-join with a helper that throws outside the base', noUnsafePathJoin, {
+  valid: [
+    helper(`function inside(file) { ${THROWING} }`, 'inside(full);'),
+    helper(`function inside(this: void, file) { ${THROWING} }`, 'inside(full);'),
+    helper(`const inside = (file) => { ${THROWING} };`, 'inside(full);'),
+    helper(`async function inside(file) { ${THROWING} }`, 'await inside(full);').replace(
+      'export function f',
+      'export async function f',
+    ),
+    helper(
+      'function inside(root, file) { const rel = path.relative(root, file); if (rel === ".." || rel.startsWith(`..${path.sep}`)) { throw new Error(); } }',
+      'inside("/srv", full);',
+    ),
+    helper(
+      `function inside(file) { if (file === "") { throw new Error(); } ${THROWING} return file; }`,
+      'inside(full);',
+    ),
+  ].map((code) => ({ code })),
+  invalid: [
+    helper('function inside(file) { if (!file.startsWith("/srv/")) { return; } }', 'inside(full);'),
+    helper(
+      'function inside(file) { if (!file.startsWith("/srv/")) { if (lax) { return; } throw new Error(); } }',
+      'inside(full);',
+    ),
+    helper(
+      'function inside(file) { if (!file.startsWith("/srv/")) { try { return; } finally {} throw new Error(); } }',
+      'inside(full);',
+    ),
+    helper(
+      'function inside(this: void, a, b) { if (!a.startsWith("/srv/")) { throw new Error(); } }',
+      'inside("/srv/ok", full);',
+    ),
+    helper(`function inside(file) { if (quick) { return; } ${THROWING} }`, 'inside(full);'),
+    helper(`function inside(file) { if (strict) { ${THROWING} } }`, 'inside(full);'),
+    helper(`function inside(file) { try { ${THROWING} } catch {} }`, 'inside(full);'),
+    helper(`function inside(file) { file = "/srv/a"; ${THROWING} }`, 'inside(full);'),
+    helper(`async function inside(file) { ${THROWING} }`, 'inside(full);'),
+    helper(`function* inside(file) { ${THROWING} }`, 'inside(full);'),
+    helper(`function inside(other, file) { ${THROWING} }`, 'inside(full, name);'),
+    helper(`let inside = (file) => { ${THROWING} }; inside = () => {};`, 'inside(full);'),
+    helper(`function inside(file) { ${THROWING} }`, 'if (name) { inside(full); }'),
+    helper('import { inside } from "./inside.js";', 'inside(full);'),
+  ].map((code) => ({ code, errors: unsafePath })),
+});

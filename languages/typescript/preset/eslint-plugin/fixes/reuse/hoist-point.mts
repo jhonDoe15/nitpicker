@@ -9,16 +9,12 @@ function isDirective(statement: TSESTree.Node): boolean {
 function afterStatement(
   sourceCode: SourceCode,
   program: TSESTree.Program,
-  { index, text }: { readonly index: number; readonly text: string },
+  { last, text }: { readonly last: TSESTree.Statement; readonly text: string },
 ): FixPlan | undefined {
-  const last = program.body[index];
-  if (last === undefined) {
-    return undefined;
-  }
   const trailing = sourceCode
     .getCommentsAfter(last)
     .some((comment) => comment.loc.start.line === last.loc.end.line);
-  const prefix = program.body.slice(0, index + 1);
+  const prefix = program.body.slice(0, program.body.indexOf(last) + 1);
   if (trailing || !prefix.every((statement) => isImport(statement) || isDirective(statement))) {
     return undefined;
   }
@@ -41,13 +37,9 @@ export function insertingAtModuleTop(
   program: TSESTree.Program,
   text: string,
 ): FixPlan | undefined {
-  const anchor = Math.max(
-    program.body.findLastIndex((statement) => isImport(statement)),
-    program.body.findLastIndex((statement) => isDirective(statement)),
-  );
-  if (anchor >= 0) {
-    return afterStatement(sourceCode, program, { index: anchor, text });
+  const last = program.body.findLast((statement) => isImport(statement) || isDirective(statement));
+  if (last !== undefined) {
+    return afterStatement(sourceCode, program, { last, text });
   }
-  const [first] = program.body;
-  return first === undefined ? undefined : beforeFirst(sourceCode, first, text);
+  return program.body.slice(0, 1).map((first) => beforeFirst(sourceCode, first, text))[0];
 }

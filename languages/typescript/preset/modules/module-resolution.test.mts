@@ -332,3 +332,19 @@ describe('reachableModules', () => {
     ]);
   });
 });
+
+describe('path mappings without a folder wildcard', () => {
+  const root = project({
+    ...SOURCES,
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: compilerOptions({
+        paths: { formatter: ['./src/shared/format'], '*': ['./src/*'] },
+      }),
+    }),
+  });
+
+  it('resolves an exact mapping and treats a name that only the catch-all matches as a package', () => {
+    expect(resolved(root, 'formatter')).toEqual({ kind: 'file', path: 'src/shared/format.ts' });
+    expect(resolved(root, 'formatter-extra')).toEqual({ kind: 'package', name: 'formatter-extra' });
+  });
+});

@@ -20,22 +20,30 @@ function bindsCaught(
   return variable?.defs.some((definition) => definition.node === handler) === true;
 }
 
+function caughtName(
+  sourceCode: SourceCode,
+  { node, handler }: Pick<CauseSite, 'node' | 'handler'>,
+): string | undefined {
+  const { param } = handler;
+  return param?.type === AST_NODE_TYPES.Identifier &&
+    bindsCaught(sourceCode, { node, handler }, param.name)
+    ? param.name
+    : undefined;
+}
+
 export function causeFix(
   sourceCode: SourceCode,
   { wrapper, node, handler }: CauseSite,
 ): FixPlan | undefined {
   const { optionsIndex } = wrapper;
-  const { param } = handler;
+  const name = caughtName(sourceCode, { node, handler });
   const hasSpread = node.arguments.some(
     (argument) => argument.type === AST_NODE_TYPES.SpreadElement,
   );
-  if (param?.type !== AST_NODE_TYPES.Identifier || optionsIndex === undefined || hasSpread) {
+  if (name === undefined || optionsIndex === undefined || hasSpread) {
     return undefined;
   }
-  if (!bindsCaught(sourceCode, { node, handler }, param.name)) {
-    return undefined;
-  }
-  const cause = `cause: ${param.name}`;
+  const cause = `cause: ${name}`;
   const options = node.arguments[optionsIndex];
   if (options === undefined) {
     return node.arguments.length === optionsIndex

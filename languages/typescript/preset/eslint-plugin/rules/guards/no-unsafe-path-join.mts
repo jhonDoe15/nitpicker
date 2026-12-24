@@ -8,7 +8,8 @@ import {
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
 import { depthFirst } from '../typed/node-views.mts';
-import { CONTAINMENT_WRAPPERS, dotsSurround, isContained } from './path-containment.mts';
+import { CONTAINMENT_WRAPPERS, isContained } from './path-containment.mts';
+import { dotsSurround } from './containment/dot-segments.mts';
 import { boundValues, isTainted, MAX_TAINT_STEPS, type Scope } from './taint/path-taint.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';

@@ -21,13 +21,20 @@ function isSubtestShaped(call: TSESTree.Node | undefined): call is SubtestShaped
   );
 }
 
-function isTestContext(context: SourceContext, identifier: TSESTree.Identifier): boolean {
+function contextOwner(
+  context: SourceContext,
+  identifier: TSESTree.Identifier,
+): FunctionNode | undefined {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
   const parameter = definition?.type === DefinitionType.Parameter ? definition : undefined;
   const fn = parameter?.node;
+  return isFunctionNode(fn) && fn.params[0] === parameter?.name ? fn : undefined;
+}
+
+function isTestContext(context: SourceContext, identifier: TSESTree.Identifier): boolean {
+  const fn = contextOwner(context, identifier);
   return (
-    isFunctionNode(fn) &&
-    fn.params[0] === parameter?.name &&
+    fn !== undefined &&
     (isNestedTest(context, fn) || (isSubtestShaped(fn.parent) && callbackOf(fn.parent) === fn))
   );
 }

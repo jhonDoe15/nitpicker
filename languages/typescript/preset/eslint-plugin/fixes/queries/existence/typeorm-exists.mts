@@ -5,6 +5,7 @@ import { memberName, type Context } from '../../../rules/security/security-value
 import { hasProperty } from '../../../rules/support/checked-types.mts';
 import { ownerIndex } from '../typeorm-receivers.mts';
 import { allOf } from '../../edits/plans.mts';
+import { memberCallee } from '../../support/calls.mts';
 import { isPlainObject, keyName } from '../../support/objects.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../../support/ranges.mts';
 import { placed } from '../../edits/placement.mts';
@@ -58,14 +59,8 @@ function testPolarity(
   return counts ? countPolarity(binary, operand) : nullPolarity(binary, operand);
 }
 
-function renaming(
-  context: Context,
-  callee: TSESTree.MemberExpression,
-  renamed: string,
-): FixPlan | undefined {
-  return hasCommentIn(context.sourceCode, callee.property.range)
-    ? undefined
-    : replacing(callee.property.range, renamed);
+function renaming(callee: TSESTree.MemberExpression, renamed: string): FixPlan {
+  return replacing(callee.property.range, renamed);
 }
 
 function renamedText(
@@ -86,32 +81,32 @@ function rewrittenTest(
   return replacing(binary.range, placed(binary, text));
 }
 
+function isBoundSite({ awaited, site }: Site): boolean {
+  const declarator = awaited.parent;
+  return (
+    declarator.type === AST_NODE_TYPES.VariableDeclarator &&
+    declarator.id.type === AST_NODE_TYPES.Identifier &&
+    declarator.id.typeAnnotation === undefined &&
+    declarator.init === awaited &&
+    site.type === AST_NODE_TYPES.Identifier
+  );
+}
+
 function boundPlan(
   context: Context,
   site: Site,
   { target, callee }: Applicable,
 ): FixPlan[] | undefined {
-  const declarator = site.awaited.parent;
-  const bound =
-    declarator.type === AST_NODE_TYPES.VariableDeclarator &&
-    declarator.id.type === AST_NODE_TYPES.Identifier &&
-    declarator.id.typeAnnotation === undefined &&
-    declarator.init === site.awaited &&
-    site.site.type === AST_NODE_TYPES.Identifier;
-  if (!bound) {
+  if (!isBoundSite(site)) {
     return undefined;
   }
-  const rename = renaming(context, callee, target.renamed);
+  const rename = renaming(callee, target.renamed);
   const binary = site.site.parent;
-  if (binary.type !== AST_NODE_TYPES.BinaryExpression) {
-    return rename === undefined ? undefined : [rename];
+  if (binary?.type !== AST_NODE_TYPES.BinaryExpression) {
+    return [rename];
   }
   const polarity = testPolarity(target, binary, site.site);
-  if (
-    rename === undefined ||
-    polarity === undefined ||
-    hasCommentIn(context.sourceCode, binary.range)
-  ) {
+  if (polarity === undefined || hasCommentIn(context.sourceCode, binary.range)) {
     return undefined;
   }
   return [rename, rewrittenTest({ binary, polarity }, context.sourceCode.getText(site.site))];
@@ -124,8 +119,7 @@ function inlinePlan(
 ): FixPlan[] | undefined {
   const binary = site.awaited.parent;
   if (binary.type !== AST_NODE_TYPES.BinaryExpression) {
-    const rename = renaming(context, callee, target.renamed);
-    return rename === undefined ? undefined : [rename];
+    return [renaming(callee, target.renamed)];
   }
   const polarity = testPolarity(target, binary, site.awaited);
   if (polarity === undefined || hasCommentIn(context.sourceCode, binary.range)) {
@@ -137,21 +131,31 @@ function inlinePlan(
 
 type Applicable = { readonly target: Target; readonly callee: TSESTree.MemberExpression };
 
+function hasSupportedArguments(
+  { arguments: given }: TSESTree.CallExpression,
+  index: number,
+  target: Target,
+): boolean {
+  return (
+    given.length <= index + 1 &&
+    given.every((argument) => argument.type !== AST_NODE_TYPES.SpreadElement) &&
+    optionsAllowed(given[index], target)
+  );
+}
+
 function applicable(context: Context, call: TSESTree.CallExpression): Applicable | undefined {
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
+  const callee = memberCallee(call);
+  if (callee === undefined) {
     return undefined;
   }
-  const target = TARGETS.get(memberName(callee) ?? '');
+  const target = TARGETS.get(String(memberName(callee)));
   const index = ownerIndex(calleeDeclaration(context, call));
   const fits =
     target !== undefined &&
     index !== undefined &&
     calleeFamily(context, call) === TYPEORM &&
     hasProperty(context, callee.object, target.renamed) &&
-    call.arguments.length <= index + 1 &&
-    call.arguments.every((argument) => argument.type !== AST_NODE_TYPES.SpreadElement) &&
-    optionsAllowed(call.arguments[index], target);
+    hasSupportedArguments(call, index, target);
   return fits ? { target, callee } : undefined;
 }
 

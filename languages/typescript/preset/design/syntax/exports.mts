@@ -11,7 +11,7 @@ export function exportedNodes(
     symbols.flatMap((symbol) => {
       const target =
         symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-      return [...(target.declarations ?? []), ...(symbol.declarations ?? [])];
+      return [target, symbol].flatMap(({ declarations }) => declarations ?? []);
     }),
   );
 }

@@ -22,6 +22,12 @@ import type {
 import { uniqueNames, withSnippet } from './typed/unit-views.mts';
 
 type Labelled = { readonly node: TypeScript.Node; readonly label: string };
+type NamedMember =
+  | TypeScript.PropertyAssignment
+  | TypeScript.PropertyDeclaration
+  | TypeScript.MethodDeclaration
+  | TypeScript.GetAccessorDeclaration
+  | TypeScript.SetAccessorDeclaration;
 
 const ts = typescriptApi();
 const CONVERTERS: ConverterTable = { ...STATEMENTS, ...EXPRESSIONS, ...MARKUP };
@@ -59,29 +65,42 @@ function callLabel(node: TypeScript.CallExpression, sourceFile: TypeScript.Sourc
   return `${/^[\w$.#]+$/u.test(callee) ? callee : 'call'}(${argument})`;
 }
 
-function labelOf(node: TypeScript.Node, parent: string, sourceFile: TypeScript.SourceFile): string {
+function declaredLabel(node: TypeScript.Node, sourceFile: TypeScript.SourceFile) {
   if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) {
     return node.name?.text ?? 'default';
   }
-  if (ts.isVariableDeclaration(node)) {
-    return node.name.getText(sourceFile);
-  }
-  if (ts.isConstructorDeclaration(node)) {
-    return joined(parent, 'constructor');
-  }
-  if (ts.isCallExpression(node)) {
-    return joined(parent, callLabel(node, sourceFile));
-  }
-  if (
+  return ts.isVariableDeclaration(node) ? node.name.getText(sourceFile) : undefined;
+}
+
+function isNamedMember(node: TypeScript.Node): node is NamedMember {
+  return (
     ts.isPropertyAssignment(node) ||
     ts.isPropertyDeclaration(node) ||
     ts.isMethodDeclaration(node) ||
     ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node)
-  ) {
-    return joined(parent, `${ACCESSOR_PREFIX[node.kind] ?? ''}${keyText(node.name, sourceFile)}`);
+  );
+}
+
+function memberLabel(node: TypeScript.Node, sourceFile: TypeScript.SourceFile) {
+  if (ts.isConstructorDeclaration(node)) {
+    return 'constructor';
   }
-  return parent;
+  if (ts.isCallExpression(node)) {
+    return callLabel(node, sourceFile);
+  }
+  return isNamedMember(node)
+    ? `${ACCESSOR_PREFIX[node.kind] ?? ''}${keyText(node.name, sourceFile)}`
+    : undefined;
+}
+
+function labelOf(node: TypeScript.Node, parent: string, sourceFile: TypeScript.SourceFile): string {
+  const declared = declaredLabel(node, sourceFile);
+  if (declared !== undefined) {
+    return declared;
+  }
+  const member = memberLabel(node, sourceFile);
+  return member === undefined ? parent : joined(parent, member);
 }
 
 function isUnitNode(node: TypeScript.Node): node is LambdaSource {
@@ -196,7 +215,7 @@ function unitOf({ node, label }: UnitRoot, shared: SharedContext): NearDuplicate
 const TOKEN = /[\w$]+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\S/gu;
 
 function tokenCount(node: TypeScript.Node, sourceFile: TypeScript.SourceFile): number {
-  return node.getText(sourceFile).match(TOKEN)?.length ?? 0;
+  return [...node.getText(sourceFile).matchAll(TOKEN)].length;
 }
 
 export function nearDuplicateUnits(

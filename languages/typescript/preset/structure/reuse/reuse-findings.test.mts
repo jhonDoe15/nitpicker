@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findingsOf, reactFiles, rows, usesValues } from '../test-support/reuse-project.mts';
 
@@ -84,5 +87,20 @@ describe('reuse findings', () => {
         `foreign-persistence:${features}/billing/invoice.repository.ts`,
       ],
     ]);
+  });
+
+  it('compares copies that import a file outside the project, or a package by name', () => {
+    const outside = mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-'));
+    try {
+      writeFileSync(path.join(outside, 'tool.ts'), 'export const tool = 1;\n');
+      const copy = `import { tool } from '${path.join(outside, 'tool')}';\nimport { map } from 'lodash';\nexport function use(a: number) {\n  return map([a, tool], Number);\n}\n${usesValues('use')}`;
+
+      expect(rows(findingsOf({ 'src/a.ts': copy, 'src/b.ts': copy }))).toEqual([
+        ['duplicate-definition', 'src/a.ts', 'duplicate:use'],
+        ['duplicate-definition', 'src/b.ts', 'duplicate:use'],
+      ]);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

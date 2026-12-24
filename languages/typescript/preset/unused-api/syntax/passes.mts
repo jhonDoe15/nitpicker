@@ -24,7 +24,7 @@ function innerExpression(node: TypeScript.Expression): TypeScript.Expression | u
 }
 
 export function unwrapExpression(expression: TypeScript.Expression): TypeScript.Expression {
-  return chainOf(expression, innerExpression).at(-1) ?? expression;
+  return chainOf(expression, innerExpression).reduce((_outer, current) => current, expression);
 }
 
 export function calleeName(callee: TypeScript.Node): string | undefined {
@@ -42,9 +42,10 @@ function literalKeyName(name: TypeScript.PropertyName): string | undefined {
   return computed !== undefined && ts.isStringLiteralLike(computed) ? computed.text : undefined;
 }
 
-function addKey(property: TypeScript.ObjectLiteralElement, passes: Passes): void {
-  const name = property.name;
-  const key = name !== undefined && ts.isPropertyName(name) ? literalKeyName(name) : undefined;
+type KeyedProperty = Exclude<TypeScript.ObjectLiteralElementLike, TypeScript.SpreadAssignment>;
+
+function addKey(property: KeyedProperty, passes: Passes): void {
+  const key = literalKeyName(property.name);
   if (key === undefined) {
     passes.all = true;
   } else {

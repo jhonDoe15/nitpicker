@@ -36,6 +36,15 @@ describe('the files the test runners load by path', () => {
     });
   });
 
+  it('leaves the console alone when Mocha is started without a script', async () => {
+    vi.stubEnv(LINES_VARIABLE, path.join(directory, 'lines'));
+    vi.spyOn(process, 'argv', 'get').mockReturnValue([process.execPath]);
+    const { warn } = console;
+
+    expect(await mochaHooks()).toEqual({});
+    expect(console.warn).toBe(warn);
+  });
+
   it('gives Mocha a root hook plugin that adds no hooks and leaves the console without a lines file', async () => {
     vi.stubEnv(LINES_VARIABLE, '');
     const { warn } = console;

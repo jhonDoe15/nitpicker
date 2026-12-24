@@ -4,6 +4,7 @@ use crate::rust::rules::per_item::graph::{Facts, Graph, Holders, Site, called, c
 use crate::rust::rules::per_item::queries::{Kind, kind};
 use crate::rust::rules::per_item::shape::deferred::{deferred, Memo, skipped_file};
 use crate::rust::rules::per_item::shape::exits::runs_once;
+use crate::rust::rules::per_item::shape::recorded::{own_transaction, records_a_send};
 use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item};
 use crate::rust::rules::support::{View, in_test, arguments, callee, outer_function};
 
@@ -39,7 +40,8 @@ fn looped(view: &View, call: u32, found: Option<Kind>) -> Option<u32> {
     let around = per_item(view, call)?;
     let together = found == Some(Kind::Request) && sent_together(view, call);
     let apart = found == Some(Kind::Query) && per_target(view, around, call);
-    (!together && !apart && !runs_once(view, around, call)).then_some(around)
+    let recorded = found != Some(Kind::Request) && records_a_send(view, around, call, found.is_some());
+    (!together && !apart && !recorded && !runs_once(view, around, call)).then_some(around)
 }
 
 impl crate::engine::FileRule for IoInLoop {
@@ -61,7 +63,7 @@ impl crate::engine::FileRule for IoInLoop {
             }
             let kept = !deferred(&view, call) && !memo.covers(&view, call);
             if let Some(found) = kind(&view, call) {
-                if let Some(function) = holders.of(&view, call).filter(|_| kept) {
+                if let Some(function) = holders.of(&view, call).filter(|_| kept && !own_transaction(&view, call)) {
                     facts.marked.push((function, Site::of(&view, call)));
                 }
                 if looped(&view, call, Some(found)).is_some() {

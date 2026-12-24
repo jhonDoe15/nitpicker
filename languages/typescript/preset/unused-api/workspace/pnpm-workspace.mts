@@ -39,11 +39,13 @@ function blockItems(lines: readonly string[]): string[] {
 
 export function pnpmPackagePatterns(text: string): string[] {
   const lines = text.split(/\r?\n/u).map(withoutComment);
-  const start = lines.findIndex((line) => PACKAGES_KEY.test(line));
-  if (start === -1) {
-    return [];
+  for (const [start, line] of lines.entries()) {
+    const key = PACKAGES_KEY.exec(line);
+    if (key) {
+      const inline = String(key[1]).trimStart();
+      const rest = lines.slice(start + 1);
+      return inline.startsWith('[') ? flowItems(rest, inline) : blockItems(rest);
+    }
   }
-  const inline = (PACKAGES_KEY.exec(lines[start] ?? '')?.[1] ?? '').trimStart();
-  const rest = lines.slice(start + 1);
-  return inline.startsWith('[') ? flowItems(rest, inline) : blockItems(rest);
+  return [];
 }

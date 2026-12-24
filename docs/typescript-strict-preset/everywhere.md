@@ -1526,6 +1526,13 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   as often as it finds a real miss, so a project below it is not followed. A flag below the threshold is never followed, an iteration with a function reference
   instead of an inline callback is not judged, a loop that assigns the flag is skipped, and undo, trash, restore and sync code takes the exception. Without a type
   program (no `tsconfig`) the rule is silent, so JavaScript projects without type information are not covered.
+- `nitpicker/no-misplaced-middleware`: Express middleware that never takes effect. A JSON or form parser registered
+  on an app after a route that reads `req.body` and parses nothing itself, a catch-all error handler (it answers 500
+  and picks out no kind of error) registered before the routes with none after them, and an `(error, req, res)`
+  function passed to `use`. Silent when the order is not known: registrations in a condition, loop or callback, an
+  app used in a way that is not followed, a parser made away from its registration or applied to some paths, a body
+  read by hand, or middleware from a package that is not known. An error handler is also left alone right after
+  middleware that can fail.
 - Route handlers without the project's auth requirement (`nitpicker/no-route-without-auth`, syntactic): the followed
   convention `typescript.routeAuth` records how routes declare auth, measured from non-test source at the merge base.
   A NestJS handler is a method with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Options` or `@Head` (from
@@ -1835,13 +1842,18 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   the variable in an `if` that returns, throws, `continue`s or `break`s before the call, or wraps
   the call in the `if`'s passing branch (`nitpicker/no-unsafe-path-join`:
   `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) return ...`, or
-  `if (path.relative(base, full).startsWith('..')) throw ...`). The prefix must end in a
+  `if (path.relative(base, full).startsWith('..')) throw ...`, or the same with
+  ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
+  because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. A parameter as the first segment is the base and is fine
+  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  the variable in an earlier statement and throws when the path is outside (an `async` one must be
+  awaited); a function imported from another file is not followed. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
-await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
+await readdir(dir))`, `opendir` and `Dirent.name`), also when a function of the same file returns the listing of
+  its parameter (`listNames(dir).map((name) => path.join(dir, name))`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
   in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
   value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
@@ -2203,16 +2215,16 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `unknown` type predicate. Reported: an annotation `Record<string, T>`, `Record<number, T>`, `Record<PropertyKey, T>`
   or `{ [key: string]: T }` on an object literal whose keys are all written out (no spread, no computed key), unless
   the variable later gets keys written, deleted or assigned (`deps['@effect/cli'] = 'latest'`, `Object.assign(deps,
-  extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
+extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
   is exported, where the annotation is the type other modules see; an
   annotation `unknown`, `object` or `{}` on a value whose type is known (not `any`, `unknown` or `never`; without the
   type checker, an object, array, string or number literal, a function, a class or `new`); and a call of a type
   predicate declared in the same file that takes one `unknown` parameter (`(value: unknown): value is User`) with an
   argument whose type is already assignable to the predicate's type, so the check can never fail. Not reported: an
   empty `{}` or `[]` that is filled later, a `Record` over a finite key union (`Record<'a' | 'b', T>`, `Record<Kind,
-  T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
+T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
   call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
-  Handler>` instead, and call the predicate where the value arrives unparsed.
+Handler>` instead, and call the predicate where the value arrives unparsed.
   Not reported: an annotation without which a later use of the value does not type check, and a
   dictionary whose keys are read through a `??`, `||` or conditional alias.
 - Effect-TS idioms (production files), only where the nearest `package.json` with dependencies, or the root one,
@@ -2633,7 +2645,11 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `Object.defineProperty` or `Object.defineProperties` on such a member, when every value is a
   function, a class, a literal, a member of such a binding, or an object literal of those. A
   definition on an imported or global object (`Array.prototype.last = ...`) patches shared state
-  and is still reported, and so is a value that calls something.
+  and is still reported, and so is a value that calls something. An array of such values and
+  arithmetic on them are values too.
+- `nitpicker/report-module-load-effects` does not report a CommonJS export of such values
+  (`module.exports = { PATTERN, LIMIT: 60 * 1000 }`, `exports.NAMES = ['a']`). An export that
+  calls something (`module.exports = load()`) or spreads is still reported.
 - `nitpicker/report-module-load-effects` also reports work done by a module-level `const`
   initialiser (`Date.now()`, `performance.now()`, `Math.random()`, `crypto.randomUUID()`, `fetch`,
   timers, a `...Sync` call from `fs`, `child_process`, `crypto` or `zlib` such as `readFileSync`
@@ -2877,7 +2893,10 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `delimited-lookup-key` (Python) and `go-rules/delimited-lookup-key` (Go).
   A lookup is not reported when the collection is built in the file, is not handed to another
   function and no value stored in it is joined here (literal ids or strings read from outside).
-  NUL is a safe delimiter.
+  NUL is a safe delimiter. A path that grows by one step is not reported either: `` `${owner.key}.${field}` `` kept as
+  `key` again, in a collection whose keys the file splits on the same delimiter, in place
+  or in a function that is given the same collection
+  (`[...paths].map(([key]) => key.split('.'))`). A key of two values that is split back into them is still reported.
 - `nitpicker/no-host-port-colon-split`: `host.split(':')` (with or without a limit) or
   `host.slice(0, host.indexOf(':'))` on a value named `host`, `hostname`, `authority`, `origin` or `*Host` (also
   as a property), or on a read of the `host`, `x-forwarded-host` or `:authority` header (`req.get('host')`,

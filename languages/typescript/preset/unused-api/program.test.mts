@@ -6,7 +6,8 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { resolveLayoutFor } from '../layout.mts';
-import { codeFilesUnder, walkRules } from './program.mts';
+import { codeFilesUnder, takeProjectProgram, walkRules } from './program.mts';
+import { loadPackages } from './workspace/packages.mts';
 import { createProject, removeProject } from './test-support/project.mts';
 
 const { gitCheckout } = useGitCheckouts();
@@ -104,5 +105,30 @@ describe('the consumer files of a sibling package', () => {
       'packages/lib/src/graphql/gql.ts',
       'packages/lib/src/index.ts',
     ]);
+  });
+});
+
+describe('the compiler program of a project', () => {
+  it('is built for a taker that kept none, and refuses a config that cannot be read', () => {
+    root = createProject({
+      'src/a.ts': 'export const a = 1;\n',
+      'tsconfig.json': '{}',
+      'broken.json': '{',
+    });
+    const layout = resolveLayoutFor({ layout: {} });
+    const request = (config: string) => ({
+      projectRoot: root,
+      configPath: path.join(root, config),
+      packagesInfo: loadPackages(root, layout),
+      layout,
+    });
+
+    const files = takeProjectProgram(request('tsconfig.json')).getRootFileNames();
+
+    expect(files.map((file) => path.relative(root, file))).toEqual(['src/a.ts']);
+    expect(() => takeProjectProgram(request('missing.json'))).toThrow(/ENOENT/u);
+    expect(() => takeProjectProgram(request('broken.json'))).toThrow(
+      /^The TypeScript config could not be read: /u,
+    );
   });
 });
