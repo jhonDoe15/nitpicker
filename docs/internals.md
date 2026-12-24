@@ -736,7 +736,14 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     `fields` the members read on it, `decided` (default `[]`) those of `fields` that hold state
     (a field or its getter, not a method that computes an answer) and are part of a
     branch condition (`if`, `while`, a ternary, a `switch`/`when`/`match` subject, a `&&`/`||`
-    operand of a condition), and `line` the first read.
+    operand of a condition), and `line` the first read. Java, Kotlin and TypeScript leave a
+    collaborator out of `decided`: a `final`, `val` or `readonly` field whose type is a project class
+    or interface (in TypeScript an object type alias too), when the condition only calls a method on
+    it, a getter included (`ctx.index.knows(name)`). It stays decided when the condition compares it,
+    calls `equals` on it, reads a field of it or calls it with `?.`, when a Kotlin `val` has a getter
+    or a delegate, and when its type is a value: an enum, a record, a data or value class, a library
+    type, a class with an `equals` of its own (a Lombok one too) or, in Java and Kotlin, a class
+    without behaviour. The other producers count every stored field.
 
 ### Design rules
 

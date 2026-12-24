@@ -85,6 +85,13 @@ public final class Typer {
     return field == null ? Ty.UNKNOWN : tyOf(field.tree.getType(), Ctx.forType(field.owner));
   }
 
+  public boolean isCollaborator(FieldInfo field) {
+    TypeInfo type = field.isFinal() ? fieldType(field).type() : null;
+    return type != null
+        && ("class".equals(type.designKind) || "interface".equals(type.designKind))
+        && lookup.chain(type).stream().noneMatch(TypeInfo::definesEquality);
+  }
+
   private Ty selectType(MemberSelectTree select, Ctx c) {
     String name = select.getIdentifier().toString();
     Tree base = Names.unparen(select.getExpression());

@@ -104,7 +104,7 @@ public final class Prepare {
     return !method.isStatic
         && (method.name.equals("toString") && arity == 0
             || method.name.equals("hashCode") && arity == 0
-            || method.name.equals("equals") && arity == 1
+            || method.isEquals()
             || isSetter(method));
   }
 
