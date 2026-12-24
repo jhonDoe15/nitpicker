@@ -1,7 +1,16 @@
 package nitpicker.designfacts.scope;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.EmptyStatementTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import nitpicker.designfacts.syntax.Nullable;
 
 public final class Statements {

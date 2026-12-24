@@ -35,6 +35,7 @@ import nitpicker.designfacts.resolve.Arity;
 import nitpicker.designfacts.resolve.Calls;
 import nitpicker.designfacts.scope.Branches;
 import nitpicker.designfacts.scope.Local;
+import nitpicker.designfacts.scope.Statements;
 import nitpicker.designfacts.syntax.Names;
 import nitpicker.designfacts.syntax.Nullable;
 
