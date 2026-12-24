@@ -95,7 +95,9 @@ describe('the React scope config', () => {
           return [id, fieldOf(fieldOf(plugin, 'rules'), rest.join('/')) !== undefined];
         }),
     );
-    expect(registered).toContainEqual(['react-hooks/rules-of-hooks', true]);
+    expect(registered.filter(([id]) => id === 'react-hooks/rules-of-hooks')).toEqual([
+      ['react-hooks/rules-of-hooks', true],
+    ]);
     expect(registered).toEqual(registered.map(([id]) => [id, true]));
   });
 
@@ -106,7 +108,9 @@ describe('the React scope config', () => {
       .flatMap((entry) =>
         Object.entries(rulesOf(entry)).map(([id, setting]) => [id, listOf(setting)[0] ?? setting]),
       );
-    expect(severities).toContainEqual(['react-hooks/rules-of-hooks', 'error']);
+    expect(severities.filter(([id]) => id === 'react-hooks/rules-of-hooks')).toEqual([
+      ['react-hooks/rules-of-hooks', 'error'],
+    ]);
     expect(severities).toEqual(severities.map(([id]) => [id, 'error']));
   });
 
@@ -123,7 +127,9 @@ describe('the React scope config', () => {
       hint,
       messages: Object.values(ruleNamed(testingLibraryPlugin.rules, name).meta?.messages ?? {}),
     }));
-    expect(hinted.map(({ name }) => name)).toContain('await-async-events');
+    expect(hinted.map(({ name }) => name).filter((name) => name === 'await-async-events')).toEqual([
+      'await-async-events',
+    ]);
     expect(hinted.map(({ name, messages }) => [name, messages.length > 0])).toEqual(
       hinted.map(({ name }) => [name, true]),
     );

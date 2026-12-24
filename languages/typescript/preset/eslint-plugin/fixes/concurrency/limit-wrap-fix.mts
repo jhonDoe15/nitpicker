@@ -14,6 +14,7 @@ import { isUnderDeadline } from './facts/deadline-guard.mts';
 import { mapShape } from './facts/map-shape.mts';
 import { importingDependency, planWithImport } from './facts/package-facts.mts';
 import { FAN_OUT_LIMIT } from './p-map-fix.mts';
+import { largest, smallest } from '../../../../../../shared/lists/lists.mts';
 
 const DEPENDENCY = { module: 'p-limit', local: 'pLimit', esmOnlyFrom: 4 };
 
@@ -52,9 +53,9 @@ function wrappingBody(
   const arrows = tokens.filter(
     (token) => token.value === '=>' && token.range[1] <= callback.body.range[0],
   );
-  const arrowEnd = Math.max(...arrows.map((token) => token.range[1]));
+  const arrowEnd = largest(arrows.map((token) => token.range[1]));
   const after = tokens.filter((token) => token.range[0] >= arrowEnd);
-  const start = Math.min(...after.map((token) => token.range[0]));
+  const start = smallest(after.map((token) => token.range[0]));
   if (hasCommentIn(sourceCode, [arrowEnd - '=>'.length, start])) {
     return undefined;
   }

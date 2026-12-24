@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type FixedProject, useFixtureProjects } from '../test-support/fixture-project.mts';
+import {
+  type FixedProject,
+  useFixtureProjects,
+  withProjectDefaults,
+} from '../test-support/fixture-project.mts';
 import { noDefaultExportRecipe as recipe } from './no-default-export.mts';
 
 const projects = useFixtureProjects();
@@ -109,7 +113,7 @@ describe('noDefaultExportRecipe on each form of default export', () => {
     };
     const result = fix(files, ['src/limit.ts']);
 
-    expect(result.tree).toMatchObject(files);
+    expect(result.tree).toStrictEqual(withProjectDefaults(files));
     expect(result.notes).toStrictEqual([
       '--fix left src/limit.ts:2 no-default-export: src/use.ts imports the default and a namespace in one statement',
     ]);
@@ -122,7 +126,7 @@ describe('noDefaultExportRecipe on each form of default export', () => {
     };
     const result = fix(files, ['src/limit.ts']);
 
-    expect(result.tree).toMatchObject(files);
+    expect(result.tree).toStrictEqual(withProjectDefaults(files));
     expect(result.notes).toMatchInlineSnapshot(`
       [
         "--fix left src/limit.ts:2 no-default-export: src/use.ts passes the namespace import around",

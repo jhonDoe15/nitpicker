@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../../rules/security/security-values.mts';
 import { ts } from '../../../../rules/typed/typescript-views.mts';
 import { isInvariant, mentions, plainChainRoot, type Repeated } from '../../loops/invariants.mts';
-import type { LoopCall } from '../../loops/loop-call.mts';
+import type { LoopCall } from '../../loops/call/statements.mts';
 import { keyColumn } from '../../orm/key-column.mts';
 import type { KeyColumn } from '../../orm/typeorm-columns.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';

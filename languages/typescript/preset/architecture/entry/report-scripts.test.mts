@@ -72,7 +72,7 @@ describe('the report commands', () => {
       .map((line) =>
         script === ENTRY_POINTS ? line.split('\t')[0] : line.replace(/\t.*\//u, '\t'),
       )
-      .sort();
+      .toSorted((left, right) => String(left).localeCompare(String(right)));
 
     expect([process.exitCode, lines]).toEqual([code, listed]);
   });

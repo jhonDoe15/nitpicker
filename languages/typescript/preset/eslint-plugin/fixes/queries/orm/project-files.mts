@@ -17,7 +17,9 @@ export function projectDependencies(filename: string): ReadonlySet<string> {
       names.add(name);
     }
     const parent = path.dirname(path.dirname(manifest.file));
-    pending.push(...[parent].filter((next) => next !== path.dirname(manifest.file)));
+    if (parent !== path.dirname(manifest.file)) {
+      pending.push(parent);
+    }
   }
   return names;
 }

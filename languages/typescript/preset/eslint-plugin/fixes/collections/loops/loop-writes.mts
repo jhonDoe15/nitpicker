@@ -60,7 +60,7 @@ export function concatWrite(variable: Variable, reference: Reference): Write | u
 
 function selfSpread(
   variable: Variable,
-  lead: TSESTree.Node | null | undefined,
+  lead: TSESTree.ArrayExpression['elements'][number] | undefined,
 ): TSESTree.Identifier | undefined {
   const target = lead?.type === AST_NODE_TYPES.SpreadElement ? lead.argument : undefined;
   return target?.type === AST_NODE_TYPES.Identifier &&

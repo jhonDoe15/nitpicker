@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -258,6 +258,10 @@ describe('callback protocol architecture rules', () => {
 });
 
 describe('callback protocol report command', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   async function runReport(sourceRoot: string | undefined, callee: readonly string[]) {
     vi.resetModules();
     vi.stubEnv('CALLBACK_PROTOCOL_SOURCE_ROOT', sourceRoot);
@@ -271,7 +275,6 @@ describe('callback protocol report command', () => {
     const exitCode = process.exitCode;
     process.exitCode = undefined;
     write.mockRestore();
-    vi.unstubAllEnvs();
     const parsed: unknown = JSON.parse(printed);
     return { printed: parsed, exitCode };
   }

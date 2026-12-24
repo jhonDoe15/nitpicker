@@ -18,7 +18,7 @@ function isModuleVariable(declaration: Node | undefined, scope: Scope): boolean 
 }
 
 function moduleFieldOf(scope: Scope, owner: TypeEntry, node: Node): string | undefined {
-  if (!ts.isIdentifier(node) || !owner.fieldNames.has(node.text)) {
+  if (!(ts.isIdentifier(node) && owner.fieldNames.has(node.text))) {
     return undefined;
   }
   const declaration = symbolOf(scope, node)?.valueDeclaration;
@@ -75,9 +75,9 @@ export function ownFieldNames(scope: Scope): string[] {
 
 export function returnedField(scope: Scope): string | undefined {
   const { node } = scope.site;
-  const body = 'body' in node && node.body;
+  const body = 'body' in node ? node.body : undefined;
   const returned: (Expression | undefined)[] =
-    body && !ts.isBlock(body)
+    body !== undefined && !ts.isBlock(body)
       ? [body]
       : scope.nodes
           .filter(ts.isReturnStatement)

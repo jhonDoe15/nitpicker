@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, resolveFunction } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { containsNode } from '../../support/nodes.mts';
+import { containsNode, isPlainMember } from '../../support/nodes.mts';
 import { receiverOfChain } from '../../../rules/typed/node-views.mts';
 
 export type MapShape = {
@@ -12,16 +12,6 @@ export type MapShape = {
 
 type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
-
-function isMapMember(callee: TSESTree.Expression): callee is TSESTree.MemberExpression {
-  return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    !callee.optional &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'map'
-  );
-}
 
 function soleCallback(mapCall: TSESTree.CallExpression): TSESTree.Expression | undefined {
   const [callback] = mapCall.arguments;
@@ -39,7 +29,7 @@ export function mapShape(call: TSESTree.CallExpression): MapShape | undefined {
   }
   const { callee } = mapCall;
   const callback = soleCallback(mapCall);
-  return isMapMember(callee) && callback !== undefined
+  return isPlainMember(callee, 'map') && callback !== undefined
     ? { receiver: callee.object, callback, mapCall }
     : undefined;
 }

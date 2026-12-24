@@ -43,6 +43,14 @@ const TSCONFIG = {
   include: ['src', 'test'],
 };
 
+export function withProjectDefaults(files: FixtureFiles): FixtureFiles {
+  return {
+    'tsconfig.json': JSON.stringify(TSCONFIG),
+    'package.json': '{"type":"module"}',
+    ...files,
+  };
+}
+
 function treeOf(root: string): [string, string][] {
   const tree: [string, string][] = [];
   for (const name of readdirSync(root, { encoding: 'utf8', recursive: true })) {
@@ -61,12 +69,7 @@ export function useFixtureProjects(): FixtureProjects {
   const { temporaryRoot } = useGitFixtures();
   function create(files: FixtureFiles): string {
     const root = temporaryRoot('nitpicker-project-fix-');
-    const all: FixtureFiles = {
-      'tsconfig.json': JSON.stringify(TSCONFIG),
-      'package.json': '{"type":"module"}',
-      ...files,
-    };
-    for (const [name, text] of Object.entries(all)) {
+    for (const [name, text] of Object.entries(withProjectDefaults(files))) {
       if (text === undefined) {
         continue;
       }

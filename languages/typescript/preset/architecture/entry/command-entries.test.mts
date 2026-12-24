@@ -1,37 +1,23 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { boundaryExitCode } from '../runtime-dependency-boundaries.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 
 const CONTRACTS = fileURLToPath(new URL('../public-contract-usage.mts', import.meta.url));
 const BOUNDARIES = fileURLToPath(new URL('../runtime-dependency-boundaries.mts', import.meta.url));
 const argv = process.argv;
 const exitCode = process.exitCode;
 const cwd = process.cwd();
-const roots: string[] = [];
+const project = scratchTrees('nitpicker-command-entry-');
 
 afterEach(() => {
   process.argv = argv;
   process.exitCode = exitCode;
   process.chdir(cwd);
   vi.restoreAllMocks();
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
 });
-
-function project(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-command-entry-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
-    writeFileSync(path.join(root, name), text);
-  }
-  return root;
-}
 
 async function run(script: string, args: readonly string[]) {
   const output = { out: '', err: '' };

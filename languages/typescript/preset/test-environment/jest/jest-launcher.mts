@@ -9,6 +9,7 @@ import {
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { withoutOptions } from '../../test-runner/script-command.mts';
 import { JEST_OPTIONS_NITPICKER_SETS } from '../../test-runner/runners.mts';
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 
 type LauncherEntry = { readonly packageName: string; readonly bin: string };
 
@@ -60,7 +61,7 @@ function launcherBinary(name: string, projectRoot: string): string {
   if (packageFile === undefined) {
     throw missingLauncher(launcher);
   }
-  const binPath = path.resolve(realpathSync(path.dirname(packageFile)), entry.bin);
+  const binPath = containedPath(realpathSync(path.dirname(packageFile)), entry.bin);
   if (!existsSync(binPath)) {
     throw missingLauncher(launcher);
   }

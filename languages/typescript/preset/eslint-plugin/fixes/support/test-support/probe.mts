@@ -33,8 +33,13 @@ function linted(
   visit: (node: TSESTree.Node, context: ProbeContext) => void,
 ): TSESLint.Linter.LintMessage[] {
   const rule: TSESLint.RuleModule<'probe'> = {
-    meta: { type: 'problem', fixable: 'code', schema: [], messages: { probe: 'probe' } },
-    defaultOptions: [],
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      messages: { probe: 'probe' },
+      defaultOptions: [],
+    },
     create: (context) => ({
       [selector]: (node: TSESTree.Node) => {
         visit(node, context);

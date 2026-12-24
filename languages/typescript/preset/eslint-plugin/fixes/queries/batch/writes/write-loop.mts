@@ -3,7 +3,7 @@ import type { Context } from '../../../../rules/security/security-values.mts';
 import type { FixPlans } from '../../../edits/plans.mts';
 import { hasCommentIn } from '../../../support/ranges.mts';
 import type { Repeated } from '../../loops/invariants.mts';
-import type { LoopCall } from '../../loops/loop-call.mts';
+import type { LoopCall } from '../../loops/call/statements.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';
 import { indentOf, pickNames } from '../text.mts';
 

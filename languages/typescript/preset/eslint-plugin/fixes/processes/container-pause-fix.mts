@@ -3,6 +3,7 @@ import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { containsNode } from '../support/nodes.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../support/ranges.mts';
 import { isDeclared } from '../support/scope.mts';
+import { largest, smallest } from '../../../../../../shared/lists/lists.mts';
 
 type PausedWork = {
   readonly subject: string;
@@ -98,8 +99,8 @@ function pausedWork(sourceCode: SourceCode, call: TSESTree.CallExpression): Paus
 }
 
 function workText(sourceCode: SourceCode, between: readonly TSESTree.Node[]): string {
-  const start = Math.min(...between.map((item) => item.range[0]));
-  const end = Math.max(...between.map((item) => item.range[1]));
+  const start = smallest(between.map((item) => item.range[0]));
+  const end = largest(between.map((item) => item.range[1]));
   const lineStart = sourceCode.text.lastIndexOf('\n', start - 1) + 1;
   const isIndented = /^[ \t]*$/u.test(sourceCode.text.slice(lineStart, start));
   return sourceCode.text.slice(isIndented ? lineStart : start, end);

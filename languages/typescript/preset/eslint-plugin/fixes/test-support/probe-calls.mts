@@ -18,8 +18,7 @@ export function probed<Result>(
 ): Result[] {
   const results: Result[] = [];
   const run: TSESLint.RuleModule<string> = {
-    meta: { type: 'problem', messages: {}, schema: [] },
-    defaultOptions: [],
+    meta: { type: 'problem', messages: {}, schema: [], defaultOptions: [] },
     create: (context) => ({
       [selector]: (node: TSESTree.Node) => {
         results.push(probe(context, node));

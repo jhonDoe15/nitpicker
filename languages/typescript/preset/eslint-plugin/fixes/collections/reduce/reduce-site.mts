@@ -6,6 +6,8 @@ import { hasCommentIn } from '../../support/ranges.mts';
 import type { TextEdit } from '../../edits/text.mts';
 import { applyEdits } from './text-edits.mts';
 import { hasDenseArrayType } from './type-proofs.mts';
+import { isPlainMember } from '../../support/nodes.mts';
+import { largest, smallest } from '../../../../../../../shared/lists/lists.mts';
 
 export type ReduceSite = {
   readonly call: TSESTree.CallExpression;
@@ -51,23 +53,13 @@ type ReduceCall = {
   readonly callee: TSESTree.MemberExpression;
 };
 
-function isReduceMember(callee: TSESTree.Expression): callee is TSESTree.MemberExpression {
-  return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    !callee.optional &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'reduce'
-  );
-}
-
 function reduceCallOf(callback: Callback): ReduceCall | undefined {
   const call = callback.parent;
   if (call.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== callback) {
     return undefined;
   }
   const { callee } = call;
-  return isReduceMember(callee) &&
+  return isPlainMember(callee, 'reduce') &&
     !call.optional &&
     call.typeArguments === undefined &&
     !isInsideChain(call)
@@ -195,7 +187,7 @@ export function rewrittenCall(
   const { call, callee, callback } = site;
   const starts = callback.params.slice(0, 2).map((parameter) => parameter.range[0]);
   const edits: TextEdit[] = [
-    { range: [Math.min(...starts), Math.max(...starts)], text: '' },
+    { range: [smallest(starts), largest(starts)], text: '' },
     { range: site.resultRange, text: rewrite.result },
   ];
   const body = applyEdits(sourceCode.text, callback.range, edits);

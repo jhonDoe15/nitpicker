@@ -53,7 +53,7 @@ function isSupportedFind({ call, options }: Query, name: string): boolean {
   );
 }
 
-function loadsSafely(context: Context, types: Types, { join, call, options }: Query): boolean {
+function loadsSafely(types: Types, { join, call, options }: Query): boolean {
   const relations = new Set([...join.joined.keys()].map((path) => path.split('.', 1).join('')));
   const eager = joinedTypes(types, resultEntity(types, call), join.joined.keys()).some(isEagerType);
   return (
@@ -79,7 +79,7 @@ export function typeormStrategyFix(
     return undefined;
   }
   const clean =
-    loadsSafely(context, types, { join, call, options }) &&
+    loadsSafely(types, { join, call, options }) &&
     propertyNamed(context, options, 'relations') !== undefined &&
     optionAccepts(context, options, { key: 'relationLoadStrategy', literal: 'query' });
   return clean

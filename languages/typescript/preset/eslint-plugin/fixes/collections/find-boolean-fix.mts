@@ -6,6 +6,7 @@ import { allOf, type FixPlans } from '../edits/plans.mts';
 import { hasCommentIn, inserting, replacing, type FixPlan } from '../support/ranges.mts';
 import { startsFromSizedArray } from './support/fresh-arrays.mts';
 import { isGlobalName } from './support/globals.mts';
+import { largest, smallest } from '../../../../../../shared/lists/lists.mts';
 
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const NEGATING = new Set(['===', '==']);
@@ -30,8 +31,8 @@ function removedAround(
     (token) => token.value === binary.operator && token.range[0] >= binary.left.range[1],
   );
   return callOnLeft
-    ? [Math.max(...tokens.slice(0, operator).map((token) => token.range[1])), binary.range[1]]
-    : [binary.range[0], Math.min(...tokens.slice(operator + 1).map((token) => token.range[0]))];
+    ? [largest(tokens.slice(0, operator).map((token) => token.range[1])), binary.range[1]]
+    : [binary.range[0], smallest(tokens.slice(operator + 1).map((token) => token.range[0]))];
 }
 
 function comparison(

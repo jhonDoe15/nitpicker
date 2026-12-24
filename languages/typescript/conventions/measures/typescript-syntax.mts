@@ -20,13 +20,3 @@ const latestSource = latestOnly(
 export function parsedSource(text: string, file: string): ParsedSource {
   return latestSource({ api: selectTypeScriptApi().file, file, text });
 }
-
-export function descendants(ts: typeof TypeScript, root: TypeScript.Node): TypeScript.Node[] {
-  const nodes = [root];
-  for (const node of nodes) {
-    ts.forEachChild(node, (child) => {
-      nodes.push(child);
-    });
-  }
-  return nodes;
-}

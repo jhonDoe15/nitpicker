@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
+import { chainOf, ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
 import { containsNode } from '../../support/nodes.mts';
 import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 
@@ -20,7 +20,10 @@ const STATE_READERS = new Set(['has', 'get', 'set', 'add', 'delete']);
 const STATE_WRITERS = new Set(['set', 'add']);
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  return node.type === AST_NODE_TYPES.MemberExpression ? rootOf(node.object) : node;
+  const chain = chainOf<TSESTree.Node>(node, (link) =>
+    link.type === AST_NODE_TYPES.MemberExpression ? link.object : undefined,
+  );
+  return chain.at(-1) ?? node;
 }
 
 function isSharedState(variable: TSESLint.Scope.Variable): boolean {

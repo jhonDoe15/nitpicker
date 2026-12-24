@@ -118,11 +118,14 @@ function workspaceConfig(root: string): string | undefined {
   }
   return undefined;
 }
-function fromWorkspace<T extends { setupFiles?: unknown }>(test: T, directory: string) {
+function fromWorkspace<
+  T extends { setupFiles?: unknown; include?: unknown; projects?: unknown; workspace?: unknown },
+>(test: T, directory: string) {
   const setupFiles = setupFilesOf(test.setupFiles).map((file) =>
     file.startsWith('.') ? path.resolve(directory, file) : file,
   );
-  return { ...test, include: undefined, projects: undefined, workspace: undefined, setupFiles };
+  const { include: _include, projects: _projects, workspace: _workspace, ...rest } = test;
+  return { ...rest, setupFiles };
 }
 async function projectAt(projectPath: string): Promise<InlineProject> {
   const isFile = statSync(projectPath).isFile();

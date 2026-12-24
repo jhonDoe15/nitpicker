@@ -11,7 +11,8 @@ import { freeName } from '../../../edits/names.mts';
 import { hasCommentIn, inserting, replacing } from '../../../support/ranges.mts';
 import { isInvariant } from '../../loops/invariants.mts';
 import { isAlwaysReached } from '../../loops/loop-effects.mts';
-import { resultDeclarator, type LoopCall } from '../../loops/loop-call.mts';
+import { resultDeclarator } from '../../loops/loop-call.mts';
+import type { LoopCall } from '../../loops/call/statements.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';
 import { CHUNK, indentOf, isTypeScriptFile, printedType } from '../text.mts';
 
@@ -167,9 +168,11 @@ export function mgetSuggestion(
   const indent = indentOf(context.sourceCode, loop.hoistBefore);
   const block = `${blockLines(site, names).join(`\n${indent}`)}\n${indent}`;
   const lookup = `${names.map}.get(${context.sourceCode.getText(key)}) ?? null`;
-  const plan: FixPlans = (fixer) => [
-    inserting(loop.hoistBefore.range[0], block)(fixer),
-    replacing(awaited.range, lookup)(fixer),
-  ];
-  return { messageId: 'batchMget', plan };
+  return {
+    messageId: 'batchMget',
+    plan: (fixer) => [
+      inserting(loop.hoistBefore.range[0], block)(fixer),
+      replacing(awaited.range, lookup)(fixer),
+    ],
+  };
 }

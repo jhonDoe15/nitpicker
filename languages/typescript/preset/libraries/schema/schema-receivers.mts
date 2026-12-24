@@ -24,7 +24,7 @@ function typeDeclarations(
 ): readonly { getSourceFile(): { readonly fileName: string } }[] {
   const program = services?.program;
   const nodeMap = services?.esTreeNodeToTSNodeMap;
-  if (!program || !nodeMap) {
+  if (!(program && nodeMap)) {
     return [];
   }
   const type = program.getTypeChecker().getTypeAtLocation(nodeMap.get(node));

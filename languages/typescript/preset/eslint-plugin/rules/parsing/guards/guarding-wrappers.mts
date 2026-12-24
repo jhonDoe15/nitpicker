@@ -1,22 +1,13 @@
 import type TypeScript from 'typescript';
 import { functionInScope, type ImportedFunction } from '../../analysis/imported/declarations.mts';
 import { ts } from '../../typed/typescript-views.mts';
+import { descendants } from '../../../../../typescript-api/syntax/descendants.mts';
 
 const MAX_WRAPPERS = 3;
 
-function nodesOf(root: TypeScript.Node): TypeScript.Node[] {
-  const nodes = [root];
-  for (const node of nodes) {
-    ts.forEachChild(node, (child) => {
-      nodes.push(child);
-    });
-  }
-  return nodes;
-}
-
 function catches(statement: TypeScript.TryStatement): boolean {
   const handler = statement.catchClause;
-  return handler !== undefined && !nodesOf(handler.block).some(ts.isThrowStatement);
+  return handler !== undefined && !descendants(ts, handler.block).some(ts.isThrowStatement);
 }
 
 function runsInTry(call: TypeScript.Node, body: TypeScript.Node): boolean {
@@ -54,7 +45,7 @@ export function guardsCallback(wrapper: ImportedFunction, index: number, depth =
   if (!ts.isIdentifier(parameter)) {
     return false;
   }
-  const uses = nodesOf(body).filter(
+  const uses = descendants(ts, body).filter(
     (node): node is TypeScript.Identifier => ts.isIdentifier(node) && node.text === parameter.text,
   );
   return (

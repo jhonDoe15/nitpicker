@@ -38,3 +38,16 @@ export function importedName(
   const { imported } = specifier;
   return imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
 }
+
+export function isPlainMember(
+  callee: TSESTree.Expression,
+  name: string,
+): callee is TSESTree.MemberExpression {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    !callee.optional &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === name
+  );
+}

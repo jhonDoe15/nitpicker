@@ -12,8 +12,8 @@ import { addingProperty, isPlainObject, keyName } from '../../support/objects.mt
 import { hasCommentIn, type FixPlan } from '../../support/ranges.mts';
 
 const METHODS = new Map([
-  ['findFirst', true],
-  ['findUnique', false],
+  ['findFirst', 'optional-argument'],
+  ['findUnique', 'required-argument'],
 ]);
 const BLOCKING_KEYS = new Set([
   'select',
@@ -92,7 +92,7 @@ function selectPlan(
   return blocked ? undefined : addingProperty(context.sourceCode, options, text);
 }
 
-function allowsEmpty(call: TSESTree.CallExpression): boolean | undefined {
+function argumentOf(call: TSESTree.CallExpression): string | undefined {
   const callee = memberCallee(call);
   return callee === undefined ? undefined : METHODS.get(String(memberName(callee)));
 }
@@ -102,19 +102,18 @@ export function prismaSelectFix(
   call: TSESTree.CallExpression,
   awaited: TSESTree.AwaitExpression,
 ): SelectFix | undefined {
-  const allowEmpty = allowsEmpty(call);
+  const argument = argumentOf(call);
   const services = typeServices(context);
-  if (
-    allowEmpty === undefined ||
-    services === undefined ||
-    calleeFamily(context, call) !== PRISMA
-  ) {
+  if (argument === undefined || services === undefined || calleeFamily(context, call) !== PRISMA) {
     return undefined;
   }
   const field = rowFieldOf(services, awaited);
   const plan =
     field === undefined
       ? undefined
-      : selectPlan(context, call, { text: `select: { ${field}: true }`, allowEmpty });
+      : selectPlan(context, call, {
+          text: `select: { ${field}: true }`,
+          allowEmpty: argument === 'optional-argument',
+        });
   return field === undefined || plan === undefined ? undefined : { field, plan };
 }

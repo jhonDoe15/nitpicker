@@ -1,5 +1,4 @@
 import { replacing } from '../../../../support/ranges.mts';
-import type { FixPlans } from '../../../../edits/plans.mts';
 import { prismaInsert } from './prisma-insert.mts';
 import { typeormInsert } from './typeorm-insert.mts';
 import { chunkedLoop, type WriteSite, type WriteSuggestion } from '../write-loop.mts';
@@ -20,6 +19,8 @@ export function insertSuggestion(site: WriteSite): WriteSuggestion | undefined {
   if (block === undefined) {
     return undefined;
   }
-  const plan: FixPlans = (fixer) => [replacing(site.statement.range, block)(fixer)];
-  return { messageId: 'batchInsert', plan };
+  return {
+    messageId: 'batchInsert',
+    plan: (fixer) => [replacing(site.statement.range, block)(fixer)],
+  };
 }

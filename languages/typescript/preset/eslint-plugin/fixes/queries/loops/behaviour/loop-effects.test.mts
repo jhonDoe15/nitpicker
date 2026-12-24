@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
-import type { LoopCall } from '../loop-call.mts';
+import type { LoopCall } from '../call/statements.mts';
 import { isAlwaysReached, isInert } from '../loop-effects.mts';
 import { probed, type ProbeContext } from '../../../support/test-support/probe.mts';
 

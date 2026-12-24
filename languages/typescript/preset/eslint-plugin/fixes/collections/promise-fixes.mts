@@ -4,6 +4,7 @@ import { ancestorsOf } from '../../rules/typed/node-views.mts';
 import { containsNode } from '../support/nodes.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../support/ranges.mts';
 import { isGlobalName } from './support/globals.mts';
+import { smallest } from '../../../../../../shared/lists/lists.mts';
 
 const TRANSACTION = /transaction/iu;
 const UNARY_LEVEL = new Set<string>([
@@ -61,7 +62,7 @@ export function dropAwaitFix(
   const [, ...operand] = sourceCode.getTokens(element);
   const range: TSESTree.Range = [
     element.range[0],
-    Math.min(...operand.map((token) => token.range[0])),
+    smallest(operand.map((token) => token.range[0])),
   ];
   return hasCommentIn(sourceCode, range) ? undefined : replacing(range, '');
 }

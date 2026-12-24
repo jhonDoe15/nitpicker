@@ -13,7 +13,7 @@ function isRefusingMessage(message: TypeScript.Expression | undefined): boolean 
 }
 
 function thrownRefusal(thrown: TypeScript.Expression): boolean {
-  if (!ts.isNewExpression(thrown) || !ts.isIdentifier(thrown.expression)) {
+  if (!(ts.isNewExpression(thrown) && ts.isIdentifier(thrown.expression))) {
     return false;
   }
   if (thrown.expression.text === REFUSING_ERROR) {
@@ -23,9 +23,17 @@ function thrownRefusal(thrown: TypeScript.Expression): boolean {
   return thrown.expression.text === 'Error' && isRefusingMessage(message);
 }
 
+function blockBody(node: TypeScript.Node): TypeScript.Block | undefined {
+  return 'body' in node
+    ? ts.forEachChild(node, (child) =>
+        child === node.body && ts.isBlock(child) ? child : undefined,
+      )
+    : undefined;
+}
+
 export function refuses(node: TypeScript.Node): boolean {
-  const body = 'body' in node && (node.body as TypeScript.Node | undefined);
-  if (!body || !ts.isBlock(body) || body.statements.length !== 1) {
+  const body = blockBody(node);
+  if (body === undefined || body.statements.length !== 1) {
     return false;
   }
   const [only] = body.statements;

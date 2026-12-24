@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -39,7 +40,7 @@ function localFile(projectRoot: string, entry: string): string | undefined {
   return existsSync(file) && statSync(file).isFile() ? file : undefined;
 }
 
-export function typeScriptFrom(loaded: unknown) {
+export function typeScriptFrom(loaded: unknown): typeof TypeScript {
   if (!isTypeScriptApi(loaded)) {
     throw new TypeError('The selected TypeScript API does not load');
   }

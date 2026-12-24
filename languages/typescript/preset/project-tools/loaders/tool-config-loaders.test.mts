@@ -96,7 +96,8 @@ describe('the dependency-cruiser config of a project', () => {
     expect(fromOutside('./shared.cjs')).toEqual({});
     const imported: unknown = fromProject('./data.cjs');
 
-    await expect(isLoader(imported) ? imported() : imported).resolves.toBeDefined();
+    const loaded: unknown = await (isLoader(imported) ? imported() : imported);
+    expect(Object.prototype.toString.call(loaded)).toBe('[object Module]');
     expect(() => {
       fromProject('../shared.cjs');
     }).toThrow(new Error('../shared.cjs in main.cjs is outside the project'));

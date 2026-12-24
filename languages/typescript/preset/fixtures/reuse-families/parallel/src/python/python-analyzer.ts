@@ -24,10 +24,7 @@ export function pythonResourceFiles(root: string, names: readonly string[]): str
   return kept.map((name) => `${root}/${name}`);
 }
 
-export function probePython(
-  command: string,
-  run: (command: string) => string | undefined,
-): boolean {
+export function probePython(command: string, run: (command: string) => string | undefined): boolean {
   const output = run(`${command} --version`);
   const version = output?.trim();
   return version !== undefined && version.length > 0 && !version.startsWith('error');
