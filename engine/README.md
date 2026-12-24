@@ -1204,21 +1204,24 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
-The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
-run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A
-compiler answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call
-takes the idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The
-others stop with their call, so a call that runs beside another parses its program from nothing. The compiler's
-JSON-RPC mode (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made
-a question cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way)
-stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
-frees the last package's program and types between packages and while the run goes on after its last call; the next
-call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
-value that is no number leaves 2 s), and 0 never closes the project. A compiler that loads another project releases its snapshot and makes a new one, so it sees every file that changed,
-appeared or went away since; it still reuses what it parsed of unchanged files. The run's server (`shared/engine/typed-server/`) sends
-a job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
-ledger leases room for its compiler (half the compiler's memory limit); a call that gets no room runs once room is
-leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
+The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
+server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
+answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call takes the
+idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The others stop
+with their call, so a call that runs beside another parses its program from nothing. The compiler's JSON-RPC mode
+(`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
+cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
+compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is
+stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to
+release its snapshot, so it frees the last package's program and types between packages and while the run goes on
+after its last call; the next call opens its project from nothing and parses its files again. `--debug
+typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2 s), and 0 never closes the project. A
+compiler that loads another project makes a new snapshot and then releases the last one, so it sees every file that
+changed, appeared or went away since and still reuses what it parsed of unchanged files. The run's server
+(`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
+machine's cores run and the run's memory ledger leases room for its compiler (half the compiler's memory limit); a
+call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
+`docs/internals.md` (Shared typed server).
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option

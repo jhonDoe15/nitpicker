@@ -178,6 +178,7 @@ fn a_reused_compiler_sees_files_created_and_changed_since_it_loaded_a_project() 
     std::fs::create_dir_all(folder.join("app")).unwrap();
     std::fs::create_dir_all(folder.join("shared/empty")).unwrap();
     std::fs::write(folder.join("shared/a.ts"), "export const a = 1;\n").unwrap();
+    std::fs::write(folder.join("shared/old.ts"), "export const old = 1;\n").unwrap();
     let config = r#"{"compilerOptions":{"strict":true,"noEmit":true},"include":["../shared"]}"#;
     std::fs::write(folder.join("app/tsconfig.json"), config).unwrap();
     let project = folder.join("app/tsconfig.json").to_string_lossy().to_string();
@@ -189,8 +190,10 @@ fn a_reused_compiler_sees_files_created_and_changed_since_it_loaded_a_project() 
         std::fs::write(folder.join(added), "export const added = 1;\n").unwrap();
     }
     std::fs::write(folder.join("shared/a.ts"), "export const renamed = 1;\n").unwrap();
+    std::fs::rename(folder.join("shared/old.ts"), folder.join("shared/new.ts")).unwrap();
     let mut session = session_for(&compiler, &project, &mut kept).expect("types");
-    for added in ["/shared/empty/b.ts", "/shared/later/c.ts"] {
+    assert!(!session.files.iter().any(|file| file.ends_with("/shared/old.ts")), "{:?}", session.files);
+    for added in ["/shared/empty/b.ts", "/shared/later/c.ts", "/shared/new.ts"] {
         assert!(session.files.iter().any(|file| file.ends_with(added)), "{added}: {:?}", session.files);
     }
     let changed = session.files.iter().find(|file| file.ends_with("/shared/a.ts")).cloned().expect("a.ts");

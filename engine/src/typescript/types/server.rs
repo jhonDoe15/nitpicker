@@ -76,8 +76,6 @@ pub struct Project {
 pub struct Server {
     pub channel: Channel,
     snapshot: u64,
-    /// The tsconfig of the project loaded last, closed when the next one is loaded.
-    opened: Option<String>,
     /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
     /// answers the calls of a whole run would hold every symbol of every project it loaded if they were kept.
     pub(crate) references: References,
@@ -96,7 +94,6 @@ impl Server {
         Ok(Server {
             channel,
             snapshot: 0,
-            opened: None,
             references: References::default(),
             project: 0,
         })
@@ -121,25 +118,16 @@ impl Server {
         serde_json::from_value(self.ask(method, parameters)?).map_err(|error| format!("{method}: {error}"))
     }
 
-    /// A new snapshot of the server's projects, made from the one before, which is released: the server keeps
-    /// a snapshot's programs and types until then.
-    fn update(&mut self, changes: Value) -> Result<Value, String> {
-        let answer = if self.snapshot == 0 {
-            self.ask("createSnapshot", changes)?
-        } else {
-            self.ask("updateSnapshot", json!({ "snapshot": self.snapshot, "changes": changes }))?
-        };
-        let snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
-        let from = std::mem::replace(&mut self.snapshot, snapshot);
-        if from != 0 {
-            self.ask("release", json!({ "snapshot": from }))?;
+    fn release(&mut self, snapshot: u64) -> Result<(), String> {
+        if snapshot != 0 {
+            self.ask("release", json!({ "snapshot": snapshot }))?;
         }
-        Ok(answer)
+        Ok(())
     }
 
-    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. The snapshot
-    /// of the project loaded before is released and a new one made, so the compiler reads the file system again: one
-    /// made from the old would keep its folder listings and its projects' file lists. Unchanged files stay parsed.
+    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. Each project
+    /// gets a new snapshot, so the compiler reads the file system again: one made from the last would keep its folder
+    /// listings and file lists. The last one is released only then, so the files both programs hold stay parsed.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
         let opened = self.load(tsconfig);
         if opened.is_err() {
@@ -150,13 +138,10 @@ impl Server {
 
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
         self.references.forget();
-        self.opened = None;
-        let from = std::mem::take(&mut self.snapshot);
-        if from != 0 {
-            self.ask("release", json!({ "snapshot": from }))?;
-        }
-        let answer = self.update(json!({ "openProjects": [tsconfig] }))?;
-        self.opened = Some(tsconfig.to_string());
+        let before = std::mem::take(&mut self.snapshot);
+        let answer = self.ask("createSnapshot", json!({ "openProjects": [tsconfig] }))?;
+        self.snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        self.release(before)?;
         let project = answer["projects"]
             .as_array()
             .and_then(|projects| projects.iter().find(|project| project["configFileName"] == tsconfig))
@@ -168,18 +153,15 @@ impl Server {
         Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone(), root_files })
     }
 
-    /// Closes the project loaded last and releases its snapshot, so the server holds no program or types until
-    /// the next project is loaded.
+    /// Releases the snapshot, so the server holds no program or types until the next project is loaded.
     pub fn close(&mut self) -> Result<(), String> {
-        let Some(tsconfig) = self.opened.take() else {
-            return Ok(());
-        };
         self.references.forget();
-        let closed = self.update(json!({ "closeProjects": [tsconfig] }));
-        if closed.is_err() {
+        let snapshot = std::mem::take(&mut self.snapshot);
+        let released = self.release(snapshot);
+        if released.is_err() {
             self.channel.mark_broken();
         }
-        closed.map(|_| ())
+        released
     }
 
     /// The files of the program.
