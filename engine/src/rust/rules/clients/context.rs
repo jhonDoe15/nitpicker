@@ -1,6 +1,6 @@
 use super::idle::naps;
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::per_item::graph::{declared, in_file};
+use crate::rust::rules::per_item::graph::{Namesakes, declared};
 use crate::rust::rules::per_item::shape::exits::jump_after;
 use crate::rust::rules::per_item::shape::{fixed, per_element};
 use crate::rust::rules::serde::model::Serde;
@@ -92,7 +92,7 @@ pub fn holder_of<'f>(view: &View<'f>, function: u32) -> &'f str {
     written.and_then(|written| view.text(written).split('<').next()).unwrap_or_default()
 }
 
-pub fn command_types(view: &View) -> Vec<String> {
+fn command_types(view: &View) -> Vec<String> {
     view.all()
         .filter(|item| matches!(view.kind(*item), "struct_item" | "enum_item"))
         .filter(|item| attributes(view, *item).iter().any(|one| COMMANDS.iter().any(|word| one.contains(word))))
@@ -100,28 +100,44 @@ pub fn command_types(view: &View) -> Vec<String> {
         .collect()
 }
 
-fn command(view: &View, function: u32) -> bool {
-    let parameters = view.field(function, "parameters").map_or("", |list| view.text(list));
-    let name = holder_of(view, function);
-    parameters.contains("ArgMatches") || command_types(view).iter().any(|command| command == name)
+pub struct Known<'f> {
+    pub commands: Vec<String>,
+    pub namesakes: Namesakes<'f>,
+    given_a_client: Vec<u32>,
 }
 
-fn given_a_client(view: &View, function: u32) -> bool {
+impl<'f> Known<'f> {
+    pub fn of(view: &View<'f>) -> Known<'f> {
+        let imports = Serde::of(view);
+        let given = fields::given(view, &imports)
+            .into_iter()
+            .filter(|given| given.fields.iter().any(|field| field.kind == Kind::Http))
+            .flat_map(|given| given.impls)
+            .collect();
+        Known { commands: command_types(view), namesakes: Namesakes::of(view), given_a_client: given }
+    }
+}
+
+fn command(view: &View, known: &Known, function: u32) -> bool {
+    let parameters = view.field(function, "parameters").map_or("", |list| view.text(list));
+    let name = holder_of(view, function);
+    parameters.contains("ArgMatches") || known.commands.iter().any(|command| command == name)
+}
+
+fn given_a_client(view: &View, known: &Known, function: u32) -> bool {
     let holder = view.parent(function).and_then(|list| view.parent(list));
-    let imports = Serde::of(view);
-    fields::given(view, &imports).iter().any(|given| {
-        given.fields.iter().any(|field| field.kind == Kind::Http)
-            && holder.is_some_and(|holder| given.impls.contains(&holder))
-    })
+    holder.is_some_and(|holder| known.given_a_client.contains(&holder))
 }
 
 pub fn name_of<'f>(view: &View<'f>, function: u32) -> &'f str {
     view.field(function, "name").map_or("", |name| view.text(name))
 }
 
-pub fn set_up(view: &View, function: u32) -> bool {
+pub fn set_up(view: &View, known: &Known, function: u32) -> bool {
     let name = name_of(view, function);
-    CONSTRUCTORS.contains(&name) || PREFIXES.iter().any(|prefix| name.starts_with(prefix)) || command(view, function)
+    CONSTRUCTORS.contains(&name)
+        || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+        || command(view, known, function)
 }
 
 pub fn borrows_self(view: &View, function: u32) -> bool {
@@ -132,12 +148,12 @@ pub fn borrows_self(view: &View, function: u32) -> bool {
         .any(|part| view.kind(*part) == "self_parameter" && view.text(*part).starts_with('&'))
 }
 
-pub fn serving_method(view: &View, function: u32) -> bool {
-    borrows_self(view, function) && !set_up(view, function) && !given_a_client(view, function)
+pub fn serving_method(view: &View, known: &Known, function: u32) -> bool {
+    borrows_self(view, function) && !set_up(view, known, function) && !given_a_client(view, known, function)
 }
 
-pub fn keys(view: &View, function: u32) -> Vec<String> {
-    declared(view, function).into_iter().chain(in_file(view, function)).collect()
+pub fn keys(view: &View, known: &Known, function: u32) -> Vec<String> {
+    declared(view, function).into_iter().chain(known.namesakes.in_file(view, function)).collect()
 }
 
 pub fn actix_handler(view: &View, function: u32) -> bool {
@@ -171,7 +187,7 @@ pub fn given_to_a_route(view: &View, node: u32) -> bool {
     false
 }
 
-pub fn registered(view: &View, call: u32) -> Vec<String> {
+pub fn registered(view: &View, known: &Known, call: u32) -> Vec<String> {
     if !routes(view, call) {
         return Vec::new();
     }
@@ -182,8 +198,7 @@ pub fn registered(view: &View, call: u32) -> Vec<String> {
         }
         found.extend(resolved(view, given));
         let name = view.text(given);
-        let here = view.all().find(|node| view.kind(*node) == "function_item" && name_of(view, *node) == name);
-        found.extend(here.and_then(|function| in_file(view, function)));
+        found.extend(known.namesakes.first(name).and_then(|function| known.namesakes.in_file(view, function)));
     }
     found
 }

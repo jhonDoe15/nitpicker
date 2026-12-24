@@ -8,11 +8,11 @@ mod tests;
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
+use crate::rust::rules::per_item::graph::{called, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{once, skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test, outer_function};
 use callers::MethodCall;
-use context::Repeat;
+use context::{Known, Repeat};
 use site::{Creation, Fate};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
@@ -60,16 +60,29 @@ struct PerFile {
 #[derive(Default)]
 pub struct HttpClientPerCall(Mutex<BTreeMap<String, PerFile>>);
 
-fn function(view: &View, node: u32) -> Function {
-    let Some(item) = outer_function(view, node) else {
+struct Functions<'f> {
+    known: Known<'f>,
+    seen: HashMap<Option<u32>, Function>,
+}
+
+impl Functions<'_> {
+    fn around(&mut self, view: &View, node: u32) -> Function {
+        let item = outer_function(view, node);
+        let known = &self.known;
+        self.seen.entry(item).or_insert_with(|| function(view, known, item)).clone()
+    }
+}
+
+fn function(view: &View, known: &Known, item: Option<u32>) -> Function {
+    let Some(item) = item else {
         let (keys, name, holder) = (Vec::new(), String::new(), String::new());
         return Function { keys, name, method: false, plain: false, holder };
     };
     Function {
-        keys: context::keys(view, item),
+        keys: context::keys(view, known, item),
         name: context::name_of(view, item).to_string(),
-        method: context::serving_method(view, item),
-        plain: !context::set_up(view, item) && !context::borrows_self(view, item),
+        method: context::serving_method(view, known, item),
+        plain: !context::set_up(view, known, item) && !context::borrows_self(view, item),
         holder: context::holder_of(view, item).to_string(),
     }
 }
@@ -81,7 +94,7 @@ fn serves_a_loop(view: &View, binding: u32) -> bool {
         .any(|used| context::repeated(view, used).is_some() || site::lent_to_a_loop(view, used))
 }
 
-fn site(view: &View, creation: &Creation) -> Site {
+fn site(view: &View, functions: &mut Functions, creation: &Creation) -> Site {
     let (line, column) = view.place(&view.file.text, view.nodes[creation.node as usize].start);
     let looped = creation.binding.is_some_and(|binding| serves_a_loop(view, binding));
     Site {
@@ -91,7 +104,7 @@ fn site(view: &View, creation: &Creation) -> Site {
         shortcut: creation.shortcut,
         fate: creation.fate,
         repeat: context::repeated(view, creation.node),
-        within: function(view, creation.node),
+        within: functions.around(view, creation.node),
         built_once_for_its_loop: looped,
         in_a_route: context::given_to_a_route(view, creation.node),
     }
@@ -99,34 +112,35 @@ fn site(view: &View, creation: &Creation) -> Site {
 
 fn read(view: &View, found: &mut PerFile) {
     let bindings = view.bindings();
-    found.commands = context::command_types(view);
+    let mut functions = Functions { known: Known::of(view), seen: HashMap::new() };
+    found.commands = functions.known.commands.clone();
     for node in view.all() {
         if view.kind(node) == "function_item" {
             if !in_test(view, node) {
-                found.functions.push(function(view, node));
+                found.functions.push(functions.around(view, node));
             }
             if context::actix_handler(view, node) {
-                found.handlers.extend(context::keys(view, node));
+                found.handlers.extend(context::keys(view, &functions.known, node));
             }
             continue;
         }
         if view.kind(node) != "call_expression" || in_test(view, node) {
             continue;
         }
-        found.handlers.extend(context::registered(view, node));
+        found.handlers.extend(context::registered(view, &functions.known, node));
         if let Some(name) = callers::method_name(view, node) {
-            let from = function(view, node);
+            let from = functions.around(view, node);
             found.methods.push(MethodCall { name, repeats: context::repeated(view, node).is_some(), from });
         }
         if let Some(creation) =
             site::creation(view, &bindings, node).filter(|_| !once(view, node) && !idle::made_on_a_miss(view, node))
         {
-            found.sites.push(site(view, &creation));
+            found.sites.push(site(view, &mut functions, &creation));
         }
-        if let Some(target) = called_in_file(view, node).or_else(|| called(view, node)) {
+        if let Some(target) = functions.known.namesakes.called(view, node).or_else(|| called(view, node)) {
             let (fate, binding) = site::fate(view, &bindings, node);
             let used = fate == Fate::Used && !binding.is_some_and(|binding| serves_a_loop(view, binding));
-            let from = function(view, node);
+            let from = functions.around(view, node);
             found.calls.push(Call { target, repeat: context::repeated(view, node), from, used });
         }
     }
