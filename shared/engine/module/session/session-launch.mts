@@ -18,6 +18,10 @@ const KEY_LENGTH = 16;
 const MODULE_COMMAND = 'java-module';
 
 type SessionOptions = { readonly binary: string; readonly environment: EngineEnvironment };
+type SessionSettings = {
+  readonly variables: NodeJS.ProcessEnv;
+  readonly readyWaitMs?: number;
+};
 type WaitingOptions = SessionOptions & { readonly readyWaitMs: number };
 
 export function pause(milliseconds: number): void {
@@ -146,8 +150,7 @@ export function hasSessions(variables: NodeJS.ProcessEnv = process.env): boolean
 export function sessionFor(
   settings: readonly string[],
   options: SessionOptions,
-  variables: NodeJS.ProcessEnv = process.env,
-  readyWaitMs: number = READY_WAIT_MS,
+  { variables, readyWaitMs = READY_WAIT_MS }: SessionSettings,
 ): string | undefined {
   const root = variables[SESSIONS_VARIABLE];
   if (root === undefined || root === '') {
@@ -173,7 +176,7 @@ export function sessionLaunch(
       return launch(argumentList, options);
     }
     const settings = argumentList.slice(0, at);
-    const folder = sessionFor(settings, options, variables, readyWaitMs);
+    const folder = sessionFor(settings, options, { variables, readyWaitMs });
     return folder === undefined
       ? launch(argumentList, options)
       : launch(
