@@ -1,0 +1,93 @@
+=== a_version_of_a_text @prisma
+export async function edit(id: string, text: string) {
+  const page = await prisma.page.findUniqueOrThrow({ where: { id } });
+  await prisma.page.update({ where: { id }, data: { text, version: page.version + 1 } });
+}
+=== places_in_an_order @prisma
+export async function down(id: string) {
+  const card = await prisma.card.findUniqueOrThrow({ where: { id } });
+  await prisma.card.update({ where: { id }, data: { position: card.position + 1 } });
+  const row = await prisma.row.findUniqueOrThrow({ where: { id } });
+  await prisma.row.update({ where: { id }, data: { sortOrder: row.sortOrder - 1 } });
+}
+=== steps_levels_and_streaks_must_not_be_added_twice @prisma
+export async function next(id: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  const onboarding = await prisma.onboarding.findUniqueOrThrow({ where: { userId: id } });
+  await prisma.onboarding.update({ where: { userId: id }, data: { currentStep: onboarding.currentStep + 1 } });
+  await prisma.user.update({ where: { id }, data: { streak: user.streak + 1 } });
+  await prisma.user.update({ where: { id }, data: { level: user.level + 1 } });
+}
+=== tries_of_a_job_that_one_worker_holds @prisma
+export async function run(id: string) {
+  const job = await prisma.job.findUniqueOrThrow({ where: { id } });
+  await prisma.job.update({ where: { id }, data: { attempts: job.attempts + 1 } });
+  const mail = await prisma.email.findUniqueOrThrow({ where: { id } });
+  await prisma.email.update({ where: { id }, data: { retryCount: mail.retryCount + 1 } });
+}
+=== a_best_score_is_no_sum @prisma
+export async function finish(id: string, score: number) {
+  const player = await prisma.player.findUniqueOrThrow({ where: { id } });
+  await prisma.player.update({ where: { id }, data: { best: Math.max(player.best, score) } });
+}
+=== a_number_that_is_counted_again @prisma
+export async function recount(postId: string) {
+  const likes = await prisma.like.count({ where: { postId } });
+  await prisma.post.update({ where: { id: postId }, data: { likes } });
+}
+=== text_and_lists_that_grow @prisma
+export async function note(id: string, line: string) {
+  const order = await prisma.order.findUniqueOrThrow({ where: { id } });
+  await prisma.order.update({ where: { id }, data: { notes: order.notes + '\n' + line } });
+  await prisma.order.update({ where: { id }, data: { log: order.log + line } });
+  await prisma.order.update({ where: { id }, data: { tags: [...order.tags, line] } });
+}
+=== a_new_price_replaces_the_old_one @prisma
+export async function raise(id: string, percent: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({ where: { id }, data: { price: product.price * (1 + percent / 100) } });
+}
+=== a_date_that_is_moved @prisma
+import { addDays } from 'date-fns';
+export async function extend(id: string) {
+  const plan = await prisma.plan.findUniqueOrThrow({ where: { id } });
+  await prisma.plan.update({ where: { id }, data: { endsAt: addDays(plan.endsAt, 30) } });
+  await prisma.plan.update({ where: { id }, data: { endsAt: new Date(plan.endsAt.getTime() + 1000) } });
+}
+=== the_number_is_written_into_another_column @prisma
+export async function close(id: string) {
+  const account = await prisma.account.findUniqueOrThrow({ where: { id } });
+  await prisma.account.update({ where: { id }, data: { closingBalance: account.balance - account.fees } });
+}
+=== the_number_of_the_form_replaces_the_old_one @prisma
+export async function correct(id: string, stock: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({ where: { id }, data: { stock } });
+  await prisma.correction.create({ data: { productId: id, change: stock - product.stock } });
+}
+=== a_version_that_signs_out_every_device @prisma
+export async function signOutEverywhere(id: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  await prisma.user.update({ where: { id }, data: { tokenVersion: user.tokenVersion + 1 } });
+}
+=== switches_and_turns @prisma
+export async function play(id: string, players: number) {
+  const game = await prisma.game.findUniqueOrThrow({ where: { id } });
+  await prisma.game.update({ where: { id }, data: { active: 1 - game.active } });
+  await prisma.game.update({ where: { id }, data: { turn: (game.turn + 1) % players } });
+  await prisma.game.update({ where: { id }, data: { seat: (game.seat + 1) % players } });
+  await prisma.game.update({ where: { id }, data: { currentQuestion: game.currentQuestion + 1 } });
+}
+=== a_date_that_is_kept_as_a_number @prisma
+const DAY = 86_400_000;
+export async function extend(id: string) {
+  const plan = await prisma.plan.findUniqueOrThrow({ where: { id } });
+  await prisma.plan.update({ where: { id }, data: { expiresAt: plan.expiresAt + 30 * DAY } });
+}
+=== a_new_price_as_a_sum @prisma
+export async function raise(id: string, percent: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({ where: { id }, data: { price: product.price + (product.price * percent) / 100 } });
+  await prisma.product.update({ where: { id }, data: { size: product.size + (product.size * percent) / 100 } });
+  await prisma.product.update({ where: { id }, data: { price: product.price + 1 } });
+}

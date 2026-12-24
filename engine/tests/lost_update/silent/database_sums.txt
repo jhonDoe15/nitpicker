@@ -1,0 +1,61 @@
+=== prisma_increment_and_decrement @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  if (wallet.balance < amount) throw new Error('Too little');
+  await prisma.wallet.update({ where: { id }, data: { balance: { decrement: amount }, uses: { increment: 1 } } });
+}
+=== the_new_number_is_only_shown @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { balance: { decrement: amount } } });
+  await prisma.entry.create({ data: { walletId: id, before: wallet.balance, balance: wallet.balance - amount } });
+  return { balance: wallet.balance - amount };
+}
+=== sql_expressions_of_drizzle_and_prisma @drizzle
+import { sql } from 'drizzle-orm';
+export async function spend(userId: number, amount: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (user.credits < amount) return;
+  await db.update(users).set({ credits: sql`${users.credits} - ${amount}` }).where(eq(users.id, userId));
+}
+=== the_sum_in_the_sql_text @pg
+export async function pay(id: string, amount: number) {
+  const { rows } = await pool.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  if (rows[0].balance - amount < 0) throw new Error('Too little');
+  await pool.query('UPDATE accounts SET balance = balance - $1 WHERE id = $2', [amount, id]);
+}
+=== entity_libraries_let_the_database_add @typeorm
+export async function pay(id: string, amount: number) {
+  const wallet = await wallets.findOneByOrFail({ id });
+  if (wallet.balance < amount) throw new Error('Too little');
+  await wallets.decrement({ id }, 'balance', amount);
+  await wallets.update(id, { balance: () => `balance - ${Number(amount)}` });
+}
+=== sequelize_and_mongoose_let_the_database_add @sequelize
+import { User } from './user';
+export async function sell(id, quantity) {
+  const product = await Product.findByPk(id);
+  await product.decrement('stock', { by: quantity });
+  await Product.increment({ stock: -quantity }, { where: { id } });
+  await Product.update({ stock: sequelize.literal('stock - 1') }, { where: { id } });
+}
+export async function earn(id, amount) {
+  const user = await User.findById(id);
+  await User.updateOne({ _id: user._id }, { $inc: { balance: amount } });
+}
+--- src/user.js
+import mongoose from 'mongoose';
+export const User = mongoose.model('User', new mongoose.Schema({ balance: Number }));
+=== hosted_databases_let_the_database_add @supabase
+import { doc, getFirestore, increment, updateDoc } from 'firebase/firestore';
+export async function like(id: string, post: { likes: number }) {
+  await supabase.rpc('add_like', { post_id: id, likes: post.likes + 1 });
+  await updateDoc(doc(getFirestore(), 'posts', id), { likes: increment(1) });
+}
+=== builders_let_the_database_add @knex
+export async function pay(id: number, amount: number) {
+  const account = await knex('accounts').where({ id }).first();
+  await knex('accounts').where({ id }).decrement('balance', amount);
+  await knex('accounts').where({ id }).update({ balance: knex.raw('balance - ?', [amount]) });
+  return account.balance - amount;
+}

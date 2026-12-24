@@ -1,0 +1,87 @@
+=== through_a_variable @prisma
+export async function spend(id: string, amount: number) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  const left = user.credits - amount;
+  if (left < 0) throw new Error('Too few');
+  await prisma.user.update({ where: { id }, data: { «credits: left } });
+}
+=== through_a_variable_that_is_counted_up @prisma
+export async function hit(id: string) {
+  const page = await prisma.page.findUniqueOrThrow({ where: { id } });
+  let { hits } = page;
+  hits += 1;
+  await prisma.page.update({ where: { id }, data: { «hits } });
+}
+=== through_an_object_that_is_built_before @prisma
+export async function hit(id: string, title: string) {
+  const page = await prisma.page.findUniqueOrThrow({ where: { id } });
+  const data = { title, «hits: page.hits + 1 };
+  await prisma.page.update({ where: { id }, data });
+}
+=== the_awaited_read_in_brackets @prisma
+export async function hit(id: string) {
+  const { hits } = (await prisma.page.findUnique({ where: { id } }))!;
+  await prisma.page.update({ where: { id }, data: { «hits: hits + 1 } });
+}
+=== kept_above_zero @prisma
+export async function release(id: string, quantity: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({ where: { id }, data: { «reserved: Math.max(0, product.reserved - quantity) } });
+}
+=== decimal_and_big_numbers @prisma
+import { Prisma } from '@prisma/client';
+export async function pay(id: string, amount: string) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { «balance: wallet.balance.minus(amount) } });
+}
+export async function earn(id: string, amount: string) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  const balance = new Prisma.Decimal(wallet.balance).plus(amount);
+  await prisma.wallet.update({ where: { id }, data: { «balance } });
+}
+export async function mint(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { «tokens: wallet.tokens + BigInt(amount) } });
+}
+=== numbers_that_are_stored_as_text @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  const next = (parseFloat(wallet.balance) - amount).toFixed(2);
+  await prisma.wallet.update({ where: { id }, data: { «balance: next } });
+}
+=== a_window_that_starts_again @prisma
+export async function limit(key: string) {
+  const window = await prisma.rateLimit.findUniqueOrThrow({ where: { key } });
+  const isOver = window.resetAt < new Date();
+  await prisma.rateLimit.update({ where: { key }, data: { «count: isOver ? 1 : window.count + 1 } });
+}
+=== only_one_of_two_branches_adds @prisma
+export async function vote(id: string, isUp: boolean) {
+  const answer = await prisma.answer.findUniqueOrThrow({ where: { id } });
+  const score = isUp ? answer.score + 1 : answer.score - 1;
+  await prisma.answer.update({ where: { id }, data: { «score } });
+}
+=== the_result_is_given_back_not_awaited @prisma
+export const hit = (id: string) =>
+  prisma.page
+    .findUniqueOrThrow({ where: { id } })
+    .then((page) => prisma.page.update({ where: { id }, data: { «hits: page.hits + 1 } }));
+=== another_key_of_the_same_session_user @prisma
+export async function spend(session: { user: { id: string; email: string } }) {
+  const user = await prisma.user.findUnique({ where: { email: session.user.email } });
+  await prisma.user.update({ where: { id: session.user.id }, data: { «credits: user!.credits - 1 } });
+}
+=== a_plus_with_a_number_column_of_the_schema @prisma
+export async function log(id: string, more: any) {
+  const run = await prisma.athlete.findUniqueOrThrow({ where: { id } });
+  await prisma.athlete.update({ where: { id }, data: { «distance: run.distance + more } });
+}
+--- prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model Athlete {
+  id       String @id
+  distance Int
+}

@@ -165,3 +165,13 @@ export async function rate(productId: string, stars: number) {
   const rating = (product.rating * product.reviews + stars) / reviews;
   await prisma.product.update({ where: { id: productId }, data: { «rating, reviews } });
 }
+=== a_client_that_prisma_7_generated
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client';
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+export async function spend(id: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  await prisma.user.update({ where: { id }, data: { «credits: user.credits - 1 } });
+}
+--- package.json
+{ "name": "shop", "dependencies": { "@prisma/client": "^7.0.0", "@prisma/adapter-pg": "^7.0.0" } }
