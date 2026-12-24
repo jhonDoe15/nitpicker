@@ -62,11 +62,15 @@ fn calls<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
     }
 }
 
-/// Each call of the file with the class that declares the method picked and that method's first parameter.
-fn picked(source: &str, symbolic: bool) -> Vec<(String, Option<String>)> {
+fn parsed(path: &str, source: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(source, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(source, &tree);
-    let file = SourceFile { path: "Shop.java".to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new() };
+    SourceFile { path: path.to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new() }
+}
+
+/// Each call of the file with the class that declares the method picked and that method's first parameter.
+fn picked(source: &str, symbolic: bool) -> Vec<(String, Option<String>)> {
+    let file = parsed("Shop.java", source);
     let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
     let scope = FileScope::of(&file);
     let resolver = Resolver::new(&project.index, &file, &scope);
@@ -106,5 +110,41 @@ fn members_of_a_type_variable_come_from_its_bounds() {
     for symbolic in [false, true] {
         let found: Vec<Option<String>> = picked(BOUNDS, symbolic).into_iter().map(|(_, to)| to).collect();
         assert_eq!(found, wanted.map(|to| Some(to.to_string())), "symbolic: {symbolic}");
+    }
+}
+
+#[test]
+fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
+    let holder = "package q; public class Holder implements Marked { public @interface Nullable {} private static class Hidden {} static class Near {} }";
+    let files = |import: &str, wide: &str| {
+        let user = format!("package a; {import} {wide} class A {{}}");
+        [
+            ("A.java", user.as_str()),
+            ("Holder.java", holder),
+            ("Marked.java", "package q; public interface Marked { class Tag {} }"),
+            ("Sub.java", "package q; public class Sub extends Holder {}"),
+            ("Nullable.java", "package w; public @interface Nullable {}"),
+            ("Hidden.java", "package w; public class Hidden {}"),
+            ("Near.java", "package w; public class Near {}"),
+            ("Tag.java", "package w; public class Tag {}"),
+        ]
+        .map(|(path, source)| parsed(path, source))
+    };
+    let resolved = |import: &str, wide: &str, name: &str| {
+        let files = files(import, wide);
+        let project = build(&files, &crate::engine::Options::default());
+        let scope = FileScope::of(&files[0]);
+        let resolver = Resolver::new(&project.index, &files[0], &scope);
+        resolver.class_name(files[0].tree.root_node(), name)
+    };
+    let named = |import: &str, name: &str| resolved(import, "import w.*;", name);
+    for name in ["Nullable", "Tag"] {
+        let owner = if name == "Tag" { "q.Marked" } else { "q.Holder" };
+        assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("{owner}.{name}")));
+        assert_eq!(resolved("import static q.Sub.*;", "", name), Some(format!("{owner}.{name}")));
+    }
+    assert_eq!(named("import static q.Holder.Nullable;", "Nullable").as_deref(), Some("q.Holder.Nullable"));
+    for name in ["Hidden", "Near"] {
+        assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("w.{name}")));
     }
 }
