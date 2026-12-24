@@ -50,3 +50,11 @@ describe('the output blocks of the documentation', () => {
     expect(linksTo(read('docs/usage.md'))).toEqual(['examples.md']);
   });
 });
+
+describe('a marker without a block', () => {
+  it('is refused', () => {
+    const text = '<!-- example:missing -->\n```console\n$ npx nitpicker\n```';
+
+    expect(() => applyExamples(text)).toThrow('Unknown example block missing');
+  });
+});

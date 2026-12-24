@@ -33,7 +33,7 @@ public final class Parser {
   }
 }
 `;
-const MAVEN_PLUGINS = [
+const MAVEN_PLUGINS: readonly (readonly [artifact: string, version: string])[] = [
   ['maven-resources-plugin', '3.3.1'],
   ['maven-compiler-plugin', '3.13.0'],
   ['maven-surefire-plugin', '3.5.2'],
@@ -55,6 +55,7 @@ class Parser {
     }
 }
 `;
+const NODE_GITIGNORE = '/node_modules\nreports/\n';
 const RUST_CRATE = {
   ...CRATE_FILES,
   '.gitignore': 'target/\nreports/\n',
@@ -101,7 +102,7 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
   typescript: {
     allExitCode: 0,
     sources: ['languages/typescript/preset/fixtures/strict-clean'],
-    files: { '.gitignore': '/node_modules\nreports/\n' },
+    files: { '.gitignore': NODE_GITIGNORE },
     linkNodeModules: true,
     change: {
       append: {
@@ -113,14 +114,14 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
   jest: {
     allExitCode: 0,
     sources: ['languages/javascript/preset/fixtures/jest-project'],
-    files: { '.gitignore': '/node_modules\nreports/\n' },
+    files: { '.gitignore': NODE_GITIGNORE },
     linkNodeModules: true,
     change: { files: { 'src/main/features/greeting/domain/parse.js': SWALLOWED_SCRIPT } },
   },
   mocha: {
     allExitCode: 0,
     sources: ['languages/javascript/preset/fixtures/mocha-dom-clean'],
-    files: { '.gitignore': '/node_modules\nreports/\n' },
+    files: { '.gitignore': NODE_GITIGNORE },
     linkNodeModules: true,
     change: { files: { 'src/main/features/greeting/domain/parse.js': SWALLOWED_SCRIPT } },
   },
@@ -239,7 +240,10 @@ function copySample(root: string, sample: Sample): void {
   writeFiles(root, sample.files);
   for (const [name, [from, to]] of Object.entries(sample.replaced ?? {})) {
     const file = containedPath(root, name);
-    writeFileSync(file, readFileSync(file, 'utf8').replace(from, to));
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace(from, () => to),
+    );
   }
   if (sample.linkNodeModules) {
     symlinkSync(

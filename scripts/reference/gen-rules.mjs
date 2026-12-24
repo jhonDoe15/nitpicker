@@ -1,36 +1,33 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ESLINT_REGISTRY_PART_FOLDERS, eslintRegistrySources } from './eslint-registry.mjs';
+import { pathToFileURL } from 'node:url';
+import { eslintRegistrySources } from './eslint-registry.mjs';
 import { KOTLIN_SCAN_REGISTRY, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
 import { DATA_FLAG, generate, requireTypeStripping } from './rule-meta/run-mode.mjs';
+import { RUFF_OPTION, refreshSnapshots } from './refresh/snapshots.mjs';
+import { removeStaleParts, writeGenerated } from './refresh/write-generated.mjs';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 const STRIPS_TYPES = typeof process.features.typescript === 'string';
-const REFERENCE_SOURCE = path.join(repositoryRoot, 'core/reference/generate.mts');
-const REFERENCE_EMITTED = path.join(repositoryRoot, 'core/reference/generate.mjs');
 const RULE_META_SOURCE = path.join(repositoryRoot, 'scripts/reference/rule-meta/rule-meta.mts');
 
-function referenceModule() {
+export function referenceModuleFile(root, stripsTypes) {
+  const source = path.join(root, 'core/reference/generate.mts');
   const opened =
-    STRIPS_TYPES && existsSync(REFERENCE_SOURCE) ? REFERENCE_SOURCE : REFERENCE_EMITTED;
+    stripsTypes && existsSync(source) ? source : path.join(root, 'core/reference/generate.mjs');
   if (!existsSync(opened)) {
     throw new Error(
-      `${path.relative(repositoryRoot, opened)} is missing: this Node.js cannot strip types, so ` +
+      `${path.relative(root, opened)} is missing: this Node.js cannot strip types, so ` +
         'run node scripts/typescript/emit.mjs first or use Node.js 22.18 or newer',
     );
   }
-  return import(pathToFileURL(opened).href);
+  return opened;
+}
+
+function referenceModule() {
+  return import(pathToFileURL(referenceModuleFile(repositoryRoot, STRIPS_TYPES)).href);
 }
 
 async function ruleMetaEntries() {
@@ -39,110 +36,25 @@ async function ruleMetaEntries() {
   return [[RULE_META_FILE, await ruleMetaSource(repositoryRoot)]];
 }
 
-async function refreshRuff(ruff, { stderr, reference }) {
-  const { installedRuffRules, isOlderVersion, withSelectedNewerRules } = reference;
-  const { formattedText, readRuffSnapshot, RUFF_RULES_FILE } = reference;
-  const snapshot = installedRuffRules(ruff);
-  if (snapshot === undefined) {
-    throw new Error(`ruff could not be run as ${ruff}: pass its path as --refresh-ruff=<path>`);
-  }
-  const previous = readRuffSnapshot();
-  const committed = previous.version;
-  if (committed !== undefined && isOlderVersion(snapshot.version, committed)) {
-    stderr.write(
-      `Warning: ruff ${snapshot.version} is older than ruff ${committed}, which the committed snapshot comes from; the rules it lacks drop out of the reference.\n`,
-    );
-  }
-  const file = path.relative(repositoryRoot, fileURLToPath(RUFF_RULES_FILE));
-  await writeFile(
-    RUFF_RULES_FILE,
-    await formattedText(
-      repositoryRoot,
-      file,
-      JSON.stringify(withSelectedNewerRules(snapshot, previous)),
-    ),
-  );
-}
-
 async function buildEslintInventory({ liveEslintInventory, writeEslintInventory }) {
   writeEslintInventory(`${JSON.stringify(await liveEslintInventory())}\n`);
 }
 
-async function refreshJvm({ reference }) {
-  const { formattedText, liveToolText, TOOL_TEXT_TOOLS, toolTextFile } = reference;
-  for (const tool of TOOL_TEXT_TOOLS) {
-    const file = toolTextFile(tool);
-    const snapshot = path.relative(repositoryRoot, fileURLToPath(file));
-    await writeFile(
-      file,
-      await formattedText(repositoryRoot, snapshot, JSON.stringify(liveToolText(tool))),
-    );
-  }
-}
-
-function replaceFile(temporary, target) {
-  try {
-    renameSync(temporary, target);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    if (error.code !== 'EPERM' || !existsSync(target)) {
-      throw error;
-    }
-  }
-}
-
-function removeStaleParts(generated) {
-  for (const parts of ESLINT_REGISTRY_PART_FOLDERS) {
-    const folder = path.resolve(repositoryRoot, parts);
-    mkdirSync(folder, { recursive: true });
-    for (const name of readdirSync(folder).filter((each) => !generated.has(`${parts}/${each}`))) {
-      rmSync(path.join(folder, name));
-    }
-  }
-}
-
-function writeGenerated(generated) {
-  for (const [file, text] of generated) {
-    const target = path.resolve(repositoryRoot, file);
-    if (!target.startsWith(repositoryRoot + path.sep)) {
-      throw new Error(`The generated file ${file} is outside the repository`);
-    }
-    mkdirSync(path.dirname(target), { recursive: true });
-    const temporary = path.resolve(repositoryRoot, `${file}.${String(process.pid)}.tmp`);
-    if (!temporary.startsWith(repositoryRoot + path.sep)) {
-      throw new Error(`The generated file ${file} is outside the repository`);
-    }
-    writeFileSync(temporary, text);
-    replaceFile(temporary, target);
-  }
-}
-
 const FLAGS = ['--check', DATA_FLAG, '--refresh-jvm'];
-const RUFF_OPTION = /^--refresh-ruff(?:=(.+))?$/u;
 const USAGE =
   'Usage: node scripts/reference/gen-rules.mjs [--check | --data] [--refresh-jvm] [--refresh-ruff[=<path>]]\n';
 
-async function refreshSnapshots(options, context) {
-  const ruffOption = options.map((option) => RUFF_OPTION.exec(option)).find(Boolean);
-  if (ruffOption !== undefined) {
-    await refreshRuff(ruffOption[1] ?? 'ruff', context);
-  }
-  if (options.includes('--refresh-jvm')) {
-    await refreshJvm(context);
-  }
-}
-
 function writeData({ reference }) {
-  writeGenerated(reference.referenceDataFiles(repositoryRoot));
+  writeGenerated(repositoryRoot, reference.referenceDataFiles(repositoryRoot));
   return 0;
 }
 
 function writeAll({ reference }) {
-  writeGenerated(reference.referenceFiles(repositoryRoot));
+  writeGenerated(repositoryRoot, reference.referenceFiles(repositoryRoot));
   return 0;
 }
 
-function reportStale(registry, reference, stderr) {
+export function reportStale(registry, reference, stderr) {
   const generated = new Map([...registry, ...reference.referenceDataFiles(repositoryRoot)]);
   const stale = reference.staleReferenceFiles(repositoryRoot, generated);
   if (stale.length > 0) {
@@ -170,13 +82,13 @@ export async function main(options, { stderr }) {
     ],
     ruleMeta: ruleMetaEntries,
     writeRegistry(registry) {
-      removeStaleParts(registry);
-      writeGenerated(registry);
+      removeStaleParts(repositoryRoot, registry);
+      writeGenerated(repositoryRoot, registry);
     },
     reference: referenceModule,
     async refresh(reference) {
       await buildEslintInventory(reference);
-      await refreshSnapshots(options, { stderr, reference });
+      await refreshSnapshots(options, { stderr, reference, root: repositoryRoot });
     },
     reportStale: ({ registry, reference }) => reportStale(registry, reference, stderr),
     writeData,
@@ -184,6 +96,6 @@ export async function main(options, { stderr }) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  process.exitCode = await main(process.argv.slice(2), { stderr: process.stderr });
-}
+await whenInvoked(import.meta.url, async (args) => {
+  process.exitCode = await main(args, { stderr: process.stderr });
+});

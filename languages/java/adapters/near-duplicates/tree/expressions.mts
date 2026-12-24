@@ -42,8 +42,7 @@ function operation(kind: string): Converter {
 }
 
 function argumentsOf(source: Node, context: BaseContext): ShapeNode[] {
-  const list = field(source, 'arguments');
-  return list === undefined ? [] : codeChildren(list).map((argument) => context.get(argument));
+  return codeChildren(required(source, 'arguments')).map((argument) => context.get(argument));
 }
 
 function invocationOf(source: Node, context: BaseContext): PlacedNode {

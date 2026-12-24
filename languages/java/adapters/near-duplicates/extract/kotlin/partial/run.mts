@@ -26,8 +26,8 @@ const SMART_CAST =
   /\bis\b|[!=]=\s*null|\bas\b|isNullOr(?:Empty|Blank)|(?:require|check)NotNull|\?:\s*(?:return|throw)/u;
 
 export function runOf(fn: Node, span: Span): Run | undefined {
-  const block = codeParts(bodyOf(fn))[0];
-  if (block?.type !== 'block') {
+  const block = present(codeParts(bodyOf(fn))[0]);
+  if (block.type !== 'block') {
     return undefined;
   }
   const all = codeParts(block).filter(({ type }) => type !== '{' && type !== '}');
@@ -67,9 +67,6 @@ export function flowProblem({ statements, block }: Run): string | undefined {
 }
 
 export function typeFromDeclaration(declaration: Node): string | undefined {
-  if (declaration.type !== 'property_declaration') {
-    return undefined;
-  }
   const parts = codeParts(declaration);
   const variable = parts.find(({ type }) => type === 'variable_declaration');
   if (variable === undefined || parts.some(({ type }) => type === 'property_delegate')) {
@@ -79,13 +76,12 @@ export function typeFromDeclaration(declaration: Node): string | undefined {
   if (annotated !== undefined) {
     return squashed(annotated);
   }
-  const value = parts.at(-1);
-  return value === undefined || value.id === variable.id ? undefined : literalTypeOf(value);
+  return literalTypeOf(present(parts.at(-1)));
 }
 
 function nameOfDeclaration(declaration: Node): string | undefined {
   const variable = codeParts(declaration).find(({ type }) => type === 'variable_declaration');
-  return variable === undefined ? undefined : codeParts(variable)[0]?.text;
+  return variable === undefined ? undefined : present(codeParts(variable)[0]).text;
 }
 
 export function outsideType({ fn, before }: Run, name: string): string | undefined {

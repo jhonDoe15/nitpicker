@@ -121,3 +121,9 @@ describe('the unused-parameter finding in the framework allowances', () => {
     expect(kept).toEqual(findings.slice(1));
   });
 });
+
+describe('a declaration on the last line', () => {
+  it('is found although no line break ends it', () => {
+    expect(skipped('@Inject\nfun wire(name: String) {}', 2)).toBe(true);
+  });
+});

@@ -1,0 +1,84 @@
+{
+  "id": "pass-through-module",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nitpicker",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nestjs-realworld",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "domain-driven-hexagon",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nestjs-facade",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3fcbe7115cde",
+          "rule": "pass-through-module",
+          "file": "src/user/user.facade.ts",
+          "line": 6,
+          "message": "UserFacade only forwards: each of its 3 public functions passes its parameters unchanged to UserService (src/user/user.service.ts) and returns the result, and other code already calls UserService directly. Use UserService where UserFacade is used, or give UserFacade something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/user/user.facade.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "4789632dd2ab",
+          "rule": "functional/no-classes",
+          "file": "src/user/user.facade.ts",
+          "line": 6,
+          "message": "Unexpected class, use functions not classes.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

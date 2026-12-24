@@ -35,6 +35,15 @@ describe('startedPythonFiles', () => {
     expect(startedPythonFiles(root)).toEqual({ files: [], modules: [] });
   });
 
+  it('ignores a step that only sets variables, launchers without run and a bare -m', () => {
+    const root = projectWith({
+      '.github/workflows/ci.yml':
+        'jobs:\n  a:\n    steps:\n      - run: FOO=1 BAR=2\n      - run: uv sync\n      - run: python -m\n',
+    });
+
+    expect(startedPythonFiles(root)).toEqual({ files: [], modules: [] });
+  });
+
   it('reports nothing for a project without those files', () => {
     expect(startedPythonFiles(projectWith({}))).toEqual({ files: [], modules: [] });
   });

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { callResult } from './call-types.mts';
 import { lastSelector, normalized, parseSelector, unwrapped } from './expressions.mts';
 import { componentOf, elementOf, memberOf } from './member-types.mts';
@@ -100,7 +101,7 @@ export function declaresLocally(view: SpringView, id: number | undefined, name: 
 }
 
 function iterableStep(scope: ScopeFact, component: number | undefined): Step {
-  const iterable = scope.k === LAMBDA || scope.k === 'fun' ? scope.qualifier : scope.range;
+  const iterable = scope.k === LAMBDA ? scope.qualifier : scope.range;
   if (iterable === undefined) {
     return { type: undefined };
   }
@@ -253,8 +254,7 @@ function selectorStep(view: SpringView, id: number | undefined, text: string): S
   }
   return {
     next: { id, text: parts.head },
-    then: (ownerType) =>
-      ownerType === undefined ? undefined : memberOf(view, ownerType, selector.name),
+    then: (ownerType) => memberOf(view, present(ownerType), selector.name),
   };
 }
 

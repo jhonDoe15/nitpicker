@@ -411,3 +411,21 @@ describe('cycles', () => {
     expect(findings).toEqual([]);
   });
 });
+
+describe('coupling findings without a source root', () => {
+  it('names a class by its package path', () => {
+    const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-coupling-rootless-'));
+    temporaryRoots.push(reportRoot);
+    writeFileSync(path.join(reportRoot, 'jdeps-classes.txt'), 'a.A\nb.B\n');
+    writeFileSync(path.join(reportRoot, 'jdeps.txt'), '   a.A -> b.B x\n   b.B -> a.A x\n');
+
+    expect(
+      readCouplingFindings(reportRoot, { projectRoot: reportRoot, sourceRoots: [] })
+        .filter(({ identity }) => identity === 'module:fanIn')
+        .map(({ rule, path: file }) => [rule, file]),
+    ).toEqual([
+      ['module-coupling', 'a/A.java'],
+      ['module-coupling', 'b/B.java'],
+    ]);
+  });
+});

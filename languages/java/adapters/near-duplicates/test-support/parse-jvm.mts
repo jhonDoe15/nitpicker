@@ -4,6 +4,7 @@ import { present } from '../tree/nodes.mts';
 import { loadGrammar } from '../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { kotlinUnits } from '../kotlin/units.mts';
 import { javaUnits } from '../tree/units.mts';
+import { shownShape } from './shape-views.mts';
 
 export type JvmParser = (text: string, file: string) => Unit[];
 
@@ -49,4 +50,35 @@ export async function jvmGrammars(): Promise<{ java: JvmGrammar; kotlin: JvmGram
     java: { parser: parserOf(java), unitsOf: javaUnits },
     kotlin: { parser: parserOf(kotlin), unitsOf: kotlinUnits },
   };
+}
+
+type ShapeViews = {
+  readonly unitsOf: (text: string) => string[];
+  readonly bodyOf: (statement: string) => string;
+};
+
+function shapeViews(
+  parse: JvmParser,
+  file: string,
+  wrapped: (statement: string) => string,
+): ShapeViews {
+  return {
+    unitsOf: (text) => parse(text, file).map(({ name, tree }) => `${name} ${shownShape(tree)}`),
+    bodyOf: (statement) => {
+      const [unit] = parse(wrapped(statement), file);
+      return shownShape(present(present(unit).tree.children[2]));
+    },
+  };
+}
+
+export async function javaShapes(): Promise<ShapeViews> {
+  return shapeViews(
+    await javaParser(),
+    'A.java',
+    (statement) => `class A { void f() { ${statement} } }`,
+  );
+}
+
+export async function kotlinShapes(): Promise<ShapeViews> {
+  return shapeViews(await kotlinParser(), 'A.kt', (statement) => `fun f() { ${statement} }`);
 }

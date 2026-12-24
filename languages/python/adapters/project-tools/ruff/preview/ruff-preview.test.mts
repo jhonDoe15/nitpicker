@@ -72,3 +72,31 @@ describe('mergePreviewReport', () => {
     expect(readFileSync(path.join(root, 'ruff.sarif'), 'utf8')).toBe(main);
   });
 });
+
+describe('mergePreviewReport with reports that miss a part', () => {
+  it.each([
+    ['the preview report has no run', sarif(['F401'], ['F401']), '{"runs":[]}'],
+    ['the main report has no run', '{"runs":[]}', sarif(['PLW1514'], ['PLW1514'])],
+  ])('leaves the main report alone when %s', (_, main, preview) => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, 'ruff.sarif'), main);
+    writeFileSync(path.join(root, 'ruff-preview.sarif'), preview);
+
+    mergePreviewReport(root, { mainReport: 'ruff.sarif', rules: [encoding] });
+
+    expect(readFileSync(path.join(root, 'ruff.sarif'), 'utf8')).toBe(main);
+    expect(existsSync(path.join(root, 'ruff-preview.sarif'))).toBe(false);
+  });
+
+  it('adds the preview results to a main run that names no driver', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, 'ruff.sarif'), '{"runs":[{}]}');
+    writeFileSync(path.join(root, 'ruff-preview.sarif'), sarif(['PLW1514'], ['PLW1514']));
+
+    mergePreviewReport(root, { mainReport: 'ruff.sarif', rules: [encoding] });
+
+    expect(parseJson(readFileSync(path.join(root, 'ruff.sarif'), 'utf8'))).toEqual({
+      runs: [{ results: [{ ruleId: 'PLW1514', message: { text: 'PLW1514' } }] }],
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   convertedUnit as untypedConvertedUnit,
   unitOfName as untypedUnitOfName,
@@ -26,6 +27,7 @@ const COMPARING = new Set(['<', '<=', '>', '>=', '==', '!=', '===', '!==']);
 const ADDING = new Set(['+', '-']);
 const SCALING = new Set(['*', '/', '%']);
 const PREFIXES = new Set(['-', '+', '!']);
+const SYMBOL_STEPS: Readonly<Record<string, Step>> = { '!!': 'assertion', '[': 'index' };
 const CAST_TOKENS = 2;
 const NAMED_ARGUMENT_TOKENS = 2;
 const COMMA = new Set([',']);
@@ -41,17 +43,24 @@ function mismatch(left: UnitValue, right: UnitValue): boolean {
   return left.unit !== undefined && right.unit !== undefined && left.unit !== right.unit;
 }
 
+function multiplied(factor: number, right: UnitValue): UnitValue {
+  if (right.unit !== undefined) {
+    return { unit: convertedUnit(right.unit, factor, '*'), epoch: right.epoch };
+  }
+  return right.constant === undefined ? {} : { constant: factor * right.constant };
+}
+
 function scale(left: UnitValue, right: UnitValue, operator: string): UnitValue {
   if (left.unit !== undefined && right.unit === undefined && right.constant !== undefined) {
     return { unit: convertedUnit(left.unit, right.constant, operator), epoch: left.epoch };
   }
-  if (operator === '*' && right.unit !== undefined && left.constant !== undefined) {
-    return { unit: convertedUnit(right.unit, left.constant, '*'), epoch: right.epoch };
-  }
-  if (operator === '*' && left.constant !== undefined && right.constant !== undefined) {
-    return { constant: left.constant * right.constant };
-  }
-  return {};
+  return operator === '*' && left.constant !== undefined ? multiplied(left.constant, right) : {};
+}
+
+function keepsEpoch(left: UnitValue, right: UnitValue, operator: string): boolean {
+  return operator === '-'
+    ? left.epoch === true && right.constant !== undefined
+    : left.epoch === true || right.epoch === true;
 }
 
 function added(left: UnitValue, right: UnitValue, operator: string): UnitValue {
@@ -59,11 +68,7 @@ function added(left: UnitValue, right: UnitValue, operator: string): UnitValue {
   if (unit === undefined || left.text === true || right.text === true) {
     return {};
   }
-  const epoch =
-    operator === '-'
-      ? left.epoch === true && right.constant !== undefined
-      : left.epoch === true || right.epoch === true;
-  return { unit, epoch: epoch || undefined };
+  return { unit, epoch: keepsEpoch(left, right, operator) || undefined };
 }
 
 function advance(parser: Parser, by: number): void {
@@ -130,18 +135,15 @@ function postfixStep(parser: Parser): Step | undefined {
   if (at(parser, '.') || at(parser, '?.')) {
     return peek(parser, 1)?.kind === 'id' ? 'selector' : undefined;
   }
-  if (at(parser, '!!')) {
-    return 'assertion';
-  }
-  if (at(parser, '[')) {
-    return 'index';
-  }
   const next = peek(parser);
+  if (next?.kind === 'op') {
+    return SYMBOL_STEPS[next.text];
+  }
   return next?.kind === 'id' && next.text === 'as' ? 'cast' : undefined;
 }
 
 function selector(parser: Parser, receiver: UnitValue, from: number): UnitValue {
-  const name = peek(parser, 1)?.text ?? '';
+  const name = present(peek(parser, 1)).text;
   const nameIndex = parser.position + 1;
   parser.position += 2;
   const args = at(parser, '(') ? argumentsOf(parser) : undefined;

@@ -2,6 +2,7 @@ import { PROCESS_WAIT_WITHOUT_TIMEOUT } from '../../../../catalog/kotlin/rules/s
 import { closingIndex, enclosingOpen, lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import { chainFrom, escapeRegExp } from '../typed/typed-scan.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type WaitScope = { start: number; end: number; text: string; inLambda: boolean };
 
@@ -72,7 +73,7 @@ function statementStart(code: string, offset: number): number {
   const starts = chainFrom(lineStart(code, offset) + 1, (shifted) =>
     shifted > 1 && continuesChain(code, shifted - 1) ? lineStart(code, shifted - 2) + 1 : undefined,
   );
-  const start = (starts.at(-1) ?? 0) - 1;
+  const start = present(starts.at(-1)) - 1;
   return Math.max(start, code.lastIndexOf(';', offset) + 1, code.lastIndexOf('{', offset) + 1);
 }
 

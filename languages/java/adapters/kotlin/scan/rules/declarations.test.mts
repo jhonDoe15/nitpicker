@@ -207,3 +207,16 @@ describe('genericNames', () => {
     expect(rules).not.toContain('GenericFileName');
   });
 });
+
+describe('a property header or a file name that says nothing', () => {
+  it.each(['var a b = 1\n', 'object Registry {\n    val a b = mutableListOf<Int>()\n}\n'])(
+    'reads no property from %j',
+    (source) => {
+      expect(found(mutableModuleState, source)).toEqual([]);
+    },
+  );
+
+  it('takes a file named only by a version for no generic name', () => {
+    expect(genericNames(scanKotlinSource('class Order\n'), { file: 'V2.kt' })).toEqual([]);
+  });
+});

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
-import { type Fields, fieldsOf } from '../json/fields.mts';
+import { type Fields, requiredFields } from '../json/fields.mts';
 import {
   CONSUMER_SOURCE,
   CONSUMER_TEST,
@@ -19,6 +19,7 @@ export const FIXTURE_KINDS = ['self', 'consumer', 'generated'] as const;
 export type FixtureKind = (typeof FIXTURE_KINDS)[number];
 
 const packageRoot = path.resolve(import.meta.dirname, '../..');
+const PACKAGE_JSON = 'package.json';
 const GENERATED_MODULES = 40;
 const COMMAND_TIMEOUT_MS = 900_000;
 const DEVELOPMENT_PACKAGES = ['vitest', '@vitest/coverage-v8', 'typescript', '@types/node'];
@@ -62,12 +63,12 @@ function write(root: string, relative: string, contents: string): void {
 }
 
 function readManifest(): Fields {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-  return fieldsOf(parsed) ?? {};
+  const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, PACKAGE_JSON), 'utf8'));
+  return requiredFields(parsed, PACKAGE_JSON);
 }
 
 function fixtureManifest(kind: FixtureKind, tarball: string, manifest: Fields): string {
-  const development = fieldsOf(manifest['devDependencies']) ?? {};
+  const development = requiredFields(manifest['devDependencies'], 'devDependencies');
   const devDependencies = {
     nitpicker: `file:${tarball}`,
     ...Object.fromEntries(DEVELOPMENT_PACKAGES.map((name) => [name, development[name]])),
@@ -111,10 +112,8 @@ function writeSelf(root: string): string[] {
 }
 
 function writeSources(kind: FixtureKind, root: string): string[] {
-  if (kind === 'consumer') {
-    return writeConsumer(root);
-  }
-  return kind === 'generated' ? writeGenerated(root) : writeSelf(root);
+  const writers = { consumer: writeConsumer, generated: writeGenerated, self: writeSelf };
+  return writers[kind](root);
 }
 
 function packTarball(shell: Shell, manifest: Fields): { root: string; tarball: string } {
@@ -148,7 +147,7 @@ export function buildFixture(kind: FixtureKind, root: string, shell: Shell): voi
   const pack = packTarball(shell, manifest);
   shell.checked(root, 'git', ['init', '-b', 'main']);
   write(root, '.gitignore', 'node_modules/\nreports/\n');
-  write(root, 'package.json', fixtureManifest(kind, pack.tarball, manifest));
+  write(root, PACKAGE_JSON, fixtureManifest(kind, pack.tarball, manifest));
   const edited = writeSources(kind, root);
   commitBaseline(shell, root);
   editMeasuredFiles(root, edited);

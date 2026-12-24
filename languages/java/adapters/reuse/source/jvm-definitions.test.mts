@@ -326,3 +326,33 @@ describe('tokenizeJvm', () => {
     expect(summary(source)).toEqual(['class Stacked line 3 exported entry']);
   });
 });
+
+describe('readJvmDefinitions on unfinished or unusual source', () => {
+  it.each([
+    ['an import at the end of the file', 'import', ['']],
+    ['an import that ends in a dot', 'import a.', ['a']],
+  ])('reads %s', (_case, source, paths) => {
+    expect(readJvmDefinitions(source).imports.map(({ path }) => path)).toEqual(paths);
+  });
+
+  it.each([
+    ['a modifier with nothing after it', 'private'],
+    ['a field that the file cuts off', 'int x'],
+    ['a type with a nameless member', 'class A { ; int; }'],
+  ])('finds no member in %s', (_case, source) => {
+    expect(summary(source).filter((line) => !line.startsWith('class'))).toEqual([]);
+  });
+
+  it.each([
+    ['private', []],
+    ['fun = 1', []],
+    ['val (a, b) = pair', []],
+    ['var (a, b) = pair', []],
+    ['val = 3', []],
+    ['val x', ['const x line 1 exported computed']],
+    ['@[A B]\nval y = 1', ['const y line 1 exported literal']],
+    ['expect class X', []],
+  ])('reads the Kotlin declaration %s', (source, expected) => {
+    expect(summary(source, true)).toEqual(expected);
+  });
+});

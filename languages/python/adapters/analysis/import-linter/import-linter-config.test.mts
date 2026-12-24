@@ -79,3 +79,17 @@ describe('the import-linter config the contracts come from', () => {
     }).toThrow(/^pyproject\.toml: /);
   });
 });
+
+describe('contracts that pyproject.toml leaves unnamed', () => {
+  it('are numbered, and a false option is spelled as import-linter does', () => {
+    const root = project({
+      'pyproject.toml': `${TOML}\n[[tool.importlinter.contracts]]\ntype = "layers"\nexhaustive = false\n`,
+    });
+
+    expect(readImportLinterConfig(root)).toEqual({
+      file: 'pyproject.toml',
+      session: { root_package: 'store' },
+      contracts: [{ id: '0', options: { type: 'layers', exhaustive: 'False' } }],
+    });
+  });
+});

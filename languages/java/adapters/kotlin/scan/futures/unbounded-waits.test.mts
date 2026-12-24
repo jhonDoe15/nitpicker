@@ -120,3 +120,21 @@ describe('unboundedWaits', () => {
     expect(lines(unboundedWaits, source)).toEqual([]);
   });
 });
+
+describe('held values of other kinds', () => {
+  it('waits on nothing through a publisher', () => {
+    expect(lines(unboundedWaits, `${REACTOR}fun a(m: Mono<String>) = m.get()\n`)).toEqual([]);
+  });
+
+  it('does not call a latch a publisher', () => {
+    const source = `${REACTOR}fun a(latch: java.util.concurrent.CountDownLatch) = latch.block()\n`;
+
+    expect(lines(reactorBlocksWithoutTimeout, source)).toEqual([]);
+  });
+
+  it('knows a parameter behind an annotation', () => {
+    const source = `${CONCURRENT}class A(@Inject latch: CountDownLatch) {\n    init { latch.await() }\n}\n`;
+
+    expect(lines(unboundedWaits, source)).toEqual([8]);
+  });
+});

@@ -87,6 +87,41 @@ describe('signature rule messages', () => {
       'docs|proc|pipe|docs',
       '`docs` is passed as `proc` and `pipe` as `docs`; did you swap them?',
     ],
+    [
+      'pattern-translation',
+      'name',
+      "`name` is turned into a regular expression by `replace` calls that leave the target's metacharacters unescaped",
+    ],
+    [
+      'null-branch-fall-through',
+      'value',
+      'The null branch handles `value` and then falls through to code, which uses `value`',
+    ],
+    [
+      'uninjectable-delay',
+      'poll',
+      '`poll` waits a module constant that the public function cannot override, so a test must wait it out or fake the clock',
+    ],
+    [
+      'mutating-method-in-domain',
+      'items.append',
+      '`items.append` changes a value the domain function was given',
+    ],
+    [
+      'mutating-method-in-domain',
+      'items.append (collect)',
+      '`items.append` changes a value the caller passed to `collect`, and domain code builds new values instead',
+    ],
+    [
+      'swapped-arguments',
+      'docs',
+      "Two arguments are each passed in the slot of the other one's parameter; did you swap them?",
+    ],
+    [
+      'shared-state-mutation',
+      'DEFAULTS',
+      '`DEFAULTS` is a module-level collection that `the receiver` keeps by reference and then changes, so the shared default changes for every other user',
+    ],
   ])('describe %s for %s', (rule, subject, description) => {
     expect(describeRuleFinding(rule, subject)).toBe(description);
   });

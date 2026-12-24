@@ -1,6 +1,7 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type PrintScan = Scanned & { printable: string };
 export type Piece = { code: string; text: string };
@@ -91,11 +92,7 @@ export function flippedComparison(piece: Piece): string | undefined {
   if (operators.length !== 1 || /&&|\|\||[<>]/.test(top.replaceAll(EQUALITY, ' '))) {
     return undefined;
   }
-  const [first] = operators;
-  if (first === undefined) {
-    return undefined;
-  }
-  const { index, 0: operator } = first;
+  const { index, 0: operator } = present(operators[0]);
   const left = printed(cut(whole, 0, index));
   const right = printed(cut(whole, index + operator.length, whole.code.length));
   return `${left} ${textOf(FLIPPED.get(operator))} ${right}`;

@@ -10,7 +10,7 @@ const CHAIN_CONTINUATION = /^\s+(\S.*)$/;
 const HOP = /^(\S+) -> (\S+)(?: \((?:l\.)?(\d+)(?:, (?:l\.)?\d+)*\))?$/;
 const NO_VIOLATION: Violation = { modules: [], note: '' };
 
-type Violation = { modules: string[]; note?: string; line?: number | undefined };
+type Violation = { modules: string[]; note: string; line?: number | undefined };
 type Match = ReturnType<RegExp['exec']>;
 type Block = { name: string; body: string[] };
 type IngestOptions = { files?: Map<string, string> };
@@ -22,13 +22,13 @@ export function importLinterCompleted(text: string): boolean {
 function brokenContractNames(lines: string[]): string[] {
   return lines.flatMap((line) => {
     const match = BROKEN_STATUS.exec(line);
-    return match === null ? [] : [match[1] ?? ''];
+    return match === null ? [] : [String(match[1])];
   });
 }
 
 function isTitle(lines: string[], index: number): boolean {
-  const line = lines[index] ?? '';
-  return line !== '' && !line.startsWith('-') && DASHES.test(lines[index + 1] ?? '');
+  const line = String(lines[index]);
+  return line !== '' && !line.startsWith('-') && DASHES.test(String(lines[index + 1]));
 }
 
 function contractBlocks(lines: string[]): Block[] {
@@ -46,18 +46,19 @@ function contractBlocks(lines: string[]): Block[] {
 function addLine(violations: Violation[], start: Match, hop: Match): void {
   const last = violations.at(-1);
   if (hop !== null && start === null && last !== undefined && last.modules.length > 0) {
-    last.modules.push(hop[2] ?? '');
+    last.modules.push(String(hop[2]));
     return;
   }
   if (hop !== null) {
     violations.push({
-      modules: [hop[1] ?? '', hop[2] ?? ''],
+      modules: [String(hop[1]), String(hop[2])],
+      note: '',
       line: hop[3] === undefined ? undefined : +hop[3],
     });
     return;
   }
   if (start !== null) {
-    violations.push({ modules: [], note: (start[1] ?? '').trim() });
+    violations.push({ modules: [], note: String(start[1]).trim() });
   }
 }
 
@@ -71,7 +72,7 @@ function violationsOf(body: string[]): Violation[] {
 }
 
 function describe(violation: Violation): string {
-  return violation.modules.length > 0 ? violation.modules.join(' -> ') : (violation.note ?? '');
+  return violation.modules.length > 0 ? violation.modules.join(' -> ') : violation.note;
 }
 
 function brokenMessage(name: string, violation: Violation): string {

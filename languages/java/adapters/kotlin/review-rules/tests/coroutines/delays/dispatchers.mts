@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../../typed/indexing.mts';
 import type { Binding, Bindings, DispatchKind } from '../../typed/rule-types.mts';
 import { marksFrom } from '../../discovery/text-scan.mts';
@@ -35,16 +36,26 @@ function bind(bindings: Bindings, name: string, entry: Binding): void {
 export function contextDeclarations(code: string): Bindings {
   const bindings: Bindings = new Map();
   for (const match of code.matchAll(DECLARATION)) {
-    const typeOnly = match[3] === undefined;
-    bind(bindings, groupOf(match, 1), {
-      text: typeOnly ? (match[2] ?? '') : (match[3] ?? ''),
-      typeOnly,
-    });
+    const [, , type = '', initializer] = match;
+    bind(
+      bindings,
+      groupOf(match, 1),
+      initializer === undefined
+        ? { text: type, typeOnly: true }
+        : { text: initializer, typeOnly: false },
+    );
   }
   for (const match of [...code.matchAll(PARAMETER_DEFAULT), ...code.matchAll(ASSIGNMENT)]) {
     bind(bindings, groupOf(match, 1), { text: groupOf(match, 2), typeOnly: false });
   }
   return bindings;
+}
+
+function dispatchOf(real: boolean, virtual: boolean): DispatchKind {
+  if (real && virtual) {
+    return UNKNOWN;
+  }
+  return real ? 'real' : 'virtual';
 }
 
 function classifyElement(
@@ -54,11 +65,8 @@ function classifyElement(
   const main = MAIN_DISPATCHER.test(text);
   const real = REAL_DISPATCHER.test(text) || (main && !project.mainReplaced);
   const virtual = TEST_DISPATCHER.test(text) || (main && project.mainReplaced);
-  if (real && virtual) {
-    return UNKNOWN;
-  }
   if (real || virtual) {
-    return real ? 'real' : 'virtual';
+    return dispatchOf(real, virtual);
   }
   return NEUTRAL_ELEMENT.test(text.trim()) ? INHERIT : undefined;
 }
@@ -74,7 +82,7 @@ function resolveIdentifier(
   const poisoned = kinds.some(({ kind, typeOnly }) => !(typeOnly || KNOWN.has(kind)));
   const known = new Set(kinds.filter(({ kind }) => KNOWN.has(kind)).map(({ kind }) => kind));
   const [only] = [...known];
-  return !poisoned && known.size === 1 ? (only ?? UNKNOWN) : UNKNOWN;
+  return !poisoned && known.size === 1 ? present(only) : UNKNOWN;
 }
 
 function contextElements(text: string): string[] {

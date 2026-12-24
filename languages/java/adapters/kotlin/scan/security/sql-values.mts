@@ -11,6 +11,7 @@ import type {
   SqlPiece,
 } from './sql-types.mts';
 import { addToGroup } from '../../../../../../shared/lists/lists.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export { templatePieces } from './sql-templates.mts';
 
@@ -71,7 +72,7 @@ export function kotlinDeclarations(scannedFiles: Scanned[]): KotlinDeclarations 
 }
 
 function simpleName(type: string): string {
-  return type.split('.').at(-1) ?? type;
+  return present(type.split('.').at(-1));
 }
 
 function isInertType(type: string, declarations: KotlinDeclarations): boolean {
@@ -126,7 +127,7 @@ function isInertInitializer(scanned: Scanned, offset: number): boolean {
     return !literal.template;
   }
   if (CONDITIONAL_LITERAL.test(initializer.code.replaceAll(/"[^"]*"/g, '""'))) {
-    return (initializer.source.match(/"[^"]*"/g) ?? []).every((text) => !text.includes('$'));
+    return present(initializer.source.match(/"[^"]*"/g)).every((text) => !text.includes('$'));
   }
   return isInertValue(initializer.source);
 }
@@ -167,7 +168,7 @@ function nameDeclarations(scanned: Scanned, name: string): DeclaredNames {
       ),
     ),
   ];
-  return { typed: typed.map((match) => simpleName(match[1] ?? '')), assigned };
+  return { typed: typed.map((match) => simpleName(present(match[1]))), assigned };
 }
 
 function isInertName(name: string, scanned: Scanned, context: InertContext): boolean {
@@ -229,8 +230,8 @@ function isLiteralList(name: string, scanned: Scanned): boolean {
 function isInertMember(expression: string, context: MemberContext): boolean {
   const [base, ...members] = expression.split(/\s*\??\.\s*/);
   const property = members.at(-1);
-  const types = context.declarations.properties.get(property ?? '') ?? [];
-  const baseTypes = nameDeclarations(context.scanned, base ?? '').typed;
+  const types = context.declarations.properties.get(present(property)) ?? [];
+  const baseTypes = nameDeclarations(context.scanned, present(base)).typed;
   return (
     (baseTypes.length > 0 && baseTypes.every((type) => context.declarations.enums.has(type))) ||
     (types.length > 0 && types.every((type) => isInertType(type, context.declarations)))
@@ -243,7 +244,7 @@ function isInertExpression(expression: string, scanned: Scanned, context: InertC
     return true;
   }
   if (joined !== null) {
-    return isLiteralList(joined[1] ?? '', scanned);
+    return isLiteralList(present(joined[1]), scanned);
   }
   if (/^[A-Za-z_]\w*$/.test(expression)) {
     return isInertName(expression, scanned, context);
@@ -261,9 +262,6 @@ export function classifiedPieces(
 ): ClassifiedPiece[] {
   return pieces.map((piece): ClassifiedPiece => {
     if ('text' in piece) {
-      return piece;
-    }
-    if (!('expression' in piece)) {
       return piece;
     }
     const literal = PLAIN_LITERAL.exec(piece.expression);

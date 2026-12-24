@@ -175,3 +175,84 @@ class SecondTest {
     expect(escapes(text)).toEqual(['SecondTest.notOwned@33']);
   });
 });
+
+describe('launches whose scope or join reads at the edge of the syntax', () => {
+  const inTest = (statement: string, members = ''): string =>
+    junit(`${members}
+    @Test
+    fun runs() {
+        ${statement}
+    }`);
+
+  it.each([
+    'viewModelScope.launch { worker.run() }',
+    'CoroutineScope(Dispatchers.IO).launch(context) { worker.run() }',
+    'x).launch { worker.run() }\n        scope.launch { worker.run() }',
+    'items.forEach { scope.launch { worker.run() } }',
+    'with(scope) { items.forEach { launch { worker.run() } } }',
+  ])('reports %s', (statement) => {
+    expect(escapes(inTest(statement))).toHaveLength(1);
+  });
+
+  it.each([
+    'flow.launchIn(unknown)',
+    'with(scopes[0]) { launch { worker.run() } }',
+    'with(build(x)) { launch { worker.run() } }',
+  ])('allows %s', (statement) => {
+    expect(escapes(inTest(statement))).toEqual([]);
+  });
+
+  it('reads a scope whose declaration goes on over the next lines', () => {
+    const members = `    private val open = CoroutineScope(
+        Dispatchers.IO
+    )`;
+
+    expect(escapes(inTest('open.launch { worker.run() }', members))).toHaveLength(1);
+  });
+
+  it('takes a viewModelScope on a replaced Main dispatcher as driven by the test', () => {
+    const members = `    @BeforeEach
+    fun main() = Dispatchers.setMain(StandardTestDispatcher())`;
+
+    expect(
+      escapes(
+        inTest('viewModelScope.launch { worker.run() }\n        advanceUntilIdle()', members),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('scopes that are named elsewhere', () => {
+  it('follows an alias of the view model scope and a name with two kinds', () => {
+    const text = junit(`    private val models = viewModelScope
+
+    @Test
+    fun aliased() {
+        models.launch { worker.run() }
+    }
+
+    @Test
+    fun first() {
+        val either = MainScope()
+    }
+
+    @Test
+    fun second() {
+        val either = TestScope()
+        either.launch { worker.run() }
+    }`);
+
+    expect(escapes(text)).toEqual([]);
+  });
+});
+
+describe('launches inside a lambda on the view model scope', () => {
+  it('reports them without a test dispatcher', () => {
+    const text = junit(`    @Test
+    fun applied() {
+        viewModelScope.apply { launch { worker.run() } }
+    }`);
+
+    expect(escapes(text)).toEqual(['WorkerTest.applied@14']);
+  });
+});

@@ -192,7 +192,8 @@ both ways write the same bytes as separate calls.
 ### A build session (`session`)
 
 `nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]` serves the
-`java-module` requests of a whole build from one process (`src/engine/session/`, #4443, design in #4434). The build
+`java-module` and `effects-module` requests of a whole build from one process (`src/engine/session/`, #4443 and
+#4557, design in #4434). The build
 starts it once, before the first compile ends, with the settings every request shares; callers then run
 `java-module --session <folder> <request.json>` instead of `java-module <request.json>`. That caller hands the request
 to the session and exits as `java-module` would once the session has written the hand-back file; when there is no
@@ -210,6 +211,7 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `alive` | session | the time in milliseconds since 1970, rewritten every half second. Where `/proc` exists, a `pid` with no process means the session is gone, and a `pid` still there waits up to 120 s for the next beat (a suspended machine or stopped process); elsewhere an `alive` older than 10 s does. A caller in another process namespace than the session's never sees its process and serves its requests itself |
 | `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
+| `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
 | `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
@@ -236,19 +238,34 @@ architecture rules of a Maven run) keeps its own process, since a session cannot
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
 
+**Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
+counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
+dump). For modules that each have their own classes, these are the files the `effects` command writes for the whole
+build. The session only compares a consumer with the modules it needs, so a class or `main` folder that another
+module also has still counts as the needed module's own. What each module found out about its own classes is kept
+for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
+view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
+idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
+between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
+session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+across both kinds of request in an inbox. Gradle and Maven do not
+send these requests yet (#4559).
+
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
 lists, and the files of a source folder only when no list names a file under it, so a folder that a list covers in
 part counts as that part) plus an eighth of the bytes of the jars on its class path (a class folder counts none),
-scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+scaled by what earlier units of the same kind that ran alone added to the resident memory. An `effects-module` unit
+counts the class files of its `main` and `dependency` entries as sources and the rest of its class path as jars. A
+waiting unit is admitted
 while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
 one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
 under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
 JDK stays) and hands freed pages back to the system. Parsed source trees are not kept between units yet: nothing reads
 them after their unit until the build phase of #4434 does.
 
-**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `status`, `line` with what
-`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `kind`, `status`, `line` with what
+`java-module` prints or `effects-module: <id>; <n> ms`, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
 `peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
 arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
 `java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
@@ -256,6 +273,8 @@ arguments and listing its files), `shared visit` for each visit that the `java` 
 `store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
 listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
+An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
+`summariesKept`.
 
 ## Custom rules
 
@@ -1206,21 +1225,24 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
-The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
-run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A
-compiler answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call
-takes the idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The
-others stop with their call, so a call that runs beside another parses its program from nothing. The compiler's
-JSON-RPC mode (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made
-a question cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way)
-stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
-frees the last package's program and types between packages and while the run goes on after its last call; the next
-call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
-value that is no number leaves 2 s), and 0 never closes the project. Each compiler records the files it read, so a
-later call on it tells it about every file that changed since. The run's server (`shared/engine/typed-server/`) sends
-a job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
-ledger leases room for its compiler (half the compiler's memory limit); a call that gets no room runs once room is
-leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
+The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
+server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
+answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call takes the
+idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The others stop
+with their call, so a call that runs beside another parses its program from nothing. The compiler's JSON-RPC mode
+(`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
+cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
+compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is
+stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to
+release its snapshot, so it frees the last package's program and types between packages and while the run goes on
+after its last call; the next call opens its project from nothing and parses its files again. `--debug
+typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2 s), and 0 never closes the project. A
+compiler that loads another project makes a new snapshot and then releases the last one, so it sees every file that
+changed, appeared or went away since and still reuses what it parsed of unchanged files. The run's server
+(`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
+machine's cores run and the run's memory ledger leases room for its compiler (half the compiler's memory limit); a
+call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
+`docs/internals.md` (Shared typed server).
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
