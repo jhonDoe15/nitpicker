@@ -97,27 +97,43 @@ function isArrayOf(context: Context, iterable: TSESTree.Node): boolean {
   return isPlainChain(iterable) && hasArrayType(context, iterable) === 'yes';
 }
 
+type Use = {
+  readonly iterable: TSESTree.Expression;
+  readonly item: TSESTree.Identifier;
+  readonly body: TSESTree.Node;
+  readonly call: TSESTree.CallExpression;
+};
+
+function isSafeUse(context: Context, { iterable, item, body, call }: Use): boolean {
+  return (
+    isArrayOf(context, iterable) &&
+    !touchesIterable(context.sourceCode, iterable, body) &&
+    isItemStable(context, item, { body, target: call }) &&
+    isIterableStable(context, iterable, { body, target: call })
+  );
+}
+
+function loopItem({ left }: TSESTree.ForOfStatement): TSESTree.Identifier | undefined {
+  if (left.type !== AST_NODE_TYPES.VariableDeclaration || left.declarations.length !== 1) {
+    return undefined;
+  }
+  const id = left.declarations[0].id;
+  return id.type === AST_NODE_TYPES.Identifier ? id : undefined;
+}
+
 function forOfCall(
   context: Context,
   call: TSESTree.CallExpression,
   loop: TSESTree.ForOfStatement,
 ): LoopCall | undefined {
-  const { left } = loop;
-  const declarator =
-    left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0] : undefined;
+  const item = loopItem(loop);
   const statement = statementHolding(loop.body, call);
   if (
     loop.await ||
-    declarator === undefined ||
-    left.type !== AST_NODE_TYPES.VariableDeclaration ||
-    left.declarations.length !== 1 ||
-    declarator.id.type !== AST_NODE_TYPES.Identifier ||
+    item === undefined ||
     statement === undefined ||
     !isStatementIn(loop) ||
-    !isArrayOf(context, loop.right) ||
-    touchesIterable(context.sourceCode, loop.right, loop.body) ||
-    !isItemStable(context, declarator.id, { body: loop.body, target: call }) ||
-    !isIterableStable(context, loop.right, { body: loop.body, target: call }) ||
+    !isSafeUse(context, { iterable: loop.right, item, body: loop.body, call }) ||
     exitsEarly(context.sourceCode, loop.body)
   ) {
     return undefined;
@@ -125,7 +141,7 @@ function forOfCall(
   return {
     hoistBefore: loop,
     iterable: loop.right,
-    item: declarator.id,
+    item,
     body: loop.body,
     range: loop.range,
     statement,
@@ -134,8 +150,10 @@ function forOfCall(
   };
 }
 
-function holderOf(mapCall: TSESTree.CallExpression): TSESTree.Statement | undefined {
-  let node: TSESTree.Node = mapCall;
+function awaitedHolder(
+  mapCall: TSESTree.CallExpression,
+): TSESTree.CallExpression | TSESTree.AwaitExpression {
+  let node = mapCall;
   const wrapper = node.parent;
   if (
     wrapper.type === AST_NODE_TYPES.CallExpression &&
@@ -144,23 +162,28 @@ function holderOf(mapCall: TSESTree.CallExpression): TSESTree.Statement | undefi
   ) {
     node = wrapper;
   }
-  if (node.parent.type === AST_NODE_TYPES.AwaitExpression) {
-    node = node.parent;
-  }
-  const { parent } = node;
+  return node.parent.type === AST_NODE_TYPES.AwaitExpression ? node.parent : node;
+}
+
+function holderOf(mapCall: TSESTree.CallExpression): TSESTree.Statement | undefined {
+  const { parent } = awaitedHolder(mapCall);
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
     const declaration = parent.parent;
-    return parent.init === node && declaration.declarations.length === 1 ? declaration : undefined;
+    return declaration.declarations.length === 1 ? declaration : undefined;
   }
   const isStatement =
-    (parent.type === AST_NODE_TYPES.ExpressionStatement && parent.expression === node) ||
-    (parent.type === AST_NODE_TYPES.ReturnStatement && parent.argument === node);
+    parent.type === AST_NODE_TYPES.ExpressionStatement ||
+    parent.type === AST_NODE_TYPES.ReturnStatement;
   return isStatement ? parent : undefined;
 }
 
 function isAsyncContext(sourceCode: SourceCode, statement: TSESTree.Statement): boolean {
   const owner = ancestorsOf(statement).find(isFunction);
   return owner === undefined ? sourceCode.ast.sourceType === 'module' : owner.async;
+}
+
+function isHoistable(sourceCode: SourceCode, statement: TSESTree.Statement): boolean {
+  return isStatementIn(statement) && isAsyncContext(sourceCode, statement);
 }
 
 function awaitsBefore(
@@ -177,23 +200,50 @@ function awaitsBefore(
     );
 }
 
-function callbackShape(fn: FunctionNode): TSESTree.CallExpression | undefined {
-  const mapCall = fn.parent;
+type Callback = {
+  readonly mapCall: TSESTree.CallExpression;
+  readonly iterable: TSESTree.Expression;
+  readonly body: TSESTree.BlockStatement;
+  readonly item: TSESTree.Identifier;
+};
+
+function iteratedBy(mapCall: TSESTree.Node): TSESTree.Expression | undefined {
   if (
     mapCall.type !== AST_NODE_TYPES.CallExpression ||
     mapCall.callee.type !== AST_NODE_TYPES.MemberExpression ||
     mapCall.callee.computed ||
     mapCall.callee.property.type !== AST_NODE_TYPES.Identifier ||
     !CALLBACK_METHODS.has(mapCall.callee.property.name) ||
-    mapCall.arguments.length !== 1 ||
-    fn.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
-    !fn.async ||
-    fn.params.length !== 1 ||
+    mapCall.arguments.length !== 1
+  ) {
+    return undefined;
+  }
+  return mapCall.callee.object;
+}
+
+function soleParameter(fn: FunctionNode): TSESTree.Identifier | undefined {
+  const [item] = fn.params;
+  return fn.type === AST_NODE_TYPES.ArrowFunctionExpression &&
+    fn.async &&
+    fn.params.length === 1 &&
+    item?.type === AST_NODE_TYPES.Identifier
+    ? item
+    : undefined;
+}
+
+function callbackShape(fn: FunctionNode): Callback | undefined {
+  const mapCall = fn.parent;
+  const iterable = iteratedBy(mapCall);
+  const item = soleParameter(fn);
+  if (
+    mapCall.type !== AST_NODE_TYPES.CallExpression ||
+    iterable === undefined ||
+    item === undefined ||
     fn.body.type !== AST_NODE_TYPES.BlockStatement
   ) {
     return undefined;
   }
-  return mapCall;
+  return { mapCall, iterable, body: fn.body, item };
 }
 
 function callbackCall(
@@ -201,25 +251,19 @@ function callbackCall(
   call: TSESTree.CallExpression,
   fn: FunctionNode,
 ): LoopCall | undefined {
-  const mapCall = callbackShape(fn);
-  const [item] = fn.params;
-  const { body } = fn;
-  const iterable =
-    mapCall?.callee.type === AST_NODE_TYPES.MemberExpression ? mapCall.callee.object : undefined;
-  const hoistBefore = mapCall === undefined ? undefined : holderOf(mapCall);
+  const shape = callbackShape(fn);
+  if (shape === undefined) {
+    return undefined;
+  }
+  const { iterable, body, item } = shape;
+  const hoistBefore = holderOf(shape.mapCall);
   const statement = statementHolding(body, call);
+  if (hoistBefore === undefined || statement === undefined) {
+    return undefined;
+  }
   if (
-    iterable === undefined ||
-    hoistBefore === undefined ||
-    statement === undefined ||
-    item?.type !== AST_NODE_TYPES.Identifier ||
-    body.type !== AST_NODE_TYPES.BlockStatement ||
-    !isStatementIn(hoistBefore) ||
-    !isAsyncContext(context.sourceCode, hoistBefore) ||
-    touchesIterable(context.sourceCode, iterable, body) ||
-    !isArrayOf(context, iterable) ||
-    !isItemStable(context, item, { body, target: call }) ||
-    !isIterableStable(context, iterable, { body, target: call }) ||
+    !isHoistable(context.sourceCode, hoistBefore) ||
+    !isSafeUse(context, { iterable, item, body, call }) ||
     awaitsBefore(context.sourceCode, body, statement)
   ) {
     return undefined;

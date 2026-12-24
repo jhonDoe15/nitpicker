@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import type { TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { calleeFamily, PRISMA } from '../../../rules/queries/receivers/orm-callee.mts';
 import {
@@ -7,7 +7,7 @@ import {
   type Context,
 } from '../../../rules/security/security-values.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
-import { appendingArgument } from '../../support/calls.mts';
+import { appendingArgument, memberCallee } from '../../support/calls.mts';
 import { addingProperty, isPlainObject, keyName } from '../../support/objects.mts';
 import { hasCommentIn, type FixPlan } from '../../support/ranges.mts';
 
@@ -30,6 +30,8 @@ const SCALARS =
   ts.TypeFlags.NumberLike |
   ts.TypeFlags.BooleanLike |
   ts.TypeFlags.BigIntLike;
+
+type Services = NonNullable<ReturnType<typeof typeServices>>;
 
 export type SelectFix = { readonly field: string; readonly plan: FixPlan };
 
@@ -64,11 +66,7 @@ function isNullable(type: TypeScript.Type): boolean {
   return parts.some((part) => (part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) !== 0);
 }
 
-function rowFieldOf(context: Context, awaited: TSESTree.AwaitExpression): string | undefined {
-  const services = typeServices(context);
-  if (services === undefined) {
-    return undefined;
-  }
+function rowFieldOf(services: Services, awaited: TSESTree.AwaitExpression): string | undefined {
   const checker = services.program.getTypeChecker();
   const row = checker.getNonNullableType(services.getTypeAtLocation(awaited));
   return scalarFieldOf(checker, row, services.esTreeNodeToTSNodeMap.get(awaited));
@@ -90,8 +88,13 @@ function selectPlan(
   }
   const blocked =
     !isPlainObject(options) ||
-    options.properties.some((property) => BLOCKING_KEYS.has(keyName(property) ?? ''));
+    options.properties.some((property) => BLOCKING_KEYS.has(String(keyName(property))));
   return blocked ? undefined : addingProperty(context.sourceCode, options, text);
+}
+
+function allowsEmpty(call: TSESTree.CallExpression): boolean | undefined {
+  const callee = memberCallee(call);
+  return callee === undefined ? undefined : METHODS.get(String(memberName(callee)));
 }
 
 export function prismaSelectFix(
@@ -99,15 +102,16 @@ export function prismaSelectFix(
   call: TSESTree.CallExpression,
   awaited: TSESTree.AwaitExpression,
 ): SelectFix | undefined {
-  const { callee } = call;
-  const allowEmpty =
-    callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-      ? METHODS.get(memberName(callee) ?? '')
-      : undefined;
-  if (allowEmpty === undefined || calleeFamily(context, call) !== PRISMA) {
+  const allowEmpty = allowsEmpty(call);
+  const services = typeServices(context);
+  if (
+    allowEmpty === undefined ||
+    services === undefined ||
+    calleeFamily(context, call) !== PRISMA
+  ) {
     return undefined;
   }
-  const field = rowFieldOf(context, awaited);
+  const field = rowFieldOf(services, awaited);
   const plan =
     field === undefined
       ? undefined

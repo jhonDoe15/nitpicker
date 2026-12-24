@@ -28,6 +28,14 @@ export type Chunking = {
   readonly statement: (part: string) => string;
 };
 
+function isUnusedAwait(statement: TSESTree.Statement, call: TSESTree.CallExpression): boolean {
+  return (
+    statement.type === AST_NODE_TYPES.ExpressionStatement &&
+    statement.expression.type === AST_NODE_TYPES.AwaitExpression &&
+    statement.expression.argument === call
+  );
+}
+
 export function writeStatement(
   context: Context,
   call: TSESTree.CallExpression,
@@ -36,10 +44,7 @@ export function writeStatement(
   const statement = loop.loop;
   const only = loop.statement;
   const bodyCount = loop.body.type === AST_NODE_TYPES.BlockStatement ? loop.body.body.length : 1;
-  const unused =
-    only.type === AST_NODE_TYPES.ExpressionStatement &&
-    only.expression.type === AST_NODE_TYPES.AwaitExpression &&
-    only.expression.argument === call;
+  const unused = isUnusedAwait(only, call);
   const isLabeled = statement?.parent.type === AST_NODE_TYPES.LabeledStatement;
   if (
     statement === undefined ||
