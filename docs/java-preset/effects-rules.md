@@ -169,7 +169,13 @@ to an object the method then calls again, still counts. A call in the loop to a 
 (`...Repository`, `...Dao`, `...Client`, `...Gateway`, `...Api`, `...Template` and the like) whose body, with the
 project methods it calls three deep, calls only the JDK's in-memory packages (not files, sockets, JDBC,
 reflection or threads) and that no project subclass overrides is recorded as doing no I/O, so PMD's `IoCallInLoop`
-finding on that line is dropped. A loop the rule misjudges (a
+finding on that line is dropped. A client that another module of the build compiled is read the same way (#4531),
+under stricter conditions, because more can hide there: the body has to return (a stub that only throws says
+nothing), neither it nor its class carries an annotation a framework may act on, and a JDK interface it calls or
+passes on (`Map`, `Function`, `List`) has to be an object the client made itself, not one it was given. Unless the
+method is `private`, `static`, `final` or in a `final` class, the build index must also show that no class of the
+build other than a test overrides it. A run that did not see every module, or has no build index, keeps the finding.
+A loop the rule misjudges (a
 count-then-page loop, a cursor held in an object or an array, an exit through a flag set from the page) is not
 understood: put it in `exceptions` for `effects/IoCallInLoop` with the reason. The advice for a per-row write
 (`save`, `delete`, `executeUpdate`) asks for one statement only when the rows get the same value: `saveAll` still

@@ -28,6 +28,7 @@ pub fn counters(view: &View) -> Value {
         "modules": modules,
         "nameBytes": view.index.names.bytes(),
         "boundedThreadLocals": bounded_thread_locals(view),
+        "openBodies": text(view.index, &view.open_bodies()),
     });
     report::facts("build-index", Vec::new(), body)
 }
