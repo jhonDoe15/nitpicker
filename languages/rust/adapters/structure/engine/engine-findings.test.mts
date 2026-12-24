@@ -125,6 +125,30 @@ describe.skipIf(!hasEngine)('copies that differ in types', () => {
   });
 });
 
+describe.skipIf(!hasEngine)('the receiver of a method', () => {
+  const engine = findEngine({}) ?? '';
+  const root = tree({
+    'src/lib.rs': [
+      'struct Sink;',
+      'impl Sink {',
+      '    fn borrowed(&mut self, a: u8, b: u8, c: u8) {}',
+      '    fn boxed(self: Box<Self>, a: u8, b: u8, c: u8) {}',
+      '    fn crowded(&self, a: u8, b: u8, c: u8, d: u8) {}',
+      '}',
+      '',
+    ].join('\n'),
+  });
+
+  it('does not count `self` as a parameter', () => {
+    const given = context(root, engine);
+    const found = rustFunctionFindings(given, engineFunctions(given, readRustSources(root)));
+
+    expect(found.map(({ rule, symbol }) => `${rule} ${String(symbol)}`)).toEqual([
+      'function-parameters-limit Sink::crowded',
+    ]);
+  });
+});
+
 describe.skipIf(!hasEngine)('test code and odd file names', () => {
   const engine = findEngine({}) ?? '';
   const first = longFunction('tfirst', '*');
