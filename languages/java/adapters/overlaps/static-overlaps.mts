@@ -42,15 +42,18 @@ function scopeOf(value: unknown): Scope {
   return scope;
 }
 
-export function overlapPairs(): OverlapPair[] {
-  const pairs: unknown = JSON.parse(
-    readFileSync(path.join(import.meta.dirname, 'overlap-pairs.json'), 'utf8'),
-  );
+export function pairsOf(pairs: unknown): OverlapPair[] {
   return listOf(pairs).map((pair) => ({
     primary: textsOf(fieldOf(pair, 'primary')),
     secondary: textsOf(fieldOf(pair, 'secondary')),
     scope: scopeOf(fieldOf(pair, 'scope')),
   }));
+}
+
+export function overlapPairs(): OverlapPair[] {
+  return pairsOf(
+    JSON.parse(readFileSync(path.join(import.meta.dirname, 'overlap-pairs.json'), 'utf8')),
+  );
 }
 
 function ruleOf(finding: JavaFinding): string {
@@ -87,19 +90,19 @@ function sourceLocations(readSource: SourceReader): Locate {
   };
 }
 
-function scopeKey(scope: Scope, finding: JavaFinding, locate: Locate): string | undefined {
+function lineKey(scope: 'line' | 'variable', finding: JavaFinding): string | undefined {
   const line = finding.location?.line;
+  const name = scope === 'line' ? [] : [QUOTED_NAME.exec(finding.message ?? '')?.[1]];
+  const parts = [line, ...name];
+  return parts.includes(undefined) ? undefined : JSON.stringify([finding.path, ...parts]);
+}
+
+function scopeKey(scope: Scope, finding: JavaFinding, locate: Locate): string | undefined {
   if (scope === 'file') {
     return finding.path;
   }
-  if (scope === 'line') {
-    return line === undefined ? undefined : JSON.stringify([finding.path, line]);
-  }
-  if (scope === 'variable') {
-    const name = QUOTED_NAME.exec(finding.message ?? '')?.[1];
-    return line === undefined || name === undefined
-      ? undefined
-      : JSON.stringify([finding.path, line, name]);
+  if (scope === 'line' || scope === 'variable') {
+    return lineKey(scope, finding);
   }
   const located: Located = { ...locate(finding), ...symbolField(finding) };
   const parts = {
@@ -174,7 +177,7 @@ function released(
   undecided: Map<JavaFinding, number>,
 ): JavaFinding[] {
   return (covers.get(finding) ?? []).filter((secondary) => {
-    undecided.set(secondary, (undecided.get(secondary) ?? 0) - 1);
+    undecided.set(secondary, Number(undecided.get(secondary)) - 1);
     return undecided.get(secondary) === 0;
   });
 }
@@ -182,7 +185,7 @@ function released(
 function droppedFindings(findings: readonly JavaFinding[], covering: Covering): Set<JavaFinding> {
   const covers = coveredSecondaries(covering);
   const undecided = new Map(
-    findings.map((finding) => [finding, covering.get(finding)?.length ?? 0]),
+    [...covering].map(([finding, primaries]) => [finding, primaries.length]),
   );
   const dropped = new Set<JavaFinding>();
   const pending = findings.filter((finding) => undecided.get(finding) === 0);

@@ -34,6 +34,15 @@ const MODULES = 'node_modules';
 const TYPESCRIPT = 'typescript';
 const PLAIN_PACKAGE = '{"name":"case","private":true}\n';
 const PLAIN_TSCONFIG = '{"compilerOptions":{"strict":true,"noEmit":true}}\n';
+const PLAIN_POM =
+  '<project><modelVersion>4.0.0</modelVersion><groupId>proof</groupId><artifactId>case</artifactId><version>1</version></project>\n';
+const BUILD_FILES: readonly string[] = [
+  'pom.xml',
+  'build.gradle',
+  'build.gradle.kts',
+  'settings.gradle',
+  'settings.gradle.kts',
+];
 const UNCHECKED_FOLDERS: readonly string[] = [
   'bench',
   'benchmark',
@@ -69,6 +78,13 @@ function configure(proof: Proof, project: string): void {
     'nitpicker.config.json',
     `${JSON.stringify({ preset: proof.language, ...layout })}\n`,
   );
+  if (
+    proof.language === 'java' &&
+    !proof.gate.includes('java') &&
+    !BUILD_FILES.some((file) => existsSync(within(project, file)))
+  ) {
+    write(project, 'pom.xml', PLAIN_POM);
+  }
   if (!typescript) {
     return;
   }
@@ -137,7 +153,7 @@ function gateRun(run: GateRun, project: string, out: string): Observation {
   const analyzers = proof.gate.flatMap((name) => ['--analyzer', name]);
   const done = spawnSync(
     process.execPath,
-    [engine.gate, '--all', '--no-cache', '--output', out, ...analyzers],
+    [engine.gate, '--all', '--quick', '--no-cache', '--output', out, ...analyzers],
     {
       cwd: project,
       encoding: 'utf8',

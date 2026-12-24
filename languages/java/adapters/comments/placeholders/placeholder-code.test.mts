@@ -136,4 +136,15 @@ describe('placeholderCode', () => {
     expect(subjects(source, 'src/main/java/org/acme/mock/Rates.java')).toEqual([]);
     expect(subjects(source, 'src/main/java/org/acme/contest/Latest.java')).toHaveLength(1);
   });
+
+  it('reads a comment on the first line of a source, and one after the last statement', () => {
+    const first = ['// placeholder implementation', 'return null;'].join('\n');
+    const last = ['return null;', '// placeholder implementation'].join('\n');
+    expect([subjects(first), subjects(last)]).toEqual([['return null;'], []]);
+  });
+
+  it('keeps real code that carries a stand-in comment on its own line', () => {
+    const source = inClass('  int size() {', '    count(); // placeholder implementation', '  }');
+    expect(subjects(source)).toEqual([]);
+  });
 });

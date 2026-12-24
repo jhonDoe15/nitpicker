@@ -4645,6 +4645,19 @@
             }
           }
         },
+        "no-unhandled-request-passthrough": {
+          "file": "rules/test-runtime/network/no-unhandled-request-passthrough.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Make a mock server fail on a request that no handler matches"
+            },
+            "schema": [],
+            "messages": {
+              "passthrough": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`."
+            }
+          }
+        },
         "no-unhandled-url-parse": {
           "file": "rules/parsing/no-unhandled-url-parse.mjs",
           "meta": {

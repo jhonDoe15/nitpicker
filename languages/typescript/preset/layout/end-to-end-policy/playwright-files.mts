@@ -3,11 +3,11 @@ import { pathInside } from '../../../../../shared/filesystem.mts';
 import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { readFileHead } from '../../../../../shared/conventions/generated/generator-marker.mts';
 import { codeExtensionNames } from '../../layout.mts';
+import { PACKAGE_MANIFEST_PATH } from '../../../../../shared/patterns/file-patterns.mts';
 
 const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 
 const CODE_FILE = new RegExp(`\\.(?:${codeExtensionNames.join('|')})$`, 'u');
-const MANIFEST = /(?:^|\/)package\.json$/u;
 const PLAYWRIGHT_PACKAGE = '"@playwright/test"';
 const PLAYWRIGHT_IMPORT = /(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*)['"]@playwright\/test['"]/u;
 
@@ -29,7 +29,7 @@ function isPlaywrightFile(projectRoot: string, file: string): boolean {
 function listsPlaywright(projectRoot: string, file: string): boolean {
   const absolute = pathInside(projectRoot, file);
   return (
-    MANIFEST.test(file) &&
+    PACKAGE_MANIFEST_PATH.test(file) &&
     absolute !== undefined &&
     existsSync(absolute) &&
     readFileSync(absolute, 'utf8').includes(PLAYWRIGHT_PACKAGE)

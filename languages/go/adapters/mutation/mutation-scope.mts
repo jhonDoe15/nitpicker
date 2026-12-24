@@ -10,6 +10,7 @@ import { globsMatcher } from '../../../../shared/paths/glob.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import type { GoContext } from '../go-types.mts';
 import type { ChangedRange, LineScope, Mutant, Scope, Tested } from './mutation-types.mts';
+import { DIFF_SECTION_START } from '../../../../shared/patterns/text-patterns.mts';
 
 type ChangedFile = { path: string; ranges: readonly ChangedRange[] };
 type Targets = { all: boolean; files: Readonly<Record<string, readonly ChangedRange[]>> };
@@ -30,7 +31,7 @@ function isMutant(value: unknown): value is Mutant {
 
 function weakenedFolders(diff: string) {
   const folders = new Set<string>();
-  for (const section of diff.split(/^(?=diff --git )/mu)) {
+  for (const section of diff.split(DIFF_SECTION_START)) {
     const header = SECTION_HEADER.exec(section)?.groups;
     if (header === undefined || /^(?:new file mode|similarity index 100%)/mu.test(section)) {
       continue;

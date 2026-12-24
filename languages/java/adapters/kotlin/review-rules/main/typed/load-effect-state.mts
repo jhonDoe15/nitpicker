@@ -5,7 +5,7 @@ type StaticState = { kind: 'static'; type: string };
 export type InstanceState = {
   kind: 'instance';
   type: string | undefined;
-  via: string | undefined;
+  via: string;
 };
 export type ChainState = UnknownState | StaticState | InstanceState;
 

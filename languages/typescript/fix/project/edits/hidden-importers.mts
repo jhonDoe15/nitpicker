@@ -1,15 +1,15 @@
 import path from 'node:path';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { fieldOf, stringsIn } from '../../../../../shared/values/readers.mts';
+import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const ts = typescriptApi();
 const TEMPLATE_EXTENSIONS = ['.vue', '.svelte', '.astro', '.mdx', '.md'];
 const SKIPPED = ['node_modules', 'dist', 'build', 'coverage', '.git'];
 const PACKAGE_KEYS = ['main', 'module', 'types', 'typings', 'bin', 'browser', 'exports'];
-const EXTENSION = /\.[cm]?[jt]sx?$/u;
 
 function stemOf(target: string): string {
-  const parsed = path.posix.parse(target.replace(EXTENSION, ''));
+  const parsed = path.posix.parse(target.replace(CODE_FILE, ''));
   return parsed.base === 'index' ? path.posix.basename(parsed.dir) || 'index' : parsed.base;
 }
 
@@ -35,9 +35,9 @@ export function packageEntryProblem(projectRoot: string, target: string): string
     file,
     ts.sys.readFile(file) ?? '{}',
   ).config;
-  const wanted = target.replace(EXTENSION, '');
+  const wanted = target.replace(CODE_FILE, '');
   const listed = PACKAGE_KEYS.flatMap((key) => stringsIn(fieldOf(manifest, key))).map((value) =>
-    path.posix.normalize(value).replace(EXTENSION, ''),
+    path.posix.normalize(value).replace(CODE_FILE, ''),
   );
   return listed.includes(wanted) ? 'package.json names the module as an entry point' : undefined;
 }

@@ -29,3 +29,16 @@ Negative counts can also occur in a single script. The AST remapper counts an im
 put the start of the following `if` in a V8 range with fewer hits than its body. Awaiting
 the result of the conditional expression makes every call pass through the same
 suspension point and keeps the two counts comparable.
+
+## End-to-end suites
+
+The end-to-end suites run in their own workflows, and most of what they reach runs in child processes
+that Vitest does not measure. Each shard runs its suite through `e2e/run-recorded.mts`, which sets
+`NODE_V8_COVERAGE`, folds the dumps of the processes into one while the suite runs (they grow too
+large to keep), adds the coverage Vitest recorded itself and uploads `e2e-coverage.json`. Only
+processes that run a source as it is written count: a copy with another length is left out.
+
+The `self-gate-tests` job waits for the runs of its commit and `e2e/add-recorded.mts` adds their
+counts to the merged coverage of the test shards. Only entries the shards already know gain counts,
+so a recording can remove findings and never add one. A suite that did not run for the commit, or
+did not finish within an hour, adds nothing. The results of the base commit are read as they are.

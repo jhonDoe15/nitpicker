@@ -29,6 +29,7 @@ static HASH_PROPERTY: LazyLock<Regex> = LazyLock::new(|| {
 
 pub struct Scope<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
+    pub text: &'c str,
     pub crypto: Bindings,
     pub crypto_js: Bindings,
 }

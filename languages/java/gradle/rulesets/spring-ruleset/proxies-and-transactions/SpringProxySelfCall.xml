@@ -111,14 +111,55 @@ let $proxyNames := (
       or ($argument = 'String' and $parameter = ('String', 'CharSequence'))
       or ($argument = 'array' and $parameter = 'array')
     },
+    $textual := ('CharSequence', 'Comparable', 'Serializable', 'Constable', 'ConstantDesc', 'Object'),
+    $boxed := ('Comparable', 'Serializable', 'Constable', 'Object'),
+    $numeric := ('Number', $boxed),
+    $widenings := map {
+      'byte': ('short', 'int', 'long', 'float', 'double'),
+      'short': ('int', 'long', 'float', 'double'),
+      'char': ('int', 'long', 'float', 'double'),
+      'int': ('long', 'float', 'double'),
+      'long': ('float', 'double'),
+      'float': ('double'),
+      'String': $textual,
+      'Integer': $numeric,
+      'Long': $numeric,
+      'Short': $numeric,
+      'Byte': $numeric,
+      'Double': $numeric,
+      'Float': $numeric,
+      'Boolean': $boxed,
+      'Character': $boxed,
+      'array': ('Cloneable', 'Serializable', 'Object'),
+      'CharSequence': ('Object'),
+      'Number': ('Serializable', 'Object'),
+      'Comparable': ('Object'),
+      'Serializable': ('Object'),
+      'Constable': ('Object'),
+      'ConstantDesc': ('Object'),
+      'Cloneable': ('Object')
+    },
+    $widens := function($from, $to) { $from != '' and ($from = $to or $to = $widenings($from)) },
+    $parameterTypes := function($method) {
+      for $position in (1 to count($method/FormalParameters/FormalParameter)) return $parameterType($method, $position)
+    },
+    $narrower := function($one, $other) {
+      let $first := $parameterTypes($one), $second := $parameterTypes($other)
+      return (every $position in (1 to count($first)) satisfies $widens($first[$position], $second[$position]))
+        and not(deep-equal($first, $second))
+    },
     $overloads := function($call, $name) {
       let $arity := count($call/ArgumentList/*),
           $named := $typeOf($call)/self::ClassDeclaration/ClassBody/MethodDeclaration[@Name = $name]
             [@Arity = $arity or (@Varargs = true() and $arity >= @Arity - 1)],
           $types := for $argument in $call/ArgumentList/* return string($argumentType($argument)),
           $exact := $named[@Arity = $arity]
-            [every $position in (1 to $arity) satisfies $parameterType(., $position) = $types[$position]]
+            [every $position in (1 to $arity) satisfies $parameterType(., $position) = $types[$position]],
+          $widened := $named[@Arity = $arity][@Varargs = false()]
+            [every $position in (1 to $arity) satisfies $widens($types[$position], $parameterType(., $position))]
       return if (exists($exact)) then $exact
+        else if (exists($widened))
+        then $widened[not(some $other in $widened satisfies $narrower($other, .))]
         else $named[@Varargs = true() or (every $position in (1 to $arity)
           satisfies $accepts($types[$position][. != ''], $parameterType(., $position)))]
     },

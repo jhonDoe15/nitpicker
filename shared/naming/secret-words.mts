@@ -1,3 +1,5 @@
+import { ACRONYM_TO_WORD } from '../patterns/text-patterns.mts';
+
 export const SECRET_NAME_WORDS = [
   'password',
   'passwd',
@@ -104,7 +106,7 @@ function uncoveredWords(words: string[]): string[] {
   );
 }
 
-const WORD_BOUNDARIES = [/([a-z0-9])([A-Z])/g, /([A-Z]+)([A-Z][a-z])/g];
+const WORD_BOUNDARIES = [/([a-z0-9])([A-Z])/g, ACRONYM_TO_WORD];
 const SECRET_NAME = new RegExp(`(?:${SECRET_NAME_WORDS.join('|')})$`);
 const SECRET_WORD = new RegExp(uncoveredWords(SECRET_NAME_WORDS).join('|'));
 const PASSPHRASE_NAME = new RegExp(`(?:${PASSPHRASE_NAME_WORDS.join('|')})$`);

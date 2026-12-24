@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { PLAIN_SCRIPT_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 
 type Stamped<Value> = { readonly stamp: string; readonly value: Value };
 
@@ -13,7 +14,6 @@ const readStamped: <Value>(
 const projectFilesUnder: (root: string) => string[] = untypedProjectFilesUnder;
 
 const MANIFEST = 'package.json';
-const SOURCE_FILE = /\.[cm]?[jt]s$/u;
 const SKIPPED = /(?:^|[\\/])(?:node_modules|dist|build|coverage|\.next)(?:[\\/]|$)/u;
 const MAX_FILES = 4000;
 const MAX_BYTES = 400_000;
@@ -43,7 +43,7 @@ function projectRootOf(fileName: string): string {
 
 function readable(file: string): boolean {
   return (
-    SOURCE_FILE.test(file) &&
+    PLAIN_SCRIPT_FILE.test(file) &&
     !SKIPPED.test(file) &&
     (statSync(file, { throwIfNoEntry: false })?.size ?? MAX_BYTES) < MAX_BYTES
   );
