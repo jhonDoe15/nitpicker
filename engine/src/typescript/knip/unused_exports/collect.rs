@@ -11,7 +11,9 @@ mod scopes;
 
 use super::imports::{Named, Names, Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, Resolution, is_builtin, with_named_parsed};
+use crate::typescript::knip::resolve::{Found, Resolver};
+use crate::typescript::knip::unused_files::calls_of_files::{is_call_of_file, is_new_of_file};
+use crate::typescript::resolve::{is_builtin, with_named_parsed};
 use calls::Callers;
 use declarators::spread_names;
 use members::Last;
@@ -22,11 +24,11 @@ use oxc_ast::ast::{
     ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, Expression, ExpressionStatement,
     ForInStatement, ForOfStatement, ForStatementLeft, Function, FunctionType, IdentifierReference, ImportDeclaration,
     ImportDeclarationSpecifier, ImportExpression, JSXMemberExpression, JSXMemberExpressionObject, ModuleExportName,
-    ObjectExpression, PrivateFieldExpression, Program, Statement, StaticMemberExpression, TSClassImplements,
-    TSEnumDeclaration, TSEnumMemberName, TSExportAssignment, TSExternalModuleDeclaration, TSGlobalDeclaration,
-    TSImportEqualsDeclaration, TSImportType, TSInterfaceHeritage, TSNamespaceDeclaration, TSNamespaceExportDeclaration,
-    TSQualifiedName, TSTypeName, TSTypeParameterInstantiation, TSTypeQuery, TSTypeQueryExprName, TSTypeReference,
-    TaggedTemplateExpression, VariableDeclaration, VariableDeclarator,
+    NewExpression, ObjectExpression, PrivateFieldExpression, Program, Statement, StaticMemberExpression,
+    TSClassImplements, TSEnumDeclaration, TSEnumMemberName, TSExportAssignment, TSExternalModuleDeclaration,
+    TSGlobalDeclaration, TSImportEqualsDeclaration, TSImportType, TSInterfaceHeritage, TSNamespaceDeclaration,
+    TSNamespaceExportDeclaration, TSQualifiedName, TSTypeName, TSTypeParameterInstantiation, TSTypeQuery,
+    TSTypeQueryExprName, TSTypeReference, TaggedTemplateExpression, VariableDeclaration, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
@@ -282,7 +284,7 @@ enum How {
 }
 
 /// The facts of `file`, or why the workspace goes back to knip.
-pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules: &Modules) -> Result<Facts, String> {
+pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules: &Resolver) -> Result<Facts, String> {
     let path = file.to_string_lossy();
     let text = std::fs::read_to_string(file).map_err(|_| format!("unread {path}"))?;
     if text.contains("customElement") || text.contains("CustomElementRegistry") {
@@ -315,7 +317,7 @@ struct Collector<'s> {
     text: &'s str,
     js: bool,
     dts: bool,
-    modules: &'s Modules,
+    modules: &'s Resolver,
     skip_exports: bool,
     lines: Lines,
     tags: Tags,
@@ -349,7 +351,7 @@ struct Collector<'s> {
 }
 
 impl<'s> Collector<'s> {
-    fn new(file: &'s Path, text: &'s str, modules: &'s Modules, options: Reading, program: &Program) -> Self {
+    fn new(file: &'s Path, text: &'s str, modules: &'s Resolver, options: Reading, program: &Program) -> Self {
         let name = file.to_string_lossy();
         let js = [".js", ".mjs", ".cjs", ".jsx"].iter().any(|ending| name.ends_with(ending));
         Collector {
@@ -416,7 +418,7 @@ impl<'s> Collector<'s> {
     }
 
     fn target(&self, specifier: &str) -> Option<PathBuf> {
-        self.modules.followed(specifier, self.file)
+        self.modules.resolve(specifier, self.file).file()
     }
 
     /// `addImport` and `addInternalImport` for an import of a project file: the name lands in the import maps of the
@@ -437,15 +439,12 @@ impl<'s> Collector<'s> {
         if !is_builtin(specifier) {
             self.name(specifier, site);
         }
-        let target = match self.modules.classify(specifier, self.file) {
-            Resolution::Builtin => return,
-            Resolution::Project(target) => target,
-            Resolution::Package(found) => {
-                let _ = found;
-                return self.package(specifier, identifier, site, true);
-            }
-            Resolution::Missing => return self.package(specifier, identifier, site, false),
-            Resolution::Unsure => return self.facts.unclassified.push(specifier.to_string()),
+        let target = match self.modules.resolve(specifier, self.file) {
+            Found::Builtin => return,
+            Found::File(target) => target,
+            Found::Package(_) => return self.package(specifier, identifier, site, true),
+            Found::Nothing => return self.package(specifier, identifier, site, false),
+            Found::Unsure => return self.unsure(&format!("import {specifier} through the package's own map")),
         };
         let identifier = identifier.unwrap_or(match how {
             How::Opaque => OPAQUE,
@@ -529,8 +528,7 @@ impl<'s> Collector<'s> {
             return self.add_import(specifier, None, None, None, How::Plain, site);
         };
         let target = self.target(specifier);
-        let of_package =
-            matches!(self.modules.classify(specifier, self.file), Resolution::Package(_) | Resolution::Missing);
+        let of_package = matches!(self.modules.resolve(specifier, self.file), Found::Package(_) | Found::Nothing);
         for entry in specifiers {
             let (imported, local) = match entry {
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(it) => (STAR.to_string(), it.local.name),
@@ -1108,10 +1106,20 @@ impl<'a> Visit<'a> for Collector<'_> {
 
     fn visit_call_expression(&mut self, it: &oxc_ast::ast::CallExpression<'a>) {
         self.call(it);
+        if is_call_of_file(it) {
+            self.unsure("a call that names a file");
+        }
         if self.knex {
             self.knex_call(it);
         }
         walk::walk_call_expression(self, it);
+    }
+
+    fn visit_new_expression(&mut self, it: &NewExpression<'a>) {
+        if is_new_of_file(it, self.text) {
+            self.unsure("a new expression that names a file");
+        }
+        walk::walk_new_expression(self, it);
     }
 
     fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {

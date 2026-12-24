@@ -23,6 +23,7 @@ export const DEAD_CODE_CHECK_FILES = [
   'shared/paths/script-stem.mjs',
   'languages/typescript/adapters/quality-areas/runners/unused-api.mjs',
   'languages/typescript/adapters/typed/output/invoked-module.mjs',
+  'languages/typescript/adapters/quality-areas/knip/engine/engine-reports.mjs',
   'languages/typescript/adapters/quality-areas/knip/knip-layers.mjs',
   'languages/typescript/adapters/quality-areas/knip/knip-reporter.mjs',
   'languages/typescript/adapters/quality-areas/knip/knip-run.mjs',

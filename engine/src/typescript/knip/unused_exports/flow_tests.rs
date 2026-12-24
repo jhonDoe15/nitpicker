@@ -1,4 +1,5 @@
 use super::tests::{MANIFEST, answer, names};
+use crate::typescript::knip::resolve::Resolver;
 use serde_json::{Value, json};
 
 /// The issues of `src/a.ts` when the entry `src/index.ts` is `index`. The expected ones are knip 6.32.3's.
@@ -247,8 +248,8 @@ fn a_knex_client_imports_its_driver() {
     let file = dir.join("db.ts");
     std::fs::write(&file, "import knex from 'knex';\nexport const db = knex({ client: 'pg' });\n").expect("write");
     let named = |knex: bool| -> Vec<String> {
-        let modules = crate::typescript::resolve::Modules::shared();
-        let found = super::facts(&file, super::Reading { skip_exports: false, knex }, modules).expect("facts");
+        let resolver = Resolver::new(&dir.to_string_lossy(), &json!({})).expect("resolver");
+        let found = super::facts(&file, super::Reading { skip_exports: false, knex }, &resolver).expect("facts");
         found.packages.into_iter().map(|package| package.specifier).collect()
     };
     let (on, off) = (named(true), named(false));

@@ -1,17 +1,14 @@
 //! What each import of a project file stands for in knip's dependency checks: `addImport` of
-//! `get-imports-and-exports.ts` and `analyzeSourceFile` of `graph/build.ts`, on knip's own resolver settings
-//! (`resolve-module-names.ts`). A name this resolver and the walk over the import graph read differently hands the
-//! workspace back.
+//! `get-imports-and-exports.ts` and `analyzeSourceFile` of `graph/build.ts`.
 use super::issues::{Place, known};
 use super::manifest::Manifest;
 use crate::typescript::knip::configs::package_from_path;
 use crate::typescript::knip::files::{Globber, paths};
-use crate::typescript::knip::follow::handle::{self, package_name};
+use crate::typescript::knip::follow::handle::package_name;
+use crate::typescript::knip::resolve::{Found, Resolver, sanitized};
 use crate::typescript::knip::unused_exports::imports::Named;
-use crate::typescript::knip::unused_files::{Analysed, Hand, accepted, hand, is_declaration};
-use crate::typescript::resolve::{Modules, is_builtin};
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use crate::typescript::knip::unused_files::{Analysed, Hand, hand};
+use std::path::Path;
 
 /// An import of a package: `imports.external` of the file.
 pub(super) struct PackageImport {
@@ -34,18 +31,10 @@ pub(super) struct Imports {
     pub unresolved: Vec<Missing>,
 }
 
-enum Found {
-    File(String),
-    Package(String),
-    Nothing,
-}
-
-pub(super) struct Resolver<'a> {
+pub(super) struct ImportReader<'a> {
     globber: &'a Globber,
     manifest: &'a Manifest,
-    reached: &'a HashSet<PathBuf>,
-    /// A file of the workspace folder: knip maps names by its `paths` in every file, below other tsconfigs too.
-    root: PathBuf,
+    resolver: &'a Resolver,
 }
 
 /// `extensionAlias` of `util/resolve.ts`, without the extension itself.
@@ -60,14 +49,9 @@ const ALIASES: [(&str, &[&str]); 4] = [
 const FOREIGN: &str = ".avif .css .eot .gif .html .ico .jpeg .jpg .less .mp3 .png .sass .scss .sh .styl .stylus .svg \
 .ttf .webp .woff .woff2 .yaml .yml .json";
 
-impl<'a> Resolver<'a> {
-    pub(super) fn new(analysed: &'a Analysed, manifest: &'a Manifest) -> Result<Resolver<'a>, Hand> {
-        let tsconfig = std::fs::read_to_string(Path::new(&analysed.cwd).join("tsconfig.json")).unwrap_or_default();
-        if tsconfig.contains("rootDirs") {
-            return hand("a tsconfig with rootDirs");
-        }
-        let root = Path::new(&analysed.cwd).join("package.json");
-        Ok(Resolver { globber: &analysed.globber, manifest, reached: &analysed.reached, root })
+impl<'a> ImportReader<'a> {
+    pub(super) fn new(analysed: &'a Analysed, manifest: &'a Manifest) -> ImportReader<'a> {
+        ImportReader { globber: &analysed.globber, manifest, resolver: &analysed.resolver }
     }
 
     pub(super) fn imports(&self, file: &Path, named: &[Named]) -> Result<Imports, Hand> {
@@ -88,7 +72,9 @@ impl<'a> Resolver<'a> {
             };
             let specifier = sanitized(raw);
             match self.resolved(raw, file)? {
-                Found::Package(package) => {
+                Found::Package(path) => {
+                    let path = path.to_string_lossy();
+                    let package = known(attributed(specifier, file, &path), "a package in a Yarn store")?;
                     let named_so = package_name(&package).is_none() || package_name(specifier) == Some(&package);
                     packages.extend(external(if named_so { specifier } else { &package }, true));
                 }
@@ -99,6 +85,7 @@ impl<'a> Resolver<'a> {
                         })
                         .and_then(|name| external(name, true)),
                 ),
+                Found::Builtin | Found::Unsure => {}
                 Found::Nothing if raw.starts_with("virtual:") || raw.starts_with("http") => {}
                 Found::Nothing => match external(specifier, false) {
                     Some(package) => missing.push(package),
@@ -114,52 +101,11 @@ impl<'a> Resolver<'a> {
         Ok(Imports { packages, unresolved })
     }
 
-    /// `resolveModuleNameUncached`, checked against the file the import graph follows.
     fn resolved(&self, raw: &str, file: &Path) -> Result<Found, Hand> {
         if raw.contains("node_modules") {
             return hand(format!("an import through node_modules in {}", file.display()));
         }
-        let found = self.found(raw, file)?;
-        if let Found::File(path) = &found
-            && accepted(path)
-            && !self.reached.contains(Path::new(path))
-        {
-            return hand(format!("import {raw} names a file the walk did not reach in {}", file.display()));
-        }
-        let followed = Modules::shared().followed(raw, file);
-        let agrees = match &found {
-            Found::File(path) if accepted(path) && !is_declaration(path) => followed == Some(PathBuf::from(path)),
-            Found::File(path) => {
-                !is_declaration(path) && followed.is_none_or(|other| !accepted(&other.to_string_lossy()))
-            }
-            Found::Package(_) | Found::Nothing => followed.is_none(),
-        };
-        if agrees { Ok(found) } else { hand(format!("import {raw} resolves differently in {}", file.display())) }
-    }
-
-    fn found(&self, raw: &str, file: &Path) -> Result<Found, Hand> {
-        let specifier = sanitized(raw);
-        if is_builtin(specifier) {
-            return Ok(Found::Nothing);
-        }
-        let containing = file.to_string_lossy();
-        if let Some(path) = handle::resolve(specifier, &containing) {
-            return Ok(match path.contains("node_modules") {
-                true => Found::Package(known(attributed(specifier, file, &path), "a package in a Yarn store")?),
-                false => Found::File(path),
-            });
-        }
-        let modules = Modules::shared();
-        if modules.is_mapped(specifier, file) || modules.is_mapped(specifier, &self.root) {
-            return hand(format!("import {raw} with tsconfig paths in {}", file.display()));
-        }
-        let own = package_name(specifier).is_some_and(|name| self.manifest.name() == Some(name));
-        let maps = |field: &str| self.manifest.json.get(field).is_some();
-        if (own && maps("exports")) || (specifier.starts_with('#') && maps("imports")) {
-            return hand(format!("import {raw} through the package's own map in {}", file.display()));
-        }
-        let candidate = beside(specifier, &containing);
-        Ok(if Path::new(&candidate).exists() { Found::File(candidate) } else { Found::Nothing })
+        Ok(self.resolver.resolve(raw, file))
     }
 
     /// The end of the `unresolved` loop of `analyzeSourceFile`: a file that is gitignored, under its own extension or
@@ -183,13 +129,6 @@ impl<'a> Resolver<'a> {
     }
 }
 
-fn beside(specifier: &str, containing: &str) -> String {
-    match specifier.starts_with('/') {
-        true => specifier.to_string(),
-        false => paths::join(&paths::dirname(containing), specifier),
-    }
-}
-
 /// `path.posix.extname`.
 fn extension_of(path: &str) -> &str {
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
@@ -209,22 +148,4 @@ fn attributed(specifier: &str, containing: &Path, resolved: &str) -> Option<Stri
         return Some(if Path::new(resolved).starts_with(&root) { name.to_string() } else { installed });
     }
     Some(installed)
-}
-
-/// `sanitizeSpecifier` of `util/modules.ts`: without a leading `!` or `-`, a loader suffix, a query, a fragment and
-/// what follows a protocol-like colon.
-fn sanitized(specifier: &str) -> &str {
-    if specifier.starts_with("node:") || specifier.starts_with(['/', ':']) || specifier.starts_with("virtual:") {
-        return specifier;
-    }
-    let subpath = specifier.starts_with('#');
-    let start = specifier.len() - specifier.trim_start_matches(['!', '-']).len();
-    let rest = &specifier[start..];
-    let end = rest
-        .char_indices()
-        .find(|&(at, character)| matches!(character, '!' | '?') || (character == '#' && at > 0))
-        .map_or(rest.len(), |(at, _)| at);
-    let name = &rest[..end];
-    let colon = name.find(':').filter(|&colon| !subpath && !name[..colon].contains('/'));
-    &name[..colon.unwrap_or(name.len())]
 }
