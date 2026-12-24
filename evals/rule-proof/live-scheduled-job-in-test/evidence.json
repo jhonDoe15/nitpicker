@@ -1,0 +1,193 @@
+{
+  "id": "live-scheduled-job-in-test",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "outbox-worker-takes-the-row",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "99ac5f1ee14b",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/io/ejangs/docsa/mongoDeleteSystem/MongoDeleteOutboxTest.java",
+          "line": 63,
+          "message": "The timer of this context runs MongoDeleteOutboxWorker.run every 60 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "dispatch",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "813a1781dfda",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/dispatch/outbox/TransactionalOutboxIntegrationTest.java",
+          "line": 166,
+          "message": "The timer of this context runs OutboxPoller.pollAndPublish every 5 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        },
+        {
+          "key": "f0f7c80df0f5",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/dispatch/resilience/ResilienceAndRetryIntegrationTest.java",
+          "line": 276,
+          "message": "The timer of this context runs RetryPoller.pollAndRetry every 5 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        },
+        {
+          "key": "caec3fe93228",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/dispatch/resilience/ResilienceAndRetryIntegrationTest.java",
+          "line": 298,
+          "message": "The timer of this context runs StuckJobRecoveryService.recoverStuckJobs every 60 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "resilienttransactions",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8b345e3ac2e5",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/prashant/transaction/Day4OutboxTest.java",
+          "line": 121,
+          "message": "The timer of this context runs OutboxPoller.pollAndPublishEvents every 5 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ledgercore",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e6e200521d58",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/rachel/ledgercore/service/OutboxPatternTest.java",
+          "line": 125,
+          "message": "The timer of this context runs OutboxRelayService.processOutboxEvents every 2 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "idempotentpaymentledger",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ab83d35f489e",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/idempotentpayment/PaymentLedgerIntegrationTest.java",
+          "line": 169,
+          "message": "The timer of this context runs OutboxScheduler.processOutboxEvents every 5 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "batchbeam-worker",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "824ceefa1f67",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/batchbeam/worker/outbox/FanOutWorkerIntegrationTest.java",
+          "line": 143,
+          "message": "The timer of this context runs FanOutWorker.poll every 60 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dynamic-pricing-yield-management-engine",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "payment-hub-poc",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "027eef699034",
+          "rule": "LiveScheduledJobInTest",
+          "file": "src/test/java/com/alun/paymenthub/infrastructure/adapter/in/web/WebhookAndOutboxIntegrationTest.java",
+          "line": 134,
+          "message": "The timer of this context runs OutboxRelayWorker.relayPendingEvents every 5 s as well: @Scheduled is live in the test. It can take or change the rows before this call does, or hold them so that this call finds none, and then the test fails by timing. Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

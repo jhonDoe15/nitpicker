@@ -1,0 +1,38 @@
+{
+  "99ac5f1ee14b": {
+    "verdict": "true",
+    "reason": "The worker claims open rows every minute, from start-up on. The project's fix gives the timer a first run after 24 hours in tests, to end this race."
+  },
+  "813a1781dfda": {
+    "verdict": "true",
+    "reason": "The poller runs every 5 s. The test counts one PENDING event before its own run, which fails when the timer ran first."
+  },
+  "f0f7c80df0f5": {
+    "verdict": "true",
+    "reason": "The test expects its own run to return 1. The timer runs every 5 s and clears the due retry, and then the call returns 0."
+  },
+  "caec3fe93228": {
+    "verdict": "true",
+    "reason": "The test expects its own run to return 1. The timer runs every minute and resets the row's time, and then the call returns 0."
+  },
+  "8b345e3ac2e5": {
+    "verdict": "true",
+    "reason": "The test expects an unpublished PENDING event before its own run. The timer publishes it every 5 s."
+  },
+  "e6e200521d58": {
+    "verdict": "true",
+    "reason": "The timer runs every 2 s and can hold the event; the call then skips the locked row, and the test reads a row that is not PROCESSED yet."
+  },
+  "ab83d35f489e": {
+    "verdict": "true",
+    "reason": "The test expects a PENDING record before its own run. The timer sends it every 5 s."
+  },
+  "824ceefa1f67": {
+    "verdict": "true",
+    "reason": "The timer can hold the row while it sends; the call then passes over it, and the test reads a row that is not DONE yet."
+  },
+  "027eef699034": {
+    "verdict": "true",
+    "reason": "The test expects its own run to relay 1 event. The timer runs every 5 s from start-up on and marks the event sent, and then the call returns 0."
+  }
+}

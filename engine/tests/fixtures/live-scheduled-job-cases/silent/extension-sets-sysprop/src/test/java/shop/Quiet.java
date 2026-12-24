@@ -1,0 +1,1 @@
+package shop; class Quiet implements org.junit.jupiter.api.extension.BeforeAllCallback { public void beforeAll(org.junit.jupiter.api.extension.ExtensionContext c){ System.setProperty("relay.on","false"); } }

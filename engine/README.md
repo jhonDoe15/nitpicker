@@ -539,11 +539,12 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
   `UnawaitedAsyncVerificationInTest` runs the same way and reads the main sources for how they call what a
-  `@SpringBootTest` class verifies.
+  `@SpringBootTest` class verifies. `LiveScheduledJobInTest` also reads the `application*` files beside
+  the sources and the build files of the module.
 - `GitWithInheritedEnvironmentInTest` runs in every such call too, over files under `src/test` or another test source
   set, and prints as `pmd/GitWithInheritedEnvironmentInTest`.
 - Ten engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest,LiveScheduledJobInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and

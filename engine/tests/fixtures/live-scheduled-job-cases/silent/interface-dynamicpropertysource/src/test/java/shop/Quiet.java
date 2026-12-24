@@ -1,0 +1,1 @@
+package shop; interface Quiet { @org.springframework.test.context.DynamicPropertySource static void p(org.springframework.test.context.DynamicPropertyRegistry r){ r.add("relay.on", () -> "false"); } }

@@ -1,0 +1,1 @@
+package shop; import jakarta.persistence.*; @Entity public class Event { @Id Long id; String status="PENDING"; public String getStatus(){return status;} public void setStatus(String s){status=s;} public void markSent(){status="SENT";} public long getId(){return id;} }
