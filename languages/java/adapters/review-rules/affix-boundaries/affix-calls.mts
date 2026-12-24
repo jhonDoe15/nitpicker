@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import {
   lastName,
   methodCalls,
@@ -36,7 +37,7 @@ function isStringReceiver(
   strings: ReadonlySet<string>,
 ): boolean {
   const { tokens } = source;
-  const last = tokens[receiver.to - 1]?.text ?? '';
+  const last = textAt(tokens, receiver.to - 1);
   const member =
     receiver.to - receiver.from === THIS_MEMBER_TOKENS && tokens[receiver.from]?.text === 'this';
   const plain = receiver.to - receiver.from === 1 || member;
@@ -58,20 +59,27 @@ function builtLiteral(source: BareSource, range: Span): string | undefined {
   return joined || template ? literalText(first) : undefined;
 }
 
-function prefixKind(source: BareSource, { receiver, arg }: Found): Kind | undefined {
-  const receiverName = lastName(source, receiver);
+function namesPrefix(source: BareSource, { receiver, arg }: Found): boolean {
+  const name = lastName(source, arg);
+  return (
+    isDirectoryName(name) || (isPrefixName(name) && isLocationName(lastName(source, receiver)))
+  );
+}
+
+function buildsPath(source: BareSource, { receiver }: Found, built: string): boolean {
+  return isLocationName(lastName(source, receiver)) && PATH_SHAPED.test(built);
+}
+
+function prefixKind(source: BareSource, found: Found): Kind | undefined {
+  const { arg } = found;
   const plain = plainLiteral(source, arg);
   if (plain !== undefined) {
     return ORIGIN_ONLY.test(plain) ? 'origin' : undefined;
   }
   const built = builtLiteral(source, arg);
-  if (built !== undefined) {
-    const pathLike = isLocationName(receiverName) && PATH_SHAPED.test(built);
-    return pathLike && !endsWithBoundary(source, arg) ? 'prefix' : undefined;
-  }
-  const name = lastName(source, arg);
-  const named = isDirectoryName(name) || (isPrefixName(name) && isLocationName(receiverName));
-  return named && !endsWithBoundary(source, arg) ? 'prefix' : undefined;
+  const prefix =
+    built === undefined ? namesPrefix(source, found) : buildsPath(source, found, built);
+  return prefix && !endsWithBoundary(source, arg) ? 'prefix' : undefined;
 }
 
 function suffixKind(source: BareSource, { receiver, arg }: Found): Kind | undefined {
