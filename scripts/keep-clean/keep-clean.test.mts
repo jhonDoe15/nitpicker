@@ -5,7 +5,11 @@ import { isUnder, keepCleanCommand, readAreas } from './keep-clean.mts';
 
 const project = temporaryProjectMaker('keep-clean-');
 
-const AREAS = { static: ['scripts/', '*'], coverage: ['shared/'] };
+const AREAS = {
+  pendingRules: ['package-cycle'],
+  notYetClean: ['core/'],
+  coverageClean: ['shared/'],
+};
 
 function finding(tool: string, file: string, classification = 'enforceable') {
   return { tool, rule: 'r', path: file, classification };
@@ -28,6 +32,9 @@ describe('keeping cleaned areas clean', () => {
     ['core/a.mts', 'scripts/', false],
     ['package.json', '*', true],
     ['core/a.mts', '*', false],
+    ['core/a.mts', 'core/*', true],
+    ['core/b/a.mts', 'core/*', false],
+    ['shared/a.mts', 'core/*', false],
     ['core/a.mts', 'core/a.mts', true],
   ])('places %s under %s: %s', (file, area, under) => {
     expect(isUnder(file, area)).toBe(under);
@@ -36,6 +43,7 @@ describe('keeping cleaned areas clean', () => {
   it('passes findings outside the clean areas and ones that only describe', () => {
     const { code, write } = checked([
       finding('eslint-lint', 'core/a.mts'),
+      { ...finding('structure', 'scripts/a.mts'), rule: 'package-cycle' },
       finding('coupling', 'scripts/a.mts', 'descriptive'),
       finding('coverage', 'scripts/a.mts'),
     ]);
@@ -67,7 +75,7 @@ describe('keeping cleaned areas clean', () => {
 
   it('asks for the report folder and reads only lists of areas', () => {
     expect(() => keepCleanCommand([], process.stderr)).toThrow('Name the report folder');
-    expect(() => readAreas({ static: [1], coverage: [] })).toThrow('static');
+    expect(() => readAreas({ pendingRules: [1] })).toThrow('pendingRules');
   });
 
   it('reads the committed list of clean areas', () => {

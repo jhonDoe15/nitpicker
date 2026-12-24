@@ -377,6 +377,13 @@ or finish adds nothing, and a local `npm run check` has none of these counts, so
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
+The gate above judges only what a change adds. The `keep-clean` job, on each push to `integration`,
+checks the whole checkout with `--all` and fails on a finding outside the folders that
+[`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
+`notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
+folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
+subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
+
 ### Which tests a pull request runs
 
 The test shards of the `typescript` workflow and the shards of the `java-e2e`, `kotlin-e2e`,
