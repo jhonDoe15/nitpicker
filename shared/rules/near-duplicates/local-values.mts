@@ -44,7 +44,7 @@ export function localValueAdvice(parameters: readonly NearHole[], copy: NearSide
     .flatMap(({ a, b }) => {
       const value = copy.side === 0 ? a : b;
       const own = new Set(declaredWithin(value));
-      return boundNames(value).filter((name) => !own.has(name) && !callerHas.has(name));
+      return boundNames(value).filter((name) => !(own.has(name) || callerHas.has(name)));
     });
   const names = [...new Set(unreachable)];
   return names.length === 0

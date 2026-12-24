@@ -82,11 +82,11 @@ function runDuplicatesReport(
     reporters: ['json'],
     output: outputDirectory,
   };
-  const scan = (limits: object): unknown => {
+  function scan(limits: object): unknown {
     writeFileSync(configPath, `${JSON.stringify({ ...settings, ...limits })}\n`);
     runJscpd({ configPath: configName });
     return jsonFile(path.join(outputDirectory, 'jscpd-report.json'));
-  };
+  }
   try {
     const report = scan({});
     requireSourcesRead({ projectRoot: options.projectRoot, config, report, scanEveryFile: scan });

@@ -77,7 +77,9 @@ function longestSharedRun(left: readonly string[], right: readonly string[]): nu
   let runs: number[] = [];
   for (const row of left) {
     runs = right.map((other, at) => (row === other ? (runs[at - 1] ?? 0) + 1 : 0));
-    longest = Math.max(longest, ...runs);
+    for (const run of runs) {
+      longest = Math.max(longest, run);
+    }
   }
   return longest;
 }

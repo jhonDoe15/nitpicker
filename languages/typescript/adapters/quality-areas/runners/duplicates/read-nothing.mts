@@ -4,6 +4,7 @@ import { codeExtensionNames, sourceFilesUnder } from '../../../../preset/duplica
 import { type JscpdConfig } from '../../typed/repository.mts';
 
 const EXTENSIONS = codeExtensionNames.map((name) => `.${name}`);
+const SHOWN_FILES = 3;
 const EVERY_FILE_COUNTS = { minTokens: 1, minLines: 1 };
 
 function readNoFile(report: unknown): boolean {
@@ -35,7 +36,7 @@ export function requireSourcesRead({
   if (expected.length > 0 && readNoFile(scanEveryFile(EVERY_FILE_COUNTS))) {
     throw new Error(
       `duplicates: jscpd read none of the ${String(expected.length)} source files under ` +
-        `${config.path.join(', ')} (${expected.slice(0, 3).join(', ')}), so nothing was checked for copies`,
+        `${config.path.join(', ')} (${expected.slice(0, SHOWN_FILES).join(', ')}), so nothing was checked for copies`,
     );
   }
 }
