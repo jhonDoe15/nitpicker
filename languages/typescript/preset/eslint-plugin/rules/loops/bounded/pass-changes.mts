@@ -15,11 +15,11 @@ export function passNodes(found: EnclosingLoop, visitorKeys: VisitorKeys): TSEST
     .flatMap((root) => descendants(root, visitorKeys, isFunction));
 }
 
-function targetNames(target: TSESTree.Node): string[] {
+export function targetNames(target: TSESTree.Node): string[] {
   return [...patternNames(target), calleeName(target)].filter((name) => name !== '');
 }
 
-function writtenNames(node: TSESTree.Node): string[] {
+export function writtenNames(node: TSESTree.Node): string[] {
   if (node.type === AST_NODE_TYPES.AssignmentExpression) {
     return targetNames(node.left);
   }

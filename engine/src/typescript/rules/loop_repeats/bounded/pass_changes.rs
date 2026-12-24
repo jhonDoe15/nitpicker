@@ -15,14 +15,14 @@ pub fn pass_nodes<'v>(repeated: Node<'v>) -> Vec<Node<'v>> {
     pass_roots(repeated).into_iter().flat_map(|root| descendants(root, is_function)).collect()
 }
 
-fn target_names(target: Option<Node>) -> Vec<String> {
+pub fn target_names(target: Option<Node>) -> Vec<String> {
     let mut names = pattern_names(target);
     names.push(callee_name(target));
     names.retain(|name| !name.is_empty());
     names
 }
 
-fn written_names(node: Node) -> Vec<String> {
+pub fn written_names(node: Node) -> Vec<String> {
     match node.kind() {
         "AssignmentExpression" => target_names(node.node("left")),
         "UpdateExpression" => target_names(node.node("argument")),

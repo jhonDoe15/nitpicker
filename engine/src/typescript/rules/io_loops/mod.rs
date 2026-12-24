@@ -3,4 +3,4 @@ mod advice;
 pub mod batch;
 mod exemptions;
 pub mod no_io_in_loop;
-mod parts;
+pub mod parts;

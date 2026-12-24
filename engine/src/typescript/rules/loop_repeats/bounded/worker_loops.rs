@@ -1,17 +1,14 @@
 //! `worker-loops.mts`: a loop that only an abort signal or a stop flag ends, and a call in it that takes the same
 //! input on every pass, such as the claim of the next task.
-use super::pass_changes::{changing_names, pass_nodes};
-use crate::typescript::rules::collections::loops::Site;
+use super::steady_names::{read_name, unsteady_names};
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::loop_repeats::chains::{chain_start, inputs_so_far, outer_calls};
 use crate::typescript::rules::loop_repeats::names::{
-    callee_name, descendants, is_consuming_call, is_tested_loop, name_of, never, pattern_names,
+    callee_name, descendants, is_consuming_call, is_tested_loop, never,
 };
-use crate::typescript::rules::loop_repeats::paging::is_reference;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
-use std::collections::HashSet;
 
 const STOPS: [&str; 28] = [
     "abort",
@@ -96,18 +93,6 @@ fn tests_only_stop_flags(test: Node) -> bool {
     true
 }
 
-fn reads_clock(init: Node) -> bool {
-    let callee = init.node("callee");
-    if init.is("NewExpression") {
-        return callee_name(callee) == "Date" && init.nodes("arguments").is_empty();
-    }
-    let member = callee.filter(|callee| init.is("CallExpression") && callee.is("MemberExpression"));
-    member.is_some_and(|member| {
-        matches!(callee_name(member.node("object")).as_str(), "Date" | "performance")
-            && callee_name(Some(member)) == "now"
-    })
-}
-
 fn takes_next(node: Node) -> bool {
     let verb = |callee: Node| {
         words_of(&callee_name(Some(callee))).first().is_some_and(|word| TAKING_VERBS.contains(&word.as_str()))
@@ -116,28 +101,14 @@ fn takes_next(node: Node) -> bool {
 }
 
 fn takes_something_new(types: &RefCell<Types>, call: Node, lp: Node) -> Option<bool> {
-    let clocks: HashSet<String> = pass_nodes(lp)
-        .into_iter()
-        .filter(|node| node.is("VariableDeclarator") && node.node("init").is_some_and(reads_clock))
-        .flat_map(|declarator| pattern_names(declarator.node("id")))
-        .collect();
-    let changing = changing_names(types, &Site::Loop(lp))?;
+    let changing = unsteady_names(types, lp)?;
     let later = outer_calls(call).into_iter().flat_map(inputs_so_far);
     let mut inputs = [chain_start(call)]
         .into_iter()
         .chain(inputs_so_far(call))
         .chain(later)
         .flat_map(|input| descendants(input, never));
-    Some(inputs.any(|node| {
-        let name = if is_reference(node) {
-            name_of(Some(node)).unwrap_or_default()
-        } else if node.is("Identifier") {
-            String::new()
-        } else {
-            callee_name(Some(node))
-        };
-        takes_next(node) || node.is("UpdateExpression") || (changing.contains(&name) && !clocks.contains(&name))
-    }))
+    Some(inputs.any(|node| takes_next(node) || node.is("UpdateExpression") || changing.contains(&read_name(node))))
 }
 
 /// `isWorkerCall`; `None` when the compiler refused.

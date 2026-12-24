@@ -44,25 +44,45 @@ export async function case9(this: any) {
 }
 
 export async function case10(this: any) {
-  for (let i = 0; ; i++) { const rows = await repo.find({ skip: i, take: 1 }); if (!rows.length) break; }
+  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (!rows.length) break; const gone = rows.map((row) => row.id); await repo.createQueryBuilder("u").where("id in (:...i)", { i: gone }).getMany(); }
 }
 
 export async function case11(this: any) {
-  for (let i = 0; ; i++) { const row = await repo.findOne({ skip: i * 1 }); if (!row) break; }
+  while (true) { const rows = await repo.find({ take: 500 }); if (!rows.length) break; const gone = rows.map((row) => row.id); await repo.createQueryBuilder("u").where("id in (:...i)", { i: gone }).getMany(); }
 }
 
 export async function case12(this: any) {
-  for (let i = 0; i < ids.length; i++) { const rows = await repo.find({ where: { userId: ids[i] }, skip: 0, take: 500 }); use(rows.length); }
+  for (let i = 0; ; i++) { const rows = await repo.find({ skip: i, take: 1 }); if (!rows.length) break; }
 }
 
 export async function case13(this: any) {
-  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); use(rows); if (done()) break; }
+  for (let i = 0; ; i++) { const row = await repo.findOne({ skip: i * 1 }); if (!row) break; }
 }
 
 export async function case14(this: any) {
-  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (rows.length) { for (const row of rows) { if (row.last) break; } } }
+  for (let i = 0; i < ids.length; i++) { const rows = await repo.find({ where: { userId: ids[i] }, skip: 0, take: 500 }); use(rows.length); }
 }
 
 export async function case15(this: any) {
+  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); use(rows); if (done()) break; }
+}
+
+export async function case16(this: any) {
+  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (rows.length) { for (const row of rows) { if (row.last) break; } } }
+}
+
+export async function case17(this: any) {
   for (let page = 9; ; page--) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (!rows.length) break; }
+}
+
+export async function case18(this: any) {
+  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (!rows.length) break; await repo.createQueryBuilder("u").where("id = :i", { i: rows[0].id }).getOne(); }
+}
+
+export async function case19(this: any) {
+  for (let page = 0; ; page++) { const rows = await repo.find({ skip: page * 500, take: 500 }); if (!rows.length) break; const last = rows.at(-1); await repo.createQueryBuilder("u").where("id = :i", { i: last }).getOne(); }
+}
+
+export async function case20(this: any) {
+  for (let i = 0; ; i++) { const rows = await repo.find({ where: { userId: ids[i] }, skip: i * 1, take: 5 }); if (rows.length === 0) break; }
 }

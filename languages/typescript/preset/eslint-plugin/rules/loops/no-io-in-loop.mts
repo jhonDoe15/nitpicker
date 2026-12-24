@@ -13,7 +13,7 @@ import { isPushedForConcurrency } from './shapes/concurrent-batches.mts';
 import { enclosingLoop, isRetryAttempt, type EnclosingLoop } from './shapes/loop-shapes.mts';
 import { leavesItsLoops } from './shapes/leaving-calls.mts';
 import { isPagingCall } from './paging-calls.mts';
-import { isDrainCall } from './repeats/drain-loops.mts';
+import { isDrainCall } from './pages/drain-loops.mts';
 import { isPollingCall, isRereadInCatch } from './repeats/polling-loops.mts';
 import { batchForm } from './advice/batch-forms.mts';
 import { IO_IN_LOOP_MESSAGES } from './advice/messages.mts';

@@ -4,9 +4,9 @@ import { hasArrayType } from '../support/checked-types.mts';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { contains, isNode, nameOf } from '../typed/node-views.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { literalValue } from '../typed/syntax-views.mts';
-import { holdsParts, makesParts } from './bounded/part-lists.mts';
-import { isPartSlice } from './bounded/part-slices.mts';
+import { holdsParts, makesParts } from './parts/part-lists.mts';
+import { isPartSlice } from './parts/part-slices.mts';
+import { isText, isWholePart, withMadeValues } from './parts/part-values.mts';
 import { passNodes } from './bounded/pass-changes.mts';
 import { inputsSoFar, type Call } from './builders/chain-execution.mts';
 import { intoFunctions } from './repeats/polling-loops.mts';
@@ -29,7 +29,7 @@ function forOfChunks(
 ): readonly TSESLint.Scope.Variable[] {
   const { left, right } = loop;
   const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
-  if (!(holdsParts(right, context) || isTypedChunk(context, item))) {
+  if (!((holdsParts(right, context) && !isText(context, item)) || isTypedChunk(context, item))) {
     return [];
   }
   if (left.type === AST_NODE_TYPES.VariableDeclaration) {
@@ -55,7 +55,8 @@ function callbackChunks(
   const [param] = callback.params;
   const isChunk =
     param !== undefined &&
-    (iteratedBy(callback).some((iterated) => holdsParts(iterated, context)) ||
+    ((iteratedBy(callback).some((iterated) => holdsParts(iterated, context)) &&
+      !isText(context, param)) ||
       isTypedChunk(context, param));
   return isChunk
     ? declaredIn(context, callback).filter((variable) =>
@@ -90,23 +91,15 @@ function makesPartInline(
     .some((node) => makesParts(node) || isPartSlice(node, found, context));
 }
 
-function picksOneItem({ parent }: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
-  return (
-    parent.type === AST_NODE_TYPES.MemberExpression &&
-    parent.computed &&
-    typeof literalValue(parent.property) === 'number'
-  );
-}
-
 export function passesChunk(call: Call, found: EnclosingLoop, context: Context): boolean {
   const inputs = inputsSoFar(call);
   if (makesPartInline(inputs, found, context)) {
     return true;
   }
-  return partVariables(context, found).some((variable) =>
+  return withMadeValues(partVariables(context, found), found, context).some((variable) =>
     variable.references.some(
       ({ identifier }) =>
-        !picksOneItem(identifier) && inputs.some((input) => contains(input, identifier)),
+        isWholePart(identifier, context) && inputs.some((input) => contains(input, identifier)),
     ),
   );
 }

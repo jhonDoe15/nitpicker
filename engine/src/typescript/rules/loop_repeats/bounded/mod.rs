@@ -3,4 +3,5 @@
 pub mod numbered_pages;
 pub mod page_reads;
 pub mod pass_changes;
+mod steady_names;
 pub mod worker_loops;

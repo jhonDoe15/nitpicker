@@ -1,18 +1,20 @@
 //! `chunked-loops.mts`: a call that takes a whole part of the list, itself or in an earlier step of its chain.
 mod lists;
 mod slices;
+pub mod values;
 
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::pass_nodes;
 use crate::typescript::rules::loop_repeats::chains::inputs_so_far;
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, name_of, never, pattern_identifiers};
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use lists::{holds_parts, makes_parts};
 use oxc_semantic::SymbolId;
 use slices::is_part_slice;
 use std::cell::RefCell;
+use values::Values;
 
 fn variables_of(scopes: &Scopes, pattern: Option<Node>) -> Vec<SymbolId> {
     pattern_identifiers(pattern).into_iter().filter_map(|identifier| scopes.variable_named(identifier)).collect()
@@ -37,7 +39,9 @@ fn for_of_chunks<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, lp: Node<'
     let declares = left.is("VariableDeclaration");
     let item =
         if declares { left.nodes("declarations").first().and_then(|first| first.node("id")) } else { Some(left) };
-    if !(lp.node("right").is_some_and(|right| holds_parts(scopes, right)) || is_typed_chunk(types, item)?) {
+    let is_text = |node| Values { types, scopes }.is_text(node);
+    if !(lp.node("right").is_some_and(|right| holds_parts(scopes, right)) && !item.is_some_and(is_text)
+        || is_typed_chunk(types, item)?) {
         return Some(Vec::new());
     }
     if declares {
@@ -60,6 +64,7 @@ fn iterated_by(callback: Node) -> Option<Node> {
 fn callback_chunks<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, callback: Node<'v>) -> Option<Vec<SymbolId>> {
     let Some(param) = callback.list("params").first().copied().flatten() else { return Some(Vec::new()) };
     let is_chunk = iterated_by(callback).is_some_and(|iterated| holds_parts(scopes, iterated))
+        && !Values { types, scopes }.is_text(param)
         || is_typed_chunk(types, Some(param))?;
     Some(if is_chunk { variables_of(scopes, Some(param)) } else { Vec::new() })
 }
@@ -88,14 +93,6 @@ fn makes_part_inline(types: &RefCell<Types>, inputs: &[Node], found: &Site) -> O
     Some(false)
 }
 
-/// `picksOneItem`: the first or another fixed item of a part (`part[0]`).
-fn picks_one_item(identifier: Node) -> bool {
-    let member = identifier.parent().filter(|parent| parent.is("MemberExpression") && parent.flag("computed"));
-    member
-        .and_then(|member| member.node("property"))
-        .is_some_and(|index| index.is("Literal") && matches!(index.get("value"), Value::Number(_)))
-}
-
 /// `passesChunk`; `None` when the compiler refused.
 pub fn passes_chunk<'v>(
     types: &RefCell<Types>,
@@ -107,12 +104,14 @@ pub fn passes_chunk<'v>(
     if makes_part_inline(types, &inputs, found)? {
         return Some(true);
     }
-    let variables = part_variables(types, scopes, found)?;
-    let references =
-        variables.into_iter().flat_map(|variable| scopes.references(variable)).map(|reference| reference.identifier);
-    Some(
-        references
-            .filter(|identifier| !picks_one_item(*identifier))
-            .any(|identifier| inputs.iter().any(|input| input.contains(identifier))),
-    )
+    let values = Values { types, scopes };
+    for part in values.with_made(part_variables(types, scopes, found)?, found)? {
+        for reference in scopes.references(part) {
+            let taken = inputs.iter().any(|input| input.contains(reference.identifier));
+            if taken && values.is_whole_part(reference.identifier)? {
+                return Some(true);
+            }
+        }
+    }
+    Some(false)
 }

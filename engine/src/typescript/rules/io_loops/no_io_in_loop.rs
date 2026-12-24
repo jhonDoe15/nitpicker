@@ -5,6 +5,7 @@ use super::advice::{Advice, advice_of, batch_form, message};
 use super::batch::Ask;
 use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder};
 use super::parts::passes_chunk;
+use super::parts::values::Values;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
@@ -186,7 +187,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         };
         let repeated = is_retry_attempt(call, lp)
             || is_paging_call(call, lp)
-            || self.drained.is_drain_call(call, lp)
+            || self.drained.is_drain_call(Values { types: self.types, scopes: self.scopes }, call, lp)?
             || is_polling_call(self.types, call, lp)?
             || is_worker_call(self.types, call, lp)?
             || is_reread_in_catch(call, lp);

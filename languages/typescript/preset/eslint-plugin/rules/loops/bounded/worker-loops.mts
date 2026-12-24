@@ -4,11 +4,10 @@ import type { Context } from '../../security/security-values.mts';
 import { depthFirst } from '../../typed/node-views.mts';
 import { calleeName, TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { chainStart, inputsSoFar, outerCalls, type Call } from '../builders/chain-execution.mts';
-import { isReference } from '../paging-calls.mts';
-import { isConsumingCall, patternNames } from '../repeats/loop-names.mts';
+import { isConsumingCall } from '../repeats/loop-names.mts';
 import { intoFunctions } from '../repeats/polling-loops.mts';
 import { descendants, isTestedLoop, type LoopNode } from '../shapes/loop-shapes.mts';
-import { changingNames, passNodes } from './pass-changes.mts';
+import { readName, unsteadyNames } from './steady-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
 
@@ -45,7 +44,6 @@ const STOPS = new Set([
 const STOP_SUFFIXES = new Set(['requested', 'down', 'signaled', 'signalled']);
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const TAKING_VERBS = new Set(['next', 'take', 'pop', 'shift', 'dequeue', 'poll']);
-const CLOCKS = new Set(['Date.now', 'performance.now']);
 
 function isStopName(name: string): boolean {
   const words = wordsOf(name);
@@ -84,17 +82,6 @@ function testsOnlyStopFlags(test: TSESTree.Node): boolean {
     .every(isStopFlag);
 }
 
-function readsClock(init: TSESTree.Node | null): boolean {
-  if (init?.type === AST_NODE_TYPES.NewExpression) {
-    return calleeName(init.callee) === 'Date' && init.arguments.length === 0;
-  }
-  const callee = init?.type === AST_NODE_TYPES.CallExpression ? init.callee : undefined;
-  return (
-    callee?.type === AST_NODE_TYPES.MemberExpression &&
-    CLOCKS.has(`${calleeName(callee.object)}.${calleeName(callee)}`)
-  );
-}
-
 function takesNext(node: TSESTree.Node): boolean {
   return (
     isConsumingCall(node) ||
@@ -105,25 +92,16 @@ function takesNext(node: TSESTree.Node): boolean {
 
 function takesSomethingNew(call: Call, loop: LoopNode, context: Context): boolean {
   const { visitorKeys } = context.sourceCode;
-  const found = { loop, child: loop.body };
-  const clocks = new Set(
-    passNodes(found, visitorKeys)
-      .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
-      .filter(({ init }) => readsClock(init))
-      .flatMap(({ id }) => patternNames(id)),
-  );
-  const changing = changingNames(found, context);
+  const changing = unsteadyNames(loop, context);
   const inputs = [chainStart(call), ...inputsSoFar(call), ...outerCalls(call).flatMap(inputsSoFar)];
   return inputs
     .flatMap((input) => descendants(input, visitorKeys, intoFunctions))
-    .some((node) => {
-      const name = isReference(node) ? node.name : calleeName(node);
-      return (
+    .some(
+      (node) =>
         takesNext(node) ||
         node.type === AST_NODE_TYPES.UpdateExpression ||
-        (changing.has(name) && !clocks.has(name))
-      );
-    });
+        changing.has(readName(node)),
+    );
 }
 
 export function isWorkerCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {

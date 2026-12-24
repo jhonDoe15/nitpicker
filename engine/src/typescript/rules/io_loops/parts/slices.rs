@@ -56,13 +56,20 @@ fn is_cut_down(source: Node, found: &Site) -> bool {
         })
 }
 
+fn walks_over(source: Node, found: &Site) -> bool {
+    let Site::Loop(lp) = found else { return false };
+    let name = callee_name(Some(source));
+    lp.is("ForOfStatement") && !name.is_empty() && callee_name(lp.node("right")) == name
+}
+
 fn moves_along(types: &RefCell<Types>, slice: &Slice, found: &Site) -> Option<bool> {
     let source_names = referenced_names(slice.source);
     let changing = changing_names(types, found)?;
+    let walked = walks_over(slice.source, found);
     let moves = slice.bounds.iter().enumerate().any(|(position, bound)| {
         referenced_names(*bound)
             .iter()
-            .any(|name| !source_names.contains(name) && (position == 0 || changing.contains(name)))
+            .any(|name| !source_names.contains(name) && ((position == 0 && walked) || changing.contains(name)))
     });
     if !moves {
         return Some(false);

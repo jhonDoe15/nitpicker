@@ -6,7 +6,7 @@ import { calleeName, literalValue } from '../../typed/syntax-views.mts';
 import { namesIn } from '../paging-calls.mts';
 import { referencedNames } from '../repeats/loop-names.mts';
 import type { EnclosingLoop } from '../shapes/loop-shapes.mts';
-import { changingNames, ownNames, passNodes } from './pass-changes.mts';
+import { changingNames, ownNames, passNodes } from '../bounded/pass-changes.mts';
 
 type Slice = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
 
@@ -59,14 +59,23 @@ function isCutDown(source: TSESTree.Node, found: EnclosingLoop, context: Context
   );
 }
 
+function walksOver(source: TSESTree.Node, { callback, loop }: EnclosingLoop): boolean {
+  if (callback !== undefined || loop.type !== AST_NODE_TYPES.ForOfStatement) {
+    return false;
+  }
+  const name = calleeName(source);
+  return name !== '' && calleeName(loop.right) === name;
+}
+
 function movesAlong(slice: Slice, found: EnclosingLoop, context: Context): boolean {
   const { visitorKeys } = context.sourceCode;
   const source = slice.callee.object;
   const sourceNames = referencedNames(source, visitorKeys);
   const changing = changingNames(found, context);
+  const walked = walksOver(source, found);
   const moves = slice.arguments.some((bound, position) =>
     [...referencedNames(bound, visitorKeys)].some(
-      (name) => !sourceNames.has(name) && (position === 0 || changing.has(name)),
+      (name) => !sourceNames.has(name) && ((position === 0 && walked) || changing.has(name)),
     ),
   );
   if (!moves) {

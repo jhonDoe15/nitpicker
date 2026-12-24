@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { identifierName, memberRoot, nameOf } from '../../typed/node-views.mts';
 import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
-import type { Call } from '../builders/chain-execution.mts';
-import { pageOffsets, pageSizes, resultTarget } from '../builders/page-reads.mts';
+import { chainArguments, type Call } from '../builders/chain-execution.mts';
+import { pageOffsets, pageSizes, resultTarget } from './page-reads.mts';
 import { isArithmeticSelfUpdate, isCounterStep } from '../paging-calls.mts';
 import { patternNames, referencedNames } from '../repeats/loop-names.mts';
 import {
@@ -12,7 +12,7 @@ import {
   type TestedLoop,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
-import { passNodes } from './pass-changes.mts';
+import { passNodes } from '../bounded/pass-changes.mts';
 
 type Pass = {
   readonly loop: TestedLoop;
@@ -50,8 +50,24 @@ function isPageNumber(node: TSESTree.Node, counters: ReadonlySet<string>): boole
   return counters.has(identifierName(shifted ? node.left : node) ?? '');
 }
 
+function countersOf({ nodes }: Pass): ReadonlySet<string> {
+  return new Set(nodes.map(raisedName).filter((name) => name !== undefined));
+}
+
+function picksByNumber(call: Call, pass: Pass): boolean {
+  const counters = countersOf(pass);
+  return chainArguments(call)
+    .flatMap((argument) => descendants(argument, pass.visitorKeys, isFunction))
+    .some(
+      (node) =>
+        node.type === AST_NODE_TYPES.MemberExpression &&
+        node.computed &&
+        isPageNumber(node.property, counters),
+    );
+}
+
 function isPageOffset(offset: TSESTree.Node, pass: Pass): boolean {
-  const counters = new Set(pass.nodes.map(raisedName).filter((name) => name !== undefined));
+  const counters = countersOf(pass);
   const value = declaredValue(offset, pass);
   const factors =
     value.type === AST_NODE_TYPES.BinaryExpression && value.operator === '*'
@@ -119,6 +135,7 @@ export function numberedPageNames(
   const single = pageSizes(call, visitorKeys).some((size) => literalValue(size) === 1);
   const walks =
     !single &&
+    !picksByNumber(call, pass) &&
     offsets.some((offset) => isPageOffset(offset, pass)) &&
     sizeEndsLoop(new Set(names), pass);
   return walks ? names : [];

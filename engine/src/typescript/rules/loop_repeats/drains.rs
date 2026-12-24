@@ -5,14 +5,12 @@ use super::bounded::page_reads::{result_target, takes_page};
 use super::chains::{chain_arguments, is_call};
 use super::names::{body_declared_names, descendants, is_function, is_tested_loop, item_names, name_of, referenced_names};
 use crate::typescript::rules::collections::loops::Site;
+use crate::typescript::rules::io_loops::parts::values::Values;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use oxc_semantic::SymbolId;
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-
-/// The page reads found per loop, kept for the file.
-#[derive(Default)]
-pub struct Drained {
-    loops: HashMap<u32, HashSet<String>>,
-}
 
 fn measures_emptiness(test: Node, name: &str) -> bool {
     descendants(test, is_function).into_iter().any(|node| {
@@ -61,26 +59,65 @@ fn drained_name(call: Node, lp: Node) -> Option<String> {
     drains.then_some(name)
 }
 
-fn page_names(call: Node, lp: Node) -> Vec<String> {
-    drained_name(call, lp).map_or_else(|| numbered_page_names(call, lp), |name| vec![name])
+/// The variables a loop's page reads bind: `drained` by a read until a page is empty, `walked` by every kind of page
+/// read, with the values made from those pages.
+#[derive(Default)]
+struct Pages {
+    drained: Vec<SymbolId>,
+    walked: Vec<SymbolId>,
+}
+
+/// The pages read per loop, kept for the file.
+#[derive(Default)]
+pub struct Drained {
+    loops: HashMap<u32, Pages>,
+}
+
+fn pages_read_by<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, lp: Node<'v>) -> Pages {
+    let variable = |name: String| scopes.variable_by_name(&name, call.start());
+    if let Some(name) = drained_name(call, lp) {
+        return Pages { drained: variable(name).into_iter().collect(), walked: Vec::new() };
+    }
+    Pages { drained: Vec::new(), walked: numbered_page_names(call, lp).into_iter().filter_map(variable).collect() }
+}
+
+fn pages_of<'v>(values: Values<'_, '_, 'v>, lp: Node<'v>) -> Option<Pages> {
+    let mut pages = Pages::default();
+    let nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
+    for call in nodes.into_iter().filter(|node| is_call(*node)) {
+        let read = pages_read_by(values.scopes, call, lp);
+        pages.walked.extend(read.drained.iter().chain(&read.walked));
+        pages.drained.extend(read.drained);
+    }
+    pages.walked = values.with_made(pages.walked, &Site::Loop(lp))?;
+    Some(pages)
 }
 
 impl Drained {
-    fn results(&mut self, lp: Node) -> &HashSet<String> {
-        self.loops.entry(lp.index).or_insert_with(|| {
-            let Some(body) = lp.node("body") else { return HashSet::new() };
-            descendants(body, is_function).into_iter().filter(|node| is_call(*node)).flat_map(|call| page_names(call, lp)).collect()
-        })
-    }
-
-    /// `isDrainCall`.
-    pub fn is_drain_call(&mut self, call: Node, lp: Option<Node>) -> bool {
-        let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return false };
-        let results = self.results(lp);
-        if results.is_empty() {
-            return false;
+    /// `isDrainCall`; `None` when the compiler refused.
+    pub fn is_drain_call<'v>(
+        &mut self,
+        values: Values<'_, '_, 'v>,
+        call: Node<'v>,
+        lp: Option<Node<'v>>,
+    ) -> Option<bool> {
+        let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
+        if let Entry::Vacant(slot) = self.loops.entry(lp.index) {
+            slot.insert(pages_of(values, lp)?);
         }
-        let passes = chain_arguments(call).into_iter().any(|argument| referenced_names(argument).iter().any(|name| results.contains(name)));
-        passes || !page_names(call, lp).is_empty()
+        let Some(pages) = self.loops.get(&lp.index).filter(|pages| !pages.walked.is_empty()) else {
+            return Some(false);
+        };
+        let inputs = chain_arguments(call);
+        for variable in &pages.walked {
+            for reference in values.scopes.references(*variable) {
+                let taken = inputs.iter().any(|input| input.contains(reference.identifier));
+                if taken && (pages.drained.contains(variable) || values.is_whole_part(reference.identifier)?) {
+                    return Some(true);
+                }
+            }
+        }
+        let read = pages_read_by(values.scopes, call, lp);
+        Some(!read.drained.is_empty() || !read.walked.is_empty())
     }
 }

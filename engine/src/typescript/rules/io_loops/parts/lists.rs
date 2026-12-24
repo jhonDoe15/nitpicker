@@ -1,8 +1,8 @@
 //! `part-lists.mts`: a value whose items are parts of a list, judged by the name of the helper that made it.
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::loop_repeats::names::callee_name;
-use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const MANY_PARTS: [&str; 4] = ["chunks", "chunked", "batches", "batched"];
@@ -12,7 +12,8 @@ const FETCHING_VERBS: [&str; 15] = [
     "get", "fetch", "find", "load", "read", "query", "next", "take", "claim", "receive", "poll", "pull", "dequeue",
     "pop", "current",
 ];
-const LABEL_WORDS: [&str; 8] = ["id", "key", "name", "number", "index", "size", "count", "label"];
+const LABEL_WORDS: [&str; 12] =
+    ["id", "key", "name", "number", "index", "size", "count", "label", "row", "item", "record", "entity"];
 
 fn words_of_call(node: Node) -> Vec<String> {
     if node.is("CallExpression") { words_of(&callee_name(node.node("callee"))) } else { Vec::new() }
@@ -28,11 +29,27 @@ fn splits_into_parts(call: Node) -> bool {
         && (has_word(&words, &MANY_PARTS) || (has_word(&words, &ONE_PART) && !has_word(&words, &FETCHING_VERBS)))
 }
 
-/// `makesParts`: a call named like a chunk helper, but not one that names a label of the part (`batchId(row)`).
+/// `makesParts`: a call named like a chunk helper that is given a list, but not one that names a label of the part (`batchId(row)`).
 pub fn makes_parts(node: Node) -> bool {
     let words = words_of_call(node);
-    (has_word(&words, &MANY_PARTS) || has_word(&words, &ONE_PART))
+    let mut ends = words.first().into_iter().chain(words.last());
+    !node.nodes("arguments").is_empty()
+        && ends.any(|word| MANY_PARTS.contains(&word.as_str()) || ONE_PART.contains(&word.as_str()))
         && !words.last().is_some_and(|word| LABEL_WORDS.contains(&word.as_str()))
+}
+
+/// `keptValue`: the (awaited) value of a variable that is never written again.
+fn kept_value<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>) -> Option<Node<'v>> {
+    let variable = scopes.variable_by_name(&name.name()?, name.start())?;
+    let definitions = scopes.defs(variable);
+    let [definition] = definitions.as_slice() else { return None };
+    let rewritten = scopes.references(variable).iter().any(|other| other.write && other.identifier != definition.name);
+    if definition.kind != DefKind::Variable || rewritten {
+        return None;
+    }
+    let init = unwrap(definition.node.node("init")?, TYPE_WRAPPERS);
+    let value = if init.is("AwaitExpression") { init.node("argument")? } else { init };
+    Some(unwrap(value, TYPE_WRAPPERS))
 }
 
 /// `holdsParts`.
@@ -44,5 +61,5 @@ pub fn holds_parts<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     {
         return true;
     }
-    target.is("Identifier") && resolve_constant(scopes, Some(target)).is_some_and(splits_into_parts)
+    target.is("Identifier") && kept_value(scopes, target).is_some_and(splits_into_parts)
 }

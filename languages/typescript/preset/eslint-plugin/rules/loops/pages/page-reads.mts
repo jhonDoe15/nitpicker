@@ -9,7 +9,7 @@ import {
   innerCalls,
   outerCalls,
   type Call,
-} from './chain-execution.mts';
+} from '../builders/chain-execution.mts';
 
 const PAGE_KEYS = new Set(['take', 'limit', 'batchSize', 'pageSize', 'perPage', 'first', 'size']);
 const PAGE_METHODS = new Set(['take', 'limit', 'top']);

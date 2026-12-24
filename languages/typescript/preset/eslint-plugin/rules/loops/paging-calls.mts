@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { contains, type VisitorKeys } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
-import { pageOffsets } from './builders/page-reads.mts';
+import { pageOffsets } from './pages/page-reads.mts';
 import {
   descendants,
   isIdentifierAssignment,
