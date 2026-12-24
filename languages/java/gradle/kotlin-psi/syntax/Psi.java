@@ -1,6 +1,8 @@
 package nitpicker.kotlinpsi.syntax;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +70,12 @@ public final class Psi {
             && qualified.getSelectorExpression() == selector
         ? qualified.getReceiverExpression()
         : null;
+  }
+
+  public static List<PsiElement> childrenReversed(PsiElement element) {
+    List<PsiElement> children = new ArrayList<>(Arrays.asList(element.getChildren()));
+    Collections.reverse(children);
+    return children;
   }
 
   public static List<String> annotationNames(KtAnnotated annotated) {
