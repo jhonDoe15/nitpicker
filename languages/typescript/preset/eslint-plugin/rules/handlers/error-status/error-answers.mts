@@ -84,21 +84,46 @@ function importsHono(code: SourceCode): boolean {
   );
 }
 
+function staticKind(code: SourceCode, root: TSESTree.Identifier): Answer['kind'] | undefined {
+  return isStaticOwner(code, root) ? 'static' : undefined;
+}
+
+function parameterKind(
+  code: SourceCode,
+  root: TSESTree.Identifier,
+  chained: boolean,
+): Answer['kind'] | undefined {
+  if (RESPONSE_NAMES.has(root.name)) {
+    return RESPONSE;
+  }
+  return !chained && CONTEXT_NAMES.has(root.name) && importsHono(code) ? 'context' : undefined;
+}
+
 function kindOf(
   code: SourceCode,
   root: TSESTree.Identifier,
   chained: boolean,
 ): Answer['kind'] | undefined {
   if (!chained && STATIC_OWNERS.has(root.name)) {
-    return isStaticOwner(code, root) ? 'static' : undefined;
+    return staticKind(code, root);
   }
-  if (definitionOf(code, root)?.type !== DefinitionType.Parameter) {
-    return undefined;
-  }
-  if (RESPONSE_NAMES.has(root.name)) {
-    return RESPONSE;
-  }
-  return !chained && CONTEXT_NAMES.has(root.name) && importsHono(code) ? 'context' : undefined;
+  return definitionOf(code, root)?.type === DefinitionType.Parameter
+    ? parameterKind(code, root, chained)
+    : undefined;
+}
+
+function answersWith(kind: Answer['kind'] | undefined, method: string): kind is Answer['kind'] {
+  return kind === RESPONSE || (kind !== undefined && method === 'json');
+}
+
+function setsStatusInChain(links: readonly TSESTree.Node[]): boolean {
+  return links.some((link) => {
+    const name =
+      link.type === AST_NODE_TYPES.CallExpression
+        ? namedMember(link.callee)?.property.name
+        : undefined;
+    return name !== undefined && STATUS_CALLS.has(name);
+  });
 }
 
 /** The response a call sends when it gives no status of its own in the call chain. */
@@ -113,13 +138,10 @@ export function answerOf(code: SourceCode, call: TSESTree.CallExpression): Answe
     return undefined;
   }
   const kind = kindOf(code, root, links.length > 1);
-  if (kind === undefined || (kind !== RESPONSE && callee.property.name !== 'json')) {
+  if (!answersWith(kind, callee.property.name)) {
     return undefined;
   }
-  const names = links.map((link) =>
-    link.type === AST_NODE_TYPES.CallExpression ? namedMember(link.callee)?.property.name : '',
-  );
-  return names.some((name) => name !== undefined && STATUS_CALLS.has(name))
+  return setsStatusInChain(links)
     ? undefined
     : { body: call.arguments[0], settings: call.arguments[1], root, kind };
 }
@@ -142,8 +164,8 @@ export function isErrorBody(body: TSESTree.Node | undefined): boolean {
   return (
     keys.every((key) => key !== undefined && !OUTCOME_KEYS.has(key)) &&
     literal.properties.some(
-      (property, index) =>
-        ERROR_KEYS.has(keys[index] ?? '') &&
+      (property) =>
+        ERROR_KEYS.has(String(keyName(property))) &&
         property.type === AST_NODE_TYPES.Property &&
         !isAbsent(property.value),
     )

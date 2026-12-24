@@ -106,10 +106,7 @@ function namespaceCall(
   return undefined;
 }
 
-export function libraryCall(node: TypeScript.Node): LibraryCall | undefined {
-  if (!ts.isCallExpression(node)) {
-    return undefined;
-  }
+export function libraryCall(node: TypeScript.CallExpression): LibraryCall | undefined {
   const callee = node.expression;
   const base = baseIdentifier(callee);
   const library = base === undefined ? undefined : libraryOf(base);

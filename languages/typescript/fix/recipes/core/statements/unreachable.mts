@@ -66,6 +66,14 @@ function usedFromReachable(
     .some(({ references }) => references.some(({ identifier }) => !within(identifier, range)));
 }
 
+function replacement(text: string, range: TextSpan, hoisted: readonly string[]) {
+  const kept = hoisted.length === 0 ? '' : `var ${hoisted.join(', ')};`;
+  const lines = withOwnLines(text, range);
+  const whole = lines.start !== range.start || lines.end !== range.end;
+  const indent = text.slice(lines.start, range.start);
+  return { ...lines, text: whole && kept !== '' ? `${indent}${kept}\n` : kept };
+}
+
 function deleted(request: CoreRequest): CorePlan {
   const { text, sourceCode, node, range } = request;
   const statements = listOf(node).filter((statement) => within(statement, range));
@@ -82,11 +90,7 @@ function deleted(request: CoreRequest): CorePlan {
   if (hasComment(sourceCode, range)) {
     return { declined: 'the unreachable code holds a comment' };
   }
-  const kept = hoisted.length === 0 ? '' : `var ${hoisted.join(', ')};`;
-  const lines = withOwnLines(text, range);
-  const whole = lines.start !== range.start || lines.end !== range.end;
-  const indent = text.slice(lines.start, range.start);
-  return { edits: [{ ...lines, text: whole && kept !== '' ? `${indent}${kept}\n` : kept }] };
+  return { edits: [replacement(text, range, hoisted)] };
 }
 
 export const unreachableRecipe = coreRuleRecipe(CORE_RECIPES.unreachable, deleted);

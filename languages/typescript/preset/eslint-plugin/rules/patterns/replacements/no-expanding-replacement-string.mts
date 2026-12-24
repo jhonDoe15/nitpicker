@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices } from '../../security/security-values.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 import { hasDollarGuard } from './dollar-guards.mts';
@@ -6,6 +6,26 @@ import { isCallable, isSafeReplacement, isStringType } from './replacement-value
 
 type Docs = { readonly requiresTypeChecking: boolean };
 const REPLACE_METHODS = new Set<string>(['replace', 'replaceAll']);
+
+type Replacing = {
+  readonly context: Parameters<typeof hasDollarGuard>[0];
+  readonly typeOf: Parameters<typeof isSafeReplacement>[1];
+};
+
+function isTwoArgumentReplace(method: string, call: TSESTree.CallExpression): boolean {
+  return REPLACE_METHODS.has(method) && call.arguments.length === 2;
+}
+
+function isKeptLiterally(
+  { context, typeOf }: Replacing,
+  replacement: TSESTree.Expression,
+): boolean {
+  return (
+    isCallable(typeOf(replacement)) ||
+    isSafeReplacement(context, typeOf, replacement) ||
+    hasDollarGuard(context, replacement)
+  );
+}
 
 export const rule: TSESLint.RuleModule<'expandingReplacement', [], Docs> = {
   meta: {
@@ -33,14 +53,11 @@ export const rule: TSESLint.RuleModule<'expandingReplacement', [], Docs> = {
         const [, replacement] = node.arguments;
         if (
           node.callee.type !== AST_NODE_TYPES.MemberExpression ||
-          !REPLACE_METHODS.has(method) ||
-          node.arguments.length !== 2 ||
+          !isTwoArgumentReplace(method, node) ||
           replacement === undefined ||
           replacement.type === AST_NODE_TYPES.SpreadElement ||
           !isStringType(typeOf(node.callee.object)) ||
-          isCallable(typeOf(replacement)) ||
-          isSafeReplacement(context, typeOf, replacement) ||
-          hasDollarGuard(context, replacement)
+          isKeptLiterally({ context, typeOf }, replacement)
         ) {
           return;
         }

@@ -71,3 +71,23 @@ describe('context roots of a config that lists files outside the project or inst
     expect(contextRoots(configPath, root, readLayout())).toEqual([]);
   });
 });
+
+describe('context-only files of a config with project references', () => {
+  it('reads both programs with the referenced project', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'context-only-references-')));
+    roots.push(root);
+    mkdirSync(path.join(root, 'lib'));
+    writeFileSync(path.join(root, 'lib/a.ts'), 'export const a = 1;\n');
+    writeFileSync(path.join(root, 'lib/tsconfig.json'), '{"compilerOptions":{"composite":true}}');
+    writeFileSync(path.join(root, 'env.d.ts'), 'declare const env: string;\n');
+    const configPath = path.join(root, 'tsconfig.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({ files: ['env.d.ts'], references: [{ path: './lib' }] }),
+    );
+
+    expect([...contextOnlyFiles(configPath, root, { layout: readLayout(), ts })]).toEqual([
+      'env.d.ts',
+    ]);
+  });
+});

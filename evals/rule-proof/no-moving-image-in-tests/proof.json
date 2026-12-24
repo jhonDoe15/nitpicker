@@ -1,0 +1,59 @@
+{
+  "issue": 4973,
+  "language": "typescript",
+  "rules": ["no-moving-image-in-tests"],
+  "expect": "Reports a container started in test code from an image with no tag or :latest. No wrong reports.",
+  "cases": [
+    {
+      "name": "minio-latest",
+      "kind": "fix",
+      "repo": "https://github.com/nelsontloz/PhotoX",
+      "commit": "704c9443c74f1bbefac93783199ec1341c71fce3",
+      "fixed": "f8143beca370d2c9450efaf696f08fa44389a3db",
+      "files": ["apps/file-storage-service/test/integration/test-setup.ts"],
+      "at": [
+        {
+          "file": "apps/file-storage-service/test/integration/test-setup.ts",
+          "lines": [29, 29]
+        }
+      ]
+    },
+    {
+      "name": "budibase-containers",
+      "kind": "sample",
+      "repo": "https://github.com/Budibase/budibase",
+      "commit": "95957281bd090d6b11a622eae6ab0700f4887ee3",
+      "files": [
+        "globalSetup.ts",
+        "packages/backend-core/src/redis/tests/redis.spec.ts",
+        "packages/backend-core/tests/core/utilities/testContainerUtils.ts",
+        "packages/backend-core/tests/core/utilities/utils/queue.ts",
+        "packages/server/src/automations/tests/scenarios/rehydrate.spec.ts",
+        "packages/server/src/integrations/tests/redisConnection.spec.ts",
+        "packages/server/src/integrations/tests/utils/dynamodb.ts",
+        "packages/server/src/integrations/tests/utils/elasticsearch.ts",
+        "packages/server/src/integrations/tests/utils/mariadb.ts",
+        "packages/server/src/integrations/tests/utils/mongodb.ts",
+        "packages/server/src/integrations/tests/utils/mssql.ts",
+        "packages/server/src/integrations/tests/utils/mysql.ts",
+        "packages/server/src/integrations/tests/utils/oracle.ts",
+        "packages/server/src/integrations/tests/utils/postgres.ts",
+        "packages/server/src/sdk/workspace/ai/rag/ragQueue.spec.ts",
+        "packages/server/src/sdk/workspace/oauth2/tests/utils.spec.ts",
+        "packages/worker/src/tests/utils/oidc.ts"
+      ]
+    },
+    {
+      "name": "testcontainers-node-modules",
+      "kind": "sample",
+      "repo": "https://github.com/testcontainers/testcontainers-node",
+      "commit": "162ab42035bb337050e1e2225a8abd52ebf1795c",
+      "files": [
+        "packages/modules/redis/src",
+        "packages/modules/postgresql/src",
+        "packages/modules/mssqlserver/src",
+        "packages/modules/kafka/src"
+      ]
+    }
+  ]
+}

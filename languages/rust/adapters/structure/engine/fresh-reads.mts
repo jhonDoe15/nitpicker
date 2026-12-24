@@ -1,5 +1,6 @@
 import type { TreeNode } from '../../../../../shared/near-duplicates/tree/tree-types.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { foldTree } from '../../../../../shared/traversal.mts';
 import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-types.mts';
 
 const RANGES = new Set(['..', '..=']);
@@ -13,11 +14,14 @@ function isFreshAtEveryRead(node: TreeNode, changing: ReadonlySet<string>): bool
   return reads && name !== undefined && changing.has(name);
 }
 
-function marked(node: TreeNode, changing: ReadonlySet<string>): TreeNode {
-  const children = node.children.map((child) => marked(child, changing));
-  return isFreshAtEveryRead(node, changing)
-    ? { ...node, children, unstable: true }
-    : { ...node, children };
+function marked(root: TreeNode, changing: ReadonlySet<string>): TreeNode {
+  return foldTree<TreeNode, undefined, TreeNode>(root, undefined, {
+    expand: (node) => node.children.map((child) => [child, undefined]),
+    combine: (node, _context, children) =>
+      isFreshAtEveryRead(node, changing)
+        ? { ...node, children, unstable: true }
+        : { ...node, children },
+  });
 }
 
 export function withFreshReads(unit: FactUnit): FactUnit {

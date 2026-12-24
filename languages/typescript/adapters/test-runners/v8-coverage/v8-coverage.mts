@@ -14,7 +14,13 @@ import {
 } from './executed-script.mts';
 import { unmappedNodeFilter } from './mapped-nodes.mts';
 import { type Coverage, mergedCoverage } from './merge-coverage.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  messageOf,
+  textOf,
+} from '../../../../../shared/values/readers.mts';
 
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 import { PLAIN_SCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
@@ -61,7 +67,7 @@ function untouchedFunctions(code: string): FunctionCoverage[] {
   ];
 }
 
-function coverageOfFile(file: string, data: object): Coverage | undefined {
+export function coverageOfFile(file: string, data: object): Coverage | undefined {
   const entries = Object.entries(data);
   const entry =
     entries.find(([key]) => path.resolve(key) === file) ??
@@ -85,10 +91,9 @@ async function fileCoverage(script: CoveredScript): Promise<Coverage | undefined
     });
     return coverageOfFile(file, data);
   } catch (error) {
-    throw new Error(
-      `Could not read the coverage of ${file}: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+    throw new Error(`Could not read the coverage of ${file}: ${messageOf(error)}`, {
+      cause: error,
+    });
   }
 }
 

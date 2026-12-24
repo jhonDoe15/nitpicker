@@ -76,14 +76,21 @@ export async function asksGlobalDiagnostics(
   return files === undefined || needsGlobalDiagnostics(options, await program.getSourceFileNames());
 }
 
+function lacksModernLibrary(
+  { lib, noLib, libReplacement }: Readonly<Record<string, unknown>>,
+  version: number | undefined,
+): boolean {
+  const modern = libraryMatches(lib, MODERN_LIB, version === undefined || version >= ES2018);
+  return noLib === true || libReplacement === true || !modern;
+}
+
 async function needsGlobalDiagnostics(
   options: Readonly<Record<string, unknown>>,
   fileNames: readonly string[],
 ): Promise<boolean> {
-  const { lib, noLib, libReplacement, target } = options;
+  const { lib, target } = options;
   const version = typeof target === 'number' ? target : undefined;
-  const modern = libraryMatches(lib, MODERN_LIB, version === undefined || version >= ES2018);
-  if (noLib === true || libReplacement === true || !modern) {
+  if (lacksModernLibrary(options, version)) {
     return true;
   }
   if (libraryMatches(lib, DISPOSABLE_LIB, version === ES_NEXT)) {

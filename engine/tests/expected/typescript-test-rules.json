@@ -7191,6 +7191,60 @@
   44
  ],
  [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  7,
+  46,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  7,
+  53
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  8,
+  49,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  8,
+  66
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  9,
+  43,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  9,
+  48
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  10,
+  46,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  10,
+  53
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  14,
+  11,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  14,
+  21
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  20,
+  44,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  20,
+  49
+ ],
+ [
   "hermetic-git-in-tests/06.ts",
   "nitpicker/hermetic-git-in-tests",
   10,

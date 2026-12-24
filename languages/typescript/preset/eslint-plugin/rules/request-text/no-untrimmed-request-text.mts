@@ -16,10 +16,7 @@ type Use = { readonly node: TypeScript.Node; readonly name: string };
 type Finding = { readonly anchor: TypeScript.Node; readonly name: string };
 
 function scopeOf(node: TypeScript.Node): TypeScript.Node {
-  const scope = ancestorsOf(node).find(
-    (current) => ts.isFunctionLike(current) || ts.isSourceFile(current),
-  );
-  return scope ?? node.getSourceFile();
+  return ancestorsOf(node).find((current) => ts.isFunctionLike(current)) ?? node.getSourceFile();
 }
 
 function walk(root: TypeScript.Node, visit: (node: TypeScript.Node) => void): void {
@@ -32,11 +29,18 @@ function walk(root: TypeScript.Node, visit: (node: TypeScript.Node) => void): vo
   }
 }
 
+function isBindingName(identifier: TypeScript.Identifier): boolean {
+  const { parent } = identifier;
+  return (
+    (ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent)) &&
+    parent.name === identifier
+  );
+}
+
 function isDeclarationName(identifier: TypeScript.Identifier): boolean {
   const { parent } = identifier;
   return (
-    ((ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent)) &&
-      parent.name === identifier) ||
+    isBindingName(identifier) ||
     (ts.isPropertyAccessExpression(parent) && parent.name === identifier) ||
     (ts.isPropertyAssignment(parent) && parent.name === identifier) ||
     (ts.isBindingElement(parent) && parent.propertyName === identifier)
@@ -148,23 +152,18 @@ export const rule: TSESLint.RuleModule<'untrimmed'> = {
           return;
         }
         const { file, checker } = sourceOf(context);
-        const reported = new Set<number>();
-        for (const { anchor, name } of [
-          ...bindingFindings(file, checker),
-          ...directFindings(file),
-        ]) {
-          if (!reported.has(anchor.pos)) {
-            reported.add(anchor.pos);
-            const { sourceCode } = context;
-            context.report({
-              loc: {
-                start: sourceCode.getLocFromIndex(anchor.getStart(file)),
-                end: sourceCode.getLocFromIndex(anchor.getEnd()),
-              },
-              messageId: 'untrimmed',
-              data: { name },
-            });
-          }
+        const findings = [...bindingFindings(file, checker), ...directFindings(file)];
+        const firstAt = new Map(findings.reverse().map((each) => [each.anchor.pos, each]));
+        const { sourceCode } = context;
+        for (const { anchor, name } of firstAt.values()) {
+          context.report({
+            loc: {
+              start: sourceCode.getLocFromIndex(anchor.getStart(file)),
+              end: sourceCode.getLocFromIndex(anchor.getEnd()),
+            },
+            messageId: 'untrimmed',
+            data: { name },
+          });
         }
       },
     };

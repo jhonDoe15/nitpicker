@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { BASE, appliedFiles, filesOf } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
 
-const recipe = javaExtractInProcess;
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 function plan(files: readonly RecipeSource[], root = '/nonexistent') {
   const { fixes, notes = [] } = recipe.plan({ files, projectRoot: root });

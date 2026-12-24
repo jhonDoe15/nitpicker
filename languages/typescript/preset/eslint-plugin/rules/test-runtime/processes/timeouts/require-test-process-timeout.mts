@@ -32,8 +32,12 @@ function shadowedRequire(context: Context, variable: TSESLint.Scope.Variable): b
   return (
     callee?.type === AST_NODE_TYPES.Identifier &&
     callee.name === 'require' &&
-    (variableNamed(context.sourceCode, callee)?.defs.length ?? 0) > 0
+    isDeclared(context, callee)
   );
+}
+
+function isDeclared(context: Context, identifier: TSESTree.Identifier): boolean {
+  return (variableNamed(context.sourceCode, identifier)?.defs.length ?? 0) > 0;
 }
 
 function methodOf(
@@ -42,22 +46,21 @@ function methodOf(
   bindings: ModuleBindings,
 ): string | undefined {
   const identifier = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
-  if (identifier.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const variable = variableNamed(context.sourceCode, identifier);
-  if (variable?.scope.block.type !== AST_NODE_TYPES.Program) {
-    return undefined;
-  }
-  if (shadowedRequire(context, variable)) {
-    return undefined;
-  }
-  if (variable.references.some((reference) => reference.isWrite() && !reference.init)) {
+  if (identifier.type !== AST_NODE_TYPES.Identifier || !isModuleBinding(context, identifier)) {
     return undefined;
   }
   return callee.type === AST_NODE_TYPES.MemberExpression && bindings.namespaces.has(identifier.name)
     ? memberName(callee)
     : importedCalleeName(callee, bindings);
+}
+
+function isModuleBinding(context: Context, identifier: TSESTree.Identifier): boolean {
+  const variable = variableNamed(context.sourceCode, identifier);
+  return (
+    variable?.scope.block.type === AST_NODE_TYPES.Program &&
+    !shadowedRequire(context, variable) &&
+    !variable.references.some((reference) => reference.isWrite() && !reference.init)
+  );
 }
 
 function defaultTimeoutMs(context: Context): number {

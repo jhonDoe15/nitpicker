@@ -20,15 +20,20 @@ export function nextRuleCrash(
     return undefined;
   }
   const groups = CRASH.exec(result.stderr)?.groups;
-  if (groups?.['file'] === undefined || groups['rule'] === undefined) {
+  if (groups === undefined) {
     return undefined;
   }
-  const file = path.relative(projectRoot, groups['file']).replaceAll('\\', '/');
+  const file = fileInside(projectRoot, String(groups['file']));
+  if (file === undefined || skipped.some((crash) => crash.file === file)) {
+    return undefined;
+  }
+  return { file, rule: String(groups['rule']), error: String(groups['error']).trim() };
+}
+
+function fileInside(projectRoot: string, crashed: string): string | undefined {
+  const file = path.relative(projectRoot, crashed).replaceAll('\\', '/');
   const outside = /^\.\.(?:\/|$)/u.test(file) || path.isAbsolute(file) || file.length === 0;
-  if (outside || skipped.some((crash) => crash.file === file)) {
-    return undefined;
-  }
-  return { file, rule: groups['rule'], error: (groups['error'] ?? '').trim() };
+  return outside ? undefined : file;
 }
 
 export function skippedFileArguments(skipped: readonly RuleCrash[]): string[] {

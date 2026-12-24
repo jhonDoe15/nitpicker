@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { memberName, staticKey, typeServices, type Context } from '../security/security-values.mts';
 import { chainOf } from '../typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { isCall, outermostOf, TYPE_WRAPPERS, type CallLike } from '../typed/syntax-views.mts';
 import {
   calledName,
@@ -48,8 +49,7 @@ function isInner(node: TSESTree.Node): node is Inner {
 }
 
 function outerOf(node: Inner): Inner {
-  const outer = outermostOf(node, TYPE_WRAPPERS);
-  return isInner(outer) ? outer : node;
+  return lastOf([outermostOf(node, TYPE_WRAPPERS)].filter(isInner), node);
 }
 
 function methodCall(member: TSESTree.MemberExpression): MemberCall | undefined {
@@ -114,6 +114,22 @@ function isHandlingCall(scope: EmitterScope, call: CallLike, argument: TSESTree.
   );
 }
 
+function isLocalImport(definition: TSESLint.Scope.Definition): boolean {
+  return (
+    definition.type === DefinitionType.ImportBinding &&
+    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
+    definition.parent.source.value.startsWith('.')
+  );
+}
+
+function isProjectDefinition(definition: TSESLint.Scope.Definition): boolean {
+  return (
+    definition.type === DefinitionType.FunctionName ||
+    definition.type === DefinitionType.ClassName ||
+    isLocalImport(definition)
+  );
+}
+
 function isProjectCallee(context: Context, callee: TSESTree.Node): boolean {
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
     return callee.object.type === AST_NODE_TYPES.ThisExpression;
@@ -122,16 +138,7 @@ function isProjectCallee(context: Context, callee: TSESTree.Node): boolean {
     return false;
   }
   const definition = findVariable(context, callee, callee.name)?.defs.at(0);
-  if (definition === undefined) {
-    return false;
-  }
-  return (
-    definition.type === DefinitionType.FunctionName ||
-    definition.type === DefinitionType.ClassName ||
-    (definition.type === DefinitionType.ImportBinding &&
-      definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
-      definition.parent.source.value.startsWith('.'))
-  );
+  return definition !== undefined && isProjectDefinition(definition);
 }
 
 function argumentOutcome(scope: EmitterScope, call: CallLike, argument: TSESTree.Node): Outcome {
@@ -140,9 +147,6 @@ function argumentOutcome(scope: EmitterScope, call: CallLike, argument: TSESTree
   }
   const index = call.arguments.findIndex((each) => each === argument);
   const services = typeServices(scope.context);
-  if (index === -1) {
-    return NEUTRAL;
-  }
   if (services === undefined) {
     return isProjectCallee(scope.context, call.callee) ? ESCAPED : NEUTRAL;
   }
@@ -159,11 +163,10 @@ function isContainer(node: TSESTree.Node): node is Container {
 }
 
 function containerRoot(node: Inner): Inner {
-  return (
-    chainOf<Inner>(node, (current) =>
-      isContainer(current.parent) ? current.parent : undefined,
-    ).at(-1) ?? node
+  const chain = chainOf<Inner>(node, (current) =>
+    isContainer(current.parent) ? current.parent : undefined,
   );
+  return lastOf(chain, node);
 }
 
 function isReaderInput(scope: EmitterScope, property: TSESTree.Property): boolean {
@@ -190,25 +193,30 @@ function escapeOutcome(parent: TSESTree.Node, node: TSESTree.Node): Outcome {
   return field !== undefined && Reflect.get(parent, field) === node ? ESCAPED : NEUTRAL;
 }
 
+function isContained(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    (parent.type === AST_NODE_TYPES.Property && parent.value === node) ||
+    parent.type === AST_NODE_TYPES.ArrayExpression
+  );
+}
+
+function isAwaitedIteration(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return parent.type === AST_NODE_TYPES.ForOfStatement && parent.await && parent.right === node;
+}
+
 function referenceOutcome(scope: EmitterScope, reference: Inner): Outcome {
   const node = outerOf(reference);
   const { parent } = node;
   if (parent.type === AST_NODE_TYPES.MemberExpression && parent.object === node) {
     return receiverOutcome(scope.context, parent);
   }
-  if (parent.type === AST_NODE_TYPES.ForOfStatement && parent.await && parent.right === node) {
+  if (isAwaitedIteration(parent, node)) {
     return HANDLED;
   }
   if (isCall(parent) && parent.callee !== node) {
     return argumentOutcome(scope, parent, node);
   }
-  if (
-    (parent.type === AST_NODE_TYPES.Property && parent.value === node) ||
-    parent.type === AST_NODE_TYPES.ArrayExpression
-  ) {
-    return containedOutcome(scope, node);
-  }
-  return escapeOutcome(parent, node);
+  return isContained(parent, node) ? containedOutcome(scope, node) : escapeOutcome(parent, node);
 }
 
 export function referencesOutcome(

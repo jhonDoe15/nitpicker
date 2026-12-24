@@ -1,4 +1,5 @@
-import { packageOf as untypedPackageOf } from '../java-sources.mts';
+import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
+import { packageOf } from '../java-sources.mts';
 import type { ProjectText } from '../project-texts.mts';
 import { wordsIn } from './public-declarations.mts';
 
@@ -8,8 +9,6 @@ export type TypeName = {
   readonly simpleName: string;
 };
 
-const packageOf: (text: string) => string = untypedPackageOf;
-
 const DOTTED = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/gu;
 const WILDCARD = /^\s*import\s+(?:static\s+)?([\w$.]+)\.\*/gmu;
 const LITERAL = /"((?:\\.|[^"\\\n])*)"/gu;
@@ -18,10 +17,6 @@ const CLASS_LITERAL = /([A-Za-z_$][\w$]*)(?:\.class|::class)(?![\w$])/gu;
 function prefixesOf(dotted: string): string[] {
   const parts = dotted.split('.');
   return parts.map((_, index) => parts.slice(0, index + 1).join('.'));
-}
-
-function captured(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
 }
 
 function composes(literal: string, packageName: string): boolean {
@@ -35,11 +30,11 @@ function namedInCode(
 ): string[] {
   const own = packageOf(code);
   const spelled = (code.match(DOTTED) ?? []).flatMap(prefixesOf);
-  const imported = new Set(captured(code, WILDCARD));
+  const imported = new Set(firstGroups(code, WILDCARD));
   const words = new Set(imported.size === 0 ? [] : wordsIn(code));
-  const literals = captured(named, LITERAL);
+  const literals = firstGroups(named, LITERAL);
   const handedOut = new Set([
-    ...captured(code, CLASS_LITERAL),
+    ...firstGroups(code, CLASS_LITERAL),
     ...literals.map((literal) => literal.split('.').at(-1) ?? ''),
   ]);
   const spelledInText = new Set(
@@ -61,19 +56,14 @@ export function namedOutside(
   texts: readonly ProjectText[],
   types: ReadonlyMap<string, TypeName>,
 ): Set<string> {
-  const found = new Set<string>();
-  const resourceWords = new Set<string>();
-  for (const { code, named } of texts) {
-    if (code === undefined) {
-      for (const word of wordsIn(named)) {
-        resourceWords.add(word);
-      }
-    } else {
-      for (const name of namedInCode({ named, code }, types)) {
-        found.add(name);
-      }
-    }
-  }
+  const resourceWords = new Set(
+    texts.flatMap(({ code, named }) => (code === undefined ? wordsIn(named) : [])),
+  );
+  const found = new Set(
+    texts.flatMap(({ code, named }) =>
+      code === undefined ? [] : namedInCode({ named, code }, types),
+    ),
+  );
   for (const { className, simpleName } of types.values()) {
     if (resourceWords.has(simpleName)) {
       found.add(className);

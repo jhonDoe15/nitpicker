@@ -1,6 +1,6 @@
 import { RESOLVER_QUERY_PER_PARENT } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect, pathPhrase, splitPath } from '../effects/subject.mts';
+import { parseEffect, pathPhrase, splitPath } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const STRAWBERRY_ADVICE =

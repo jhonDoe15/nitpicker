@@ -77,7 +77,7 @@ function whyOf(id: string, sets: readonly RuleSet[]): string | undefined {
   }
   const own = sets.find(({ rules }) => rules.has(id));
   return own === undefined
-    ? (PLUGIN_WHY[id.split('/')[0] ?? ''] ?? WHY.extra)
+    ? (PLUGIN_WHY[id.split('/', 1).join('')] ?? WHY.extra)
     : WHY_OF_SET.get(own.id);
 }
 
@@ -142,7 +142,20 @@ function fixablePresets(analyzers: Readonly<Record<string, readonly string[]>>):
     .map(([preset]) => preset);
 }
 
-function entryOf(
+function fixingFields(
+  id: string,
+  facts: RuleFacts,
+  analyzers: Readonly<Record<string, readonly string[]>>,
+): { readonly fixableIn?: readonly string[]; readonly suggestedIn?: readonly string[] } {
+  const fixableIn = fixerRuns(id, facts) ? fixablePresets(analyzers) : [];
+  const suggestedIn = suggestionApplies(id) ? fixablePresets(analyzers) : [];
+  return {
+    ...(fixableIn.length === 0 ? {} : { fixableIn }),
+    ...(suggestedIn.length === 0 ? {} : { suggestedIn }),
+  };
+}
+
+export function entryOf(
   id: string,
   byVariant: Readonly<Record<string, RuleFacts | undefined>>,
   sets: readonly RuleSet[],
@@ -160,8 +173,6 @@ function entryOf(
       .filter(([, tools]) => tools.length > 0),
   );
   const scope = scopeOf(id, Object.keys(analyzers));
-  const fixableIn = fixerRuns(id, facts) ? fixablePresets(analyzers) : [];
-  const suggestedIn = suggestionApplies(id) ? fixablePresets(analyzers) : [];
   const forms = formsOf(facts, id);
   return ruleEntry({
     tool: 'eslint',
@@ -176,8 +187,7 @@ function entryOf(
     ...(facts.url === undefined
       ? {}
       : { links: [{ label: 'Rule documentation', url: facts.url }] }),
-    ...(fixableIn.length === 0 ? {} : { fixableIn }),
-    ...(suggestedIn.length === 0 ? {} : { suggestedIn }),
+    ...fixingFields(id, facts, analyzers),
     docs: docsOf(id),
     exception: { key: 'exceptions', rule: id },
   });

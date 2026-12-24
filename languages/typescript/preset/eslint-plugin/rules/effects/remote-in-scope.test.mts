@@ -21,6 +21,8 @@ ruleTester.run('no-remote-call-in-transaction', inTransaction, {
     `${runner} if (ok) await runner.commitTransaction(); else await runner.rollbackTransaction(); await fetch(url);`,
     `${runner} if (ok) await runner.commitTransaction(); else return; await fetch(url);`,
     `${runner} if (ok) await runner.commitTransaction(); else throw new Error('no'); await fetch(url);`,
+    `${runner} if (a) await runner.commitTransaction(); else if (b) await runner.commitTransaction(); else await runner.rollbackTransaction(); await fetch(url);`,
+    'await steps[0](async () => { await fetch(url); });',
   ]),
   invalid: [
     `${runner} switch (mode) { case 'a': await fetch(url); break; default: await runner.commitTransaction(); }`,
@@ -34,6 +36,10 @@ ruleTester.run('no-remote-call-in-transaction', inTransaction, {
     `${runner} await runner.manager.save(order); await axiosClient.post(url); await runner.commitTransaction();`,
     'const t = await sequelize.transaction(); await orderRepository.save(o); await fetch(url); await t.commit();',
     'await db.transaction(async (tx) => { await Promise.all(ids.map((id) => tx.insert(id))); await fetch(url); });',
+    `${runner} await runner.manager.save(order); await steps[0](); await factory()(); await fetch(url);`,
+    `${runner} switch (mode) { case 'a': await runner.commitTransaction(); break; case 'b': await runner.rollbackTransaction(); break; } await fetch(url);`,
+    `${runner} if (ok) {} else { await runner.commitTransaction(); } await fetch(url);`,
+    'await prisma.$transaction(async (tx) => { await tx.order.create({}); await fetch(url).then((response) => response.json()); });',
   ].map((code) => ({ code, errors: [{ messageId: 'transaction' }] })),
 });
 
@@ -58,6 +64,8 @@ ruleTester.run('no-remote-call-under-lock', underLock, {
     'const release = await mutex.acquire(); try { await fetch(url); } finally { release(); }',
     'await mutex.runExclusive(async () => { if (closed) { return; } await fetch(url); });',
     'const release = await mutex.acquire(); if (busy) { release(); return; } await fetch(url); release();',
+    'mutex.runExclusive(async () => { await fetch(url); });',
+    'await mutex.runExclusive(async () => { await api.get(url).fetch(); });',
   ].map((code) => ({ code, errors: [{ messageId: 'lock' }] })),
 });
 

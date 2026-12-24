@@ -76,9 +76,12 @@ function detached(scanned: Scanned, open: number, close: number): Flagged[] {
     if (/\b(?:private|override)\b/.test(modifiers) || !TEST_NAME.test(name)) {
       return [];
     }
-    return annotatedBefore(body, index)
-      ? []
-      : [{ rule: DETACHED_TEST_CASE, offset: open + index, subject: name }];
+    if (annotatedBefore(body, index)) {
+      return [];
+    }
+    const from = open + match.index + match[0].indexOf(name, lead.length + indent.length);
+    const subject = scanned.source.slice(from, from + name.length);
+    return [{ rule: DETACHED_TEST_CASE, offset: open + index, subject }];
   });
 }
 

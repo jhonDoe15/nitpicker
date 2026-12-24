@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { urlAndUri } from '../test-support/creation-sources.mts';
 
-const recipe = javaExtractInProcess;
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const PATH = 'src/main/java/demo/Adapters.java';
 const EXCEPTION_USE = [

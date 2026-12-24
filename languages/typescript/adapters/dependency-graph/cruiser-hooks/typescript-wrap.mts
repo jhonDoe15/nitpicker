@@ -16,7 +16,7 @@ const INPUT_NAME_USES = new RegExp(`${INPUT_NAME}(_*)`, 'gu');
 function freeName(source: string): string {
   const runs = Array.from(
     source.matchAll(INPUT_NAME_USES),
-    ([, underscores]) => underscores?.length ?? 0,
+    ([use]) => use.length - INPUT_NAME.length,
   );
   return runs.length === 0
     ? INPUT_NAME

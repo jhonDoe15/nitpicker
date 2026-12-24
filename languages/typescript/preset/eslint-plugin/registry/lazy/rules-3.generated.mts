@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
   'no-sync-node-api-in-async': () => import('../../rules/async/no-sync-node-api-in-async.mts'),
   'no-task-outliving-resource': () =>
     import('../../rules/lifetimes/no-task-outliving-resource.mts'),
@@ -158,6 +159,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/memo-props/react-no-unstable-memo-props.mts'),
   'react-no-unstable-selector-result': () =>
     import('../../rules/react/stores/react-no-unstable-selector-result.mts'),
-  'react-no-unstable-store-subscribe': () =>
-    import('../../rules/react/stores/react-no-unstable-store-subscribe.mts'),
 };

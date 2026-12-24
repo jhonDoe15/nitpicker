@@ -24,3 +24,14 @@ describe('formattingHunks', () => {
     ]);
   });
 });
+
+describe('formatting hunks of a file too large to align', () => {
+  it('reports the whole changed region as one hunk', () => {
+    const lines = (mark: string) =>
+      Array.from({ length: 6400 }, (_, index) => `${mark}${String(index)}`).join('\n');
+
+    const hunks = formattingHunks(lines('a'), lines('b'));
+
+    expect(hunks.map(({ line, count }) => [line, count])).toEqual([[1, 6400]]);
+  });
+});

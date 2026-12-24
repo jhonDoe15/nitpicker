@@ -23,10 +23,6 @@ function invoke(owner: unknown, name: string, ...parameters: unknown[]): unknown
   return isCallable(method) ? Reflect.apply(method, owner, parameters) : undefined;
 }
 
-function errorCode(error: unknown): unknown {
-  return isRecord(error) ? error['code'] : undefined;
-}
-
 const SINON = 'sinon';
 const IMPORT_CONDITIONS = ['import', 'node', 'default'];
 
@@ -34,16 +30,17 @@ function sinonManifest(projectManifest: string): { file?: string | undefined; mi
   try {
     return { file: findPackageJSON(SINON, pathToFileURL(projectManifest).href) };
   } catch (error) {
-    if (errorCode(error) !== 'ERR_MODULE_NOT_FOUND') {
+    const code: unknown = Reflect.get(Object(error), 'code');
+    if (code !== 'ERR_MODULE_NOT_FOUND') {
       throw new Error(`Could not look up sinon for ${projectManifest}`, { cause: error });
     }
-    return { missing: errorCode(error) };
+    return { missing: code };
   }
 }
 
 function importEntry(manifestFile: string): string | undefined {
   const manifest: unknown = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  const exported = isRecord(manifest) ? manifest['exports'] : undefined;
+  const exported: unknown = Reflect.get(Object(manifest), 'exports');
   const root = (isRecord(exported) ? exported['.'] : undefined) ?? exported;
   const conditions: Record<string, unknown> = isRecord(root) ? root : {};
   const entry = IMPORT_CONDITIONS.map((name) => conditions[name]).find(

@@ -92,6 +92,34 @@ function functionSink(scope: ChainScope, call: TSESTree.CallExpression): MaybeNo
     : undefined;
 }
 
+function isNamedRepository(call: TSESTree.CallExpression): boolean {
+  return [call.callee]
+    .filter((callee) => callee.type === AST_NODE_TYPES.MemberExpression)
+    .map((callee) => unwrapped(callee.object))
+    .some((receiver) =>
+      REPOSITORY_NAME.test(
+        String(
+          receiver.type === AST_NODE_TYPES.MemberExpression
+            ? memberName(receiver)
+            : nameOf(receiver),
+        ),
+      ),
+    );
+}
+
+function repositoryInsert(scope: ChainScope, call: TSESTree.CallExpression): MaybeNode {
+  const { steps } = chainSteps(call);
+  const chain = queryChain(scope, call);
+  if (chain?.library === KNEX) {
+    return call.arguments[0];
+  }
+  const repository =
+    scope.libraries.has(QUERY_BUILDER) &&
+    steps.length === 1 &&
+    (isNamedRepository(call) || chain !== undefined);
+  return repository ? call.arguments.at(-1) : undefined;
+}
+
 function insertSink(scope: ChainScope, call: TSESTree.CallExpression): MaybeNode {
   const name = stepName(call);
   const { steps } = chainSteps(call);
@@ -99,25 +127,7 @@ function insertSink(scope: ChainScope, call: TSESTree.CallExpression): MaybeNode
   if (name === 'values' && [...INSERT_ROOTS].some((root) => names.has(root))) {
     return call.arguments[0];
   }
-  if (name !== 'insert' || steps.length === 0) {
-    return undefined;
-  }
-  const chain = queryChain(scope, call);
-  if (chain?.library === KNEX) {
-    return call.arguments[0];
-  }
-  const receiver =
-    call.callee.type === AST_NODE_TYPES.MemberExpression
-      ? unwrapped(call.callee.object)
-      : undefined;
-  const named = REPOSITORY_NAME.test(
-    receiver?.type === AST_NODE_TYPES.MemberExpression
-      ? (memberName(receiver) ?? '')
-      : (nameOf(receiver) ?? ''),
-  );
-  const repository =
-    scope.libraries.has(QUERY_BUILDER) && steps.length === 1 && (named || chain !== undefined);
-  return repository ? call.arguments.at(-1) : undefined;
+  return name === 'insert' && steps.length > 0 ? repositoryInsert(scope, call) : undefined;
 }
 
 /** The runtime array a query call expands into one bound parameter per element, and how. */

@@ -12,7 +12,7 @@ const STRUCTURE_HINTS = {
   maxControlNesting:
     'An `else if` chain counts as one level; return early, use `?` or `let ... else`, or move what nests inside a branch into a helper function.',
   parameters:
-    'Group related parameters into a struct, or pass an options struct; `self` counts as a parameter.',
+    'Group related parameters into a struct, or pass an options struct; `self` does not count.',
 };
 
 const sharedFactFindings: (

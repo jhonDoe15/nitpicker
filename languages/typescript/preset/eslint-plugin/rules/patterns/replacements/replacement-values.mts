@@ -77,20 +77,25 @@ function structurePlan(target: Node): Plan {
     return hasDollar(target) ? SETTLED : { settled: false, needs: target.expressions };
   }
   if (target.type === AST_NODE_TYPES.BinaryExpression) {
-    const operands = operandsOf(target, '+');
-    if (operands.some((operand) => stringValue(operand)?.includes('$') === true)) {
-      return SETTLED;
-    }
-    return target.operator === '+' ? { settled: false, needs: operands } : UNSAFE;
+    return binaryPlan(target);
   }
   if (target.type === AST_NODE_TYPES.ConditionalExpression) {
     return { settled: false, needs: [target.consequent, target.alternate] };
   }
-  if (target.type !== AST_NODE_TYPES.CallExpression) {
-    return UNSAFE;
+  return target.type === AST_NODE_TYPES.CallExpression ? callPlan(target) : UNSAFE;
+}
+
+function binaryPlan(target: TSESTree.BinaryExpression): Plan {
+  const operands = operandsOf(target, '+');
+  if (operands.some((operand) => stringValue(operand)?.includes('$') === true)) {
+    return SETTLED;
   }
+  return target.operator === '+' ? { settled: false, needs: operands } : UNSAFE;
+}
+
+function callPlan(target: TSESTree.CallExpression): Plan {
   const source = textSource(target);
-  if (isEscapingReplace(target) || ESCAPE_NAME.test(calleeNameOf(target.callee) ?? '')) {
+  if (isEscapingReplace(target) || ESCAPE_NAME.test(String(calleeNameOf(target.callee)))) {
     return SETTLED;
   }
   return source === undefined ? UNSAFE : { settled: false, needs: [source] };

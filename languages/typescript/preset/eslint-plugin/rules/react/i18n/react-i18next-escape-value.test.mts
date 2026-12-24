@@ -132,3 +132,20 @@ export const Banner = ({ title }) => {
     ),
   ],
 });
+
+tester.run('react-i18next-escape-value with formatted and unusual values', rule, {
+  valid: [
+    component("return <h1>{t('k', { total: Number(title) })}</h1>;"),
+    component("return <h1>{t('k', { total: formatDate(title) })}</h1>;"),
+    component("return <h1>{t('k', { total: Math.round(count) })}</h1>;"),
+    component("return <h1>{t('k', { total: `fixed` })}</h1>;"),
+    component("const translate = t; return <h1>{translate('k', { title })}</h1>;"),
+    'const useOther = 1; const { t } = other; export const B = ({ title }) => <h1>{t("k", { title })}</h1>;',
+  ].map((code) => valid(code)),
+  invalid: [
+    component("return <h1>{t('k', { total: pick()(title) })}</h1>;"),
+    component("return <h1>{t('k', { total: helpers[0](title) })}</h1>;"),
+    component("return <h1>{t('k', { total: `${title}` })}</h1>;"),
+    component("return <h1>{t('k', { 'a b': title })}</h1>;"),
+  ].map((code) => invalid(code)),
+});

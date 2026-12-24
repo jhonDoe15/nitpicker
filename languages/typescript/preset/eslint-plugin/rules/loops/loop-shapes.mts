@@ -85,7 +85,8 @@ export function isIdentifierAssignment(node: TSESTree.Node): node is IdentifierA
 }
 
 export function childrenOf(node: TSESTree.Node, visitorKeys: VisitorKeys): TSESTree.Node[] {
-  return (visitorKeys[node.type] ?? []).flatMap((key) => {
+  const keys = [visitorKeys[node.type]].flat().filter((key) => key !== undefined);
+  return keys.flatMap((key) => {
     const value: unknown = Reflect.get(node, key);
     const items: readonly unknown[] = Array.isArray(value) ? value : [value];
     return items.filter(isNode);
@@ -129,9 +130,7 @@ function isIterationCallback(fn: FunctionNode, context: Context): boolean {
   const method = nameOf(property);
   const mapsFrom = method === 'from' && nameOf(object) === 'Array' && call.arguments[1] === fn;
   const iterates =
-    method !== undefined &&
-    ITERATION_METHODS.has(method) &&
-    hasCollectionType(context, object) !== 'no';
+    ITERATION_METHODS.has(String(method)) && hasCollectionType(context, object) !== 'no';
   return mapsFrom || iterates;
 }
 

@@ -1,20 +1,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NEEDLESS_PUBLIC_RULE, TEST_ONLY_TOOL } from '../../../catalog/rules/review-rule-names.mts';
-import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
+import { outerClass } from '../../../ingest/class-names.mts';
+import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
 import {
-  allowedForm as untypedAllowedForm,
-  messageFields as untypedMessageFields,
-} from '../../../../../shared/policy.mts';
-import {
-  blankComments as untypedBlankComments,
-  blankLiterals as untypedBlankLiterals,
-  packageOf as untypedPackageOf,
-  pathInside as untypedPathInside,
-  sourceFilesUnder as untypedSourceFilesUnder,
+  blankComments,
+  blankLiterals,
+  packageOf,
+  pathInside,
+  sourceFilesUnder,
 } from '../java-sources.mts';
 import { readProjectTexts, type ProjectText } from '../project-texts.mts';
-import type { SourceListing } from '../review-types.mts';
 import {
   readCompleteProjects,
   type ReadProject,
@@ -34,23 +30,8 @@ type Options = {
   readonly unseenModules: boolean;
 };
 
-const outerClass: (className: string) => string = untypedOuterClass;
-const allowedForm: (text: string) => string = untypedAllowedForm;
-const messageFields: (
-  message: string,
-  values: Readonly<Record<string, string>>,
-) => Readonly<Record<string, unknown>> = untypedMessageFields;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-const sourceFilesUnder: (
-  root: string,
-  extensions: readonly string[],
-  options?: SourceListing,
-) => string[] = untypedSourceFilesUnder;
-const blankComments: (text: string) => string = untypedBlankComments;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const packageOf: (text: string) => string = untypedPackageOf;
-
 const MESSAGE = `Public type {name} is only used in its own package. ${allowedForm('Declare it package-private.')} A caller outside this build is not seen.`;
+const JAVA = '.java';
 const APPLICATION = 'org.springframework.boot.autoconfigure.SpringBootApplication';
 const MODULE_DESCRIPTOR = 'module-info.java';
 const EXPORTED = /^\s*exports\s+([\w.]+)/gmu;
@@ -58,7 +39,7 @@ const SKIPPED = new Set(['.git', '.gradle', 'node_modules']);
 const GENERATED = /^\.\.(?:\/|$)|(?:^|\/)build(?:\/|$)/u;
 
 function codeFilesUnder(folder: string): string[] {
-  return sourceFilesUnder(folder, ['.java', '.kt'], { skipped: SKIPPED, includeIgnored: true });
+  return sourceFilesUnder(folder, [JAVA, '.kt'], { skipped: SKIPPED, includeIgnored: true });
 }
 
 function relativeTo(projectRoot: string, file: string): string {
@@ -69,7 +50,7 @@ function sourcesOf(projectRoot: string, project: ReadProject): Source[] {
   return project.sourceRoots
     .filter((root) => !GENERATED.test(root))
     .flatMap((root) => codeFilesUnder(pathInside(projectRoot, root)))
-    .filter((file) => file.endsWith('.java'))
+    .filter((file) => file.endsWith(JAVA))
     .map((file) => ({
       ...parseSource(readFileSync(file, 'utf8')),
       file: relativeTo(projectRoot, file),
@@ -96,7 +77,6 @@ function allTexts(projectRoot: string, read: readonly ReadProject[]): ProjectTex
       ...project,
       sourceRoots: [],
       kotlinSourceRoots: [],
-      resourceRoots: project.resourceRoots ?? [],
     })),
   ).filter(({ code }) => code === undefined);
   const code = codeFilesUnder(path.resolve(projectRoot)).map((file) => {
@@ -128,20 +108,17 @@ function edgeUses(projects: readonly ReadProject[]): {
 } {
   const outside = new Set<string>();
   const inside = new Set<string>();
-  for (const { mainEdges, testEdges } of projects) {
-    for (const [edges, isMain] of [
-      [mainEdges, true],
-      [testEdges, false],
-    ] as const) {
-      for (const edge of edges) {
-        const source = outerClass(edge.source);
-        const target = outerClass(edge.target);
-        if (!samePackage(source, target)) {
-          outside.add(target);
-        } else if (isMain && source !== target) {
-          inside.add(target);
-        }
-      }
+  const uses = projects.flatMap(({ mainEdges, testEdges }) => [
+    ...mainEdges.map((edge) => ({ edge, isMain: true })),
+    ...testEdges.map((edge) => ({ edge, isMain: false })),
+  ]);
+  for (const { edge, isMain } of uses) {
+    const source = outerClass(edge.source);
+    const target = outerClass(edge.target);
+    if (!samePackage(source, target)) {
+      outside.add(target);
+    } else if (isMain && source !== target) {
+      inside.add(target);
     }
   }
   return { outside, inside };
@@ -153,12 +130,16 @@ function exposedBySignature(
 ): Set<string> {
   const byPackage = Map.groupBy(declarations.values(), ({ packageName }) => packageName);
   const exposed = new Set([...used].filter((name) => declarations.has(name)));
-  for (const name of exposed) {
+  function signedSiblings(name: string): Declaration[] {
     const declaration = declarations.get(name);
-    for (const sibling of byPackage.get(declaration?.packageName ?? '') ?? []) {
-      if (declaration?.source.signatures.has(sibling.simpleName) === true) {
-        exposed.add(sibling.className);
-      }
+    const siblings = byPackage.get(declaration?.packageName ?? '') ?? [];
+    return siblings.filter(
+      ({ simpleName }) => declaration?.source.signatures.has(simpleName) === true,
+    );
+  }
+  for (const name of exposed) {
+    for (const { className } of signedSiblings(name)) {
+      exposed.add(className);
     }
   }
   return exposed;
@@ -168,7 +149,7 @@ function exportedPackages(projectRoot: string, projects: readonly ReadProject[])
   return new Set(
     projects
       .flatMap((project) => project.sourceRoots)
-      .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), ['.java']))
+      .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), [JAVA]))
       .filter((file) => path.basename(file) === MODULE_DESCRIPTOR)
       .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(EXPORTED)])
       .map((match) => match[1] ?? ''),

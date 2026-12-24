@@ -3,6 +3,7 @@ import { findVariable } from '../analysis/constant-resolution.mts';
 import { moduleScope } from '../database/orm-modules.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { assignedTarget } from '../typed/syntax-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import {
   chainLibrary,
   libraryOf,
@@ -94,18 +95,32 @@ export function isOutermostStep(node: TSESTree.Node): boolean {
   );
 }
 
-function builderVariable(
-  context: Context,
-  identifier: MaybeNode,
-): TSESLint.Scope.Variable | undefined {
+type Builder = { readonly variable: TSESLint.Scope.Variable; readonly init: TSESTree.Expression };
+
+function builderVariable(context: Context, identifier: MaybeNode): Builder | undefined {
   if (identifier?.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  return variable ? initialised(variable) : undefined;
+}
+
+function initialised(variable: Builder['variable']): Builder | undefined {
+  const definition = variable.defs.length === 1 ? variable.defs[0] : undefined;
   return definition?.type === DefinitionType.Variable && definition.node.init
-    ? variable
+    ? { variable, init: definition.node.init }
     : undefined;
+}
+
+function outermostCall(first: TSESTree.CallExpression): TSESTree.CallExpression {
+  const calls = [first];
+  for (const call of calls) {
+    const next = isOutermostStep(call) ? undefined : call.parent.parent;
+    if (next?.type === AST_NODE_TYPES.CallExpression) {
+      calls.push(next);
+    }
+  }
+  return lastOf(calls, first);
 }
 
 function referenceChain(reference: TSESLint.Scope.Reference): ChainShape | undefined {
@@ -120,15 +135,7 @@ function referenceChain(reference: TSESLint.Scope.Reference): ChainShape | undef
   if (member.parent.type !== AST_NODE_TYPES.CallExpression || member.parent.callee !== member) {
     return { root: identifier, steps: [] };
   }
-  const calls: TSESTree.CallExpression[] = [member.parent];
-  for (const call of calls) {
-    const next = isOutermostStep(call) ? undefined : call.parent.parent;
-    if (next?.type === AST_NODE_TYPES.CallExpression) {
-      calls.push(next);
-    }
-  }
-  const [outermost] = calls.slice(-1);
-  return outermost === undefined ? undefined : chainSteps(outermost);
+  return chainSteps(outermostCall(member.parent));
 }
 
 function variableChains(variable: TSESLint.Scope.Variable): ChainShape[] | undefined {
@@ -137,29 +144,23 @@ function variableChains(variable: TSESLint.Scope.Variable): ChainShape[] | undef
   return found.length === chains.length ? found : undefined;
 }
 
-function declaredRoot(variable: TSESLint.Scope.Variable): ChainShape | undefined {
-  const [definition] = variable.defs;
-  const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
-  return init === undefined || init === null ? undefined : chainSteps(init);
-}
-
 function expandedChain(context: Context, node: TSESTree.Node): Expanded | undefined {
   const own = chainSteps(node);
-  const variables = [own.root, assignedTarget(node)]
+  const builders = [own.root, assignedTarget(node)]
     .map((identifier) => builderVariable(context, identifier))
-    .filter((variable): variable is TSESLint.Scope.Variable => variable !== undefined);
-  const chains = variables.map((variable) => variableChains(variable));
+    .filter((builder): builder is Builder => builder !== undefined);
+  const chains = builders.map(({ variable }) => variableChains(variable));
   const resolved = chains.filter((chain): chain is ChainShape[] => chain !== undefined);
   if (resolved.length < chains.length) {
     return undefined;
   }
-  const rootVariable = builderVariable(context, own.root);
+  const rootBuilder = builderVariable(context, own.root);
   const related = resolved.flat().flatMap((chain) => chain.steps);
-  if (rootVariable === undefined) {
+  if (rootBuilder === undefined) {
     return { ...own, related };
   }
-  const declared = declaredRoot(rootVariable);
-  if (declared === undefined || declared.steps.length === 0) {
+  const declared = chainSteps(rootBuilder.init);
+  if (declared.steps.length === 0) {
     return undefined;
   }
   return { root: declared.root, steps: [...declared.steps, ...own.steps], related };

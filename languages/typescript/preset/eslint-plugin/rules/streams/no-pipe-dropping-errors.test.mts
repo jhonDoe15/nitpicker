@@ -63,3 +63,27 @@ tester.run('no-pipe-dropping-errors', rule, {
     ),
   ],
 });
+
+const run = (body: string) => `${FS} export function run(a, res) { ${body} }`;
+
+tester.run('no-pipe-dropping-errors with unusual stream expressions', rule, {
+  valid: [
+    run('const mid = fs.createReadStream(a).pipe(); mid.pipe(res).on("finish", done);'),
+    run('const input = new (pick())(a); input.pipe(res).on("finish", done);'),
+    run('const input = new Unknown(a); input.pipe(res).on("finish", done);'),
+    run('fs.createReadStream(a).pipe(res)[method]("finish", done);'),
+    run('fs.createReadStream(a).pipe(res).listen;'),
+    run('return fs.createReadStream(a).pipe().pipe(res);'),
+    run('return fs.createReadStream(a).pipe(res).writableEnded;'),
+    run('fs.createReadStream(a).pipe(res)[0]("finish", done);'),
+  ],
+  invalid: [
+    run(
+      'fns[0](); const mid = fs.createReadStream(a).pipe(res); mid.pipe(res).on("finish", done);',
+    ),
+    run(
+      'const input = fs.createReadStream(a); input[method]("error", fail); return input.pipe(createGzip()).pipe(res);',
+    ),
+    'export const run = (a, res) => Readable.from(a).pipe(res).on("finish", done);',
+  ].map((code) => invalid(code)),
+});

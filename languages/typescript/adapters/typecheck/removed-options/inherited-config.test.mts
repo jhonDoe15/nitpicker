@@ -1,23 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { withoutRemovedOptions } from './inherited-config.mts';
 
-const roots: string[] = [];
-
-afterAll(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
+const writtenProject = temporaryProjectMaker('nitpicker-inherited-config-');
 
 function project(files: Readonly<Record<string, unknown>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-inherited-config-'));
-  roots.push(root);
-  for (const [file, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), JSON.stringify(content));
-  }
-  return root;
+  return writtenProject(
+    Object.fromEntries(
+      Object.entries(files).map(([file, content]) => [file, JSON.stringify(content)]),
+    ),
+  );
 }
 
 const at = (root: string, file: string) => path.join(root, file).replaceAll('\\', '/');

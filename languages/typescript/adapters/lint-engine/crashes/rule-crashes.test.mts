@@ -151,3 +151,15 @@ describe('runLintEngine with a crashing rule', () => {
     }
   });
 });
+
+describe('a crash without an error text', () => {
+  it('names only the rule and the file', () => {
+    const [note] = ruleCrashNotes([{ ...CRASHED, error: '' }], 'eslint-lint');
+
+    expect(note?.message).toBe(
+      'ESLint rule nitpicker/no-orm-query-logging crashed on lib/app.js, so this file was not ' +
+        'linted by any rule; the other files were linted. ' +
+        'The crash is a bug in the rule, not a problem in this code.',
+    );
+  });
+});

@@ -34,6 +34,33 @@ function isContainerExpression(node: TSESTree.Node, sourceCode: SourceCode): boo
   );
 }
 
+function runsInTeardownHook(hook: TSESTree.CallExpression, node: TSESTree.Node): boolean {
+  return (
+    hook.callee.type === AST_NODE_TYPES.Identifier &&
+    ['afterAll', 'afterEach'].includes(hook.callee.name) &&
+    hook.arguments.some(
+      (argument) =>
+        [AST_NODE_TYPES.ArrowFunctionExpression, AST_NODE_TYPES.FunctionExpression].includes(
+          argument.type,
+        ) &&
+        argument.range[0] <= node.range[0] &&
+        node.range[1] <= argument.range[1],
+    )
+  );
+}
+
+function isContainerStop(
+  callee: TSESTree.Expression,
+  sourceCode: SourceCode,
+): callee is TSESTree.MemberExpressionNonComputedName {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.name === 'stop' &&
+    isContainerExpression(callee.object, sourceCode)
+  );
+}
+
 export const rule: TSESLint.RuleModule<'unboundedStop'> = {
   meta: {
     type: 'problem',
@@ -54,31 +81,14 @@ export const rule: TSESLint.RuleModule<'unboundedStop'> = {
           node.callee.type === AST_NODE_TYPES.ChainExpression
             ? node.callee.expression
             : node.callee;
-        if (
-          callee.type !== AST_NODE_TYPES.MemberExpression ||
-          callee.computed ||
-          callee.property.name !== 'stop' ||
-          !isContainerExpression(callee.object, context.sourceCode)
-        ) {
+        if (!isContainerStop(callee, context.sourceCode)) {
           return;
         }
         for (const current of ancestorsOf(node)) {
           if (current.type !== AST_NODE_TYPES.CallExpression) {
             continue;
           }
-          if (
-            current.callee.type === AST_NODE_TYPES.Identifier &&
-            ['afterAll', 'afterEach'].includes(current.callee.name) &&
-            current.arguments.some(
-              (argument) =>
-                [
-                  AST_NODE_TYPES.ArrowFunctionExpression,
-                  AST_NODE_TYPES.FunctionExpression,
-                ].includes(argument.type) &&
-                argument.range[0] <= node.range[0] &&
-                node.range[1] <= argument.range[1],
-            )
-          ) {
+          if (runsInTeardownHook(current, node)) {
             context.report(
               fixable(
                 { node, messageId: 'unboundedStop' },

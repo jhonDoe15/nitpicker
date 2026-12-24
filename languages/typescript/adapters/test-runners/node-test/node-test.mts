@@ -11,7 +11,7 @@ import type { RunnerCommand, TestOptions, TestRun } from '../typed/runner-types.
 import { startV8Coverage } from '../v8-coverage/v8-coverage-run.mts';
 import { startTestConsole } from '../test-console-run.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import {
   readRun,
   removeTemporary,
@@ -77,9 +77,7 @@ function typeStrippingArguments(
   files: readonly string[],
 ): string[] {
   const hasTypeScript = files.some((file) => TYPESCRIPT_FILE.test(file));
-  const usesLoader = nodeArguments.some((token) =>
-    LOADER_OPTIONS.has(token.split('=')[0] ?? token),
-  );
+  const usesLoader = nodeArguments.some((token) => LOADER_OPTIONS.has(textOf(token.split('=')[0])));
   const needsStripping = (hasTypeScript && !usesLoader) || TYPESCRIPT_FILE.test(REPORTER);
   return needsStripping && process.features.typescript === false
     ? ['--experimental-strip-types']
@@ -91,7 +89,7 @@ function restoreMocksArguments(
   scriptOptions: readonly string[],
 ): string[] {
   const usesRequireHook = nodeArguments.some((token) =>
-    REQUIRE_HOOK_OPTIONS.has(token.split('=')[0] ?? token),
+    REQUIRE_HOOK_OPTIONS.has(textOf(token.split('=')[0])),
   );
   const runsInProcess = IN_PROCESS_OPTION.test([...nodeArguments, ...scriptOptions].join(' '));
   return usesRequireHook || runsInProcess
@@ -99,7 +97,7 @@ function restoreMocksArguments(
     : [IMPORT_OPTION, pathToFileURL(RESTORE_MOCKS).href];
 }
 
-function entryName(entry: unknown): string {
+export function entryName(entry: unknown): string {
   const name = fieldOf(entry, 'name');
   return typeof name === 'string' ? name : String(entry);
 }

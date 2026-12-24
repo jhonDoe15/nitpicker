@@ -111,7 +111,7 @@ function propertyDefaults(scanned: Scanned): Secret[] {
 }
 
 export function hardcodedSecrets(source: Scanned): Secret[] {
-  const scanned = withLiteralIndex(source);
+  const scanned = withLiteralIndex({ ...source, code: source.contextCode });
   const all = [
     ...namedFindings(scanned, ASSIGNED),
     ...namedFindings(scanned, DELEGATED),

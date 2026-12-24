@@ -14,9 +14,6 @@ export function ormSite(
     return undefined;
   }
   const chain = callChain(call);
-  const site =
-    chain.steps.length === 0
-      ? undefined
-      : (builderSite(chain, kind, orms) ?? modelSite(chain, kind, orms));
+  const site = builderSite(chain, kind, orms) ?? modelSite(chain, kind, orms);
   return site === undefined ? undefined : { ...site, chain };
 }

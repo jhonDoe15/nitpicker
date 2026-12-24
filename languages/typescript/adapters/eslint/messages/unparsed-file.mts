@@ -1,4 +1,4 @@
-import { type EslintFinding, isFieldRecord } from '../typed/engine.mts';
+import { type EslintFinding, type EslintMessage, isFieldRecord } from '../typed/engine.mts';
 
 export const UNPARSED_FILE = 'unparsed-file';
 
@@ -9,13 +9,13 @@ function positionOf(value: unknown): number {
 const PROJECT_SETUP =
   /parserOptions|project service|tsconfig|not included in|allowDefaultProject/iu;
 
-export function isFatal(message: unknown): boolean {
+export function isFatal(message: unknown): message is EslintMessage {
   return isFieldRecord(message) && message.fatal === true;
 }
 
-function fatalMessageOf(messages: readonly unknown[], context: string): unknown {
+function fatalMessageOf(messages: readonly unknown[], context: string): EslintMessage | undefined {
   const fatal = messages.find(isFatal);
-  const text = isFieldRecord(fatal) ? fatal.message : undefined;
+  const text = fatal?.message;
   if (typeof text === 'string' && PROJECT_SETUP.test(text)) {
     throw new Error(`${context} is fatal: ${text}`);
   }
@@ -27,12 +27,11 @@ function unparsedFileNote({
   relativePath,
   analyzerName,
 }: {
-  readonly message: unknown;
+  readonly message: EslintMessage;
   readonly relativePath: string;
   readonly analyzerName: string;
 }): EslintFinding {
-  const fields = isFieldRecord(message) ? message : {};
-  const reason = typeof fields.message === 'string' ? fields.message : 'parse failed';
+  const reason = typeof message.message === 'string' ? message.message : 'parse failed';
   return {
     tool: analyzerName,
     rule: UNPARSED_FILE,
@@ -42,7 +41,7 @@ function unparsedFileNote({
       `${analyzerName} could not parse ${relativePath} (${reason}),`,
       'so it did not lint this file; the other files were linted.',
     ].join(' '),
-    location: { line: positionOf(fields.line), column: positionOf(fields.column) },
+    location: { line: positionOf(message.line), column: positionOf(message.column) },
     classification: 'descriptive',
   };
 }

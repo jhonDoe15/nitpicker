@@ -8,7 +8,7 @@ import {
 } from '../analysis/subprocess-calls.mts';
 import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
-import { isMemberDefinition } from './definitions/member-definitions.mts';
+import { isConstantExport, isMemberDefinition } from './definitions/member-definitions.mts';
 import { guardedByMain, isMainGuard } from './entry/main-guard.mts';
 import { isTestSetupFile } from './entry/setup-files.mts';
 
@@ -193,7 +193,8 @@ function reportTopLevelExpression(
     isDirective(node) ||
     node.expression.type === AST_NODE_TYPES.AwaitExpression ||
     (mode.commonJsExports && isCommonJsExport(node.expression)) ||
-    isMemberDefinition(context, node.expression)
+    isMemberDefinition(context, node.expression) ||
+    isConstantExport(context, node.expression)
   ) {
     return;
   }

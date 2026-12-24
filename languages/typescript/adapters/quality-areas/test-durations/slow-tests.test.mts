@@ -164,3 +164,33 @@ describe('lines of the test files the change wrote', () => {
     expect(changedTestLines({ baselineRoot: undefined, projectRoot: root })).toBeUndefined();
   });
 });
+
+describe('reports with parts left out', () => {
+  const context = { analyzerName: 'coverage', testRoots: ['test'], changedLines: undefined };
+
+  it('have no slow tests without results or assertions', () => {
+    const full = { projectRoot: '/p', ...context };
+
+    expect([
+      slowTestFindings({}, full),
+      slowTestFindings({ testResults: [{ name: '/p/test/a.test.ts' }] }, full),
+    ]).toEqual([[], []]);
+  });
+
+  it('keeps the start line of a test that no call begins at, also outside the project', () => {
+    const projectRoot = projectWith({ 'test/a.test.ts': TEST_FILE });
+    const changedLines = new Map<string, [number, number][]>([
+      ['test/a.test.ts', [[3, 3]]],
+      ['../outside.test.ts', [[2, 2]]],
+    ]);
+    const full = { ...context, projectRoot, changedLines };
+
+    expect(
+      ['test/a.test.ts', '../outside.test.ts'].map((file) =>
+        slowTestFindings(report(projectRoot, file, [['x', 7200, 3]]), full).map(
+          ({ location }) => location,
+        ),
+      ),
+    ).toEqual([[{ line: 3 }], []]);
+  });
+});

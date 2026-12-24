@@ -51,7 +51,7 @@ function innerOf(expression: TypeScript.Node): TypeScript.Node | undefined {
 }
 
 export function unwrapExpression(expression: TypeScript.Node): TypeScript.Node {
-  return chainOf<TypeScript.Node>(expression, innerOf).at(-1) ?? expression;
+  return chainOf<TypeScript.Node>(expression, innerOf).reduce((_outer, inner) => inner, expression);
 }
 
 function isFunctionLiteral(node: TypeScript.Node): node is FunctionLiteral {
@@ -70,17 +70,7 @@ function functionLiteralOf(expression: TypeScript.Node): FunctionLiteral | undef
   return undefined;
 }
 
-function functionOf(declaration: TypeScript.Declaration): ResolvedFunction | undefined {
-  if (
-    ts.isFunctionDeclaration(declaration) ||
-    ts.isMethodDeclaration(declaration) ||
-    ts.isGetAccessorDeclaration(declaration)
-  ) {
-    return declaration.body === undefined ? undefined : declaration;
-  }
-  if (ts.isClassDeclaration(declaration)) {
-    return declaration;
-  }
+function initializedLiteral(declaration: TypeScript.Declaration): ResolvedFunction | undefined {
   if (
     ts.isVariableDeclaration(declaration) ||
     ts.isPropertyAssignment(declaration) ||
@@ -91,6 +81,17 @@ function functionOf(declaration: TypeScript.Declaration): ResolvedFunction | und
       : functionLiteralOf(declaration.initializer);
   }
   return ts.isExportAssignment(declaration) ? functionLiteralOf(declaration.expression) : undefined;
+}
+
+function functionOf(declaration: TypeScript.Declaration): ResolvedFunction | undefined {
+  if (
+    ts.isFunctionDeclaration(declaration) ||
+    ts.isMethodDeclaration(declaration) ||
+    ts.isGetAccessorDeclaration(declaration)
+  ) {
+    return declaration.body === undefined ? undefined : declaration;
+  }
+  return ts.isClassDeclaration(declaration) ? declaration : initializedLiteral(declaration);
 }
 
 function isReferenceExpression(node: TypeScript.Node): node is ReferenceExpression {
@@ -113,6 +114,11 @@ function isCallbackPosition(node: TypeScript.Node): boolean {
   );
 }
 
+function isCalled(node: TypeScript.Node): boolean {
+  const { parent } = node;
+  return (ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.expression === node;
+}
+
 export function referenceOf(
   node: TypeScript.Node,
 ): { readonly target: ReferenceExpression; readonly mode: ReferenceMode } | undefined {
@@ -126,10 +132,7 @@ export function referenceOf(
   if (isCallbackPosition(node)) {
     return { target: node, mode: 'reference' };
   }
-  const { parent } = node;
-  const callee =
-    (ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.expression === node;
-  return ts.isPropertyAccessExpression(node) && !callee
+  return ts.isPropertyAccessExpression(node) && !isCalled(node)
     ? { target: node, mode: 'access' }
     : undefined;
 }
@@ -205,7 +208,7 @@ function constructorParts(
 ): TypeScript.Node[] {
   return klass.members.flatMap((member): TypeScript.Node[] => {
     if (ts.isConstructorDeclaration(member)) {
-      return [...member.parameters, ...(member.body === undefined ? [] : [member.body])];
+      return [...member.parameters, ...[member.body].filter((body) => body !== undefined)];
     }
     const isInstanceField =
       ts.isPropertyDeclaration(member) &&
@@ -220,5 +223,5 @@ export function bodyParts(fn: ResolvedFunction): TypeScript.Node[] {
   if (ts.isClassDeclaration(fn) || ts.isClassExpression(fn)) {
     return constructorParts(fn);
   }
-  return [...fn.parameters, ...(fn.body === undefined ? [] : [fn.body])];
+  return [...fn.parameters, ...[fn.body].filter((body) => body !== undefined)];
 }

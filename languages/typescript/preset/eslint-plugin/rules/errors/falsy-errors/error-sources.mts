@@ -41,15 +41,7 @@ function isLooseAnnotation(identifier: TSESTree.Identifier): boolean {
   );
 }
 
-export function isCaughtValue(sourceCode: TSESLint.SourceCode, node: TSESTree.Identifier): boolean {
-  const variable = ASTUtils.findVariable(sourceCode.getScope(node), node);
-  const definition = variable?.defs[0];
-  if (definition === undefined || definition.name.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (definition.type === DefinitionType.CatchClause) {
-    return definition.node.param === definition.name;
-  }
+function isRejectionReason(definition: TSESLint.Scope.Definition): boolean {
   const owner = definition.node;
   return (
     definition.type === DefinitionType.Parameter &&
@@ -57,8 +49,20 @@ export function isCaughtValue(sourceCode: TSESLint.SourceCode, node: TSESTree.Id
       owner.type === AST_NODE_TYPES.ArrowFunctionExpression) &&
     owner.params[0] === definition.name &&
     isRejectionHandler(owner) &&
+    definition.name.type === AST_NODE_TYPES.Identifier &&
     isLooseAnnotation(definition.name)
   );
+}
+
+export function isCaughtValue(sourceCode: TSESLint.SourceCode, node: TSESTree.Identifier): boolean {
+  const variable = ASTUtils.findVariable(sourceCode.getScope(node), node);
+  const definition = variable?.defs[0];
+  if (definition === undefined || definition.name.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return definition.type === DefinitionType.CatchClause
+    ? definition.node.param === definition.name
+    : isRejectionReason(definition);
 }
 
 export function isUntypedErrorProperty(

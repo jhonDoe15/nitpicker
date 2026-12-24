@@ -27,7 +27,7 @@ function propertyNamed(
 
 function lineIndent(text: string, offset: number): string {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
-  return /^[ \t]*/u.exec(text.slice(lineStart, offset))?.[0] ?? '';
+  return text.slice(lineStart, offset).replace(/[^ \t].*$/su, '');
 }
 
 function removalOf(
@@ -40,10 +40,9 @@ function removalOf(
   if (entries.length === 1) {
     return replaceEdit('', [development.getStart(), development.end], '{}');
   }
-  const previous = entries[index - 1];
   const following = entries[index + 1];
   return following === undefined
-    ? replaceEdit('', [previous?.end ?? entry.getStart(), entry.end], '')
+    ? replaceEdit('', [Number(entries[index - 1]?.end), entry.end], '')
     : replaceEdit(
         '',
         [
@@ -66,18 +65,21 @@ function sectionInsertion(
 
 function sortedSuccessor(properties: readonly Entry[], entry: Entry): Entry | undefined {
   const names = properties.map(keyOf);
-  const sorted = names.every((each, at) => at === 0 || (names[at - 1] ?? '') <= each);
+  const sorted = names.join('\n') === names.toSorted().join('\n');
   return sorted ? properties.find((property) => keyOf(property) > keyOf(entry)) : undefined;
 }
 
 function memberInsertion(
   text: string,
-  { runtime, entry, line, indent, eol }: Insertion & { runtime: Entry; entry: Entry },
-): ProjectEdit | undefined {
-  const object = runtime.initializer;
-  if (!ts.isObjectLiteralExpression(object)) {
-    return undefined;
-  }
+  {
+    object,
+    runtime,
+    entry,
+    line,
+    indent,
+    eol,
+  }: Insertion & { object: TypeScript.ObjectLiteralExpression; runtime: Entry; entry: Entry },
+): ProjectEdit {
   const properties = entriesOf(object);
   if (properties.length === 0) {
     const outer = lineIndent(text, runtime.getStart());
@@ -86,14 +88,14 @@ function memberInsertion(
   }
   const next = sortedSuccessor(properties, entry);
   if (next === undefined) {
-    const last = properties.at(-1);
-    return last === undefined
-      ? undefined
-      : replaceEdit('', [last.end, last.end], `,${eol}${indent}${line}`);
+    const end = Number(properties.at(-1)?.end);
+    return replaceEdit('', [end, end], `,${eol}${indent}${line}`);
   }
   const at = next.getStart() - lineIndent(text, next.getStart()).length;
   return replaceEdit('', [at, at], `${indent}${line},${eol}`);
 }
+
+type Runtime = { readonly property: Entry; readonly object: TypeScript.ObjectLiteralExpression };
 
 function insertionOf(
   text: string,
@@ -102,13 +104,20 @@ function insertionOf(
     developmentProperty,
     entry,
     eol,
-  }: { runtime: Entry | undefined; developmentProperty: Entry; entry: Entry; eol: string },
-): ProjectEdit | undefined {
+  }: { runtime: Runtime | undefined; developmentProperty: Entry; entry: Entry; eol: string },
+): ProjectEdit {
   const line = `"${keyOf(entry)}": ${entry.initializer.getText()}`;
   const indent = lineIndent(text, entry.getStart());
   return runtime === undefined
     ? sectionInsertion(text, { developmentProperty, line, indent, eol })
-    : memberInsertion(text, { runtime, entry, line, indent, eol });
+    : memberInsertion(text, {
+        object: runtime.object,
+        runtime: runtime.property,
+        entry,
+        line,
+        indent,
+        eol,
+      });
 }
 
 function manifestRoot(name: string, text: string): TypeScript.ObjectLiteralExpression | undefined {
@@ -125,6 +134,38 @@ function manifestRoot(name: string, text: string): TypeScript.ObjectLiteralExpre
   return root !== undefined && ts.isObjectLiteralExpression(root) ? root : undefined;
 }
 
+type Movable = {
+  readonly development: TypeScript.ObjectLiteralExpression;
+  readonly developmentProperty: Entry;
+  readonly entry: Entry;
+};
+
+function movableEntry(
+  root: TypeScript.ObjectLiteralExpression,
+  packageName: string,
+): Movable | undefined {
+  const developmentProperty = propertyNamed(root, 'devDependencies');
+  const development = developmentProperty?.initializer;
+  if (
+    developmentProperty === undefined ||
+    development === undefined ||
+    !ts.isObjectLiteralExpression(development)
+  ) {
+    return undefined;
+  }
+  const entry = propertyNamed(development, packageName);
+  return entry === undefined ? undefined : { development, developmentProperty, entry };
+}
+
+function runtimeOf(root: TypeScript.ObjectLiteralExpression): Runtime | 'unusable' | undefined {
+  const property = propertyNamed(root, 'dependencies');
+  if (property === undefined) {
+    return undefined;
+  }
+  const object = property.initializer;
+  return ts.isObjectLiteralExpression(object) ? { property, object } : 'unusable';
+}
+
 export function moveToDependencies(
   name: string,
   text: string,
@@ -134,26 +175,13 @@ export function moveToDependencies(
   if (root === undefined) {
     return undefined;
   }
-  const developmentProperty = propertyNamed(root, 'devDependencies');
-  const development = developmentProperty?.initializer;
-  const entry =
-    development === undefined || !ts.isObjectLiteralExpression(development)
-      ? undefined
-      : propertyNamed(development, packageName);
-  const runtime = propertyNamed(root, 'dependencies');
-  if (
-    development === undefined ||
-    !ts.isObjectLiteralExpression(development) ||
-    developmentProperty === undefined ||
-    entry === undefined ||
-    (runtime !== undefined && !ts.isObjectLiteralExpression(runtime.initializer))
-  ) {
+  const movable = movableEntry(root, packageName);
+  const runtime = runtimeOf(root);
+  if (movable === undefined || runtime === 'unusable') {
     return undefined;
   }
+  const { development, developmentProperty, entry } = movable;
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const insertion = insertionOf(text, { runtime, developmentProperty, entry, eol });
-  if (insertion === undefined) {
-    return undefined;
-  }
   return [removalOf(text, development, entry), insertion].map((edit) => ({ ...edit, path: name }));
 }

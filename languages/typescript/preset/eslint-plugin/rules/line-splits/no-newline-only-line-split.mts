@@ -1,21 +1,25 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { splitCallOf } from '../text-splits/split-calls.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf, staticMethod } from '../typed/node-views.mts';
 import { isCommentValue, isFileText } from './file-text.mts';
 
 const LINE_ENDING_AWARE = /\\r|\\u2028|EOL|splitlines|\blines\(/u;
 const SEARCHES = new Set(['indexOf', 'lastIndexOf']);
+
+function isNewlineLiteral(node: TSESTree.Literal): boolean {
+  return (
+    node.value === '\n' ||
+    ('regex' in node && node.regex.pattern === '\\n' && node.regex.flags === '')
+  );
+}
 
 function isNewlineArgument(node: TSESTree.Node | undefined): boolean {
   if (node === undefined) {
     return false;
   }
   if (node.type === AST_NODE_TYPES.Literal) {
-    return (
-      node.value === '\n' ||
-      ('regex' in node && node.regex.pattern === '\\n' && node.regex.flags === '')
-    );
+    return isNewlineLiteral(node);
   }
   return (
     node.type === AST_NODE_TYPES.TemplateLiteral &&
@@ -25,25 +29,18 @@ function isNewlineArgument(node: TSESTree.Node | undefined): boolean {
 }
 
 function searchReceiver(node: TSESTree.CallExpression): TSESTree.Node | undefined {
-  const { callee } = node;
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    SEARCHES.has(callee.property.name) &&
-    isNewlineArgument(node.arguments[0])
-    ? callee.object
+  const method = staticMethod(node);
+  return method !== undefined && SEARCHES.has(method.name) && isNewlineArgument(node.arguments[0])
+    ? method.receiver
     : undefined;
 }
 
 function regexSplitReceiver(node: TSESTree.CallExpression): TSESTree.Node | undefined {
-  const { callee } = node;
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'split' &&
+  const method = staticMethod(node);
+  return method?.name === 'split' &&
     node.arguments.length === 1 &&
     isNewlineArgument(node.arguments[0])
-    ? callee.object
+    ? method.receiver
     : undefined;
 }
 

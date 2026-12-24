@@ -5,6 +5,7 @@ pub mod calls;
 pub mod cli;
 pub mod context;
 pub mod crates;
+pub mod design;
 pub mod rules;
 pub mod starts;
 pub mod structure;

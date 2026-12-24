@@ -46,7 +46,7 @@ export type EngineCall = {
 };
 
 const MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
-const NOT_FOUND: EngineRun = {
+export const NOT_FOUND: EngineRun = {
   status: undefined,
   stdout: '',
   stderr: 'nitpicker-engine is not available for this platform',
@@ -71,9 +71,17 @@ export function runEngineSync(
     maxBuffer: MAX_OUTPUT_BYTES,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  return result.error === undefined
-    ? { status: result.status ?? undefined, stdout: result.stdout, stderr: result.stderr }
-    : notStarted(result.error);
+  if (result.error !== undefined) {
+    return notStarted(result.error);
+  }
+  const said =
+    result.stderr === '' || result.stderr.endsWith('\n') ? result.stderr : `${result.stderr}\n`;
+  const killed = result.signal === null ? '' : `killed by ${result.signal}\n`;
+  return {
+    status: result.status ?? undefined,
+    stdout: result.stdout,
+    stderr: killed === '' ? result.stderr : `${said}${killed}`,
+  };
 }
 
 export const NOT_FINISHED = 'the engine did not finish';

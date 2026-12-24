@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_DIRECTORIES } from '../catalog/python-project.mts';
-import { testFileGlobs } from '../adapters/execution/python-test-files.mts';
+import { testFileGlobs } from '../adapters/configuration/pytest/python-test-files.mts';
 import { useScripts } from './test-support/python-rule-scripts.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
