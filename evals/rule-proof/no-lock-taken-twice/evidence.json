@@ -108,7 +108,7 @@
           "rule": "no-lock-taken-twice",
           "file": "lib/storage/src/content_manager/toc.rs",
           "line": 239,
-          "message": "`validate_collection_exists` calls `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "message": "`validate_collection_exists` reaches `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
           "verdict": "true"
         },
         {
@@ -116,7 +116,7 @@
           "rule": "no-lock-taken-twice",
           "file": "lib/storage/src/content_manager/toc.rs",
           "line": 240,
-          "message": "`validate_collection_not_exists` calls `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
+          "message": "`validate_collection_not_exists` reaches `is_collection_exists`, which locks `self.collections` again while the guard taken on line 232 is still held: the task waits for itself and never goes on. Drop that guard first, or pass the locked value down.",
           "verdict": "true"
         }
       ],
