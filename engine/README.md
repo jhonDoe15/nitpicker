@@ -761,6 +761,11 @@ overload, a lambda parameter inside `argThat`, the diamond on a self-bounded cla
 parses differently. 302 of the 342 rules fire on these projects; `tests/fixtures/builtins` makes most of the
 rest fire.
 
+Known upstream bug: PMD 7.16.0 drops supertypes without type parameters from a raw type, however it is written
+(declared, extended or built) and wherever the class comes from (sources, compiled classes or jars): a raw `Serde` is no
+`Closeable` there, and `new ArrayList()` no `RandomAccess`, so `typeIs` misses them. The engine keeps them, as Java does
+(`tests/expected/raw-pmd-missed.json`).
+
 ## Memory
 
 The type index is built from outlines: each file with the bodies of methods, constructors and initializers
