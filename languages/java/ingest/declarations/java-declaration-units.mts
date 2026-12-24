@@ -46,7 +46,7 @@ function blank(text: string): string {
 function firstCode(text: string, from: number): number {
   const pattern = /\S/gu;
   pattern.lastIndex = from;
-  return pattern.exec(text)?.index ?? from;
+  return Number(pattern.exec(text)?.index);
 }
 
 function fieldName(declaration: string): string | undefined {

@@ -5,6 +5,7 @@ import { descriptorTypes } from './constructors/constructor-match.mts';
 import { ingestCrap, ingestCrapFunctions } from './crap.mts';
 import { ingestErrorProne } from './errorprone/errorprone.mts';
 import { ingestCheckstyle } from './formatting/checkstyle.mts';
+import { ingestPit } from './pit.mts';
 import type { FunctionUnit } from './units/unit-types.mts';
 
 const fields = (findings: readonly unknown[], ...keys: string[]) =>
@@ -105,5 +106,32 @@ describe('a Checkstyle report with attributes left out', () => {
     expect(fields(ingestCheckstyle(xml).findings, 'path', 'classification')).toEqual([
       ['A.java', 'enforceable'],
     ]);
+  });
+});
+
+describe('an ArchUnit violation whose subject is no class name', () => {
+  const xml =
+    '<testsuite><testcase name="r" classname="a.T">' +
+    '<failure message="Class &lt;Box&lt;T>> is wrong"/></testcase></testsuite>';
+
+  it('counts as a failure without violations, placed at the rule class', () => {
+    expect(
+      fields(ingestArchunit(xml, { resolvePath: () => 'T.java' }).findings, 'path', 'message'),
+    ).toEqual([['T.java', 'ArchUnit rule r failed without reporting violations']]);
+    expect(ingestArchunit(xml).findings).toEqual([]);
+  });
+});
+
+describe('a PIT report with fields left out', () => {
+  const report = (body: string) =>
+    `<mutations><mutation status="ODD">${body}</mutation></mutations>`;
+
+  it('counts an unknown status and skips a mutant without a class', () => {
+    const complete = '<mutatedClass>a.B</mutatedClass><sourceFile>B.java</sourceFile>';
+
+    expect(fields(ingestPit(report(complete)).findings, 'identity').flat()).toContain(
+      'status:Unknown',
+    );
+    expect(ingestPit(report('<sourceFile>B.java</sourceFile>')).findings).toEqual([]);
   });
 });
