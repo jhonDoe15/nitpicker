@@ -460,7 +460,6 @@ describe('javac lint reports with less than the usual detail', () => {
       projectRoot: root,
       sourceRoots: ['src/main/java'],
       testRoots: [],
-      module: '.',
     });
 
     expect(findings.map((finding) => finding.message)).toEqual([

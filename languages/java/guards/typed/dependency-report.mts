@@ -32,7 +32,9 @@ export const referenced: (classDirectories: readonly string[]) => ReadonlySet<st
 export const archiveUsed: (archive: string, names: ReadonlySet<string>) => boolean = usesArchive;
 
 type ParsedEntry = Entry & { readonly archivePaths: readonly string[] };
-export type ParsedReport = DependencyReport & { readonly declared: readonly ParsedEntry[] };
+export type ParsedReport = Omit<DependencyReport, 'declared'> & {
+  readonly declared: readonly ParsedEntry[];
+};
 
 function entryOf(value: unknown): ParsedEntry {
   return {
