@@ -10,6 +10,7 @@ import {
   isIterationCall,
   type EnclosingLoop,
 } from '../loops/shapes/loop-shapes.mts';
+import { leavesItsLoops } from '../loops/shapes/leaving-calls.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { nameOf } from '../typed/node-views.mts';
 import {
@@ -64,7 +65,7 @@ function iteratedItem(context: Context, identifier: TSESTree.Node): LoopItem | u
   const found = enclosingLoop(identifier, context);
   const item = found === undefined ? undefined : loopItem(found);
   const binding = findVariable(context, identifier, identifier.name)?.defs[0]?.name;
-  return item !== undefined && binding === item.declared ? item : undefined;
+  return binding === item?.declared && !leavesItsLoops(identifier, context) ? item : undefined;
 }
 
 function passedItem(

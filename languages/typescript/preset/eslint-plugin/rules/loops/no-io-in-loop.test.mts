@@ -82,7 +82,7 @@ ruleTester.run('no-io-in-loop', ioInLoop, {
       'ids.forEach(async (id) => { await userRepository.save(id); });',
       'ids.flatMap((id) => userDao.listByOwner(id));',
       inLoop('try { await repository.save(id); } catch { log(); }'),
-      inLoop('try { return await repository.findById(id); } catch (error) { throw error; }'),
+      inLoop('try { use(await repository.findById(id)); } catch (error) { throw error; }'),
       inLoop('await repository.getById(id);'),
       inLoop('await client.query(id);'),
       'for (const attempt of attempts) { await repository.save(attempt); }',

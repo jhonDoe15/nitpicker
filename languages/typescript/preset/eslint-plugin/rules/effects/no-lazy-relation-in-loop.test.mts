@@ -145,6 +145,8 @@ tester.run('no-lazy-relation-in-loop', rule, {
       'const found = await orders.find(); for (const order of found) { const other = found[0]; use(await other.customer); }',
       `const found = await manager.find(Order, { relations: ['customer'] }); ${loop}`,
       'for (const invoice of await invoices.find()) { use(await invoice.owner); }',
+      'const found = await orders.find(); for (const order of found) { if (order.total) { return await order.customer; } }',
+      'const found = await orders.find(); for (const order of found) { if (order.total) { const { customer } = order; use(await customer); break; } }',
       'const found = await orders.find(); for (const order of found) { const { buyer } = order; use(await buyer); }',
       "const found = await orders.find({ relations: ['customer'] }); for (const order of found) { const { customer } = order; use(await customer); }",
       'const found = await orders.find(); for (const order of found) { const { ...rest } = order; use(rest); }',
