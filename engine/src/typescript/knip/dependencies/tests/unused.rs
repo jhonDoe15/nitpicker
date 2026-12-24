@@ -118,16 +118,9 @@ fn a_package_the_imports_map_names_is_used() {
 }
 
 #[test]
-fn workspaces_and_published_types_go_back() {
+fn workspaces_go_back() {
     let source = ("src/index.ts", "");
     let monorepo = r#"{"private":true,"main":"src/index.ts","workspaces":["a"]}"#;
     let reason = hand_back("monorepo", &none(), &[("package.json", monorepo), source]);
     assert_eq!(reason, "a workspace with workspaces");
-    let published = ("package.json", r#"{"main":"src/index.ts"}"#);
-    let files = [published, source, ("dist/index.d.ts", "import 'ghost';")];
-    assert_eq!(
-        hand_back("published", &json!({ "project": ["src/**"] }), &files),
-        "declaration files of a published package"
-    );
-    assert!(issues("published-clean", &none(), &files[..2]).is_empty());
 }

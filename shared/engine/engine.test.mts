@@ -436,7 +436,7 @@ describe('tracing the files that fall back to ESLint', () => {
       'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
     ]);
     expect(fallbackLines(findings, () => true)[1]).toBe(
-      'nitpicker: b.ts is not in the TypeScript project, so no rule that needs types runs on it\n',
+      'nitpicker: b.ts is not in the TypeScript project, so no rule that cannot answer without types runs on it\n',
     );
   });
 
@@ -466,7 +466,7 @@ describe('tracing the files that fall back to ESLint', () => {
         .split('\n')
         .filter((line) => line.includes(`"${OUTSIDE_PROJECT}"`))
         .map((line) => line.trim()),
-    ).toEqual([`return unparsed(display, "!types", "${OUTSIDE_PROJECT}");`]);
+    ).toEqual([`let mut rows = unparsed(display, "!types", "${OUTSIDE_PROJECT}");`]);
   });
 
   it('gives the writer only when the trace variable is set', () => {

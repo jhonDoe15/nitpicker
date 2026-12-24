@@ -186,7 +186,7 @@ pub fn check(context: &mut Context) {
     }
     let file = context.file;
     let comments: &[Comment] = &file.program.comments;
-    let first_token = if file.text.starts_with("#!") { file.text.find(['\n', '\r', '\u{2028}', '\u{2029}']).map_or(file.text.len(), |end| end) as u32 } else { 0 };
+    let first_token = crate::typescript::hashbang(file.text).map_or(0, |line| line.end as u32);
     let tokens = Tokens { text: file.text, comments, first_token };
     let mut reported: Vec<u32> = Vec::new();
     let mut found: Vec<(u32, u32, String)> = Vec::new();

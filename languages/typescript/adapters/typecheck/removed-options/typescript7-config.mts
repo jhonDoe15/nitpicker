@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -111,16 +112,21 @@ function writeTranslated(file: string, text: string): WriteOutcome {
   }
 }
 
-export function withTypescript7Config<T>(configPath: string, run: (project: string) => T): T {
+function translatedPath(configPath: string): string {
+  const name = `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}-${randomUUID()}.tsconfig.json`;
+  return path.join(path.dirname(configPath), name);
+}
+
+export function withTypescript7Config<T>(
+  configPath: string,
+  run: (project: string) => T,
+  translated = translatedPath(configPath),
+): T {
   const ts = typescriptApi();
   const overrides = typescript7Overrides(configPath);
   if (overrides === undefined) {
     return run(configPath);
   }
-  const translated = path.join(
-    path.dirname(configPath),
-    `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
-  );
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const written = writeTranslated(
     translated,

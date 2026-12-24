@@ -1,4 +1,5 @@
 //! `guard-forms.mts` and `enclosing-unit.mts` of the flow support, with the scope lookups the three rules share.
+use crate::typescript::hashbang;
 use crate::typescript::js_regex::JsRegex;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -237,7 +238,7 @@ pub fn enclosing_unit(node: Node) -> Node {
 
 /// Where typescript-estree starts a program: at its first token.
 pub fn first_token(text: &str) -> usize {
-    let mut at = if text.starts_with("#!") { text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len()) } else { 0 };
+    let mut at = hashbang(text).map_or(0, |line| line.end);
     loop {
         let rest = &text[at..];
         let Some(next) = rest.chars().next() else { return at };
