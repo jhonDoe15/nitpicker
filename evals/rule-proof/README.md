@@ -38,12 +38,14 @@ A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folder
 versions, and `gateFiles` (more files or folders the gate needs, such as `.` for a whole Rust workspace).
 
 With `gate`, each `fix` and `seeded` case also runs nitpicker itself on a copy of the case's files
-(`--all --analyzer ...`), and its findings on the `at` lines are judged `same` or `unrelated` like those of other
+(`--all --quick --analyzer ...`, so what needs a full test run, such as coverage or
+mutation, is left out and cannot be named in `gate`), and its findings on the `at` lines are judged `same` or `unrelated` like those of other
 rules. The copy gets the language's default preset in place of the project's `nitpicker.config.json`, so its
 exceptions hide nothing. For TypeScript every folder is a source root and `tsconfig.json` is a plain strict one; a
 problem under an example, docs, benchmark or build output folder counts as not checked. Without its own
 `node_modules` a TypeScript case borrows this repository's, so types from the project's dependencies are missing. A
-Java analyzer needs `gateFiles` that build. The tools may run code from the case, such as a Rust build script, with
+Java case uses `gate: ["java"]` and needs `gateFiles` that build, such as `["pom.xml", "src"]`; without the
+build wrapper files, the installed Maven or Gradle builds it. The tools may run code from the case, such as a Rust build script, with
 your environment variables: use `gate` only on repositories you trust with them.
 
 | Kind     | Needs                                | Passes when                                     |

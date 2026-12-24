@@ -1,3 +1,4 @@
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Node } from 'web-tree-sitter';
 import { depthFirst } from '../jvm-views.mts';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
@@ -64,11 +65,7 @@ function addedLabels(kind: Switch['kind'], moved: readonly Arm[]): string {
   return parts.map((part) => `, ${part}`).join('');
 }
 
-function insertionAt(kind: Switch['kind'], target: Arm): number {
-  const label = target.labels.at(-1);
-  if (label === undefined) {
-    return -1;
-  }
+function insertionAt(kind: Switch['kind'], label: Node): number {
   const colon = label.nextSibling;
   return kind === 'colon' && colon?.type === ':' ? colon.endIndex : label.endIndex;
 }
@@ -82,25 +79,17 @@ function removal(text: string, { start, end }: Span): Span {
   if (alone) {
     return { start: lineStart, end: lineEnd };
   }
-  const trailing = /^[ \t]*/u.exec(text.slice(end))?.[0].length ?? 0;
+  const trailing = Number(/^[ \t]*/u.exec(text.slice(end))?.[0].length);
   return { start, end: end + trailing };
 }
 
 function spanOf(arm: Arm): Span {
-  return { start: arm.nodes[0]?.startIndex ?? 0, end: arm.nodes.at(-1)?.endIndex ?? 0 };
+  return { start: Number(arm.nodes[0]?.startIndex), end: Number(arm.nodes.at(-1)?.endIndex) };
 }
 
-function fixOf(
-  owner: Switch,
-  arms: readonly Arm[],
-  { file, text }: Source,
-): ShorterFix | undefined {
-  const [target, ...moved] = arms;
-  const at = target === undefined ? -1 : insertionAt(owner.kind, target);
-  const first = moved[0]?.nodes[0];
-  if (target === undefined || first === undefined || at < 0) {
-    return undefined;
-  }
+function fixOf(owner: Switch, arms: readonly Arm[], { file, text }: Source): ShorterFix {
+  const [first, ...moved] = arms;
+  const at = insertionAt(owner.kind, present(present(first).labels.at(-1)));
   function edit(start: number, end: number, replacement: string): Edit {
     return { type: 'replace', path: file, start, end, text: replacement };
   }
@@ -109,7 +98,7 @@ function fixOf(
       tool: 'structure',
       rule: 'duplicate-branch',
       path: file,
-      line: first.startPosition.row + 1,
+      line: Number(moved[0]?.nodes[0]?.startPosition.row) + 1,
     },
     edits: [
       edit(at, at, addedLabels(owner.kind, moved)),
@@ -144,9 +133,7 @@ export function switchLabelFixes(grammar: Grammar, source: Source): ShorterFix[]
   }
   try {
     const fixes = switchesIn(tree.rootNode).flatMap((owner) =>
-      classesOf(owner)
-        .map((arms) => fixOf(owner, arms, source))
-        .filter((fix) => fix !== undefined),
+      classesOf(owner).map((arms) => fixOf(owner, arms, source)),
     );
     return disjoint(fixes);
   } finally {

@@ -75,7 +75,7 @@ function newImportBlock(
     const name = present(present(IMPORT.exec(line))[2]);
     const plain = kept.map((row) => IMPORT.exec(row.trim()));
     const after = plain.findIndex(
-      (found) => found !== null && !found[1] && (found[2] ?? '') > name,
+      (found) => found !== null && !found[1] && present(found[2]) > name,
     );
     const last = plain.findLastIndex((found) => found !== null && !found[1]);
     kept.splice(after >= 0 ? after : last + 1, 0, `${line}${eol}`);

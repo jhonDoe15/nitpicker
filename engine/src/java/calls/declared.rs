@@ -2,7 +2,9 @@ use super::{Request, Unit, refuse};
 use crate::context::calls::{Function, Parameter, ReturnType};
 use crate::engine::source::{ParentTable, children, walk};
 use crate::java::fields::Fields;
+use crate::java::helpers::has_modifier;
 use crate::java::types::index::simple_name;
+use crate::java::types::model::Type;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{Resolver, enclosing_type};
 use rayon::prelude::*;
@@ -14,6 +16,8 @@ pub struct Declared {
     pub method: String,
     pub erased: Vec<String>,
     pub varargs: bool,
+    pub dynamic: bool,
+    pub generic: Vec<bool>,
     pub function: Function,
 }
 
@@ -24,6 +28,7 @@ pub struct Table {
     members: HashMap<(String, String), Vec<usize>>,
     classes: HashMap<String, Vec<usize>>,
     constants: HashSet<(String, String)>,
+    pub families: refuse::Families,
 }
 
 impl Table {
@@ -79,7 +84,7 @@ fn one(
     let info = project.index.get(&class)?;
     let name = file.text_of(node.field("name")?).to_string();
     let list = node.field("parameters");
-    let (erased, _, varargs) = resolver.parameters(list);
+    let (erased, generic, varargs) = resolver.parameters(list);
     let params: Vec<Parameter> = list
         .map(children)
         .unwrap_or_default()
@@ -117,6 +122,8 @@ fn one(
     Some(Declared {
         erased: erased.iter().map(|kind| kind.name()).collect(),
         varargs,
+        generic: generic.iter().map(|kind| kind.contains(&|part| matches!(part, Type::Variable(_)))).collect(),
+        dynamic: !has_modifier(node, "static") && !has_modifier(node, "private"),
         function: Function {
             result: None,
             shaped: false,
@@ -173,6 +180,8 @@ pub fn of(project: &JavaProject, request: &Request, units: &[Unit]) -> Table {
         table.members.entry((declared.class.clone(), declared.method.clone())).or_default().push(at);
         table.classes.entry(declared.class.clone()).or_default().push(at);
     }
+    let members = |class: &str, method: &str| table.members(class, method).to_vec();
+    table.families = refuse::families(project, &subclasses, &list, &members);
     table.list = list;
     table
 }

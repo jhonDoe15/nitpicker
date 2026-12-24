@@ -3,6 +3,7 @@ import { calledMember, memberName } from '../../collections/costly-forms/repeate
 import { ASSERTION_WRAPPERS, outermostOf, unwrapOf } from '../../typed/syntax-views.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 import { openRepeat } from '../support/loop-invariance.mts';
+import { isOncePerMapKey } from './keyed-loop.mts';
 
 type Group = { readonly target: TSESTree.Node; readonly key: TSESTree.Node };
 
@@ -100,11 +101,13 @@ export const rule: TSESLint.RuleModule<'groupCopied'> = {
         }
         const read = readGroup(spread);
         const written = writtenGroup(array);
+        const repeat = openRepeat(array);
         if (
           read !== undefined &&
           written !== undefined &&
+          repeat !== undefined &&
           sameGroup(sourceCode, read, written) &&
-          openRepeat(array) !== undefined
+          !isOncePerMapKey(context, repeat, written)
         ) {
           context.report({
             node: spread,

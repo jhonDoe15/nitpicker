@@ -83,7 +83,7 @@ function isTypeEnd(text: string, match: RegExpExecArray): boolean {
   if (!TYPE_END.test(before.slice(-1))) {
     return false;
   }
-  return !NOT_A_TYPE_END.has(TRAILING_WORD.exec(before)?.[0] ?? '');
+  return !NOT_A_TYPE_END.has(String(TRAILING_WORD.exec(before)?.[0]));
 }
 
 function declarationHead(text: string, match: RegExpExecArray): Head | undefined {
@@ -107,7 +107,7 @@ function declarationAt(text: string, match: RegExpExecArray): Declaration | unde
   }
   const parameters = splitTopLevel(text.slice(head.parenStart + 1, head.parenEnd));
   const declared = {
-    name: match[1] ?? '',
+    name: String(match[1]),
     arity: parameters.length,
     varargs: (parameters.at(-1) ?? '').includes('...'),
   };
@@ -125,7 +125,7 @@ function returnedValues(body: string): string[] {
   }
   const returns = [...body.matchAll(/\breturn\b([^;]*);/gu)];
   const count = (body.match(/\breturn\b/gu) ?? []).length;
-  return returns.length === count ? returns.map(([, value]) => (value ?? '').trim()) : [];
+  return returns.length === count ? returns.map(([, value]) => String(value).trim()) : [];
 }
 
 function returnsOnlyThis(body: string, selfReturns: (name: string) => boolean): boolean {
@@ -189,7 +189,7 @@ function parsedCall(diagnostic: unknown): Call | undefined {
   if (found === null) {
     return undefined;
   }
-  return { name: found[1] ?? '', arity: arityOf((found[2] ?? '').trim()) };
+  return { name: String(found[1]), arity: arityOf(String(found[2]).trim()) };
 }
 
 function isFluentCall({ name, arity }: Call, declarations: Declarations): boolean {

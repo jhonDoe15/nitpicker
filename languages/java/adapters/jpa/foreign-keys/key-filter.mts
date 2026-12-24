@@ -27,7 +27,7 @@ function ownerAt(source: string, line: number): string | undefined {
     return (
       open >= 0 &&
       open < offset &&
-      depths.slice(open + 1, offset + 1).every((depth) => depth > (depths[open] ?? 0))
+      depths.slice(open + 1, offset + 1).every((depth) => depth > Number(depths[open]))
     );
   });
   return owners.at(-1)?.[1];
@@ -37,7 +37,7 @@ function sharesParentTable(index: SourceIndex, superclass: string): boolean {
   const pending = [superclass];
   let entityParent = false;
   for (const name of pending) {
-    const sources = (index.get(name) ?? []).map((file) => readSource(file) ?? '');
+    const sources = (index.get(name) ?? []).map((file) => String(readSource(file)));
     if (sources.some((source) => OWN_TABLES.test(source))) {
       return false;
     }
