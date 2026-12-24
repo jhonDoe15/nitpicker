@@ -19,4 +19,4 @@ function counted(): (probe: Probe) => Promise<object> {
   };
 }
 
-serveBridge({ answer: counted() });
+serveBridge({ answer: counted(), errors: process.stderr });

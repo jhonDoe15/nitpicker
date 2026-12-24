@@ -73,6 +73,7 @@ async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
 
 serveBridge({
   answer: async (batch: ToolCallBatch) => ({ outcomes: await outcomesOf(batch) }),
+  errors: process.stderr,
   end() {
     pool.stop();
   },

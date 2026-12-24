@@ -14,4 +14,5 @@ async function outcomeOf(job: ExchangeJob): Promise<Outcome> {
 
 serveBridge({
   answer: async ({ job }: { readonly job: ExchangeJob }) => ({ outcome: await outcomeOf(job) }),
+  errors: process.stderr,
 });

@@ -97,11 +97,7 @@ function awaitReply(bridge: Bridge, { id, timeoutMs, startMs }: Wait): BridgeAns
 }
 
 async function ended(worker: Worker): Promise<void> {
-  try {
-    await worker.terminate();
-  } catch {
-    return;
-  }
+  await Promise.allSettled([worker.terminate()]);
 }
 
 function isUsable(bridge: Bridge | undefined): bridge is Bridge {

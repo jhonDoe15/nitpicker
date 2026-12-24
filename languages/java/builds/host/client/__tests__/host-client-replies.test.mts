@@ -184,6 +184,9 @@ describe('the request of a hosted run', () => {
     vi.stubEnv('JDK_JAVA_OPTIONS', '-Xmx1g');
     call('echo', LONG_MS, { jvmArgs: ['-Dprobe=1'] });
 
-    expect(host.flags()).toMatch(/^-Dprobe=1 -XX:\+UseG1GC /u);
+    const flags = host.flags().split(' ');
+
+    expect(flags[0]).toBe('-Dprobe=1');
+    expect(flags.filter((flag) => /^-Xmx|RAMPercentage/u.test(flag))).toEqual([]);
   });
 });

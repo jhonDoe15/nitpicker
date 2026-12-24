@@ -5,6 +5,7 @@ import { signalFrom, WORKER_DIED, WORKER_READY } from './worker-bridge.mts';
 type Service<Request> = {
   readonly answer: (request: Request) => Promise<object>;
   readonly end?: () => void;
+  readonly errors: { readonly write: (text: string) => unknown };
 };
 type Channel = {
   readonly parent: MessagePort;
@@ -21,7 +22,7 @@ function openChannel(): Channel | undefined {
     : undefined;
 }
 
-export function serveBridge<Request>({ answer, end }: Service<Request>): void {
+export function serveBridge<Request>({ answer, end, errors }: Service<Request>): void {
   const channel = openChannel();
   if (channel === undefined) {
     return;
@@ -38,7 +39,7 @@ export function serveBridge<Request>({ answer, end }: Service<Request>): void {
       replies.postMessage({ ...(await answer(request)), id: request.id });
       signalFrom(signal, request.id);
     } catch (error) {
-      process.stderr.write(`the worker cannot answer: ${messageOf(error)}\n`);
+      errors.write(`the worker cannot answer: ${messageOf(error)}\n`);
       died();
     }
   }
