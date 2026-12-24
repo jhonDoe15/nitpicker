@@ -14,10 +14,8 @@ const LIB_PACKAGE = /^lib-/u;
 
 function belowTypescript6(configPath: string): boolean {
   const version = valueOr(() => {
-    const manifest = findPackageJSON('typescript', pathToFileURL(configPath));
-    return manifest === undefined
-      ? undefined
-      : fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version');
+    const manifest = textOf(findPackageJSON('typescript', pathToFileURL(configPath)));
+    return fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version');
   }, undefined);
   return Number.parseInt(textOf(version), 10) < FIRST_MAJOR_WITH_NEW_DEFAULTS;
 }
@@ -48,15 +46,17 @@ function modulesBeforeTypescript6({
   };
 }
 
+function moduleSetsTarget(module: TypeScript.ModuleKind | undefined): boolean {
+  const { ModuleKind } = typescriptApi();
+  return module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
+}
+
 function assignsFields({
   target,
   module,
   useDefineForClassFields,
 }: TypeScript.CompilerOptions): boolean {
-  const { ModuleKind } = typescriptApi();
-  const moduleSetsTarget =
-    module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
-  return target === undefined && !moduleSetsTarget && useDefineForClassFields === undefined;
+  return target === undefined && !moduleSetsTarget(module) && useDefineForClassFields === undefined;
 }
 
 export function defaultsBeforeTypescript6(

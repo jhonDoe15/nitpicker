@@ -9,6 +9,8 @@ import {
 } from '../../project-tools/typed/shared-views.mts';
 import type { ToolSettings } from '../../project-tools/typed/tool-types.mts';
 import type { ProjectTsconfig, SolutionChoice, SolutionLayout } from '../project-config-types.mts';
+import { JAVASCRIPT_COMPILER_OPTIONS } from '../../../../javascript/preset/javascript-preset.mts';
+import type { ToolLayout } from '../../typed/tool-config/tool-config-types.mts';
 import { solutionChoice } from './solution-resolution.mts';
 import {
   PROJECT_TSCONFIG,
@@ -197,4 +199,20 @@ export function projectStrictOverrides(
     throw new Error('The head policy is missing the project tsconfig compiler options');
   }
   return picked(options, keys);
+}
+
+const JAVASCRIPT_PROJECT_OPTIONS = { ...JAVASCRIPT_COMPILER_OPTIONS, maxNodeModuleJsDepth: 0 };
+
+export function javascriptProjectOptions(
+  layout: ToolLayout,
+  projectDirectory: string,
+  extended: string,
+): Record<string, unknown> {
+  if (!layout.javascript) {
+    return {};
+  }
+  const { jsx, ...options } = JAVASCRIPT_PROJECT_OPTIONS;
+  return parsedTsconfig(path.join(projectDirectory, extended)).options.jsx === undefined
+    ? { ...options, jsx }
+    : options;
 }

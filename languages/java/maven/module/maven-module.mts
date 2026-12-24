@@ -8,6 +8,7 @@ import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
 import { parserJava, sourceLevel } from '../jdk/maven-jdk.mts';
 import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
+import { KOTLIN_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
@@ -93,16 +94,16 @@ function insideBuild(entries: readonly string[], root: string): string[] {
   return entries.filter((entry) => path.resolve(entry).startsWith(`${base}${path.sep}`));
 }
 
+function besideKotlin(kotlin: unknown): boolean {
+  return fieldOf(kotlin, 'auxClasspath') !== undefined;
+}
+
 function spotbugsEngineInput(
   options: ModuleOptions,
   kotlin: unknown,
 ): SpotbugsEngineInput | undefined {
   const environment = options['environment'];
-  if (
-    fieldOf(kotlin, 'auxClasspath') !== undefined ||
-    typeof environment !== 'object' ||
-    environment === null
-  ) {
+  if (besideKotlin(kotlin) || typeof environment !== 'object' || environment === null) {
     return undefined;
   }
   return {
@@ -140,6 +141,19 @@ export function familyTasks(request: {
       ];
 }
 
+export function spotbugsTask(base: object, options: ModuleOptions): SourceTask {
+  const { kotlin, classpaths } = options;
+  return sourceTask(runSpotbugs, LINT_URL, {
+    ...base,
+    module: fieldOf(kotlin, 'spotbugsModule'),
+    auxClasspath:
+      fieldOf(kotlin, 'auxClasspath') ??
+      insideBuild(textsOf(fieldOf(classpaths, 'mainCompile')), textOf(options['projectRoot'])),
+    engine: spotbugsEngineInput(options, kotlin),
+    ...(besideKotlin(kotlin) ? { leftBecause: KOTLIN_REASON } : {}),
+  });
+}
+
 function runSourceTools(options: ModuleOptions): void {
   const { module, reportDir, tools, classpaths, configs, pinned, kotlin, style } = options;
   const base = {
@@ -171,14 +185,7 @@ function runSourceTools(options: ModuleOptions): void {
   const tasks = [
     ...coverageTasks(options, coverageModule),
     ...families,
-    sourceTask(runSpotbugs, LINT_URL, {
-      ...base,
-      module: fieldOf(kotlin, 'spotbugsModule'),
-      auxClasspath:
-        fieldOf(kotlin, 'auxClasspath') ??
-        insideBuild(textsOf(fieldOf(classpaths, 'mainCompile')), textOf(options['projectRoot'])),
-      engine: spotbugsEngineInput(options, kotlin),
-    }),
+    spotbugsTask(base, { ...options, kotlin }),
     sourceTask(runModuleChecks, TASKS_URL, { ...checks, [ENGINE_FAMILIES]: together }),
     sourceTask(runFormat, FORMAT_URL, {
       ...base,

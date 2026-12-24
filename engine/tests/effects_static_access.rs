@@ -44,6 +44,7 @@ fn only_io_through_statically_held_state_is_reported() {
         ("Orders.cycleFirst", "Cycle", "remote"),
         ("Orders.cycleSecond", "Cycle", "remote"),
         ("Orders.inLambda", "Https", "remote"),
+        ("Orders.setOnlyByItself", "Kept", "remote"),
         ("Orders.singleton", "Gateway", "remote"),
         ("Orders.staticClient", "Https", "remote"),
         ("Orders.staticConnection", "Rows", "database"),

@@ -112,7 +112,7 @@ impl<'s> Scan<'s, '_> {
 
     fn project_fact(&self, call: Node<'s>, line: &str) -> Option<Fact> {
         let index = {
-            let mut types = self.types.borrow_mut();
+            let mut types = self.types?.borrow_mut();
             let handle = types.handle_at(Some(kind::CALL_EXPRESSION), call.start(), call.end())?;
             let signature: Result<Option<Signature>, String> = types.session.ask("getResolvedSignature", json!({ "location": handle }));
             let signature = types.answered(signature)?;

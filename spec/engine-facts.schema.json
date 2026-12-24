@@ -2264,6 +2264,7 @@
         "modules",
         "nameBytes",
         "boundedThreadLocals",
+        "fixedPaths",
         "sharedTestBases",
         "openBodies"
       ],
@@ -2330,6 +2331,18 @@
         },
         "nameBytes": { "type": "integer" },
         "boundedThreadLocals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "line"],
+            "properties": {
+              "source": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          }
+        },
+        "fixedPaths": {
           "type": "array",
           "items": {
             "type": "object",

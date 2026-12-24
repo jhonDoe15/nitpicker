@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { writeLines } from '../filesystem.mts';
 import { findEngine } from '../engine/engine-binary.mts';
 import { engineEnvironment } from '../engine/engine-environment.config.mts';
@@ -125,7 +125,7 @@ function runSearch(
   header: unknown,
   { binary, environment }: { readonly binary: string; readonly environment: Environment },
 ): OutputLine[] | string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-near-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-near-'));
   try {
     const input = path.join(folder, 'units.jsonl');
     const out = path.join(folder, 'out.jsonl');

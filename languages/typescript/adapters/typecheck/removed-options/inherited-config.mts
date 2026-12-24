@@ -83,19 +83,29 @@ function inheritedLayers(
 ): Layer[] | undefined {
   const layers: Layer[] = [];
   for (const name of extendedNames(config['extends'])) {
-    const file = typeof name === 'string' ? extendedFile(name, configPath) : undefined;
-    const parent = file === undefined || seen.has(file) ? undefined : readConfig(file);
-    if (file === undefined || parent === undefined) {
+    const added = layersThrough(name, configPath, seen);
+    if (added === undefined) {
       return undefined;
     }
-    const above = inheritedLayers(parent, file, new Set([...seen, file]));
-    if (above === undefined) {
-      return undefined;
-    }
-    appendAll(layers, above);
-    layers.push({ config: parent, directory: path.dirname(file) });
+    appendAll(layers, added);
   }
   return layers;
+}
+
+function layersThrough(
+  name: unknown,
+  configPath: string,
+  seen: ReadonlySet<string>,
+): Layer[] | undefined {
+  const file = typeof name === 'string' ? extendedFile(name, configPath) : undefined;
+  const parent = file === undefined || seen.has(file) ? undefined : readConfig(file);
+  if (file === undefined || parent === undefined) {
+    return undefined;
+  }
+  const above = inheritedLayers(parent, file, new Set([...seen, file]));
+  return above === undefined
+    ? undefined
+    : [...above, { config: parent, directory: path.dirname(file) }];
 }
 
 function extendedNames(value: unknown): readonly unknown[] {

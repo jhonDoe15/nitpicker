@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
 import { serving, SESSIONS_VARIABLE, waitUntil } from './session-launch.mts';
 import { insideFolder } from '../../../paths/contained-path.mts';
 
@@ -40,7 +40,7 @@ export function openBuildSessions(
   if (sessionsTurnedOff(variables) || variables[SESSIONS_VARIABLE] !== undefined) {
     return undefined;
   }
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-sessions-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-engine-sessions-'));
   mkdirSync(directory, { recursive: true, mode: PRIVATE_MODE });
   variables[SESSIONS_VARIABLE] = directory;
   return {

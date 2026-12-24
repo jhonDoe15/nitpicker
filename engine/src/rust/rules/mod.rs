@@ -18,7 +18,9 @@ pub mod support;
 pub mod temp;
 pub mod text;
 pub mod timeouts;
+pub mod tokio;
 pub mod unsafety;
+pub mod unused;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -53,6 +55,10 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
+        Box::new(tokio::blocking::BlockingCallInAsync),
+        Box::new(tokio::unflushed::UnflushedAsyncWriter),
+        Box::new(tokio::select::CancelUnsafeSelect::default()),
+        Box::new(unused::UnusedPublicItem::default()),
     ]
 }
 

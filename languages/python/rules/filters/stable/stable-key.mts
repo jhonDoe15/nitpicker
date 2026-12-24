@@ -5,6 +5,7 @@ import {
 } from '../../../../../shared/rules/stable-keys/stable-key-names.mts';
 import { matchingClose } from '../../../../../shared/source-text/brackets/matching-close.mts';
 import { leadingSpaces } from '../../../../../shared/conventions/lines.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { maskedLines } from './masked-lines.mts';
 
 type Line = (line: number) => string | undefined;
@@ -34,9 +35,9 @@ function outerNames(code: readonly string[], from: number, indent: number): stri
   let limit = indent;
   for (const text of code.slice(0, from).reverse()) {
     const head = HEADER.exec(text);
-    if (head !== null && (head[1] ?? '').length < limit) {
-      names.push(head[2] ?? '');
-      limit = (head[1] ?? '').length;
+    if (head !== null && textOf(head[1]).length < limit) {
+      names.push(textOf(head[2]));
+      limit = textOf(head[1]).length;
     }
   }
   return names;
@@ -78,9 +79,11 @@ function enclosingDefinition(code: readonly string[], target: number): Definitio
   for (const [offset, text] of [...above].reverse().entries()) {
     const at = above.length - 1 - offset;
     const head = DEFINITION.exec(text);
-    const indent = head?.[1]?.length ?? 0;
-    if (head !== null && (at >= target || indent < leadingSpaces(code[target] ?? ''))) {
-      return { at, indent, name: head[2] ?? '' };
+    if (head !== null) {
+      const indent = textOf(head[1]).length;
+      if (at >= target || indent < leadingSpaces(code.slice(target, target + 1).join(''))) {
+        return { at, indent, name: textOf(head[2]) };
+      }
     }
   }
   return undefined;

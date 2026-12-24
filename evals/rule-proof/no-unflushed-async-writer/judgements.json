@@ -1,0 +1,26 @@
+{
+  "40241e7a2844": {
+    "verdict": "true",
+    "reason": "put returns while the last write still runs, so a read right after can find a short file; the fix commit adds flush."
+  },
+  "cd3da0090c8b": {
+    "verdict": "true",
+    "reason": "put_stream has the same gap after its loop; the fix commit adds flush here too."
+  },
+  "44e0e54a46ad": {
+    "verdict": "true",
+    "reason": "The temporary file is renamed over the real one right after write_all, before the write is known to have worked."
+  },
+  "e8cf72eb1129": {
+    "verdict": "true",
+    "reason": "The login file is handed to a docker command next, which can read it before the write is done, and a failed write is lost."
+  },
+  "5ca08c453ed5": {
+    "verdict": "true",
+    "reason": "The function logs that the file is written and returns, while a failed last write is never reported."
+  },
+  "32deb0daf552": {
+    "verdict": "true",
+    "reason": "Tokio BufWriter does not flush on drop, so the last bytes of the generated file are missing."
+  }
+}

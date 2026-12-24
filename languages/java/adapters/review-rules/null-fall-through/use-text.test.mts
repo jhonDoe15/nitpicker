@@ -24,6 +24,7 @@ describe('the use a null fall-through names', () => {
     ['a call without arguments', 'List<String>', 'value.clear();', 'value.clear()'],
     ['a call with arguments', 'String[]', 'value.equals(other);', 'value.equals(...)'],
     ['a field read', 'Box<String>', 'take(value.size);', 'value.size'],
+    ['an unboxing inside brackets', 'Integer', 'int total = 2 * (value + 1);', 'value'],
   ])('names %s', (_, type, use, shown) => {
     expect(java(guarded(type, use))).toEqual([`write:value:${shown}`]);
   });

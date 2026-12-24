@@ -12,7 +12,7 @@ export const DESIGN_NOTES: Readonly<Record<string, RuleNote>> = {
     'Pass only that field, or a narrower type that has it.',
   ],
   'caller-protocol': [
-    'The same 3 or more steps on one value of a project class, repeated by 3 or more callables in 2 or more modules.',
+    'The same 3 or more calls in a row on one value of a project class, repeated by 3 or more callables in 2 or more modules.',
     'A sequence every caller has to repeat is knowledge the class should own; each copy can get the order or the cleanup wrong.',
     'Give the class one operation that runs the steps, and call that.',
   ],

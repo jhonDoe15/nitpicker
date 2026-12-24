@@ -140,7 +140,7 @@ it('reports a failed plan for its own check and still runs the other one', () =>
   ).toBe('The TypeScript config could not be read');
 });
 
-it('reports nothing for the checks that asked the engine and leaves one notice without it', async () => {
+it('reports nothing for the checks that asked the engine and names what did not run without it', async () => {
   const root = scriptProject('/** @param {string} options */');
   const { value, runNotes, failures } = await withEngineNotices(() =>
     Promise.resolve(
@@ -148,10 +148,10 @@ it('reports nothing for the checks that asked the engine and leaves one notice w
     ),
   );
 
-  expect([value, runNotes.length, failures]).toEqual([
-    { 'unused-api': [], 'design-signals': [] },
-    1,
-    [],
+  expect([value, failures]).toEqual([{ 'unused-api': [], 'design-signals': [] }, []]);
+  expect(runNotes.map(({ message }) => message.split(' did not run')[0])).toEqual([
+    'The unused-result, needless-parameter, repeated-caller-step and unread-result-field rules',
+    'The typed fact checks (unused API, design signals, public contract use)',
   ]);
 });
 

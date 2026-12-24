@@ -6,7 +6,8 @@ import { preEmitDiagnostics } from '../typescript-program.mts';
 
 const writtenProject = temporaryProjectMaker('nitpicker-older-lookups-');
 
-const COMMONJS = { module: 'commonjs', target: 'es2020' };
+const LIGHT = { lib: ['es5'], types: [] };
+const COMMONJS = { ...LIGHT, module: 'commonjs', target: 'es2020' };
 
 async function check(
   version: string,
@@ -49,8 +50,13 @@ describe('a deep import that the exports of a package hide', () => {
     expect(await check('5.9.3', COMMONJS, files)).toEqual([]);
   });
 
+  it('resolves in the default of a target below ES2015 too, but not of a later one', async () => {
+    expect(await check('5.9.3', { ...LIGHT, target: 'es5' }, files)).toEqual([]);
+    expect(await check('5.9.3', { ...LIGHT, target: 'es2020' }, files)).toEqual(['a.ts:22 TS2307']);
+  });
+
   it('resolves where the config names node10, on any version', async () => {
-    const node = { module: 'esnext', target: 'es2020', moduleResolution: 'node' };
+    const node = { ...COMMONJS, module: 'esnext', moduleResolution: 'node' };
 
     expect(await check('6.0.3', { ...node, ignoreDeprecations: '6.0' }, files)).toEqual([]);
   });
@@ -65,12 +71,12 @@ describe('a deep import that the exports of a package hide', () => {
 
 describe('a library that an installed package replaces', () => {
   const files = {
-    'node_modules/@typescript/lib-dom/package.json':
-      '{"name":"@typescript/lib-dom","types":"index.d.ts"}',
-    'node_modules/@typescript/lib-dom/index.d.ts': 'declare const replaced: number;\n',
+    'node_modules/@typescript/lib-scripthost/package.json':
+      '{"name":"@typescript/lib-scripthost","types":"index.d.ts"}',
+    'node_modules/@typescript/lib-scripthost/index.d.ts': 'declare const replaced: number;\n',
     'packages/app/src/a.ts': 'export const a: number = replaced;\n',
   };
-  const options = { ...COMMONJS, lib: ['es2020', 'dom'] };
+  const options = { ...COMMONJS, lib: ['es5', 'scripthost'] };
 
   it('is used by default only below TypeScript 6', async () => {
     expect(await check('5.9.3', options, files)).toEqual([]);
@@ -125,7 +131,7 @@ describe('a callable module imported as a namespace', () => {
   it.each([
     { version: '6.0.3', options: COMMONJS },
     { version: '5.9.3', options: { ...COMMONJS, esModuleInterop: true } },
-    { version: '5.9.3', options: { module: 'nodenext' } },
+    { version: '5.9.3', options: { ...LIGHT, module: 'nodenext' } },
   ])('is not callable with interop: $version $options', async ({ version, options }) => {
     expect(byName(await check(version, options, files))).toEqual([
       'calls.ts:131 TS2349',

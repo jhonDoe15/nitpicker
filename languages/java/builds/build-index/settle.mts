@@ -9,6 +9,7 @@ type Line = { readonly source: string; readonly line: number };
 const SETTLED = [
   { tool: 'errorprone', rule: 'ThreadLocalUsage', field: 'boundedThreadLocals' },
   { tool: 'pmd', rule: 'TestClassWithoutTestCases', field: 'sharedTestBases' },
+  { tool: 'pmd', rule: 'PathFromParameter', field: 'fixedPaths' },
 ];
 
 function linesIn(answers: unknown, field: string): Line[] {

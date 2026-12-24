@@ -3,6 +3,7 @@ export type CallFact = {
   readonly line: number;
   readonly receiver?: string;
   readonly branch?: unknown;
+  readonly statement?: unknown;
 };
 type ParamFact = { readonly name: string; readonly [field: string]: unknown };
 type UseFact = { readonly param: number; readonly [field: string]: unknown };

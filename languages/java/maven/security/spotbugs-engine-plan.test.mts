@@ -24,7 +24,7 @@ function moduleIn(...compiled: readonly string[]) {
   const classes = path.join(root, 'target/classes');
   for (const name of ['p/A', 'p/B', 'p/package-info']) {
     mkdirSync(path.dirname(path.join(source, name)), { recursive: true });
-    writeFileSync(path.join(source, `${name}.java`), '');
+    writeFileSync(path.join(source, `${name}.java`), 'package p; class Some {}');
   }
   for (const name of compiled) {
     mkdirSync(path.dirname(path.join(classes, name)), { recursive: true });
@@ -210,6 +210,23 @@ describe('spotbugsEnginePlan', () => {
     expect(engineNoticesUnder([reports(skipped.root)]).map(engineNoticeMessage)).toStrictEqual([
       `The SpotBugs patterns that run on the engine ran in SpotBugs instead: ${why}.`,
     ]);
+  });
+
+  it('hands the engine a module where only a source without a type has no class file', () => {
+    const { root, module } = moduleIn('p/A');
+    writeFileSync(path.join(root, 'src/main/java/p/B.java'), '// class B {}\n');
+
+    const plan = spotbugsEnginePlan({
+      module,
+      reportDir: REPORTS,
+      compiler: compilerOf({}),
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    });
+
+    expect(plan).toStrictEqual(expectedPlan(root, module.outputDirectory));
   });
 
   it('counts a source compiled when only classes of other names came from it', () => {

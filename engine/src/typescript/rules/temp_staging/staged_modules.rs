@@ -3,6 +3,7 @@
 //! `node_modules` (a link to it, `NODE_PATH`, `typeRoots`, `paths`) in it or in its callers.
 use super::tools::runs_resolving_tool;
 use super::{in_temp, name_of_call, property_named, resolve_from, scope_of};
+use crate::typescript::hashbang;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::handlers::walk::enclosing_function;
 use crate::typescript::rules::support::scope::Scopes;
@@ -95,7 +96,7 @@ fn scope_name(scope: Node) -> Option<String> {
 
 /// Where the first token starts: ESLint's Program range leaves out the hashbang and the comments before it.
 fn first_token(text: &str, comments: &[Comment]) -> usize {
-    let mut at = if text.starts_with("#!") { text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len()) } else { 0 };
+    let mut at = hashbang(text).map_or(0, |line| line.end);
     loop {
         at = text[at..].find(|character: char| !is_space(character)).map_or(text.len(), |offset| at + offset);
         match comments.iter().find(|comment| comment.span.start as usize == at) {

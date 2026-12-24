@@ -1,0 +1,43 @@
+{
+  "issue": 5758,
+  "language": "java",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/pass-through-module-java/probe.mts",
+    "{dir}",
+    "caller-protocol",
+    "{out}"
+  ],
+  "rules": ["caller-protocol"],
+  "expect": "Reports steps that three callers run one after another on one object. Getters read and properties set in the same order stay silent: they were 92 of the 98 findings on shenyu and 5 of the 6 on halo while the rule also compared calls that do not follow each other. Neither has a finding now.",
+  "cases": [
+    {
+      "name": "shenyu",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "a018f8ed20135b3798f09aeb95414085e51c67fa",
+      "files": ["shenyu-admin/src/main/java", "shenyu-common/src/main/java"]
+    },
+    {
+      "name": "halo",
+      "kind": "sample",
+      "repo": "https://github.com/halo-dev/halo",
+      "commit": "37b89049f32adfcafa492ebd88e4b8c5fa3227d3",
+      "files": ["api/src/main/java", "application/src/main/java"]
+    },
+    {
+      "name": "export-session",
+      "kind": "seeded",
+      "repo": "https://github.com/citerus/dddsample-core",
+      "commit": "d8b896254ed4e18ba8117dcd5bf9a54708bdeaaf",
+      "files": ["src/main/java/se/citerus/dddsample/domain/shared"],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "src/main/java/se/citerus/dddsample/export/ExportSession.java",
+          "lines": [3, 3]
+        }
+      ]
+    }
+  ]
+}

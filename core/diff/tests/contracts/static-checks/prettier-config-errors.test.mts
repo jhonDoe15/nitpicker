@@ -47,6 +47,12 @@ describe('a project Prettier config that cannot load', () => {
     { precedence: ['nitpicker', 'project'], config: '"no-such-shared-config"\n' },
     { precedence: ['nitpicker', 'project'], config: '{ "\n' },
     { precedence: ['project'], config: '"no-such-shared-config"\n' },
+    { precedence: ['nitpicker', 'project'], config: '{"plugins":["no-such-plugin"]}\n' },
+    { precedence: ['project'], config: '{"plugins":["./no-such-plugin.mjs"]}\n' },
+    {
+      precedence: ['project'],
+      config: '{"overrides":[{"files":"*.ts","options":{"plugins":["no-such-plugin"]}}]}\n',
+    },
   ])(
     'is noted and the files are still checked, with precedence $precedence and $config',
     async ({ precedence, config }) => {

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { preEmitResult } from '../typescript-program.mts';
 import { withTypescript7Config } from '../removed-options/typescript7-config.mts';
+import { defaultsBeforeTypescript6 } from './older-defaults.mts';
 
 const CONFIG =
   '{"compilerOptions":{"noEmit":true,"module":"nodenext","moduleResolution":"nodenext"},"include":["src"]}';
@@ -70,6 +71,23 @@ async function check(folder: string, config: string, scoped?: string) {
 }
 
 describe('the defaults of a project below TypeScript 6', () => {
+  it.each([
+    [
+      'es5',
+      {
+        types: ['*'],
+        module: 'preserve',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
+      },
+    ],
+    ['es2022', { types: ['*'] }],
+  ])('keeps the module format that target %s gives without a module', (target, defaults) => {
+    const { options } = typescriptApi().convertCompilerOptionsFromJson({ target }, root);
+
+    expect(defaultsBeforeTypescript6(options, root)).toEqual(defaults);
+  });
+
   it('loads every @types package, in the scoped program too, and restores the config', async () => {
     const { codes, files } = await check('older', 'tsconfig.json', 'scoped.json');
     expect(codes).toEqual([]);

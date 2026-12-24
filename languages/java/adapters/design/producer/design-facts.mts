@@ -7,8 +7,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
 import { toolJava } from './design-jdk.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
@@ -187,7 +187,7 @@ export function produceDesignFacts({
   spawn,
 }: FactsRequest): Readonly<Record<string, unknown>> {
   const files = designSourceFiles(projectRoot, modules);
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-design-'));
   try {
     const target = output ?? path.join(work, 'design-facts.json');
     mkdirSync(path.dirname(target), { recursive: true });

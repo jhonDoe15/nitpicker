@@ -1,3 +1,4 @@
+import { withoutGradleComments } from '../../../builds/narrowing/gradle-script.mts';
 import { escapeRegExp } from '../scan/typed/typed-scan.mts';
 import { readInside } from '../../../../../shared/conventions/read-inside.mts';
 import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
@@ -30,10 +31,6 @@ function readIfExists(projectRoot: string, relative: string): string {
   return optionalText(callUntyped(readInside, projectRoot, relative, 'utf8')) ?? '';
 }
 
-function withoutComments(text: string): string {
-  return text.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/(^|\s)\/\/.*$/gm, '$1');
-}
-
 function blockEnd(text: string, from: number): number {
   let depth = 1;
   let index = from;
@@ -61,7 +58,10 @@ function withoutBlocks(text: string, name: string): string {
 }
 
 function gradleText(texts: string[]): string {
-  return withoutBlocks(withoutComments(texts.join('\n')), SPOTLESS_SCRIPT_BLOCK).toLowerCase();
+  return withoutBlocks(
+    withoutGradleComments(texts.join('\n')),
+    SPOTLESS_SCRIPT_BLOCK,
+  ).toLowerCase();
 }
 
 export function kotlinFilesOf(projectRoot: string, effectivePom: string | undefined): KotlinFiles {

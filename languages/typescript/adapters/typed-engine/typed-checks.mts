@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import {
@@ -159,7 +159,7 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
   if ('unavailable' in tools) {
     return tools;
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-typed-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-typed-'));
   try {
     const outcome = engineOutcome(tools, request, folder);
     if (outcome.failed === true && environment[SWITCH] === 'required') {

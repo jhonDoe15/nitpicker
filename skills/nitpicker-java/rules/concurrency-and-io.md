@@ -61,6 +61,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Async methods: do not return `immediateFuture`/`completedFuture` of a database or HTTP call made on the calling thread
   (submit it to an executor or make the method synchronous), and do not wait with `.get()`/`.join()` on `fooAsync()` when
   `foo()` exists (`effects/AsyncMethodDoesBlockingWork`, `effects/WaitOnAsyncTwin`).
+- Work after a save: inside a transaction, never hand a new row's id or entity to an `@Async` method, an `@Async`
+  `@EventListener` or an executor that looks the row up: it can run before the commit and find nothing. Publish an event
+  for a `@TransactionalEventListener`, or start the work in `TransactionSynchronization.afterCommit`
+  (`effects/AsyncReadBeforeCommit`).
 - Jobs: in a `@Scheduled` method, a batch `@KafkaListener`, a `@SqsListener` or a Quartz `execute`, catch the failure of
   each item inside the loop and record it (or enqueue one job per item), so one failing item does not skip the rest
   (`effects/JobLoopWithoutItemIsolation`).

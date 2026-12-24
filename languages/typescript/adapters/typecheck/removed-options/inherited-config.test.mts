@@ -27,7 +27,32 @@ describe('a config without options TypeScript 5.5 removed', () => {
   });
 });
 
+describe('a config whose chain of extended configs cannot be followed', () => {
+  it.each([
+    ['extends itself through another config', './a.json'],
+    ['extends something that is not a name', 1],
+  ])('stays as it is when it %s', (_case, extended) => {
+    const root = project({
+      'a.json': { extends: './b.json' },
+      'b.json': { extends: './a.json' },
+    });
+    const config = { extends: extended, compilerOptions: { out: 'a.js' } };
+
+    expect(withoutRejectedOptions(config, path.join(root, 'tsconfig.json'))).toBe(config);
+  });
+});
+
 describe('a config that inherits options TypeScript 5.5 removed', () => {
+  it('leaves a file list that is not a list as it is written', () => {
+    const root = project({
+      'base.json': { compilerOptions: { out: 'a.js', typeRoots: 'types' }, include: 'src' },
+    });
+
+    expect(
+      withoutRejectedOptions({ extends: './base.json' }, path.join(root, 'tsconfig.json')),
+    ).toEqual({ compilerOptions: { typeRoots: 'types' }, include: 'src' });
+  });
+
   it('flattens a package and a list, keeping paths where their config put them', () => {
     const root = project({
       'node_modules/@scope/base/package.json': { name: '@scope/base' },
