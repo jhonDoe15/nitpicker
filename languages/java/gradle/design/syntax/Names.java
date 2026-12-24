@@ -84,6 +84,10 @@ public final class Names {
     return names;
   }
 
+  public static boolean isInferred(@Nullable Tree type) {
+    return type == null || "var".equals(type.toString());
+  }
+
   public static boolean isThis(Tree tree) {
     return tree instanceof IdentifierTree identifier && identifier.getName().contentEquals("this");
   }

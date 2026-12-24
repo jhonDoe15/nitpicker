@@ -20,12 +20,13 @@ public final class Typer {
   }
 
   public Ty tyOf(@Nullable Tree type, Ctx c) {
+    return type == null || Names.isInferred(type) ? Ty.UNKNOWN : writtenType(type, c);
+  }
+
+  private Ty writtenType(Tree type, Ctx c) {
     return switch (type) {
-      case null -> Ty.UNKNOWN;
       case PrimitiveTypeTree primitive -> Ty.text(Names.typeText(primitive));
       case ArrayTypeTree array -> Ty.text(Names.typeText(array));
-      case IdentifierTree identifier when identifier.getName().contentEquals("var") -> Ty.UNKNOWN;
-      case WildcardTree wildcard -> Ty.UNKNOWN;
       default -> {
         TypeInfo resolved = project.resolveTree(type, c.site());
         yield resolved != null ? Ty.of(resolved) : Ty.text(Names.typeText(type));
