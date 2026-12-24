@@ -22,12 +22,25 @@ pub fn unwrap<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {
     node
 }
 
+/// The outermost wrapper of these kinds around the node, or the node.
+pub fn outermost<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {
+    while let Some(wrapper) = node.parent().filter(|parent| wrapped(*parent, kinds) == Some(node)) {
+        node = wrapper;
+    }
+    node
+}
+
 /// The type inside any number of parentheses.
 pub fn unparenthesized_type(mut node: Node) -> Node {
     while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
         node = inner;
     }
     node
+}
+
+/// Whether the text of the inner node lies in the text of the outer one.
+pub fn holds(outer: Node, inner: Node) -> bool {
+    outer.start() <= inner.start() && inner.end() <= outer.end()
 }
 
 /// Whether the node is an identifier of that name.

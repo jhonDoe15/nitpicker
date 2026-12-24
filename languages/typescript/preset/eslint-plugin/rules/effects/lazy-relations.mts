@@ -128,8 +128,10 @@ function constantQuery(
   identifier: TSESTree.Identifier,
   loop: TSESTree.Node,
 ): TSESTree.Node | undefined {
-  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  if (definition?.type !== DefinitionType.Variable || definition.parent.kind !== 'const') {
+  const variable = findVariable(context, identifier, identifier.name);
+  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  const rewritten = variable?.references.some((each) => each.isWrite() && each.init !== true);
+  if (definition?.type !== DefinitionType.Variable || rewritten === true) {
     return undefined;
   }
   const local = nearestFunction(definition.node) === nearestFunction(loop);

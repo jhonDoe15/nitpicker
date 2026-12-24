@@ -8,6 +8,7 @@ use super::schema::{Relation, Schemas};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::support::nodes::{ASSERTIONS, holds, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -81,18 +82,24 @@ impl<'v> Check<'_, '_, 'v> {
         self.types.borrow().refused.is_some()
     }
 
-    fn binding(&self, identifier: Node<'v>) -> Option<Node<'v>> {
-        let variable = self.scopes.variable_by_name(&identifier.name()?, identifier.start())?;
-        self.scopes.defs(variable).into_iter().next().map(|definition| definition.name)
+    /// `holdsItem`: the loop declares the variable, or is the only code in it that assigns the variable.
+    fn holds_item(&self, identifier: Node<'v>, item: &LoopItem<'v>) -> bool {
+        let variable = identifier.name().and_then(|name| self.scopes.variable_by_name(&name, identifier.start()));
+        let (Some(variable), Some(declared)) = (variable, item.declared) else { return false };
+        if self.scopes.defs(variable).first().is_some_and(|definition| definition.name == declared) {
+            return true;
+        }
+        let writes: Vec<Node> = self.scopes.references(variable).into_iter().filter(|reference| reference.write).map(|reference| reference.identifier).filter(|node| holds(item.lp, *node)).collect();
+        writes == [declared]
     }
 
-    fn iterated_item(&self, identifier: Node<'v>) -> Option<LoopItem<'v>> {
+    fn iterated_item(&self, value: Node<'v>) -> Option<LoopItem<'v>> {
+        let identifier = unwrap(value, ASSERTIONS);
         if !identifier.is("Identifier") {
             return None;
         }
         let item = enclosing_loop(identifier, self.types).flatten().and_then(loop_item);
-        let binding = self.binding(identifier);
-        item.filter(|item| binding == item.declared)
+        item.filter(|item| self.holds_item(identifier, item))
     }
 
     fn passed_item(&self, call: Node<'v>) -> Option<(LoopItem<'v>, Node<'v>, usize)> {

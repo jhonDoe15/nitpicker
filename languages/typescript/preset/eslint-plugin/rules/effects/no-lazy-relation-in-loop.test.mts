@@ -313,8 +313,21 @@ typescriptRuleTester().run('no-lazy-relation-in-loop without types', rule, {
 tester.run('no-lazy-relation-in-loop: rows the rule does not trace', rule, {
   valid: [
     typed(
-      inRun('let rows = await orders.find(); for (const order of rows) { await order.customer; }'),
+      inRun(
+        'var rows = await orders.find(); var rows = loaded; for (const order of rows) { await order.customer; }',
+      ),
     ),
+    typed(
+      inRun(
+        'let rows = await orders.find(); rows = loaded; for (const order of rows) { await order.customer; }',
+      ),
+    ),
+    typed(
+      inRun(
+        'let order: Order; for (order of await orders.find()) { order = loaded[0]; await order.customer; }',
+      ),
+    ),
+    typed(inRun('let order = loaded[0]; for (order of loaded) { await order.customer; }')),
     typed(
       inRun('for (const order of await orders.query("x")) { await (order as Order).customer; }'),
     ),
@@ -328,5 +341,22 @@ tester.run('no-lazy-relation-in-loop: rows the rule does not trace', rule, {
       `${HEADER}async function plain(order: Order) { return await base; }\nexport async function run() { for (const order of await orders.find()) { use(await plain(order)); } }`,
     ),
   ],
-  invalid: [],
+  invalid: [
+    invalid(
+      'let order: Order; for (order of await orders.find()) { await order.customer; }',
+      "let order: Order; for (order of await orders.find({ relations: ['customer'] })) { await order.customer; }",
+    ),
+    invalid(
+      'let rows = await orders.find(); for (const order of rows) { await order.customer; }',
+      "let rows = await orders.find({ relations: ['customer'] }); for (const order of rows) { await order.customer; }",
+    ),
+    invalid(
+      'for (const order of await orders.find()) { await (order as Order).customer; }',
+      "for (const order of await orders.find({ relations: ['customer'] })) { await (order as Order).customer; }",
+    ),
+    invalid(
+      'for (const order of await orders.find()) { const { customer } = order!; await customer; }',
+      "for (const order of await orders.find({ relations: ['customer'] })) { const { customer } = order!; await customer; }",
+    ),
+  ],
 });
