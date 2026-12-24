@@ -1,0 +1,44 @@
+## a currency format in a loop
+    void show(List<Order> orders) {
+        for (Order order : orders) {
+            use(NumberFormat.getCurrencyInstance(Locale.US).format(order.total())); // reported
+        }
+    }
+## a percent format in a stream step
+    List<String> shares(List<Order> orders) {
+        return orders.stream().map(order -> NumberFormat.getPercentInstance().format(order.total())).toList(); // reported
+    }
+## a number format for the locale of the caller
+    void show(List<Order> orders, Locale locale) {
+        orders.forEach(order -> {
+            NumberFormat format = NumberFormat.getNumberInstance(locale); // reported
+            format.setMaximumFractionDigits(2);
+            use(format.format(order.total()));
+        });
+    }
+## a date format in a loop
+    void days(List<Order> orders) {
+        for (Order order : orders) {
+            SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd"); // reported
+            use(day.format(order.paidAt()));
+        }
+    }
+## a document factory in a loop
+    void read(List<String> files) throws Exception {
+        for (String file : files) {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance(); // reported
+            use(factory.newDocumentBuilder().parse(file));
+        }
+    }
+## a transformer factory in a while loop
+    void write(Iterator<Source> pages, Result result) throws Exception {
+        while (pages.hasNext()) {
+            TransformerFactory.newInstance().newTransformer().transform(pages.next(), result); // reported
+        }
+    }
+## a schema factory in a loop
+    void check(List<Source> schemas) throws Exception {
+        for (Source schema : schemas) {
+            use(SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI).newSchema(schema)); // reported
+        }
+    }
