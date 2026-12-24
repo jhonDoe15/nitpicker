@@ -1,0 +1,110 @@
+=== a password that the owner shares with others
+--- prisma/schema.prisma
+model Link {
+  id       String  @id
+  slug     String  @unique
+  password String?
+}
+model Meeting {
+  id       String @id
+  topic    String
+  password String
+}
+--- src/links.ts
+import { prisma } from './db';
+export async function links(req, res) {
+  res.json(await prisma.link.findMany({ where: { ownerId: req.userId } }));
+}
+export async function meeting(req, res) {
+  res.json(await prisma.meeting.findUnique({ where: { id: req.params.id } }));
+}
+=== the sign-in of another system that the user typed in
+--- prisma/schema.prisma
+model MailAccount {
+  id       String @id
+  host     String
+  port     Int
+  username String
+  password String
+}
+--- src/settings.ts
+import { prisma } from './db';
+export async function settings(req, res) {
+  res.json(await prisma.mailAccount.findUnique({ where: { id: req.params.id } }));
+}
+=== columns that only speak about a password or a token
+--- prisma/schema.prisma
+model User {
+  id                 Int       @id
+  email              String
+  hasPassword        Boolean
+  passwordChangedAt  DateTime?
+  passwordHint       String?
+  resetTokenExpires  DateTime?
+  twoFactorEnabled   Boolean
+  mustChangePassword Boolean   @default(false)
+}
+--- src/users.ts
+import { prisma } from './db';
+export const users = async (_req, res) => res.json(await prisma.user.findMany());
+=== hashes and tokens that are no secret, or that the user is meant to have
+--- prisma/schema.prisma
+model User {
+  id           Int     @id
+  email        String
+  avatarHash   String?
+  emailHash    String
+  fcmToken     String?
+  inviteToken  String?
+  referralCode String
+  apiKey       String?
+}
+model Upload {
+  id   Int    @id
+  hash String
+  salt String
+}
+--- src/users.ts
+import { prisma } from './db';
+export const users = async (_req, res) => res.json(await prisma.user.findMany());
+export const uploads = async (_req, res) => res.json(await prisma.upload.findMany());
+=== the hash is in another table
+--- src/schema.ts
+import { pgTable, text } from 'drizzle-orm/pg-core';
+export const user = pgTable('user', { id: text('id').primaryKey(), email: text('email') });
+export const account = pgTable('account', { userId: text('user_id'), password: text('password') });
+--- src/users.ts
+import { db } from './db';
+import { user } from './schema';
+export const users = async (_req, res) => res.json(await db.select().from(user));
+=== a password that was just made and is shown once
+--- prisma/schema.prisma < user.prisma
+--- src/invite.ts
+import { randomBytes } from 'node:crypto';
+import { prisma } from './db';
+import { hash } from './hash';
+export async function invite(req, res) {
+  const password = randomBytes(8).toString('hex');
+  const user = await prisma.user.create({
+    data: { email: req.body.email, password: await hash(password) },
+    select: { id: true, email: true },
+  });
+  res.status(201).json({ user, password });
+}
+=== a reset token that is sent on its own
+--- prisma/schema.prisma < user.prisma
+--- src/reset.ts
+import { prisma } from './db';
+export async function check(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json({ resetToken: user.resetToken });
+}
+=== the refresh token that belongs to a login answer
+--- src/login.ts
+import { signTokens } from './tokens';
+import { prisma } from './db';
+export async function login(req, res) {
+  const user = await prisma.user.findUnique({ where: { email: req.body.email }, select: { id: true } });
+  const { accessToken, refreshToken } = signTokens(user.id);
+  res.json({ user, accessToken, refreshToken });
+}

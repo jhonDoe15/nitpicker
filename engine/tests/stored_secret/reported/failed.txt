@@ -1,0 +1,224 @@
+=== delete does nothing to a Mongoose document
+--- src/models/user.ts < user.mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(«user»);
+}
+=== delete does nothing to a Sequelize instance
+--- src/models/user.ts < user.sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(«user»);
+}
+=== the hash is removed from another object than the one that is sent
+--- src/models/user.ts < user.mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function register(req, res) {
+  const user = await User.create(req.body);
+  const answer = user.toObject();
+  delete user.password;
+  res.status(201).json(«answer»);
+}
+=== the copy without the hash is not the one that is sent
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  const { password, resetToken, ...safe } = user;
+  console.log('loaded', safe.id);
+  res.json(«password,resetToken|user»);
+}
+=== the hash is removed after the answer
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id }, omit: { resetToken: true } });
+  res.json(«user»);
+  delete user.password;
+}
+=== a spread after the empty field brings the hash back
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id }, omit: { resetToken: true } });
+  res.json({ password: undefined, ...«user» });
+}
+=== a return type or a cast removes nothing at run time
+--- prisma/schema.prisma < user.prisma
+--- src/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+import { UserDto } from './user.dto';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly prisma: PrismaService) {}
+  @Get(':id')
+  async show(@Param('id') id: string): Promise<UserDto> {
+    return «password,resetToken|this.prisma.user.findUnique({ where: { id } })»;
+  }
+  @Get()
+  async list() {
+    const users = await this.prisma.user.findMany();
+    return «password,resetToken|users» as UserDto[];
+  }
+}
+--- src/user.dto.ts
+export class UserDto {
+  id: string;
+  name: string;
+}
+=== Exclude without the interceptor that reads it
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() email: string;
+  @Exclude() @Column() password: string;
+}
+--- src/main.ts
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+const app = await NestFactory.create(AppModule);
+app.useGlobalPipes(new ValidationPipe({ transform: true }));
+await app.listen(3000);
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get()
+  list(): Promise<User[]> {
+    return «this.users.find()»;
+  }
+}
+=== the interceptor cannot see Exclude after a spread
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Exclude() @Column() password: string;
+}
+--- src/users.controller.ts
+import { ClassSerializerInterceptor, Controller, Get, Param, UseInterceptors } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@UseInterceptors(ClassSerializerInterceptor)
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get(':id')
+  async show(@Param('id') id: string) {
+    const user = await this.users.findOneBy({ id: Number(id) });
+    return { ...«user», online: true };
+  }
+}
+=== a hidden column is still on the row that was just saved
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() email: string;
+  @Column({ select: false }) password: string;
+}
+--- src/users.ts
+import { dataSource } from './data-source';
+import { User } from './user.entity';
+const repository = dataSource.getRepository(User);
+export async function register(req, res) {
+  const { email, password } = req.body;
+  const user = await repository.save(repository.create({ email, password }));
+  res.status(201).json(«user»);
+}
+=== a hidden field of Mongoose is still on a new document and comes back when asked for
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+export const User = model('User', new Schema({ email: String, password: { type: String, select: false } }));
+--- src/users.ts
+import { User } from './models/user';
+export async function register(req, res) {
+  const user = await User.create(req.body);
+  res.status(201).json(«user»);
+}
+export async function login(req, res) {
+  const user = await User.findOne({ email: req.body.email }).select('+password');
+  if (!(await user.matches(req.body.password))) return res.sendStatus(401);
+  return res.json({ user: «user» });
+}
+=== lean and _doc step around the toJSON of the schema
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema(
+  { email: String, password: String },
+  { toJSON: { transform: (_doc, ret) => { delete ret.password; return ret; } } },
+);
+export const User = model('User', schema);
+--- src/users.ts
+import { User } from './models/user';
+export async function list(_req, res) {
+  const users = await User.find().lean();
+  res.json(«users»);
+}
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  res.json({ ...«user._doc», online: true });
+}
+=== a schema that lets other fields through, or lists the hash
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { z } from 'zod';
+import { prisma } from './db';
+const Loose = z.looseObject({ id: z.string(), name: z.string() });
+const Full = z.object({ id: z.string(), password: z.string() });
+export async function loose(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(«password,resetToken|Loose.parse(user)»);
+}
+export async function full(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(«Full.parse(user)»);
+}
+=== a copy into a class keeps fields that the class does not have
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { Expose, plainToInstance } from 'class-transformer';
+import { prisma } from './db';
+class UserView {
+  @Expose() id: string;
+}
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(«password,resetToken|plainToInstance(UserView, user)»);
+}
+=== a query that switches the setting of the client off
+--- prisma/schema.prisma < user.prisma
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient({ omit: { user: { password: true, resetToken: true } } });
+--- src/login.ts
+import { prisma } from './db';
+import { verify } from './hash';
+export async function login(req, res) {
+  const user = await prisma.user.findUnique({ where: { email: req.body.email }, omit: { password: false } });
+  if (!(await verify(user.password, req.body.password))) return res.sendStatus(401);
+  return res.json(«user»);
+}

@@ -1,0 +1,182 @@
+=== a signed token can be read by whoever holds it
+--- src/models/user.ts < user.mongoose
+--- src/auth.ts
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findOne({ email: req.body.email });
+  if (!user || !(await bcrypt.compare(req.body.password, user.password))) {
+    return res.sendStatus(401);
+  }
+  const token = jwt.sign({ user: «user» }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return res.json({ token });
+}
+=== a token signed by the services of NestJS and jose
+--- prisma/schema.prisma < user.prisma
+--- src/auth/auth.service.ts
+import { Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { SignJWT } from 'jose';
+import { PrismaService } from '../prisma.service';
+@Injectable()
+export class AuthService {
+  constructor(private prisma: PrismaService, private jwtService: JwtService) {}
+  async token(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    return { access_token: this.jwtService.sign({ ...«password,resetToken|user» }) };
+  }
+  async short(email: string, key: Uint8Array) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    return new SignJWT({ user: «password,resetToken|user» }).setProtectedHeader({ alg: 'HS256' }).sign(key);
+  }
+}
+=== the session that NextAuth gives to the browser
+--- prisma/schema.prisma < user.prisma
+--- lib/auth.ts
+import type { NextAuthOptions } from 'next-auth';
+import { prisma } from './prisma';
+export const authOptions: NextAuthOptions = {
+  providers: [],
+  callbacks: {
+    async session({ session, token }) {
+      const user = await prisma.user.findUnique({ where: { id: token.sub } });
+      if (user) session.user = «password,resetToken|user»;
+      return session;
+    },
+  },
+};
+=== a row that authorize returns and the callbacks hand on to the session
+--- prisma/schema.prisma < user.prisma
+--- auth.ts
+import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { compare } from 'bcryptjs';
+import { prisma } from './prisma';
+export const { handlers, auth } = NextAuth({
+  providers: [
+    Credentials({
+      async authorize(credentials) {
+        const user = await prisma.user.findUnique({ where: { email: credentials.email } });
+        return user && (await compare(credentials.password, user.password)) ? user : null;
+      },
+    }),
+  ],
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) token.user = user;
+      return token;
+    },
+    session({ session, token }) {
+      session.user = «password,resetToken|token.user»;
+      return session;
+    },
+  },
+});
+=== a cookie that holds the row as text
+--- prisma/schema.prisma < user.prisma
+--- src/login.ts
+import { cookies } from 'next/headers';
+import { prisma } from './prisma';
+export async function remember(req, res) {
+  const user = await prisma.user.findUnique({ where: { email: req.body.email } });
+  res.cookie('user', JSON.stringify(«password,resetToken|user»));
+  res.sendStatus(204);
+}
+export async function POST(request: Request) {
+  const { email } = await request.json();
+  const user = await prisma.user.findUnique({ where: { email } });
+  (await cookies()).set('user', JSON.stringify(«password,resetToken|user»));
+  return new Response(null, { status: 204 });
+}
+=== a message over a socket
+--- prisma/schema.prisma < user.prisma
+--- src/chat.ts
+import { Server } from 'socket.io';
+import { prisma } from './db';
+const io = new Server(3000);
+io.on('connection', (socket) => {
+  socket.on('join', async (room, id) => {
+    const user = await prisma.user.findUnique({ where: { id } });
+    io.to(room).emit('joined', «password,resetToken|user»);
+  });
+});
+=== an answer written by hand
+--- prisma/schema.prisma < user.prisma
+--- src/server.ts
+import { createServer } from 'node:http';
+import { prisma } from './db';
+createServer(async (_req, res) => {
+  const users = await prisma.user.findMany();
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(«password,resetToken|users»));
+}).listen(3000);
+=== the row goes into the answer and into the token
+--- prisma/schema.prisma < user.prisma
+--- src/register.ts
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+export async function register(req, res) {
+  const user = await prisma.user.create({ data: req.body });
+  const token = jwt.sign({ user: «password,resetToken|user» }, process.env.SECRET);
+  res.status(201).json({ token, user: «password,resetToken|user» });
+}
+=== the middleware loads the row and the route answers with it
+--- src/models/user.ts < user.mongoose
+--- src/middleware/authenticate.ts
+import jwt from 'jsonwebtoken';
+import { User } from '../models/user';
+export async function authenticate(req, res, next) {
+  const { id } = jwt.verify(req.cookies.token, process.env.JWT_SECRET);
+  req.user = await User.findById(id);
+  next();
+}
+--- src/routes/me.ts
+import { Router } from 'express';
+import { authenticate } from '../middleware/authenticate';
+export const me = Router();
+me.get('/me', authenticate, (req, res) => {
+  res.json(«req.user»);
+});
+=== Passport loads the row and the route answers with it
+--- src/models/user.ts < user.mongoose
+--- src/passport.ts
+import passport from 'passport';
+import { User } from './models/user';
+passport.serializeUser((user, done) => done(null, user.id));
+passport.deserializeUser(async (id, done) => done(null, await User.findById(id)));
+--- src/routes.ts
+import { Router } from 'express';
+import './passport';
+export const router = Router();
+router.get('/user', (req, res) => {
+  if (!req.user) return res.json(null);
+  return res.json(«req.user»);
+});
+=== a NestJS strategy loads the row and the route answers with it
+--- prisma/schema.prisma < user.prisma
+--- src/auth/jwt.strategy.ts
+import { Injectable } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { Strategy } from 'passport-jwt';
+import { PrismaService } from '../prisma.service';
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(private prisma: PrismaService) {
+    super({ secretOrKey: process.env.JWT_SECRET });
+  }
+  async validate(payload: { sub: string }) {
+    return this.prisma.user.findUnique({ where: { id: payload.sub } });
+  }
+}
+--- src/auth/auth.controller.ts
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+@Controller('auth')
+export class AuthController {
+  @UseGuards(AuthGuard('jwt'))
+  @Get('me')
+  me(@Req() req) {
+    return «password,resetToken|req.user»;
+  }
+}

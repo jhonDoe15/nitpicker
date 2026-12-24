@@ -1,0 +1,169 @@
+=== the row is one part of what the service returns
+--- prisma/schema.prisma < user.prisma
+--- src/auth/auth.service.ts
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { compare } from 'bcrypt';
+import { UsersRepository } from '../users/users.repository';
+@Injectable()
+export class AuthService {
+  constructor(private readonly users: UsersRepository, private readonly jwt: JwtService) {}
+  async login(email: string, password: string) {
+    const user = await this.users.byEmail(email);
+    if (!user || !(await compare(password, user.password))) {
+      throw new UnauthorizedException();
+    }
+    return { accessToken: this.jwt.sign({ sub: user.id }), user };
+  }
+}
+--- src/users/users.repository.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+@Injectable()
+export class UsersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+  byEmail = (email: string) => this.prisma.user.findUnique({ where: { email } });
+}
+--- src/auth/auth.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuthService } from './auth.service';
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+  @Post('login')
+  login(@Body() body: { email: string; password: string }) {
+    return «password,resetToken|this.auth.login(body.email, body.password)»;
+  }
+}
+=== a spread copies the hash with the rest
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  const postCount = await prisma.post.count({ where: { authorId: user.id } });
+  res.json({ ...«password,resetToken|user», postCount });
+}
+export async function list(_req, res) {
+  const users = await prisma.user.findMany();
+  res.json(«password,resetToken|users.map((user) => ({ ...user, isNew: !user.name }))»);
+}
+export async function named(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  const answer = { ...user, label: user.name ?? user.email };
+  res.json(«password,resetToken|answer»);
+}
+=== sorting, filtering and picking from a list keep the row
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function active(_req, res) {
+  const users = await prisma.user.findMany();
+  const named = users.filter((user) => user.name).sort((a, b) => a.name.localeCompare(b.name));
+  res.json(«password,resetToken|named»);
+}
+export async function newest(_req, res) {
+  const users = await prisma.user.findMany({ take: 1 });
+  res.json(«password,resetToken|users[0]»);
+}
+=== rows loaded side by side
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function page(_req, res) {
+  const [users, total] = await prisma.$transaction([prisma.user.findMany({ take: 20 }), prisma.user.count()]);
+  res.json({ items: «password,resetToken|users», total });
+}
+export async function dashboard(req, res) {
+  const [me, posts] = await Promise.all([
+    prisma.user.findUnique({ where: { id: req.userId } }),
+    prisma.post.findMany(),
+  ]);
+  res.json({ me: «password,resetToken|me», posts });
+}
+=== a function of the project that sends what it is given
+--- prisma/schema.prisma < user.prisma
+--- src/respond.ts
+export const ok = (res, data, message = 'OK') => res.status(200).json({ success: true, message, data });
+export const answer = (data: unknown) => Response.json({ data });
+--- src/users.ts
+import { prisma } from './db';
+import { answer, ok } from './respond';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  return ok(res, «password,resetToken|user»);
+}
+export async function GET() {
+  const users = await prisma.user.findMany();
+  return answer(«password,resetToken|users»);
+}
+=== a wrapper around the handler changes nothing
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import asyncHandler from 'express-async-handler';
+import { prisma } from './db';
+import { withAuth } from './auth';
+export const show = asyncHandler(async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(«password,resetToken|user»);
+});
+export const GET = withAuth(async () => {
+  const users = await prisma.user.findMany();
+  return Response.json(«password,resetToken|users»);
+});
+=== a row found or made
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function enter(req, res) {
+  let user = await prisma.user.findUnique({ where: { email: req.body.email } });
+  if (!user) {
+    user = await prisma.user.create({ data: { email: req.body.email, password: '' } });
+  }
+  res.json(user ? «password,resetToken|user» : null);
+}
+=== two rows in one answer are two findings
+--- prisma/schema.prisma < user.prisma
+--- src/chat.ts
+import { prisma } from './db';
+export async function chat(req, res) {
+  const me = await prisma.user.findUnique({ where: { id: req.userId } });
+  const other = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json({ me: «password,resetToken|me», other: «password,resetToken|other» });
+}
+=== one query that two routes send is reported in both
+--- prisma/schema.prisma < user.prisma
+--- src/queries.ts
+import { prisma } from './db';
+export const findUser = (id: string) => prisma.user.findUnique({ where: { id } });
+--- src/routes.ts
+import { findUser } from './queries';
+export async function me(req, res) {
+  res.json(await «password,resetToken|findUser(req.userId)»);
+}
+export async function show(req, res) {
+  const user = await findUser(req.params.id);
+  res.json(«password,resetToken|user»);
+}
+=== a mapper that copies the hash by name
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+const toUser = (row) => ({ id: row.id, name: row.name, password: row.password });
+export async function show(req, res) {
+  const row = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(«toUser(row)»);
+}
+=== callbacks and promises instead of await
+--- src/models/user.ts < user.mongoose
+--- src/users.ts
+import { User } from './models/user';
+export function show(req, res) {
+  User.findById(req.params.id).then((user) => res.json(«user»)).catch(() => res.sendStatus(500));
+}
+export function create(req, res) {
+  const user = new User(req.body);
+  user.save().then(() => {
+    res.status(201).json(«user»);
+  });
+}
