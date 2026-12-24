@@ -9,7 +9,7 @@ import {
   supportsRedirect,
 } from '../../../typescript-api/api-redirect.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { REMOVED_IN_5_5 } from './inherited-config.mts';
+import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
 
 const EVERY_DEPRECATION = '6.0';
 const UNSET_IN_EXTENDING_CONFIG = fieldOf(parseJson('{"value":null}'), 'value');

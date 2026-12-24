@@ -88,4 +88,25 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
       include: [at(root, 'src')],
     });
   });
+
+  it('resolves paths against a baseUrl that another config of the chain sets', () => {
+    const root = project({
+      'configs/paths.json': {
+        compilerOptions: { paths: { '@a/*': ['a/*'] }, preserveValueImports: true },
+      },
+    });
+    const configPath = path.join(root, 'tsconfig.json');
+    const withPaths = (baseUrl: string | null) =>
+      withoutRemovedOptions(
+        { extends: './configs/paths.json', compilerOptions: { baseUrl } },
+        configPath,
+      );
+
+    expect(withPaths('.')).toEqual({
+      compilerOptions: { baseUrl: '.', paths: { '@a/*': ['a/*'] } },
+    });
+    expect(withPaths(null)).toEqual({
+      compilerOptions: { baseUrl: null, paths: { '@a/*': [at(root, 'configs/a/*')] } },
+    });
+  });
 });

@@ -1,21 +1,11 @@
 import path from 'node:path';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
-export const REMOVED_IN_5_5 = [
-  'charset',
-  'importsNotUsedAsValues',
-  'keyofStringsOnly',
-  'noImplicitUseStrict',
-  'noStrictGenericChecks',
-  'out',
-  'preserveValueImports',
-  'suppressExcessPropertyErrors',
-  'suppressImplicitAnyIndexErrors',
-];
-const UNKNOWN_NAMES = new Set(REMOVED_IN_5_5.map((name) => name.toLowerCase()));
+const REMOVED_NAMES = new Set(REMOVED_IN_5_5.map((name) => name.toLowerCase()));
 const PATH_OPTIONS = new Set([
   'baseUrl',
   'declarationDir',
@@ -36,14 +26,14 @@ export function withoutRemovedOptions(config: Fields, configPath: string): Field
     return config;
   }
   const layers = [...inherited, { config, directory: path.dirname(configPath) }];
-  if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isUnknownName))) {
+  if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isRemovedIn55))) {
     return config;
   }
   return flattened(config, inherited, path.dirname(configPath));
 }
 
-function isUnknownName(name: string): boolean {
-  return UNKNOWN_NAMES.has(name.toLowerCase());
+function isRemovedIn55(name: string): boolean {
+  return REMOVED_NAMES.has(name.toLowerCase());
 }
 
 function optionsOf(config: Fields): Fields {
@@ -101,7 +91,11 @@ function readConfig(file: string): Fields | undefined {
 }
 
 function flattened(config: Fields, inherited: readonly Layer[], directory: string): Fields {
-  const parents = inherited.map(rebased);
+  const effective = Object.assign({}, ...inherited.map(({ config }) => optionsOf(config)), {
+    ...optionsOf(config),
+  }) as Fields;
+  const withoutBaseUrl = effective['baseUrl'] === undefined || effective['baseUrl'] === null;
+  const parents = inherited.map((layer) => rebased(layer, withoutBaseUrl));
   const merged = Object.assign({}, ...parents, config) as Record<string, unknown>;
   const options = Object.assign({}, ...parents.map(optionsOf), optionsOf(config)) as Fields;
   delete merged['extends'];
@@ -112,19 +106,18 @@ function flattened(config: Fields, inherited: readonly Layer[], directory: strin
   return {
     ...merged,
     compilerOptions: Object.fromEntries(
-      Object.entries(options).filter(([name]) => !isUnknownName(name)),
+      Object.entries(options).filter(([name]) => !isRemovedIn55(name)),
     ),
   };
 }
 
-function rebased({ config, directory }: Layer): Fields {
+function rebased({ config, directory }: Layer, withoutBaseUrl: boolean): Fields {
   const absolute = (value: unknown): unknown =>
     typeof value === 'string' && !value.startsWith(CONFIG_DIRECTORY)
       ? path.resolve(directory, value).replaceAll('\\', '/')
       : value;
   const list = (value: unknown): unknown => (Array.isArray(value) ? value.map(absolute) : value);
   const options = optionsOf(config);
-  const pathsBase = options['baseUrl'] === undefined;
   const mappedOptions = Object.fromEntries(
     Object.entries(options).map(([name, value]) => {
       if (PATH_OPTIONS.has(name)) {
@@ -133,7 +126,7 @@ function rebased({ config, directory }: Layer): Fields {
       if (PATH_LIST_OPTIONS.has(name)) {
         return [name, list(value)];
       }
-      if (name === 'paths' && pathsBase) {
+      if (name === 'paths' && withoutBaseUrl) {
         const targets = Object.entries(fieldsOf(value)).map(
           ([pattern, entries]) => [pattern, list(entries)] as const,
         );
