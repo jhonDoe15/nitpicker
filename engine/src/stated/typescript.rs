@@ -220,8 +220,12 @@ pub fn read(path: &str, source: &str, stated: &mut Stated) -> Result<(), String>
             return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
         stated.imports = specifiers(file);
-        let lines = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
-        Reader { file, lines, constant: false, stated }.visit_program(file.program);
+        let lines: Vec<usize> = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+        let mut reader = Reader { file, lines, constant: false, stated };
+        reader.visit_program(file.program);
+        let mut shapes = std::mem::take(&mut reader.stated.shapes);
+        super::shapes::read(file, &|at| reader.place(at), &mut shapes);
+        reader.stated.shapes = shapes;
         Ok(())
     })
 }

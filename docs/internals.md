@@ -364,7 +364,8 @@ lookups. It does not see requests made in effects, render props, class component
 ## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
-TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list` and `second-library` findings; each carries
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library` and
+`restated-schema` findings; each carries
 `data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
@@ -376,6 +377,17 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - A list is restated only when the value sets are equal (3 values or more) and the two declarations are in one file
   or one file imports the other (Java: also the same folder). A union built from the constant
   (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
+- A schema restates a type (`shapes/`) only when every field's zod call chain infers exactly the written type and
+  optionality, both are top-level declarations of one package, the type has two or more fields and their names match
+  once a leading `Z`, `T` or `I` and a trailing `Schema`, `ZodSchema`, `Validator` or `Type` are left off. The schema
+  is exported or in the type's file. Any call the engine does not know keeps the pair silent, as does `refine` unless
+  it checks an object or says it returns `boolean`, and a field that refers to a schema not read as required.
+- A type, constant or enum named on either side must come from the same module on both: declared in the file, or
+  imported by it (a relative path is followed; a package path only to the one declaration whose file ends with its
+  subpath; barrels are not followed). A field that names another schema matches only that module's `z.infer` alias.
+- Generic types, interfaces with `extends`, names declared twice in a file, declaration files and scripts are not
+  read. Under `exactOptionalPropertyTypes` (read from the `tsconfig*.json` files of the folder and its parents and
+  what they extend) an optional field must say `| undefined`. The engine assumes `strict`, which zod requires.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
   same file wins; a path written without `use` is not read). The library imported by the most files of a package is

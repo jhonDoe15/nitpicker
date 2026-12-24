@@ -81,6 +81,7 @@
   "structure/parallel-modules": ["maintainability"],
   "structure/repeated-format": ["maintainability"],
   "structure/restated-list": ["maintainability"],
+  "structure/restated-schema": ["maintainability"],
   "structure/second-library": ["maintainability"],
   "structure/helper-copy": ["maintainability", "simplification"],
   "structure/list-item-fetch": ["performance", "react"],
