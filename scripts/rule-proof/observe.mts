@@ -3,7 +3,14 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { fieldOf, listOf, numberOr, parseJson, textOf } from '../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  numberOr,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../shared/values/readers.mts';
 import { callFor, MAX_OUTPUT, type Call, type Selection, type Target } from './calls.mts';
 import type { Checkout } from './sources.mts';
 
@@ -20,6 +27,8 @@ export type Observation = {
   readonly unread: readonly string[];
 };
 
+const EVERY_RULE = '*';
+const PROVEN: Selection = 'proven';
 const REPORT_EXIT_STATUSES: readonly number[] = [0, 3];
 
 function sourceOf(found: Checkout, className: string, fileName: string): string {
@@ -49,9 +58,16 @@ function reported(found: Checkout, file: string): string {
   return `base/${based}`;
 }
 
+function knownLimit(handBack: unknown): boolean {
+  return (
+    textOf(fieldOf(handBack, 'reason')) === 'no-types' &&
+    !textsOf(fieldOf(handBack, 'rules')).includes(EVERY_RULE)
+  );
+}
+
 function unreadOf(report: unknown, proven: boolean): string[] {
   return listOf(fieldOf(report, 'handBacks'))
-    .filter((handBack) => proven || textOf(fieldOf(handBack, 'reason')) !== 'no-types')
+    .filter((handBack) => proven || !knownLimit(handBack))
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )
@@ -114,7 +130,7 @@ export function observe(target: Target, selection: Selection): Observation {
     }
     const report = parseJson(readFileSync(out, 'utf8'));
     const read = proof.runner === 'effects' ? effectsFindings : reportFindings;
-    const proven = selection === 'proven';
+    const proven = selection === PROVEN;
     const findings = read(found, report, proof.rules).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
@@ -127,7 +143,7 @@ export function instructions(target: Target): number {
   if (proof.runner === 'script') {
     throw new Error(`${proof.id}: instructions are counted for the engine only`);
   }
-  return withCall(target, 'proven', ({ args }) => {
+  return withCall(target, PROVEN, ({ args }) => {
     const tool = ['--tool=callgrind', '--callgrind-out-file=/dev/null'];
     const run = spawnSync(engine.valgrind, [...tool, engine.binary, ...args], {
       cwd: found.dir,

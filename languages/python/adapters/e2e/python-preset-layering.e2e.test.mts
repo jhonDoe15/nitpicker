@@ -85,7 +85,7 @@ describe.skipIf(!pythonE2eEnabled)(
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('summary.json').tools[0].version).toMatch(
-        /;jscpd@[\d.]+;import-linter@[\d.]+$/,
+        /^ruff@[\d.]+;mypy@[\d.]+;coverage@[\d.]+;pytest@[\d.]+;jscpd@[\d.]+;import-linter@[\d.]+$/,
       );
     });
     it('fails a copied async function as a duplicate against the original', async () => {

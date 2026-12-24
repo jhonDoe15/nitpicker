@@ -3,20 +3,23 @@ import { parseToml } from '../../../configuration/project-files.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
+const PROJECT = 'project';
+const POETRY = 'poetry';
+
 const FIXED_FILES = ['uv.lock', 'poetry.lock', 'pdm.lock', 'Pipfile', 'Pipfile.lock'];
 const REQUIREMENTS_FILE = /^(?:requirements|constraints)[\w.-]*\.txt$/;
 const REQUIREMENTS_FOLDER = 'requirements';
 const PYPROJECT = 'pyproject.toml';
 const DEPENDENCY_TABLES = [
-  ['project', 'dependencies'],
-  ['project', 'optional-dependencies'],
-  ['project', 'requires-python'],
+  [PROJECT, 'dependencies'],
+  [PROJECT, 'optional-dependencies'],
+  [PROJECT, 'requires-python'],
   ['dependency-groups'],
   ['build-system'],
-  ['tool', 'poetry', 'dependencies'],
-  ['tool', 'poetry', 'dev-dependencies'],
-  ['tool', 'poetry', 'group'],
-  ['tool', 'poetry', 'extras'],
+  ['tool', POETRY, 'dependencies'],
+  ['tool', POETRY, 'dev-dependencies'],
+  ['tool', POETRY, 'group'],
+  ['tool', POETRY, 'extras'],
   ['tool', 'uv'],
   ['tool', 'pdm', 'dev-dependencies'],
   ['tool', 'pdm', 'resolution'],

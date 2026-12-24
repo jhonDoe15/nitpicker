@@ -1,6 +1,8 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'react-test-no-implementation-details': () =>
+    import('../../rules/react-tests/react-test-no-implementation-details.mts'),
   'release-listeners-on-close': () =>
     import('../../rules/lifecycles/handles/release-listeners-on-close.mts'),
   'report-module-load-effects': () => import('../../rules/modules/report-module-load-effects.mts'),

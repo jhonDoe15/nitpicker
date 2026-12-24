@@ -3,8 +3,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STRUCTURE_REPORT } from '../adapters/analysis/python-structure.mts';
-import { createMetrics, pythonUsable, script } from './python-helpers.mts';
+import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
 import { readPythonStructureFindings } from './typed/metric-views.mts';
+import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
 const { directory: scratchDirectory, cleanup, field, functionsOf, metricsOf } = createMetrics();
 
@@ -250,7 +251,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
           directory,
           path.join(directory, 'listing.txt'),
         ],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
       );
 
       expect([result.status, result.stderr]).toEqual([
@@ -417,7 +418,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
       const result = spawnSync(
         'python3',
         [script, output, directory, path.join(directory, 'listing.txt')],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
       );
       if (result.status !== 0) {
         throw result.error ?? new Error(result.stderr);
