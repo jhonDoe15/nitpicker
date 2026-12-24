@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHARED_EXCEPTION_RULES } from '../../policy.mts';
 import { STATED_RULE_IDS, statedRules } from '../../project-rules/families/stated-rules.mts';
-import type { EngineHooks } from '../engine-run.mts';
+import type { EngineHooks } from '../../engine/engine-run.mts';
 import { statedValueFindings } from './stated-values.mts';
 
 const ENVIRONMENT = { NITPICKER_ENGINE: process.execPath };

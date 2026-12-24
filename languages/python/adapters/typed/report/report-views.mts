@@ -11,7 +11,7 @@ import {
   ingestSarif as untypedIngestSarif,
   prepareSarif as untypedPrepareSarif,
 } from '../../../../../shared/ingest/sarif.mts';
-import { readStructureFunctions as untypedStructureFunctions } from '../../../../../shared/ingest/structure-report.mts';
+import { readStructureFunctions as untypedStructureFunctions } from '../../../../../shared/function-reports/structure-report.mts';
 import { withUtf16Columns as untypedUtf16Columns } from '../../../../../shared/ingest/columns/utf16-columns.mts';
 import { moduleImportsSection as untypedModuleImports } from '../../../../../shared/history/co-change/dependencies/module-imports.mts';
 import { applyRuleHints as untypedRuleHints } from '../../../rules/rule-hints.mts';

@@ -1,6 +1,6 @@
 import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
 import type { Finding } from '../../values/findings.mts';
-import type { EngineHooks } from '../engine-run.mts';
+import type { EngineHooks } from '../../engine/engine-run.mts';
 import {
   engineRuleFindings,
   messageOf,

@@ -10,7 +10,7 @@
     "languages/rust/doctor/*",
     "shared/*",
     "shared/conventions/*",
-    "shared/engine/stated-values/*",
+    "shared/engine-checks/stated-values/*",
     "shared/near-duplicates/*",
     "shared/project-rules/design/*",
     "shared/project-rules/families/*",

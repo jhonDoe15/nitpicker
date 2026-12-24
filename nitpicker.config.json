@@ -418,12 +418,12 @@
     },
     {
       "rule": "no-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
       "rule": "nitpicker/test-must-use-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {

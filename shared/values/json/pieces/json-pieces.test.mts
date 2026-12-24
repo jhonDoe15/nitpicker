@@ -8,7 +8,7 @@ import {
   prettyJsonPieces,
   writePieces,
 } from './json-pieces.mts';
-import { fieldOf, messageOf } from '../../values/readers.mts';
+import { fieldOf, messageOf } from '../../readers.mts';
 import { parseJsonDescriptor } from './json-lines.mts';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-json-pieces-'));

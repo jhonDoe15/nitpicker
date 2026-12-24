@@ -13,7 +13,7 @@ import {
 } from '../../../../shared/rules/domain/domain-messages.mts';
 import { listed as untypedListed } from '../../../../shared/rules/features/feature-boundaries.mts';
 import { registeredFactRules as untypedRegisteredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
-import { structureFindings as untypedStructureFindings } from '../../../../shared/ingest/structure-report.mts';
+import { structureFindings as untypedStructureFindings } from '../../../../shared/function-reports/structure-report.mts';
 import { collectFileLimitFindings as untypedCollectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
 import { classLimitFindings as untypedClassLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
 import {

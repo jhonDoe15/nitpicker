@@ -52,7 +52,7 @@ const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
   evidence: /super::shapes::read/u,
 };
 const REPEATS_READ_ONLY_IN_JAVA = {
-  file: 'shared/engine/stated-values/stated-values.mts',
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
   evidence: /file\.endsWith\('\.java'\)/u,
 };
 const HOOKS_READ_ONLY_IN_TYPESCRIPT = {
@@ -64,7 +64,7 @@ const KOTLIN_FILES_NOT_READ = {
   evidence: /kotlin \? \[\] : facts\.modules/u,
 };
 const HELPERS_READ_ONLY_TYPESCRIPT = {
-  file: 'shared/engine/stated-values/stated-values.mts',
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
   evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
 };
 const DEFAULTS_READ_ONLY_JAVA = {

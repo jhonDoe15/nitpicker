@@ -9,7 +9,7 @@ import {
   NOT_FOUND,
   runEngineSync,
 } from '../engine-run.mts';
-import { readJson } from '../../hygiene/files/known-files.mts';
+import { readJson } from '../../values/json/json-read.mts';
 import { writeLines } from '../../filesystem.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 

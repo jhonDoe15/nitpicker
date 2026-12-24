@@ -6,7 +6,7 @@ import {
   sameConstructor,
   simpleClassName,
 } from './constructors/constructor-match.mts';
-import { ingestCrapRows } from '../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows } from '../../../shared/function-reports/lizard-crap.mts';
 import {
   fieldOf,
   listOf,

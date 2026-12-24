@@ -1,5 +1,5 @@
 import type { OccurrenceCounter } from '../../rules/finding-parts.mts';
-import type { SourceRange } from './report-types.mts';
+import type { SourceRange } from './structure-types.mts';
 
 export type CrapRow = {
   readonly ccn: number;
