@@ -29,6 +29,7 @@ export type Setup = {
 };
 
 type Session = { readonly setup: Setup; readonly proof: Proof };
+type CaseVersion = { readonly one: Case; readonly version: Version };
 type Seen = { readonly findings: CaseRun['before']; readonly unread: readonly string[] };
 
 const USAGE =
@@ -92,8 +93,7 @@ function laterRun(session: Session, one: Case, version: Version | undefined): Se
     : withObserver(session, { proof: session.proof, one, version }, (observed) => observed(PROVEN));
 }
 
-function gateRun(session: Session, one: Case, version: Version, known: Seen): Seen {
-  const { setup, proof } = session;
+function gateRun({ setup, proof }: Session, { one, version }: CaseVersion, known: Seen): Seen {
   if (one.kind === 'sample' || proof.gate.length === 0) {
     return NOTHING;
   }
@@ -105,7 +105,7 @@ function caseRun(session: Session, one: Case): CaseRun {
   const { before, after } = versions(one);
   const { own, others } = firstRun(session, one, before);
   const later = laterRun(session, one, after);
-  const gate = gateRun(session, one, before, others);
+  const gate = gateRun(session, { one, version: before }, others);
   const unread = [own, others, later, gate].flatMap((observed) => observed.unread);
   return {
     one,
