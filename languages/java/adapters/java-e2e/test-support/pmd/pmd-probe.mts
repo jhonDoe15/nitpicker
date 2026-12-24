@@ -10,6 +10,7 @@ import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
 import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../catalog/java-build.mts';
 import { writeRulesets as writeRulesetsUntyped } from '../../../tool-config/pmd-wrappers.mts';
 import { pmdSafeRulesets } from '../../../../builds/rulesets/engine/safe/pmd-safe.mts';
+import { pmdRulesNotRun } from '../../../reporting/sarif/processing/load/pmd-rules-not-run.mts';
 import { appendSentence, exceptionRoute } from '../views/java-e2e-views.mts';
 import { parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
@@ -80,6 +81,7 @@ export function runPmdProbe(root: string, gradle: string): void {
   });
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);
+  expect(pmdRulesNotRun(result.stderr)).toEqual([]);
 }
 
 export function readPmdProbeFindings(root: string): JavaFinding[] {

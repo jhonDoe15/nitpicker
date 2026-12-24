@@ -425,6 +425,7 @@ Actions the steps before the action are, for Gradle:
   with:
     distribution: temurin
     java-version: 21
+    verify-signature: true
 - uses: gradle/actions/setup-gradle@v6.4.0
 - uses: jhonDoe15/nitpicker@v0.1
   with:
@@ -441,6 +442,7 @@ for Maven:
   with:
     distribution: temurin
     java-version: 21
+    verify-signature: true
     cache: maven
 - uses: jhonDoe15/nitpicker@v0.1
   with:

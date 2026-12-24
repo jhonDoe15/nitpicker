@@ -335,3 +335,20 @@ describe('reports with parts a tool left out', () => {
     expect(sarifFindingsOf(context)).toEqual([]);
   });
 });
+
+describe('sarifFindings and the PMD log', () => {
+  it('reports a rule PMD did not run', () => {
+    const log =
+      '[main] WARN net.sourceforge.pmd.cli - Removed misconfigured rule: Empty cause: Missing XPath expression';
+
+    expect(
+      sarifFindingsOf(moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'pmd-log.txt': log })),
+    ).toContainEqual(
+      expect.objectContaining({
+        tool: 'pmd',
+        rule: 'rule-not-run',
+        identity: 'rule-not-run:Empty',
+      }),
+    );
+  });
+});

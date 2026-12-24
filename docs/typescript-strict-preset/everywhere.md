@@ -1245,11 +1245,24 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
   `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
   (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
-  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
-  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
-  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
-  or slices the items in the argument itself
-  (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
+  that takes a whole chunk of the items, itself or in an earlier step of its chain
+  (`db('users').insert(part).onConflict('id').ignore()`), is the batch form and is not reported: it
+  takes the element of a loop over chunks (a value named `chunks` or `batches`, the result of a
+  helper named like `chunk(rows, 500)` or `_.chunk`, also when a variable of any name that is never
+  assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
+  `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
+  the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk. The items
+  of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
+  (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
+  (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
+  is not reported: the loop raises the page number by one, the query uses it in `skip` or `offset`,
+  and the length of the result ends the loop; a query that takes one row of the page is
+  reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
+  either: it ends on an abort signal or a stop flag only,
+  and the call takes the same input on every pass, or the task that such a call returned
+  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
+  Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
   reported: the loop condition reads a variable the body assigns from the call's result, and the
@@ -2123,7 +2136,12 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `S3Client` or the aggregate `S3`)
     needs a `requestHandler` (an options object, `new NodeHttpHandler(...)`, `NodeHttp2Handler`,
     `FetchHttpHandler` or `NodeHttpHandler.create(...)`) with a non-zero `requestTimeout` or
-    `socketTimeout`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
+    `socketTimeout`. From `@smithy/node-http-handler` 4.4.0 `requestTimeout` alone only logs a warning,
+    so there it needs `throwOnRequestTimeout: true` beside it or a `socketTimeout`; the rule reads the
+    version the client uses and stays silent when it is unknown. Clients that use `NodeHttp2Handler` by
+    themselves, such as Kinesis and Bedrock Runtime, need no such option, and neither does browser code
+    (a `.tsx` or `.jsx` file, or a project with React, Preact, Vue, Svelte, Solid or Angular), where the
+    client uses `fetch`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
     (`pg`, `pg-pool`) take `statement_timeout`, `query_timeout`, an `options` string with
     `statement_timeout` or a connection string that carries one; postgres.js takes
     `connection.statement_timeout`; a TypeORM `postgres` or `cockroachdb` data source (`new DataSource`,

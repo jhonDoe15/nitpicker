@@ -26,6 +26,7 @@ const expectedCopyInstructions = [
   'COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs',
   'COPY scripts/typescript/ship-compilers.mjs /opt/nitpicker/scripts/typescript/ship-compilers.mjs',
   'COPY shared/ /opt/nitpicker/shared/',
+  'COPY shared/library-behaviours/ /src/shared/library-behaviours/',
   'COPY spec/ /opt/nitpicker/spec/',
 ];
 const expectedDockerignoreLines = [
@@ -53,7 +54,8 @@ const JVM_ENVIRONMENT = {
   GRADLE_USER_HOME: '/home/nitpicker/.gradle',
   MAVEN_OPTS: '-Duser.home=/home/nitpicker',
 };
-const EXACT_VERSION_TAG = /^[\w./-]+:\d+(?:\.\d+){1,2}(?:_\d+)?(?:-[a-z0-9-]+)?$/;
+const EXACT_VERSION_TAG =
+  /^[\w./-]+:\d+(?:\.\d+){1,2}(?:_\d+)?(?:-[a-z0-9-]+)?(?:@sha256:[\da-f]{64})?$/;
 
 function instruction(name: string): string[] {
   return instructions.filter((line) => line.startsWith(`${name} `));
@@ -214,9 +216,9 @@ describe('container image toolchains', () => {
     ['kotlin-e2e', kotlinWorkflow],
   ])('gives the JVM images the JDK and the Gradle that the %s suite uses', (_name, workflow) => {
     const java = setting(workflow, /java-version: (\d+)/);
-    expect(
-      setting(stage('jdk')[0], /^FROM eclipse-temurin:(\d+)\.\d+\.\d+_\d+-jdk-noble AS jdk$/),
-    ).toBe(java);
+    expect(setting(stage('jdk')[0], /^FROM eclipse-temurin:(\d+)\.\d+\.\d+_\d+-jdk-noble@/)).toBe(
+      java,
+    );
     expect(setting(stage('maven')[0], /^FROM maven:3\.9\.\d+-eclipse-temurin-(\d+)-noble/)).toBe(
       java,
     );

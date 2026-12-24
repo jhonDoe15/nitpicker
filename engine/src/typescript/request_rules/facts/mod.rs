@@ -1,23 +1,25 @@
 //! What one file says about request classes, kept apart from its syntax tree: its classes with their decorated fields,
 //! the handler parameters it binds, and the names it imports and exports.
-mod links;
+mod handlers;
 mod marks;
 mod written;
 
 use super::decorators;
 use crate::typescript::ParsedFile;
+use crate::typescript::nest::modules::class_of;
+use crate::typescript::nest::names::{Links, Source};
 use crate::typescript::resolve::with_side_parsed;
-pub use links::Links;
+use handlers::Controller;
+pub use handlers::{Bound, Transport};
 pub use marks::{Decorator, Pipe};
 use marks::{marks, used_pipe};
-use oxc_ast::ast::{
-    Class, ClassElement, Declaration, ExportDefaultDeclarationKind, FormalParameter, MethodDefinition,
-    PropertyDefinition, Statement,
-};
+use oxc_ast::ast::{Class, ClassElement, PropertyDefinition};
 use oxc_span::{GetSpan, Span};
-use std::collections::HashMap;
+use regex::Regex;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-pub use written::Base;
+use std::sync::LazyLock;
+pub use written::{Base, Form};
 use written::{bases, held};
 
 /// A type that names one class, or a list of one.
@@ -44,34 +46,28 @@ pub struct RequestClass {
     pub is_schema: bool,
     /// It extends something, or has a decorator, that may bring rules this file does not show.
     pub is_open: bool,
-}
-
-/// A handler parameter that NestJS fills from the request.
-pub struct Bound {
-    pub held: Held,
-    pub place: (usize, usize),
-    /// `ValidationPipe` stands on the parameter, the handler or the controller.
-    pub has_pipe: bool,
-    /// The decorators of the handler and the controller that are not NestJS's own, which may hold a pipe.
+    /// What `@UsePipes` on the class puts before its handlers.
+    pub pipe: Pipe,
     pub wrappers: Vec<String>,
+    /// It extends something that does not say which classes it takes from.
+    pub is_mixed: bool,
 }
 
 pub struct FileFacts {
     pub path: PathBuf,
     pub classes: HashMap<String, RequestClass>,
     pub bound: Vec<Bound>,
+    /// The classes that put `ValidationPipe` before one of their handlers.
+    pub piping: HashSet<String>,
     pub links: Links,
     pub names_pipe: bool,
-}
-
-/// What a controller says about all its handlers.
-struct Controller {
-    pipe: Pipe,
-    wrappers: Vec<String>,
+    /// It declares something under the name of a helper, which its types then mean.
+    pub declares_helper: bool,
 }
 
 pub fn may_bind(text: &str) -> bool {
-    text.contains("@nestjs/") && (text.contains("@Controller") || text.contains("@Resolver"))
+    let handles = ["@Controller", "@Resolver", "@WebSocketGateway"];
+    text.contains("@nestjs/") && handles.iter().any(|sign| text.contains(sign))
 }
 
 pub fn is_nest(source: &str) -> bool {
@@ -87,54 +83,66 @@ fn may_add_rules(mark: &Decorator) -> bool {
     !matches!(mark.source.as_deref(), Some(source) if is_nest(source) || source.starts_with("class-"))
 }
 
-impl FileFacts {
-    pub fn read(path: &Path, text: &str) -> Option<FileFacts> {
+fn handles(mark: &Decorator) -> bool {
+    matches!(
+        (mark.source.as_deref(), mark.name.as_str()),
+        (Some("@nestjs/common"), "Controller")
+            | (Some("@nestjs/graphql"), "Resolver")
+            | (Some("@nestjs/websockets"), "WebSocketGateway")
+    )
+}
+
+/// A class or type of the file under the name of one of TypeScript's helpers.
+static OWN_HELPER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:class|interface|type)\s+(?:Partial|Pick|Omit|Readonly|Required)\b").expect("pattern")
+});
+
+impl Source for FileFacts {
+    fn read(path: &Path, text: &str) -> Option<FileFacts> {
         with_side_parsed(&path.to_string_lossy(), text, |parsed| {
             let mut facts = FileFacts {
                 path: path.to_path_buf(),
                 classes: HashMap::new(),
                 bound: Vec::new(),
+                piping: HashSet::new(),
                 links: Links::of(parsed),
                 names_pipe: text.contains("Pipe"),
+                declares_helper: OWN_HELPER.is_match(text),
             };
-            for statement in &parsed.program.body {
-                let class = match statement {
-                    Statement::ClassDeclaration(class) => Some(class),
-                    Statement::ExportDeclaration(export) => match &export.declaration {
-                        Declaration::ClassDeclaration(class) => Some(class),
-                        _ => None,
-                    },
-                    Statement::ExportDefaultDeclaration(export) => match &export.declaration {
-                        ExportDefaultDeclarationKind::ClassDeclaration(class) => Some(class),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let Some(class) = class {
-                    facts.class(parsed, class);
-                }
+            for class in parsed.program.body.iter().filter_map(class_of) {
+                facts.class(parsed, class);
             }
             facts
         })
     }
+    fn path(&self) -> &Path {
+        &self.path
+    }
+    fn links(&self) -> &Links {
+        &self.links
+    }
+    fn declares(&self, name: &str) -> bool {
+        self.classes.contains_key(name)
+    }
+}
 
+impl FileFacts {
     fn class(&mut self, parsed: &ParsedFile, class: &Class) {
         let Some(name) = class.id.as_ref().map(|name| name.name.to_string()) else { return };
         let own = marks(parsed, &self.links, &class.decorators);
-        let handles = own.iter().any(|mark| {
-            matches!(
-                (mark.source.as_deref(), mark.name.as_str()),
-                (Some("@nestjs/common"), "Controller") | (Some("@nestjs/graphql"), "Resolver")
-            )
-        });
-        let controller = handles.then(|| Controller { pipe: used_pipe(&own), wrappers: wrappers(&own).collect() });
-        let parameters: Vec<&str> =
+        let type_parameters: Vec<&str> =
             class.type_parameters.iter().flat_map(|list| &list.params).map(|one| one.name.name.as_str()).collect();
+        let controller = own.iter().any(handles).then(|| Controller {
+            name: &name,
+            pipe: used_pipe(&own),
+            wrappers: wrappers(&own).collect(),
+            type_parameters: type_parameters.clone(),
+        });
         let mut fields = Vec::new();
         for element in &class.body.body {
             match (element, &controller) {
                 (ClassElement::PropertyDefinition(property), _) => {
-                    fields.extend(self.field(parsed, property, &parameters));
+                    fields.extend(self.field(parsed, property, &type_parameters));
                 }
                 (ClassElement::MethodDefinition(method), Some(controller)) => self.handler(parsed, method, controller),
                 _ => {}
@@ -148,9 +156,12 @@ impl FileFacts {
             name: name.clone(),
             fields,
             is_open: bases.is_none() || own.iter().any(may_add_rules),
+            is_mixed: bases.is_none(),
             bases: bases.unwrap_or_default(),
             is_stored: own.iter().any(decorators::stores),
             is_schema,
+            pipe: used_pipe(&own),
+            wrappers: wrappers(&own).collect(),
         };
         self.classes.insert(name, facts);
     }
@@ -165,37 +176,6 @@ impl FileFacts {
             is_optional: property.optional || property.value.is_some(),
             place: place(parsed, property.key.span()),
         })
-    }
-
-    fn handler(&mut self, parsed: &ParsedFile, method: &MethodDefinition, controller: &Controller) {
-        let own = marks(parsed, &self.links, &method.decorators);
-        let pipe = used_pipe(&own).max(controller.pipe);
-        for parameter in &method.value.params.items {
-            let Some((held, given)) = self.bound(parsed, parameter) else { continue };
-            let pipe = pipe.max(given);
-            if pipe == Pipe::Other {
-                continue;
-            }
-            self.bound.push(Bound {
-                held,
-                place: place(parsed, parameter.pattern.span()),
-                has_pipe: pipe == Pipe::Nest,
-                wrappers: wrappers(&own).chain(controller.wrappers.iter().cloned()).collect(),
-            });
-        }
-    }
-
-    /// What a parameter takes from the request, and the pipe it is given.
-    fn bound(&self, parsed: &ParsedFile, parameter: &FormalParameter) -> Option<(Held, Pipe)> {
-        let marks = marks(parsed, &self.links, &parameter.decorators);
-        let [mark] = marks.as_slice() else { return None };
-        let binds = match mark.source.as_deref() {
-            Some("@nestjs/common") => matches!(mark.name.as_str(), "Body" | "Query" | "Param"),
-            Some("@nestjs/graphql") => mark.name == "Args",
-            _ => false,
-        };
-        let held = held(&parameter.type_annotation.as_ref()?.type_annotation)?;
-        binds.then_some((held, mark.pipe))
     }
 }
 

@@ -14,6 +14,7 @@ pub enum Lists {
     MockFactories,
     ModuleMocks,
     ClearingAll,
+    RestoringAll,
 }
 
 fn listed(lists: Lists, kind: &str, method: &str) -> bool {
@@ -21,8 +22,8 @@ fn listed(lists: Lists, kind: &str, method: &str) -> bool {
         (Lists::MockFactories, "vitest" | "jest") => &["fn", "spyOn"],
         (Lists::MockFactories, "node") => &["fn", "method", "getter", "setter"],
         (Lists::ModuleMocks, "vitest" | "jest") => &["mock", "doMock"],
-        (Lists::ClearingAll, "vitest" | "jest") => &["clearAllMocks", "resetAllMocks", "restoreAllMocks"],
-        (Lists::ClearingAll, "node") => &["reset", "restoreAll"],
+        (Lists::ClearingAll, "vitest" | "jest") => &["clearAllMocks", "resetAllMocks"],
+        (Lists::RestoringAll, "vitest") => &["restoreAllMocks"],
         _ => &[],
     };
     methods.contains(&method)
@@ -67,8 +68,9 @@ pub fn mocked_module(apis: &Apis, call: Node) -> Option<(String, Option<&'static
     Some((source, called_object(call).and_then(|object| apis.kind_of_object(object))))
 }
 
-pub fn clears_every_mock(apis: &Apis, call: Node) -> bool {
-    runner_call(apis, call, Lists::ClearingAll) || call.nodes("arguments").into_iter().any(|argument| runner_member(apis, argument, Lists::ClearingAll))
+/// A call of one of the runner's methods for every mock, or a call that gets it as an argument (`afterEach(vi.clearAllMocks)`).
+pub fn reaches_every_mock(apis: &Apis, call: Node, lists: Lists) -> bool {
+    runner_call(apis, call, lists) || call.nodes("arguments").into_iter().any(|argument| runner_member(apis, argument, lists))
 }
 
 fn without_types(node: Node) -> Node {

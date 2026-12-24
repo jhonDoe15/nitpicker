@@ -1,19 +1,18 @@
 # Rust preset
 
-Status: the build, the format check, clippy with the preset's lint set, the compiler's own
-warnings and the file limits (#3375); the tests, coverage, CRAP and mutation testing (#3376); and
-the dependency checks (#3377). nitpicker's own Rust rules come in the later slices of the Rust plan
-(#3384), listed under [Remaining slices](#remaining-slices).
-
-The Rust preset gates a Cargo package or workspace with the same differential gate as the other
-presets: run the tools on the merge base and on head, turn each report into findings, and fail only
-on new enforceable findings.
+The Rust preset checks a Cargo package or workspace and fails a change only for the problems it adds.
+It runs the build, the format check, clippy, the tests with coverage and mutation testing, the
+dependency checks and [nitpicker's own rules](#rules-of-its-own) on the commit your branch started from
+and on your change, and compares the two reports. What is still to come is under
+[Remaining slices](#remaining-slices).
 
 Rust already settles a lot: rustfmt fixes the layout, the compiler rejects most unsafe sharing and
 unhandled cases, and clippy ships with the toolchain. What is left open is which of several
 equivalent forms to write, how failures are handled (`unwrap()`, `expect()`, `let _ =`), and what
 debugging leftovers reach the main branch. The preset turns on the clippy lints that settle those
-choices instead of writing rules of its own.
+choices. Its own rules look for what those lints do not report: a transaction that writes and is never
+committed, a lock taken again while it is still held, a string sliced at a byte that may be inside a
+character.
 
 ## Selection
 
@@ -490,8 +489,6 @@ The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `fold
 
 Each is a ticket of the Rust plan (#3384):
 
-- Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
-  `language: rust`): #3378.
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits
