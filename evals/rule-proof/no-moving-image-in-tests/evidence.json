@@ -1,0 +1,159 @@
+{
+  "id": "no-moving-image-in-tests",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 1,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "untagged-inngest",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "0239aa366b24",
+          "rule": "no-moving-image-in-tests",
+          "file": "dev/containers.ts",
+          "line": 41,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "e927558596b2",
+          "rule": "no-moving-image-in-tests",
+          "file": "dev/containers.ts",
+          "line": 52,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "c62ea7963edb",
+          "rule": "no-moving-image-in-tests",
+          "file": "dev/containers.ts",
+          "line": 80,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [
+        {
+          "key": "201d44031aa8",
+          "rule": "no-moving-image-in-tests",
+          "file": "dev/containers.ts",
+          "line": 52,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "other"
+        }
+      ],
+      "today": [
+        {
+          "key": "d538699d29a7",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "dev/containers.ts",
+          "line": 41,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "minio-latest",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "92ab1266f677",
+          "rule": "no-moving-image-in-tests",
+          "file": "apps/file-storage-service/test/integration/test-setup.ts",
+          "line": 29,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "budibase-containers",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "b43c6de75fc1",
+          "rule": "no-moving-image-in-tests",
+          "file": "packages/backend-core/src/redis/tests/redis.spec.ts",
+          "line": 20,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "a8854538430f",
+          "rule": "no-moving-image-in-tests",
+          "file": "packages/backend-core/tests/core/utilities/utils/queue.ts",
+          "line": 7,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "b8001738a173",
+          "rule": "no-moving-image-in-tests",
+          "file": "packages/server/src/automations/tests/scenarios/rehydrate.spec.ts",
+          "line": 43,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "e470b3c19523",
+          "rule": "no-moving-image-in-tests",
+          "file": "packages/server/src/integrations/tests/redisConnection.spec.ts",
+          "line": 14,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c934c76b521",
+          "rule": "no-moving-image-in-tests",
+          "file": "packages/server/src/sdk/workspace/ai/rag/ragQueue.spec.ts",
+          "line": 408,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "testcontainers-node-modules",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

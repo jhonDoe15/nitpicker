@@ -1,0 +1,46 @@
+{
+  "0239aa366b24": {
+    "verdict": "true",
+    "reason": "The container starts inngest/inngest with no tag; the fix commit pins v1.9.1."
+  },
+  "e927558596b2": {
+    "verdict": "true",
+    "reason": "The test object store starts from minio/minio:latest."
+  },
+  "c62ea7963edb": {
+    "verdict": "true",
+    "reason": "The service starts from hindsight-api:latest while another starter in the file pins 0.5.1-slim."
+  },
+  "201d44031aa8": {
+    "verdict": "other",
+    "reason": "The replacement image is still cgr.dev/chainguard/minio:latest, a different reference that also moves."
+  },
+  "d538699d29a7": {
+    "verdict": "unrelated",
+    "reason": "A spacing finding."
+  },
+  "92ab1266f677": {
+    "verdict": "true",
+    "reason": "The integration test starts minio/minio:latest; the fix commit pins a release."
+  },
+  "b43c6de75fc1": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in redis.spec, while the other test images of the repository are pinned constants."
+  },
+  "a8854538430f": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the queue test helper, while the other test images of the repository are pinned constants."
+  },
+  "b8001738a173": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the rehydrate scenario, while the other test images of the repository are pinned constants."
+  },
+  "e470b3c19523": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the connection test, while the other test images of the repository are pinned constants."
+  },
+  "5c934c76b521": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the queue spec, while the other test images of the repository are pinned constants."
+  }
+}
