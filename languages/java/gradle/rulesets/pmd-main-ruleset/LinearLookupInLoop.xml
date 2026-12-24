@@ -41,6 +41,7 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
       else $call[ArgumentList/*[1][self::LambdaExpression][$keyed(.)]]/*[1]
     }
 return //MethodCall[@MethodName = ('findFirst', 'findAny', 'anyMatch', 'noneMatch')]
+  [not(nitpicker:leavesLoops())]
   [let $call := .,
        $stream := $lookup(.)[self::MethodCall[@MethodName = 'stream'][ArgumentList/@Size = 0]],
        $source := $stream/*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression[not(*)]]]],

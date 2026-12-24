@@ -150,7 +150,7 @@ impl LazyRelation<'_> {
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
             for (position, relations) in self.touched(&call.owner, &call.name, &call.desc) {
-                let origin = self.element(flow, &origins, flow.argument(index, position));
+                let origin = self.element(flow, &origins, index, flow.argument(index, position));
                 self.add(flow, index, origin, &relations, Some(call));
             }
         }
@@ -207,7 +207,7 @@ impl LazyRelation<'_> {
             if relation.batched || !self.initialized(flow, &origins, index, relation) {
                 continue;
             }
-            let origin = self.element(flow, &origins, flow.receiver(index));
+            let origin = self.element(flow, &origins, index, flow.receiver(index));
             self.add(flow, index, origin, std::slice::from_ref(relation), None);
         }
     }
@@ -233,15 +233,15 @@ impl LazyRelation<'_> {
         false
     }
 
-    /// The query the row a value holds comes from, when the value is one element of a loop over its rows.
-    fn element(&self, flow: &MethodFlow, origins: &Origins, value: Option<Sources<'_>>) -> Option<Origin> {
+    /// The query the row a value holds comes from, when the value is one element of a loop over them that repeats `at`.
+    fn element(&self, flow: &MethodFlow, origins: &Origins, at: usize, value: Option<Sources<'_>>) -> Option<Origin> {
         let identity = origins.identity(Some(value?));
         let loops = self.program.loops(flow);
         let index = &self.program.index;
         for terminal in identity.terminals.items() {
             let terminal = *terminal as usize;
             let Some(call) = flow.call(terminal) else { continue };
-            if !loops.iter().any(|found| found.contains(terminal)) {
+            if !loops.iter().any(|found| found.contains(terminal) && found.repeats(at)) {
                 continue;
             }
             let origin = if &*call.name == "next" && index.is_subtype(&call.owner, "java/util/Iterator") {

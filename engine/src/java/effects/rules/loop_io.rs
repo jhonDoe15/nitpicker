@@ -102,7 +102,7 @@ impl Visitor for LoopIo<'_> {
             return true;
         }
         let per_item = |found: &&Loop| !found.paging && !found.fixed && !found.polling;
-        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.contains(at));
+        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.repeats(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
         for body in &lambda.bodies {
             self.outer.insert(body.id, outer);
