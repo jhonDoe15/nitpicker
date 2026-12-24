@@ -155,7 +155,8 @@ describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run',
   }, 180_000);
 
   it('drops ThreadLocalUsage only for a class that another module makes in initializers', () => {
-    const local = 'private final ThreadLocal<java.util.List<String>> context = new ThreadLocal<>();';
+    const local =
+      'private final ThreadLocal<java.util.List<String>> context = new ThreadLocal<>();';
     const registry =
       'package app;\npublic class App {\n' +
       '    public static final demo.Once ONCE = new demo.Once();\n' +

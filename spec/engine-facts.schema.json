@@ -2249,11 +2249,10 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["source", "first", "last"],
+            "required": ["source", "line"],
             "properties": {
               "source": { "type": "string" },
-              "first": { "type": "integer" },
-              "last": { "type": "integer" }
+              "line": { "type": "integer" }
             }
           }
         }

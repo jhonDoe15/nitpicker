@@ -249,7 +249,7 @@ describe('settledByIndex', () => {
   it('drops only ThreadLocalUsage inside a field the index calls bounded', () => {
     const root = projectWith({ 'A.java': '', 'B.java': '' });
     const report = path.join(root, INDEX_REPORT);
-    const bounded = { source: path.join(root, 'A.java'), first: 3, last: 4 };
+    const bounded = { source: path.join(root, 'A.java'), line: 4 };
     writeFileSync(report, JSON.stringify({ boundedThreadLocals: [bounded] }));
     const kept = [
       finding('ThreadLocalUsage', 'A.java', 9),

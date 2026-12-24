@@ -3,21 +3,20 @@ import path from 'node:path';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
-type Lines = { readonly source: string; readonly first: number; readonly last: number };
+type Line = { readonly source: string; readonly line: number };
 
 function real(file: string): string {
   return existsSync(file) ? realpathSync.native(file) : file;
 }
 
-function boundedIn(report: string): Lines[] {
+function boundedIn(report: string): Line[] {
   if (!existsSync(report)) {
     return [];
   }
   return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'boundedThreadLocals')).map(
     (entry) => ({
       source: real(textOf(fieldOf(entry, 'source'))),
-      first: Number(fieldOf(entry, 'first')),
-      last: Number(fieldOf(entry, 'last')),
+      line: Number(fieldOf(entry, 'line')),
     }),
   );
 }
@@ -37,8 +36,6 @@ export function settledByIndex<Finding extends JavaFinding>(
       return true;
     }
     const file = real(path.resolve(projectRoot, finding.path));
-    return !bounded.some(
-      ({ source, first, last }) => source === file && line >= first && line <= last,
-    );
+    return !bounded.some((entry) => entry.source === file && entry.line === line);
   });
 }

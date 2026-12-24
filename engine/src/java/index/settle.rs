@@ -3,26 +3,29 @@ use super::summary::{Kind, Member, Role, Symbol, Type};
 use crate::engine::nodes::sitter::below_root;
 use crate::engine::source::{SourceFile, walk};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::path::Path;
 use tree_sitter::Node;
 
 const STATIC: u32 = 0x0008;
+const FINAL: u32 = 0x0010;
 const INTERFACE: u32 = 0x0200;
 const ABSTRACT: u32 = 0x0400;
 const THREAD_LOCALS: [&str; 2] = [":Ljava/lang/ThreadLocal;", ":Ljava/lang/InheritableThreadLocal;"];
 const HARMLESS: &str = "java/lang/Deprecated";
 
 pub fn bounded_thread_locals(view: &View) -> Vec<Value> {
+    let reflected = reflected(view);
     let mut found = Vec::new();
     for module in view.index.modules.values() {
         for owner in module.types.iter().filter(|owner| owner.role != Role::Test) {
             let fields: Vec<&str> = owner.members.iter().filter_map(|member| thread_local(view, member)).collect();
             let Some(source) = owner.source.as_deref().filter(|_| !fields.is_empty()) else { continue };
-            if !made_only_at_startup(view, owner.name) {
+            if !made_only_at_startup(view, &reflected, owner.name) {
                 continue;
             }
-            for (first, last) in lines(source, view.index.names.text(owner.name), &fields) {
-                found.push(json!({ "source": source, "first": first, "last": last }));
+            for line in lines(source, view.index.names.text(owner.name), &fields) {
+                found.push(json!({ "source": source, "line": line }));
             }
         }
     }
@@ -30,15 +33,31 @@ pub fn bounded_thread_locals(view: &View) -> Vec<Value> {
     found
 }
 
+fn reflected(view: &View) -> HashSet<Symbol> {
+    let mut found = HashSet::new();
+    for module in view.index.modules.values() {
+        let tests = module.types.iter().filter(|found| found.role == Role::Test);
+        let tests: HashSet<&str> = tests.map(|found| view.index.names.text(found.name)).collect();
+        let taken = module.references.iter().filter(|reference| matches!(reference.kind, Kind::Literal | Kind::Lambda));
+        for reference in taken {
+            let from = view.index.names.text(reference.from);
+            if !tests.contains(from.split('#').next().unwrap_or(from)) {
+                found.insert(reference.target);
+            }
+        }
+    }
+    found
+}
+
 fn thread_local<'a>(view: &View<'a>, member: &Member) -> Option<&'a str> {
-    if member.access & STATIC != 0 {
+    if member.access & (STATIC | FINAL) != FINAL {
         return None;
     }
     let (_, field) = view.index.names.text(member.name).split_once('#')?;
     THREAD_LOCALS.iter().find_map(|kind| field.strip_suffix(kind))
 }
 
-fn made_only_at_startup(view: &View, owner: Symbol) -> bool {
+fn made_only_at_startup(view: &View, reflected: &HashSet<Symbol>, owner: Symbol) -> bool {
     let Answer::Known(mut family) = view.subtypes(owner) else { return false };
     family.push(owner);
     let mut created_in_initializer = false;
@@ -47,7 +66,7 @@ fn made_only_at_startup(view: &View, owner: Symbol) -> bool {
         if found.role == Role::Test {
             continue;
         }
-        if !closed(view, found) {
+        if reflected.contains(name) || !closed(view, found) {
             return false;
         }
         if found.access & (ABSTRACT | INTERFACE) != 0 {
@@ -64,12 +83,11 @@ fn harmless(view: &View, annotations: &[Symbol]) -> bool {
 }
 
 fn closed(view: &View, found: &Type) -> bool {
-    let Answer::Known(users) = view.users(found.name) else { return false };
-    view.published(found.name) == Answer::Known(false)
+    matches!(view.users(found.name), Answer::Known(_))
+        && view.published(found.name) == Answer::Known(false)
         && !view.extends_outside(found.name)
         && !view.named(found.name)
         && harmless(view, &found.annotations)
-        && !users.iter().any(|user| user.role != Role::Test && matches!(user.kind, Kind::Literal | Kind::Lambda))
 }
 
 fn creations(view: &View, found: &Type, family: &[Symbol]) -> Option<bool> {
@@ -104,23 +122,26 @@ fn has_initializer_lambda(view: &View, class: Symbol) -> bool {
     })
 }
 
-fn lines(source: &Path, owner: &str, fields: &[&str]) -> Vec<(usize, usize)> {
+fn lines(source: &Path, owner: &str, fields: &[&str]) -> Vec<usize> {
     let Some(file) = crate::engine::runner::parse(&source.to_path_buf(), &crate::java::Java) else { return Vec::new() };
     let mut found = Vec::new();
     walk(below_root(file.tree.root_node(), "program"), |node| {
-        if node.kind() == "field_declaration" && declares(&file, node, fields) && binary_name(&file, node) == owner {
-            found.push((file.line(node), node.end_position().row + 1));
+        if node.kind() == "field_declaration" && binary_name(&file, node) == owner {
+            found.extend(values(&file, node, fields).into_iter().map(|value| file.line(value)));
         }
     });
     found
 }
 
-fn declares(file: &SourceFile, field: Node, fields: &[&str]) -> bool {
+fn values<'t>(file: &SourceFile, field: Node<'t>, fields: &[&str]) -> Vec<Node<'t>> {
     let mut cursor = field.walk();
     field
         .children_by_field_name("declarator", &mut cursor)
-        .filter_map(|declarator| declarator.child_by_field_name("name"))
-        .any(|name| fields.contains(&file.text_of(name)))
+        .filter(|declarator| {
+            declarator.child_by_field_name("name").is_some_and(|name| fields.contains(&file.text_of(name)))
+        })
+        .filter_map(|declarator| declarator.child_by_field_name("value"))
+        .collect()
 }
 
 fn binary_name(file: &SourceFile, node: Node) -> String {
@@ -128,7 +149,11 @@ fn binary_name(file: &SourceFile, node: Node) -> String {
     let mut at = node.parent();
     while let Some(above) = at {
         match above.kind() {
-            "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration" => {
+            "class_declaration"
+            | "enum_declaration"
+            | "record_declaration"
+            | "interface_declaration"
+            | "annotation_type_declaration" => {
                 types.extend(above.child_by_field_name("name").map(|name| file.text_of(name)));
             }
             "object_creation_expression" | "method_declaration" | "constructor_declaration" => return String::new(),
