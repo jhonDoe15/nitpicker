@@ -1,0 +1,175 @@
+{
+  "issue": 5059,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["StaticIoAccess"],
+  "expect": "Reports a Spring component that does database, remote or message I/O through a static method or a static instance of its own module, which no other engine rule reports. Nothing for pure static helpers or for a static method that is handed the client. No wrong reports. Not compared with the Java tools: the Java gate comparison, which builds the sample, was not run.",
+  "cases": [
+    {
+      "name": "xxl-job-admin",
+      "kind": "sample",
+      "repo": "https://github.com/xuxueli/xxl-job",
+      "commit": "693d27640be76d02ed7214ede57ce75f7f9ebb71",
+      "files": ["xxl-job-admin/src/main/java"],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/7.0.9/spring-context-7.0.9.jar",
+          "sha256": "7552a2fcfa30cea53eb14d7a65a7a8e1b1dd82e832a7164fb7e6fb105f438858"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/7.0.9/spring-beans-7.0.9.jar",
+          "sha256": "ff218b827a25c9e8929b0cd56dfb56916cea9d5b669ed97dc7cb262508ff548b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.9/spring-core-7.0.9.jar",
+          "sha256": "5195f4722699b39878d99a832549fe65df2890b159d063b88fff31b1ca65ae36"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.9/spring-web-7.0.9.jar",
+          "sha256": "941ced476427bde2533872f293da535fd0258de3f3a650a7f1bfe01ed2927302"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webmvc/7.0.9/spring-webmvc-7.0.9.jar",
+          "sha256": "8f114c1461692c5e534e82b27de23b7fb23370db8dee7ce0c92d5106906c9555"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/7.0.9/spring-tx-7.0.9.jar",
+          "sha256": "bfb15da6e096e2c0752e9db9987d2415bf0da1d744efc988535c10c6b6c2eedd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context-support/7.0.9/spring-context-support-7.0.9.jar",
+          "sha256": "3c0c35a0371539f5e7d4e9d0226b9a009a4109cd0e20e805e27132dd6ae0727d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jdbc/7.0.9/spring-jdbc-7.0.9.jar",
+          "sha256": "ca0d9af1c5721eef8cac1f94c8b9d27a753248bc33c86e3472bd3d1dbd78f450"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-aop/7.0.9/spring-aop-7.0.9.jar",
+          "sha256": "b8c5d6bfcb1f4993f2cc124f7ab7fac40edf5256b9e43c2f7250a733cb5510e9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-expression/7.0.9/spring-expression-7.0.9.jar",
+          "sha256": "046434c40f43819729b9b1db0e6c659dfa68184c1c2c2efa5f7b3a5b27c4e2e2"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.1.1/spring-boot-4.1.1.jar",
+          "sha256": "0d92b532b1d4020640e72d78c31af175c23db8e0ddd45b81855b7fdf4c9c70f0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/4.1.1/spring-boot-autoconfigure-4.1.1.jar",
+          "sha256": "59228756ddd76cea050f95d86deff334789bc53b6688beaa673b1af2b9794592"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-web-server/4.1.1/spring-boot-web-server-4.1.1.jar",
+          "sha256": "6912fb1fdf7f657a61ac050760fa835fb1e7496399291697e2901f82887a4fee"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
+          "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar",
+          "sha256": "b01f55552284cfb149411e64eabca75e942d26d2e1786b32914250e4330afaa2"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/servlet/jakarta.servlet-api/6.1.0/jakarta.servlet-api-6.1.0.jar",
+          "sha256": "8a31f465f3593bf2351531a5c952014eb839da96a605b5825b93dd54714c48c4"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/mail/jakarta.mail-api/2.1.3/jakarta.mail-api-2.1.3.jar",
+          "sha256": "8051b58d75f982f9a5b963b3765426e824b2a64865ef0af17205e455b98db05c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/activation/jakarta.activation-api/2.1.3/jakarta.activation-api-2.1.3.jar",
+          "sha256": "01b176d718a169263e78290691fc479977186bcc6b333487325084d6586f4627"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/mybatis/mybatis/3.5.19/mybatis-3.5.19.jar",
+          "sha256": "93eea616ae355751bd5fbabb57f0732713fbe79f3196f33c51a0aeeb4255862a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/mybatis/mybatis-spring/4.0.0/mybatis-spring-4.0.0.jar",
+          "sha256": "53d57084e5c6c6fae60b25576f35ab69cd24c2ecd03c420dbfa98819cba7ff08"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/freemarker/freemarker/2.3.34/freemarker-2.3.34.jar",
+          "sha256": "9a9fb91cd64199232eb1ca9766148a5d30ef8944be5fac051018f96c70c8f6a3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/xuxueli/xxl-tool/2.5.2/xxl-tool-2.5.2.jar",
+          "sha256": "202f69a77118a6220aa4cde985dea4436eb89bf35d1fa029d6230c2c27ec9c97"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/xuxueli/xxl-sso-core/2.4.1/xxl-sso-core-2.4.1.jar",
+          "sha256": "729531f7430c6721211c3c6d334bb288e66b47f1bb6c096298210fa26f932018"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/xuxueli/xxl-job-core/3.5.0/xxl-job-core-3.5.0.jar",
+          "sha256": "8ac0462a30b1c309fd04f4ff6356bb6e4051aca7c5ca6940c0ff76477f5427da"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar",
+          "sha256": "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        }
+      ]
+    },
+    {
+      "name": "static-client",
+      "kind": "seeded",
+      "repo": "https://github.com/Illutax/where-to-stream",
+      "commit": "fdebc9326298054e4b1eb474ef0530a6aed914fc",
+      "files": [
+        "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+        "src/main/java/tech/dobler/werstreamt/services/RateLimiter.java",
+        "src/main/java/tech/dobler/werstreamt/services/OutboundHttpClients.java",
+        "src/main/java/tech/dobler/werstreamt/domain/AgeRating.java",
+        "src/main/java/tech/dobler/werstreamt/domain/ImdbId.java",
+        "src/main/java/tech/dobler/werstreamt/domain/PosterSize.java",
+        "src/main/java/tech/dobler/werstreamt/configurations/ImdbPosterProperties.java"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+          "lines": [67, 67]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/7.0.0/spring-context-7.0.0.jar",
+          "sha256": "0347a306dd8e3aae2a1bfbb27fe871d07a508f8e4bfa401b538e3e08a6191d11"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/7.0.0/spring-beans-7.0.0.jar",
+          "sha256": "aa6993df6f63ab32d1a25925621a6d192e16c7e291e06bb6eb02a2387165f884"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.0/spring-core-7.0.0.jar",
+          "sha256": "8ef42578b6cab18ef4e3d63e960d6aac1e3d48f10d91c559974308407a345658"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.0/spring-boot-4.0.0.jar",
+          "sha256": "ebd1d628f57703a5a7375196fc4ce9f6d34933dec4671e4a6c75a20b7dcad1b9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar",
+          "sha256": "c27d6b2aff56241d1b07fcbcc6b183709e6b432c80f7374eeb1d823e86d4b81a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar",
+          "sha256": "a12578dde1ba00bd9b816d388a0b879928d00bab3c83c240f7013bf4196c579a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.0/spring-web-7.0.0.jar",
+          "sha256": "0c5f5389011acf9b2a18f20887df0e5868b22b587f98bf3155084e4209f8e063"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.0/jackson-annotations-2.19.0.jar",
+          "sha256": "ead60e9cac0e42b57092b9e2d087ff43536e9477d4486ba393037a8cc156cda7"
+        }
+      ],
+      "processors": true
+    }
+  ]
+}

@@ -8,7 +8,7 @@ use crate::java::bytecode::pool::Member;
 use crate::java::effects::races::beans;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
-use crate::java::effects::flow::program::Program;
+use crate::java::effects::flow::program::{Program, is_abstract};
 use crate::java::effects::kinds::summaries::{Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
 use crate::java::effects::report::Report;
@@ -64,13 +64,19 @@ impl Access<'_> {
             (call.owner.clone(), self.through(call, false, 0))
         } else {
             let holder = self.from_static(flow, flow.receiver(index), 0)?;
-            let through = self.program.declaration(&call.owner, &call.name, &call.desc).is_none()
-                || self.through(call, true, 0);
+            let through = self.without_body(call) || self.through(call, true, 0);
             (holder, through)
         };
         let mine = top_level(&holder) == top_level(flow.owner_name())
             || self.program.index.is_subtype(flow.owner_name(), &holder);
         (through && !mine && self.ours(&holder)).then_some(holder)
+    }
+
+    /// Whether no body says what the call works on: a library, interface or abstract method.
+    fn without_body(&self, call: &Member) -> bool {
+        self.program
+            .declaration(&call.owner, &call.name, &call.desc)
+            .is_none_or(|(declaring, method)| is_abstract(declaring.method(method)))
     }
 
     fn ours(&self, class: &str) -> bool {

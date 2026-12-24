@@ -34,6 +34,10 @@ public class Orders {
         Rows.clear();
     }
 
+    void staticInterface() throws Exception {
+        Stores.get().wipe();
+    }
+
     void inLambda(List<HttpRequest> requests) {
         requests.forEach(request -> {
             try {

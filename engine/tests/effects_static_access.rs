@@ -32,6 +32,7 @@ fn only_io_through_statically_held_state_is_reported() {
         ("Orders.singleton", "Gateway", "remote"),
         ("Orders.staticClient", "Https", "remote"),
         ("Orders.staticConnection", "Rows", "database"),
+        ("Orders.staticInterface", "Stores", "database"),
         ("Orders.throughAccessor", "Https", "remote"),
         ("Orders.throughHelper", "Https", "remote"),
     ]
