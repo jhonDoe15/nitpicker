@@ -412,6 +412,461 @@
     "restoresAll": true
   },
   {
+    "name": "requestTimeout alone from 4.4",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": ["S3Client sets `requestTimeout`"]
+  },
+  {
+    "name": "requestTimeout alone before 4.4",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.3.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "requestTimeout alone in an unknown version",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "requestTimeout that throws",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000, throwOnRequestTimeout: true } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "requestTimeout that is told not to throw",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000, throwOnRequestTimeout: false } });"
+    ],
+    "reports": ["S3Client sets `requestTimeout`"]
+  },
+  {
+    "name": "requestTimeout beside socketTimeout",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000, socketTimeout: 1000 } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "requestTimeout beside options that cannot be read",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000, ...shared } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "no limit in any version",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.3.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { connectionTimeout: 1000 } });"
+    ],
+    "reports": ["S3Client has no request timeout"]
+  },
+  {
+    "name": "a client that speaks HTTP/2",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-kinesis": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-kinesis/package.json": {
+        "name": "@aws-sdk/client-kinesis",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { KinesisClient } from '@aws-sdk/client-kinesis';",
+      "export const client = new KinesisClient({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a NodeHttpHandler of its own",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import { NodeHttpHandler } from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: new NodeHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": ["S3Client sets `requestTimeout`"]
+  },
+  {
+    "name": "a NodeHttpHandler of its own before 4.4",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.3.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import { NodeHttpHandler } from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: new NodeHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a created NodeHttpHandler",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import { NodeHttpHandler } from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: NodeHttpHandler.create({ requestTimeout: 1000 }) });"
+    ],
+    "reports": ["S3Client sets `requestTimeout`"]
+  },
+  {
+    "name": "a NodeHttpHandler of a namespace",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import * as smithy from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: new smithy.NodeHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": ["S3Client sets `requestTimeout`"]
+  },
+  {
+    "name": "a NodeHttpHandler from elsewhere",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import { NodeHttpHandler } from './handler';",
+      "export const client = new S3Client({ requestHandler: new NodeHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a NodeHttp2Handler",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.14.2"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import { NodeHttp2Handler } from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: new NodeHttp2Handler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a default import of the handler package",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "import smithy from '@smithy/node-http-handler';",
+      "export const client = new S3Client({ requestHandler: new smithy.FetchHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a handler class made by a call",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "declare const make: () => { NodeHttpHandler: Handler };",
+      "export const client = new S3Client({ requestHandler: new (make().NodeHttpHandler)({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "a handler that no import names",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "declare const NodeHttpHandler: Handler;",
+      "export const client = new S3Client({ requestHandler: new NodeHttpHandler({ requestTimeout: 1000 }) });"
+    ],
+    "reports": []
+  },
+  {
     "name": "a module mocked without a known runner",
     "rule": "no-uncleared-shared-mock",
     "files": {

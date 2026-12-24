@@ -1,25 +1,28 @@
 //! `require-client-timeout`: database clients (pg, postgres.js, TypeORM, Sequelize, Knex) without a statement
 //! timeout and AWS SDK clients without a request timeout.
+mod aws;
 mod options;
 mod orm;
 
+use self::aws::aws_state;
 use self::options::{Options, State, either, options_of, postgres_options_state, references_of_declared, text_state};
 use self::orm::{orm_options_timeout, sequelize_url_timeout};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::database::modules::{ModuleScope, OrmBinding, callee_label, constructed_name};
-use crate::typescript::rules::security_values::{defs, member_name, resolved_value, static_key, unwrapped, variable_of};
+use crate::typescript::rules::database::modules::{ModuleScope, OrmBinding};
+use crate::typescript::rules::security_values::{defs, member_name, static_key, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 
 const RULE: &str = "require-client-timeout";
 const DATABASE: &str = "{{client}} has no statement timeout, so a stuck query holds this request and its pool connection for good. Set one where the client is built: `statement_timeout: 30_000` in the pg options, TypeORM `extra`, Sequelize `dialectOptions`, or the Knex and postgres.js `connection`. An exception fits only when this client is meant to wait without a limit, such as a migration runner, or when the database role sets the timeout.";
 const AWS: &str = "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit.";
+const AWS_LOGS_ONLY: &str = "{{client}} sets `requestTimeout`, but in the installed AWS SDK that only logs a warning, so a call that never answers still holds this code for good. Add `throwOnRequestTimeout: true` next to it. An exception fits only when this client is meant to wait without a limit.";
 const PG_MODULES: [&str; 2] = ["pg", "pg-pool"];
 const PG_CLASSES: [&str; 2] = ["Pool", "Client"];
-const HANDLERS: [&str; 3] = ["NodeHttpHandler", "NodeHttp2Handler", "FetchHttpHandler"];
 
 static AWS_MODULE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^@aws-sdk/client-").expect("aws"));
 static CLASS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Z]").expect("class"));
@@ -100,33 +103,6 @@ fn listens_on_connect<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     })
 }
 
-fn request_timeout_state<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> State {
-    let Some(options) = options_of(scopes, node) else { return State::Unknown };
-    either(&[options.key_state("requestTimeout"), options.key_state("socketTimeout")])
-}
-
-fn handler_state<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> State {
-    let Some(value) = resolved_value(scopes, Some(node)) else { return State::Unknown };
-    if value.is("ObjectExpression") {
-        return request_timeout_state(scopes, Some(value));
-    }
-    let handler = |name: Option<String>| name.is_some_and(|name| HANDLERS.contains(&name.as_str()));
-    let created = value.is("CallExpression") && handler(callee_label(value).map(|label| label.split('.').next().unwrap_or_default().to_string())) && constructed_name(value).as_deref() == Some("create");
-    if !((value.is("NewExpression") && handler(constructed_name(value))) || created) {
-        return State::Unknown;
-    }
-    let arguments = value.list("arguments");
-    if arguments.is_empty() { State::Missing } else { request_timeout_state(scopes, arguments[0]) }
-}
-
-fn aws_state<'s>(scopes: &Scopes<'_, 's>, config: Option<Node<'s>>) -> State {
-    if config.is_none() {
-        return State::Missing;
-    }
-    let Some(options) = options_of(scopes, config) else { return State::Unknown };
-    options.nested_state("requestHandler", handler_state)
-}
-
 fn connection_state<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> State {
     options_of(scopes, Some(node)).map_or(State::Unknown, |options: Options| options.key_state("statement_timeout"))
 }
@@ -145,13 +121,13 @@ fn postgres_js_state<'s>(scopes: &Scopes<'_, 's>, arguments: &[Option<Node<'s>>]
     }
 }
 
-fn client_timeout<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option<Timeout> {
+fn client_timeout<'s>(scope: &ModuleScope<'_, '_, 's>, path: &Path, node: Node<'s>) -> Option<Timeout> {
     let made = constructed(scope, node.node("callee")?)?;
     let arguments = node.list("arguments");
     let config = arguments.first().copied().flatten();
     let constructs = node.is("NewExpression");
     if constructs && is_aws_client(&made) {
-        return Some(Timeout { aws: true, name: made.name.clone(), state: aws_state(scope.scopes, config) });
+        return Some(Timeout { aws: true, name: made.name.clone(), state: aws_state(scope, path, &made.source, config) });
     }
     if constructs && is_pg_client(&made) {
         let name = if made.name.as_deref() == Some("*") { Some("Pool".to_string()) } else { made.name.clone() };
@@ -165,18 +141,23 @@ fn client_timeout<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let scope = ModuleScope::of(view, scopes, context.file.text);
+    let path = Path::new(context.file.path);
     let mut found: Vec<(Node, Timeout)> = Vec::new();
     for node in view.nodes() {
         let timeout = match node.kind() {
-            "NewExpression" => client_timeout(&scope, node).or_else(|| sequelize_url_timeout(&scope, node)),
-            "CallExpression" => client_timeout(&scope, node),
+            "NewExpression" => client_timeout(&scope, path, node).or_else(|| sequelize_url_timeout(&scope, node)),
+            "CallExpression" => client_timeout(&scope, path, node),
             "ObjectExpression" => orm_options_timeout(&scope, node),
             _ => None,
         };
-        found.extend(timeout.filter(|timeout| timeout.state == State::Missing).map(|timeout| (node, timeout)));
+        found.extend(timeout.filter(|timeout| matches!(timeout.state, State::Missing | State::LogsOnly)).map(|timeout| (node, timeout)));
     }
     for (node, timeout) in found {
-        let message = if timeout.aws { AWS } else { DATABASE };
+        let message = match timeout.state {
+            State::LogsOnly => AWS_LOGS_ONLY,
+            _ if timeout.aws => AWS,
+            _ => DATABASE,
+        };
         let name = timeout.name.unwrap_or_else(|| "undefined".to_string());
         context.report_range(RULE, node.start(), Some(node.end()), message.replace("{{client}}", &name));
     }

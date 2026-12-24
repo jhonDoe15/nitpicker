@@ -13,6 +13,8 @@ pub enum State {
     Set,
     Missing,
     Unknown,
+    /// A limit that only writes a warning.
+    LogsOnly,
 }
 
 const TIMEOUT_KEYS: [&str; 2] = ["statement_timeout", "query_timeout"];

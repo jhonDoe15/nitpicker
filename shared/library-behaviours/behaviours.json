@@ -43,5 +43,14 @@
     "otherwise": "before 4 they reset every mock",
     "source": "both run on 1.6.1, 2.1.9, 3.2.7 and 4.1.12; restoreAllMocks in @vitest/spy 4.0.0; 5.1.2 with clearMocks off",
     "rules": ["eslint/nitpicker/no-uncleared-shared-mock"]
+  },
+  "smithy/request-timeout-only-warns": {
+    "ecosystem": "npm",
+    "library": "@smithy/node-http-handler",
+    "versions": ">=4.4.0",
+    "behaviour": "requestTimeout of NodeHttpHandler only logs a warning unless throwOnRequestTimeout is true",
+    "otherwise": "before 4.4.0 it ends the request with a TimeoutError",
+    "source": "a server slower than the limit on 2.1.0, 3.3.3, 4.0.4, 4.3.0, 4.4.0 and 4.14.2; socketTimeout and NodeHttp2Handler end the request on all of them",
+    "rules": ["eslint/nitpicker/require-client-timeout"]
   }
 }
