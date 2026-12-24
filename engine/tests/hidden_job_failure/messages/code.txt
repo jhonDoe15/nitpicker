@@ -1,0 +1,111 @@
+=== bullmq @bullmq
+import { deliver, tryDeliver } from './deliver';
+new Worker('a', async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+}, { connection });
+new Worker('b', async (job) => {
+  try { await mailer.sendMail(job.data); } «catch {}
+}, { connection });
+new Worker('c', async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); return { ok: false }; }
+}, { connection });
+new Worker('d', async (job) => { await «deliver(job.data); });
+new Worker('e', async (job) => { await «tryDeliver(job.data); });
+--- src/deliver.ts
+import { logger, mailer } from './services';
+export async function deliver(data) {
+  try { await mailer.sendMail(data); } catch (error) { logger.error(error); }
+}
+export async function tryDeliver(data) {
+  try { await mailer.sendMail(data); return true; } catch { return false; }
+}
+=== bull @nest-bull
+@Processor('mail')
+export class MailProcess {
+  constructor(private readonly mail: MailService) {}
+  @Process('welcome')
+  async welcome(job: Job) {
+    try { await this.mail.send(job.data.email, 'welcome'); } «catch (error) { console.error(error); }
+  }
+}
+=== pg_boss_bee_queue_and_agenda
+import { PgBoss } from 'pg-boss';
+import BeeQueue from 'bee-queue';
+import { Agenda } from 'agenda';
+import { backend } from './agenda-backend';
+import { logger, mailer } from './services';
+new PgBoss(process.env.DATABASE_URL).work('mail', async ([job]) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+new PgBoss(process.env.DATABASE_URL).work('digest', { batchSize: 10 }, async (jobs) => {
+  for (const job of jobs) {
+    try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+  }
+});
+new BeeQueue('mail').process(async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+new Agenda({ backend }).define('mail', async (job) => {
+  try { await mailer.sendMail(job.attrs.data); } «catch (error) { logger.error(error); }
+});
+=== kafka
+import { Kafka } from 'kafkajs';
+import { deliver } from './deliver';
+import { logger, mailer } from './services';
+const consumer = new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'mail' });
+await consumer.run({
+  eachMessage: async ({ message }) => {
+    try { await mailer.sendMail({ to: message.value.toString() }); } «catch (error) { logger.error(error); }
+  },
+});
+await consumer.run({ eachMessage: async ({ message }) => { await «deliver(message); } });
+--- src/deliver.ts
+import { logger, mailer } from './services';
+export async function deliver(message) {
+  try { await mailer.sendMail({ to: message.value.toString() }); } catch (error) { logger.error(error); }
+}
+=== rabbit
+import { RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
+import { connect } from 'amqplib';
+import { logger, mailer } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('mail', async (msg) => {
+  try { await mailer.sendMail({ to: msg.content.toString() }); } «catch (error) { logger.error(error); }
+  channel.ack(msg);
+});
+export class Mails {
+  @RabbitSubscribe({ exchange: 'mail', routingKey: 'mail', queue: 'mail' })
+  async send(to: string) {
+    try { await mailer.sendMail({ to }); } «catch (error) { logger.error(error); }
+  }
+}
+=== sqs
+import type { SQSEvent } from 'aws-lambda';
+import { Consumer } from 'sqs-consumer';
+import { logger, mailer } from './services';
+export async function handler(event: SQSEvent) {
+  for (const record of event.Records) {
+    try { await mailer.sendMail({ to: record.body }); } «catch (error) { logger.error(error); }
+  }
+}
+Consumer.create({
+  queueUrl: process.env.QUEUE_URL,
+  handleMessage: async (message) => {
+    try { await mailer.sendMail({ to: message.Body }); } «catch (error) { logger.error(error); }
+    return message;
+  },
+}).start();
+=== pubsub_and_cloudflare
+import { PubSub } from '@google-cloud/pubsub';
+import { logger, mailer } from './services';
+new PubSub().subscription('mail').on('message', async (message) => {
+  try { await mailer.sendMail({ to: message.data.toString() }); } «catch (error) { logger.error(error); }
+  message.ack();
+});
+export default {
+  async queue(batch: MessageBatch<string>) {
+    for (const message of batch.messages) {
+      try { await mailer.sendMail({ to: message.body }); } «catch (error) { logger.error(error); }
+    }
+  },
+};
