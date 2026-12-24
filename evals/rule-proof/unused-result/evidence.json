@@ -1,0 +1,124 @@
+{
+  "id": "unused-result",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "not-supported",
+  "reasons": [
+    "8 findings are not judged",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 0,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 8
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "excalidraw",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6bb2a2039573",
+          "rule": "unused-result",
+          "file": "packages/excalidraw/snapping.ts",
+          "line": 446,
+          "message": "`getGapSnaps` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4b73afee2792",
+          "rule": "unused-result",
+          "file": "packages/excalidraw/snapping.ts",
+          "line": 636,
+          "message": "`getPointSnaps` returns a value and all 6 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4ca4f43ab5ec",
+          "rule": "unused-result",
+          "file": "packages/math/src/pointsOnCurve.ts",
+          "line": 58,
+          "message": "`getPointsOnBezierCurveWithSplitting` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "outline",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "fa9ea5f9cbc8",
+          "rule": "unused-result",
+          "file": "app/utils/i18n.ts",
+          "line": 18,
+          "message": "`initI18n` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4b2f0dda6fd5",
+          "rule": "unused-result",
+          "file": "server/commands/documentDuplicator.ts",
+          "line": 100,
+          "message": "`documentsDuplicator` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4d31c18f40a8",
+          "rule": "unused-result",
+          "file": "server/utils/i18n.ts",
+          "line": 28,
+          "message": "`initI18n` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "611a288dc219",
+          "rule": "unused-result",
+          "file": "shared/editor/lib/emoji.ts",
+          "line": 53,
+          "message": "`loadEmojiData` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-lib",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "54380e41cace",
+          "rule": "unused-result",
+          "file": "packages/prisma/seed/analytics-seed.ts",
+          "line": 585,
+          "message": "`seedDocument` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
