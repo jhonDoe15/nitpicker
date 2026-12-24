@@ -24,6 +24,7 @@ pub mod tree;
 pub mod typed;
 pub mod types;
 pub mod unicode;
+pub mod unverified_tokens;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;

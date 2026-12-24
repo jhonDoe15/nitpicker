@@ -1,0 +1,70 @@
+=== a Next.js application whose pages ask an API and whose own routes ask the database
+--- tsconfig.json
+{ "compilerOptions": { "strict": true, "baseUrl": ".", "paths": { "@/*": ["./*"] } } }
+--- lib/session.ts
+import { decodeJwt, jwtVerify } from 'jose';
+import { cookies } from 'next/headers';
+const key = new TextEncoder().encode(process.env.JWT_SECRET);
+export const tokenOf = async () => (await cookies()).get('access_token')?.value;
+export async function getSession() {
+  const token = await tokenOf();
+  if (!token) return null;
+  const { payload } = await jwtVerify<{ sub: string; role: string }>(token, key).catch(() => ({ payload: null }));
+  return payload;
+}
+export async function getViewer() {
+  const token = await tokenOf();
+  return token ? «decodeJwt<{ sub: string; name: string; role: string }>(token)» : null;
+}
+--- lib/api.ts
+import { decodeJwt } from 'jose';
+import { tokenOf } from '@/lib/session';
+export async function myInvoices() {
+  const token = await tokenOf();
+  if (!token) return [];
+  const { sub } = decodeJwt(token);
+  const answer = await fetch(`${process.env.BILLING_URL}/customers/${sub}/invoices`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return answer.ok ? answer.json() : [];
+}
+--- middleware.ts
+import { decodeJwt } from 'jose';
+import { NextResponse, type NextRequest } from 'next/server';
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('access_token')?.value;
+  if (!token || decodeJwt(token).exp! * 1000 < Date.now()) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: ['/invoices/:path*'] };
+--- app/header.tsx
+import { getViewer } from '@/lib/session';
+export async function Header() {
+  const viewer = await getViewer();
+  return <header>{viewer?.name ?? 'Guest'}</header>;
+}
+--- app/invoices/page.tsx
+import { myInvoices } from '@/lib/api';
+export default async function InvoicesPage() {
+  const invoices = await myInvoices();
+  return <ul>{invoices.map((invoice) => <li key={invoice.id}>{invoice.total}</li>)}</ul>;
+}
+--- app/api/notes/route.ts
+import { prisma } from '@/lib/db';
+import { getSession } from '@/lib/session';
+export async function GET() {
+  const session = await getSession();
+  if (!session) return new Response(null, { status: 401 });
+  return Response.json(await prisma.note.findMany({ where: { ownerId: session.sub } }));
+}
+--- app/api/notes/[id]/route.ts
+import { prisma } from '@/lib/db';
+import { getViewer } from '@/lib/session';
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const viewer = await getViewer();
+  if (!viewer) return new Response(null, { status: 401 });
+  await prisma.note.delete({ where: { id: (await params).id, ownerId: viewer.sub } });
+  return new Response(null, { status: 204 });
+}

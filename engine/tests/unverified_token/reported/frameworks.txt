@@ -1,0 +1,273 @@
+=== NestJS: a roles guard compares the role of a decoded token, and is the only guard of the route
+--- src/auth/roles.guard.ts
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly jwtService: JwtService) {}
+  canActivate(context: ExecutionContext): boolean {
+    const roles = this.reflector.get<string[]>('roles', context.getHandler());
+    if (!roles) {
+      return true;
+    }
+    const request = context.switchToHttp().getRequest();
+    const token = request.headers.authorization?.split(' ')[1];
+    const user = «this.jwtService.decode(token)» as { role: string };
+    return Boolean(user) && roles.includes(user.role);
+  }
+}
+--- src/users/users.controller.ts
+import { Controller, Delete, Param, SetMetadata, UseGuards } from '@nestjs/common';
+import { RolesGuard } from '../auth/roles.guard';
+import { prisma } from '../db';
+@Controller('users')
+export class UsersController {
+  @Delete(':id')
+  @SetMetadata('roles', ['admin'])
+  @UseGuards(RolesGuard)
+  remove(@Param('id') id: string) {
+    return prisma.user.delete({ where: { id } });
+  }
+}
+=== NestJS: a handler takes the caller from a decoded token, without any guard
+--- src/orders/orders.controller.ts
+import { Body, Controller, Headers, Post } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { OrdersService } from './orders.service';
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly jwtService: JwtService, private readonly orders: OrdersService) {}
+  @Post()
+  create(@Headers('authorization') authorization: string, @Body() body: { items: string[] }) {
+    const caller = «this.jwtService.decode(authorization.split(' ')[1])»;
+    return this.orders.create(caller.userId, body.items);
+  }
+}
+--- src/orders/orders.service.ts
+import { Injectable } from '@nestjs/common';
+import { prisma } from '../db';
+@Injectable()
+export class OrdersService {
+  create(userId: string, items: string[]) {
+    return prisma.order.create({ data: { userId, items } });
+  }
+}
+=== NestJS: a parameter decorator hands out the decoded user to a handler that nothing protects
+--- src/auth/current-user.decorator.ts
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import * as jwt from 'jsonwebtoken';
+export const CurrentUser = createParamDecorator((data: unknown, context: ExecutionContext) => {
+  const request = context.switchToHttp().getRequest();
+  if (request.user) return request.user;
+  return «jwt.decode(request.headers.authorization?.split(' ')[1])»;
+});
+--- src/profile/profile.controller.ts
+import { Body, Controller, Patch } from '@nestjs/common';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { prisma } from '../db';
+@Controller('profile')
+export class ProfileController {
+  @Patch()
+  update(@CurrentUser() user: { sub: string }, @Body() body: { name: string }) {
+    return prisma.user.update({ where: { id: user.sub }, data: { name: body.name } });
+  }
+}
+=== NestJS: an interceptor puts the decoded user on the request of every route
+--- src/auth/user.interceptor.ts
+import { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common';
+import { decode } from 'jsonwebtoken';
+export class UserInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler) {
+    const request = context.switchToHttp().getRequest();
+    request.user = «decode(request.headers.authorization?.split('Bearer ')[1])»;
+    return next.handle();
+  }
+}
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { UserInterceptor } from './auth/user.interceptor';
+async function start() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalInterceptors(new UserInterceptor());
+  await app.listen(3000);
+}
+void start();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { NotesController } from './notes.controller';
+@Module({ controllers: [NotesController] })
+export class AppModule {}
+--- src/notes.controller.ts
+import { Controller, Get, Req } from '@nestjs/common';
+import { prisma } from './db';
+@Controller('notes')
+export class NotesController {
+  @Get()
+  list(@Req() request) {
+    return prisma.note.findMany({ where: { ownerId: request.user.sub } });
+  }
+}
+=== Express: a middleware sets the caller from the decoded token
+--- src/auth.ts
+import type { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+export function authenticate(req: Request, res: Response, next: NextFunction) {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) {
+    return res.status(401).json({ message: 'Sign in first' });
+  }
+  const decoded = «jwt.decode(token)» as { sub: string };
+  res.locals.userId = decoded.sub;
+  next();
+}
+--- src/server.ts
+import express from 'express';
+import { authenticate } from './auth';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', authenticate, async (req, res) => {
+  res.json(await prisma.note.findMany({ where: { ownerId: res.locals.userId } }));
+});
+app.listen(3000);
+=== Express: a password is changed for whoever the decoded token names
+--- src/routes/auth.ts
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../db';
+const router = Router();
+router.post('/password', async (req, res) => {
+  const { newPassword } = req.body;
+  const { username } = «jwt.decode(req.headers.authorization.split(' ')[1])».user;
+  const password = bcrypt.hashSync(newPassword, 8);
+  await prisma.user.update({ where: { username }, data: { password } });
+  res.sendStatus(204);
+});
+export default router;
+--- src/server.ts
+import express from 'express';
+import router from './routes/auth';
+const app = express();
+app.use(express.json());
+app.use('/auth', router);
+app.listen(3000);
+=== Fastify: a hook that decodes with the plugin lets every caller in
+--- src/server.ts
+import fastifyJwt from '@fastify/jwt';
+import Fastify from 'fastify';
+import { prisma } from './db';
+const app = Fastify();
+app.register(fastifyJwt, { secret: process.env.JWT_SECRET! });
+app.addHook('preHandler', async (request) => {
+  const claims = await «request.jwtDecode()»;
+  request.user = claims;
+});
+app.delete('/notes/:id', async (request, reply) => {
+  await prisma.note.delete({ where: { id: request.params.id, ownerId: request.user.sub } });
+  return reply.code(204).send();
+});
+=== Hono: a route decodes the bearer token and lists the notes of its subject
+--- src/index.ts
+import { Hono } from 'hono';
+import { decode } from 'hono/jwt';
+import { prisma } from './db';
+const app = new Hono();
+app.use('*', async (c, next) => {
+  const token = c.req.header('Authorization')?.slice(7) ?? '';
+  const { payload } = «decode(token)»;
+  c.set('userId', payload.sub);
+  await next();
+});
+app.get('/notes', async (c) => c.json(await prisma.note.findMany({ where: { ownerId: c.get('userId') } })));
+export default app;
+=== Next.js: a route handler asks the decoded cookie for the role
+--- app/api/users/[id]/route.ts
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
+import { prisma } from '@/lib/db';
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const token = (await cookies()).get('token')?.value;
+  if (!token) return new Response(null, { status: 401 });
+  const { role } = «jwtDecode<{ role: string }>(token)»;
+  if (role !== 'admin') return new Response(null, { status: 403 });
+  await prisma.user.delete({ where: { id: (await params).id } });
+  return new Response(null, { status: 204 });
+}
+=== Next.js: a server action changes the record of the user named in the decoded cookie
+--- app/actions.ts
+'use server';
+import { cookies } from 'next/headers';
+import { decodeJwt } from 'jose';
+import { prisma } from '@/lib/db';
+export async function rename(name: string) {
+  const session = (await cookies()).get('session')?.value ?? '';
+  const claims = «decodeJwt(session)»;
+  await prisma.user.update({ where: { id: claims.sub }, data: { name } });
+}
+=== Next.js: an API route of the pages folder reads the orders of the decoded user
+--- pages/api/orders.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../../lib/db';
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const user = «jwt.decode(req.cookies.token!)» as { id: string } | null;
+  if (!user) return res.status(401).end();
+  res.json(await prisma.order.findMany({ where: { userId: user.id } }));
+}
+=== tRPC: the context takes the user from the decoded token
+--- src/server/context.ts
+import jwt from 'jsonwebtoken';
+export const createContext = ({ req }: { req: Request }) => {
+  const token = req.headers.get('authorization')?.split(' ')[1] ?? '';
+  return { user: «jwt.decode(token)» as { id: string } | null };
+};
+--- src/server/router.ts
+import { initTRPC, TRPCError } from '@trpc/server';
+import type { createContext } from './context';
+import { prisma } from './db';
+const t = initTRPC.context<typeof createContext>().create();
+const signedIn = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  return next({ ctx: { userId: ctx.user.id } });
+});
+export const appRouter = t.router({
+  orders: signedIn.query(({ ctx }) => prisma.order.findMany({ where: { userId: ctx.userId } })),
+});
+--- src/app/api/trpc/[trpc]/route.ts
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { createContext } from '../../../../server/context';
+import { appRouter } from '../../../../server/router';
+const handler = (req: Request) =>
+  fetchRequestHandler({ endpoint: '/api/trpc', req, router: appRouter, createContext: () => createContext({ req }) });
+export { handler as GET, handler as POST };
+=== Apollo: the context of every resolver holds the decoded user
+--- src/server.ts
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+import { typeDefs } from './schema';
+const resolvers = {
+  Query: { invoices: (parent, args, { user }) => prisma.invoice.findMany({ where: { userId: user.sub } }) },
+};
+const server = new ApolloServer({ typeDefs, resolvers });
+await startStandaloneServer(server, {
+  context: async ({ req }) => ({ user: «jwt.decode(req.headers.authorization?.slice(7) ?? '')» }),
+});
+=== SvelteKit: the server hook trusts the cookie it decodes
+--- src/hooks.server.ts
+import { decodeJwt } from 'jose';
+import type { Handle } from '@sveltejs/kit';
+export const handle: Handle = async ({ event, resolve }) => {
+  const token = event.cookies.get('access_token');
+  if (token) {
+    event.locals.user = «decodeJwt(token)»;
+  }
+  return resolve(event);
+};
+--- src/routes/api/notes/+server.ts
+import { json } from '@sveltejs/kit';
+import { prisma } from '$lib/db';
+export const GET = async ({ locals }) => json(await prisma.note.findMany({ where: { ownerId: locals.user.sub } }));

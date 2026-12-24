@@ -1,0 +1,155 @@
+=== only the expiry is read
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { redis } from './redis';
+const app = express();
+app.post('/logout', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const { exp } = jwt.decode(token) as { exp: number };
+  await redis.set(`revoked:${token}`, '1', { EXAT: exp });
+  res.sendStatus(204);
+});
+=== the token id is put on the list of revoked tokens
+--- src/server.ts
+import express from 'express';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const app = express();
+app.post('/logout', async (req, res) => {
+  const { jti, exp } = decodeJwt(req.cookies.token);
+  await prisma.revokedToken.create({ data: { jti, until: new Date(exp! * 1000) } });
+  res.clearCookie('token').sendStatus(204);
+});
+=== the user is only written to the log and to the error tracker
+--- src/server.ts
+import * as Sentry from '@sentry/node';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.use((req, res, next) => {
+  const claims = jwt.decode(req.headers.authorization?.slice(7) ?? '') as { sub: string } | null;
+  console.info(req.method, req.path, claims?.sub ?? 'nobody');
+  Sentry.setUser(claims ? { id: claims.sub } : null);
+  next();
+});
+app.get('/news', async (req, res) => res.json(await prisma.news.findMany()));
+=== the user is only the key of a rate limit
+--- src/throttler.guard.ts
+import { Injectable } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+import { ThrottlerGuard } from '@nestjs/throttler';
+@Injectable()
+export class UserThrottlerGuard extends ThrottlerGuard {
+  private readonly jwt = new JwtService({});
+  protected async getTracker(req: Record<string, any>): Promise<string> {
+    return this.jwt.decode(req.cookies.token)?.sub ?? req.ip;
+  }
+}
+export const throttling = { provide: APP_GUARD, useClass: UserThrottlerGuard };
+=== the caller gets back what it sent
+--- src/debug.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Controller('debug')
+export class DebugController {
+  constructor(private readonly jwtService: JwtService) {}
+  @Post('decode')
+  decode(@Body() { token }: { token: string }) {
+    const payload = this.jwtService.decode(token);
+    return { payload, endsAt: payload?.exp ? new Date(payload.exp * 1000).toISOString() : null };
+  }
+}
+=== the browser reads its own token
+--- src/session.tsx
+'use client';
+import { jwtDecode } from 'jwt-decode';
+import { AdminPanel } from './admin-panel';
+export function Menu() {
+  const token = localStorage.getItem('token');
+  const user = token ? jwtDecode<{ role: string; sub: string }>(token) : null;
+  if (user?.role !== 'admin') return null;
+  return <AdminPanel owner={user.sub} />;
+}
+=== the middleware of a front end only picks the page to show
+--- middleware.ts
+import jwt from 'jsonwebtoken';
+import { NextResponse, type NextRequest } from 'next/server';
+const decodeToken = (token: string) => jwt.decode(token) as { role: string };
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('accessToken')?.value;
+  if (!token) return NextResponse.redirect(new URL('/login', request.url));
+  if (decodeToken(token).role !== 'Owner' && request.nextUrl.pathname.startsWith('/manage')) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: ['/manage/:path*', '/guest/:path*'] };
+--- app/manage/page.tsx
+export default async function ManagePage() {
+  const answer = await fetch(`${process.env.API_URL}/accounts`, { cache: 'no-store' });
+  return <pre>{JSON.stringify(await answer.json())}</pre>;
+}
+=== a page shows the name in the token and nothing else depends on it
+--- app/header.tsx
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
+export async function Header() {
+  const token = (await cookies()).get('token')?.value;
+  const user = token ? jwtDecode<{ name: string }>(token) : null;
+  return <header>{user ? `Hello ${user.name}` : <a href="/login">Sign in</a>}</header>;
+}
+=== the token travels with the request, so the API behind it does the check
+--- app/api/account/route.ts
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
+export async function DELETE() {
+  const token = (await cookies()).get('token')?.value;
+  if (!token) return new Response(null, { status: 401 });
+  const { sub } = jwtDecode<{ sub: string }>(token);
+  const headers = { Authorization: `Bearer ${token}` };
+  const answer = await fetch(`${process.env.API_URL}/users/${sub}`, { method: 'DELETE', headers });
+  return new Response(null, { status: answer.status });
+}
+=== the language of the user picks the texts
+--- app/api/texts/route.ts
+import { decodeJwt } from 'jose';
+import { texts } from '@/lib/texts';
+export async function GET(request: Request) {
+  const claims = decodeJwt(request.headers.get('authorization')!.slice(7));
+  return Response.json(texts[claims.locale as string] ?? texts.en);
+}
+=== a command line tool prints its own token
+--- scripts/whoami.ts
+import { readFileSync } from 'node:fs';
+import { decodeJwt } from 'jose';
+import { prisma } from '../src/db';
+const { sub } = decodeJwt(readFileSync('.token', 'utf8').trim());
+console.log(await prisma.user.findUnique({ where: { id: sub } }));
+=== decoded only to see whether it is a token at all, before the real guard runs
+--- src/jwt-auth.guard.ts
+import { Controller, ExecutionContext, Get, Injectable, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { AuthGuard } from '@nestjs/passport';
+import { prisma } from './db';
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  constructor(private readonly jwtService: JwtService) {
+    super();
+  }
+  canActivate(context: ExecutionContext) {
+    const token = context.switchToHttp().getRequest().headers.authorization?.slice(7);
+    if (!this.jwtService.decode(token)) throw new UnauthorizedException('Not a token');
+    return super.canActivate(context);
+  }
+}
+@UseGuards(JwtAuthGuard)
+@Controller('notes')
+export class NotesController {
+  @Get()
+  list() {
+    return prisma.note.findMany();
+  }
+}

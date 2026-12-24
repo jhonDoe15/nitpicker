@@ -1,0 +1,224 @@
+=== NestJS: a passport guard verified the token before the handler decodes it
+--- src/notes.controller.ts
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { AuthGuard } from '@nestjs/passport';
+import { prisma } from './db';
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwtService: JwtService) {}
+  @UseGuards(AuthGuard('jwt'))
+  @Get()
+  list(@Req() request) {
+    const { sub } = this.jwtService.decode(request.cookies['token']);
+    return prisma.note.findMany({ where: { ownerId: sub } });
+  }
+}
+=== NestJS: a roles guard decodes, and every route that uses it has a verifying guard on the method
+--- src/auth/jwt-auth.guard.ts
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+--- src/auth/roles.guard.ts
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly jwtService: JwtService) {}
+  canActivate(context: ExecutionContext) {
+    const roles = this.reflector.get<string[]>('roles', context.getHandler());
+    if (!roles) return true;
+    const token = context.switchToHttp().getRequest().headers.authorization?.split(' ')[1];
+    return roles.includes(this.jwtService.decode(token)?.role);
+  }
+}
+--- src/pages.controller.ts
+import { Controller, Delete, Get, Param, SetMetadata, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { RolesGuard } from './auth/roles.guard';
+import { prisma } from './db';
+@UseGuards(RolesGuard)
+@Controller('pages')
+export class PagesController {
+  @Get()
+  list() {
+    return prisma.page.findMany({ where: { published: true } });
+  }
+  @SetMetadata('roles', ['admin'])
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return prisma.page.delete({ where: { id } });
+  }
+}
+=== NestJS: a guard for the whole application verifies
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { NotesController } from './notes.controller';
+import { SignedInGuard } from './signed-in.guard';
+@Module({
+  imports: [JwtModule.register({ secret: process.env.JWT_SECRET })],
+  controllers: [NotesController],
+  providers: [{ provide: APP_GUARD, useClass: SignedInGuard }],
+})
+export class AppModule {}
+--- src/signed-in.guard.ts
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class SignedInGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+  async canActivate(context: ExecutionContext) {
+    await this.jwt.verifyAsync(context.switchToHttp().getRequest().headers.authorization?.split(' ')[1]);
+    return true;
+  }
+}
+--- src/notes.controller.ts
+import { Controller, Get, Headers } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from './db';
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwt: JwtService) {}
+  @Get()
+  list(@Headers('authorization') header: string) {
+    return prisma.note.findMany({ where: { ownerId: this.jwt.decode(header.split(' ')[1]).sub } });
+  }
+}
+=== NestJS: the passport guard is asked first, then the token is decoded for its expiry and user
+--- src/auth/jwt-auth.guard.ts
+import { ExecutionContext, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { AuthGuard } from '@nestjs/passport';
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  constructor(private readonly jwtService: JwtService) {
+    super();
+  }
+  async canActivate(context: ExecutionContext) {
+    if (!(await super.canActivate(context))) return false;
+    const request = context.switchToHttp().getRequest();
+    request.account = this.jwtService.decode(request.headers.authorization.slice(7));
+    return true;
+  }
+}
+--- src/notes.controller.ts
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { prisma } from './db';
+@Controller('notes')
+export class NotesController {
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  list(@Req() request) {
+    return prisma.note.findMany({ where: { ownerId: request.account.sub } });
+  }
+}
+=== Express: a middleware of the route verifies the token that the handler decodes
+--- src/auth.ts
+import jwt from 'jsonwebtoken';
+export const authenticateToken = (req, res, next) => {
+  jwt.verify(req.headers.authorization?.split(' ')[1], process.env.JWT_SECRET, (error, user) => {
+    if (error) return res.sendStatus(403);
+    req.user = user;
+    next();
+  });
+};
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { authenticateToken } from './auth';
+import { prisma } from './db';
+const app = express();
+app.get('/rooms/close', authenticateToken, async (req, res) => {
+  const { userID } = jwt.decode(req.headers.authorization?.split(' ')[1]) as { userID: string };
+  await prisma.room.delete({ where: { ownerId: userID } });
+  res.sendStatus(204);
+});
+=== Express: the router is mounted behind the check
+--- src/server.ts
+import { expressjwt } from 'express-jwt';
+import express from 'express';
+import notes from './routes/notes';
+const app = express();
+app.use('/api', expressjwt({ secret: process.env.JWT_SECRET!, algorithms: ['HS256'] }));
+app.use('/api/notes', notes);
+--- src/routes/notes.ts
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../db';
+const router = Router();
+router.get('/', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+export default router;
+=== Fastify: the hook before the handler verifies
+--- src/server.ts
+import fastifyJwt from '@fastify/jwt';
+import Fastify from 'fastify';
+import { prisma } from './db';
+const app = Fastify();
+app.register(fastifyJwt, { secret: process.env.JWT_SECRET! });
+app.addHook('onRequest', async (request, reply) => {
+  try {
+    await request.jwtVerify();
+  } catch (error) {
+    reply.send(error);
+  }
+});
+app.get('/me', async (request) => {
+  const claims = await request.jwtDecode<{ sub: string }>();
+  return prisma.user.findUnique({ where: { id: claims.sub } });
+});
+=== Hono: the middleware of the package verifies
+--- src/index.ts
+import { Hono } from 'hono';
+import { decode, jwt } from 'hono/jwt';
+import { prisma } from './db';
+const app = new Hono();
+app.use('/api/*', jwt({ secret: process.env.JWT_SECRET!, alg: 'HS256' }));
+app.get('/api/notes', async (c) => {
+  const { payload } = decode(c.req.header('Authorization')!.slice(7));
+  return c.json(await prisma.note.findMany({ where: { ownerId: payload.sub as string } }));
+});
+export default app;
+=== Next.js: the middleware verifies the cookie on the path of the route
+--- middleware.ts
+import { jwtVerify } from 'jose';
+import { NextResponse, type NextRequest } from 'next/server';
+export async function middleware(request: NextRequest) {
+  try {
+    await jwtVerify(request.cookies.get('token')?.value ?? '', new TextEncoder().encode(process.env.JWT_SECRET));
+    return NextResponse.next();
+  } catch {
+    return NextResponse.json({ error: 'Sign in first' }, { status: 401 });
+  }
+}
+export const config = { matcher: ['/api/:path*'] };
+--- app/api/notes/route.ts
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
+import { prisma } from '@/lib/db';
+export async function GET() {
+  const { sub } = jwtDecode<{ sub: string }>((await cookies()).get('token')!.value);
+  return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+}
+=== tRPC: the procedure verifies before the resolver decodes
+--- src/server/router.ts
+import { initTRPC } from '@trpc/server';
+import { decodeJwt, jwtVerify } from 'jose';
+import { prisma } from './db';
+const key = new TextEncoder().encode(process.env.JWT_SECRET);
+const t = initTRPC.context<{ token: string }>().create();
+const signedIn = t.procedure.use(async ({ ctx, next }) => {
+  await jwtVerify(ctx.token, key);
+  return next();
+});
+export const appRouter = t.router({
+  notes: signedIn.query(({ ctx }) => prisma.note.findMany({ where: { ownerId: decodeJwt(ctx.token).sub } })),
+});
