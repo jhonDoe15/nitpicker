@@ -29,7 +29,7 @@
     },
     {
       "id": "rule-proof",
-      "paths": ["evals/rule-proof/**"],
+      "paths": ["evals/rule-proof/**", "evals/java-classes/**"],
       "tests": ["scripts/rule-proof/**/*.test.*"],
       "reason": "Pinned cases that the rule proof tool runs by hand; its manifest test reads every proof.json and judgements.json."
     },
