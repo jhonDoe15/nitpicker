@@ -65,7 +65,7 @@ function steps(slots: FixLoopSlots): string[] {
   ];
 }
 
-function renderGateSection(slots: FixLoopSlots): string {
+export function renderGateSection(slots: FixLoopSlots): string {
   const intro = wrap(
     `${slots.hasQuick ? QUICK_SENTENCE : ''}${NARROWED_SENTENCE} ${LABEL_SENTENCE}`,
   );

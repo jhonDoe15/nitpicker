@@ -84,3 +84,26 @@ describe('the versions a tool reports', () => {
     expect(versionFound('go', { version: undefined, at: 'go' }).status).toBe('ok');
   });
 });
+
+describe('the engine check on a host without an engine binary', () => {
+  it('names the platform and says which rules do not run', () => {
+    const engineHost = { platform: 'linux', arch: 'x64', root, exists: () => false };
+    const found = coreChecks({ projectRoot: root, config: {}, environment: {}, engineHost }).find(
+      ({ name }) => name === 'engine',
+    );
+
+    expect(found?.found).toBe(
+      `no binary for ${process.platform}-${process.arch}; the rules that run on the engine do not run`,
+    );
+  });
+});
+
+describe('a tool that fails without a word', () => {
+  it('is reported with its status', () => {
+    const command = { args: ['-e', 'process.exit(3)'], pattern: /x/u, shell: false };
+
+    expect(() => reportedVersion(process.execPath, command)).toThrow(
+      `${process.execPath} cannot start: status 3`,
+    );
+  });
+});

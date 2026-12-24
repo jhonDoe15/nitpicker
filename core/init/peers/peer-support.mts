@@ -1,5 +1,5 @@
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 import { minimumOf } from './peer-pins.mts';
 import { satisfiesRange } from './version-range.mts';
@@ -24,7 +24,7 @@ function declaredVersionParts(declared: unknown): number[] {
 
 function isAtLeast(version: readonly number[], minimum: readonly number[]): boolean {
   const index = version.findIndex((part, position) => part !== (minimum[position] ?? 0));
-  return index === -1 || (version[index] ?? 0) > (minimum[index] ?? 0);
+  return index === -1 || numberOr(version[index], 0) > (minimum[index] ?? 0);
 }
 
 export function supportedRange(name: string): unknown {

@@ -12,6 +12,6 @@ async function checkCli(): Promise<{ readonly runCli: () => Promise<number> }> {
 }
 
 const exitCode: unknown = await runSupported(process.stderr, () =>
-  CHECK_COMMAND_NAMES.has(process.argv[2] ?? '') ? checkCli() : import('./cli.mts'),
+  CHECK_COMMAND_NAMES.has(String(process.argv[2])) ? checkCli() : import('./cli.mts'),
 );
 process.exitCode = numberOr(exitCode, 2);

@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 import { GO_OVERSHOOT, goImportsOnly } from './import-only/go-imports.mts';
 import { JVM_OVERSHOOT, jvmImportsOnly } from './import-only/jvm-imports.mts';
 import { PYTHON_OVERSHOOT, pythonImportsOnly } from './import-only/python-imports.mts';
@@ -27,7 +28,7 @@ export function importsOnly(fragment: string, format: string): boolean {
   const lines = text.split('\n');
   return (
     lines.length > 1 &&
-    language.overshoot.test(lines.at(-1) ?? '') &&
+    language.overshoot.test(textOf(lines.at(-1))) &&
     language.check(lines.slice(0, -1).join('\n'))
   );
 }

@@ -10,7 +10,7 @@ import { PAGE_IDS } from '../../shared/reference/pages.mts';
 import { entryLabeler } from './labels/entry-labels.mts';
 import { withFixStatus, DEFAULT_FIX_SOURCES } from '../fix/status/fix-status.mts';
 import { guideLink, headingAnchors } from '../../shared/reference/build/guide-pages.mts';
-import { fieldOf, listOf, textOf } from '../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../shared/values/readers.mts';
 
 export type ReferenceEntry = Readonly<Record<string, unknown>>;
 
@@ -95,18 +95,14 @@ export function entryProblems(
   ];
 }
 
-function withGuidePage(doc: unknown): unknown {
-  const { path: guide, anchor, ...link } = fieldsOfDoc(doc);
+export function withGuidePage(doc: unknown): unknown {
+  const { path: guide, anchor, ...link } = fieldsOf(doc);
   if (guide === undefined) {
     return link;
   }
   return textOf(guide).startsWith(RULE_PAGES)
     ? doc
     : { ...link, ...guideLink(textOf(guide), anchor === undefined ? undefined : textOf(anchor)) };
-}
-
-function fieldsOfDoc(doc: unknown): Readonly<Record<string, unknown>> {
-  return typeof doc === 'object' && doc !== null ? { ...doc } : {};
 }
 
 function withGuidePages(entry: ReferenceEntry): ReferenceEntry {

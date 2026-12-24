@@ -107,6 +107,7 @@ export function readBaseFiles({
   repositoryRoot,
   mergeBaseSha,
   files,
+  spawn = spawnSync,
 }: ReadBaseRequest): Map<string, string | undefined> {
   if (files.length === 0) {
     return new Map<string, string | undefined>();
@@ -117,7 +118,7 @@ export function readBaseFiles({
     }
     return `${String(mergeBaseSha)}:${baseRepositoryPath}`;
   });
-  const result = spawnSync('git', ['cat-file', '--batch'], {
+  const result = spawn('git', ['cat-file', '--batch'], {
     cwd: repositoryRoot,
     input: `${objectNames.join('\n')}\n`,
     maxBuffer: MAX_OUTPUT_BYTES,
@@ -154,7 +155,7 @@ function parseStatusRecord(status: string, remaining: ArrayIterator<string>): St
   };
 }
 
-function parseNameStatus(output: string): StatusRecord[] {
+export function parseNameStatus(output: string): StatusRecord[] {
   const records: StatusRecord[] = [];
   const remaining = output.split('\0').values();
   for (const status of remaining) {
@@ -238,7 +239,7 @@ function completeChange({
     path: projectPath,
     repositoryPath: change.repositoryPath,
     baseRepositoryPath,
-    basePath: projectPathWithin(baseRepositoryPath, projectRepositoryPath) ?? projectPath,
+    basePath: relativeToProject(baseRepositoryPath, projectRepositoryPath),
     sources: [...change.sources].sort(),
     statuses: [...change.statuses].sort(),
     previousRepositoryPaths: [...change.previousRepositoryPaths].sort(),
