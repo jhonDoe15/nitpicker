@@ -1,0 +1,34 @@
+diff --git a/src/components/charts/DotChart.tsx b/src/components/charts/DotChart.tsx
+new file mode 100644
+index 0000000..7629dae
+--- /dev/null
++++ b/src/components/charts/DotChart.tsx
+@@ -0,0 +1,28 @@
++import { useState } from 'react';
++import { Chart, type ChartProps } from '@/components/charts/Chart';
++import { ChartTooltip } from '@/components/charts/ChartTooltip';
++
++export function DotChart(props: ChartProps) {
++  const [shown, setShown] = useState(null);
++  const height = props.height ?? '200px';
++
++  const showTooltip = ({ tooltip }) => {
++    const { opacity, labelColors, title, dataPoints } = tooltip;
++
++    setShown(
++      opacity
++        ? {
++            color: labelColors?.[0]?.backgroundColor,
++            value: `${title}: ${dataPoints[0].raw}`,
++          }
++        : null,
++    );
++  };
++
++  return (
++    <>
++      <Chart {...props} height={height} onTooltip={showTooltip} />
++      {shown && <ChartTooltip {...shown} />}
++    </>
++  );
++}
