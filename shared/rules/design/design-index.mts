@@ -1,5 +1,5 @@
 import { addToGroup } from '../../lists/lists.mts';
-import { roleLookup } from '../facts/graph/reuse-modules.mts';
+import { roleLookup } from '../facts/reuse-modules.mts';
 import type { Facts } from '../facts/typed/fact-types.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import type { DesignCallable, DesignIndex, DesignType } from './typed/design-types.mts';

@@ -1,5 +1,5 @@
 import { StringDecoder } from 'node:string_decoder';
-import { byteChunks } from '../../file-chunks/byte-chunks.mts';
+import { byteChunks } from '../../engine/engine-rows.mts';
 import { fieldsOf, messageOf, objectOf, textOf } from '../../values/readers.mts';
 
 const EXCERPT_CHARACTERS = 80;
