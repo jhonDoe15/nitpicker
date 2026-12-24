@@ -12,6 +12,7 @@ import {
 
 export type Spot = { readonly file: string; readonly lines: readonly [number, number] };
 export type Jar = { readonly url: string; readonly sha256: string };
+type Package = Jar & { readonly name: string };
 type Kind = 'fix' | 'sample' | 'seeded';
 
 export type Case = {
@@ -29,6 +30,8 @@ export type Case = {
   readonly fixedRuntimeClasspath: readonly Jar[];
   readonly processors: boolean;
   readonly gateFiles: readonly string[];
+  readonly packages: readonly Package[];
+  readonly paths: Readonly<Record<string, readonly string[]>>;
 };
 
 export type Language = 'java' | 'typescript' | 'rust';
@@ -43,6 +46,7 @@ export type Proof = {
   readonly engineArgs: readonly string[];
   readonly gate: readonly string[];
   readonly fact: boolean;
+  readonly types: boolean;
   readonly rules: readonly string[];
   readonly cases: readonly Case[];
 };
@@ -54,9 +58,11 @@ export type Judgements = Readonly<
 
 const VERDICTS: readonly Verdict[] = ['true', 'false', 'debatable', 'same', 'unrelated', 'other'];
 const KINDS: readonly Kind[] = ['fix', 'sample', 'seeded'];
-const LANGUAGES: readonly Language[] = ['java', 'typescript', 'rust'];
+const TYPESCRIPT = 'typescript';
+const ENGINE = 'engine';
+const LANGUAGES: readonly Language[] = ['java', TYPESCRIPT, 'rust'];
 const COMMAND: Runner = 'command';
-const RUNNERS: readonly Runner[] = ['engine', 'effects', COMMAND, 'script'];
+const RUNNERS: readonly Runner[] = [ENGINE, 'effects', COMMAND, 'script'];
 const OWN_COMMAND: Readonly<Record<Runner, boolean>> = {
   engine: false,
   effects: false,
@@ -65,6 +71,7 @@ const OWN_COMMAND: Readonly<Record<Runner, boolean>> = {
 };
 const COMMIT = /^[0-9a-f]{40}$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
+const PACKAGE = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/iu;
 const ANALYZER = /^[a-z][a-z-]*$/u;
 
 function required(condition: boolean, message: string): void {
@@ -108,13 +115,28 @@ function jarOf(value: unknown, what: string): Jar {
   const sha256 = textOf(fieldOf(value, 'sha256'));
   required(
     url.startsWith('https://') && SHA256.test(sha256),
-    `${what}: classpath needs https url and sha256`,
+    `${what}: classpath and packages need https url and sha256`,
   );
   return { url, sha256 };
 }
 
 function jarsOf(value: unknown, key: string, what: string): Jar[] {
   return listOf(fieldOf(value, key)).map((jar) => jarOf(jar, what));
+}
+
+function packageOf(value: unknown, what: string): Package {
+  const name = textOf(fieldOf(value, 'name'));
+  required(PACKAGE.test(name), `${what}: ${name} is not a package name`);
+  return { name, ...jarOf(value, what) };
+}
+
+function pathsOf(value: unknown, what: string): Case['paths'] {
+  return Object.fromEntries(
+    Object.entries(fieldsOf(value)).map(([alias, targets]) => [
+      alias,
+      textsOf(targets).map((target) => `./${inside(target, what)}`),
+    ]),
+  );
 }
 
 function commitIn(value: unknown, key: string, what: string): string | undefined {
@@ -137,7 +159,7 @@ function requireKind(one: Case, what: string): void {
 }
 
 function languageOf(found: unknown, what: string): Language {
-  return oneOf(LANGUAGES, found === 'typescript-lint' ? 'typescript' : found, what);
+  return oneOf(LANGUAGES, found === 'typescript-lint' ? TYPESCRIPT : found, what);
 }
 
 function caseOf(value: unknown): Case {
@@ -159,6 +181,8 @@ function caseOf(value: unknown): Case {
     fixedRuntimeClasspath: jarsOf(value, 'fixedRuntimeClasspath', what),
     processors: fieldOf(value, 'processors') === true,
     gateFiles: textsOf(fieldOf(value, 'gateFiles')).map((file) => inside(file, what)),
+    packages: listOf(fieldOf(value, 'packages')).map((entry) => packageOf(entry, what)),
+    paths: pathsOf(fieldOf(value, 'paths'), what),
   };
   required(/^(?:https|file):\/\//u.test(one.repo), `${what}: repo must be an https URL`);
   required(one.commit !== '', `${what}: commit must be 40 hex digits`);
@@ -175,6 +199,15 @@ function requireRunner(proof: Proof): void {
     own || proof.cases.every((one) => one.base === undefined),
     `${id}: only the command and script runners can compare with a base commit`,
   );
+  required(
+    !proof.types || (runner === ENGINE && proof.language === TYPESCRIPT),
+    `${id}: types is for the engine's TypeScript rules`,
+  );
+  required(
+    proof.types ||
+      proof.cases.every((one) => one.packages.length === 0 && Object.keys(one.paths).length === 0),
+    `${id}: packages and paths need types`,
+  );
 }
 
 export function proofOf(text: string, folder: string): Proof {
@@ -184,11 +217,12 @@ export function proofOf(text: string, folder: string): Proof {
     id,
     folder,
     language: languageOf(fieldOf(value, 'language'), `${id}: language`),
-    runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`),
+    runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? ENGINE, `${id}: runner`),
     command: textsOf(fieldOf(value, 'command')),
     engineArgs: textsOf(fieldOf(value, 'engineArgs')),
     gate: textsOf(fieldOf(value, 'gate')),
     fact: fieldOf(value, 'fact') === true,
+    types: fieldOf(value, 'types') === true,
     rules: textsOf(fieldOf(value, 'rules')),
     cases: listOf(fieldOf(value, 'cases')).map(caseOf),
   };
