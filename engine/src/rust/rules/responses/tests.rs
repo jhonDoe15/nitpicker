@@ -40,7 +40,7 @@ pub struct Client { inner: reqwest::Client }
 fn found(name: &str, dependencies: &str, body: &str) -> Vec<usize> {
     let source = format!("use crate::types::*;\n{body}");
     let sources = [("src/lib.rs", "mod a;\nmod types;\nmod other;\n"), ("src/other.rs", OTHER), ("src/types.rs", TYPES), ("src/a.rs", source.as_str())];
-    run(&UncheckedResponseJson, name, dependencies, &sources).into_iter().map(|(_, line)| line - 1).collect()
+    run(&UncheckedResponseJson, &format!("responses-{name}"), dependencies, &sources).into_iter().map(|(_, line)| line - 1).collect()
 }
 
 fn lines(name: &str, body: &str) -> Vec<usize> {
