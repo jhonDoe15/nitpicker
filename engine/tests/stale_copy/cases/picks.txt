@@ -1,0 +1,251 @@
+=== a_component_in_between_hands_the_record_on
+--- form.tsx
+import { useState } from 'react';
+export const Panel = ({ user, title }) => <section><h2>{title}</h2><Body user={user} /></section>;
+export const Card = ({ user }) => <section>{user && <Fields person={user} />}</section>;
+const Body = ({ user }) => <Fields person={user} />;
+function Fields({ person }) {
+  const [name, setName] = useState(person.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Card, Panel } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Panel title="Edit" user={picked} /> //~ Panel.user
+      <Card user={picked} /> //~ Card.user
+    </div>
+  );
+}
+=== a_component_in_between_that_may_take_the_form_away_is_fine
+--- form.tsx
+import { useState } from 'react';
+export const Keyed = ({ user }) => <section><Fields key={user.id} person={user} /></section>;
+export const Dialogs = ({ user }) => <Dialog open={!!user}><Fields person={user} /></Dialog>;
+export const Loaded = ({ user }) => {
+  const { data, isLoading } = useDetails(user.id);
+  if (isLoading) return <Spinner />;
+  return <Fields person={user} details={data} />;
+};
+function Fields({ person }) {
+  const [name, setName] = useState(person.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Dialogs, Keyed, Loaded } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Keyed user={picked} /><Dialogs user={picked} /><Loaded user={picked} />
+    </div>
+  );
+}
+=== rows_of_a_table_pick_through_its_columns
+--- list.tsx
+import { useState } from 'react';
+import { DataTable } from './ui/data-table';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const columns = [
+    { accessorKey: 'name', header: 'Name' },
+    { id: 'edit', cell: ({ row }) => <button onClick={() => setEditing(row.original)}>Edit</button> },
+  ];
+  return <div><DataTable columns={columns} data={users} />{editing && <Form user={editing} />}</div>; //~ Form.user
+}
+export function Ant({ users }) {
+  const [editing, setEditing] = useState(null);
+  const columns = [{ title: 'Edit', render: (_, record) => <a onClick={() => setEditing(record)}>Edit</a> }];
+  return <div><Table columns={columns} dataSource={users} /><Form user={editing} /></div>; //~ Form.user
+}
+=== rows_of_a_table_pick_through_the_callbacks_it_is_given
+--- list.tsx
+import { useState } from 'react';
+import { useFileColumns } from './columns';
+import { Form } from './form';
+export function List({ files }) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const show = (file) => { setSelected(file); setOpen(true); };
+  const columns = useFileColumns({ onRename: (file) => show(file), onDelete: (file) => remove(file.id) });
+  return <div><Table columns={columns} rows={files} /><Form user={selected} open={open} /></div>; //~ Form.user
+}
+--- columns.tsx
+export const useFileColumns = ({ onRename, onDelete }) => [
+  { id: 'rename', cell: ({ row }) => <button onClick={() => onRename(row.original)}>Rename</button> },
+  { id: 'delete', cell: ({ row }) => <button onClick={() => onDelete(row.original)}>Delete</button> },
+];
+=== a_saved_or_refreshed_record_is_the_same_one
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ user, api }) {
+  const [current, setCurrent] = useState(user);
+  const reload = async () => setCurrent(await api.get(current.id));
+  const save = async (name) => { const saved = await api.save(current.id, name); setCurrent(saved); };
+  const actions = useActions({ onSaved: (saved) => setCurrent(saved), onUpdate: (next) => setCurrent(next) });
+  return <div><button onClick={reload}>Reload</button><Bar actions={actions} /><Form user={current} onSave={save} /></div>;
+}
+=== the_next_or_previous_record_is_another_one
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [at, setAt] = useState(0);
+  return (
+    <div>
+      <button onClick={() => setAt((n) => Math.max(0, n - 1))}>Previous</button>
+      <Form user={users[at]} /> //~ Form.user
+      <button onClick={() => setAt((n) => (n + 1) % users.length)}>Next</button>
+    </div>
+  );
+}
+=== a_step_of_the_state_that_never_reaches_the_child_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ user, tips }) {
+  const [at, setAt] = useState(0);
+  return <div><p>{tips[at]}</p><button onClick={() => setAt((n) => n + 1)}>Next tip</button><Form user={user} /></div>;
+}
+=== a_record_from_the_address_or_a_store_is_not_judged
+--- list.tsx
+import { useParams } from 'react-router-dom';
+import { useStore } from './store';
+import { Form } from './form';
+export function Routed({ users }) {
+  const { id } = useParams();
+  return <Form user={users.find((user) => user.id === id)} />;
+}
+export function Stored({ users }) {
+  const picked = useStore((state) => state.picked);
+  const pick = useStore((state) => state.pick);
+  return <div>{users.map((user) => <button key={user.id} onClick={() => pick(user)} />)}<Form user={picked} /></div>;
+}
+=== a_copy_beside_the_picked_record_in_the_same_component_is_kept
+--- list.tsx
+import { useState } from 'react';
+export function List({ users, onSave }) {
+  const [picked, setPicked] = useState(users[0]);
+  const [name, setName] = useState(picked.name); //~ useState.picked
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(picked.id, name)} />
+    </div>
+  );
+}
+=== a_copy_that_every_pick_sets_as_well_is_fine
+--- list.tsx
+import { useState } from 'react';
+export function List({ users, onSave }) {
+  const [picked, setPicked] = useState(users[0]);
+  const [name, setName] = useState(picked.name);
+  const pick = (user) => { setPicked(user); setName(user.name); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => pick(user)}>{user.name}</button>)}
+      <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(picked.id, name)} />
+    </div>
+  );
+}
+=== a_copy_that_only_some_picks_set_is_not_judged
+--- list.tsx
+import { useState } from 'react';
+export function DateInput({ start }) {
+  const [date, setDate] = useState(start);
+  const [month, setMonth] = useState(date);
+  const [text, setText] = useState(format(date));
+  const type = (e) => { const next = new Date(e.target.value); setText(e.target.value); if (valid(next)) { setDate(next); setMonth(next); } };
+  const pick = (next) => { setDate(next); setText(format(next)); };
+  return <div><input value={text} onChange={type} /><Calendar selected={date} month={month} onMonthChange={setMonth} onSelect={pick} /></div>;
+}
+=== a_copy_that_follows_later_is_fine
+--- list.tsx
+import { useEffect, useState } from 'react';
+import { useDebounce } from './use-debounce';
+export function Search({ recent }) {
+  const [query, setQuery] = useState('');
+  const [slow, setSlow] = useState(query);
+  const slower = useDebounce(query);
+  useEffect(() => { const timer = setTimeout(() => setSlow(query), 300); return () => clearTimeout(timer); }, [query]);
+  return <div>{recent.map((each) => <button key={each} onClick={() => setQuery(each)}>{each}</button>)}<Results query={slow} next={slower} /></div>;
+}
+--- use-debounce.ts
+import { useEffect, useState } from 'react';
+export function useDebounce(value, wait = 300) {
+  const [slow, setSlow] = useState(value);
+  useEffect(() => { const timer = setTimeout(() => setSlow(value), wait); return () => clearTimeout(timer); }, [value, wait]);
+  return slow;
+}
+=== a_draft_that_is_filled_when_editing_starts_is_fine
+--- list.tsx
+import { useState } from 'react';
+export function List({ users, onSave }) {
+  const [picked, setPicked] = useState(users[0]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(picked.name);
+  const start = () => { setDraft(picked.name); setEditing(true); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <button onClick={start}>Rename</button>
+      {editing && <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => onSave(picked.id, draft)} />}
+    </div>
+  );
+}
+=== a_draft_that_is_saved_into_the_state_it_came_from_is_fine
+--- list.tsx
+import { useState } from 'react';
+export function Settings({ settings }) {
+  const [saved, setSaved] = useState(settings);
+  const [draft, setDraft] = useState(saved);
+  return <form onSubmit={() => setSaved(draft)}><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></form>;
+}
+=== the_same_record_looked_up_again_is_no_other_pick
+--- list.tsx
+import { useEffect, useState } from 'react';
+import { Form } from './form';
+export function List({ user, users }) {
+  const [picked, setPicked] = useState(user);
+  useEffect(() => { setPicked((old) => users.find((each) => each.id === old?.id) ?? null); }, [users]);
+  const undo = () => setPicked(users.find((each) => each.id === picked.id));
+  return <div><button onClick={undo}>Undo</button><Form user={picked} /></div>;
+}
+=== a_form_that_goes_away_while_the_next_record_loads_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users, api }) {
+  const [loading, setLoading] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const pick = async (id) => { setLoading(true); setPicked(await api.get(id)); setLoading(false); };
+  return <div>{users.map((user) => <button key={user.id} onClick={() => pick(user.id)} />)}{loading ? <Spinner /> : <Form user={picked} />}</div>;
+}
+=== a_record_that_a_query_loads_for_the_picked_id_is_not_judged
+--- list.tsx
+import { useState } from 'react';
+import { useUser } from './queries';
+import { Form } from './form';
+export function List({ users }) {
+  const [id, setId] = useState(null);
+  const { data: user } = useUser(id);
+  return <div>{users.map((each) => <button key={each.id} onClick={() => setId(each.id)} />)}{user && <Form user={user} />}</div>;
+}
+=== callbacks_given_to_a_hook_that_cannot_be_read_are_not_judged
+--- list.tsx
+import { useState } from 'react';
+import { useColumns } from 'some-table';
+import { Form } from './form';
+export function List({ files }) {
+  const [selected, setSelected] = useState(null);
+  const columns = useColumns({ onRename: (file) => setSelected(file) });
+  return <div><Table columns={columns} rows={files} /><Form user={selected} /></div>;
+}

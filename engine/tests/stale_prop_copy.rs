@@ -72,7 +72,7 @@ fn a_state_that_follows_the_prop_is_fine() {
 
 #[test]
 fn a_starting_value_or_a_look_is_fine() {
-    let seed = FORM.replace("user, onSave", "initialUser").replace("user.name", "initialUser.name");
+    let seed = FORM.replace("user, onSave", "initialUser").replace("user.name", "initialUser");
     assert!(found("seed", &seed, &LIST.replace("<Form user", "<Form initialUser")).is_empty());
     assert!(child("look", "  const [expanded, setExpanded] = useState(user.expanded);\n").is_empty());
     let tested = "  const [name, setName] = useState(user.name);\n  if (name) return null;\n";

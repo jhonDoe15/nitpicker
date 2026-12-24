@@ -1,0 +1,161 @@
+=== a_key_that_never_changes_renews_nothing
+--- list.tsx
+import { Fragment, useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Form key="form" user={picked} /> //~ Form.user
+      <Form key={1} user={picked} /> //~ Form.user
+      <section key="details"><Form user={picked} /></section> //~ Form.user
+    </div>
+  );
+}
+=== a_key_that_follows_the_record_renews_the_form
+--- list.tsx
+import { Fragment, useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const id = picked?.id;
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setPicked(user)}>{user.name}</button>)}
+      <Form key={picked.id} user={picked} />
+      <Form key={`user-${id ?? 'new'}`} user={picked} />
+      <Form key={users.indexOf(picked)} user={picked} />
+      <Fragment key={id}><Form user={picked} /></Fragment>
+    </div>
+  );
+}
+=== a_key_that_the_parent_counts_up_renews_the_form
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const [round, setRound] = useState(0);
+  const pick = (user) => { setPicked(user); setRound((n) => n + 1); };
+  return <div>{users.map((user) => <button key={user.id} onClick={() => pick(user)} />)}<Form key={round} user={picked} /></div>;
+}
+=== a_key_that_only_tells_new_from_edit_stays_the_same_between_two_records
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      <Form key={editing ? 'edit' : 'new'} user={editing} /> //~ Form.user
+    </div>
+  );
+}
+=== a_key_that_tells_new_from_edit_is_enough_for_a_dialog_that_closes_in_between
+--- form.tsx
+import { useState } from 'react';
+export function Form({ user, onClose }) {
+  const [name, setName] = useState(user?.name ?? '');
+  return <Dialog open={!!user} onClose={onClose}><input value={name} onChange={(e) => setName(e.target.value)} /></Dialog>;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      <Form key={editing ? 'edit' : 'new'} user={editing} onClose={() => setEditing(null)} />
+    </div>
+  );
+}
+=== a_key_inside_the_child_renews_what_is_in_it
+--- form.tsx
+import { useState } from 'react';
+export const Form = ({ user }) => <section><Fields key={user.id} user={user} /></section>;
+function Fields({ user }) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+=== the_same_form_on_both_sides_of_a_choice_is_one_form
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+const EMPTY = { name: '' };
+export function List({ users }) {
+  const [mode, setMode] = useState('new');
+  const [picked, setPicked] = useState(null);
+  const edit = (user) => { setPicked(user); setMode('edit'); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => edit(user)}>{user.name}</button>)}
+      {mode === 'edit' ? <Form user={picked} /> : <Form user={EMPTY} />} //~ Form.user
+    </div>
+  );
+}
+=== another_component_or_key_on_the_other_side_of_a_choice_makes_a_new_form
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+const EMPTY = { name: '' };
+export function List({ users }) {
+  const [picked, setPicked] = useState(null);
+  const rows = users.map((user) => <li key={user.id} onClick={() => setPicked(user)}>{user.name}</li>);
+  return picked ? <Form key="edit" user={picked} /> : <Form key="new" user={EMPTY} rows={rows} />;
+}
+export function Page({ users }) {
+  const [picked, setPicked] = useState(null);
+  if (picked) return <main><Form user={picked} /></main>;
+  return <ul>{users.map((user) => <li key={user.id} onClick={() => setPicked(user)}>{user.name}</li>)}</ul>;
+}
+=== the_same_form_in_two_returns_is_one_form
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+const EMPTY = { name: '' };
+export function List({ users }) {
+  const [picked, setPicked] = useState(null);
+  const rows = users.map((user) => <li key={user.id} onClick={() => setPicked(user)}>{user.name}</li>);
+  if (!picked) return <div><ul>{rows}</ul><Form user={EMPTY} /></div>;
+  return <div><ul>{rows}</ul><Form user={picked} /></div>; //~ Form.user
+}
+=== a_form_drawn_by_a_component_made_while_rendering_is_always_new
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const Side = () => <Form user={picked} />;
+  return <div>{users.map((user) => <button key={user.id} onClick={() => setPicked(user)} />)}<Side /></div>;
+}
+=== a_list_that_draws_one_form_for_each_record_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [shown, setShown] = useState([]);
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setShown([...shown, user])}>{user.name}</button>)}
+      {shown.map((user) => <Form key={user.id} user={user} />)}
+    </div>
+  );
+}
+=== a_key_that_changes_whenever_the_dialog_opens_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const edit = (user) => { setPicked(user); setOpen(true); };
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => edit(user)}>Edit</button>)}
+      <Form key={open ? 'open' : 'closed'} open={open} user={picked} onClose={() => setOpen(false)} />
+    </div>
+  );
+}

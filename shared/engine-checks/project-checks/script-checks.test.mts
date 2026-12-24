@@ -34,6 +34,26 @@ describe('scriptCheckFindings', () => {
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
   });
 
+  it('knows a kept prop again by its component, whatever the names around it', () => {
+    const rowOf = (subject: string, setter: string) => ({
+      rule: 'stale-prop-copy',
+      file: 'src/list.tsx',
+      line: 8,
+      message: `keeps the first value when ${setter} picks another one`,
+      data: { subject },
+    });
+    const rows = [
+      rowOf('Form.user', 'setPicked'),
+      rowOf('Form.user', 'setChosen'),
+      rowOf('Card.user', 'setPicked'),
+    ];
+    const [first, renamed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(renamed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   it('keeps an excepted file quiet', () => {
     const exceptions = [{ paths: ['src/list.tsx'], rule: 'list-item-fetch', reason: 'one row' }];
     const found = scriptCheckFindings({ ...REQUEST, exceptions }, answering({ findings: [ROW] }));
