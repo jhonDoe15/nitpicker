@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isForwarder } from '../../guards/clones/forwarders.mts';
-import { javaOutline, type JavaOutline } from '../../guards/clones/members.mts';
-import { projectFile } from '../../../../shared/ingest/report-records.mts';
-import { fieldOf, numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { isForwarder } from '../../../guards/clones/forwarders.mts';
+import { javaOutline, type JavaOutline } from '../../../guards/clones/members.mts';
+import { projectFile } from '../../../../../shared/ingest/report-records.mts';
+import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 
 const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
 

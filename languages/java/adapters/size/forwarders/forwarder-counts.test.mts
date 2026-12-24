@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RULE_IDS } from '../../../../shared/policy.mts';
-import { readJavaFileLimitFindings } from '../metrics/java-structure.mts';
+import { RULE_IDS } from '../../../../../shared/policy.mts';
+import { readJavaFileLimitFindings } from '../../metrics/java-structure.mts';
 
 const FOLDER = 'src/main/java/demo';
 const manifest = { sourceRoots: ['src/main/java'], testSourceRoots: ['src/test/java'] };

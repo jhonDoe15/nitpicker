@@ -11,7 +11,7 @@ import {
   evaluateFileLimits,
 } from '../../../../shared/rules/file-limits.mts';
 import { javaFolderDepthFindings } from '../size/folder-depth.mts';
-import { withoutForwarderLines } from '../size/forwarder-counts.mts';
+import { withoutForwarderLines } from '../size/forwarders/forwarder-counts.mts';
 import { javaLineLengthFindings } from '../size/line-length.mts';
 import { javaLineLength } from '../style/java-style.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
