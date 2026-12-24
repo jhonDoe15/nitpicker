@@ -38,6 +38,8 @@ tester.run('no-truncating-pair-split', rule, {
   ],
   invalid: [
     flagged('export const [group, name] = coordinates.split(":");'),
+    flagged('export const v = (coordinateParam: string) => coordinateParam.split(":")[1];'),
+    flagged('export const w = (arg: string) => arg.replace("--coordinates", "").split(":")[1];'),
     flagged('export const on = (row: string) => row.split("=")[1] ?? "";', '='),
     flagged(
       'export function f(a: string, b: string) { return a.startsWith("x=") ? b.split("=")[1] : ""; }',
