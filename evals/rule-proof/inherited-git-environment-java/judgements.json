@@ -1,0 +1,58 @@
+{
+  "3fb4e4f6737a": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "cb3fe135333e": {
+    "verdict": "unrelated",
+    "reason": "about the command arguments or the throws clause, not the git environment"
+  },
+  "1122c7560680": {
+    "verdict": "unrelated",
+    "reason": "about the command arguments or the throws clause, not the git environment"
+  },
+  "c68a90358b69": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "bbb83b7288ca": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "4f515130b589": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "56875d4aed4d": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "f610309d1acd": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "95dd16098ddd": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "534468a7f6b6": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "87879cefd083": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "28fbbe0958bd": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "a446f6701962": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  },
+  "eac2e30a0332": {
+    "verdict": "true",
+    "reason": "runs a writing git command (directly or through this helper) for a test folder and keeps the inherited environment; nothing in the file removes GIT_ variables"
+  }
+}
