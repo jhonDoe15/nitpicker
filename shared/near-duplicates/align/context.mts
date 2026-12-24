@@ -13,6 +13,7 @@ export const ROOT_CONTEXT: AlignContext = Object.freeze({
   callee: false,
 });
 
+const MATCHED_CONDITION = 'let_condition';
 const WRITE_TARGETS: Readonly<Record<string, number>> = {
   declare: 1,
   parameter: 1,
@@ -21,9 +22,16 @@ const WRITE_TARGETS: Readonly<Record<string, number>> = {
   update: 0,
 };
 
+function isWritten({ kind, value }: TreeNode, index: number): boolean {
+  return (
+    WRITE_TARGETS[kind] === index ||
+    (kind === 'expression' && value === MATCHED_CONDITION && index === 0)
+  );
+}
+
 export function childContext(node: TreeNode, index: number): AlignContext {
   return {
-    write: WRITE_TARGETS[node.kind] === index,
+    write: isWritten(node, index),
     type: isTypeSlot(node, index),
     callee: node.kind === 'call' && index === 0,
   };

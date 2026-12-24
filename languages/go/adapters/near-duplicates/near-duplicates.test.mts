@@ -108,6 +108,24 @@ describe('near-duplicate on Go', () => {
     expect(messages(...SUMS)).toEqual([]);
   });
 
+  it.each([
+    ['slices', 'make([]Alpha, 3)', 'make([]Beta, 3)', '[]Alpha / []Beta'],
+    [
+      'maps',
+      'make(map[string]Alpha)',
+      'make(map[string]Beta)',
+      'map[string]Alpha / map[string]Beta',
+    ],
+    ['pointers', 'new(Alpha)', 'new(Beta)', 'Alpha / Beta'],
+  ])('calls the difference a type in copies that make different %s', (_, left, right, shown) => {
+    const load = (name: string, made: string) =>
+      `func ${name}(source Source) int { made := ${made}; for source.Next() { source.Scan(made); if source.Failed() { return -1 } }; source.Close(made); return source.Count() }`;
+
+    expect(messages(load('LoadB', left), load('LoadA', right))).toEqual([
+      `LoadB(Source) is a copy of LoadA(Source) (pkg/rules.go:4) apart from 1 type (${shown})`,
+    ]);
+  });
+
   it('still reports a copy that differs by a number', () => {
     const [firstSum = ''] = SUMS;
     const above = firstSum.replace('SumInts', 'SumAbove').replace('y > 9', 'y > 5');

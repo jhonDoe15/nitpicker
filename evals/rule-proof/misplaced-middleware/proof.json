@@ -1,0 +1,86 @@
+{
+  "issue": 5016,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["no-misplaced-middleware"],
+  "expect": "Reports Express middleware that cannot take effect where it is registered: a body parser after the routes that read the body, and an error handler before the routes. No wrong reports.",
+  "cases": [
+    {
+      "name": "parser-after-router",
+      "kind": "fix",
+      "repo": "https://github.com/amsykhsolutions-hub/business-management-system",
+      "commit": "8fa2206348530be3aa8cf3ef556d87f812f2a229",
+      "fixed": "10739c6b824c33b0ae09141a4ae1f33726502220",
+      "files": ["server.js", "routes", "controllers", "middleware", "models", "config"],
+      "at": [
+        {
+          "file": "server.js",
+          "lines": [19, 19]
+        }
+      ]
+    },
+    {
+      "name": "parser-after-inline-routes",
+      "kind": "fix",
+      "repo": "https://github.com/ronisarkarexe/story-spark-ai",
+      "commit": "9949d7694d6fca9441a896860bff225c3a59d36f",
+      "fixed": "fcb927c0d96b59e84ce287b663dae934e4d567b7",
+      "files": ["backend/src/app.ts", "backend/src/routes", "backend/src/controllers"],
+      "at": [
+        {
+          "file": "backend/src/app.ts",
+          "lines": [43, 43]
+        }
+      ]
+    },
+    {
+      "name": "parser-after-register-functions",
+      "kind": "fix",
+      "repo": "https://github.com/dallas8000-ops/EnPowerCommand",
+      "commit": "e8a35f7622904f49b8747950dff79fbdab79f49d",
+      "fixed": "ebe8a7d074d9fcc1a02e5655d2a863ef49e0b520",
+      "files": ["server/src/index.ts", "server/src/routes"],
+      "at": [
+        {
+          "file": "server/src/index.ts",
+          "lines": [47, 47]
+        }
+      ]
+    },
+    {
+      "name": "error-handler-before-routes",
+      "kind": "fix",
+      "repo": "https://github.com/neo050/Book-Notes",
+      "commit": "67ff32dfd67961947826633ed20fd3ec44f67c03",
+      "fixed": "4b198af178e108f8ee5ba0fc424374ac0d549781",
+      "files": ["index.js"],
+      "at": [
+        {
+          "file": "index.js",
+          "lines": [115, 115]
+        }
+      ]
+    },
+    {
+      "name": "error-handler-before-registration",
+      "kind": "fix",
+      "repo": "https://github.com/WulfaW/PixelGrapher",
+      "commit": "f01c733e0e7cc53cc30c1d65c1b5e0a0563adf34",
+      "fixed": "f989af7f626b998a4c40225f401a30d56e4aa506",
+      "files": ["backend/server"],
+      "at": [
+        {
+          "file": "backend/server/index.ts",
+          "lines": [80, 80]
+        }
+      ]
+    }
+  ]
+}

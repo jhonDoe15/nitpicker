@@ -11,7 +11,11 @@ import { noteEngineFailure, noteMissingEngine, UNANSWERED } from './notices/noti
 export type ListedFile = { readonly path: string; readonly display: string };
 
 export type { Environment } from '../processes/environment.mts';
-type Run = { readonly files: readonly ListedFile[]; readonly environment: Environment };
+type Run = {
+  readonly files: readonly ListedFile[];
+  readonly environment: Environment;
+  readonly flags?: readonly string[] | undefined;
+};
 type Ran<Result> = { readonly result: Result } | { readonly failure: string };
 
 const TIME_LIMIT_MS = 30 * 60 * 1000;
@@ -74,7 +78,7 @@ function ranEngine<Result>(
 
 export function engineOutput<Result>(
   command: string,
-  { files, environment }: Run,
+  { files, environment, flags }: Run,
   read: (out: string) => Result,
 ): Result | undefined {
   if (files.length === 0) {
@@ -84,7 +88,7 @@ export function engineOutput<Result>(
   if ('missing' in engine) {
     return undefined;
   }
-  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
+  const ran = ranEngine(command, { files, environment, flags, binary: engine.binary }, read);
   return 'result' in ran ? ran.result : undefined;
 }
 
@@ -132,6 +136,7 @@ function outputIn<Result>(
     command,
     files,
     environment,
+    flags = [],
     binary,
   }: Run & { readonly command: string; readonly binary: string },
   read: (out: string) => Result,
@@ -139,7 +144,7 @@ function outputIn<Result>(
   const list = path.join(folder, 'files.tsv');
   const out = path.join(folder, 'out');
   writeFileList(list, files);
-  const { status, stderr } = runEngineSync([command, '--files', list, '--out', out], {
+  const { status, stderr } = runEngineSync([command, ...flags, '--files', list, '--out', out], {
     binary,
     timeoutMs: TIME_LIMIT_MS,
   });

@@ -6,6 +6,7 @@ import {
 } from '../../../../core/fix/tool-steps/format-rewrite.mts';
 import { toolPrecedenceOf } from '../../../../core/fix/tool-steps/tool-precedence.mts';
 import type { FixFile, FixStep, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
+import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import {
   javaFormatterFlags,
@@ -30,6 +31,7 @@ export type FormatSettings = {
   readonly config: unknown;
   readonly writer: FixWriter;
   readonly allFiles: boolean;
+  readonly selectedRules: readonly string[];
   readonly environment?: Environment | undefined;
   readonly executeFixCommand: unknown;
 };
@@ -50,6 +52,7 @@ const JAVA_FILE = /\.java$/u;
 const KOTLIN_FILE = /\.kt$/u;
 const CONVENTIONS = 'conventions';
 const FORMATTER = 'formatter';
+const KTFMT_RULE = 'ktfmt/format';
 const NO_JAVA_FORMATTER =
   'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them';
 const BUILD_JAVA_FORMATTER =
@@ -109,6 +112,39 @@ function kotlinTools(settings: FormatSettings): unknown {
     policyRoot: projectRoot,
     toolPrecedence: callUntyped(toolPrecedenceOf, fieldOf(headPolicy, 'tools')),
   });
+}
+
+function namesJavaFormatter({ headPolicy, selectedRules }: FormatSettings): boolean {
+  const style = textOf(javaStyle(fieldOf(headPolicy, CONVENTIONS)));
+  const tool = textOf(fieldOf(fieldOf(JAVA_FORMATTERS, style), 'tool'));
+  return selectedRules.includes(`${tool}/format`);
+}
+
+function runsKtfmtOrFails(settings: FormatSettings): boolean {
+  try {
+    return fieldOf(kotlinTools(settings), FORMATTER) === 'ktfmt';
+  } catch {
+    return true;
+  }
+}
+
+function namesKotlinFormatter(settings: FormatSettings, files: readonly FixFile[]): boolean {
+  return (
+    settings.selectedRules.includes(KTFMT_RULE) &&
+    files.some(({ path: name }) => KOTLIN_FILE.test(name)) &&
+    runsKtfmtOrFails(settings)
+  );
+}
+
+export function namedFormatterFiles(
+  settings: FormatSettings,
+  files: readonly FixFile[],
+): readonly FixFile[] {
+  const patterns = [
+    ...(namesJavaFormatter(settings) ? [JAVA_FILE] : []),
+    ...(namesKotlinFormatter(settings, files) ? [KOTLIN_FILE] : []),
+  ];
+  return files.filter(({ path: name }) => patterns.some((pattern) => pattern.test(name)));
 }
 
 function kotlinStep(
