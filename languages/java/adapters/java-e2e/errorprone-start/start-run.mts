@@ -130,6 +130,21 @@ export function engineOffNotice(unchecked: string, label: string): string {
   });
 }
 
+export const DESIGN_ENGINE_NOTICES: readonly string[] = [
+  engineOffNotice(
+    'One condition on a Java type, or one conversion between two types, written again',
+    'the check for conditions and conversions written again',
+  ),
+  engineOffNotice('The shallow-module rule', 'another check'),
+  engineOffNotice(
+    [
+      'Regexes, lists and schema types written twice, second libraries, copies of library functions,',
+      'repeated hook logic, conflicting defaults and unread settings',
+    ].join(' '),
+    'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
+  ),
+];
+
 export function byErrorProne(notes: readonly string[]): [string[], string[]] {
   return [
     notes.filter((note) => note.startsWith('Error Prone ')),

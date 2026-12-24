@@ -2,6 +2,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from './engine-required.mts';
 import {
+  DESIGN_ENGINE_NOTICES,
   type StartRun,
   byErrorProne,
   engineOffNotice,
@@ -28,7 +29,7 @@ const MAVEN_ENGINE_NOTICES = [
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ),
-  engineOffNotice('The shallow-module rule', 'another check'),
+  ...DESIGN_ENGINE_NOTICES,
 ];
 
 describe.skipIf(!enabled)('a default Maven run of the legacy parser fixture', () => {
