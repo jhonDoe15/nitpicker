@@ -108,6 +108,7 @@ fn run(command: &str, rest: &[String]) {
         "row-change-without-effect" => typescript::row_changes::run(rest),
         "unverified-token-trusted" => typescript::unverified_tokens::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
+        "query-outside-transaction" => typescript::outside_transaction::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),

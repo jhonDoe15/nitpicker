@@ -1,0 +1,97 @@
+=== a_workspace_api_with_drizzle
+import { TRPCError } from '@trpc/server';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { protectedProcedure, router } from './trpc';
+import { addMember, membersOf } from './members';
+import { db } from './db';
+import { invites, members, projects, workspaces } from './schema';
+
+const pageSize = 20;
+
+export const workspaceRouter = router({
+  list: protectedProcedure.query(async ({ input }) =>
+    db.transaction(async (tx) => {
+      const mine = db.select({ id: members.workspaceId }).from(members).where(eq(members.userId, input.userId));
+      const rows = await tx
+        .select()
+        .from(workspaces)
+        .where(inArray(workspaces.id, mine))
+        .orderBy(desc(workspaces.createdAt))
+        .limit(pageSize);
+      const [{ total }] = await «db
+        .select({ total: sql<number>`count(*)` })
+        .from(workspaces)
+        .where(inArray(workspaces.id, mine));
+      return { rows, total };
+    }),
+  ),
+
+  create: protectedProcedure.mutation(async ({ ctx, input }) => {
+    const taken = await db.query.workspaces.findFirst({ where: eq(workspaces.slug, input.slug) });
+    if (taken) throw new TRPCError({ code: 'CONFLICT' });
+    return db.transaction(async (tx) => {
+      const [workspace] = await tx.insert(workspaces).values(input).returning();
+      await tx.insert(members).values({ workspaceId: workspace.id, userId: ctx.user.id });
+      await addMember(workspace.id, input.adminId, tx);
+      for (const email of input.emails) {
+        await «db.insert(invites).values({ email, workspaceId: workspace.id });
+      }
+      const first = await «membersOf(workspace.id);
+      return { ...workspace, members: first };
+    });
+  }),
+
+  join: protectedProcedure.mutation(async ({ ctx, input }) =>
+    db.transaction(async (tx) => {
+      const [invite] = await tx.select().from(invites).where(eq(invites.token, input.token)).for('update');
+      if (!invite) {
+        await db.update(invites).set({ misses: sql`misses + 1` }).where(eq(invites.email, ctx.user.email));
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      await «addMember(invite.workspaceId, ctx.user.id);
+      await tx.delete(invites).where(eq(invites.id, invite.id));
+    }),
+  ),
+
+  remove: protectedProcedure.mutation(async ({ input }) => {
+    await db.transaction(async (tx) => {
+      const tables = [projects, members, invites];
+      await Promise.all(tables.map((table) => tx.delete(table).where(eq(table.workspaceId, input.id))));
+      await tx.delete(workspaces).where(eq(workspaces.id, input.id));
+    });
+    await db.delete(projects).where(and(eq(projects.workspaceId, input.id), eq(projects.archived, true)));
+  }),
+});
+--- src/members.ts
+import { eq } from 'drizzle-orm';
+import { db } from './db';
+import { members } from './schema';
+
+type Client = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function addMember(workspaceId: number, userId: number, client: Client = db) {
+  await client.insert(members).values({ workspaceId, userId });
+}
+
+export async function membersOf(workspaceId: number) {
+  return db.query.members.findMany({ where: eq(members.workspaceId, workspaceId) });
+}
+--- src/db.ts
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import * as schema from './schema';
+
+export const db = drizzle(postgres(process.env.DATABASE_URL!), { schema });
+--- src/schema.ts
+import { boolean, integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+
+export const workspaces = pgTable('workspace', { id: serial(), slug: text(), createdAt: timestamp() });
+export const members = pgTable('member', { workspaceId: integer(), userId: integer() });
+export const projects = pgTable('project', { id: serial(), workspaceId: integer(), archived: boolean() });
+export const invites = pgTable('invite', {
+  id: serial(),
+  workspaceId: integer(),
+  email: text(),
+  token: text(),
+  misses: integer(),
+});

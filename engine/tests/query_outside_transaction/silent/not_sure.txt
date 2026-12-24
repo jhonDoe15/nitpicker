@@ -1,0 +1,127 @@
+=== a_second_client_may_be_another_database
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+const reporting = new PrismaClient({ datasourceUrl: process.env.REPORTING_URL });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await reporting.order.create({ data });
+  });
+=== a_client_the_code_does_not_show @prisma
+export const place = (data: any, store: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await store.stock.delete({ where: { id: 1 } });
+    await data.db.stock.delete({ where: { id: 1 } });
+  });
+=== a_repository_of_another_named_connection @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User, 'archive') private readonly archived: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  remove(user: User) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.archived.insert(user);
+      await manager.delete(User, user.id);
+    });
+  }
+}
+=== a_repository_whose_connection_is_not_shown @typeorm
+export class UserService {
+  constructor(private readonly users: Repository<User>, private readonly dataSource: DataSource) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.save(Order, dto.order);
+      await this.users.save(dto);
+    });
+  }
+}
+=== a_service_known_only_by_its_interface @nest
+export interface Stock { reserve(id: string): Promise<void> }
+@Injectable()
+export class PrismaStock implements Stock {
+  constructor(private readonly prisma: PrismaService) {}
+  async reserve(id: string) { await this.prisma.stock.delete({ where: { id } }); }
+}
+@Injectable()
+export class OrderService {
+  constructor(private readonly prisma: PrismaService, @Inject('STOCK') private readonly stock: Stock) {}
+  place(data: any) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.order.create({ data });
+      await this.stock.reserve(data.stockId);
+    });
+  }
+}
+=== a_helper_of_a_package_or_one_that_cannot_be_found @prisma
+import { reserve } from '@acme/stock';
+import { release } from './missing';
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await reserve(data.stockId);
+    await release(data.stockId);
+  });
+=== a_helper_that_uses_another_client @prisma
+import { reporting } from './reporting';
+const publish = async (data: any) => { await reporting.order.create({ data }); };
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await publish(data);
+  });
+--- src/reporting.ts
+import { PrismaClient } from '@prisma/client';
+export const reporting = new PrismaClient({ datasourceUrl: process.env.REPORTING_URL });
+=== a_helper_that_only_reads_other_rows @prisma
+const settings = () => prisma.setting.findFirst();
+const orderOf = (id: string) => prisma.order.findUnique({ where: { id } });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const { currency } = await settings();
+    const previous = await orderOf(data.previousId);
+    await tx.order.create({ data: { ...data, currency, total: previous.total } });
+    await settings();
+  });
+=== an_unknown_function_may_run_its_callback_whenever_it_likes @prisma
+import { retry } from './retry';
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    await retry(() => prisma.stock.deleteMany());
+  });
+--- src/retry.ts
+export const retry = async (run: () => Promise<unknown>) => run();
+=== a_named_object_that_is_no_model @sequelize
+import { mailer } from './mailer';
+import { Billing } from './billing';
+export const place = (data) =>
+  sequelize.transaction(async (t) => {
+    await Order.create(data, { transaction: t });
+    await mailer.create({ to: data.email });
+    await Billing.create(data);
+    await Billing.update(data);
+  });
+--- src/mailer.js
+export const mailer = { create: async () => {} };
+--- src/billing.js
+export class Billing { static async create() {} static async update() {} }
+=== a_test_file @prisma
+export const nothing = 1;
+--- src/app.test.ts
+import { prisma } from './db';
+await prisma.$transaction(async (tx) => {
+  await tx.order.deleteMany();
+  await prisma.order.deleteMany();
+});
+=== a_generated_file @prisma
+export const nothing = 1;
+--- src/client.ts
+// @generated
+import { prisma } from './db';
+export const run = () => prisma.$transaction(async (tx) => {
+  await tx.order.deleteMany();
+  await prisma.order.deleteMany();
+});

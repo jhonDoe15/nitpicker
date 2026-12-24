@@ -1,0 +1,82 @@
+=== a_list_and_its_count_read_on_different_connections @drizzle
+export const page = (limit: number, offset: number) =>
+  db.transaction(async (tx) => {
+    const data = await tx.query.users.findMany({ limit, offset });
+    const total = await «db.select({ count: sql`count(*)` }).from(users).execute();
+    return { data, total };
+  });
+=== every_form_of_a_query @drizzle
+export const all = (id: number) =>
+  db.transaction(async (tx) => {
+    await «db.insert(orders).values({ id });
+    await «db.update(orders).set({ id }).where(eq(orders.id, id)).returning();
+    await «db.delete(orders).where(eq(orders.id, id));
+    await «db.query.users.findFirst({ where: eq(users.id, id) });
+    await «db.execute(sql`select 1`);
+    await «db.$count(users);
+    return tx.select().from(users);
+  });
+=== a_count_inside_the_values_of_a_right_query @drizzle
+export const add = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id, position: await «db.$count(orders) });
+  });
+=== a_recursive_function_inside_the_callback_is_reported_once_per_query @drizzle
+export const copy = (root: number) =>
+  db.transaction(async (tx) => {
+    const copyOne = async (id: number, parent: number | null) => {
+      const [row] = await «db.select().from(orders).where(eq(orders.id, id));
+      const [made] = await tx.insert(orders).values({ ...row, parent }).returning();
+      const children = await «db.select().from(orders).where(eq(orders.parent, id));
+      for (const child of children) await copyOne(child.id, made.id);
+    };
+    await copyOne(root, null);
+  });
+=== a_statement_prepared_on_the_outer_client @drizzle
+const findUser = db.select().from(users).where(eq(users.id, sql.placeholder('id'))).prepare('find_user');
+export const touch = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.update(users).set({ seen: true }).where(eq(users.id, id));
+    return «findUser.execute({ id });
+  });
+=== a_query_built_before_the_transaction_and_run_in_it @drizzle
+export const touch = (id: number) => {
+  const mine = db.select().from(orders).where(eq(orders.id, id));
+  return db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id });
+    return await «mine;
+  });
+};
+=== a_transaction_that_was_started_inside_the_outer_client_again @drizzle
+export const both = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id });
+    await tx.transaction(async (inner) => {
+      await inner.insert(users).values({ id });
+      await «db.insert(users).values({ id });
+    });
+    await «db.transaction(async (own) => own.insert(users).values({ id }));
+  });
+=== an_unresolved_client_is_known_by_how_it_is_used
+export const archive = async ({ ctx, input }: any) =>
+  ctx.db.transaction(async (tx: any) => {
+    await tx.insert(archived).values(input);
+    await «ctx.db.delete(posts).where(eq(posts.id, input.id));
+  });
+=== a_pool_gives_each_query_its_own_connection
+import { drizzle } from 'drizzle-orm/mysql2';
+import mysql from 'mysql2/promise';
+import { orders } from './schema';
+const db = drizzle(mysql.createPool({ uri: process.env.DATABASE_URL }));
+export const add = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(orders).values({ id });
+    await «db.insert(orders).values({ id: id + 1 });
+  });
+=== a_named_audit_word_that_is_only_read @drizzle
+import { auditLogs } from './schema';
+export const last = (id: number) =>
+  db.transaction(async (tx) => {
+    await tx.insert(auditLogs).values({ id });
+    return «db.select().from(auditLogs);
+  });

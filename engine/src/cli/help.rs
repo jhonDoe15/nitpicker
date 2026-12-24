@@ -202,6 +202,8 @@ nitpicker-engine unverified-token-trusted --out <file> --project <folder> --file
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
 nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
+    internal("query-outside-transaction", "queries inside a transaction that run on another connection", "\
+nitpicker-engine query-outside-transaction --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules \
 repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,\

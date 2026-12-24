@@ -1,0 +1,25 @@
+`prisma.stock.update` does not run on the transaction `tx` around it, so its change stays when the transaction rolls back. Call it on `tx`.
+`prisma.stock.findMany` does not run on the transaction `tx` around it, so it can miss what the transaction writes. Call it on `tx`.
+`prisma.$executeRaw` does not run on the transaction `tx` around it, so its change stays when the transaction rolls back. Call it on `tx`.
+`prisma.$transaction` starts a transaction of its own inside the transaction `tx`, so its change stays when the outer one rolls back. Run its queries on `tx`.
+`reserve` changes data outside the transaction `tx` around it (src/app.ts:3), so that change stays when the transaction rolls back. Let it take the client to use and pass it `tx`.
+`orderOf` reads outside the transaction `tx` around it (src/app.ts:6), so it misses what the transaction has written. Let it take the client to use and pass it `tx`.
+`prisma.cart.deleteMany` does not run on the transaction around it, so its change stays when the transaction rolls back. Take the transaction as the parameter of the callback and call it on that.
+`reserve` changes data outside the transaction around it (src/app.ts:3), so that change stays when the transaction rolls back. Take the transaction as the parameter of the callback, let `reserve` take the client to use and pass it on.
+`db.insert` does not run on the transaction `trx` around it, so its change stays when the transaction rolls back. Call it on `trx`.
+`db.query.users.findMany` does not run on the transaction `trx` around it, so it can miss what the transaction writes. Call it on `trx`.
+`this.users.save` does not run on the transaction `manager` around it, so its change stays when the transaction rolls back. Call it on `manager.getRepository(User)`.
+`this.dataSource.manager.find` does not run on the transaction `manager` around it, so it can miss what the transaction writes. Call it on `manager`.
+`this.dataSource.query` does not run on the transaction `manager` around it, so its change stays when the transaction rolls back. Call it on `manager`.
+`Account.update` does not run on the transaction `manager` around it, so its change stays when the transaction rolls back. Call it on `manager.getRepository(Account)`.
+`Order.create` does not run on the transaction `t` around it, so its change stays when the transaction rolls back. Pass `transaction: t` in its options.
+`Stock.findAll` does not run on the transaction `t` around it, so it can miss what the transaction writes. Pass `transaction: t` in its options.
+`order.save` does not run on the transaction `t` around it, so its change stays when the transaction rolls back. Pass `transaction: t` in its options.
+`reserve` changes data outside the transaction `t` around it (src/app.ts:2), so that change stays when the transaction rolls back. Let it take the transaction and pass it `t`.
+`Order.create` does not run on the transaction around it, so its change stays when the transaction rolls back. Take the transaction as the parameter of the callback and pass it as `transaction` in its options.
+`reserve` changes data outside the transaction around it (src/app.ts:2), so that change stays when the transaction rolls back. Take the transaction as the parameter of the callback, let `reserve` take the transaction and pass it on.
+`knex('orders').insert` does not run on the transaction `trx` around it, so its change stays when the transaction rolls back. Call it on `trx`.
+`knex.raw` does not run on the transaction `trx` around it, so it can miss what the transaction writes. Call it on `trx`.
+`db.deleteFrom` does not run on the transaction `trx` around it, so its change stays when the transaction rolls back. Call it on `trx`.
+`sql` does not run on the transaction `trx` around it, so its change stays when the transaction rolls back. Pass `trx` to its `execute`.
+`tem.getConnection().execute` does not run on the transaction `tem` around it, so its change stays when the transaction rolls back. Call `tem.execute` instead.

@@ -1,0 +1,109 @@
+=== knex_queries_on_the_outer_instance @knex
+export const place = (order: any) =>
+  knex.transaction(async (trx) => {
+    const [id] = await trx('orders').insert(order);
+    await «knex('stock').where({ id: order.stockId }).decrement('count', 1);
+    await «knex.raw('UPDATE stats SET orders = orders + 1');
+    await «knex.select('*').from('orders').where({ id });
+    await «knex.batchInsert('lines', order.lines);
+    await «knex.insert({ id }).into('receipts');
+  });
+=== knex_opened_and_committed_by_hand @knex
+export const place = async (order: any) => {
+  const trx = await knex.transaction();
+  try {
+    await trx('orders').insert(order);
+    await «knex('stock').decrement('count', 1);
+    await trx.commit();
+  } catch (error) {
+    await trx.rollback(error);
+    throw error;
+  }
+};
+=== knex_kept_on_a_class
+import { Knex } from 'knex';
+export class Orders {
+  constructor(private readonly db: Knex) {}
+  place(order: any) {
+    return this.db.transaction(async (trx) => {
+      await trx('orders').insert(order);
+      await «this.db('stock').decrement('count', 1);
+    });
+  }
+}
+=== kysely_queries_on_the_outer_instance @kysely
+export const redeem = (code: string) =>
+  db.transaction().execute(async (trx) => {
+    await trx.deleteFrom('code').where('code', '=', code).execute();
+    const found = await «db.selectFrom('code').selectAll().where('code', '=', code).executeTakeFirst();
+    await «db.insertInto('grant').values({ code }).executeTakeFirstOrThrow();
+    await «db.updateTable('stats').set({ used: 1 }).execute();
+    return found;
+  });
+=== kysely_with_an_isolation_level @kysely
+export const redeem = (code: string) =>
+  db.transaction().setIsolationLevel('serializable').execute(async (trx) => {
+    await trx.deleteFrom('code').where('code', '=', code).execute();
+    await «db.insertInto('grant').values({ code }).execute();
+  });
+=== kysely_raw_sql_handed_the_outer_instance @kysely
+export const lock = (id: number) =>
+  db.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(${id})`.execute(trx);
+    await «sql`UPDATE stats SET locks = locks + 1`.execute(db);
+  });
+=== kysely_opened_and_committed_by_hand @kysely
+export const redeem = async (code: string) => {
+  const trx = await db.startTransaction().execute();
+  try {
+    await trx.deleteFrom('code').where('code', '=', code).execute();
+    await «db.insertInto('grant').values({ code }).execute();
+    await trx.commit().execute();
+  } catch (error) {
+    await trx.rollback().execute();
+    throw error;
+  }
+};
+=== kysely_on_one_sqlite_connection_waits_for_itself
+import { Kysely, SqliteDialect } from 'kysely';
+import SQLite from 'better-sqlite3';
+const db = new Kysely<any>({ dialect: new SqliteDialect({ database: new SQLite('app.db') }) });
+export const redeem = (code: string) =>
+  db.transaction().execute(async (trx) => {
+    await trx.deleteFrom('code').execute();
+    await «db.insertInto('grant').values({ code }).execute();
+  });
+=== typeorm_query_runner_opened_and_committed_by_hand @typeorm
+@Injectable()
+export class OrderService {
+  constructor(
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly dataSource: DataSource,
+  ) {}
+  async place(order: Order) {
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.manager.save(order);
+      await «this.orders.update(order.id, { placed: true });
+      await runner.commitTransaction();
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
+  }
+}
+=== mikro_orm_raw_sql_on_the_connection_skips_the_context @mikro
+export class Orders {
+  constructor(private readonly em: EntityManager) {}
+  place(order: Order) {
+    return this.em.transactional(async (em) => {
+      em.persist(order);
+      await «em.getConnection().execute('UPDATE stock SET count = count - 1');
+      await «this.em.getConnection().execute('SELECT 1', [], 'get');
+    });
+  }
+}
