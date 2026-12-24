@@ -110,8 +110,8 @@ export function typeBlocksOf(code: string, depths: Int32Array): TypeBlock[] {
     return depths[start] === 0 && close !== -1
       ? [
           {
-            kind: found[0].split(/\s/u)[0] ?? '',
-            name: found[1] ?? '',
+            kind: found[0].split(/\s/u, 1).join(''),
+            name: found.slice(1, 2).join(''),
             header: code.slice(nameEnd, open),
             start,
             open,
@@ -127,9 +127,16 @@ function startsStatement(code: string, start: number): boolean {
   return before === '' || ';{}'.includes(before.slice(-1));
 }
 
+function groupOf(found: RegExpMatchArray, group: string): string {
+  return found.groups?.[group] ?? '';
+}
+
 export function methodsOf(code: string, depths: Int32Array): Method[] {
   return [...code.matchAll(METHOD_DECLARATION)].flatMap((found) => {
-    const { annotations = '', modifiers = '', returns = '', name = '' } = found.groups ?? {};
+    const annotations = groupOf(found, 'annotations');
+    const modifiers = groupOf(found, 'modifiers');
+    const returns = groupOf(found, 'returns');
+    const name = groupOf(found, 'name');
     const start = found.index;
     const open = start + found[0].length - 1;
     const close = closing(code, open, '{}');
@@ -146,9 +153,9 @@ export function methodsOf(code: string, depths: Int32Array): Method[] {
             modifiers: modifiers.split(/\s+/u).filter((word) => word !== ''),
             returns,
             name,
-            parameters: found.groups?.['parameters'] ?? '',
-            throws: (found.groups?.['throws'] ?? '').trim(),
-            depth: depths[start] ?? 0,
+            parameters: groupOf(found, 'parameters'),
+            throws: groupOf(found, 'throws').trim(),
+            depth: Number(depths[start]),
           },
         ];
   });

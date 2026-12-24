@@ -34,7 +34,7 @@ const PACKAGE = /^\s*package\s+([\w.]+)\s*;[ \t]*\r?\n?/mu;
 
 function importsOf(code: string): ImportLine[] {
   return [...code.matchAll(IMPORT)].map((found) => {
-    const fqn = found[2] ?? '';
+    const fqn = found.slice(2, 3).join('');
     return {
       fqn,
       simple: fqn.slice(fqn.lastIndexOf('.') + 1),
