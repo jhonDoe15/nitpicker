@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { actionPinProblems } from './action-pins/action-pins.mts';
 import { type CheckStep, checkSteps } from './check/check-steps.mts';
 import { TOOL_RUN_CEILING_MS } from '../shared/processes/deadlines.mts';
+import { whenInvoked } from '../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -17,17 +17,32 @@ function stepPasses({ args, environment }: CheckStep): boolean {
   return status === 0;
 }
 
-function failedChecks(testArguments: readonly string[], environment: NodeJS.ProcessEnv): string[] {
+export type CheckRunner = {
+  readonly passes: (step: CheckStep) => boolean;
+  readonly pinProblems: () => readonly string[];
+  readonly stderr: { write(text: string): unknown };
+};
+
+export function checkExitCode(
+  testArguments: readonly string[],
+  environment: NodeJS.ProcessEnv,
+  { passes, pinProblems, stderr }: CheckRunner,
+): number {
   const failedSteps = checkSteps(testArguments, environment)
-    .filter((step) => !stepPasses(step))
+    .filter((step) => !passes(step))
     .map(({ name }) => name);
-  return [...actionPinProblems(repositoryRoot), ...failedSteps];
+  const failed = [...pinProblems(), ...failedSteps];
+  if (failed.length === 0) {
+    return 0;
+  }
+  stderr.write(`check failed: ${failed.join(', ')}\n`);
+  return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const failed = failedChecks(process.argv.slice(2), process.env);
-  if (failed.length > 0) {
-    process.stderr.write(`check failed: ${failed.join(', ')}\n`);
-    process.exitCode = 1;
-  }
-}
+whenInvoked(import.meta.url, (testArguments) => {
+  process.exitCode = checkExitCode(testArguments, process.env, {
+    passes: stepPasses,
+    pinProblems: () => actionPinProblems(repositoryRoot),
+    stderr: process.stderr,
+  });
+});

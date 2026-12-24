@@ -1,15 +1,9 @@
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { appendAll } from '../../shared/lists/items.mjs';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SHIPPED_FOLDERS = ['core', 'shared', 'languages'];
@@ -100,10 +94,6 @@ export function clean(root = PACKAGE_ROOT) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  if (process.argv.includes('--clean')) {
-    clean();
-  } else {
-    emit();
-  }
-}
+whenInvoked(import.meta.url, (args) => {
+  (args.includes('--clean') ? clean : emit)();
+});

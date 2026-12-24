@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
 import {
   LOG_FORMAT,
   type MergedPullRequest,
@@ -12,6 +11,7 @@ import {
   releaseVersion,
   shipsChange,
 } from './changelog-draft.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const USAGE =
   'Usage: node scripts/release/changelog.mts <version> [--since <ref>] [--until <ref>] [--date <YYYY-MM-DD>]';
@@ -101,6 +101,4 @@ function main(args: readonly string[]): void {
   process.stdout.write(`${writeReleaseChangelog({ root, version, ...values })}\n`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main(process.argv.slice(2));
-}
+whenInvoked(import.meta.url, main);

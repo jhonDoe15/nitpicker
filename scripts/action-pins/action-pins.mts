@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { fieldsOf, listOf } from '../json/fields.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 
 const fullVersionTag = /^[\w.-]+\/[\w./-]+@v\d+\.\d+\.\d+$/u;
 const fullCommitSha = /^[\w.-]+\/[\w./-]+@[\da-f]{40}$/u;
@@ -48,7 +49,6 @@ function yamlDocuments(file: string, text: string): string[] {
 }
 
 export function actionPinProblems(root: string): string[] {
-  const base = path.resolve(root);
   const files = [
     ...new Set(
       globSync(['**/*.{yml,yaml,md}', '.github/**/*.{yml,yaml,md}'], {
@@ -59,11 +59,7 @@ export function actionPinProblems(root: string): string[] {
   ].sort();
 
   return files.flatMap((file) => {
-    const full = path.resolve(base, file);
-    if (!full.startsWith(base + path.sep)) {
-      throw new Error(`Action pin source is outside the repository: ${file}`);
-    }
-    const text = readFileSync(full, 'utf8');
+    const text = readFileSync(containedPath(root, file), 'utf8');
     return yamlDocuments(file, text)
       .flatMap(unpinnedActions)
       .map((reference) => `${file}: pin ${String(reference)} to a full version tag (vX.Y.Z)`);

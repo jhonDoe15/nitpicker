@@ -14,19 +14,25 @@ function runs(script: URL, options: readonly string[]): boolean {
   return status === 0;
 }
 
-function cleanEmitted(): void {
-  runs(EMIT, ['--clean']);
-}
-
-export function setup(): (() => void) | undefined {
-  if (!(STRIPS_TYPES || runs(EMIT, []))) {
+export function prepareReference(
+  run: (script: URL, options: readonly string[]) => boolean,
+  stripsTypes: boolean,
+): (() => void) | undefined {
+  const cleanEmitted = (): void => {
+    run(EMIT, ['--clean']);
+  };
+  if (!(stripsTypes || run(EMIT, []))) {
     throw new Error('Emitting the TypeScript modules failed: run node scripts/typescript/emit.mjs');
   }
-  if (!runs(GENERATOR, ['--data'])) {
-    if (!STRIPS_TYPES) {
+  if (!run(GENERATOR, ['--data'])) {
+    if (!stripsTypes) {
       cleanEmitted();
     }
     throw new Error('Building the rule reference data failed: run npm run gen:rules -- --data');
   }
-  return STRIPS_TYPES ? undefined : cleanEmitted;
+  return stripsTypes ? undefined : cleanEmitted;
+}
+
+export function setup(): (() => void) | undefined {
+  return prepareReference(runs, STRIPS_TYPES);
 }

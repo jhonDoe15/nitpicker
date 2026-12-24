@@ -1,19 +1,12 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requiredFields, requiredText } from '../json/fields.mts';
 import { sampleNamed } from './samples.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { coverageEvidenceNotes } from './coverage-evidence.mts';
 import type { NormalizedRun, PlatformRun } from './smoke.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 export type ExpectedDifference = {
   readonly platform?: string;
@@ -295,6 +288,4 @@ function main(args: string[]): void {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main(process.argv.slice(2));
-}
+whenInvoked(import.meta.url, main);

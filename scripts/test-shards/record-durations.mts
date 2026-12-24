@@ -1,10 +1,10 @@
-import { realpathSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { ModuleDiagnostic, Reporter } from 'vitest/node';
 import { type Durations, readDurations } from './sequencer.mts';
 import { durationFile } from './duration-profile.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..', '..');
 const RECORDED_ABOVE_SECONDS = 1;
@@ -74,6 +74,4 @@ async function recordDurations(argv: readonly string[]): Promise<void> {
   writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  await recordDurations(process.argv.slice(2));
-}
+await whenInvoked(import.meta.url, recordDurations);
