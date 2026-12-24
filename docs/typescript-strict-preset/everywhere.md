@@ -414,6 +414,8 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   or in another function, only reads it, and at most one of the lists is filtered.
   Also not reported: items paired with a filtered constant pool after an earlier exit that proves
   the pool is at least as long, when neither list changes afterwards.
+  Nor a list computed from `filtered.map(...)` paired with `filtered`, or two sequences compared
+  item by item after their lengths.
 - `nitpicker/no-replacing-collection-merge`: maps of collections merged by replacing the collection
   of a key that an earlier source already filled, in all production code (not in tests). It reports
   `all.set(key, values)` where `[key, values]` are the entries of the inner loop (`for (const [key,
@@ -827,6 +829,7 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   sibling also calls and that calls both of them back. A turn that comes in through the unguarded entry is never
   refused, so nested input redoes the whole recursion on every turn. Allowed form: check the same guard in every entry
   point, or route the entry point through the guarded one.
+  A function whose only callers are the guarded function and itself is not another entry.
 - `nitpicker/no-cache-after-guard-fallback`: a recursive function (directly, or through other functions of the file,
   also when passed as a callback) that returns early when a guard `has` its parameter or refuses to `add` it, and later
   `set`s the same parameter in another map. A deeper turn may have returned the fallback, so the stored answer may be
@@ -2850,6 +2853,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   in the same function already tied to the key (`arg.startsWith('--scope=')`) are not reported, and a split on
   another separator is not. The same form runs as `pmd/PairSplitDropsRest` (Java),
   `kotlin-source/PairSplitDropsRest` (Kotlin), `pair-split-drops-rest` (Python, with `partition` and `split(sep,
+  Reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported.
 1)` as the allowed forms) and `go-rules/pair-split-drops-rest` (Go, with `strings.Cut`), which skip the same
   clock-like names.
 - `nitpicker/no-ambiguous-lookup-key` (type-aware): a key of `Map` or `WeakMap` `set`, `get`, `has` and
@@ -3253,6 +3257,7 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   (`<Link`) and a tagged template. Allowed form: escape each value (`escapeHtml(title)`) or build the page with a templating
   library that escapes. The same form runs as `unescaped-html-value` (Python and Go) and
   `pmd/UnescapedHtmlValue` (Java and Kotlin).
+  A `<word>` that follows a `--flag` in usage text is a placeholder, not markup.
 - `nitpicker/no-compatibility-shim`: a doc comment with a `@deprecated` tag, and an exported
   `const Old = New`, `type Old = New` or `export { New as Old }` whose target `New` is also
   exported from the same module (two public names for one thing). Generic aliases, aliases of
