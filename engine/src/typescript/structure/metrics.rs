@@ -1,5 +1,6 @@
 //! Per-function and per-class size figures, as `analyzeSource` of the Node analyzer reports them.
 use super::shape::Shape;
+use super::callbacks::Signatures;
 use super::{ClassEntry, FunctionEntry};
 use oxc_ast::AstKind;
 use oxc_ast::ast::*;
@@ -164,6 +165,7 @@ fn semicolons(shape: &Shape, from: usize, to: usize) -> u32 {
 
 pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (Vec<FunctionEntry>, Vec<ClassEntry>) {
     let lines = &shape.file.lines;
+    let signatures = Signatures::of(shape, display);
     let mut functions = Vec::new();
     let mut classes = Vec::new();
     for index in 0..shape.tree.nodes.len() as u32 {
@@ -175,6 +177,8 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
             let body = body_metrics(shape, *chain.last().expect("chain"));
             let start = lines.line(shape.start(index));
             let end = lines.line(shape.end(index));
+            let parameters = chain.iter().map(|link| shape.parameters(*link)).max().unwrap_or(0);
+            let fixed_by_type = chain.iter().filter(|link| shape.parameters(**link) == parameters).all(|link| signatures.fixes(shape, *link));
             functions.push((
                 shape.start(index),
                 index,
@@ -184,7 +188,8 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
                     start,
                     end,
                     lines: end - start + 1,
-                    parameters: chain.iter().map(|link| shape.parameters(*link)).max().unwrap_or(0),
+                    parameters,
+                    fixed_by_type,
                     statements: body.statements,
                     max_control_nesting: body.nesting,
                 },

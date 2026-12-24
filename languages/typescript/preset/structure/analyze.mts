@@ -19,6 +19,7 @@ import {
   isFunctionLike,
 } from './units/function-units.mts';
 import type { FunctionLike } from './units/function-unit-types.mts';
+import { signatureFixes } from './units/callbacks.mts';
 import type {
   AnalysisClass,
   AnalysisFunction,
@@ -115,15 +116,19 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
   const { names } = functionUnits(sourceFile);
   const functions: AnalysisFunction[] = [];
   const classes: AnalysisClass[] = [];
+  const fixes = signatureFixes(sourceFile, filename);
 
   for (const node of depthFirst(sourceFile, syntaxChildren)) {
     if (isFunctionLike(node) && !isCurriedInner(node)) {
       const chain = curriedChain(node);
+      const parameters = largest(chain.map(passedParameters));
+      const widest = chain.filter((link) => passedParameters(link) === parameters);
       functions.push({
         source: normalizePath(filename),
         function: names.get(node),
         ...location(sourceFile, node),
-        parameters: largest(chain.map(passedParameters)),
+        parameters,
+        ...(widest.every(fixes) ? { fixedByType: true as const } : {}),
         ...functionBodyMetrics(chain.reduce((_outer, link) => link, node)),
       });
     }
