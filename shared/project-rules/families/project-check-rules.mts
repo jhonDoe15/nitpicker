@@ -60,7 +60,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.importedStateChange,
       ...IN_SCRIPTS,
       limit:
-        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, elements reached through a loop, start-up files (by their default names), stories, tests and mocks are left alone',
+        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
     },
     {
       id: ids.skippedRequestValidation,

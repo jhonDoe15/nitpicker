@@ -18,8 +18,25 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 const COMMAND: &str = "no-imported-state-change";
 const SUPPORT: [&str; 6] = [".stories.", ".d.ts", "__mocks__", "__mock__", "/mocks/", ".mock."];
 
+const HELPERS: [&str; 4] = ["test-utils", "test-util", "test-helpers", "test-support"];
+const CAMEL_HELPERS: [&str; 4] = ["TestUtils", "TestUtil", "TestHelpers", "TestHelper"];
+
+/// A folder or a file that only tests use.
+fn is_test_helper(relative: &str) -> bool {
+    let (folders, name) = relative.rsplit_once('/').map_or(("", relative), |(folders, name)| (folders, name));
+    let stem = name.split_once('.').map_or(name, |(stem, _)| stem);
+    folders.split('/').chain([stem]).any(|part| {
+        let lower = part.to_ascii_lowercase().replace('_', "-");
+        part == "spec"
+            || HELPERS.iter().any(|helper| lower == *helper || lower.ends_with(&format!("-{helper}")))
+            || ["testutils", "testhelpers"].contains(&lower.as_str())
+            || CAMEL_HELPERS.iter().any(|helper| part.ends_with(helper))
+    })
+}
+
 fn considered(relative: &str) -> bool {
     has_extension(relative, EXTENSIONS)
+        && !is_test_helper(relative)
         && !SUPPORT.iter().any(|sign| relative.contains(sign))
         && !is_test_setup_file(relative)
         && !is_composition_root_path(relative)

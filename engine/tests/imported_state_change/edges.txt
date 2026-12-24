@@ -122,3 +122,94 @@ class Environment {
   }
 }
 export default new Environment();
+=== holder-made-for-others-to-write
+import { activeRef, mode } from './refs';
+export function use(next: string) {
+  activeRef.current = next;
+  mode.value = next;
+}
+--- src/refs.ts
+export const activeRef = { current: '' };
+export const mode = { value: '' };
+=== more-than-a-holder 3
+import { field } from './field';
+export function use(next: string) {
+  field.value = next;
+}
+--- src/field.ts
+export const field = { value: '', label: 'name' };
+=== functions-called-on-the-spot
+import { settings } from './settings';
+(function () {
+  settings.verbose = true;
+})();
+(async () => {
+  settings.retries = 1;
+})();
+(function () {
+  settings.verbose = false;
+}).call(null);
+--- src/settings.ts
+export const settings = { verbose: false, retries: 3 };
+=== called-on-the-spot-inside-a-function 4
+import { settings } from './settings';
+export function beVerbose() {
+  (() => {
+    settings.verbose = true;
+  })();
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+=== field-with-a-decorator-of-unknown-effect
+import { store } from './store';
+export function use() {
+  store.name = 'b';
+}
+--- src/store.ts
+import { Field } from 'some-orm';
+class Store {
+  @Field()
+  name = 'a';
+}
+export const store = new Store();
+=== field-with-a-validator-of-the-project 3
+import { env } from './env';
+export function use() {
+  env.issuer = 'b';
+}
+--- src/env.ts
+import { Required } from './validators';
+class Environment {
+  @Required()
+  issuer = 'a';
+}
+export const env = new Environment();
+--- src/validators.ts
+import { registerDecorator } from 'class-validator';
+export const Required = () => registerDecorator;
+=== svelte-state-fields
+import { player } from './player.svelte';
+export function pause() {
+  player.playing = false;
+  player.queue.push('a');
+  player.volume = 1;
+}
+--- src/player.svelte.ts
+class Player {
+  playing = $state(true);
+  queue = $state.raw<string[]>([]);
+  volume: number;
+  constructor() {
+    this.volume = $state(5);
+  }
+}
+export const player = new Player();
+=== map-reached-through-a-namespace-barrel
+import { stores } from './stores';
+export function remember(id: string) {
+  stores.cache.set(id, true);
+}
+--- src/stores/index.ts
+export * as stores from './all';
+--- src/stores/all.ts
+export const cache = new Map<string, boolean>();

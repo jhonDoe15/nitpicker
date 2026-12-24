@@ -73,11 +73,37 @@ fn written<'b>(nodes: &Nodes<'b>, id: NodeId, kind: AstKind<'b>) -> Option<Write
     }
 }
 
+/// Whether the function is called where it is written, so that it runs when what is around it runs.
+fn is_called_on_the_spot(nodes: &Nodes, function: NodeId) -> bool {
+    let span = nodes.semantic.nodes().kind(function).span();
+    let (above, parent) = nodes.above(function);
+    match parent {
+        AstKind::CallExpression(call) => call.callee.get_inner_expression().span() == span,
+        AstKind::StaticMemberExpression(member) => {
+            matches!(member.property.name.as_str(), "call" | "apply")
+                && matches!(nodes.above(above).1, AstKind::CallExpression(_))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the node runs only after the module has loaded.
+fn runs_later(nodes: &Nodes, id: NodeId) -> bool {
+    let mut current = id;
+    while let Some(function) = nodes.function(current) {
+        if !is_called_on_the_spot(nodes, function) {
+            return true;
+        }
+        current = function;
+    }
+    false
+}
+
 /// The writes of the file that sit in a function, in source order.
 pub fn all<'b>(nodes: &Nodes<'b>) -> Vec<Write<'b>> {
     let every = nodes.semantic.nodes().iter();
     let mut found: Vec<Write> = every
-        .filter_map(|node| written(nodes, node.id(), node.kind()).filter(|_| nodes.function(node.id()).is_some()))
+        .filter_map(|node| written(nodes, node.id(), node.kind()).filter(|_| runs_later(nodes, node.id())))
         .collect();
     found.sort_by_key(|write| write.at);
     found

@@ -39,3 +39,12 @@ fn the_message_names_the_object_and_its_module() {
 fn chains_across_modules_and_classes_are_judged_by_what_they_end_in() {
     assert_cases(COMMAND, "src/edges.tsx", "", include_str!("imported_state_change/edges.txt"));
 }
+
+/// Helpers that only tests use are test set-up.
+#[test]
+fn test_helpers_are_silent() {
+    assert_cases(COMMAND, "src/helpers.ts", "", include_str!("imported_state_change/helpers.txt"));
+    let body = "import { settings } from './settings';\nexport const quiet = () => {\n  settings.verbose = false;\n};\n";
+    let files = [("src/latestUtils.ts", body), ("src/settings.ts", "export const settings = { verbose: false };\n")];
+    assert_eq!(reported(COMMAND, "names", &files), ["src/latestUtils.ts:3 settings ./settings"]);
+}

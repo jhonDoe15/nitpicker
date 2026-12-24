@@ -38,6 +38,13 @@ fn array(rest: Rest) -> bool {
     !matches!(rest.change, Change::Method(_)) || rest.calls(&ARRAY)
 }
 
+/// A literal made for others to write: an imported `let` cannot be assigned, its one property can.
+fn is_holder(literal: &ObjectExpression) -> bool {
+    let [ObjectPropertyKind::ObjectProperty(only)] = literal.properties.as_slice() else { return false };
+    only.key.static_name().and_then(|name| name.as_str().map(|name| name == "current" || name == "value"))
+        == Some(true)
+}
+
 fn object(module: Module, literal: &ObjectExpression, rest: Rest, at: Key) -> Option<Key> {
     let entry = |name: &str| {
         let mut entries = literal.properties.iter().rev().filter_map(|each| match each {
@@ -46,6 +53,9 @@ fn object(module: Module, literal: &ObjectExpression, rest: Rest, at: Key) -> Op
         });
         entries.find(|each| each.key.static_name().is_some_and(|key| key == name))
     };
+    if !rest.nested && is_holder(literal) {
+        return None;
+    }
     let Some(step) = rest.path.first() else {
         return match rest.change {
             Change::Method(_) => None,
@@ -105,7 +115,7 @@ pub fn value(module: Module, expression: &Expression, rest: Rest, at: Key) -> Op
 
 fn namespace(file: &Path, rest: Rest) -> Option<Key> {
     let name = rest.path.first()?.as_deref()?;
-    let inner = rest.inside();
+    let inner = Rest { nested: rest.nested, ..rest.inside() };
     exports::of(file, name, rest.depth, &mut |home, declared, start| reached(home, declared, start, inner))
 }
 

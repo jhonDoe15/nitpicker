@@ -547,12 +547,14 @@ named, default, renamed and namespace imports, re-exports, path aliases and a lo
 The written value decides:
 
 - an object or array literal, followed into the parts that it writes out itself;
-- an instance of a class of the project: a declared field, not an accessor, method or observed field;
+- an instance of a class of the project: a declared field, not an accessor or method, not a Svelte `$state` field, and
+  with no decorator other than one from `class-validator`, `class-transformer` or a module of the project that
+  imports one of them;
 - a class of the project: a declared static field.
 
-It stays silent for a call's result, a library class or one that extends it, a class that is made observable
+It stays silent for a literal whose only property is `current` or `value` (a holder made for others to write), a call's result, a library class or one that extends it, a class that is made observable
 (`makeAutoObservable(this)`, `@observable`), a `Map` or `Set` that is the export itself, another package of the workspace, a
-computed step on the way, elements reached through a loop, writes while the module loads, start-up files (by the
+computed step on the way, elements reached through a loop, writes while the module loads (also in a function called on the spot there), test helpers (`test-utils`, `test-helpers`, `*TestUtils`, `spec/`), start-up files (by the
 default names of `no-module-level-mutable-state`), stories, tests, mocks and test set-up.
 
 ## Request rules that never run (`engine/src/typescript/request_rules/`)

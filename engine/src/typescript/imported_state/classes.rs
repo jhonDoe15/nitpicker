@@ -2,10 +2,12 @@
 use super::exports::{self, Declared, Key};
 use super::values::{Rest, value};
 use super::writes::Change;
+use crate::typescript::resolve::Modules;
 use crate::typescript::row_fetches::find::Module;
 use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Class, ClassElement, Expression, Function, MethodDefinitionKind};
 use oxc_ast::ast::{PropertyDefinitionType, Statement};
 use oxc_ast_visit::{Visit, walk};
+use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Side {
@@ -31,6 +33,43 @@ fn observes(expression: &Expression) -> bool {
         }),
     };
     named.is_some_and(|name| OBSERVING.contains(&name))
+}
+
+/// Packages whose decorators only describe a field.
+const DESCRIBING: [&str; 2] = ["class-validator", "class-transformer"];
+const RUNES: [&str; 2] = ["$state", "$derived"];
+
+/// Whether a field decorator is known to leave writes alone: it comes from a validation library, or from a module of
+/// the project that builds on one.
+fn is_harmless(module: Module, decorator: &Expression) -> bool {
+    let named = match decorator.get_inner_expression() {
+        Expression::CallExpression(call) => return is_harmless(module, &call.callee),
+        other => other.get_identifier_reference(),
+    };
+    let Some((source, _)) = named.and_then(|name| module.import(name.name.as_str())) else { return false };
+    if DESCRIBING.contains(&source) {
+        return true;
+    }
+    let file = Modules::shared().followed(source, Path::new(module.path));
+    let text = file.and_then(|file| std::fs::read_to_string(file).ok());
+    text.is_some_and(|text| DESCRIBING.iter().any(|package| {
+        text.contains(&format!("'{package}'")) || text.contains(&format!("\"{package}\""))
+    }))
+}
+
+/// A Svelte rune, such as `$state(0)` or `$state.raw([])`: the field is made to be written and watched.
+fn is_rune(value: &Expression) -> bool {
+    let Expression::CallExpression(call) = value.get_inner_expression() else { return false };
+    let callee = call.callee.get_inner_expression();
+    let owner = callee.as_member_expression().map_or(callee, |member| member.object());
+    owner.get_identifier_reference().is_some_and(|name| RUNES.contains(&name.name.as_str()))
+}
+
+fn field<'v, 'a>(value: Option<&'v Expression<'a>>) -> Member<'v, 'a> {
+    match value.is_some_and(is_rune) {
+        true => Member::Guarded,
+        false => Member::Field(value),
+    }
 }
 
 /// What the constructor does with `this`.
@@ -76,7 +115,7 @@ enum Member<'v, 'a> {
     Guarded,
 }
 
-fn declared<'v, 'a>(class: &'v Class<'a>, side: Side, name: &str) -> Option<Member<'v, 'a>> {
+fn declared<'v, 'a>(module: Module, class: &'v Class<'a>, side: Side, name: &str) -> Option<Member<'v, 'a>> {
     let is_static = side == Side::Static;
     let mut found = None;
     for element in &class.body.body {
@@ -86,9 +125,10 @@ fn declared<'v, 'a>(class: &'v Class<'a>, side: Side, name: &str) -> Option<Memb
                     && property.key.static_name().is_some_and(|key| key == name)
                     && property.r#type == PropertyDefinitionType::PropertyDefinition =>
             {
-                found = Some(match property.decorators.iter().any(|each| observes(&each.expression)) {
-                    false => Member::Field(property.value.as_ref()),
-                    true => Member::Guarded,
+                let harmless = property.decorators.iter().all(|each| is_harmless(module, &each.expression));
+                found = Some(match harmless {
+                    true => field(property.value.as_ref()),
+                    false => Member::Guarded,
                 });
             }
             ClassElement::MethodDefinition(method)
@@ -110,7 +150,10 @@ fn declared<'v, 'a>(class: &'v Class<'a>, side: Side, name: &str) -> Option<Memb
                 });
                 let assigned = Built::of(&method.value).fields.iter().find(|(field, _)| *field == name).map(|f| f.1);
                 if parameter || assigned.is_some() {
-                    found = found.or(Some(Member::Field(assigned)));
+                    found = match assigned.is_some_and(is_rune) {
+                        true => Some(Member::Guarded),
+                        false => found.or(Some(Member::Field(assigned))),
+                    };
                 }
             }
             _ => {}
@@ -139,7 +182,7 @@ fn found(module: Module, class: &Class, side: Side, rest: Rest, at: &Key) -> Opt
             _ => None,
         },
     }?;
-    match declared(class, side, name) {
+    match declared(module, class, side, name) {
         Some(Member::Guarded) => None,
         Some(Member::Field(initial)) => match rest.path.first() {
             None => Some(at.clone()),
