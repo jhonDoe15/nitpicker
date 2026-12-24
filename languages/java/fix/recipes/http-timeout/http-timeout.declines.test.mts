@@ -73,3 +73,55 @@ describe('httpWithoutTimeoutRecipe declines', () => {
     expect(run(path, UNTIMED)).toEqual({ notes: [], errors: [], text: UNTIMED });
   });
 });
+
+describe('httpWithoutTimeoutRecipe connections and builders', () => {
+  it('leaves a connection opened outside a method', () => {
+    const text = `package shop;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public final class Remote {
+  static {
+    URL url = null;
+    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+  }
+}
+`;
+
+    expect(run(PATH, text)).toEqual({ notes: [], errors: [], text });
+  });
+
+  it('gives a finished JAX-RS builder both timeouts', () => {
+    const text = `package shop;
+
+import jakarta.ws.rs.client.ClientBuilder;
+
+public final class Remote {
+  Object client() {
+    return ClientBuilder.newBuilder().build();
+  }
+}
+`;
+    const seconds = '(10, java.util.concurrent.TimeUnit.SECONDS)';
+
+    expect(run(PATH, text).text).toBe(
+      text.replace('newBuilder()', `newBuilder().connectTimeout${seconds}.readTimeout${seconds}`),
+    );
+  });
+});
+
+describe('httpWithoutTimeoutRecipe lookalikes', () => {
+  it('leaves a builder of the same name that is not the one of the JDK', () => {
+    const text = `package shop;
+
+public final class Remote {
+  Object open() {
+    return HttpRequest.newBuilder().build();
+  }
+}
+`;
+
+    expect(run(PATH, text)).toEqual({ notes: [], errors: [], text });
+  });
+});

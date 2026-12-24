@@ -39,7 +39,7 @@ function chainAfter(code: string, close: number): string[] {
     const found = NEXT_CALL.exec(code);
     const end = found === null ? -1 : closing(code, found.index + found[0].length - 1, '()');
     if (found !== null && end !== -1 && pending.length < LIMIT) {
-      names.push(found[1] ?? '');
+      names.push(...found.slice(1, 2));
       pending.push(end + 1);
     }
   }
