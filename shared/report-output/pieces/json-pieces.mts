@@ -113,7 +113,7 @@ function* prettyArray(items: readonly unknown[], indent: string): Generator<Piec
     yield `${index === 0 ? '' : ','}\n${inner}`;
     yield { child: item, indent: inner };
   }
-  yield items.length === 0 ? ']' : `\n${indent}]`;
+  yield `\n${indent}]`;
 }
 
 function* prettyObject(members: Members, indent: string): Generator<Piece> {

@@ -1,11 +1,8 @@
 import type { Reported } from './typed/extract-types.mts';
+import { capitalized } from '../../../naming/name-words.mts';
 
 const NON_NAME = /[^\p{L}\p{N}_$]+/gu;
 const FALLBACK_STEM = 'value';
-
-function capitalized(text: string): string {
-  return text === '' ? '' : `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
 
 export function lastSegment(label: string): string {
   const cleaned = label.replace(/\(.*$/u, '').replace(/#\d+$/u, '');
