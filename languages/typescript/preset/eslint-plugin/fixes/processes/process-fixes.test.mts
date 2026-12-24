@@ -162,6 +162,27 @@ tester.run('hermetic-git-in-tests fixes', hermeticGit, {
       filename: gitFile,
       code: lines(
         childProcess,
+        "execSync('git status', { env: { GIT_DIR: dir, ...process.env } });",
+      ),
+      errors: nonHermetic,
+      output: null,
+    },
+    {
+      filename: gitFile,
+      code: lines(
+        "import { execa } from 'execa';",
+        "execa('git', ['status'], { env: { HOME: home } });",
+      ),
+      errors: nonHermetic,
+      output: lines(
+        "import { execa } from 'execa';",
+        `execa('git', ['status'], { env: { ${dropped}, HOME: home, ${hermetic} } });`,
+      ),
+    },
+    {
+      filename: gitFile,
+      code: lines(
+        childProcess,
         "execFileSync('git', ['status'], { cwd: root, env: { PATH: '/bin' } });",
       ),
       errors: nonHermetic,

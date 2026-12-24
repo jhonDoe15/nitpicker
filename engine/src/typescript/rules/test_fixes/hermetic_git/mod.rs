@@ -13,7 +13,7 @@ use crate::typescript::rules::test_runtime::per_test::subprocess::{describe_subp
 use crate::typescript::rules::test_runtime::per_test::wrapper::describe_wrapper_call;
 
 const RULE: &str = "hermetic-git-in-tests";
-const MESSAGE: &str = "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1 and drops the inherited GIT_ variables, so neither the developer's global git config (commit signing, hooks) nor a git hook's GIT_DIR applies.";
+const MESSAGE: &str = "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.";
 const HERMETIC_KEYS: [&str; 2] = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"];
 
 fn environment_node<'s>(scopes: &Scopes<'_, 's>, options: Option<Node<'s>>) -> Option<Node<'s>> {

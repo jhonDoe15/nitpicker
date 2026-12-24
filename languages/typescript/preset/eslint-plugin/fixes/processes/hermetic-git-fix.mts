@@ -12,20 +12,68 @@ const WITHOUT_INHERITED_GIT =
   '...Object.fromEntries(Object.keys(process.env)' +
   ".filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]))";
 
-function inheritedEnvironment(
-  sourceCode: SourceCode,
-  value: TSESTree.ObjectExpression,
-): TSESTree.SpreadElement | undefined {
-  return value.properties.findLast(
-    (property): property is TSESTree.SpreadElement =>
-      property.type === AST_NODE_TYPES.SpreadElement &&
-      sourceCode.getText(property.argument) === 'process.env',
-  );
-}
-
 function assignments(keys: ReadonlySet<string | undefined>): string[] {
   return HERMETIC_VALUES.filter(([key]) => !keys.has(key)).map(
     ([key, value]) => `${key}: ${value}`,
+  );
+}
+
+function isProcessEnvSpread(
+  sourceCode: SourceCode,
+  property: TSESTree.ObjectLiteralElement,
+): boolean {
+  return (
+    property.type === AST_NODE_TYPES.SpreadElement &&
+    sourceCode.getText(property.argument) === 'process.env'
+  );
+}
+
+function mayCarryGit(sourceCode: SourceCode, property: TSESTree.ObjectLiteralElement): boolean {
+  return property.type === AST_NODE_TYPES.SpreadElement
+    ? !isProcessEnvSpread(sourceCode, property)
+    : keyName(property)?.startsWith('GIT_') === true;
+}
+
+function mergesEnv(options: TSESTree.ObjectExpression): boolean {
+  const call = options.parent;
+  return (
+    call.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.Identifier &&
+    call.callee.name.startsWith('execa')
+  );
+}
+
+function completing(
+  sourceCode: SourceCode,
+  value: TSESTree.ObjectExpression,
+  missing: string,
+  merged: boolean,
+): FixPlan | undefined {
+  const { properties } = value;
+  const at = properties.findLastIndex((property) => isProcessEnvSpread(sourceCode, property));
+  const first = properties.at(0);
+  const last = properties.at(-1);
+  const spread = properties[at];
+  if (spread !== undefined && last !== undefined) {
+    if (properties.slice(0, at).some((property) => mayCarryGit(sourceCode, property))) {
+      return undefined;
+    }
+    const after = sourceCode.text.slice(spread.range[1], last.range[1]);
+    return replacing(
+      [spread.range[1], last.range[1]],
+      `, ${WITHOUT_INHERITED_GIT}${after}, ${missing}`,
+    );
+  }
+  if (!merged) {
+    return addingProperty(sourceCode, value, missing);
+  }
+  if (first === undefined || last === undefined) {
+    return addingProperty(sourceCode, value, `${WITHOUT_INHERITED_GIT}, ${missing}`);
+  }
+  const written = sourceCode.text.slice(first.range[0], last.range[1]);
+  return replacing(
+    [first.range[0], last.range[1]],
+    `${WITHOUT_INHERITED_GIT}, ${written}, ${missing}`,
   );
 }
 
@@ -49,14 +97,5 @@ export function hermeticFix(
     return undefined;
   }
   const missing = assignments(new Set(value.properties.map(keyName))).join(', ');
-  const spread = inheritedEnvironment(sourceCode, value);
-  const last = value.properties.at(-1);
-  if (missing === '' || spread === undefined || last === undefined) {
-    return missing === '' ? undefined : addingProperty(sourceCode, value, missing);
-  }
-  const after = sourceCode.text.slice(spread.range[1], last.range[1]);
-  return replacing(
-    [spread.range[1], last.range[1]],
-    `, ${WITHOUT_INHERITED_GIT}${after}, ${missing}`,
-  );
+  return missing === '' ? undefined : completing(sourceCode, value, missing, mergesEnv(options));
 }
