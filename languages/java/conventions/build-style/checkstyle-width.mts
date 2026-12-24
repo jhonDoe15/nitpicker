@@ -5,12 +5,7 @@ import { appendAll } from '../../../../shared/lists/items.mjs';
 const CHECKSTYLE_DEFAULT_MAX = '80';
 
 function moduleName(module: XmlElement): string {
-  return (
-    (module.attrs['name'] ?? '')
-      .split('.')
-      .at(-1)
-      ?.replace(/Check$/u, '') ?? ''
-  );
+  return String((module.attrs['name'] ?? '').split('.').at(-1)).replace(/Check$/u, '');
 }
 
 function allModules(root: XmlElement): XmlElement[] {

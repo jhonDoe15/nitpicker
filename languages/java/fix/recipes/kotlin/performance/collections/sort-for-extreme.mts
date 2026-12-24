@@ -2,6 +2,7 @@ import { hasNonNullExtremes } from '../../project/kotlin-version.mts';
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
 import { closingIndex } from '../../shared/kotlin-scan.mts';
 import type { KotlinFound, ScannedKotlin } from '../../shared/kotlin-scan.mts';
+import { captured } from '../../shared/captured.mts';
 
 const SORT_CALL =
   /\.\s*(sorted|sortedDescending|sortedBy|sortedByDescending|sortedWith)(?=\s*[({])/gu;
@@ -58,9 +59,9 @@ function lineRest(code: string, from: number): string {
   return code.slice(from, newline === -1 ? code.length : newline);
 }
 
-function siteOf(code: string, match: RegExpMatchArray): Site | undefined {
-  const { index = 0, 0: head, 1: name = '' } = match;
-  const replacement = REPLACEMENTS[name];
+function siteOf(code: string, match: RegExpExecArray): Site | undefined {
+  const { index, 0: head } = match;
+  const replacement = REPLACEMENTS[captured(match, 1)];
   const nameEnd = index + head.length;
   const opening = OPENING.exec(code.slice(nameEnd));
   if (
@@ -71,7 +72,13 @@ function siteOf(code: string, match: RegExpMatchArray): Site | undefined {
     return undefined;
   }
   const open = nameEnd + opening[0].length - 1;
-  return { replacement, bracket: opening[1] ?? '', nameEnd, open, close: closingIndex(code, open) };
+  return {
+    replacement,
+    bracket: captured(opening, 1),
+    nameEnd,
+    open,
+    close: closingIndex(code, open),
+  };
 }
 
 function hasTrailingLambda(code: string, site: Site, end: number): boolean {
@@ -93,7 +100,7 @@ function argumentText(source: string, site: Site): string {
   return `(compareBy${separator}${source.slice(open, close + 1)})`;
 }
 
-function candidateAt(scanned: ScannedKotlin, match: RegExpMatchArray): Candidate | undefined {
+function candidateAt(scanned: ScannedKotlin, match: RegExpExecArray): Candidate | undefined {
   const { code, source } = scanned;
   const site = siteOf(code, match);
   if (site === undefined) {
@@ -116,7 +123,7 @@ function candidateAt(scanned: ScannedKotlin, match: RegExpMatchArray): Candidate
   const wrapped = replacement.shape === SELECTOR ? method.replace(/By/u, 'With') : method;
   return {
     orNull: take[1] !== 'first',
-    start: match.index ?? 0,
+    start: match.index,
     end,
     text: `.${wrapped}${argumentText(source, site)}`,
   };

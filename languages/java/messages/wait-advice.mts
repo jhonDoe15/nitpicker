@@ -51,7 +51,7 @@ function isTimedWait(finding: WaitFinding, projectRoot: string | undefined): boo
   if (text === undefined || line === undefined) {
     return false;
   }
-  const statement = text.slice(offsetOf(text, { line })).split(';')[0] ?? '';
+  const statement = String(text.slice(offsetOf(text, { line })).split(';')[0]);
   return TIMED_WAIT.test(statement) && !FIXED_WAIT.test(statement);
 }
 

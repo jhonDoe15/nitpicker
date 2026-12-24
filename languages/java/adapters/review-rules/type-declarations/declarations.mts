@@ -9,7 +9,8 @@ import {
 } from '../max-value-sums/source/source-file.mts';
 import { blankLiterals, importsOf, mainSourceTexts, packageOf } from '../java-sources.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-import { memberAt, textAt } from './members.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { memberAt } from './members.mts';
 import type { Member } from './members.mts';
 import type { FieldDecl, FileContext, MethodDecl, TypeDecl, TypeKind } from './types.mts';
 
@@ -76,10 +77,13 @@ function listAfter(
   if (at === undefined) {
     return [];
   }
-  const stops = [marks.get(IMPLEMENTS), marks.get(PERMITS), open]
-    .filter((stop): stop is number => stop !== undefined && stop > at)
-    .sort((left, right) => left - right);
-  return namesIn(source, { from: at + 1, to: stops[0] ?? open });
+  const stops = [marks.get(IMPLEMENTS), marks.get(PERMITS), open].filter(
+    (stop): stop is number => stop !== undefined && stop > at,
+  );
+  return namesIn(source, {
+    from: at + 1,
+    to: stops.reduce((low, stop) => Math.min(low, stop), open),
+  });
 }
 
 function headerOf(
@@ -146,7 +150,7 @@ function typeOf(source: BareSource, member: TypeMember, place: Place): TypeDecl 
     scope,
     imports: context.imports,
     file: context.file,
-    line: tokens[member.keyword + 1]?.line ?? 0,
+    line: Number(tokens[member.keyword + 1]?.line),
     body: member.body,
     superclass: header.superclass,
     interfaces: header.interfaces,

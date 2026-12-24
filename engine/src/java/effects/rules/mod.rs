@@ -6,6 +6,7 @@ pub mod dual_write;
 pub mod held_scope;
 pub mod loop_io;
 pub mod retry_write;
+pub mod static_access;
 
 use super::auth;
 use super::deleted::{SoftDelete, in_memory, query_filter};
@@ -68,6 +69,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     in_memory::run(program, &soft, &entities, &reported, report);
     auth::run(program, report);
     inheritance::run(program, report);
+    static_access::run(program, &summaries, report);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

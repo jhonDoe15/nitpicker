@@ -1,0 +1,14 @@
+{
+  "105a390e8e1d": {
+    "verdict": "true",
+    "reason": "The same `||` already tests `info.package == package` as its first operand, so the later operand adds nothing."
+  },
+  "bdf3fc2604c2": {
+    "verdict": "true",
+    "reason": "A guard six lines earlier returns for `<init>`, so the later test can never be true."
+  },
+  "4bd556c195b9": {
+    "verdict": "true",
+    "reason": "The seeded guard returns for `new`, so the second test is dead."
+  }
+}

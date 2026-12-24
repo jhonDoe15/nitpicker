@@ -48,6 +48,16 @@ function categories(findings: JavaFinding[]): Record<string, unknown> {
 }
 
 describe('readTestRuntimeFindings reach', () => {
+  it('reports nothing for a module whose build names no test source root', () => {
+    const findings = judge(
+      { 'src/test/java/shop/CartTest.java': javaSource('CartTest') },
+      { classes: ['shop.Cart'], tests: [['shop.CartTest', JUNIT_TEST]] },
+      { testSourceRoots: undefined, kotlinTestSourceRoots: undefined },
+    );
+
+    expect(findings).toEqual([]);
+  });
+
   it('passes a test that references a production class', () => {
     const findings = judge(
       { 'src/test/java/shop/CartTest.java': javaSource('CartTest') },

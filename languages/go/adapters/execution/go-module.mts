@@ -65,7 +65,7 @@ export function parseGoMod(text: string): GoMod {
     tools: entries.filter(([key]) => key === 'tool').map(([, value]) => unquoted(value)),
     requires: entries
       .filter(([key]) => key === 'require')
-      .map(([, value]) => unquoted(value.split(/\s+/u)[0] ?? value)),
+      .map(([, value]) => unquoted(value.replace(/\s.*$/u, ''))),
   };
 }
 

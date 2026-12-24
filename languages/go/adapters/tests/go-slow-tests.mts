@@ -18,7 +18,10 @@ import type {
   TestRun,
 } from '../go-types.mts';
 
-type SlowContext = Pick<GoContext, 'projectRoot' | 'settings' | 'snapshot' | 'testSeconds'> & {
+type SlowContext = Pick<
+  GoContext,
+  'environment' | 'projectRoot' | 'settings' | 'snapshot' | 'testSeconds'
+> & {
   baselineRoot?: string | undefined;
   reportRoot: string;
 };

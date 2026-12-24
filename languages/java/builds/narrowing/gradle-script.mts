@@ -1,4 +1,5 @@
 import type { GradleStatement } from '../typed/narrowing-types.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 type ScriptState = {
   readonly statements: GradleStatement[];
@@ -39,6 +40,10 @@ function flush(state: ScriptState): void {
   state.buffer = '';
 }
 
+function endsStatement(state: ScriptState, token: string): boolean {
+  return token === ';' || (token === '\n' && state.depth === 0 && !CONTINUES.test(state.buffer));
+}
+
 function consume(state: ScriptState, token: string): void {
   if (token === '{') {
     state.path.push(normalized(state.buffer));
@@ -46,10 +51,7 @@ function consume(state: ScriptState, token: string): void {
   } else if (token === '}') {
     flush(state);
     state.path.pop();
-  } else if (
-    token === ';' ||
-    (token === '\n' && state.depth === 0 && !CONTINUES.test(state.buffer))
-  ) {
+  } else if (endsStatement(state, token)) {
     flush(state);
   } else {
     state.depth += OPENERS.has(token) ? 1 : -Number(CLOSERS.has(token) && state.depth > 0);
@@ -67,5 +69,5 @@ export function gradleStatements(text: string): GradleStatement[] {
 }
 
 export function quotedGroups(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[1] ?? match[2] ?? '');
+  return [...text.matchAll(pattern)].map((match) => textOf(match[1] ?? match[2]));
 }

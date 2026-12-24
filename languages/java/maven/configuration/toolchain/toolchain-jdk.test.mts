@@ -96,6 +96,33 @@ describe('the JDK the build selects', () => {
     expect(toolchainJdkHome({ version: '(,11]' }, context)).toBe('/jdks/11');
   });
 
+  it('compares versions of different length number by number and keeps an open bound exclusive', () => {
+    const home = userHome(entry('17', 'a', '/jdks/17') + entry('21.0.2', 'a', '/jdks/21'));
+    const context = contextOf(home);
+
+    expect(toolchainJdkHome({ version: '(17,)' }, context)).toBe('/jdks/21');
+    expect(toolchainJdkHome({ version: '[17.0.0,17.0.1)' }, context)).toBe('/jdks/17');
+    expect(toolchainJdkHome({ version: '(21,21.0.2)' }, context)).toBeUndefined();
+  });
+
+  it('does not select a toolchain that declares no version for a required version', () => {
+    const home = userHome(
+      '<toolchain><type>jdk</type><provides><vendor>a</vendor><id/></provides>' +
+        '<configuration><jdkHome>/jdks/unversioned</jdkHome></configuration></toolchain>',
+    );
+
+    expect(toolchainJdkHome({ version: '17' }, contextOf(home))).toBeUndefined();
+    expect(toolchainJdkHome({ vendor: 'a' }, contextOf(home))).toBe('/jdks/unversioned');
+  });
+
+  it('leaves a reference it cannot expand in a jdkHome as written', () => {
+    const home = userHome(entry('17', 'a', '${env.UNSET_JDK}/${project.basedir}'));
+
+    expect(toolchainJdkHome({ version: '17' }, contextOf(home))).toBe(
+      '${env.UNSET_JDK}/${project.basedir}',
+    );
+  });
+
   it('finds no JDK when no toolchains file provides it', () => {
     const home = userHome(entry('11', 'temurin', '/jdks/11'));
 

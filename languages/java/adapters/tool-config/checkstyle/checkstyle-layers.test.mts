@@ -207,4 +207,10 @@ describe('layering the project Checkstyle config over nitpicker', () => {
       }),
     ).toThrow('The Checkstyle config must have a Checker module at its root, not TreeWalker');
   });
+
+  it('refuses a config whose root module has no name', () => {
+    expect(() =>
+      layerCheckstyle({ nitpickerText: NITPICKER, projectText: '<module/>', projectWins: true }),
+    ).toThrow(/^The Checkstyle config must have a Checker module at its root, not $/u);
+  });
 });

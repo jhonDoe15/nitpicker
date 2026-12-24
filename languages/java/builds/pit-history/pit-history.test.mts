@@ -12,6 +12,7 @@ import {
   pitHistoryOf,
   pitHistoryProperties,
 } from './pit-history.mts';
+import { sameBuildInputs } from './build-inputs.mts';
 
 const roots: string[] = [];
 const BUILD = { 'pom.xml': '<project/>', 'lib/build.gradle': "plugins { id 'java' }" };
@@ -177,5 +178,20 @@ describe('pitHistoryArguments', () => {
     ['a run outside a comparison', pitHistoryOf({}, '/p'), '/p/target'],
   ])('passes nothing with %s', (_, history, buildDirectory) => {
     expect(pitHistoryArguments(history, buildDirectory)).toEqual([]);
+  });
+});
+
+describe('sameBuildInputs', () => {
+  it('is false when a side is unknown or gone', () => {
+    const { base, head } = snapshots();
+
+    expect(
+      [
+        [undefined, base],
+        [head, undefined],
+        [path.join(head, 'gone'), base],
+        [head, path.join(base, 'gone')],
+      ].map(([one, other]) => sameBuildInputs(one, other)),
+    ).toEqual([false, false, false, false]);
   });
 });

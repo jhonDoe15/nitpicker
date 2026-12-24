@@ -15,10 +15,8 @@ import { mergeCheckstyleFiles } from './checkstyle/checkstyle-merge.mts';
 import { pmdLayerFiles } from './layer-files.mts';
 import { declaredToolChoices } from './declared/declared-choices.mts';
 
-function projectChoiceOf(
-  choice: ProjectChoice | ToolChoice | undefined,
-): ProjectChoice | undefined {
-  return choice !== undefined && 'projectWins' in choice ? choice : undefined;
+function isProjectChoice(choice: ProjectChoice | ToolChoice | undefined): choice is ProjectChoice {
+  return choice !== undefined && 'projectWins' in choice;
 }
 
 function toolChoiceOf(choice: ProjectChoice | ToolChoice | undefined): ToolChoice | undefined {
@@ -76,10 +74,7 @@ function checkstyleProperties({
   directory,
   checkstyleBase,
 }: PropertyDirectories & { checkstyle: ProjectChoice | undefined }): string[] {
-  if (checkstyle === undefined) {
-    return [];
-  }
-  if (checkstyle.project === undefined) {
+  if (checkstyle?.project === undefined) {
     return [];
   }
   const merged = path.join(directory, 'checkstyle-merged.xml');
@@ -110,7 +105,7 @@ export function toolConfigProperties(
   { directory, checkstyleBase }: PropertyDirectories,
 ): string[] {
   const choices = toolConfigChoices(projectRoot, policy);
-  const pmdChoice = projectChoiceOf(choices['pmd']);
+  const pmdChoice = [choices['pmd']].find(isProjectChoice);
   const pmd = pmdLayerFiles({
     projectWins: true,
     ...pmdChoice,
@@ -125,7 +120,7 @@ export function toolConfigProperties(
       ? []
       : [`-Pnitpicker.pmd.overlaidRules=${pmd.overlaid.join(',')}`]),
     ...checkstyleProperties({
-      checkstyle: projectChoiceOf(choices['checkstyle']),
+      checkstyle: [choices['checkstyle']].find(isProjectChoice),
       directory,
       checkstyleBase,
     }),

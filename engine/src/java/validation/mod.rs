@@ -1,5 +1,8 @@
 //! `ConfigurationPropertiesNotValidated` (#5012): Spring Boot checks the constraints of a `@ConfigurationProperties`
 //! class only when the class is `@Validated`, so without it the application starts with any value.
+mod nested;
+mod shape;
+
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use crate::engine::{FileRule, Project};
@@ -11,6 +14,8 @@ use crate::java::wiring::in_main;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tree_sitter::Node;
+
+pub use nested::NestedConstraintsNotCascaded;
 
 pub const ID: &str = "ConfigurationPropertiesNotValidated";
 

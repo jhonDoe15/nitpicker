@@ -1,12 +1,17 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { lineAt, openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { between } from '../max-value-sums/source/source-file.mts';
-import { declaredIn, enclosingOpeners, walkWhile } from './declarations.mts';
+import { declaredIn, enclosingOpeners } from './declarations.mts';
+import { walkWhile } from './model/walk.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
-import type { MethodInfo, Nullable } from './declarations.mts';
+import type { Nullable } from './declarations.mts';
+import type { MethodInfo } from './model/methods.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
 const RETURN = 'return';
 const NULL_INIT_TOKENS = 4;
-const NULL_INIT_END = 3;
+const NULL_INIT = ['=', 'null', ';'];
 const STUB_TOKENS = 3;
 const EXIT_SPAN = 8;
 const NULLABLE_ANNOTATIONS = /^(?:CheckForNull|NonNull\w*|NotNull|Nonnull|Null\w*)$/u;
@@ -14,7 +19,7 @@ const SKIPPED_RETURNS =
   /^(?:void|boolean|byte|short|int|long|char|float|double|Boolean|Optional\w*)(?:<.*>)?$/u;
 
 function typeToken(token: Token | undefined): boolean {
-  return token?.kind === 'identifier' || '.<>,?'.includes(token?.text ?? '#');
+  return token?.kind === 'identifier' || '.<>,?'.includes(String(token?.text));
 }
 
 export function newBefore(tokens: readonly Token[], paren: number): boolean {
@@ -24,34 +29,42 @@ export function newBefore(tokens: readonly Token[], paren: number): boolean {
 }
 
 function directlyIn(source: SourceFile, index: number, bodyOpen: number): boolean {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   const chain = enclosingOpeners(opener, index);
   const stop = chain.indexOf(bodyOpen);
-  return !(stop < 0 ? chain : chain.slice(0, stop)).some((open) => {
+  return !chain.slice(0, stop).some((open) => {
     const lambda = tokens[open - 1]?.text === '->';
-    const anonymous = tokens[open - 1]?.text === ')' && newBefore(tokens, partner[open - 1] ?? 0);
+    const anonymous =
+      tokens[open - 1]?.text === ')' && newBefore(tokens, partnerAt(source, open - 1));
     return tokens[open]?.text === '{' && (lambda || anonymous);
   });
 }
 
-function guardsParameter(source: SourceFile, frame: Frame, at: number): boolean {
-  const { tokens, partner } = source;
-  const block = source.opener[at] ?? -1;
-  const bare = tokens[at - 1]?.text === ')' && tokens[(partner[at - 1] ?? 0) - 1]?.text === 'if';
-  const close = tokens[block]?.text === '{' && !bare ? block - 1 : at - 1;
-  const open = partner[close] ?? -1;
-  const names = new Set(frame.params.map(({ name }) => name));
-  const condition = tokens.slice(open + 1, close).map(({ text }) => text);
-  const nullParameter = condition.some(
+function conditionClose(source: SourceFile, at: number): number {
+  const { tokens } = source;
+  const block = openerAt(source, at);
+  const bare =
+    textAt(tokens, at - 1) === ')' && textAt(tokens, partnerAt(source, at - 1) - 1) === 'if';
+  return textAt(tokens, block) === '{' && !bare ? block - 1 : at - 1;
+}
+
+function comparesToNull(condition: readonly string[], names: ReadonlySet<string>): boolean {
+  return condition.some(
     (text, index) =>
       names.has(text) && condition[index + 1] === '==' && condition[index + 2] === 'null',
   );
-  return (
-    tokens[close]?.text === ')' &&
-    tokens[open - 1]?.text === 'if' &&
-    nullParameter &&
-    !condition.includes('&&')
-  );
+}
+
+function guardsParameter(source: SourceFile, frame: Frame, at: number): boolean {
+  const { tokens } = source;
+  const close = conditionClose(source, at);
+  const open = partnerAt(source, close);
+  if (textAt(tokens, close) !== ')' || textAt(tokens, open - 1) !== 'if') {
+    return false;
+  }
+  const names = new Set(frame.params.map(({ name }) => name));
+  const condition = tokens.slice(open + 1, close).map(({ text }) => text);
+  return comparesToNull(condition, names) && !condition.includes('&&');
 }
 
 function afterExit(tokens: readonly Token[], at: number): boolean {
@@ -82,24 +95,25 @@ function returnsNull(source: SourceFile, frame: Frame): number | undefined {
 }
 
 function statementBounds(source: SourceFile, assignment: number, bodyOpen: number): Span {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   if (opener[assignment] === bodyOpen) {
     const end = tokens.findIndex((token, at) => at > assignment && token.text === ';');
     return { from: assignment, to: end };
   }
-  const open = enclosingOpeners(opener, assignment).find((at) => opener[at] === bodyOpen) ?? -1;
-  return { from: open, to: partner[open] ?? -1 };
+  const chain = enclosingOpeners(opener, assignment);
+  const open = lastOf(chain.slice(0, chain.indexOf(bodyOpen)), assignment);
+  return { from: open, to: partnerAt(source, open) };
 }
 
 function onlyOnSomePath(source: SourceFile, assignment: number, bodyOpen: number): boolean {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const { from, to } = statementBounds(source, assignment, bodyOpen);
-  const keyword = (partner[from - 1] ?? -1) - 1;
+  const keyword = partnerAt(source, from - 1) - 1;
   return (
-    tokens[from - 1]?.text === ')' &&
-    tokens[keyword]?.text === 'if' &&
-    tokens[keyword - 1]?.text !== 'else' &&
-    tokens[to + 1]?.text !== 'else'
+    textAt(tokens, from - 1) === ')' &&
+    textAt(tokens, keyword) === 'if' &&
+    textAt(tokens, keyword - 1) !== 'else' &&
+    textAt(tokens, to + 1) !== 'else'
   );
 }
 
@@ -109,9 +123,7 @@ function isNullInit(source: SourceFile, bodyOpen: number, index: number): boolea
   return (
     opener[index] === bodyOpen &&
     tokens[index]?.kind === 'identifier' &&
-    tokens[index + 1]?.text === '=' &&
-    tokens[index + 2]?.text === 'null' &&
-    tokens[index + NULL_INIT_END]?.text === ';' &&
+    NULL_INIT.every((text, offset) => textAt(tokens, index + 1 + offset) === text) &&
     (before?.kind === 'identifier' || before?.text === '>')
   );
 }
@@ -122,7 +134,7 @@ function localReturnLine(source: SourceFile, frame: Frame): number | undefined {
     isNullInit(source, bodyOpen, index),
   );
   for (const index of inits) {
-    const name = source.tokens[index]?.text ?? '';
+    const name = textAt(source.tokens, index);
     const found = assignedOnSomePaths(source, frame, { name, from: index + NULL_INIT_TOKENS });
     if (found !== undefined) {
       return found;
@@ -134,7 +146,7 @@ function localReturnLine(source: SourceFile, frame: Frame): number | undefined {
 type Local = { readonly name: string; readonly from: number };
 
 function nextText(tokens: readonly Token[], index: number): string {
-  return tokens[index + 1]?.text ?? '';
+  return textAt(tokens, index + 1);
 }
 
 function mentionsOf(
@@ -201,7 +213,7 @@ export function nullableOf(
   if (local !== undefined) {
     return { why: 'local', line: local };
   }
-  const nameLine = source.tokens[method.frame.open - 1]?.line ?? 0;
+  const nameLine = lineAt(source, method.frame.open - 1, 0);
   const tag = documented.get(`${method.name}:${String(nameLine)}`);
   return tag !== undefined && !dependsOnFlag(source, method, tag)
     ? { why: 'javadoc', line: nameLine }

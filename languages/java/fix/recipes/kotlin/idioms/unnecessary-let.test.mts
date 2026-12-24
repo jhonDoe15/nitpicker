@@ -46,3 +46,10 @@ describe('unnecessaryLetRecipe', () => {
     expect(fix(`${text}\n`)).toBe(`${text}\n`);
   });
 });
+
+describe('unnecessaryLetRecipe on unfinished code', () => {
+  it('keeps a let whose lambda is never closed', () => {
+    const open = 'fun f() { x.let { it.c\n';
+    expect(fix(open)).toBe(open);
+  });
+});

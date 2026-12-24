@@ -389,6 +389,8 @@
                         "repository-hygiene/migration-changed",
                         "migration-not-null",
                         "repository-hygiene/migration-not-null",
+                        "test-asserts-a-mock",
+                        "repository-hygiene/test-asserts-a-mock",
                         "start-schema-push",
                         "repository-hygiene/start-schema-push",
                         "foreign-key-index",
@@ -1657,6 +1659,7 @@
                     "migration-not-null",
                     "foreign-key-index",
                     "field-limit-mismatch",
+                    "test-asserts-a-mock",
                     "start-schema-push",
                     "musl-default-allocator",
                     "lint-check-suppressed-everywhere",
@@ -1685,7 +1688,9 @@
                     "repeated-format",
                     "restated-list",
                     "second-library",
-                    "helper-copy"
+                    "helper-copy",
+                    "restated-schema",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -1923,6 +1928,7 @@
                     "migration-not-null",
                     "foreign-key-index",
                     "field-limit-mismatch",
+                    "test-asserts-a-mock",
                     "start-schema-push",
                     "musl-default-allocator",
                     "lint-check-suppressed-everywhere",
@@ -1951,7 +1957,9 @@
                     "repeated-format",
                     "restated-list",
                     "second-library",
-                    "helper-copy"
+                    "helper-copy",
+                    "restated-schema",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -2118,6 +2126,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -2197,6 +2207,10 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2430,6 +2444,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -2509,6 +2525,10 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2638,6 +2658,7 @@
                             "effects/DeletedItemInMemory",
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
+                            "effects/StaticIoAccess",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -2907,6 +2928,8 @@
                         "repository-hygiene/migration-changed",
                         "migration-not-null",
                         "repository-hygiene/migration-not-null",
+                        "test-asserts-a-mock",
+                        "repository-hygiene/test-asserts-a-mock",
                         "start-schema-push",
                         "repository-hygiene/start-schema-push",
                         "foreign-key-index",
@@ -3119,6 +3142,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -3198,6 +3223,10 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3277,8 +3306,7 @@
               "sourceRoots": false,
               "testRoots": false,
               "excludedGlobs": false,
-              "entryPoints": false,
-              "sharedRoots": false
+              "entryPoints": false
             }
           },
           "tools": {
@@ -3374,6 +3402,8 @@
                             "repository-hygiene/migration-changed",
                             "migration-not-null",
                             "repository-hygiene/migration-not-null",
+                            "test-asserts-a-mock",
+                            "repository-hygiene/test-asserts-a-mock",
                             "start-schema-push",
                             "repository-hygiene/start-schema-push",
                             "foreign-key-index",
@@ -3453,6 +3483,10 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "restated-schema",
+                            "structure/restated-schema",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3487,23 +3521,7 @@
           "java": false,
           "testConsole": false,
           "protocols": false
-        },
-        "allOf": [
-          {
-            "if": {
-              "not": {
-                "required": ["history"],
-                "properties": {
-                  "history": {
-                    "required": ["coChange"],
-                    "properties": { "coChange": { "const": true } }
-                  }
-                }
-              }
-            },
-            "then": { "properties": { "layout": { "properties": { "featureRoots": false } } } }
-          }
-        ]
+        }
       }
     }
   ],
@@ -3797,6 +3815,8 @@
         "repository-hygiene/foreign-key-index",
         "field-limit-mismatch",
         "repository-hygiene/field-limit-mismatch",
+        "test-asserts-a-mock",
+        "repository-hygiene/test-asserts-a-mock",
         "start-schema-push",
         "repository-hygiene/start-schema-push",
         "musl-default-allocator",
@@ -3842,7 +3862,11 @@
         "second-library",
         "structure/second-library",
         "helper-copy",
-        "structure/helper-copy"
+        "structure/helper-copy",
+        "restated-schema",
+        "structure/restated-schema",
+        "list-item-fetch",
+        "structure/list-item-fetch"
       ]
     }
   }

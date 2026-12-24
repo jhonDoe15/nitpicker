@@ -15,7 +15,7 @@ const generatedFile: (scanned: ScannedKotlin) => boolean = untypedGeneratedFile;
 
 type KotlinOptions = {
   readonly id: string;
-  readonly rules: readonly RuleRef[];
+  readonly rules: readonly [RuleRef, ...RuleRef[]];
   readonly safety?: string;
   readonly where?: 'main' | 'test' | 'both';
   readonly keepComments?: true;
@@ -62,8 +62,8 @@ function planFile(
       const entry = byRule.get(rule ?? '') ?? rules[0];
       function findingAt(at: number): RecipeFix['finding'] {
         return {
-          tool: entry?.tool ?? '',
-          rule: entry?.rule ?? '',
+          tool: entry.tool,
+          rule: entry.rule,
           path: name,
           line: lineAt(text, at),
         };

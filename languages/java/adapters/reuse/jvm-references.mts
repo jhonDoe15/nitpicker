@@ -43,6 +43,10 @@ function preferred<Candidate extends { module?: string | undefined }>(
   return candidates.find((candidate) => candidate.module === module) ?? candidates[0];
 }
 
+export function memberKey(file: string, owner: string, name: string): string {
+  return JSON.stringify([file, owner, name]);
+}
+
 export function typeFile(index: ProjectIndex, fqn: string, module: string): string {
   return preferred(index.types.get(fqn) ?? [], module)?.file ?? '';
 }
@@ -53,7 +57,7 @@ function addDefinition(
   { name, kind, owner }: { name: string; kind: string; owner?: string | undefined },
 ): void {
   if (owner !== undefined) {
-    index.members.add(`${file}\0${owner}.${name}`);
+    index.members.add(memberKey(file, owner, name));
     return;
   }
   const type = TYPE_KINDS.has(kind);

@@ -3,7 +3,7 @@ import { declaredTypes } from '../types/declared-types.mts';
 import type { SourceView } from '../log-forging/evidence/method-headers.mts';
 
 const LAZY = /\bif\s*\(\s*(?:[\w$]+\.)?([\w$]+)\s*==\s*null\s*\)\s*\{/gu;
-const ASSIGNMENT = /^\s*(?:[\w$]+\.)?([\w$]+)\s*=(?!=)\s*([^;]+);\s*$/u;
+const ASSIGNMENT = /^\s*(?:[\w$]+\.)?([\w$]+)\s*=(?!=)([^;]+);\s*$/u;
 const COMMENTS = /("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
 const BOXED = new Set('String Integer Long Short Byte Boolean Character Float Double'.split(' '));
 const LITERAL = String.raw`(?:"(?:[^"\\]|\\.)*"|-?\d[\w.]*|true|false|[A-Z][\w$]*(?:\.[A-Z][A-Z0-9_]*)+)`;
@@ -26,19 +26,7 @@ type Block = {
   readonly isEnum: (name: string) => boolean;
 };
 
-function readsConfiguration(block: Block, value: string): boolean {
-  if (new RegExp(`^${LITERAL}$`, 'u').test(value)) {
-    return true;
-  }
-  const [, owner, conversion, inner] = CONVERSION.exec(value) ?? [];
-  if (owner !== undefined) {
-    const converts = BOXED.has(owner) || (conversion === 'valueOf' && block.isEnum(owner));
-    return converts && readsConfiguration(block, String(inner).trim());
-  }
-  const system = SYSTEM.exec(value)?.[1];
-  if (system !== undefined) {
-    return LITERALS.test(system.trim());
-  }
+function getsConfiguration(block: Block, value: string): boolean {
   const [, receiver, method, keys] = GETTER.exec(value) ?? [];
   if (
     receiver === undefined ||
@@ -56,6 +44,29 @@ function readsConfiguration(block: Block, value: string): boolean {
         : CONFIGURATION.test(type),
     )
   );
+}
+
+function readsSource(block: Block, value: string): boolean {
+  const system = SYSTEM.exec(value)?.[1];
+  return system === undefined ? getsConfiguration(block, value) : LITERALS.test(system.trim());
+}
+
+function readsConfiguration(block: Block, value: string): boolean {
+  const layers = [value];
+  for (const layer of layers) {
+    const [, owner, conversion, inner] = CONVERSION.exec(layer) ?? [];
+    if (
+      owner !== undefined &&
+      (BOXED.has(owner) || (conversion === 'valueOf' && block.isEnum(owner)))
+    ) {
+      layers.push(String(inner).trim());
+    }
+  }
+  const core = layers.at(-1) ?? value;
+  if (new RegExp(`^${LITERAL}$`, 'u').test(core)) {
+    return true;
+  }
+  return !CONVERSION.test(core) && readsSource(block, core);
 }
 
 function immutable(block: Block, field: string): boolean {

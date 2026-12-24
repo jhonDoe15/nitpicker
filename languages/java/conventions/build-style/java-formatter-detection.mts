@@ -71,19 +71,16 @@ function chainFlag(step: FormatterStep, name: string, reading: Reading): Optiona
 }
 
 function stepDeclaration(step: FormatterStep, reading: Reading): FormatterEntry {
-  const style = step.chain.find(({ name }) => name === 'style');
-  const aosp =
-    step.chain.some(({ name }) => name === 'aosp') || unquoted(style?.argument ?? '') === 'aosp';
-  if (
-    step.name === 'palantirjavaformat' &&
-    [GOOGLE_STYLE, 'aosp'].includes(unquoted(style?.argument ?? ''))
-  ) {
+  const style = unquoted(step.chain.find(({ name }) => name === 'style')?.argument ?? '');
+  const aosp = style === 'aosp' || step.chain.some(({ name }) => name === 'aosp');
+  const palantir = step.name === 'palantirjavaformat';
+  if (palantir && [GOOGLE_STYLE, 'aosp'].includes(style)) {
     return { formatter: GOOGLE_STYLE, aosp };
   }
-  const formatter = step.name === 'palantirjavaformat' ? PALANTIR_STYLE : GOOGLE_STYLE;
+  const formatter = palantir ? PALANTIR_STYLE : GOOGLE_STYLE;
   return {
     formatter,
-    aosp: formatter === GOOGLE_STYLE && aosp,
+    aosp: !palantir && aosp,
     ...stepFormatterDetails(formatter, {
       version: versionValue(step.version, reading),
       formatJavadoc: chainFlag(step, 'formatJavadoc', reading),
@@ -167,15 +164,13 @@ function pluralityDeclaration(
   declarations: Declaration[],
   { notes, votes }: { notes: string[]; votes: Readonly<Record<string, number>> },
 ): Declared | undefined {
-  const counts = Object.groupBy(declarations, ({ formatter }) => formatter);
-  const ranked = Object.entries(counts)
-    .flatMap(([name, group]) => (group === undefined ? [] : [[name, group] as const]))
-    .sort(
-      ([leftName, left], [rightName, right]) =>
-        right.length - left.length ||
-        (votes[rightName] ?? 0) - (votes[leftName] ?? 0) ||
-        preferenceRank(leftName) - preferenceRank(rightName),
-    );
+  const counts = Map.groupBy(declarations, ({ formatter }) => formatter);
+  const ranked = [...counts].sort(
+    ([leftName, left], [rightName, right]) =>
+      right.length - left.length ||
+      (votes[rightName] ?? 0) - (votes[leftName] ?? 0) ||
+      preferenceRank(leftName) - preferenceRank(rightName),
+  );
   const [first, second] = ranked;
   if (first === undefined) {
     return undefined;
@@ -245,9 +240,9 @@ export function declaredJavaFormatter(
       pluralityDeclaration(declarations, { notes, votes }) ?? outsideDeclaration(source, votes),
     notes: [
       ...notes,
-      ...results
-        .filter(({ failure }) => failure !== undefined)
-        .map(({ file, failure }) => `Could not read ${file}: ${failure ?? ''}`),
+      ...results.flatMap(({ file, failure }) =>
+        failure === undefined ? [] : [`Could not read ${file}: ${failure}`],
+      ),
       ...(skipped === 0
         ? []
         : [

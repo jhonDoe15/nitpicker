@@ -142,3 +142,26 @@ describe('kotlinForwardingWrapperRecipe', () => {
     ]);
   });
 });
+
+describe('kotlinForwardingWrapperRecipe signatures', () => {
+  it('rewrites a caller on a last line that has no line break', () => {
+    expect(
+      fix({ [MAIN]: 'private fun old(x: Int) = now(x)\nfun now(x: Int) = x\nfun use() = old(1)' }),
+    ).toEqual({ [MAIN]: 'fun now(x: Int) = x\nfun use() = now(1)' });
+  });
+  it('accepts a private target that only its own file uses', () => {
+    expect(
+      fix({
+        [MAIN]:
+          'private fun old(x: Int) = now(x)\nprivate fun now(x: Int) = x\nfun use() = old(1)\n',
+      }),
+    ).toEqual({ [MAIN]: 'private fun now(x: Int) = x\nfun use() = now(1)\n' });
+  });
+  it.each([
+    'private fun old(x: Int): Int\nfun now(x: Int): Int = x\n',
+    'private fun old(x: Int): Int',
+    'private fun old(x: Int): Int = now(x)',
+  ])('keeps a function it cannot replace: %s', (text) => {
+    expect(fix({ [MAIN]: text })).toEqual({ [MAIN]: text });
+  });
+});

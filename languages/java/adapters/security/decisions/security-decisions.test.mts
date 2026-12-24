@@ -49,6 +49,43 @@ class Exports {
     return header.equalsIgnoreCase("json"); // kept
   }
 
+  boolean first(String[] parts) {
+    return parts[0].equalsIgnoreCase("csv"); // idle
+  }
+
+  boolean fast(String sent) {
+    return Mode.FAST.name().equalsIgnoreCase(sent); // idle
+  }
+
+  private static final boolean CSV = "csv".equalsIgnoreCase(FORMAT); // kept
+
+  void load(Environment env) {
+    if (poolSize == null) {
+      poolSize = 4; // lazy
+    }
+    if (poolSize == null) {
+      poolSize   =   4   ; // lazy
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(Integer.parseInt(env.getProperty("pool.size"))); // lazy
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(Registry.parseAndRegister("pool")); // shared
+    }
+    if (poolSize == null) {
+      poolSize = Registry.valueOf(env.getProperty("pool.size")); // shared
+    }
+    if (poolSize == null) {
+      poolSize = ; // shared
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(env.getProperty("pool.size")); // lazy
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(env.getString("pool.size")); // shared
+    }
+  }
+
   void start(Settings config, Registry registry) {
     if (poolSize == null) {
       poolSize = Integer.parseInt(config.get("pool.size", "4")); // lazy
@@ -84,7 +121,7 @@ function linesMarked(mark: string): number[] {
   return SOURCE.split('\n').flatMap((line, index) => (line.endsWith(mark) ? [index + 1] : []));
 }
 
-function logOf(rule: string, lines: readonly number[]): SarifLog {
+function logOf(rule: string, lines: readonly number[], uri = FILE): SarifLog {
   return {
     runs: [
       {
@@ -92,7 +129,7 @@ function logOf(rule: string, lines: readonly number[]): SarifLog {
           ruleId: rule,
           locations: [
             {
-              physicalLocation: { artifactLocation: { uri: FILE }, region: { startLine: line } },
+              physicalLocation: { artifactLocation: { uri }, region: { startLine: line } },
             },
           ],
         })),
@@ -101,9 +138,14 @@ function logOf(rule: string, lines: readonly number[]): SarifLog {
   };
 }
 
-function keptLines(rule: string, lines: readonly number[], compiler?: unknown): unknown[] {
+function keptLines(
+  rule: string,
+  lines: readonly number[],
+  compiler?: unknown,
+  uri = FILE,
+): unknown[] {
   const projectRoot = projectWith({ [FILE]: SOURCE });
-  const log = withoutIdleSecurity(logOf(rule, lines), {
+  const log = withoutIdleSecurity(logOf(rule, lines, uri), {
     projectRoot,
     sourceRoots: ['src/main/java'],
     compiler,
@@ -140,5 +182,14 @@ describe('withoutIdleSecurity', () => {
   it('keeps other rules and rows it cannot read', () => {
     expect(keptLines('SQL_INJECTION_JDBC', [9])).toEqual([9]);
     expect(keptLines('IMPROPER_UNICODE', [900])).toEqual([900]);
+    expect(keptLines('LI_LAZY_INIT_STATIC', [900])).toEqual([900]);
   });
+
+  it.each(['src/main/java/lab/Gone.java', 'target/classes/lab/Exports.class'])(
+    'keeps a row whose source it cannot read: %s',
+    (uri) => {
+      expect(keptLines('IMPROPER_UNICODE', [9], undefined, uri)).toEqual([9]);
+      expect(keptLines('LI_LAZY_INIT_STATIC', [9], undefined, uri)).toEqual([9]);
+    },
+  );
 });

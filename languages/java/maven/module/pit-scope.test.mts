@@ -114,3 +114,18 @@ describe('pitRunTargets', () => {
     ]);
   });
 });
+
+describe('a class directory that is a file', () => {
+  it('is reported instead of read as empty', () => {
+    const root = project({ classes: 'not a directory' });
+
+    expect(() =>
+      scopedPitTargets({
+        classDirectory: path.join(root, 'classes'),
+        sourceRoots: [],
+        projectRoot: root,
+        mutationScope: undefined,
+      }),
+    ).toThrow('ENOTDIR');
+  });
+});

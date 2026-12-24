@@ -12,7 +12,7 @@ const HEAD = /([^{};(=]*)\(/y;
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'synchronized', 'try', 'else']);
 const KOTLIN_NAME = /`([^`]+)`\s*$|(\w+)\s*$/;
 const JAVA_NAME = /(\w+)\s*$/;
-const AFTER_PARAMETERS: Record<string, RegExp> = {
+const AFTER_PARAMETERS = {
   java: /\s*(?:throws[^{;]*)?(\{)/y,
   kotlin: /\s*(?::[^={]*)?([{=])/y,
 };
@@ -31,7 +31,7 @@ function lineIndent(code: string, index: number): number {
 
 function expressionEnd(code: string, from: number, indent: number): number {
   const lines = code.slice(from).split('\n');
-  let offset = from + (lines[0] ?? '').length;
+  let offset = from + String(lines[0]).length;
   for (const line of lines.slice(1)) {
     if (line.trim() !== '' && line.search(/\S/) <= indent) {
       return offset;
@@ -52,10 +52,7 @@ function bodyOf({
   indent: number;
   language: string;
 }): string | undefined {
-  const pattern = AFTER_PARAMETERS[language];
-  if (pattern === undefined) {
-    return undefined;
-  }
+  const pattern = language === KOTLIN ? AFTER_PARAMETERS.kotlin : AFTER_PARAMETERS.java;
   pattern.lastIndex = afterParameters;
   const match = pattern.exec(code);
   if (match === null) {
@@ -82,13 +79,13 @@ type Method = { name: string; body: string; open: number };
 
 function methodAfter(code: string, from: number, language: string): Method | undefined {
   ANNOTATIONS.lastIndex = from;
-  const skipped = ANNOTATIONS.exec(code)?.[0].length ?? 0;
+  const skipped = String(ANNOTATIONS.exec(code)?.[0]).length;
   HEAD.lastIndex = from + skipped;
   const match = HEAD.exec(code);
-  const name = match === null ? undefined : nameOf(match[1] ?? '', language);
   if (match === null) {
     return undefined;
   }
+  const name = nameOf(String(match[1]), language);
   if (name === undefined || KEYWORDS.has(name)) {
     return undefined;
   }

@@ -85,3 +85,13 @@ describe('the compile errors of a failed build', () => {
     expect(compileErrorsOf('not an error')).toEqual([]);
   });
 });
+
+describe('the preset in a compile error notice', () => {
+  it('is named as written when it has no display name', () => {
+    expect([presetLabel(), presetLabel('kotlin'), presetLabel('scala')]).toEqual([
+      'Java',
+      'Kotlin',
+      'scala',
+    ]);
+  });
+});

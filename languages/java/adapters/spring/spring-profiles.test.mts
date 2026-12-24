@@ -226,6 +226,17 @@ describe('profile name words', () => {
   });
 });
 
+describe('a test document for every profile but one', () => {
+  it('does not count the excluded profile as used by the tests', () => {
+    expect(
+      flaggedFiles({
+        ...onProfile('qa'),
+        'src/test/resources/application.yml': "spring.config.activate.on-profile: '!qa'\n",
+      }),
+    ).toEqual([MAIN_YAML]);
+  });
+});
+
 describe('readTestProfiles in a Git checkout', () => {
   it('reads the test sources of the checkout, not ignored folders or nested checkouts', () => {
     function active(name: string): string {

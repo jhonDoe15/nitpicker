@@ -38,12 +38,12 @@ export function isForwarder({ kind, annotations, code }: Member): boolean {
   if (found === undefined || found['name'] !== found['called']) {
     return false;
   }
-  const names = parameterNames(found['parameters'] ?? '');
-  const passed = (found['arguments'] ?? '')
+  const names = parameterNames(String(found['parameters']));
+  const passed = String(found['arguments'])
     .split(',')
     .map((argument) => argument.trim())
     .filter((argument) => argument !== '');
-  const delegate = found['delegate'] ?? '';
+  const delegate = String(found['delegate']);
   return !SELF.has(delegate) && !names.includes(delegate) && names.join() === passed.join();
 }
 

@@ -102,3 +102,12 @@ describe('classSummaries', () => {
     ).toEqual(['demo/A']);
   });
 });
+
+describe('a class file without a superclass', () => {
+  it('names none, as a module descriptor does', () => {
+    const classes = compiled({ 'module-info.java': 'module demo {}' });
+    const summary = classSummary(readFileSync(path.join(classes, 'module-info.class')));
+
+    expect([summary.name, summary.superName]).toEqual(['module-info', undefined]);
+  });
+});

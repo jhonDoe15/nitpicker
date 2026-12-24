@@ -23,7 +23,10 @@ const NULL_OR_EMPTY_TYPES = new Set([
 const OR_EMPTY_TYPES = new Set(COLLECTIONS);
 
 function declaredNullable(code: string, chain: string, known: ReadonlySet<string>): boolean {
-  const name = chain.split(/\?\.|\./u).at(-1) ?? '';
+  const name = chain
+    .split(/\?\.|\./u)
+    .slice(-1)
+    .join('');
   const declaration = new RegExp(
     String.raw`(?<![\w.])${escapeRegExp(name)}\s*:\s*(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\s*(?:<[^()=]*>)?\s*\?`,
     'gu',

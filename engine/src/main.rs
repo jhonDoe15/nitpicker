@@ -6,6 +6,7 @@ mod helpers;
 mod java;
 mod migrations;
 mod mirrored;
+mod mocked;
 mod persisted;
 mod near;
 mod rust;
@@ -62,6 +63,7 @@ fn run(command: &str, rest: &[String]) {
         "rust-reuse" => rust::cli::reuse(rest),
         "rust-starts" => rust::starts::command::run(rest),
         "stated-values" => stated::run(rest),
+        "list-item-fetch" => typescript::row_fetches::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -87,6 +89,7 @@ fn run(command: &str, rest: &[String]) {
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
         "mirrored-expectations" => mirrored::run(rest),
+        "mock-assertions" => mocked::run(rest),
         "helpers" => helpers::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),
