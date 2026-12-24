@@ -152,6 +152,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
+  'test-asserts-a-mock': [
+    'A Java test whose every assertion reads what a mock returns.',
+    'The mock answers from its stubbing or its defaults, so the test passes whatever the code under test does.',
+    'Assert what production code returned or changed; mock only its collaborators.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',

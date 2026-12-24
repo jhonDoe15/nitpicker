@@ -95,6 +95,14 @@ impl Kinds {
         REDIS_TYPES.contains(&&label[..label.find('.').unwrap_or(0)])
     }
 
+    /// Whether values of the type are clients: the table lists it, or a framework implements it.
+    pub fn is_client(&self, kind: &str) -> bool {
+        let header = self.index.header(kind);
+        table::entries().iter().any(|entry| self.index.is_subtype(kind, &entry.owner))
+            || header.annotated(MAPPER)
+            || CLIENT_TYPES.iter().any(|client| header.annotated(client))
+    }
+
     pub fn is_repository(&self, owner: &str) -> bool {
         self.index.is_subtype(owner, "org/springframework/data/repository/Repository")
     }

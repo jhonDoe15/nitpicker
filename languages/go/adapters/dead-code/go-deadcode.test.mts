@@ -107,6 +107,7 @@ describe('running deadcode', () => {
   it.each([
     ['nothing', ''],
     ['null', 'null'],
+    ['no output at all', undefined],
   ])('writes an empty report when it prints %s', (_case, stdout) => {
     const project = mkdtempSync(path.join(root, 'run-'));
     writeFileSync(path.join(project, 'go.mod'), 'module x\ntool golang.org/x/tools/cmd/deadcode\n');
@@ -120,7 +121,7 @@ describe('running deadcode', () => {
         projectRoot: project,
         reportRoot: project,
         environment: {},
-        spawn: () => ({ status: 0, stdout }),
+        spawn: () => ({ status: 0, ...(stdout === undefined ? {} : { stdout }) }),
       }),
     );
     expect(readFileSync(path.join(project, 'deadcode.json'), 'utf8')).toBe('[]');

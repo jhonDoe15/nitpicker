@@ -47,3 +47,11 @@ describe('the Go steps', () => {
     expect(runGoSteps(throwing, 'go')[0]).toEqual({ rule: 'go-failed', message: 'out of memory' });
   });
 });
+
+describe('go env that prints nothing', () => {
+  it('leaves the project with no flags of its own', () => {
+    const run = context(() => ({ status: 0 }));
+    runGoSteps(run, 'go');
+    expect(run.projectGoFlags).toBe('');
+  });
+});
