@@ -31,7 +31,7 @@ pub fn is_fragment_pattern(node: Option<Node>) -> bool {
     let regex = node.view.at(at);
     let pattern = regex.text("pattern").unwrap_or_default();
     let flags = regex.text("flags").unwrap_or_default();
-    !is_anchored(&pattern, flags.contains('v'))
+    flags.contains('m') || !is_anchored(&pattern, flags.contains('v'))
 }
 
 /// `isAnchoredPattern`: every top-level alternative starts with `^` and ends with an unescaped `$`.
