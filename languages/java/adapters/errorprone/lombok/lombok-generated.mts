@@ -72,8 +72,8 @@ function imports(text: string): { single: Map<string, string>; onDemand: string[
   const single = new Map<string, string>();
   const onDemand: string[] = [];
   for (const match of text.matchAll(IMPORT)) {
-    const owner = (match[1] ?? '').replaceAll(/\s/gu, '').replace(/\.$/u, '');
-    const simple = match[2] ?? '';
+    const owner = String(match[1]).replaceAll(/\s/gu, '').replace(/\.$/u, '');
+    const simple = String(match[2]);
     if (simple === '*') {
       onDemand.push(owner);
     } else {
@@ -95,11 +95,7 @@ function declaredInPackage(simpleName: string, text: string, file: unknown): boo
     return false;
   }
   const directory = path.resolve(path.dirname(file));
-  const sibling = path.resolve(directory, `${simpleName}.java`);
-  if (!sibling.startsWith(directory + path.sep)) {
-    return false;
-  }
-  return existsSync(sibling);
+  return existsSync(path.resolve(directory, `${simpleName}.java`));
 }
 
 function candidates(name: string, text: string, file: unknown): string[] {
@@ -107,7 +103,7 @@ function candidates(name: string, text: string, file: unknown): string[] {
   const nested = rest.length === 0 ? '' : `.${rest.join('.')}`;
   const { single, onDemand } = imports(text);
   if (single.has(first)) {
-    return [`${single.get(first) ?? ''}${nested}`];
+    return [`${String(single.get(first))}${nested}`];
   }
   if (rest.length === 0 && declaredInPackage(first, text, file)) {
     return [];
@@ -129,7 +125,7 @@ export function lombokAnnotationAt(
   if (match === null || inComment(text, position)) {
     return undefined;
   }
-  const name = (match[1] ?? '').replaceAll(/\s/gu, '');
+  const name = String(match[1]).replaceAll(/\s/gu, '');
   return candidates(name, text, file).find((candidate) => LOMBOK_ANNOTATIONS.has(candidate));
 }
 

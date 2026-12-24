@@ -9,6 +9,7 @@ type ExecutionError = { readonly message: string; readonly code: string | undefi
 type ErrorSlot = 'termination' | 'child' | 'signal';
 type ExecutionState = {
   readonly errors: Map<ErrorSlot, ExecutionError>;
+  readonly windows: boolean;
   termination: NodeJS.Timeout | undefined;
   settled: boolean;
 };
@@ -31,7 +32,7 @@ const GRACE_MS = 500;
 const REAP_MS = 1_000;
 const TERMINATION = 'termination';
 const KILL_SIGNAL = 'SIGKILL';
-const WINDOWS = 'win32';
+const WINDOWS: NodeJS.Platform = 'win32';
 
 function codeOf(error: unknown): string | undefined {
   return error instanceof Error && 'code' in error && typeof error.code === 'string'
@@ -58,7 +59,7 @@ function signalGroup(
 }
 
 function forceStop(child: GradleChild, state: ExecutionState, finish: Finish): void {
-  if (process.platform === WINDOWS) {
+  if (state.windows) {
     const result = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
       windowsHide: true,
       timeout: REAP_MS,
@@ -79,10 +80,19 @@ function forceStop(child: GradleChild, state: ExecutionState, finish: Finish): v
 
 function createController(
   child: GradleChild,
-  { command, timeout }: { readonly command: string; readonly timeout: number },
+  {
+    command,
+    timeout,
+    windows,
+  }: { readonly command: string; readonly timeout: number; readonly windows: boolean },
   resolve: (result: ExecutionResult) => void,
 ): { readonly terminate: Terminate } {
-  const state: ExecutionState = { errors: new Map(), termination: undefined, settled: false };
+  const state: ExecutionState = {
+    errors: new Map(),
+    windows,
+    termination: undefined,
+    settled: false,
+  };
   const deadline = setTimeout(() => {
     terminate({ message: `spawnSync ${command} ETIMEDOUT`, code: 'ETIMEDOUT' });
   }, timeout);
@@ -111,7 +121,7 @@ function createController(
     state.errors.set('child', { message: `spawnSync ${command} ${String(code)}`, code });
   });
   child.on('close', (status, signal) => {
-    if (state.errors.has(TERMINATION) && process.platform !== WINDOWS) {
+    if (state.errors.has(TERMINATION) && !windows) {
       signalGroup(child, KILL_SIGNAL, state.errors);
     }
     finish(status, signal);
@@ -125,7 +135,7 @@ function errorOf(errors: ExecutionState['errors']): ExecutionError | undefined {
 }
 
 function stopTree(child: GradleChild, state: ExecutionState, finish: Finish): void {
-  if (process.platform === WINDOWS) {
+  if (state.windows) {
     forceStop(child, state, finish);
   } else {
     signalGroup(child, 'SIGTERM', state.errors);
@@ -168,19 +178,19 @@ function collectOutput(
   return output;
 }
 
-export function executeGradle({
-  command,
-  args,
-  options,
-}: GradleInvocation): Promise<GradleOutcome> {
+export function executeGradle(
+  { command, args, options }: GradleInvocation,
+  platform: NodeJS.Platform = process.platform,
+): Promise<GradleOutcome> {
   const { timeout, maxBuffer, ...launchOptions } = options;
+  const windows = platform === WINDOWS;
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       ...launchOptions,
-      detached: process.platform !== WINDOWS,
+      detached: !windows,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const controller = createController(child, { command, timeout }, (result) => {
+    const controller = createController(child, { command, timeout, windows }, (result) => {
       resolve({
         ...result,
         stdout: Buffer.concat(output.stdout).toString('utf8'),

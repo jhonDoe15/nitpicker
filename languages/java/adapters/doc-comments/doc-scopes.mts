@@ -128,22 +128,18 @@ export function lineAt(starts: readonly number[], offset: number): number {
   return starts.findLastIndex((start) => start <= offset) + 1;
 }
 
-function closePair(pairs: readonly Pair[], open: number[], index: number): void {
-  const pair = pairs[open.pop() ?? -1];
-  if (pair !== undefined) {
-    pair.close = index;
-  }
-}
-
 export function bracePairs(code: string): Pair[] {
   const pairs: Pair[] = [];
-  const open: number[] = [];
+  const open: { readonly pair: Pair; readonly at: number }[] = [];
   for (const { index, 0: brace } of code.matchAll(/[{}]/gu)) {
     if (brace === '{') {
-      pairs.push({ open: index, close: code.length, parent: open.at(-1) ?? -1 });
-      open.push(pairs.length - 1);
-    } else if (open.length > 0) {
-      closePair(pairs, open, index);
+      const pair = { open: index, close: code.length, parent: open.at(-1)?.at ?? -1 };
+      open.push({ pair, at: pairs.push(pair) - 1 });
+    } else {
+      const top = open.pop();
+      if (top !== undefined) {
+        top.pair.close = index;
+      }
     }
   }
   return pairs;
@@ -152,7 +148,7 @@ export function bracePairs(code: string): Pair[] {
 function ancestors(pairs: readonly Pair[], pair: number): number[] {
   const chain = pair < 0 ? [] : [pair];
   for (const current of chain) {
-    const parent = pairs[current]?.parent ?? -1;
+    const parent = Number(pairs[current]?.parent);
     chain.push(...(parent < 0 ? [] : [parent]));
   }
   return chain.toReversed();
@@ -160,13 +156,13 @@ function ancestors(pairs: readonly Pair[], pair: number): number[] {
 
 function innermostPair(pairs: readonly Pair[], offset: number): number {
   const opened = pairs.findLastIndex(({ open }) => open < offset);
-  return ancestors(pairs, opened).findLast((pair) => offset < (pairs[pair]?.close ?? 0)) ?? -1;
+  return ancestors(pairs, opened).findLast((pair) => offset < Number(pairs[pair]?.close)) ?? -1;
 }
 
 function scopeAt({ pairs, types }: ScopeContext, offset: number): Scope {
   const direct = innermostPair(pairs, offset);
   function openOf(pair: number): number {
-    return pairs[pair]?.open ?? -1;
+    return Number(pairs[pair]?.open);
   }
   const chain = ancestors(pairs, direct)
     .map((pair) => types.get(openOf(pair))?.name)
@@ -225,7 +221,7 @@ export function withoutGenerics(text: string): string {
     const next = version.replaceAll(/<[^<>]*>/gu, ' ');
     versions.push(...(next === version ? [] : [next]));
   }
-  return versions.at(-1) ?? text;
+  return String(versions.at(-1));
 }
 
 export function skipSpace(code: string, from: number): number {

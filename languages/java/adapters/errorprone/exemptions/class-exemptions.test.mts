@@ -37,3 +37,12 @@ describe('class exemptions', () => {
     expect(exempt('[MethodCanBeStatic] Can be static', ['jakarta.persistence.Entity'])).toBe(false);
   });
 });
+
+describe('a diagnostic that names no check', () => {
+  it('is not exempt', () => {
+    expect([isClassExempt({}, CHECKS.classExemptions), exempt('no check here', [])]).toEqual([
+      false,
+      false,
+    ]);
+  });
+});

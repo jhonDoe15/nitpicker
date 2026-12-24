@@ -142,3 +142,102 @@ describe('configuredGeneratedDirectories', () => {
     expect(configuredGeneratedDirectories(root)).toEqual(['src/main/java/com/example/valid/']);
   });
 });
+
+const generator = (project: string, name = 'org.acme.model') =>
+  `<javaModelGenerator targetProject="${project}" targetPackage="${name}"/>`;
+
+function directoriesOf(files: Readonly<Record<string, string>>): readonly string[] {
+  return configuredGeneratedDirectories(project(files));
+}
+
+describe('generator targets that name no folder', () => {
+  it.each([
+    ['an empty project', generator(' ')],
+    ['an unknown property', generator('${out}/java')],
+    ['an empty package', generator('src', ' ')],
+    ['a package with a property', generator('src', '${pkg}')],
+    ['a package with a slash', generator('src', 'org/acme')],
+    ['a package with an empty segment', generator('src', 'org..acme')],
+    ['a project outside the root', generator('../elsewhere')],
+    ['a package that resolves to the root', generator('.', 'org') + generator('..', 'org')],
+    ['no attributes', '<javaModelGenerator/>'],
+  ])('reads %s', (name, xml) => {
+    const found = directoriesOf({ 'generatorConfig.xml': xml });
+
+    expect(found).toEqual(name === 'a package that resolves to the root' ? ['org/'] : []);
+  });
+
+  it('reads the basedir property from the module and the root, with single-quoted attributes', () => {
+    const xml = "<javaModelGenerator targetProject='${project.basedir}' targetPackage='a'/>";
+
+    expect(directoriesOf({ 'm/pom.xml': '<project/>', 'm/generatorConfig.xml': xml })).toEqual([
+      'a/',
+      'm/a/',
+    ]);
+  });
+});
+
+describe('where a generator target is resolved', () => {
+  it('prefers the root for a target that starts with the module name', () => {
+    const files = { 'm/build.gradle': '', 'm/generatorConfig.xml': generator('m/src', 'a') };
+
+    expect(directoriesOf(files)).toEqual(['m/src/a/']);
+  });
+
+  it('takes the existing project folder, and the folder of the config without a module', () => {
+    const files = { 'conf/generatorConfig.xml': generator('out', 'a'), 'out/.keep': '' };
+
+    expect([
+      directoriesOf(files),
+      directoriesOf({ 'conf/generatorConfig.xml': generator('out', 'a') }),
+    ]).toEqual([['out/a/'], ['conf/out/a/']]);
+  });
+
+  it('follows only the configuration files of the MyBatis plugin that stay inside the root', () => {
+    const plugin = (artifact: string, ...files: readonly string[]) =>
+      `<plugin><artifactId>${artifact}</artifactId>${files
+        .map((file) => `<configurationFile>${file}</configurationFile>`)
+        .join('')}</plugin>`;
+    const pom = [
+      plugin('other', 'other.xml'),
+      plugin(
+        'mybatis-generator-maven-plugin',
+        ' ',
+        '.',
+        '../outside.xml',
+        'gen.xml',
+        'missing.xml',
+        'sub/..',
+      ),
+    ].join('');
+    const files = {
+      'pom.xml': pom,
+      'gen.xml': generator('src', 'a'),
+      'other.xml': generator('src', 'b'),
+    };
+
+    expect(directoriesOf(files)).toEqual(['src/a/']);
+  });
+
+  it('finds nothing under a root that is no folder', () => {
+    expect(configuredGeneratedDirectories(path.join(project({}), 'missing'))).toEqual([]);
+  });
+
+  it('forgets the oldest project once the cache is full, and reads it again', () => {
+    const first = project({ 'generatorConfig.xml': generator('src', 'a') });
+    configuredGeneratedDirectories(first);
+    const others = project({});
+    for (let index = 0; index < 64; index += 1) {
+      configuredGeneratedDirectories(path.join(others, String(index)));
+    }
+    writeFileSync(path.join(first, 'generatorConfig.xml'), generator('src', 'b'));
+
+    expect(configuredGeneratedDirectories(first)).toEqual(['src/b/']);
+  });
+});
+
+describe('a project without generator configurations', () => {
+  it('filters nothing', () => {
+    expect(isConfiguredGenerated(project({}), 'src/a/X.java')).toBe(false);
+  });
+});

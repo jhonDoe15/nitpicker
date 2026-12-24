@@ -1,5 +1,6 @@
 import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../../catalog/kotlin/rules/kotlin-rule-list.mts';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_TOOLS, readCatalog } from '../../messages/rule-messages.mts';
@@ -215,5 +216,41 @@ describe('overlap pairs', () => {
       tab,
       otherLine,
     ]);
+  });
+});
+
+describe('overlap pairs that cannot be applied', () => {
+  it('refuses a data file that names an unknown scope', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-overlaps-'));
+    const file = path.join(folder, 'overlap-pairs.json');
+    writeFileSync(file, JSON.stringify([{ primary: [], secondary: [], scope: 'module' }]));
+
+    expect(() => overlapPairs(file)).toThrow('overlap-pairs.json names an unknown scope: module');
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const pairAt = (scope: OverlapPair['scope']): [string, string] => {
+    const pair = OVERLAP_PAIRS.find((candidate) => candidate.scope === scope);
+    return [pair?.primary[0] ?? '', pair?.secondary[0] ?? ''];
+  };
+
+  it.each<[OverlapPair['scope'], Readonly<Record<string, unknown>>, number | undefined]>([
+    ['variable', { message: 'no quoted name' }, 5],
+    ['variable', {}, 5],
+    ['line', {}, undefined],
+    ['field', { symbol: 'f' }, undefined],
+    ['member', { path: 'src/Missing.java' }, 5],
+  ])('keeps both findings when the %s key of %j cannot be built', (scope, extra, line) => {
+    const [primary, secondary] = pairAt(scope);
+    const findings = [at(primary, line, extra), at(secondary, line, extra)];
+
+    expect(withoutOverlaps(findings, { readSource })).toStrictEqual(findings);
+  });
+
+  it('reads no source when none is given', () => {
+    const [primary, secondary] = pairAt('member');
+    const findings = [at(primary, 5), at(secondary, 6)];
+
+    expect(withoutOverlaps(findings)).toStrictEqual(findings);
   });
 });
