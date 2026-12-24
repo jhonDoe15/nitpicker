@@ -1,8 +1,11 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { frameAt } from '../../max-value-sums/source/source-file.mts';
 import type { BareSource, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
 import type { Token } from '../../../reuse/jvm-reuse-types.mts';
 import { isDiagnosticText, numericNames } from './context.mts';
-import { isOperator, methodCalls, stringValue } from '../calls.mts';
+import { isOperator, methodCalls, singleToken, stringValue } from '../calls.mts';
 import type { MethodCall } from '../calls.mts';
 import {
   constantNames,
@@ -43,19 +46,20 @@ function isNumeric(only: Token | undefined, numbers: Numbers): boolean {
   return only !== undefined && (['number', 'char'].includes(only.kind) || numbers.has(only.text));
 }
 
+function namesSafely(tokens: readonly Token[]): boolean {
+  return (
+    isConstantTokens(tokens) ||
+    isClassNameTokens(tokens) ||
+    tokens.some(({ text }) => SAFE.test(text) || NUMBERS.test(text))
+  );
+}
+
 function isSafeTokens(tokens: readonly Token[], numbers: Numbers): boolean {
-  const words = tokens.map(({ text }) => text);
   const only = tokens.length === 1 ? tokens[0] : undefined;
-  if (isNumeric(only, numbers)) {
-    return true;
-  }
   if (only?.kind === 'string') {
     return (only.names?.length ?? 0) === 0;
   }
-  if (isConstantTokens(tokens) || isClassNameTokens(tokens)) {
-    return true;
-  }
-  return words.some((word) => SAFE.test(word) || NUMBERS.test(word));
+  return isNumeric(only, numbers) || namesSafely(tokens);
 }
 
 function operandsOf(source: BareSource, { from, to }: Span): Span[] {
@@ -68,11 +72,11 @@ function operandsOf(source: BareSource, { from, to }: Span): Span[] {
     if (index < resume) {
       continue;
     }
-    if (isOperator(token, ['+']) && !tokens[index + 1]?.text.startsWith('+')) {
+    if (isOperator(token, ['+']) && !textAt(tokens, index + 1).startsWith('+')) {
       operands.push({ from: start, to: index });
       start = index + 1;
-    } else if ((partner[index] ?? -1) > index) {
-      resume = (partner[index] ?? -1) + 1;
+    } else if (partnerAt(source, index) > index) {
+      resume = partnerAt(source, index) + 1;
     }
   }
   return [...operands, { from: start, to }];
@@ -80,12 +84,12 @@ function operandsOf(source: BareSource, { from, to }: Span): Span[] {
 
 function expressionAround(source: BareSource, index: number): Span {
   const { tokens, opener, partner } = source;
-  const boundary = opener[index] ?? -1;
+  const boundary = openerAt(source, index);
   const from = boundary + 1;
-  const closing = boundary >= 0 ? (partner[boundary] ?? -1) : -1;
+  const closing = boundary >= 0 ? partnerAt(source, boundary) : -1;
   const to = closing > boundary ? closing : tokens.length;
   function isStop(at: number): boolean {
-    return STOPS.has(tokens[at]?.text ?? '') && opener[at] === boundary;
+    return STOPS.has(textAt(tokens, at)) && opener[at] === boundary;
   }
   const before = tokens.slice(from, index).findLastIndex((_, offset) => isStop(from + offset));
   const after = tokens.slice(index + 1, to).findIndex((_, offset) => isStop(index + 1 + offset));
@@ -117,7 +121,7 @@ function concatenationFinding(
 }
 
 function lastSegment(code: string): string {
-  return code.trim().replace(/\(\)$/u, '').split(/\??\./u).pop() ?? '';
+  return lastOf(code.trim().replace(/\(\)$/u, '').split(/\??\./u), '');
 }
 
 function templateFinding(token: Token | undefined, numbers: Numbers): string | undefined {
@@ -134,47 +138,40 @@ function templateFinding(token: Token | undefined, numbers: Numbers): string | u
   return bad === undefined ? undefined : (bad[1] ?? bad[2]);
 }
 
+type Pattern = { readonly pattern: Token; readonly list: readonly Span[] };
+
+function formatPattern(source: BareSource, call: MethodCall): Pattern | undefined {
+  if (call.name === 'formatted') {
+    const owner = source.tokens[call.dot - 1];
+    return isMarkupToken(owner) ? { pattern: owner, list: call.args } : undefined;
+  }
+  const [format, ...values] = call.args;
+  const only = format === undefined ? undefined : singleToken(source, format);
+  return isMarkupToken(only) ? { pattern: only, list: values } : undefined;
+}
+
 function formatFindings(
   source: BareSource,
   call: MethodCall,
   numbers: Numbers,
 ): { line: number; value: string }[] {
-  const [format, ...values] = call.args;
-  const token = format === undefined ? undefined : source.tokens[format.from];
-  const direct =
-    call.name === 'format' &&
-    format !== undefined &&
-    token?.kind === 'string' &&
-    format.to - format.from === 1;
-  const owner = source.tokens[call.dot - 1];
-  const formatted = call.name === 'formatted' && owner?.kind === 'string';
-  const pattern = [direct ? token : undefined, formatted ? owner : undefined].find(
-    (item) => item !== undefined,
-  );
-  const list = direct ? values : call.args;
-  if (pattern === undefined || !isMarkupToken(pattern)) {
+  const format = formatPattern(source, call);
+  if (format === undefined) {
     return [];
   }
-  const verbs = [...(stringValue(pattern) ?? '').matchAll(TEXT_VERBS)].filter(
+  const verbs = [...String(stringValue(format.pattern)).matchAll(TEXT_VERBS)].filter(
     ([, verb]) => verb !== '%' && verb !== 'n',
   );
   return verbs.flatMap(([, verb], position) => {
-    const argument = list[position];
-    const tokens = argument === undefined ? [] : source.tokens.slice(argument.from, argument.to);
-    return argument !== undefined &&
-      verb !== undefined &&
-      'sS'.includes(verb) &&
-      !isSafeTokens(tokens, numbers)
-      ? [
-          {
-            line: call.line,
-            value: tokens
-              .map(({ text }) => text)
-              .join('')
-              .slice(0, MAX_VALUE_LENGTH),
-          },
-        ]
-      : [];
+    const argument = format.list[position];
+    if (argument === undefined || !'sS'.includes(String(verb))) {
+      return [];
+    }
+    const tokens = source.tokens.slice(argument.from, argument.to);
+    const value = tokens.map(({ text }) => text).join('');
+    return isSafeTokens(tokens, numbers)
+      ? []
+      : [{ line: call.line, value: value.slice(0, MAX_VALUE_LENGTH) }];
   });
 }
 
@@ -184,15 +181,11 @@ function ownerAt(source: SourceFile, at: number): string | undefined {
 
 function markupFindings(
   source: SourceFile,
-  index: number,
+  [index, token]: readonly [number, Token],
   { seen, numbers }: MarkupState,
 ): MarkupHit[] {
-  const token = source.tokens[index];
   const owner = ownerAt(source, index);
   const found: MarkupHit[] = [];
-  if (token === undefined) {
-    return found;
-  }
   const template = source.kotlin ? templateFinding(token, numbers) : undefined;
   if (template !== undefined) {
     found.push({ line: token.line, value: template.slice(0, MAX_VALUE_LENGTH), owner });
@@ -229,6 +222,6 @@ export function findUnescapedMarkup(source: SourceFile): MarkupHit[] {
     ([index, token]) =>
       token.kind === 'string' && isMarkupToken(token) && !isDiagnosticText(source, index),
   );
-  const found = candidates.flatMap(([index]) => markupFindings(source, index, state));
+  const found = candidates.flatMap((candidate) => markupFindings(source, candidate, state));
   return [...found, ...formatMarkup(source, state.numbers)];
 }

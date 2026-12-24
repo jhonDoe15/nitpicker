@@ -150,3 +150,15 @@ describe('Kotlin HTML strings', () => {
     ).toEqual([]);
   });
 });
+
+describe('markup built in unusual places', () => {
+  it('reports markup concatenated in parentheses and at the top of a Kotlin file', () => {
+    expect(java('String a(String x) {\n  String s = ("<b>" + x);\n  return s;\n}')).toEqual([4]);
+    expect(kotlin('}\nval page = "<b>" + title\nclass Rest {')).toEqual([4]);
+  });
+
+  it('reads as many format values as there are verbs and no more', () => {
+    expect(java('String a() {\n  return "<p></p>".formatted();\n}')).toEqual([]);
+    expect(java('String a() {\n  return String.format("<p>%s %s</p>", 1);\n}')).toEqual([]);
+  });
+});
