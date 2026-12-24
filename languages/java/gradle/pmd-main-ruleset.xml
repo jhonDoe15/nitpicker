@@ -3012,7 +3012,7 @@ let $ioTypes := '(Repository|Dao|DAO|Client|EntityManager|JdbcTemplate|RestTempl
     $writes := ('save', 'saveAndFlush', 'delete', 'deleteById', 'persist', 'merge', 'remove'),
     $batches := ('saveAll', 'saveAllAndFlush', 'deleteAll', 'deleteAllById', 'deleteAllInBatch', 'findAllById'),
     $loops := (//ForeachStatement | //ForStatement | //WhileStatement | //DoStatement),
-    $lambdas := //LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek', 'reduce', 'anyMatch', 'allMatch', 'noneMatch', 'mapToObj', 'mapToInt', 'mapToLong', 'collect')]
+    $lambdas := //LambdaExpression[parent::ArgumentList/parent::MethodCall[matches(@MethodName, '^(forEach|forEachOrdered|map|flatMap|filter|peek|reduce|anyMatch|allMatch|noneMatch|mapToObj|mapToInt|mapToLong|collect)$')]
           [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]],
     $bodies := (
       //ForeachStatement/*[last()] | //ForStatement/*[last()] | //WhileStatement/*[last()] | //DoStatement/*[1]
