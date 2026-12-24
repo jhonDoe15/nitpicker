@@ -1,4 +1,4 @@
-import { statedValueFindings } from '../../../../../shared/engine/stated-values/stated-values.mts';
+import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
 import { findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 
 export function jvmStatedValueFindings(

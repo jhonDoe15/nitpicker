@@ -103,6 +103,36 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   plural `s` do not count). The message names the nearest known key, or the replacement the metadata
   gives for a removed key. Declare a key that code reads by name, in a way the scan cannot see, in
   `META-INF/additional-spring-configuration-metadata.json`, which also documents it for IDEs.
+- **Unread settings** (`structure/unread-setting`, report-only, #5052). The other half of the check
+  above: a key that does bind, to a field or record component of a `@ConfigurationProperties` type
+  (its nested types, its superclasses in the build and the type a `@ConfigurationProperties` `@Bean`
+  method returns included), that no code of the whole build reads. Whoever sets it sees no effect.
+  It asks the build index (see "The build index" in `engine/README.md`), so it runs in a Gradle or
+  Maven run of every module and reports nothing when one of them is missing. A read by a test, by
+  `equals`, `hashCode` or `toString`, or by a method of the class that only logs does not count. (The
+  TypeScript half of the rule does count a test, because it goes by the name alone and a test may be
+  the only place that spells out a name the code puts together.)
+  Not reported:
+  - A setting of a public type, or of a protected nested one, in a published module, a deprecated one, and one whose class, field or
+    accessor carries an annotation the rule does not know.
+  - A key that code, an annotation or a resource names in any relaxed spelling: whole, as an
+    environment variable, as two parts in one class (`prefix` and `name` of
+    `@ConditionalOnProperty`), below its prefix in a class that uses `Environment` or `Binder`, in a
+    `${...}` placeholder, or by its field or getter name in a `#{...}` or `@bean.` expression.
+    Writing the key in an `application*` file is not a read. A string constant that ends in a dot
+    (`"shop.client."`) may read every key it starts.
+  - A key that a second type binds as well, or that lies below a `Map` or a library type another type
+    binds at the same prefix.
+  - Every setting of an object that is handed on whole, because reflection can read it there: passed
+    or returned as another type, put in an array, turned into text, given out by a lambda or a
+    controller method, or exposed by the public getter of a class that is itself handed on. The items
+    of a list, map or array are followed through loops, streams and `get`; a list that goes anywhere
+    else hands its items on.
+  - A setter or constructor that does more than store the value, a class that extends or implements a
+    library type with getters, and a type no setting of which is read, since something else must read it.
+
+  Kotlin and Micronaut or Quarkus settings are not looked at.
+
 - **Literal secrets.** The last key segment, split into words at `-`, `_` and case changes, must
   end in `password`, `passwd`, `passphrase`, `secret`, `token`, `credential(s)`, `api-key` (or `apikey`), `private-key`,
   `secret-key`, `access-key`, `signing-key`, `encryption-key`, `hmac-key`, `jwt-key`, `crypto-key` or

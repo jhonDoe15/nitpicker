@@ -84,12 +84,7 @@ export async function resumedAnalyzerRun(
   });
   return {
     reports: result.reports,
-    timings: new Map(
-      [...result.timings].map(([name, elapsed]) => [
-        name,
-        typeof elapsed === 'number' ? elapsed : undefined,
-      ]),
-    ),
+    timings: new Map(result.timings),
     toolErrors: [...result.toolErrors],
     skipped: 'skipped' in result ? result.skipped : new Map<string, unknown>(),
     metadata: result.metadata,

@@ -1,4 +1,4 @@
-//! The git command a child process call of an argument list runs.
+//! The git command a child process call is given as an argument list.
 use crate::git_commands::{GitCommand, Verdict, classify};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;

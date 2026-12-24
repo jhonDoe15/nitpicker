@@ -72,6 +72,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PROJECT_CHECK_RULE_IDS.listItemFetch, 'listItemFetch'],
   [PROJECT_CHECK_RULE_IDS.undefinedClientEnv, 'undefinedClientEnv'],
   [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
+  [STATED_RULE_IDS.unreadSetting, STATED_TABLE],
   [STATED_RULE_IDS.libraryCopy, STATED_TABLE],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],
   [RULE_IDS.sharedImportsFeature, 'shared-does-not-import-features'],

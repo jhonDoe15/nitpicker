@@ -10,7 +10,7 @@ fn chained(dir: &Path) {
     Command::new("git").args(["init", "-b", "main"]).current_dir(dir).output().unwrap();
 }
 fn bound(dir: &Path) {
-    let mut command = StdCommand::new("git");
+    let mut command = std::process::Command::new("git");
     command.current_dir(dir);
     command.args(&["commit", "-m", "first"]).status().unwrap();
 }
@@ -46,12 +46,23 @@ fn head(dir: &Path) {
 
 #[test]
 fn a_file_that_handles_the_variables_is_quiet() {
-    for handled in [r#"c.env_remove("GIT_DIR");"#, "c.env_clear();", r#"if key.starts_with("GIT_") {}"#, "for name in VARS { c.env_remove(name); }"] {
+    for handled in [r#"c.env_remove("GIT_DIR");"#, r#"if key.starts_with("GIT_") {}"#] {
         let text = format!("{HELPERS}fn clean(c: &mut Command) {{ {handled} }}\n");
         assert_eq!(found("tests/repo.rs", &text), Vec::<usize>::new(), "{handled}");
     }
     let author = format!("{HELPERS}fn named(c: &mut Command) {{ c.env(\"GIT_AUTHOR_NAME\", \"a\"); }}\n");
     assert_eq!(found("tests/repo.rs", &author).len(), 4);
+}
+
+#[test]
+fn a_command_given_to_a_function_that_cleans_it_is_quiet() {
+    for handled in ["c.env_clear();", "for name in VARS { c.env_remove(name); }"] {
+        let clean = format!("fn clean(c: &mut Command) {{ {handled} }}\n");
+        let made = "fn t(d: &Path) { let mut c = Command::new(\"git\"); c.arg(\"init\").current_dir(d); clean(&mut \
+            c); c.output(); }\n";
+        assert_eq!(found("tests/repo.rs", &format!("{clean}{made}")), Vec::<usize>::new(), "{handled}");
+        assert_eq!(found("tests/repo.rs", &format!("{clean}{HELPERS}")).len(), 4, "{handled}");
+    }
 }
 
 #[test]

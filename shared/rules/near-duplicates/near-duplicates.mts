@@ -11,6 +11,7 @@ import { shortText } from '../../near-duplicates/unit-parts.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { textOf } from '../../values/readers.mts';
+import { required } from '../../values/required.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../facts/typed/fact-types.mts';
 import type {
@@ -131,7 +132,7 @@ function fixOf({ verdict, parameters = [] }: NearFinding): string {
           .map(([noun]) => `${noun}s`)
           .join(',')
       : verdict;
-  return FIXES[key] ?? '';
+  return required(FIXES[key], `fix for ${key}`);
 }
 
 function lines({ start, end }: NearRun): string {
@@ -143,7 +144,7 @@ function differenceOf(finding: NearFinding, [here, other]: NearPair): string {
     return textOf(SAME_DIFFERENCES[finding.proof ?? 'names']);
   }
   if (finding.verdict === PARAMETERIZABLE) {
-    const parameters = finding.parameters ?? [];
+    const parameters = present(finding.parameters);
     return `apart from ${countedParts(differingParts(parameters))} (${holeList(parameters, here.side)})`;
   }
   const run = present(finding.run);

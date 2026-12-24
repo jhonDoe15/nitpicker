@@ -35,6 +35,6 @@ describe('processNamespace', () => {
       processNamespace(() => {
         throw new Error('ENOENT');
       }),
-    ).toBe(undefined);
+    ).toBe('');
   });
 });

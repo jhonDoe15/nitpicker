@@ -254,6 +254,20 @@ describe('method references', () => {
     expect(outline(asReference(lambdaOver('x', call)))).toBe('expression:reference:Check::ok');
   });
 
+  it('swaps the branches of a conditional whose test is negated', () => {
+    const negated = make('unary', [X], { value: '!' });
+
+    expect(
+      outline(rewriteExpression(make('conditional', [negated, ITEMS, CHECK]), KEY_MODES.exact)),
+    ).toBe('conditional(name:x,name:Check,name:items)');
+  });
+
+  it('keeps the source text of the lambda it replaces', () => {
+    const lambda = lambdaOver('x', callOf(memberOf(CHECK, 'ok'), X));
+
+    expect(asReference({ ...lambda, text: 'x -> Check.ok(x)' })?.text).toBe('x -> Check.ok(x)');
+  });
+
   it('names an owner by its value when it has no text', () => {
     const owner = make('name', [], { binding: 'free', value: 'Check' });
     const call = callOf(memberOf(owner, 'ok'), X);

@@ -1,28 +1,20 @@
 import { createRequire } from 'node:module';
-import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 
-const load = createRequire(import.meta.url);
+type YamlDocument = { readonly errors: readonly unknown[]; readonly toJS: () => unknown };
+type Yaml = {
+  readonly parse: (text: string) => unknown;
+  readonly parseAllDocuments: (text: string) => readonly YamlDocument[];
+};
 
-function callMethod(target: unknown, name: string, ...args: unknown[]): unknown {
-  const method = fieldOf(target, name);
-  if (typeof method !== 'function') {
-    throw new TypeError(`yaml has no ${name}`);
-  }
-  const result: unknown = Reflect.apply(method, target, args);
-  return result;
-}
-
-function yamlModule(): unknown {
-  const yaml: unknown = load('yaml');
-  return yaml;
-}
+const load: (name: 'yaml') => Yaml = createRequire(import.meta.url);
 
 export function yamlDocuments(text: string): unknown[] {
-  return listOf(callMethod(yamlModule(), 'parseAllDocuments', text))
-    .filter((document) => listOf(fieldOf(document, 'errors')).length === 0)
-    .map((document) => callMethod(document, 'toJS'));
+  return load('yaml')
+    .parseAllDocuments(text)
+    .filter(({ errors }) => errors.length === 0)
+    .map((document) => document.toJS());
 }
 
 export function parseYaml(text: string): unknown {
-  return callMethod(yamlModule(), 'parse', text);
+  return load('yaml').parse(text);
 }

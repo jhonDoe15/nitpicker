@@ -22,7 +22,7 @@ import {
   prettyJsonItems,
   prettyJsonPieces,
   writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+} from '../../../shared/values/json/pieces/json-pieces.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import type { ReferenceLinks } from '../../../shared/reference/typed/entry-types.mts';
 

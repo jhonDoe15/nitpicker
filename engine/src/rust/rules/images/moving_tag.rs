@@ -5,7 +5,7 @@
 use crate::container_images::unpinned;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::support::{View, arguments, callee, in_test, receiver, report};
+use crate::rust::rules::support::{View, arguments, callee, in_test, in_test_folder, receiver, report};
 
 /// The rule id, as `rust-rules/<id>` names it.
 pub const ID: &str = "no-moving-image-in-tests";
@@ -150,13 +150,6 @@ fn changes_kept_images(view: &View) -> bool {
             && matches!(callee(view, call), Some("with_tag" | "with_name"))
             && type_path(view, links(view, call).0).is_none()
     })
-}
-
-/// Whether Cargo builds the file for tests or benchmarks only: it is in a `tests` or `benches` folder of a package.
-fn in_test_folder(path: &str) -> bool {
-    let folders: Vec<&str> = path.split(['/', '\\']).collect();
-    let last = folders.iter().rev().skip(1).find(|folder| matches!(**folder, "tests" | "benches" | "src"));
-    last.is_some_and(|folder| *folder != "src")
 }
 
 impl crate::engine::FileRule for MovingImage {

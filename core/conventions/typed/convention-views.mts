@@ -8,7 +8,6 @@ import {
   isValidChoice as untypedIsValidChoice,
 } from '../../../shared/conventions/settings.mts';
 import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
-import { textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type {
   ConventionDefinition,
@@ -36,29 +35,13 @@ type DetectRequest = {
 
 type DescribeNote = (id: string, choice: unknown) => string | undefined;
 
-function applyUntyped(fn: (...args: never[]) => unknown, args: readonly unknown[]): unknown {
-  return Reflect.apply(fn, undefined, args);
-}
-
-function isDetected(value: unknown): value is DetectedConventions {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.values(value).every((entry) => typeof entry === 'object' && entry !== null)
-  );
-}
-
 export const conventionChoices: (
   detected: DetectedConventions,
   definitions: readonly ConventionDefinition[],
 ) => Record<string, unknown> = untypedConventionChoices;
 
 export function detectConventions(request: DetectRequest): DetectedConventions {
-  const detected = applyUntyped(untypedDetectConventions, [request]);
-  if (!isDetected(detected)) {
-    throw new TypeError('detectConventions returned no conventions');
-  }
-  return detected;
+  return untypedDetectConventions(request);
 }
 
 export function describeConventions(
@@ -66,7 +49,7 @@ export function describeConventions(
   definitions: readonly ConventionDefinition[],
   note: DescribeNote,
 ): string[] {
-  return textsOf(applyUntyped(untypedDescribeConventions, [detected, definitions, note]));
+  return untypedDescribeConventions(detected, definitions, note);
 }
 
 export const ignoredChoiceNote: (

@@ -18,4 +18,13 @@ describe('Prisma relations', () => {
       { file: 'schema.prisma', model: 'Post', field: 'author', columns: ['authorId'], line: 2 },
     ]);
   });
+
+  it('reports a relation whose field name it cannot read without one', () => {
+    const relation = '  @relation(fields: [authorId], references: [id])';
+    const root = project({ 'schema.prisma': ['model Post {', relation, '}'].join('\n') });
+
+    expect(unindexedPrismaRelations(root, ['schema.prisma'])).toEqual([
+      { file: 'schema.prisma', model: 'Post', field: '', columns: ['authorId'], line: 2 },
+    ]);
+  });
 });

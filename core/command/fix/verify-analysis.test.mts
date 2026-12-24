@@ -103,6 +103,22 @@ describe('--fix verification analysis', () => {
     expect(existsSync(path.dirname(seen[0]?.projectRoot ?? ''))).toBe(false);
     expect(readFileSync(path.join(live, 'src/a.ts'), 'utf8')).toBe('export const a = 1;\n');
   });
+  it('names an error without a tool after the analyzer', async () => {
+    const verify = fixAnalysis({
+      options: { quick: true, analyzerNames: [] },
+      currentProjectRoot: projectWithSource(),
+      analyzers: [recordingAnalyzer([])],
+      runTasks: () => Promise.resolve({ errors: [{ message: 'lost' }] }),
+      headPolicy: { exclude: [], conventions: {} },
+    });
+    const analysis = await verify({
+      tools: ['typescript-typecheck'],
+      files: ['src/a.ts'],
+      mode: 'narrow',
+    });
+
+    expect(analysis.errors).toEqual(['analyzer: lost']);
+  });
   it('fails a narrow verification when no analyzer list was given', async () => {
     const verify = fixAnalysis({
       options: { quick: true, analyzerNames: [] },
