@@ -55,13 +55,22 @@ const HELPERS_READ_ONLY_TYPESCRIPT = {
   file: 'shared/engine/stated-values/stated-values.mts',
   evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
 };
+const DEFAULTS_READ_ONLY_JAVA = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /if !rust \{\s*defaults::java::read/u,
+};
+
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
     'restated-list': NO_UNION_OR_ENUM_READ,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
   },
-  typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
+  typescript: {
+    'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+  },
   java: {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'public-alternative-bypass': {
@@ -75,6 +84,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'restated-list': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,
     'helper-copy': KOTLIN_FILES_NOT_READ,
+    'conflicting-default': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {
@@ -94,6 +104,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   },
   javascript: {
     'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',

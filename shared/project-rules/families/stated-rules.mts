@@ -5,6 +5,7 @@ export const STATED_RULE_IDS = {
   restatedList: 'restated-list',
   secondLibrary: 'second-library',
   helperCopy: 'helper-copy',
+  conflictingDefault: 'conflicting-default',
 };
 
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {
@@ -66,6 +67,22 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
         typescript: true,
         javascript: true,
         java: false,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.conflictingDefault,
+      check: 'structure',
+      limit:
+        'report-only: one Spring property, system property or environment variable that the production files of one module (the nearest folder with a `pom.xml` or Gradle build file) read with two different literal defaults: `@Value("${key:default}")`, `System.getProperty`, `System.getenv().getOrDefault` and `getProperty` of a Spring `Environment`; numbers, booleans, durations and lists written in two ways are one default, and empty or computed defaults and `@Profile` types are left alone; a configuration file that sets the key makes the defaults unused, and the finding does not look for one',
+      enforcedBy: {
+        typescript: false,
+        javascript: false,
+        java: true,
         kotlin: false,
         python: false,
         go: false,

@@ -82,6 +82,7 @@
   "structure/repeated-format": ["maintainability"],
   "structure/restated-list": ["maintainability"],
   "structure/second-library": ["maintainability"],
+  "structure/conflicting-default": ["bug"],
   "structure/helper-copy": ["maintainability", "simplification"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],

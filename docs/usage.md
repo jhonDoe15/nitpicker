@@ -2179,6 +2179,8 @@ remove it. The same rules run on every preset whose column in the
   or enum it could be derived from.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under
   another name, when it can call the original. The finding names which copy to keep.
+- `conflicting-default` (Java): one property or environment variable that one module reads with two
+  different literal defaults, such as `@Value("${upload.limit:10}")` and `${upload.limit:100}`.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 

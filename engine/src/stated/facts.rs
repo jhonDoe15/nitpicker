@@ -38,6 +38,21 @@ impl Import {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Namespace {
+    Property,
+    Environment,
+}
+
+#[derive(Clone, Debug)]
+pub struct Default {
+    pub namespace: Namespace,
+    pub key: String,
+    pub value: String,
+    pub line: usize,
+    pub column: usize,
+}
+
 #[derive(Debug)]
 pub struct Stated {
     pub file: String,
@@ -48,6 +63,7 @@ pub struct Stated {
     pub restatements: Vec<Listed>,
     pub imports: Vec<String>,
     pub libraries: Vec<Import>,
+    pub defaults: Vec<Default>,
 }
 
 impl Stated {
@@ -61,6 +77,7 @@ impl Stated {
             restatements: Vec::new(),
             imports: Vec::new(),
             libraries: Vec::new(),
+            defaults: Vec::new(),
         }
     }
 }

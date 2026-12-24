@@ -12,8 +12,8 @@ import { noteEngineFailure, noteMissingEngine } from '../notices/notice-scope.mt
 const STEP = {
   step: 'stated-values',
   tool: 'structure',
-  label: 'the check for repeated formats, restated lists and second libraries',
-  unchecked: 'Regexes written in several files, lists written out twice and second libraries',
+  label: 'the check for repeated formats, restated lists, second libraries and defaults',
+  unchecked: 'Repeated regexes, lists written out twice, second libraries and conflicting defaults',
 };
 
 const COPY_STEP = {
