@@ -68,7 +68,7 @@ const configlessRoot = createProject('nitpicker-narrowed-keys-configless-', {
 const refusedRoot = createProject('nitpicker-narrowed-keys-refused-', {
   ...files,
   'tsconfig.json': JSON.stringify({
-    compilerOptions: { strict: true, module: 'amd', outFile: 'all.js', types: [] },
+    compilerOptions: { module: 'amd', outFile: 'all.js', types: [], lib: ['ES2022'] },
     include: ['src/**/*.ts'],
   }),
   'policy.mjs': policyWith(),
