@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
+import { ancestorDirectories, writeNewLines } from '../../../../../../shared/filesystem.mts';
 import { hasRepositoryMarker } from '../../../../../../shared/project-files/tree-walk.mts';
 import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
@@ -44,9 +44,9 @@ function writeListing({ directory, top, parent }: Listing): string {
   const target = path.join(folder, 'test-sources.tsv');
   const files = codeFilesIn([top, parent].join(SEPARATOR));
   const lines = files.map(
-    (file) => `${isTestSourceIn(directory, file) ? '1' : '0'}\t${posix(file)}\n`,
+    (file) => `${isTestSourceIn(directory, file) ? '1' : '0'}\t${posix(file)}`,
   );
-  writeFileSync(target, [`${posix(directory)}\n`, ...lines].join(''), { flag: 'wx' });
+  writeNewLines(target, [posix(directory), ...lines], (line) => line);
   return target;
 }
 
