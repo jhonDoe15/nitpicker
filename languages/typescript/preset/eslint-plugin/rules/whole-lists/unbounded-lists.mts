@@ -94,12 +94,56 @@ type Pending = { readonly node: TSESTree.Node; readonly depth: number };
 
 const NO_EXPANSION: Expansion = { unbounded: false, next: [] };
 
+const KEEPING_STEPS = new Set(['map', 'sort', 'toSorted', 'toReversed', 'reverse', 'filter']);
+const CONSTANT_NAME = /^[A-Z][A-Z\d_]*$/u;
+
+function isFixedCount(context: SourceContext, node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.BinaryExpression && node.operator === '-') {
+    return isFixedCount(context, node.left);
+  }
+  if (node.type === AST_NODE_TYPES.Identifier && CONSTANT_NAME.test(node.name)) {
+    return true;
+  }
+  const value = resolveConstant(context, node);
+  return value.type === AST_NODE_TYPES.Literal && typeof value.value === 'number';
+}
+
+function isCut(context: SourceContext, start: TSESTree.Node): boolean {
+  let node = start;
+  for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
+    if (
+      node.type !== AST_NODE_TYPES.CallExpression ||
+      node.callee.type !== AST_NODE_TYPES.MemberExpression
+    ) {
+      return false;
+    }
+    const name = nameOf(node.callee.property) ?? '';
+    const [from, to] = node.arguments;
+    if (name === 'slice') {
+      return (
+        from?.type === AST_NODE_TYPES.Literal &&
+        from.value === 0 &&
+        to !== undefined &&
+        isFixedCount(context, to)
+      );
+    }
+    if (!KEEPING_STEPS.has(name)) {
+      return false;
+    }
+    node = resolveConstant(context, node.callee.object);
+  }
+  return false;
+}
+
 function identifierExpansion(context: SourceContext, node: TSESTree.Identifier): Expansion {
   const array = arrayDeclarator(context, node);
   if (array !== undefined) {
     return { unbounded: filledInLoop(context, node, array.declarator), next: [array.init] };
   }
   const value = resolveConstant(context, node);
+  if (isCut(context, value)) {
+    return NO_EXPANSION;
+  }
   if (FIXED_VALUES.has(value.type)) {
     return { unbounded: false, next: [value] };
   }

@@ -6,7 +6,7 @@ pub mod single_pass;
 use crate::typescript::rules::patterns::syntax::unwrapped;
 use crate::typescript::rules::security_values::{resolve_constant, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -65,11 +65,47 @@ fn filled_in_loop<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, declarator: Node<
     })
 }
 
+const KEEPING_STEPS: &[&str] = &["map", "sort", "toSorted", "toReversed", "reverse", "filter"];
+
+fn is_constant_name(name: &str) -> bool {
+    name.starts_with(|first: char| first.is_ascii_uppercase()) && name.chars().all(|char| char.is_ascii_uppercase() || char.is_ascii_digit() || char == '_')
+}
+
+fn is_fixed_count<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
+    if node.is("BinaryExpression") && node.text("operator").as_deref() == Some("-") {
+        return node.node("left").is_some_and(|left| is_fixed_count(scopes, left));
+    }
+    if node.is("Identifier") && node.name().is_some_and(|name| is_constant_name(&name)) {
+        return true;
+    }
+    resolve_constant(scopes, Some(node)).is_some_and(|value| value.is("Literal") && matches!(value.get("value"), Value::Number(_)))
+}
+
+/// Whether a list was cut to a fixed length, `slice(0, N)`, whatever steps that keep the length follow.
+fn is_cut<'s>(scopes: &Scopes<'_, 's>, start: Node<'s>) -> bool {
+    let mut node = start;
+    for _ in 0..=MAX_DEPTH {
+        let Some(callee) = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression")) else { return false };
+        let name = name_of(callee.node("property")).unwrap_or_default();
+        let arguments = node.nodes("arguments");
+        if name == "slice" {
+            let from_start = arguments.first().is_some_and(|from| from.is("Literal") && matches!(from.get("value"), Value::Number(number) if number == 0.0));
+            return from_start && arguments.get(1).is_some_and(|to| is_fixed_count(scopes, *to));
+        }
+        let Some(object) = callee.node("object").filter(|_| KEEPING_STEPS.contains(&name.as_str())) else { return false };
+        node = resolve_constant(scopes, Some(object)).unwrap_or(object);
+    }
+    false
+}
+
 fn identifier_expansion<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> (bool, Vec<Node<'s>>) {
     if let Some((declarator, init)) = array_declarator(scopes, node) {
         return (filled_in_loop(scopes, node, declarator), vec![init]);
     }
     let value = resolve_constant(scopes, Some(node)).unwrap_or(node);
+    if is_cut(scopes, value) {
+        return (false, Vec::new());
+    }
     if FIXED_VALUES.contains(&value.kind()) {
         return (false, vec![value]);
     }
