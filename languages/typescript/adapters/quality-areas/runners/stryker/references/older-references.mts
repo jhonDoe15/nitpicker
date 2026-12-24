@@ -69,12 +69,11 @@ function withCopies(
   copies: ReadonlyMap<string, string>,
 ): Fields {
   const directory = path.dirname(configPath);
-  const files = referencedFiles(config, configPath);
-  if (!files.some((file) => copies.has(file))) {
+  if (!referencedFiles(config, configPath).some((file) => copies.has(file))) {
     return config;
   }
-  const references = listOf(config['references']).map((reference, index) => {
-    const copy = copies.get(files[index] ?? '');
+  const references = listOf(config['references']).map((reference) => {
+    const copy = copies.get(referencedConfigFile(directory, reference));
     return copy === undefined
       ? reference
       : { ...fieldsOf(reference), path: relativePath(directory, copy) };
@@ -86,14 +85,13 @@ export function olderReferences(writeCopy: WriteCopy): RewrittenConfig {
   const copies = new Map<string, string>();
   return (text, configPath) => {
     const config = fieldsOf(valueOr(() => parseJson(text), undefined));
-    const added = projectsToCopy(referencedProjects(config, configPath)).filter(
-      ({ file }) => !copies.has(file),
-    );
-    for (const { file } of added) {
-      copies.set(file, copyPath(file));
+    const added = projectsToCopy(referencedProjects(config, configPath))
+      .filter(({ file }) => !copies.has(file))
+      .map((project) => ({ ...project, copy: copyPath(project.file) }));
+    for (const { file, copy } of added) {
+      copies.set(file, copy);
     }
-    for (const { file, accepted } of added) {
-      const copy = copies.get(file) ?? file;
+    for (const { file, accepted, copy } of added) {
       writeCopy(copy, `${JSON.stringify(withCopies(accepted, file, copies), null, 2)}\n`);
     }
     const rewritten = withCopies(config, configPath, copies);

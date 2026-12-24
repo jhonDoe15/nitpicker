@@ -32,31 +32,43 @@ function hasReplacedLibs(directory: string): boolean {
   );
 }
 
-export function defaultsBeforeTypescript6(
-  {
-    target,
-    module,
-    moduleResolution,
-    types,
-    useDefineForClassFields,
-    libReplacement,
-  }: TypeScript.CompilerOptions,
-  directory: string,
-): Readonly<Record<string, unknown>> {
+function modulesBeforeTypescript6({
+  target,
+  module,
+  moduleResolution,
+}: TypeScript.CompilerOptions): Readonly<Record<string, unknown>> {
   const { ModuleKind, ScriptTarget } = typescriptApi();
-  const esModules = module === undefined && (target === undefined || target < ScriptTarget.ES2015);
+  const usesCommonJs =
+    module === undefined && (target === undefined || target < ScriptTarget.ES2015);
+  const resolvesLikeNode10 =
+    moduleResolution === undefined && (usesCommonJs || module === ModuleKind.CommonJS);
+  return {
+    ...(usesCommonJs ? { module: 'preserve' } : {}),
+    ...(resolvesLikeNode10 ? WITHOUT_PACKAGE_EXPORTS : {}),
+  };
+}
+
+function assignsFields({
+  target,
+  module,
+  useDefineForClassFields,
+}: TypeScript.CompilerOptions): boolean {
+  const { ModuleKind } = typescriptApi();
   const moduleSetsTarget =
     module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
-  const assignsFields =
-    target === undefined && !moduleSetsTarget && useDefineForClassFields === undefined;
-  const resolvesLikeNode10 =
-    moduleResolution === undefined && (esModules || module === ModuleKind.CommonJS);
+  return target === undefined && !moduleSetsTarget && useDefineForClassFields === undefined;
+}
+
+export function defaultsBeforeTypescript6(
+  options: TypeScript.CompilerOptions,
+  directory: string,
+): Readonly<Record<string, unknown>> {
+  const replacesLibs = options.libReplacement === undefined && hasReplacedLibs(directory);
   return {
-    ...(types === undefined ? { types: ['*'] } : {}),
-    ...(esModules ? { module: 'preserve' } : {}),
-    ...(resolvesLikeNode10 ? WITHOUT_PACKAGE_EXPORTS : {}),
-    ...(libReplacement === undefined && hasReplacedLibs(directory) ? { libReplacement: true } : {}),
-    ...(assignsFields ? { useDefineForClassFields: false } : {}),
+    ...(options.types === undefined ? { types: ['*'] } : {}),
+    ...modulesBeforeTypescript6(options),
+    ...(replacesLibs ? { libReplacement: true } : {}),
+    ...(assignsFields(options) ? { useDefineForClassFields: false } : {}),
   };
 }
 

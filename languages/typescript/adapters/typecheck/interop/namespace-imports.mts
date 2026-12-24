@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import path from 'node:path';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { parsedByOlderApi } from '../../../typescript-api/older-config/older-config.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
@@ -20,13 +21,14 @@ type InteropErrors = { readonly added: ReadonlySet<string>; readonly hidden: Dia
 export function namesNamespaceImport(diagnostic: NativeDiagnostic): boolean {
   const pending = [diagnostic];
   for (const { relatedInformation = [], messageChain = [] } of pending) {
-    pending.push(...relatedInformation, ...messageChain);
+    appendAll(pending, relatedInformation);
+    appendAll(pending, messageChain);
   }
   return pending.some(({ code }) => code === ORIGINATES_AT_NAMESPACE_IMPORT);
 }
 
 function placeOf({ code, file, start }: TypeScript.Diagnostic): string {
-  return `${String(code)}:${String(start)}:${path.resolve(file?.fileName ?? '')}`;
+  return `${String(code)}:${String(start)}:${String(file?.fileName)}`;
 }
 
 function interopErrors({ configPath, reportsFile }: CheckedConfig): InteropErrors {
@@ -38,17 +40,10 @@ function interopErrors({ configPath, reportsFile }: CheckedConfig): InteropError
     directory: path.dirname(configPath),
     configPath,
   });
-  function programWith(
-    esModuleInterop: boolean,
-    oldProgram?: TypeScript.Program,
-  ): TypeScript.Program {
+  function programWith(esModuleInterop: boolean): TypeScript.Program {
     return ts.createProgram({
       rootNames: parsed.fileNames,
       options: { ...parsed.options, allowSyntheticDefaultImports: true, esModuleInterop },
-      ...(parsed.projectReferences === undefined
-        ? {}
-        : { projectReferences: parsed.projectReferences }),
-      ...(oldProgram === undefined ? {} : { oldProgram }),
     });
   }
   function located(program: TypeScript.Program): Diagnostics {
@@ -56,15 +51,13 @@ function interopErrors({ configPath, reportsFile }: CheckedConfig): InteropError
       ({ file }) => file !== undefined,
     );
   }
-  const interop = programWith(true);
-  const withInterop = located(interop);
-  const without = located(programWith(false, interop));
-  const [placesWith, placesWithout] = [withInterop, without].map(
-    (diagnostics) => new Set(diagnostics.map(placeOf)),
-  );
+  const withInterop = located(programWith(true));
+  const without = located(programWith(false));
+  const placesWith = new Set(withInterop.map(placeOf));
+  const placesWithout = new Set(without.map(placeOf));
   return {
-    added: new Set([...(placesWith ?? [])].filter((place) => placesWithout?.has(place) !== true)),
-    hidden: without.filter((diagnostic) => placesWith?.has(placeOf(diagnostic)) !== true),
+    added: new Set([...placesWith].filter((place) => !placesWithout.has(place))),
+    hidden: without.filter((diagnostic) => !placesWith.has(placeOf(diagnostic))),
   };
 }
 

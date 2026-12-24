@@ -141,7 +141,7 @@ async function interopCorrected(request: BundledRequest): ReturnType<typeof nati
   const withoutInterop = hasNoInterop(configPath);
   return withTypescript7Options(configPath, async () => {
     const native = await bundledDiagnostics(request);
-    return withoutInterop && native.unsupported !== true && native.callsNamespace === true
+    return withoutInterop && native.unsupported !== true && native.callsNamespace
       ? {
           ...native,
           diagnostics: withoutInteropErrors(native.diagnostics, { configPath, reportsFile }),
