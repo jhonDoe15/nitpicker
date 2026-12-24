@@ -16,7 +16,7 @@ import { statedValueFindings } from '../../../shared/engine/stated-values/stated
 import {
   engineFunctions,
   rustFunctionFindings,
-  rustNearDuplicateFindings,
+  rustUnitFindings,
 } from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
@@ -142,9 +142,7 @@ function engineFindings(
   const isExcluded = globsMatcher(policy.exclude);
   return [
     ...rustFunctionFindings(context, functions),
-    ...(functions === undefined
-      ? []
-      : rustNearDuplicateFindings(context, sources, { policy, functions })),
+    ...(functions === undefined ? [] : rustUnitFindings(context, sources, { policy, functions })),
     ...statedValueFindings({
       projectRoot: context.projectRoot,
       files: sources

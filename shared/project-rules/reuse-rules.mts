@@ -53,7 +53,7 @@ function featureFolderRules(ids: FeatureIds): RuleEntry[] {
       id: ids.featureInternalImport,
       check: COUPLING,
       limit:
-        'a production module outside a feature (`layout.featureRoots`) that imports a module behind its public face (Python: other than `__init__.py` and the modules directly in the feature folder not named `_*`; Java and Kotlin: a class in a sub-package of the feature package, from compiled class dependencies, left to ArchUnit `spring-feature-boundary` in a Spring app without `layout.featureRoots`); TypeScript and JavaScript: dependency-cruiser `feature-internals-only-through-index`, `features-do-not-import-other-feature-internals`',
+        'a production module outside a feature (`layout.featureRoots`) that imports a module behind its public face (Python: other than `__init__.py` and the modules directly in the feature folder not named `_*`; Java and Kotlin: a class in a sub-package of the feature package, from compiled class dependencies, left to ArchUnit `spring-feature-boundary` in a Spring app without `layout.featureRoots`; Rust: a module two or more levels under the feature, from `use` and written paths); TypeScript and JavaScript: dependency-cruiser `feature-internals-only-through-index`, `features-do-not-import-other-feature-internals`',
     },
     {
       id: ids.sharedImportsFeature,

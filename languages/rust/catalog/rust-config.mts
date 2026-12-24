@@ -29,6 +29,7 @@ export const RUST_REPORTED_TOOLS: readonly string[] = [
   ...RUST_LINT_TOOLS,
   'build',
   'structure',
+  'coupling',
   RUST_RULES_TOOL,
 ];
 export const RUST_EXCEPTION_RULES: readonly string[] = [
