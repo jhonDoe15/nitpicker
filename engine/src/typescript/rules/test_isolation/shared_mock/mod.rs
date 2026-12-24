@@ -4,6 +4,7 @@ mod declared;
 mod sites;
 mod tests;
 
+use crate::behaviours::{Answer, for_source};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
@@ -11,8 +12,9 @@ use crate::typescript::rules::test_quality::test_calls::{chain_has_property, tes
 use crate::typescript::rules::test_runtime::runner_apis::Apis;
 use crate::typescript::rules::test_values::{find_variable, is_write};
 use declared::{Shared, declared_mocks, is_shared_level};
-use sites::{CountRead, clears_every_mock, cleared_mock, count_read, mocked_module, reset_call_for};
+use sites::{CountRead, Lists, cleared_mock, count_read, mocked_module, reaches_every_mock, reset_call_for};
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use tests::{IdentifierTokens, TestCall, enclosing_tests};
 
 const RULE: &str = "no-uncleared-shared-mock";
@@ -28,6 +30,7 @@ struct State<'v> {
     mocked_sources: HashMap<String, Option<&'static str>>,
     imports: Vec<Node<'v>>,
     clears_all: bool,
+    restores_all: bool,
 }
 
 fn weight_of(test: &TestCall) -> usize {
@@ -54,7 +57,8 @@ fn visit<'v>(scopes: &Scopes<'_, 'v>, apis: &mut Apis, state: &mut State<'v>, no
             if let Some((source, kind)) = mocked_module(apis, node) {
                 state.mocked_sources.insert(source, kind);
             }
-            state.clears_all |= clears_every_mock(apis, node);
+            state.clears_all |= reaches_every_mock(apis, node, Lists::ClearingAll);
+            state.restores_all |= reaches_every_mock(apis, node, Lists::RestoringAll);
             if let Some(name) = cleared_mock(apis, node) {
                 state.clears.push((name, node));
             }
@@ -72,7 +76,7 @@ fn imported_mocks<'v>(scopes: &Scopes<'_, 'v>, state: &State<'v>) -> Vec<Shared<
             let Some(local) = specifier.node("local") else { continue };
             if let Some(symbol) = scopes.variable_named(local).or_else(|| find_variable(scopes, local)) {
                 let node = scopes.defs(symbol).first().map(|definition| definition.name).unwrap_or(*declaration);
-                found.push(Shared { symbol, node, kind: *kind });
+                found.push(Shared { symbol, node, kind: *kind, is_spy: false });
             }
         }
     }
@@ -108,6 +112,16 @@ fn namespaced_jsx_uses<'v>(view: &'v View, scopes: &Scopes<'_, 'v>, symbol: oxc_
         .collect()
 }
 
+/// `keepsCalls`: whether the runner leaves the calls on the mock when the file, or the runner's setting, at most
+/// restores the mocks between tests.
+fn keeps_calls(shared: &Shared, path: &str, restores_all: bool) -> bool {
+    if restores_all && (shared.is_spy || shared.kind.is_none()) {
+        return false;
+    }
+    let holds = |id: &str| for_source(id, Path::new(path)) == Answer::Holds;
+    shared.kind != Some("vitest") || (holds("vitest/keeps-mock-calls") && (!restores_all || holds("vitest/restore-all-keeps-calls")))
+}
+
 struct Report {
     start: u32,
     end: u32,
@@ -138,7 +152,7 @@ fn report(context: &Context, view: &View, scopes: &Scopes, tokens: &mut Identifi
     let read = state.reads.iter().find(|each| {
         references.iter().any(|reference| each.node.contains(reference.identifier)) && state.tests.iter().any(|test| test.body.contains(each.node))
     });
-    let read = read.filter(|_| weight >= 2)?;
+    let read = read.filter(|_| weight >= 2 && keeps_calls(shared, context.file.path, state.restores_all))?;
     let message = format!(
         "`{name}` is shared by {weight} tests and keeps its calls between them, so `{}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => {{ {}; }})`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
         read.form,
@@ -150,7 +164,7 @@ fn report(context: &Context, view: &View, scopes: &Scopes, tokens: &mut Identifi
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut apis = Apis::new();
-    let mut state = State::default();
+    let mut state = State { restores_all: context.setting(&format!("{RULE}.restores-all")) == Some("true"), ..State::default() };
     for node in view.nodes() {
         visit(scopes, &mut apis, &mut state, node);
     }

@@ -36,7 +36,13 @@ describe('the test honesty config', () => {
   });
 
   it('turns the shared mock rule off in the whole project or in one folder', () => {
-    const config = testHonestyConfigFor(layout, { mockClearingScopes: ['.', 'web'] });
+    const config = testHonestyConfigFor(layout, {
+      mockClearingScopes: [
+        { scope: '.', clearing: 'clears' },
+        { scope: 'web', clearing: 'clears' },
+        { scope: 'api', clearing: 'restores' },
+      ],
+    });
 
     expect(config.at(-1)?.files).toEqual([
       expect.stringMatching(/^\*\*\/\*\./u),

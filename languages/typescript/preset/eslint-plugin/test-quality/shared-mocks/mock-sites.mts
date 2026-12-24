@@ -17,9 +17,13 @@ const MODULE_MOCKS: Readonly<Record<string, readonly string[]>> = {
 };
 const CLEARING_METHODS = new Set(['mockClear', 'mockReset', 'mockRestore', 'resetCalls']);
 const CLEARING_ALL: Readonly<Record<string, readonly string[]>> = {
-  vitest: ['clearAllMocks', 'resetAllMocks', 'restoreAllMocks'],
-  jest: ['clearAllMocks', 'resetAllMocks', 'restoreAllMocks'],
+  vitest: ['clearAllMocks', 'resetAllMocks'],
+  jest: ['clearAllMocks', 'resetAllMocks'],
   node: ['reset', 'restoreAll'],
+};
+const RESTORING_ALL: Readonly<Record<string, readonly string[]>> = {
+  vitest: ['restoreAllMocks'],
+  jest: ['restoreAllMocks'],
 };
 const COUNT_MATCHERS = new Set([
   'toHaveBeenCalledTimes',
@@ -61,6 +65,10 @@ export function isMockCreation(apis: RunnerApis, node: TSESTree.Node | undefined
   return node !== undefined && runnerCall(apis, chainRoot(node), MOCK_FACTORIES);
 }
 
+export function isSpy(apis: RunnerApis, node: TSESTree.Node): boolean {
+  return runnerCall(apis, chainRoot(node), { vitest: ['spyOn'], jest: ['spyOn'] });
+}
+
 export function mockedModule(
   apis: RunnerApis,
   node: TSESTree.CallExpression,
@@ -74,11 +82,19 @@ export function mockedModule(
     : undefined;
 }
 
-export function clearsEveryMock(apis: RunnerApis, node: TSESTree.CallExpression): boolean {
+function reachesEveryMock(apis: RunnerApis, node: TSESTree.CallExpression, lists: Lists): boolean {
   return (
-    runnerCall(apis, node, CLEARING_ALL) ||
-    node.arguments.some((argument) => runnerMember(apis, argument, CLEARING_ALL))
+    runnerCall(apis, node, lists) ||
+    node.arguments.some((argument) => runnerMember(apis, argument, lists))
   );
+}
+
+export function clearsEveryMock(apis: RunnerApis, node: TSESTree.CallExpression): boolean {
+  return reachesEveryMock(apis, node, CLEARING_ALL);
+}
+
+export function restoresEveryMock(apis: RunnerApis, node: TSESTree.CallExpression): boolean {
+  return reachesEveryMock(apis, node, RESTORING_ALL);
 }
 
 function withoutTypes(node: TSESTree.Node): TSESTree.Node {

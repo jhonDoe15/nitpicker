@@ -22,7 +22,7 @@ describe('folders whose runner clears mocks between tests', () => {
     [
       'clearMocks in a Jest config',
       { 'jest.config.js': 'module.exports = { clearMocks: true };' },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'clearMocks set to false',
@@ -37,7 +37,7 @@ describe('folders whose runner clears mocks between tests', () => {
     [
       'mockReset in a package Vitest config',
       { 'packages/web/vitest.config.ts': 'export default { test: { mockReset: true } };' },
-      ['packages/web'],
+      [{ scope: 'packages/web', clearing: 'clears' }],
     ],
     [
       'clearAllMocks in a setup file the config names',
@@ -45,7 +45,7 @@ describe('folders whose runner clears mocks between tests', () => {
         'vitest.config.mts': "export default { test: { setupFiles: ['./test/setup.ts'] } };",
         'test/setup.ts': 'afterEach(() => { vi.clearAllMocks(); });',
       },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'an extensionless setup file that imports the file that clears',
@@ -54,12 +54,12 @@ describe('folders whose runner clears mocks between tests', () => {
         'test/setup.ts': "import './clear';",
         'test/clear.ts': 'afterEach(() => { for (const each of mocks) each.mockClear(); });',
       },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'a base config behind a project alias',
       { 'vitest.config.ts': "import base from '@/vitest.shared';\nexport default base;" },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'a Jest setup file named with <rootDir>',
@@ -67,27 +67,50 @@ describe('folders whose runner clears mocks between tests', () => {
         'jest.config.js': "module.exports = { setupFilesAfterEnv: ['<rootDir>/setup.js'] };",
         'setup.js': 'beforeEach(() => jest.resetAllMocks());',
       },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'resetMocks in the jest key of package.json',
       { 'package.json': JSON.stringify({ jest: { resetMocks: true } }) },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'react-scripts, which resets mocks by default',
       { 'app/package.json': JSON.stringify({ devDependencies: { 'react-scripts': '5.0.1' } }) },
-      ['app'],
+      [{ scope: 'app', clearing: 'clears' }],
+    ],
+    [
+      'restoreMocks in a Vitest config',
+      { 'vitest.config.ts': 'export default { test: { restoreMocks: true } };' },
+      [{ scope: '.', clearing: 'restores' }],
+    ],
+    [
+      'restoreAllMocks in a setup file',
+      {
+        'vitest.config.ts': "export default { test: { setupFiles: ['./setup.ts'] } };",
+        'setup.ts': 'afterEach(() => { vi.restoreAllMocks(); });',
+      },
+      [{ scope: '.', clearing: 'restores' }],
+    ],
+    [
+      'clearMocks beside restoreMocks',
+      { 'jest.config.js': 'module.exports = { restoreMocks: true, clearMocks: true };' },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'restoreMocks in the jest key of package.json',
+      { 'package.json': JSON.stringify({ jest: { restoreMocks: true } }) },
+      [{ scope: '.', clearing: 'restores' }],
     ],
     [
       'a shared config that cannot be read',
       { 'jest.config.js': "module.exports = { ...require('@acme/jest-config') };" },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'an unknown preset',
       { 'jest.config.js': "module.exports = { preset: '@acme/jest-preset' };" },
-      ['.'],
+      [{ scope: '.', clearing: 'clears' }],
     ],
     [
       'tooling imports and ts-jest only',
@@ -106,7 +129,9 @@ describe('folders whose runner clears mocks between tests', () => {
     const layout = resolveLayout();
     const config = linterConfigs([
       { languageOptions: { parser: tseslint.parser } },
-      ...testHonestyConfigFor(layout, { mockClearingScopes: ['test/web'] }),
+      ...testHonestyConfigFor(layout, {
+        mockClearingScopes: [{ scope: 'test/web', clearing: 'clears' }],
+      }),
     ]);
     const ruleIds = (filename: string) =>
       lintFixture({ config, filename, code: SHARED_MOCK }).map(({ ruleId }) => ruleId);

@@ -123,7 +123,14 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['no-shared-temp-path-in-tests', {}],
   ['no-test-retry', {}],
-  ['no-uncleared-shared-mock', {}],
+  [
+    'no-uncleared-shared-mock',
+    {
+      facts: (_filename, options) => ({
+        'restores-all': String(Reflect.get(Object(options[0]), 'restoresAll') === true),
+      }),
+    },
+  ],
   ['no-undefined-orm-filter', {}],
   [
     'no-uncollected-tests',

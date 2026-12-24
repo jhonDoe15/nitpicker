@@ -405,16 +405,21 @@ counts code of another workspace package.
   test's own, so `toHaveBeenLastCalledWith` is not counted. The rule reports such a mock when two or
   more tests use it (an `it.each` with two or more rows counts as two; a use in
   `beforeEach`/`beforeAll` or in a top-level helper counts for the tests that run it). Clear it in
-  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` and the other
-  `*AllMocks` calls, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
+  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` or
+  `vi.resetAllMocks()`, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
   `node:test`), give it a new `vi.fn()` in `beforeEach`, or create it inside the test. A clear in a
   hook or helper whose target the rule cannot name (a loop over mocks) counts as clearing every
   mock. The rule is off for the folders whose runner clears mocks itself: a Vitest or Jest config
-  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks`, `mockReset` or
-  `restoreMocks` (to anything but `false`), a setup file or module the config names (followed
+  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks` or `mockReset`
+  (to anything but `false`), a setup file or module the config names (followed
   through its imports) that clears mocks, `react-scripts` (and CRACO or `react-app-rewired`), which
   reset mocks by default, and a config that builds on a shared config, a preset or a project alias
   (`@/`, `~/`, `#`) that cannot be read, since that one may clear them.
+  What a runner does by itself depends on its version, which the rule reads from the installed package,
+  the lockfile or `package.json`. Vitest 5 clears every mock before each test, so a Vitest mock is
+  reported only below 5, and not when the version is unknown. `restoreAllMocks()` and the
+  `restoreMocks` setting clear a `vi.fn()` only below Vitest 4 and never clear a `jest.fn()`, so the
+  rule still reports those there; a `spyOn` mock counts as cleared by them.
 - `nitpicker/no-worker-state-in-concurrent-tests`: concurrent tests (`it.concurrent`,
   `describe.concurrent`, `{ concurrent: true }`, or every test when the root Vitest config, or a
   project with its own `root`, sets `test.sequence.concurrent: true`) run interleaved in one worker,

@@ -14,6 +14,8 @@ pub enum Lists {
     MockFactories,
     ModuleMocks,
     ClearingAll,
+    RestoringAll,
+    Spies,
 }
 
 fn listed(lists: Lists, kind: &str, method: &str) -> bool {
@@ -21,7 +23,9 @@ fn listed(lists: Lists, kind: &str, method: &str) -> bool {
         (Lists::MockFactories, "vitest" | "jest") => &["fn", "spyOn"],
         (Lists::MockFactories, "node") => &["fn", "method", "getter", "setter"],
         (Lists::ModuleMocks, "vitest" | "jest") => &["mock", "doMock"],
-        (Lists::ClearingAll, "vitest" | "jest") => &["clearAllMocks", "resetAllMocks", "restoreAllMocks"],
+        (Lists::ClearingAll, "vitest" | "jest") => &["clearAllMocks", "resetAllMocks"],
+        (Lists::RestoringAll, "vitest" | "jest") => &["restoreAllMocks"],
+        (Lists::Spies, "vitest" | "jest") => &["spyOn"],
         (Lists::ClearingAll, "node") => &["reset", "restoreAll"],
         _ => &[],
     };
@@ -54,6 +58,10 @@ pub fn is_mock_creation(apis: &Apis, node: Option<Node>) -> bool {
     node.is_some_and(|node| runner_call(apis, chain_root(node), Lists::MockFactories))
 }
 
+pub fn is_spy(apis: &Apis, node: Node) -> bool {
+    runner_call(apis, chain_root(node), Lists::Spies)
+}
+
 /// `mockedModule`: the module a `vi.mock('module')` replaces, and the runner that replaces it.
 pub fn mocked_module(apis: &Apis, call: Node) -> Option<(String, Option<&'static str>)> {
     let first = call.list("arguments").first().copied().flatten()?;
@@ -67,8 +75,9 @@ pub fn mocked_module(apis: &Apis, call: Node) -> Option<(String, Option<&'static
     Some((source, called_object(call).and_then(|object| apis.kind_of_object(object))))
 }
 
-pub fn clears_every_mock(apis: &Apis, call: Node) -> bool {
-    runner_call(apis, call, Lists::ClearingAll) || call.nodes("arguments").into_iter().any(|argument| runner_member(apis, argument, Lists::ClearingAll))
+/// A call of one of the runner's methods for every mock, or a call that gets it as an argument (`afterEach(vi.clearAllMocks)`).
+pub fn reaches_every_mock(apis: &Apis, call: Node, lists: Lists) -> bool {
+    runner_call(apis, call, lists) || call.nodes("arguments").into_iter().any(|argument| runner_member(apis, argument, lists))
 }
 
 fn without_types(node: Node) -> Node {
