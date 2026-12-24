@@ -30,7 +30,7 @@ function isReportList(value: unknown, count: number): value is KnipReport[] {
   );
 }
 
-function giveToKnip(environment: Environment, reason: string, cause?: unknown): undefined {
+function giveToKnip(environment: Environment, reason: string, cause?: unknown): void {
   checkNotRequired(environment, reason, cause);
   noteEngineNotice({
     step: 'dead-code',
@@ -41,7 +41,6 @@ function giveToKnip(environment: Environment, reason: string, cause?: unknown): 
     failed: false,
     ranInstead: true,
   });
-  return undefined;
 }
 
 function readAnswer(
@@ -52,15 +51,18 @@ function readAnswer(
   try {
     answer = parseJson(stdout);
   } catch (error) {
-    return giveToKnip(environment, `${COMMAND} wrote no JSON: ${messageOf(error)}`, error);
+    giveToKnip(environment, `${COMMAND} wrote no JSON: ${messageOf(error)}`, error);
+    return undefined;
   }
   if (Array.isArray(fieldOf(answer, 'handBack'))) {
     return undefined;
   }
   const reports = fieldOf(answer, 'reports');
-  return isReportList(reports, configFiles.length)
-    ? reports
-    : giveToKnip(environment, `${COMMAND} gave no report for each config`);
+  if (isReportList(reports, configFiles.length)) {
+    return reports;
+  }
+  giveToKnip(environment, `${COMMAND} gave no report for each config`);
+  return undefined;
 }
 
 export async function engineKnipReports(
@@ -87,5 +89,6 @@ export async function engineKnipReports(
   const ended =
     status === undefined ? 'ended without a status' : `ended with status ${String(status)}`;
   const reason = [`${COMMAND} ${ended}`, said].filter((part) => part !== '').join(': ');
-  return giveToKnip(environment, reason);
+  giveToKnip(environment, reason);
+  return undefined;
 }

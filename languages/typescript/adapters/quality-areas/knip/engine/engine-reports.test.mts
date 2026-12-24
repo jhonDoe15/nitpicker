@@ -5,7 +5,13 @@ import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { withEngineNotices } from '../../../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
-import { fieldOf, fieldsOf, listOf, parseJson } from '../../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  messageOf,
+  parseJson,
+} from '../../../../../../shared/values/readers.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
 import { type KnipOutcome, knipReports } from '../knip-run.mts';
 
@@ -41,6 +47,22 @@ function sortedRows(outcomes: readonly KnipOutcome[]): unknown[] {
       )
       .toSorted((left, right) => String(left['file']).localeCompare(String(right['file']))),
   );
+}
+
+function issueLines([first]: readonly KnipOutcome[]): string[] {
+  return listOf(fieldOf(first, 'issues')).flatMap((row) =>
+    Object.entries(fieldsOf(row))
+      .filter(([kind]) => kind !== 'file')
+      .flatMap(([kind, issues]) =>
+        listOf(issues).map(
+          (issue) => `${String(fieldOf(row, 'file'))} ${kind} ${String(fieldOf(issue, 'name'))}`,
+        ),
+      ),
+  );
+}
+
+function withoutCommand(message: string): string {
+  return message.replace(/: Command failed: .*$/su, '.');
 }
 
 type Run = {
@@ -131,7 +153,11 @@ describe("knip's reports from the engine", () => {
       { status: 'killed' as const },
       'typescript-knip-report ended without a status',
     ],
-    ['it writes no JSON', { answer: '' }, 'typescript-knip-report wrote no JSON: '],
+    [
+      'it writes no JSON',
+      { answer: '' },
+      'typescript-knip-report wrote no JSON: Unexpected end of JSON input',
+    ],
     [
       'a report is missing',
       { answer: '{"reports":[]}' },
@@ -148,12 +174,13 @@ describe("knip's reports from the engine", () => {
       const noticed = await withEngineNotices(() => ran(run));
       expect(noticed.value.outcomes).toEqual([FROM_KNIP]);
       expect(noticed.failures).toEqual([]);
-      expect(noticed.runNotes).toHaveLength(1);
-      expect(noticed.runNotes[0]?.message).toContain(
-        `The dead code checks ran in knip instead: ${reason}`,
+      expect(noticed.runNotes.map(({ message }) => withoutCommand(message))).toEqual([
+        `The dead code checks ran in knip instead: ${reason}.`,
+      ]);
+      const required = ran({ ...run, environment: { [SWITCH]: 'required' } }).catch(
+        (error: unknown) => withoutCommand(`${messageOf(error)}.`),
       );
-      const required = ran({ ...run, environment: { [SWITCH]: 'required' } });
-      await expect(required).rejects.toThrow(`${SWITCH}=required, but ${reason}`);
+      expect(await required).toBe(`${SWITCH}=required, but ${reason}.`);
     },
   );
 
@@ -198,6 +225,11 @@ describe.skipIf(findEngine(process.env) === undefined)('the engine and knip', ()
       ),
     );
     expect(sortedRows(engine)).toEqual(sortedRows(knip));
-    expect(JSON.stringify(engine)).toContain('"missing"');
-  }, 60_000);
+    expect(issueLines(engine)).toEqual([
+      'package.json dependencies left',
+      'src/index.ts unlisted missing',
+      'src/lib.ts exports unused',
+      'src/lost.ts files src/lost.ts',
+    ]);
+  });
 });
