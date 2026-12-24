@@ -1,9 +1,8 @@
 use super::Block;
-use super::members::{Kind, Member, members, unit_name, units};
+use super::members::{Kind, Member, Other, Rest, members, unit_name, units};
 use super::tokens::{self, Marks, Names};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{ImportDeclarationSpecifier, Statement};
-use oxc_ast_visit::Visit;
 use oxc_semantic::{Semantic, SemanticBuilder};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::symbol::SymbolId;
@@ -92,25 +91,61 @@ impl Unit<'_, '_, '_> {
         groups.into_values().collect()
     }
 
-    fn movable(&self, body: Span, group: &[&Member], rest: &[Span]) -> bool {
-        let inside = |symbol: SymbolId| {
-            let at = self.semantic.scoping().symbol_span(symbol);
-            group.iter().any(|member| member.span.start <= at.start && at.end <= member.span.end)
-        };
+    fn within(group: &[&Member], at: Span) -> bool {
+        group.iter().any(|member| member.span.start <= at.start && at.end <= member.span.end)
+    }
+
+    fn tainted(&self, group: &[&Member], rest: &[Rest]) -> BTreeSet<SymbolId> {
+        let scoping = self.semantic.scoping();
+        let inside = |symbol: SymbolId| Self::within(group, scoping.symbol_span(symbol));
+        let local = |symbol: &SymbolId| !inside(*symbol) && !self.names.modules.contains_key(symbol);
         let mut tainted: BTreeSet<SymbolId> = BTreeSet::new();
-        for _ in 0..2 {
-            for span in rest {
-                if self.used(*span).any(|(_, symbol)| inside(symbol) || tainted.contains(&symbol)) {
-                    tainted.extend(self.declared(*span));
+        loop {
+            let before = tainted.len();
+            for held in rest {
+                let touched = self.used(held.span).any(|(_, symbol)| inside(symbol) || tainted.contains(&symbol));
+                if !touched {
+                    continue;
+                }
+                let written = self.used(held.span).filter(|(at, _)| self.writes.contains(at));
+                tainted.extend(written.map(|(_, symbol)| symbol).filter(local));
+                tainted.extend(self.declared(held.span));
+                if held.other == Other::Statement {
+                    tainted.extend(self.used(held.span).map(|(_, symbol)| symbol).filter(local));
                 }
             }
+            if tainted.len() == before {
+                return tainted;
+            }
         }
+    }
+
+    fn effects_together(group: &[&Member], found: &[Member], rest: &[Rest]) -> bool {
+        let mut effects = group.iter().filter(|member| member.kind == Kind::Effect).map(|member| member.span.start);
+        let Some(first) = effects.next() else { return true };
+        let last = effects.next_back().unwrap_or(first);
+        let between = |at: u32| first < at && at < last;
+        let other = |member: &&Member| !group.iter().any(|held| held.span == member.span);
+        let effect = found.iter().filter(other).any(|member| member.kind == Kind::Effect && between(member.span.start));
+        !effect && !rest.iter().any(|held| held.other == Other::Hook && between(held.span.start))
+    }
+
+    fn movable(&self, group: &[&Member], found: &[Member], rest: &[Rest]) -> bool {
+        if !Self::effects_together(group, found, rest) {
+            return false;
+        }
+        let scoping = self.semantic.scoping();
+        let tainted = self.tainted(group, rest);
+        let leaves = rest.iter().filter(|held| held.other == Other::Statement);
+        let early = leaves.filter(|held| self.marks.returns_in(held.span)).map(|held| held.span.start).min();
         group.iter().all(|member| {
             let marked = self.marks.markup.iter().any(|at| member.span.start <= *at && *at < member.span.end);
             !marked
                 && self.used(member.span).all(|(at, symbol)| {
-                    let outer = body.start <= self.semantic.scoping().symbol_span(symbol).start && !inside(symbol);
-                    !tainted.contains(&symbol) && !(outer && self.writes.contains(&at))
+                    let declared = scoping.symbol_span(symbol);
+                    let outer = !self.names.modules.contains_key(&symbol) && !Self::within(group, declared);
+                    let late = early.is_some_and(|early| declared.start > early);
+                    !tainted.contains(&symbol) && !(outer && (late || self.writes.contains(&at)))
                 })
         })
     }
@@ -122,10 +157,7 @@ impl Unit<'_, '_, '_> {
             return None;
         }
         let scoping = self.semantic.scoping();
-        let own = |symbol: SymbolId| {
-            let at = scoping.symbol_span(symbol);
-            group.iter().any(|member| member.span.start <= at.start && at.end <= member.span.end)
-        };
+        let own = |symbol: SymbolId| Self::within(group, scoping.symbol_span(symbol));
         let (mut unordered, mut ordered, mut length) = (Vec::new(), Vec::new(), 0);
         for member in group {
             let pieces = tokens::pieces(self.file, &self.marks, &self.names, &own, member.span);
@@ -135,11 +167,8 @@ impl Unit<'_, '_, '_> {
         let names: Vec<String> = group
             .iter()
             .flat_map(|member| {
-                let held: Vec<SymbolId> = self.declared(member.span).collect();
-                let outer = held.into_iter().filter(|symbol| {
-                    !matches!(member.kind, Kind::Effect) && scoping.symbol_span(*symbol).start >= member.span.start
-                });
-                outer.take(1).map(|symbol| scoping.symbol_name(symbol).to_string()).collect::<Vec<_>>()
+                let named = self.declared(member.span).next().filter(|_| member.kind != Kind::Effect);
+                named.map(|symbol| scoping.symbol_name(symbol).to_string())
             })
             .collect();
         let (line, column) = place(group[0].span.start);
@@ -149,7 +178,15 @@ impl Unit<'_, '_, '_> {
 }
 
 fn hooked(source: &str) -> bool {
-    let imported = ["'react'", "\"react\"", "'preact/hooks'", "\"preact/hooks\"", "React.use"];
+    let imported = [
+        "'react'",
+        "\"react\"",
+        "'preact/hooks'",
+        "\"preact/hooks\"",
+        "'preact/compat'",
+        "\"preact/compat\"",
+        "React.use",
+    ];
     let stateful = ["useState", "useReducer", "useRef"];
     imported.iter().any(|mark| source.contains(mark)) && stateful.iter().any(|mark| source.contains(mark))
 }
@@ -160,15 +197,14 @@ pub fn read(path: &str, source: &str, place: &dyn Fn(u32) -> (usize, usize), blo
     }
     crate::typescript::with_tokens(path, source, |file| {
         let semantic = SemanticBuilder::new().with_build_nodes(true).build(file.program).semantic;
-        let mut marks = Marks::default();
-        marks.visit_program(file.program);
+        let marks = Marks::read(file.program);
         let (names, writes) = names(file, &semantic);
         let unit = Unit { file, semantic: &semantic, marks, names, writes };
         for (name, body) in file.program.body.iter().flat_map(units).filter(|(name, _)| unit_name(name)) {
             let (found, rest) = members(body);
             for group in unit.groups(&found) {
                 let group: Vec<&Member> = group.iter().map(|at| &found[*at]).collect();
-                if unit.movable(body.span, &group, &rest) {
+                if unit.movable(&group, &found, &rest) {
                     blocks.extend(unit.block(&name, &group, place));
                 }
             }

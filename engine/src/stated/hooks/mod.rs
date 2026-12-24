@@ -36,7 +36,7 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
         let Some(((first, original), later)) = same.split_first() else { continue };
         for (stated, block) in later {
             let message = format!(
-                "The state logic in {} of `{}` repeats `{}` ({}:{}). Move it into one custom hook that both call.",
+                "The state logic in {} of `{}` repeats `{}` ({}:{}). Move it into one custom hook and call it for both.",
                 listed(&block.names),
                 block.unit,
                 original.unit,

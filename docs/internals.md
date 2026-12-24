@@ -416,12 +416,16 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - Generic types, interfaces with `extends`, names declared twice in a file, declaration files and scripts are not
   read. Under `exactOptionalPropertyTypes` (read from the `tsconfig*.json` files of the folder and its parents and
   what they extend) an optional field must say `| undefined`. The engine assumes `strict`, which zod requires.
-- Hook logic (`hooks/`) reads the top-level components and custom hooks of a file that imports React or Preact.
-  State, refs, handlers and effects that use each other's bindings form one group, which has state or a ref and an
-  effect or a handler that does more than call setters. Two groups are copies when their token streams are equal
-  after their own bindings are numbered; imports are written as module and name, and a name declared at the top of
-  a file carries that file. Type annotations are left out. The non-effect statements are sorted, effects keep their
-  order. A group with JSX, a write to a local outside it, or a use of a value computed from itself is not read.
+- Hook logic (`hooks/`) reads the top-level components and custom hooks of a file whose text imports `react`,
+  `preact/hooks` or `preact/compat`. State, refs, handlers and effects that use each other's bindings form one group.
+  It has 30 tokens or more, state or a ref, and an effect, a handler of two or more statements that are not all
+  calls of the component's own state setters, or a handler that starts with `try`. Two groups are copies when their
+  token streams are equal after their own bindings are numbered; props and other locals are compared by name, not
+  value. Imports are written as module and name, a name declared at the top of a file carries that file, and a
+  relative path in a string carries the file's folder. Type annotations are left out. The non-effect statements are
+  sorted, effects keep their order. A group is not read when it holds JSX, writes a binding outside itself, uses a
+  value computed or written from itself or declared after an early return, or has another effect or hook call between
+  its effects.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
   same file wins; a path written without `use` is not read). The library imported by the most files of a package is

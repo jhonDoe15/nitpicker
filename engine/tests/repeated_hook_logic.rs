@@ -136,3 +136,87 @@ fn quiet_across_packages() {
     ]);
     assert!(found.is_empty());
 }
+
+fn same(body: &str) -> Vec<String> {
+    pair(body, body)
+}
+
+#[test]
+fn quiet_when_assignment_shorthands_name_other_properties() {
+    let with = |key: &str| FIRST.replace("setRows(found)", &format!("{{ let v; ({{ {key} }} = found); setRows(v); }}"));
+    assert!(pair(&with("a"), &with("b")).is_empty());
+}
+
+#[test]
+fn quiet_when_a_relative_path_resolves_elsewhere() {
+    let body = FIRST.replace("load(id)", "import('./config')");
+    let found = run(&[("one/a.tsx", &component("First", &body)), ("two/b.tsx", &component("Second", &body))]);
+    assert!(found.is_empty());
+}
+
+#[test]
+fn quiet_when_a_line_break_ends_a_return() {
+    let joined = FIRST.replace("setRows(found)", "{ return setRows(found) }");
+    let broken = FIRST.replace("setRows(found)", "{ return\n setRows(found) }");
+    assert!(pair(&joined, &broken).is_empty());
+}
+
+#[test]
+fn quiet_when_a_value_comes_after_an_early_return() {
+    let body = "  const [rows, setRows] = useState([]);
+  if (!id) return null;
+  const size = id.length;
+  const save = () => {
+    load(size).then((found) => setRows(found));
+    load(size + 1);
+  };";
+    assert!(same(body).is_empty());
+}
+
+#[test]
+fn quiet_when_a_statement_computes_a_value_from_the_state() {
+    let assigned = "  const [rows, setRows] = useState([]);
+  let size = 0;
+  if (rows) size = rows.length;
+  useEffect(() => {
+    load(size).then((found) => setRows(found));
+  }, [size]);";
+    let filled = "  const [rows, setRows] = useState([]);
+  const seen = new Set();
+  rows.forEach((row) => seen.add(row));
+  useEffect(() => {
+    load(seen).then((found) => setRows(found));
+  }, [id]);";
+    assert!(same(assigned).is_empty());
+    assert!(same(filled).is_empty());
+}
+
+#[test]
+fn quiet_when_a_prop_is_written() {
+    let body = "  const [rows, setRows] = useState([]);
+  const next = () => {
+    id += 1;
+    load(id).then((found) => setRows(found));
+  };";
+    assert!(same(body).is_empty());
+}
+
+#[test]
+fn quiet_when_another_hook_runs_between_the_effects() {
+    let body = FIRST.to_string() + "
+  useTitle(id);
+  useEffect(() => {
+    load(rows);
+  }, [rows]);";
+    assert!(same(&body).is_empty());
+}
+
+#[test]
+fn treats_only_the_components_own_setters_as_plain_updates() {
+    let timed = "  const [rows, setRows] = useState([]);
+  const later = () => {
+    setTimeout(() => setRows([]), 10);
+    setInterval(() => load(rows), 10);
+  };";
+    assert_eq!(same(timed), ["Second: rows, later"]);
+}

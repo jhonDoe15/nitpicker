@@ -1,6 +1,7 @@
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{
-    BindingProperty, JSXElement, JSXFragment, ObjectProperty, TSTypeAnnotation, TSTypeParameterInstantiation,
+    AssignmentTargetPropertyIdentifier, BindingProperty, JSXElement, JSXFragment, ObjectProperty, Program,
+    ReturnStatement, TSTypeAnnotation, TSTypeParameterInstantiation,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Kind;
@@ -12,6 +13,8 @@ use std::collections::{BTreeSet, HashMap};
 pub struct Marks {
     types: Vec<Span>,
     shorthand: BTreeSet<u32>,
+    bare_returns: BTreeSet<u32>,
+    returns: Vec<u32>,
     pub markup: Vec<u32>,
 }
 
@@ -34,6 +37,19 @@ impl<'a> Visit<'a> for Marks {
         walk::walk_jsx_fragment(self, fragment);
     }
 
+    fn visit_return_statement(&mut self, statement: &ReturnStatement<'a>) {
+        self.returns.push(statement.span.start);
+        if statement.argument.is_none() {
+            self.bare_returns.insert(statement.span.start);
+        }
+        walk::walk_return_statement(self, statement);
+    }
+
+    fn visit_assignment_target_property_identifier(&mut self, property: &AssignmentTargetPropertyIdentifier<'a>) {
+        self.shorthand.insert(property.binding.span.start);
+        walk::walk_assignment_target_property_identifier(self, property);
+    }
+
     fn visit_binding_property(&mut self, property: &BindingProperty<'a>) {
         if property.shorthand {
             self.shorthand.insert(property.value.span().start);
@@ -49,10 +65,48 @@ impl<'a> Visit<'a> for Marks {
     }
 }
 
+impl Marks {
+    pub fn read(program: &Program) -> Marks {
+        let mut marks = Marks::default();
+        marks.visit_program(program);
+        marks.types.sort_by_key(|span| span.start);
+        marks.types.dedup_by(|next, held| {
+            let nested = next.start < held.end;
+            if nested {
+                held.end = held.end.max(next.end);
+            }
+            nested
+        });
+        marks
+    }
+
+    pub fn returns_in(&self, span: Span) -> bool {
+        self.returns.iter().any(|at| span.start <= *at && *at < span.end)
+    }
+
+    fn typed(&self, at: u32) -> bool {
+        let after = self.types.partition_point(|held| held.start <= at);
+        after.checked_sub(1).is_some_and(|before| at < self.types[before].end)
+    }
+}
+
 #[derive(Clone)]
 pub enum Piece {
     Text(String),
     Own(SymbolId),
+}
+
+fn folder(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
+fn literal(file: &ParsedFile, kind: Kind, written: &str) -> String {
+    if !matches!(kind, Kind::Str | Kind::NoSubstitutionTemplate | Kind::TemplateHead) {
+        return written.to_string();
+    }
+    let text = if kind == Kind::Str { format!("\"{}", &written[1..written.len() - 1]) } else { written.to_string() };
+    let relative = written.get(1..).is_some_and(|rest| rest.starts_with("./") || rest.starts_with("../"));
+    if relative { format!("{}|{text}", folder(file.path)) } else { text }
 }
 
 pub struct Names {
@@ -71,15 +125,15 @@ pub fn pieces(
     let mut out = Vec::new();
     for token in file.tokens[first..].iter().take_while(|token| token.start() < span.end) {
         let start = token.start();
-        let typed = marks.types.iter().any(|held| held.start <= start && start < held.end);
-        if typed || token.kind() == Kind::Eof {
+        if marks.typed(start) || token.kind() == Kind::Eof {
             continue;
         }
         let written = file.slice(start, token.end());
         let Some(&symbol) = names.uses.get(&start) else {
-            let quoted = token.kind() == Kind::Str;
-            let text = if quoted { format!("\"{}", &written[1..written.len() - 1]) } else { written.to_string() };
-            out.push(Piece::Text(text));
+            out.push(Piece::Text(literal(file, token.kind(), written)));
+            if marks.bare_returns.contains(&start) {
+                out.push(Piece::Text(";".to_string()));
+            }
             continue;
         };
         if marks.shorthand.contains(&start) {

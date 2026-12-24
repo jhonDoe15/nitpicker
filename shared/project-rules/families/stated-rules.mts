@@ -48,7 +48,7 @@ function repeatedHookLogic(id: string): RuleEntry {
     id,
     check: CHECK,
     limit:
-      'report-only: state, refs, handlers and effects of a React component or custom hook that are linked by data flow and written again in the same package: equal token for token once their own names are set aside, in any order of the statements other than effects; a group needs state or a ref and an effect, or a handler that does more than call setters; left alone are a group that renders JSX, writes a local of the component, needs a value computed from its own state or uses a name declared in only one of the two files, a group split across packages, and tests and stories',
+      'report-only: state, refs, handlers and effects of a top-level React component or custom hook that are linked by data flow and written again in the same package, in a file that imports React or Preact hooks: equal token for token once their own names are set aside, in any order of the statements other than effects, while props and other values from the component may differ; a group has 30 tokens or more, state or a ref, and an effect or a handler of two or more statements (not only calls of its own setters) or a `try`; left alone are a group that renders JSX, writes anything outside itself, needs a value computed from its own state or declared after an early return, has effects with another effect or hook call between them or uses a name declared at the top of one of the files, a group split across packages, and tests and stories',
     enforcedBy: {
       typescript: true,
       javascript: true,
