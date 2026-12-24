@@ -27,6 +27,16 @@ function project(name: string, version: string): void {
     `${name}/es5/b.ts`,
     'import one = require("./a");\nexport class Doubled {\n  readonly doubled: number = this.base * one();\n  constructor(private readonly base: number) {}\n}\n',
   );
+  write(
+    `${name}/node_modules/esm-only/package.json`,
+    '{"name":"esm-only","type":"module","exports":{".":{"import":"./index.js"}}}',
+  );
+  write(`${name}/node_modules/esm-only/index.d.ts`, 'export declare const one: number;\n');
+  write(`${name}/node_modules/esm-only/index.js`, 'export const one = 1;\n');
+  write(
+    `${name}/es5/c.ts`,
+    'import { one } from "esm-only";\nexport const two: number = one + one;\n',
+  );
   write(`${name}/es5.json`, '{"compilerOptions":{"noEmit":true,"strict":true},"include":["es5"]}');
 }
 
@@ -59,7 +69,7 @@ async function check(folder: string, config: string, scoped?: string) {
   return { codes: diagnostics.map(({ code }) => code), files };
 }
 
-describe('types a project below TypeScript 6 does not set', () => {
+describe('the defaults of a project below TypeScript 6', () => {
   it('loads every @types package, in the scoped program too, and restores the config', async () => {
     const { codes, files } = await check('older', 'tsconfig.json', 'scoped.json');
     expect(codes).toEqual([]);
@@ -83,8 +93,22 @@ describe('types a project below TypeScript 6 does not set', () => {
     expect(JSON.parse(given)).toEqual({
       references: [{ path: './lib' }],
       extends: './referencing.json',
-      compilerOptions: { types: ['*'], module: 'commonjs', useDefineForClassFields: false },
+      compilerOptions: { types: ['*'], module: 'preserve', useDefineForClassFields: false },
     });
+  });
+
+  it('keeps define semantics where the module sets the target', async () => {
+    write(
+      'older/fields/a.ts',
+      'export class A {\n  readonly b: number = this.base;\n  constructor(private readonly base: number) {}\n}\n',
+    );
+    for (const module of ['nodenext', 'node16']) {
+      write(
+        `older/${module}.json`,
+        `{"compilerOptions":{"noEmit":true,"module":"${module}"},"include":["fields"]}`,
+      );
+      expect((await check('older', `${module}.json`)).codes).toEqual([2729]);
+    }
   });
 
   it('keeps the module format and class field semantics of an unset target', async () => {

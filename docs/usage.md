@@ -4528,11 +4528,12 @@ config uses an option TypeScript 7 removed, the check runs with the closest sett
 has, as the type-aware lint rules do: `baseUrl` becomes `paths` entries relative to it plus a `"*"`
 entry for bare imports, `target: "ES5"` becomes `ES2015`, and `moduleResolution: "node"` or
 `"classic"`, `esModuleInterop: false`, `allowSyntheticDefaultImports: false`, `alwaysStrict: false`
-and `downlevelIteration` are unset, so TypeScript 7's defaults apply. A project below
-TypeScript 6 keeps the defaults its own `tsc` uses where TypeScript 6 changed them, in the type check
-and the type-aware lint rules: without `types`, every installed `@types` package is loaded; without
-`target` or `module`, modules are CommonJS; and without `target`, class fields are not defined with
-`defineProperty` semantics. The strict options stay nitpicker's (see
+and `downlevelIteration` are unset, so TypeScript 7's defaults apply. In a project below
+TypeScript 6, the type check and the type-aware lint rules keep three of its own `tsc`'s defaults:
+without `types`, every installed `@types` package is loaded; without `module` and with no `target` or
+one below ES2015, `export =` and `import x = require()` are accepted (`module: "preserve"`); and
+without `target`, unless `module` is a `node` kind, class fields are assigned rather than defined.
+Other defaults that TypeScript 6 changed are TypeScript 7's, and the strict options stay nitpicker's (see
 [TypeScript compiler options](#typescript-compiler-options-typescript-and-javascript-presets)). A run uses the project's own
 `typescript` package instead, as before, when the config sets an option TypeScript 7 cannot express
 (`module` `AMD`, `UMD` or `System`, `outFile`) or no longer knows, or when TypeScript 7's compiler is
