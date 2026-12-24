@@ -1,0 +1,231 @@
+{
+  "issue": 5022,
+  "language": "rust",
+  "rules": ["no-unchecked-response-json"],
+  "expect": "Reports a reqwest answer decoded as JSON before its HTTP status is checked, when the decoded type cannot hold an error. Silent on types that model errors and where the status is read. No wrong reports.",
+  "cases": [
+    {
+      "name": "openepaperlink-responses",
+      "kind": "fix",
+      "repo": "https://github.com/jakobwesthoff/openepaperlink-rust-sdk",
+      "commit": "d26fa74d536ee81f7fa418121c553d0369629fba",
+      "fixed": "3e70f0a24d1c2da5f3e4065de170c6e52acb06d2",
+      "files": ["Cargo.toml", "src"],
+      "at": [
+        {
+          "file": "src/config.rs",
+          "lines": [8, 8]
+        },
+        {
+          "file": "src/system.rs",
+          "lines": [8, 8]
+        },
+        {
+          "file": "src/tags.rs",
+          "lines": [25, 25]
+        },
+        {
+          "file": "src/tags.rs",
+          "lines": [117, 117]
+        }
+      ]
+    },
+    {
+      "name": "gitlab-runner-list",
+      "kind": "fix",
+      "repo": "https://github.com/damacus/gitlab-runner-tui",
+      "commit": "a59d2e55ef5369c0c88b984845b488dc6ba0cb95",
+      "fixed": "54b61ac8cdf91f946493d98f2db8eed77b7eaadd",
+      "files": ["Cargo.toml", "src"],
+      "at": [
+        {
+          "file": "src/client/mod.rs",
+          "lines": [61, 61]
+        }
+      ]
+    },
+    {
+      "name": "katana-ollama-chat",
+      "kind": "fix",
+      "repo": "https://github.com/HiroyukiFuruno/katana-chat-ui",
+      "commit": "f035e1518719141cc7355dc6b1462edaa1b1a29d",
+      "fixed": "8e075a1eca6958fefacee5eb2fbdbac0d87cdb61",
+      "files": ["crates/katana-acp-client"],
+      "at": [
+        {
+          "file": "crates/katana-acp-client/src/ollama.rs",
+          "lines": [94, 94]
+        },
+        {
+          "file": "crates/katana-acp-client/src/ollama.rs",
+          "lines": [171, 171]
+        }
+      ]
+    },
+    {
+      "name": "joy-flutter-releases",
+      "kind": "fix",
+      "repo": "https://github.com/organiqlabs/joy",
+      "commit": "43f675abbbefdb81af5ca4f57b7854322d272e26",
+      "fixed": "a1f1fd105da95398eced15aec288d88f7c06c8ba",
+      "files": ["Cargo.toml", "src"],
+      "at": [
+        {
+          "file": "src/releases.rs",
+          "lines": [218, 218]
+        }
+      ]
+    },
+    {
+      "name": "pps-auth-google-token",
+      "kind": "fix",
+      "repo": "https://github.com/shawila/pps_auth",
+      "commit": "e90f426701d2ff20b4ae3cd5fcd2b6733953e3e7",
+      "fixed": "c25a2914d27973e8f015eec7a29e2b36362af2a2",
+      "files": ["Cargo.toml", "src"],
+      "at": [
+        {
+          "file": "src/auth/google.rs",
+          "lines": [81, 81]
+        }
+      ]
+    },
+    {
+      "name": "convergio-ceo-inference",
+      "kind": "fix",
+      "repo": "https://github.com/Roberdan/convergio-ceo",
+      "commit": "6eaae94bbc12c7dd0384e93a015fba436831d976",
+      "fixed": "26834c21849b28f26bdce1420c903d53eabd35d7",
+      "files": ["crates/convergio-ceo"],
+      "at": [
+        {
+          "file": "crates/convergio-ceo/src/lib.rs",
+          "lines": [224, 224]
+        }
+      ]
+    },
+    {
+      "name": "predlab-paper-key",
+      "kind": "fix",
+      "repo": "https://github.com/teddytennant/predlab",
+      "commit": "868b63d574eb5d3c7b30ca90c5f288e1c4bffce1",
+      "fixed": "390626c09b7df8ea24d6bd964e0916166a77eb74",
+      "files": ["ratatui-admin/Cargo.toml", "ratatui-admin/src"],
+      "at": [
+        {
+          "file": "ratatui-admin/src/main.rs",
+          "lines": [515, 515]
+        }
+      ]
+    },
+    {
+      "name": "harnesskit-marketplace",
+      "kind": "fix",
+      "repo": "https://github.com/RealZST/HarnessKit",
+      "commit": "3c494a7ae738a6f20ac71ecbb5bf3e037eeef4ca",
+      "fixed": "e58c7837101f6562f4e493c02975606f1368b5f0",
+      "files": ["crates/hk-core/Cargo.toml", "crates/hk-core/src"],
+      "at": [
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [206, 206]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [242, 242]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [276, 276]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [312, 312]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [345, 345]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [391, 391]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [422, 422]
+        },
+        {
+          "file": "crates/hk-core/src/marketplace.rs",
+          "lines": [463, 463]
+        }
+      ]
+    },
+    {
+      "name": "vita-sources",
+      "kind": "sample",
+      "repo": "https://github.com/junnlikestea/vita",
+      "commit": "62d1c41ced601c6fd86b304079170bb439d67041",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "polymarket-client",
+      "kind": "sample",
+      "repo": "https://github.com/TechieBoy/polymarket-rs-client",
+      "commit": "c4bbe22fa5f89805b273730bc11e6ab3d0da4f4d",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "shai-mcp-oauth",
+      "kind": "sample",
+      "repo": "https://github.com/ovh/shai",
+      "commit": "ba31c76b072fd41d6eb519d8a2b73395c197f25b",
+      "files": ["shai-core/Cargo.toml", "shai-core/src", "shai-llm/Cargo.toml", "shai-llm/src"]
+    },
+    {
+      "name": "jup-ag-routes",
+      "kind": "sample",
+      "repo": "https://github.com/mvines/rust-jup-ag",
+      "commit": "ffd703aada18fa75b6481567cc8ffe65af4ba137",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "zksync-solc-versions",
+      "kind": "sample",
+      "repo": "https://github.com/matter-labs/zksync-era",
+      "commit": "438a5e2fda4e53b2c7fb3809e6a88b4b6aef86c8",
+      "files": ["core/lib/contract_verifier/Cargo.toml", "core/lib/contract_verifier/src"]
+    },
+    {
+      "name": "arnis-wikidata",
+      "kind": "sample",
+      "repo": "https://github.com/louis-e/arnis",
+      "commit": "f4d38d90369b8a7d397a17ee35ee13ea96e94592",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "cinette-iptv",
+      "kind": "sample",
+      "repo": "https://github.com/MaxMB15/Cinette",
+      "commit": "c9561312e916dc5d7d7db4f8a6490b305136988a",
+      "files": ["crates/core/Cargo.toml", "crates/core/src"]
+    },
+    {
+      "name": "atuin-client",
+      "kind": "sample",
+      "repo": "https://github.com/atuinsh/atuin",
+      "commit": "1c0ee691f91544d0debcaef1bf234ca9e5eb602d",
+      "files": [
+        "crates/atuin-client/Cargo.toml",
+        "crates/atuin-client/src/lib.rs",
+        "crates/atuin-client/src/api_client.rs"
+      ]
+    },
+    {
+      "name": "windmill-api-lib",
+      "kind": "sample",
+      "repo": "https://github.com/windmill-labs/windmill",
+      "commit": "a3cd57171b6daa99858796c617334cc02ef65947",
+      "files": ["backend/windmill-api/Cargo.toml", "backend/windmill-api/src/lib.rs"]
+    }
+  ]
+}
