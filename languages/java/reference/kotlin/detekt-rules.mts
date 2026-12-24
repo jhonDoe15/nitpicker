@@ -8,6 +8,7 @@ import type { RuleEntry } from '../typed/entry-views.mts';
 import type { DetektText, ToolText } from '../typed/tool-text-types.mts';
 import { readToolText } from '../tool-text/tool-text.mts';
 import { ONE_WAY_RULES } from '../../adapters/kotlin/rules/kotlin-rules.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 type DetektRule = { ruleset: string; rule: string };
 type OneWayRule = { id: string; allowed?: string };
@@ -44,10 +45,10 @@ function detektText(
   rule: string,
   texts: ToolText<DetektText>,
 ): { first: string | undefined; rest: string | undefined } {
-  const text = texts.rules[`${ruleset}.${rule}`];
-  if (text === undefined) {
-    throw new Error(`The detekt ${texts.version} snapshot has no rule ${ruleset}.${rule}`);
-  }
+  const text = required(
+    texts.rules[`${ruleset}.${rule}`],
+    `rule ${ruleset}.${rule} in the detekt ${texts.version} snapshot`,
+  );
   return splitFirstSentence(flatText(text.description));
 }
 
@@ -64,7 +65,7 @@ function detektEntry(
     page: 'kotlin-detekt',
     analyzers: { kotlin: ['kotlin'] },
     builds: JVM_BUILDS,
-    summary: first ?? '',
+    summary: String(first),
     why: [rest, oneWay ? ONE_WAY_WHY : DEFAULT_WHY].filter((part) => part !== '').join(' '),
     ...(hint?.allowed === undefined ? {} : { allowed: hint.allowed }),
     links: [{ label: 'detekt rule', url: `${DETEKT_RULES_URL}/${ruleset}#${rule.toLowerCase()}` }],

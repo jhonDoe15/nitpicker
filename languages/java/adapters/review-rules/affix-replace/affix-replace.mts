@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../max-value-sums/source/positions.mts';
 import { AFFIX_REPLACE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import {
   lastName,
@@ -29,15 +31,11 @@ function isStringReceiver(
 ): boolean {
   const { tokens } = source;
   const plain = receiver.to - receiver.from === 1 || tokens[receiver.from]?.text === 'this';
-  const last = tokens[receiver.to - 1]?.text ?? '';
+  const last = textAt(tokens, receiver.to - 1);
   return plain ? strings.has(last) : last === ')' && isStringCall(lastName(source, receiver));
 }
 
-function affixKind(source: BareSource, arg: Span, replacement: string): string | undefined {
-  const text = literalText(source.tokens[arg.from]);
-  if (arg.to - arg.from === 1 && text !== undefined) {
-    return SUFFIX_LITERAL.test(text) && replacement === '' ? SUFFIX : undefined;
-  }
+function namedKind(source: BareSource, arg: Span, replacement: string): string | undefined {
   const name = lastName(source, arg);
   const last = name === undefined ? undefined : wordsOf(name).at(-1);
   const affix = (last !== undefined && AFFIX_WORDS.has(last)) || isDirectoryName(name);
@@ -47,11 +45,19 @@ function affixKind(source: BareSource, arg: Span, replacement: string): string |
   return last === SUFFIX ? SUFFIX : PREFIX;
 }
 
+function affixKind(source: BareSource, arg: Span, replacement: string): string | undefined {
+  const text = literalText(source.tokens[arg.from]);
+  if (arg.to - arg.from === 1 && text !== undefined) {
+    return SUFFIX_LITERAL.test(text) && replacement === '' ? SUFFIX : undefined;
+  }
+  return namedKind(source, arg, replacement);
+}
+
 function guardStart(source: BareSource, receiver: Span): number {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const start = startOfStatement(source, receiver.from);
   const before = tokens.slice(0, start).findLastIndex((token) => token.text !== '{');
-  const condition = tokens[before]?.text === ')' ? (partner[before] ?? -1) : -1;
+  const condition = tokens[before]?.text === ')' ? partnerAt(source, before) : -1;
   return condition >= 0 && tokens[condition - 1]?.text === 'if' ? condition : start;
 }
 

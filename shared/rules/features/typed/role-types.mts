@@ -27,6 +27,8 @@ export type RoleOf = (file: string) => RoleLike;
 export type PublicFace = {
   readonly isPublic: (name: string) => boolean;
   readonly describe: (directory: string) => string;
+  readonly place?: (file: string) => string;
+  readonly nested?: true;
 };
 
 export type FeatureLayoutInput = {

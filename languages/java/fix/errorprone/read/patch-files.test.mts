@@ -149,4 +149,29 @@ describe('readDiagnostics', () => {
       { check: 'Sort', line: 20, edits: [[20, 20]] },
     ]);
   });
+
+  it('skips a diagnostic that names no file or carries no message', () => {
+    const { project, work } = workspace();
+    const file = path.join(project, 'src/A.java');
+    writeFileSync(
+      path.join(work, 'reports/m/errorprone.json'),
+      JSON.stringify([
+        { line: 4, message: '[SaveInLoop] no file' },
+        { file, line: 5 },
+      ]),
+    );
+
+    expect(
+      readDiagnostics({ reportRoot: path.join(work, 'reports'), projectRoot: project }),
+    ).toEqual(new Map());
+  });
+
+  it('rejects a report that is not a list of diagnostics', () => {
+    const { project, work } = workspace();
+    writeFileSync(path.join(work, 'reports/m/errorprone.json'), '{}');
+
+    expect(() =>
+      readDiagnostics({ reportRoot: path.join(work, 'reports'), projectRoot: project }),
+    ).toThrow(/errorprone\.json does not hold a list of Error Prone diagnostics$/u);
+  });
 });

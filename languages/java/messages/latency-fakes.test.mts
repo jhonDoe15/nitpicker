@@ -127,3 +127,45 @@ describe('dropSleepsInFakes', () => {
     expect(kept(files, findings)).toEqual(findings.map(({ identity }) => identity));
   });
 });
+
+describe('a sleep in a source that is cut off or missing', () => {
+  const FAKE = 'src/test/java/shop/SlowGateway.java';
+
+  it.each([
+    [
+      'whose braces are never closed',
+      'class SlowGateway implements Gateway {\n  void a() { sleep(1);',
+      [],
+    ],
+    [
+      'beside a class with no body',
+      'class SlowGateway implements Gateway { void a() { sleep(1); } }\nclass Cut',
+      [],
+    ],
+  ])('still sees a fake %s', (_case, text, expected) => {
+    expect(
+      kept({ [FAKE]: `package shop;\n${text}` }, [
+        sleepAt(FAKE, text.includes('\n  void') ? 3 : 2),
+      ]),
+    ).toEqual(expected);
+  });
+
+  it('keeps a finding whose file does not exist', () => {
+    expect(kept({}, [sleepAt(FAKE, 1)])).toEqual([`${FAKE}:1`]);
+  });
+
+  it('takes the innermost type, also when a named class sits inside an anonymous one', () => {
+    const text = [
+      'package shop;',
+      'class Test {',
+      '  Object o = new Gateway() {',
+      '    class Inner {',
+      '      void a() { sleep(1); }',
+      '    }',
+      '  };',
+      '}',
+    ].join('\n');
+
+    expect(kept({ [FAKE]: text }, [sleepAt(FAKE, 5)])).toEqual([`${FAKE}:5`]);
+  });
+});

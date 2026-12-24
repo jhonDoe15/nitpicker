@@ -1,3 +1,5 @@
+import { lombokOff } from './options/runner-levels.mts';
+import { immutableInReach } from './skip/runner-checks.mts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -412,5 +414,22 @@ describe('the arguments file', () => {
       'a.b',
       'a.bc',
     ]);
+  });
+});
+
+describe('project check levels Error Prone refuses', () => {
+  const refused = setOf(['--errorprone-flag=-Xep:UnicodeDirectionalityCharacters:OFF']);
+
+  it('keep the source set on Error Prone and leave only unknown checks to name', () => {
+    expect(wholeReason(refused)).toBe('Error Prone refuses the project check levels');
+    expect(remainingChecks(refused, [])).toEqual([]);
+    expect(lombokOff(refused.head, false)).toEqual([]);
+  });
+
+  it('read a trailing module option without a value as patching no JDK module', () => {
+    const head = ['--release=21', '--project-arg=--add-exports'];
+
+    expect(releaseOf(head)).toBe('21');
+    expect(immutableInReach(['-classpath'], [])).toBe(false);
   });
 });

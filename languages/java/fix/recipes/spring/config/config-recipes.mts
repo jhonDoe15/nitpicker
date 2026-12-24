@@ -19,18 +19,19 @@ const RULES = [
 ];
 
 function recipePlan(rule: string): (input: RecipePlanInput) => RecipePlan {
-  return ({ files, read, projectRoot }) => {
-    if (read === undefined || projectRoot === undefined) {
+  return ({ files, projectRoot }) => {
+    if (projectRoot === undefined) {
       return { fixes: [], notes: [] };
     }
     const targets = springConfigTargets({ projectRoot, files }).filter(
       (target) => target.rule === rule,
     );
-    const byPath = Map.groupBy(targets, ({ path: name }) => name);
-    const results = [...byPath].map(([name, inFile]) =>
+    const results = files.map((file) =>
       fixesFor(
-        configFile({ path: name, text: read(name) ?? '' }),
-        inFile.map((target) => ({ target, op: operationFor(target) })),
+        configFile(file),
+        targets
+          .filter(({ path: name }) => name === file.path)
+          .map((target) => ({ target, op: operationFor(target) })),
       ),
     );
     return {

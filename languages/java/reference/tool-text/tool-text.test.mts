@@ -1,5 +1,11 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pinnedToolTextVersion, readToolText, TOOL_TEXT_TOOLS } from './tool-text.mts';
+import {
+  liveToolText,
+  pinnedToolTextVersion,
+  readToolText,
+  TOOL_TEXT_TOOLS,
+} from './tool-text.mts';
 
 describe('the JVM rule text snapshots', () => {
   it.each(TOOL_TEXT_TOOLS)(
@@ -8,4 +14,26 @@ describe('the JVM rule text snapshots', () => {
       expect(readToolText(tool).version).toBe(pinnedToolTextVersion(tool));
     },
   );
+});
+
+describe('reading the rule text of the pinned tools', () => {
+  it('refuses a tool it has no extractor for', () => {
+    expect(() => pinnedToolTextVersion('findbugs')).toThrow(new Error('Unknown tool findbugs'));
+  });
+
+  it('names the command that cannot be started, with why', () => {
+    const maven = path.join(import.meta.dirname, 'no-such-maven');
+
+    expect(() => liveToolText('pmd', { maven })).toThrow(`${maven} failed: spawnSync`);
+  });
+
+  it('names a command that fails and passes its error output on', () => {
+    expect(() => liveToolText('pmd', { maven: process.execPath })).toThrow(
+      `${process.execPath} failed: ${process.execPath}: bad option`,
+    );
+  });
+
+  it('names a command that fails without saying why', () => {
+    expect(() => liveToolText('pmd', { maven: 'false' })).toThrow(new Error('false failed: '));
+  });
 });

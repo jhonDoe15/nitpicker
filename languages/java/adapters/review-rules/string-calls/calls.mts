@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import type { BareSource, Span } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
@@ -43,15 +45,15 @@ export function isOperator(token: Token | undefined, texts: readonly string[]): 
 }
 
 export function methodCalls(source: BareSource, names: readonly string[]): MethodCall[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const found: MethodCall[] = [];
   for (const [index, token] of tokens.entries()) {
     const dot = tokens[index - 1];
     const wanted = token.kind === 'identifier' && names.includes(token.text);
-    if (!wanted || !isOperator(dot, ['.', '?.']) || tokens[index + 1]?.text !== '(') {
+    if (!wanted || !isOperator(dot, ['.', '?.']) || textAt(tokens, index + 1) !== '(') {
       continue;
     }
-    const close = partner[index + 1] ?? -1;
+    const close = partnerAt(source, index + 1);
     if (close > index) {
       found.push({
         name: token.text,
@@ -67,9 +69,9 @@ export function methodCalls(source: BareSource, names: readonly string[]): Metho
 }
 
 function receiverStep(source: BareSource, index: number): ReceiverStep | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const token = tokens[index];
-  const pair = partner[index] ?? -1;
+  const pair = partnerAt(source, index);
   if (isOperator(token, [')', ']']) && pair >= 0 && pair < index) {
     return { start: pair, next: pair - 1 };
   }

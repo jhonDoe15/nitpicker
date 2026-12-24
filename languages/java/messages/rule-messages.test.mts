@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { configurationFiles } from '../adapters/java-analyzer.mts';
@@ -241,5 +241,16 @@ describe('rule catalogs', () => {
       .sort();
 
     expect(configurationFiles().filter((file) => files.includes(file))).toEqual(files);
+  });
+});
+
+describe('the allowed form of a Spring test rule', () => {
+  it('is the whole sentence when the message holds no full sentence before its end', () => {
+    const file = new URL('../gradle/spring-test-ruleset.xml', import.meta.url);
+    const rule = textOf(/<rule name="([A-Za-z]+)"/u.exec(readFileSync(file, 'utf8'))?.[1]);
+
+    expect(withRuleMessage(finding('pmd', rule, 'Use a slice test;'))['allowedForm']).toBe(
+      'Use a slice test;',
+    );
   });
 });

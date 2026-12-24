@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { classFile } from '../test-support/class-constants.mts';
+import { classFile, u16, utf8 } from '../test-support/class-constants.mts';
 import { copyJavaClasses, sourceFileOf } from './java-classes.mts';
 
 const trees = temporaryTrees('nitpicker-kotlin-classes-');
@@ -24,6 +24,37 @@ describe('sourceFileOf', () => {
   it('is undefined without the attribute or for something that is not a class file', () => {
     expect(sourceFileOf(classFile({}))).toBeUndefined();
     expect(sourceFileOf(Buffer.from('not a class'))).toBeUndefined();
+  });
+});
+
+describe('a class file whose fields carry attributes', () => {
+  const header = Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 65]);
+  const attribute = (name: number, value: Buffer) =>
+    Buffer.concat([u16(name, 0, value.length), value]);
+
+  it('is read past every other attribute to the SourceFile one', () => {
+    const bytes = Buffer.concat([
+      header,
+      u16(4),
+      utf8('SourceFile'),
+      utf8('Old.java'),
+      utf8('Deprecated'),
+      u16(0x21, 0, 0, 0),
+      u16(1, 0, 1, 1, 1),
+      attribute(3, Buffer.alloc(0)),
+      u16(0),
+      u16(2),
+      attribute(3, Buffer.alloc(0)),
+      attribute(1, u16(2)),
+    ]);
+
+    expect(sourceFileOf(bytes)).toBe('Old.java');
+  });
+
+  it('is refused when it ends inside its constant pool', () => {
+    expect(() => sourceFileOf(Buffer.concat([header, u16(2)]))).toThrow(
+      'unknown constant pool tag undefined',
+    );
   });
 });
 

@@ -28,7 +28,9 @@ function precedenceLayers(precedence: readonly string[] | undefined): Precedence
 
 const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIgnoredConfigNotice;
 
-const TOOLS: Readonly<Record<string, ToolSpec | undefined>> = {
+type DeclaredTool = (typeof BUILD_DECLARED_TOOLS)[number];
+
+const TOOLS: Readonly<Record<DeclaredTool, ToolSpec>> = {
   spotbugs: SPOTBUGS,
   errorprone: ERRORPRONE,
   pit: PIT,
@@ -38,7 +40,7 @@ const TOOLS: Readonly<Record<string, ToolSpec | undefined>> = {
 function requireReadablePoms(build: DeclaredBuild): void {
   const broken = build.poms.find((pom) => pom.failure !== undefined);
   if (broken !== undefined) {
-    throw new Error(`Could not read ${broken.file}: ${broken.failure ?? ''}`);
+    throw new Error(`Could not read ${broken.file}: ${String(broken.failure)}`);
   }
 }
 
@@ -47,7 +49,7 @@ export function declaredToolChoices(
   { toolPrecedence = {}, policyRoot }: DeclaredPolicy = {},
 ): Record<string, ToolChoice> {
   const root = policyRoot ?? projectRoot;
-  const chosen = BUILD_DECLARED_TOOLS.map((tool): [string, PrecedenceLayers] => [
+  const chosen = BUILD_DECLARED_TOOLS.map((tool): [DeclaredTool, PrecedenceLayers] => [
     tool,
     precedenceLayers(toolPrecedence[tool]),
   ]).filter(([, layers]) => layers.usesProject);
@@ -57,16 +59,8 @@ export function declaredToolChoices(
   const build = readDeclaredBuild(directorySource(root));
   requireReadablePoms(build);
   return Object.fromEntries(
-    chosen.map(([tool, layers]) => [tool, toolOf(tool).choice(build, { layers, root })]),
+    chosen.map(([tool, layers]) => [tool, TOOLS[tool].choice(build, { layers, root })]),
   );
-}
-
-function toolOf(tool: string): ToolSpec {
-  const found = TOOLS[tool];
-  if (found === undefined) {
-    throw new Error(`Unknown declared tool ${tool}`);
-  }
-  return found;
 }
 
 function portable(argument: string, policyRoot: string): string {
@@ -104,7 +98,7 @@ function filesOf(declarations: readonly Declaration[]): string {
 export function declaredToolNotices(config: unknown, source: BuildSource): string[] {
   const build = readDeclaredBuild(source);
   return BUILD_DECLARED_TOOLS.flatMap((tool) => {
-    const spec = toolOf(tool);
+    const spec = TOOLS[tool];
     const declarations = spec.declarations(build);
     const relevant = spec.noticeable?.(declarations) ?? declarations;
     if (relevant.length === 0) {

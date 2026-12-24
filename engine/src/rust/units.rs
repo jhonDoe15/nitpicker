@@ -1,16 +1,17 @@
 //! Rust functions as units for the shared near-duplicate rules: tree-sitter-rust's kinds in the shared walker's
 //! table, and hooks for the kinds a table cannot describe (unary, reference, `?` and `.await` operators, closures,
-//! `if`, `loop`, `match`, `break` and `continue` labels, blocks).
+//! ranges, `let`, `if`, loops, `match`, `break` and `continue`, blocks).
 //! A name is `bound` when the function declares it (parameters, `let`, loop and closure patterns, match arms) and
 //! `free` otherwise.
 use super::structure;
-use crate::engine::source::{SourceFile, named_children};
+use crate::engine::source::{SourceFile, children, named_children};
 use crate::near::units::{Fold, Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, SNIPPET_LENGTH, Unit, Value, Walker, none};
 use tree_sitter::Node;
 
 pub const GRAMMAR: Grammar = Grammar {
     functions: Functions { kinds: &["function_item"], name: "name", parameters: "parameters", result: "return_type", body: "body", modifiers: Some("function_modifiers") },
     skipped: &["line_comment", "block_comment", "attribute_item", "inner_attribute_item"],
+    wildcard: Some("_"),
     expressions: &[
         ("identifier", Shape::Name),
         ("scoped_identifier", Shape::FreeName),
@@ -23,7 +24,6 @@ pub const GRAMMAR: Grammar = Grammar {
         ("boolean_literal", Shape::Literal("boolean")),
         ("parenthesized_expression", Shape::Inner),
         ("binary_expression", Shape::Node { kind: "binary", value: Value::Operator("operator"), parts: &[Part::Field("left"), Part::Field("right")], snippet: true }),
-        ("range_expression", Shape::Node { kind: "binary", value: Value::Fixed(".."), parts: &[Part::Child(0), Part::Child(1)], snippet: true }),
         ("assignment_expression", Shape::Node { kind: "assign", value: Value::Fixed("="), parts: &[Part::Field("left"), Part::Field("right")], snippet: true }),
         ("compound_assignment_expr", Shape::Node { kind: "assign", value: Value::Operator("operator"), parts: &[Part::Field("left"), Part::Field("right")], snippet: true }),
         ("call_expression", Shape::Node { kind: "call", value: Value::None, parts: &[Part::Field("function"), Part::Each("arguments")], snippet: true }),
@@ -40,10 +40,7 @@ pub const GRAMMAR: Grammar = Grammar {
     ],
     types: Kinds { exact: &[], suffixes: &["_type"] },
     statements: &[
-        ("let_declaration", Shape::Node { kind: "declare", value: Value::None, parts: &[Part::Type("type"), Part::Field("pattern"), Part::Field("value")], snippet: false }),
-        ("while_expression", Shape::Node { kind: "while", value: Value::None, parts: &[Part::Field("condition"), Part::Body("body")], snippet: false }),
-        ("for_expression", Shape::Node { kind: "foreach", value: Value::None, parts: &[Part::Absent, Part::Field("pattern"), Part::Field("value"), Part::Body("body")], snippet: false }),
-        ("return_expression", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Named(0)], snippet: false }),
+        ("return_expression", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Child(0)], snippet: false }),
     ],
     wrappers: &["expression_statement"],
     ignored: &["empty_statement"],
@@ -79,12 +76,57 @@ fn as_block(walker: &Walker, branch: Node) -> TreeNode {
     if branch.kind() == "block" { walker.block(branch, false) } else { walker.at("block", branch, vec![walker.statement(branch)]) }
 }
 
-fn operator(walker: &Walker, node: Node) -> String {
+fn label(walker: &Walker, node: Node) -> Option<String> {
+    named_children(node).into_iter().find(|kid| kid.kind() == "label").map(|label| walker.text(label))
+}
+
+fn range(walker: &Walker, node: Node) -> TreeNode {
+    let (mut operator, mut start, mut end) = ("", None, None);
+    for kid in children(node) {
+        match kid.kind() {
+            ".." | "..=" | "..." => operator = kid.kind(),
+            _ if !kid.is_named() || walker.grammar.skipped.contains(&kid.kind()) => {}
+            _ if operator.is_empty() => start = Some(kid),
+            _ => end = Some(kid),
+        }
+    }
+    let ends = [start, end].map(|end| end.map_or_else(none, |end| walker.expression(end)));
+    walker.snippet(walker.valued("binary", operator, node, ends.into()), node)
+}
+
+fn shaped_by_tokens(walker: &Walker, node: Node) -> Option<TreeNode> {
     let kids = walker.kids(node);
+    let tokens: Vec<&str> = children(node)
+        .into_iter()
+        .filter(|kid| !walker.grammar.skipped.contains(&kid.kind()) && !matches!(kid.kind(), "(" | ")" | "[" | "]" | "{" | "}" | ","))
+        .map(|kid| if kids.contains(&kid) { "." } else { kid.kind() })
+        .collect();
+    let parts = kids.iter().map(|kid| walker.expression(*kid)).collect();
+    (!kids.is_empty()).then(|| walker.snippet(walker.valued("expression", format!("{} {}", node.kind(), tokens.join(" ")), node, parts), node))
+}
+
+fn closure_header(walker: &Walker, node: Node) -> Option<String> {
+    let mut words: Vec<String> = children(node).into_iter().map(|kid| kid.kind()).filter(|kind| matches!(*kind, "static" | "async" | "move")).map(String::from).collect();
+    words.extend(node.child_by_field_name("return_type").map(|result| format!("-> {}", walker.text(result))));
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+fn declaration(walker: &Walker, node: Node) -> TreeNode {
+    let mut value = walker.field(node, "value");
+    if let Some(otherwise) = node.child_by_field_name("alternative") {
+        value = walker.valued("expression", "let_else", node, vec![value, walker.block(otherwise, false)]);
+    }
+    walker.at("declare", node, vec![walker.type_of(node, "type"), walker.field(node, "pattern"), value])
+}
+
+fn operator(walker: &Walker, node: Node) -> String {
     match node.kind() {
         "try_expression" => "?".to_string(),
         "await_expression" => "await".to_string(),
-        "reference_expression" => walker.text(node).chars().take_while(|letter| *letter == '&').collect::<String>() + if kids.len() > 1 { "mut" } else { "" },
+        "reference_expression" => {
+            let tokens = children(node);
+            tokens[..tokens.len() - 1].iter().filter(|token| !walker.grammar.skipped.contains(&token.kind())).map(|token| walker.text(*token)).collect()
+        }
         _ => crate::engine::source::children(node).first().map_or_else(String::new, |first| first.kind().to_string()),
     }
 }
@@ -103,22 +145,34 @@ impl Hooks for RustHooks {
                     Some(body) => walker.at("block", body, vec![walker.at("return", body, vec![walker.expression(body)])]),
                     None => walker.at("block", node, Vec::new()),
                 };
-                Some(walker.snippet(walker.at("lambda", node, vec![parameters, body]), node))
+                let value = closure_header(walker, node);
+                Some(walker.snippet(TreeNode { value, ..walker.at("lambda", node, vec![parameters, body]) }, node))
             }
+            "range_expression" => Some(range(walker, node)),
+            "array_expression" | "range_pattern" | "field_pattern" => shaped_by_tokens(walker, node),
             _ => None,
         }
     }
 
     fn statement(&self, walker: &Walker, node: Node) -> Option<TreeNode> {
         Some(match node.kind() {
+            "let_declaration" => declaration(walker, node),
+            "while_expression" => {
+                let children = vec![walker.field(node, "condition"), walker.body(node, "body")];
+                TreeNode { value: label(walker, node), ..walker.at("while", node, children) }
+            }
+            "for_expression" => {
+                let children = vec![none(), walker.field(node, "pattern"), walker.field(node, "value"), walker.body(node, "body")];
+                TreeNode { value: label(walker, node), ..walker.at("foreach", node, children) }
+            }
             "if_expression" => {
-                let otherwise = node.child_by_field_name("alternative").and_then(|clause| named_children(clause).into_iter().next());
+                let otherwise = node.child_by_field_name("alternative").and_then(|clause| walker.kids(clause).into_iter().next());
                 let otherwise = otherwise.map_or_else(none, |branch| as_block(walker, branch));
                 walker.at("if", node, vec![walker.field(node, "condition"), walker.body(node, "consequence"), otherwise])
             }
             "loop_expression" => {
                 let always = TreeNode { literal: Some("boolean"), value: Some("true".into()), ..walker.at("literal", node, Vec::new()) };
-                walker.at("while", node, vec![always, walker.body(node, "body")])
+                TreeNode { value: label(walker, node), ..walker.at("while", node, vec![always, walker.body(node, "body")]) }
             }
             "match_expression" => {
                 let mut children = vec![walker.field(node, "value")];
@@ -132,8 +186,8 @@ impl Hooks for RustHooks {
             }
             "break_expression" | "continue_expression" => {
                 let kind = if node.kind() == "break_expression" { "break" } else { "continue" };
-                let label = named_children(node).into_iter().find(|kid| kid.kind() == "label").map(|label| walker.text(label));
-                TreeNode { value: label, ..walker.at(kind, node, Vec::new()) }
+                let carried = walker.kids(node).into_iter().filter(|kid| kid.kind() != "label").map(|kid| walker.expression(kid)).collect();
+                TreeNode { value: label(walker, node), ..walker.at(kind, node, carried) }
             }
             "block" => walker.block(node, false),
             "unsafe_block" => walker.block(named_children(node).into_iter().find(|kid| kid.kind() == "block").unwrap_or(node), false),
@@ -153,5 +207,18 @@ impl Hooks for RustHooks {
 
 /// The units of the file's functions with a body, named as the structure facts name them.
 pub fn units(file: &SourceFile, display: &str) -> Vec<Unit> {
-    crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file) })
+    let mut units = crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file) });
+    let mut changing: std::collections::HashMap<u32, std::collections::HashSet<String>> = Default::default();
+    crate::engine::source::walk(file.tree.root_node(), |node| {
+        if node.kind() == "function_item" {
+            changing.entry(node.start_position().row as u32 + 1).or_default().extend(super::unstable::names(file, node));
+        }
+    });
+    for unit in &mut units {
+        if let Some(names) = unit.start.and_then(|line| changing.get(&line)) {
+            unit.changing = names.iter().cloned().collect();
+            unit.changing.sort();
+        }
+    }
+    units
 }

@@ -37,10 +37,9 @@ function measuredFiles(
 function sourceReader(projectRoot: string) {
   const files = new Map<string, string[]>();
   return (file: string): string[] => {
-    if (!files.has(file)) {
-      files.set(file, (moduleFileText(projectRoot, file) ?? '').split(/\r?\n/u));
-    }
-    return files.get(file) ?? [];
+    const lines = files.get(file) ?? (moduleFileText(projectRoot, file) ?? '').split(/\r?\n/u);
+    files.set(file, lines);
+    return lines;
   };
 }
 

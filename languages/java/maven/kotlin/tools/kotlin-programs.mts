@@ -8,7 +8,7 @@ import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values
 import { succeeded } from '../../../adapters/design/producer/design-program.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import type { KotlinPinned } from './kotlin-dependencies.mts';
-import type { KotlinModule, ToolClasspaths } from '../../typed/kotlin-types.mts';
+import { type KotlinModule, type ToolClasspaths, resolvedTool } from '../../typed/kotlin-types.mts';
 
 const PSI_DIRECTORY = path.join(GRADLE_DIRECTORY, 'kotlin-psi');
 const PSI_MAIN_CLASS = 'nitpicker.kotlinpsi.KotlinPsi';
@@ -94,7 +94,7 @@ export function runKotlinPsi({
   compilePsi({ classes, tools, spawn, timeoutMs });
   callUntyped(runJava, {
     tool: 'KotlinPsi',
-    classpath: [...(tools['kotlin-compiler'] ?? []), classes],
+    classpath: [...resolvedTool(tools, 'kotlin-compiler'), classes],
     mainClass: PSI_MAIN_CLASS,
     jvmArgs: compilerOptions(pinned),
     args: psiArguments({ metrics, facts, module }),

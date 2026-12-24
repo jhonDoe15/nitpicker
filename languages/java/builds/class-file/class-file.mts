@@ -55,7 +55,7 @@ const CONSTANT_SIZES: Readonly<Record<number, number>> = {
 
 function decodeStep(state: DecodeState, byte: number): DecodeState {
   if (state.left > 0) {
-    const value = ((state.value ?? 0) << CONTINUATION.shift) | (byte & CONTINUATION.mask);
+    const value = (Number(state.value) << CONTINUATION.shift) | (byte & CONTINUATION.mask);
     return { ...state, value, left: state.left - 1 };
   }
   if (state.value !== undefined) {

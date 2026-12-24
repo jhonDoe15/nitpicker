@@ -24,7 +24,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'feature-internal-import': [
     'A production module outside a feature that imports a module behind the public face of that feature.',
     'A feature that others reach into cannot change its internals without breaking them.',
-    "Import the feature's public face (its index file or package `__init__`), or export what you need from it.",
+    "Import the feature's public face (its index file, package `__init__` or Rust root module), or export what you need from it.",
   ],
   'shared-imports-feature': [
     'A production module under a shared root that imports a feature module.',
@@ -261,6 +261,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
     'Every reader has to know both, and the same helper gets written once for each.',
     'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
+  'list-item-fetch': [
+    'A list over runtime data whose rendered component, or a component or hook below it, asks TanStack Query or SWR for data keyed by the entry.',
+    'A list of 100 rows sends 100 requests, and the list and the fetch are usually in different files, so neither looks wrong.',
+    'Fetch the data for all entries in one request above the list, or return it with the list, and pass it down.',
   ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',

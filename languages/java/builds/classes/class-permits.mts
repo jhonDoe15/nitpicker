@@ -19,8 +19,6 @@ export function permittedSubclasses(buffer: Buffer): string[] {
 
 export function runPermits({ classDirectories, reportDir }: PermitsRun): void {
   const summaries = classSummaries(textsOf(classDirectories));
-  const lines = (Array.isArray(summaries) ? summaries : []).flatMap((summary: unknown) =>
-    permitsLines(summary),
-  );
+  const lines = summaries.flatMap((summary) => permitsLines(summary));
   writeLines(path.join(reportDir, 'permits.txt'), lines, textOf);
 }

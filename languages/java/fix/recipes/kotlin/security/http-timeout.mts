@@ -2,10 +2,10 @@ import {
   chainedCalls,
   httpWithoutTimeout as untypedHttpWithoutTimeout,
 } from '../../../../adapters/kotlin/scan/security/clients.mts';
-import type { ChainedCall } from '../../../../adapters/kotlin/scan/security/clients.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { braceDepths } from '../shared/kotlin-scan.mts';
 import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
+import { captured } from '../shared/captured.mts';
 
 const httpWithoutTimeout: (scanned: ScannedKotlin) => readonly { readonly offset: number }[] =
   untypedHttpWithoutTimeout;
@@ -20,38 +20,21 @@ const CONNECTION = new RegExp(
 );
 const TIMEOUT_PROPERTY = /\b(connectTimeout|readTimeout)\s*=|\bset(Connect|Read)Timeout\s*\(/gu;
 
-function terminalBuild(code: string, offset: number, builder: RegExp): ChainedCall | undefined {
-  const match = builder.exec(code.slice(offset));
-  if (match === null) {
-    return undefined;
-  }
-  const calls = chainedCalls(code, offset + match[0].length - 1);
-  const last = calls.at(-1);
-  return last?.name === 'build' ? last : undefined;
+function beforeBuild(code: string, open: number, text: string): KotlinEdit[] {
+  return chainedCalls(code, open)
+    .slice(-1)
+    .filter(({ name }) => name === 'build')
+    .map((build) => ({ start: build.dot, end: build.dot, text: `${text}${build.gap}` }));
 }
 
-function beforeBuild(call: ChainedCall, text: string): KotlinEdit {
-  return { start: call.dot, end: call.dot, text: `${text}${call.gap}` };
+function requestEdits(code: string, open: number): KotlinEdit[] {
+  return beforeBuild(code, open, `.timeout(java.time.Duration.ofSeconds(${String(SECONDS)}))`);
 }
 
-function requestEdits(code: string, offset: number): KotlinEdit[] {
-  const build = terminalBuild(code, offset, REQUEST_BUILDER);
-  return build === undefined
-    ? []
-    : [beforeBuild(build, `.timeout(java.time.Duration.ofSeconds(${String(SECONDS)}))`)];
-}
-
-function jaxRsEdits(code: string, offset: number): KotlinEdit[] {
-  const build = terminalBuild(code, offset, JAX_RS_BUILDER);
+function jaxRsEdits(code: string, open: number): KotlinEdit[] {
   const unit = 'java.util.concurrent.TimeUnit.SECONDS';
-  return build === undefined
-    ? []
-    : [
-        beforeBuild(
-          build,
-          `.connectTimeout(${String(SECONDS)}, ${unit}).readTimeout(${String(SECONDS)}, ${unit})`,
-        ),
-      ];
+  const timeouts = `.connectTimeout(${String(SECONDS)}, ${unit}).readTimeout(${String(SECONDS)}, ${unit})`;
+  return beforeBuild(code, open, timeouts);
 }
 
 function connectionEdits(code: string, offset: number): KotlinEdit[] {
@@ -61,8 +44,9 @@ function connectionEdits(code: string, offset: number): KotlinEdit[] {
   if (name === undefined || braceDepths(code)[offset] === 0) {
     return [];
   }
-  const indent = /[ \t]*$/u.exec(code.slice(code.lastIndexOf('\n', offset) + 1, offset))?.[0] ?? '';
-  const set = new Set([...code.matchAll(TIMEOUT_PROPERTY)].map((match) => match[1] ?? ''));
+  const before = code.slice(code.lastIndexOf('\n', offset) + 1, offset);
+  const indent = before.slice(before.trimEnd().length);
+  const set = new Set([...code.matchAll(TIMEOUT_PROPERTY)].map((match) => captured(match, 1)));
   const missing = ['connectTimeout', 'readTimeout'].filter((property) => !set.has(property));
   const lines = missing.map(
     (property) =>
@@ -73,10 +57,14 @@ function connectionEdits(code: string, offset: number): KotlinEdit[] {
 
 function editsAt(code: string, offset: number): KotlinEdit[] {
   const rest = code.slice(offset);
-  if (REQUEST_BUILDER.test(rest)) {
-    return requestEdits(code, offset);
+  const request = REQUEST_BUILDER.exec(rest);
+  if (request !== null) {
+    return requestEdits(code, offset + request[0].length - 1);
   }
-  return JAX_RS_BUILDER.test(rest) ? jaxRsEdits(code, offset) : connectionEdits(code, offset);
+  const jaxRs = JAX_RS_BUILDER.exec(rest);
+  return jaxRs === null
+    ? connectionEdits(code, offset)
+    : jaxRsEdits(code, offset + jaxRs[0].length - 1);
 }
 
 export const kotlinHttpTimeoutRecipe = kotlinRecipe({
