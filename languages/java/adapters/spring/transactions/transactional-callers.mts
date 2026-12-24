@@ -70,10 +70,10 @@ function kindOf(header: string, kotlin: boolean): BodyKind {
     return 'class';
   }
   const call = /([\w$]+)\s*\([^]*\)\s*(?:throws[^]*)?$/u.exec(trimmed);
-  if (/\bfun\b/u.test(trimmed) || (call !== null && !CONTROL.has(call[1] ?? '') && !kotlin)) {
+  if (/\bfun\b/u.test(trimmed) || (call !== null && !CONTROL.has(String(call[1])) && !kotlin)) {
     return 'method';
   }
-  if (CONTROL_HEADER.test(trimmed) || (call !== null && CONTROL.has(call[1] ?? ''))) {
+  if (CONTROL_HEADER.test(trimmed) || (call !== null && CONTROL.has(String(call[1])))) {
     return BLOCK_BODY;
   }
   return kotlin ? LAMBDA_BODY : BLOCK_BODY;
@@ -92,7 +92,7 @@ function runsIn(header: string, text: string): StepOutcome {
 }
 
 function templateCall(text: string): CallMatcher {
-  const names = [...text.matchAll(DECLARED_TEMPLATES)].map((match) => match[1] ?? match[2] ?? '');
+  const names = [...text.matchAll(DECLARED_TEMPLATES)].map((match) => String(match[1] ?? match[2]));
   if (names.length === 0) {
     return { test: () => false };
   }
@@ -119,8 +119,10 @@ function isCallback(
   if (state.call.test(header.trimEnd())) {
     return true;
   }
-  const wrapper = beforeIndex(state.text, wrapped?.index ?? 0, WRAPPER_LOOKBEHIND);
-  return wrapped !== undefined && state.call.test(wrapper);
+  return (
+    wrapped !== undefined &&
+    state.call.test(beforeIndex(state.text, wrapped.index, WRAPPER_LOOKBEHIND))
+  );
 }
 
 function classStep(state: CallState, header: string): boolean {
@@ -176,7 +178,7 @@ function sourcesOf(projectRoot: string, roots: readonly string[]): CallSource[] 
   return [...new Set(roots)]
     .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), ['.java', '.kt']))
     .filter((file) => !TEST_SOURCES.test(file))
-    .map((file) => ({ file: path.resolve(file), text: readJavaSource(file) ?? '' }));
+    .map((file) => ({ file: path.resolve(file), text: String(readJavaSource(file)) }));
 }
 
 function createRun({ projectRoot, roots }: TransactionOptions): TransactionRun {
@@ -190,7 +192,7 @@ function createRun({ projectRoot, roots }: TransactionOptions): TransactionRun {
     if (known !== undefined) {
       return known;
     }
-    const text = readJavaSource(file) ?? '';
+    const text = String(readJavaSource(file));
     texts.set(file, text);
     return text;
   }

@@ -133,7 +133,7 @@ function corrected(index: KnownIndex, key: string): string | undefined {
   );
   const parent = segments.slice(0, depth).join('.');
   const near = childrenOf(index, parent).find((node) =>
-    isTypo(segments[depth] ?? '', node.split('.').at(-1) ?? ''),
+    isTypo(segments[depth] ?? '', node.replace(/^.*\./su, '')),
   );
   return near === undefined ? undefined : [near, ...segments.slice(depth + 1)].join('.');
 }
@@ -153,7 +153,7 @@ function parentOf(key: string): string {
 }
 
 function lastSegment(key: string): string {
-  return key.split('.').at(-1) ?? '';
+  return key.replace(/^.*\./su, '');
 }
 
 function ranked(key: string, candidate: string): RankedCandidate {

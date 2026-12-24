@@ -39,7 +39,7 @@ function memberSteps(context: PropertyContext, { key, type, depth }: MemberStep)
     return [];
   }
   if (array) {
-    return [{ key, type: (type ?? '').replace(/\[\s*\]\s*$/u, ''), depth }];
+    return [{ key, type: String(type).replace(/\[\s*\]\s*$/u, ''), depth }];
   }
   if (kind === 'collection') {
     return [{ key, type: lastArgument(argument) || undefined, depth }];
@@ -68,7 +68,7 @@ function classSteps(context: PropertyContext, { prefix, name, depth }: ClassStep
     })),
     ...(declaration.superclass === undefined
       ? []
-      : [{ prefix, name: declaration.superclass.split('.').at(-1) ?? '', depth: depth + 1 }]),
+      : [{ prefix, name: declaration.superclass.replace(/^.*\./su, ''), depth: depth + 1 }]),
   ]);
 }
 

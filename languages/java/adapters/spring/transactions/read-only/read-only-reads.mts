@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import path from 'node:path';
 import { escapeRegExp } from '../../typed/shared-views.mts';
 import {
@@ -37,7 +38,7 @@ function siteAt(text: string, location: JavaFinding['location']): ReadSite | und
   }
   const [, receiver = '', member, operator, referenced] = match;
   const field = operator === '=';
-  return { receiver, name: member ?? referenced ?? '', call: !field, field };
+  return { receiver, name: String(member ?? referenced), call: !field, field };
 }
 
 function declaredType(text: string, name: string): string | undefined {
@@ -82,7 +83,7 @@ function declarationsOf(body: string, name: string): string[] {
 }
 
 function sourcesOf(index: ReadonlyMap<string, string[]>, type: string): string[] {
-  return (index.get(type) ?? []).map((file) => blankLiterals(readJavaSource(file) ?? ''));
+  return (index.get(type) ?? []).map((file) => blankLiterals(textOf(readJavaSource(file))));
 }
 
 function readsOnly(index: ReadonlyMap<string, string[]>, type: string, name: string): boolean {

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import path from 'node:path';
 import {
   filesByName,
@@ -56,7 +57,7 @@ function supertypes(tail: string): string[] {
     .replace(PERMITS, '')
     .split(SEPARATORS)
     .filter((word) => !KEYWORDS.has(word))
-    .map((name) => name.split('.').at(-1) ?? '');
+    .map((name) => name.replace(/^.*\./su, ''));
 }
 
 function headers(text: string): ClassHeader[] {
@@ -69,7 +70,7 @@ function headers(text: string): ClassHeader[] {
     }
     return [
       {
-        name: match[1] ?? '',
+        name: String(match[1]),
         transactional: TRANSACTIONAL.test(prefixOf(text, match.index)),
         supers: supertypes(text.slice(after, open)),
         start: match.index,
@@ -86,7 +87,7 @@ function declarationsOf(
 ): ClassHeader[] {
   return [
     ...local,
-    ...(index.get(name) ?? []).flatMap((file) => headers(readJavaSource(file) ?? '')),
+    ...(index.get(name) ?? []).flatMap((file) => headers(textOf(readJavaSource(file)))),
   ].filter((header) => header.name === name);
 }
 

@@ -83,7 +83,7 @@ function blankStrings(strings: string): string {
 }
 
 function contentsOf(text: string): string {
-  return [...text.matchAll(STRING)].map((match) => match[1] ?? match[2] ?? '').join('');
+  return [...text.matchAll(STRING)].map((match) => String(match[1] ?? match[2])).join('');
 }
 
 function sourceOf(file: string): Source | undefined {
@@ -96,7 +96,10 @@ function sourceOf(file: string): Source | undefined {
   const packageName = textOf(packageOf(text));
   const types = typeDeclarations(text, packageName);
   const constants = new Map(
-    [...strings.matchAll(CONSTANT)].map((match) => [match[1] ?? '', contentsOf(match[2] ?? '')]),
+    [...strings.matchAll(CONSTANT)].map((match) => [
+      String(match[1]),
+      contentsOf(String(match[2])),
+    ]),
   );
   return { strings, text, types, constants, resolve: javaResolver(text, packageName, types) };
 }
@@ -110,7 +113,7 @@ function skipAnnotations(text: string, from: number): number {
       pending.push(text[end] === '(' ? closingOf(text, end) + 1 : end);
     }
   }
-  return pending.at(-1) ?? from;
+  return Number(pending.at(-1));
 }
 
 function parameterParts(text: string, open: number): string[] {
@@ -153,7 +156,7 @@ function parametersAfter(text: string, from: number): Map<string, string> {
 
 function pointcutTargets({ strings, text, constants, resolve }: Source): string[][] {
   return [...text.matchAll(ADVICE_ANNOTATION)]
-    .filter((match) => hits(resolve(match[1] ?? ''), ADVICE))
+    .filter((match) => hits(resolve(String(match[1])), ADVICE))
     .flatMap((match) => {
       const open = match.index + match[0].length - 1;
       const close = closingOf(text, open);
@@ -188,7 +191,7 @@ function grow(known: ReadonlySet<string>, declared: readonly Declared[]): Readon
       rounds.push(new Set([...current, ...added]));
     }
   }
-  return rounds.at(-1) ?? known;
+  return new Set(rounds.at(-1));
 }
 
 function declaredAnnotations(sources: readonly Source[]): Declared[] {
@@ -213,9 +216,8 @@ export function projectProxyAnnotations(projectRoot: string): ProxyAnnotations {
   const advised = sources
     .filter((source) => isAspect(source))
     .flatMap((source) => pointcutTargets(source))
-    .map(
-      (candidates) =>
-        candidates.find((name) => names.has(name) || PROXIED.has(name)) ?? candidates[0] ?? '',
+    .map((candidates) =>
+      String(candidates.find((name) => names.has(name) || PROXIED.has(name)) ?? candidates[0]),
     );
   const meta = [...names].filter((name) => proxied.has(name));
   return {

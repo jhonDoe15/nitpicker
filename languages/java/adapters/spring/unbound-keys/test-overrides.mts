@@ -68,7 +68,7 @@ function pairKeys(source: SourceText, { start, text }: AttributeValue): KeyAt[] 
 
 function annotationKeys(source: SourceText): KeyAt[] {
   return [...source.code.matchAll(TEST_ANNOTATION)].flatMap((match) => {
-    const annotation = match[1] ?? '';
+    const annotation = String(match[1]);
     const isOverride = annotation === 'TestPropertySource' || /Test$/u.test(annotation);
     return isOverride
       ? attributeValues(argumentsAt(source, match.index + match[0].length - 1), annotation).flatMap(
@@ -104,7 +104,7 @@ function registryKeys(source: UnboundSource): KeyAt[] {
         new RegExp(String.raw`\b${escapeRegExp(name)}\s*\.\s*add\s*\(\s*"([^"$]+)"`, 'gu'),
       ),
     ].map((match) => ({
-      key: match[1] ?? '',
+      key: String(match[1]),
       line: lineAt(source.text, match.index),
     })),
   );

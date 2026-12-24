@@ -57,7 +57,7 @@ function identityDetail(rule: string, short: string): string {
   if (rule === UNMAPPED) {
     return short.split(':').slice(0, 2).join(':');
   }
-  return VERBATIM_DETAILS.has(rule) ? (short.split(':')[0] ?? '') : short;
+  return VERBATIM_DETAILS.has(rule) ? String(short.split(':')[0]) : short;
 }
 
 function targetOf(detail: string, root: string): ArchTarget {

@@ -56,7 +56,7 @@ function afterAnnotations(code: string, start: number): number {
 function parseParameter(text: string, kotlin: boolean): ParsedParameter | undefined {
   const annotations: string[] = [];
   const bare = text.replaceAll(ANNOTATION_TEXT, (_: string, name: string) => {
-    annotations.push(name.split('.').at(-1) ?? '');
+    annotations.push(name.replace(/^.*\./su, ''));
     return ' ';
   });
   const words = bare.replaceAll(WHITESPACE, ' ').trim();
@@ -66,7 +66,7 @@ function parseParameter(text: string, kotlin: boolean): ParsedParameter | undefi
   }
   const [, one = '', two = ''] = match;
   const [name, type] = kotlin ? [one, two] : [two, one];
-  return { annotations, name, type: type.split('.').at(-1) ?? '' };
+  return { annotations, name, type: type.replace(/^.*\./su, '') };
 }
 
 function bodyOf(code: string, close: number, kotlin: boolean): string | undefined {
@@ -100,7 +100,7 @@ function handlerAt(code: string, mapping: RegExpExecArray, kotlin: boolean): Han
     name === undefined || split === undefined ? undefined : bodyOf(code, split.close + 1, kotlin);
   return body === undefined || name === undefined || split === undefined
     ? undefined
-    : { method: name[1] ?? name[2] ?? '', parts: split.parts, body };
+    : { method: String(name[1] ?? name[2]), parts: split.parts, body };
 }
 
 function parametersOf(handler: Handler, code: string, kotlin: boolean): HandlerParameter[] {
