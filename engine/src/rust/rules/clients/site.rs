@@ -123,7 +123,7 @@ fn bound_by(view: &View, value: u32) -> Option<u32> {
         return None;
     }
     let pattern = view.field(holder, "pattern")?;
-    view.below(pattern).filter(|node| view.kind(*node) == "identifier").last()
+    view.below(pattern).rev().find(|node| view.kind(*node) == "identifier")
 }
 
 pub fn uses(view: &View, bindings: &Bindings, binding: u32) -> Vec<u32> {

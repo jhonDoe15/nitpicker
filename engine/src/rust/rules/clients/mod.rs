@@ -140,13 +140,6 @@ impl Project<'_> {
         function.keys.iter().any(|key| self.handlers.contains(key))
     }
 
-    fn serving(&self, function: &Function) -> Option<String> {
-        if self.handles(function) {
-            return Some(format!("to the handler `{}`", function.name));
-        }
-        function.method.then(|| format!("of the method `{}`", function.name))
-    }
-
     fn caller(&self, site: &Site) -> Option<String> {
         let calls = site.within.keys.iter().flat_map(|key| self.calls.get(key)).flatten();
         let mut reasons = calls.filter(|call| site.fate == Fate::Used || call.used).filter_map(|call| {

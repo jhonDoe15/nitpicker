@@ -179,7 +179,7 @@ impl FileRule for UnbufferedFileIo {
                     Found::Here(message) => Some(message.clone()),
                     Found::There(handed) => helpers
                         .get(&handed.to)
-                        .filter(|takes| !twice.contains(&handed.to.0))
+                        .filter(|_| !twice.contains(&handed.to.0))
                         .filter(|takes| takes.does > Does::Once || handed.repeated)
                         .filter(|takes| takes.writes || !handed.borrowed)
                         .map(|takes| handed_message(handed, *takes)),
