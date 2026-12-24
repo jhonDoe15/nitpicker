@@ -1,9 +1,8 @@
 import type { SpawnSyncReturns } from 'node:child_process';
 import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-folder.mts';
 import { spawnSyncWithOutputFile } from '../../../core/tooling/output-file/output-file.mts';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { JVM_NOISE } from '../../../shared/messages/jvm/jvm-noise.mts';
 import { wrapperTarget } from '../adapters/gradle-wrapper/gradle-command.mts';
 import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
@@ -16,6 +15,7 @@ import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import type { JavaSpawn } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
+import { mavenWrapperFailure } from './programs/wrapper/maven-wrapper.mts';
 
 type SpawnTarget = { readonly command: string; readonly args: string[]; readonly shell: boolean };
 type TargetRequest = {
@@ -66,7 +66,6 @@ const MAX_ERROR_LINES = 40;
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MINIMUM_MAVEN = floorOf('maven');
 const OLD_MAVEN = /Unrecognized option: --no-transfer-progress|requires Maven version/u;
-const PINNED_MAVEN = /^distributionUrl=.*apache-maven-([\d.]+(?:-[\w.]+)?)-bin\./mu;
 const MAVEN_FLAGS = ['--batch-mode', '--no-transfer-progress', '-Dstyle.color=never'];
 const RERUN_SETTINGS = ['surefire', 'failsafe'];
 
@@ -109,15 +108,6 @@ export function mavenTarget({
     windowsWrapper: 'mvnw.cmd',
     tool: 'mvn',
   });
-}
-
-export function pinnedMavenVersion(projectRoot: string): string | undefined {
-  const properties = ancestorDirectories(projectRoot)
-    .map((folder) => path.join(folder, '.mvn', 'wrapper', 'maven-wrapper.properties'))
-    .find((file) => existsSync(file));
-  return properties === undefined
-    ? undefined
-    : PINNED_MAVEN.exec(readFileSync(properties, 'utf8'))?.[1];
 }
 
 export function mavenErrorSummary(output: string): string {
@@ -171,13 +161,14 @@ export function runMaven({
   timeoutMs = commandTimeoutMs(),
   spawn = spawnWithOutputFile,
 }: MavenRunRequest): string {
+  const environment = process.env;
   const target = mavenTarget({ projectRoot, configured: maven, args: [...MAVEN_FLAGS, ...args] });
   const result = spawn(target.command, target.args, {
     cwd: projectRoot,
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
-    ...(length === 'short' ? { env: shortRunEnvironment(process.env) } : {}),
+    ...(length === 'short' ? { env: shortRunEnvironment(environment) } : {}),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {
@@ -185,6 +176,10 @@ export function runMaven({
   }
   if (result.status !== 0) {
     const output = `${result.stdout}\n${result.stderr}`;
+    const undelivered = mavenWrapperFailure(output, projectRoot, environment);
+    if (undelivered !== undefined) {
+      throw explained(undelivered);
+    }
     throw withCompileErrors(
       new Error(mavenFailureMessage(result, projectRoot, output)),
       output,
