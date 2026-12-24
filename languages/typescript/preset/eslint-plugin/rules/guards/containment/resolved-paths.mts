@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { importedCalleeName } from '../../analysis/subprocess-calls.mts';
-import { variableNamed } from '../../typed/node-views.mts';
 import {
   INSIDE,
   OUTSIDE,
@@ -9,6 +8,7 @@ import {
   type Check,
   type ContainmentScope,
 } from './containment-tests.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { expandsFully } from '../../../../../../../shared/traversal.mts';
 import { exitsWhenOutside, statementsIn } from './checked-statements.mts';
 import { boundOnce } from './resolved-bindings.mts';
@@ -50,7 +50,10 @@ function isPureValue(scope: ContainmentScope, node: Node): boolean {
   return expandsFully(node, (value) => pureParts(scope, value));
 }
 
-function onlyDerivesPaths(scope: ContainmentScope, statement: Node): boolean {
+function onlyDerivesPaths(
+  scope: ContainmentScope,
+  statement: Node,
+): statement is TSESTree.VariableDeclaration {
   return (
     statement.type === AST_NODE_TYPES.VariableDeclaration &&
     statement.declarations.every(
@@ -94,20 +97,15 @@ function usesBeforeKnownInside(check: Check, guard: Node): boolean {
 function derivedFrom(
   scope: ContainmentScope,
   variable: TSESLint.Scope.Variable,
-  statements: readonly Node[],
+  declarations: readonly TSESTree.VariableDeclaration[],
 ): TSESLint.Scope.Variable[] {
   const derived = [variable];
-  const declarators = statements.flatMap((statement) =>
-    statement.type === AST_NODE_TYPES.VariableDeclaration ? statement.declarations : [],
-  );
-  for (const { id, init } of declarators) {
+  for (const declarator of declarations.flatMap(({ declarations: each }) => each)) {
     const reads = derived.some(({ references }) =>
-      references.some(({ identifier }) => init !== null && within(identifier, init)),
+      references.some(({ identifier }) => within(identifier, declarator)),
     );
-    const declared =
-      id.type === AST_NODE_TYPES.Identifier ? variableNamed(scope.sourceCode, id) : undefined;
-    if (reads && declared !== undefined) {
-      derived.push(declared);
+    if (reads) {
+      appendAll(derived, [...scope.sourceCode.getDeclaredVariables(declarator)]);
     }
   }
   return derived;
@@ -145,7 +143,11 @@ function isCheckedNext(check: Check, resolved: Node, statements: readonly Node[]
   if (exitsWhenOutside(check, guard)) {
     return !usesBeforeKnownInside(check, guard);
   }
-  const derived = derivedFrom(check, check.variable, later.slice(0, at));
+  const derived = derivedFrom(
+    check,
+    check.variable,
+    later.slice(0, at).filter((statement) => onlyDerivesPaths(check, statement)),
+  );
   return usedOnlyInside(check, guard, { resolved, derived });
 }
 

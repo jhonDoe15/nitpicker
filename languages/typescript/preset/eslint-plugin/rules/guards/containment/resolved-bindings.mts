@@ -24,21 +24,21 @@ function boundByConstant(scope: ContainmentScope, value: TSESTree.Node): Bound |
   return variable && { variable, statement: declarator.parent };
 }
 
-function leavingTry(assignment: TSESTree.Node): TSESTree.TryStatement | undefined {
-  const block = assignment.parent?.parent;
-  if (
-    assignment.parent?.type !== AST_NODE_TYPES.ExpressionStatement ||
-    block?.type !== AST_NODE_TYPES.BlockStatement ||
-    block.body.at(-1) !== assignment.parent ||
-    block.parent.type !== AST_NODE_TYPES.TryStatement
-  ) {
-    return undefined;
-  }
-  const statement = block.parent;
-  const leaves = isExit(statement.handler?.body.body.at(-1));
-  return statement.block === block && statement.finalizer === null && leaves
-    ? statement
+function tryEndingWith(assignment: TSESTree.Node): TSESTree.TryStatement | undefined {
+  const statement = assignment.parent;
+  const block = statement?.parent;
+  return block?.type === AST_NODE_TYPES.BlockStatement &&
+    block.body.at(-1) === statement &&
+    block.parent.type === AST_NODE_TYPES.TryStatement &&
+    block.parent.block === block
+    ? block.parent
     : undefined;
+}
+
+function leavingTry(assignment: TSESTree.Node): TSESTree.TryStatement | undefined {
+  const statement = tryEndingWith(assignment);
+  const leaves = isExit(statement?.handler?.body.body.at(-1));
+  return statement?.finalizer === null && leaves ? statement : undefined;
 }
 
 function isUnsetBefore(
@@ -53,27 +53,40 @@ function isUnsetBefore(
   );
 }
 
-function boundByTry(scope: ContainmentScope, value: TSESTree.Node): Bound | undefined {
-  const assignment = value.parent;
-  if (
-    assignment?.type !== AST_NODE_TYPES.AssignmentExpression ||
-    assignment.operator !== '=' ||
-    assignment.left.type !== AST_NODE_TYPES.Identifier
-  ) {
-    return undefined;
-  }
-  const { left } = assignment;
-  const statement = leavingTry(assignment);
-  const variable = variableNamed(scope.sourceCode, left);
-  if (statement === undefined || variable === undefined || !isUnsetBefore(variable, statement)) {
-    return undefined;
-  }
-  const readsLater = variable.references.every(
+function readsOnlyAfter(
+  { references }: TSESLint.Scope.Variable,
+  target: TSESTree.Identifier,
+  statement: TSESTree.TryStatement,
+): boolean {
+  return references.every(
     (reference) =>
-      reference.identifier === left ||
+      reference.identifier === target ||
       (!reference.isWrite() && reference.identifier.range[0] >= statement.range[1]),
   );
-  return readsLater ? { variable, statement } : undefined;
+}
+
+function assignedName(value: TSESTree.Node): TSESTree.Identifier | undefined {
+  const { parent } = value;
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression &&
+    parent.operator === '=' &&
+    parent.left.type === AST_NODE_TYPES.Identifier
+    ? parent.left
+    : undefined;
+}
+
+function boundByTry(scope: ContainmentScope, value: TSESTree.Node): Bound | undefined {
+  const target = assignedName(value);
+  if (target === undefined) {
+    return undefined;
+  }
+  const variable = variableNamed(scope.sourceCode, target);
+  const statement = leavingTry(target.parent);
+  if (variable === undefined || statement === undefined) {
+    return undefined;
+  }
+  return isUnsetBefore(variable, statement) && readsOnlyAfter(variable, target, statement)
+    ? { variable, statement }
+    : undefined;
 }
 
 export function boundOnce(
