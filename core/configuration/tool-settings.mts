@@ -86,8 +86,8 @@ const CHOICES = new Map<string, EngineSetting>([
       key: TYPED_LINTER_KEY,
       values: ['tsgolint', 'tsrs'],
       meaning:
-        '"tsgolint" runs the type-aware lint rules of oxlint (the default); "tsrs" runs them in the ' +
-        'linter inside tsrs, which is faster and still a release candidate',
+        '"tsrs" runs the type-aware lint rules of oxlint in the linter inside tsrs (the default when ' +
+        'it can start and "compiler" is not "tsgo"); "tsgolint" runs them in tsgolint',
     },
   ],
 ]);

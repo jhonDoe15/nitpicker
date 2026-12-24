@@ -39,6 +39,7 @@ function versionsOf(
 }
 
 const tsrs = { tools: { typescript: { compiler: 'tsrs' } } };
+const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
 
 describe('the compiler part of analyzer versions', () => {
   it('names the tsrs build in the versions of the checks that ask the compiler', () => {
@@ -82,6 +83,10 @@ describe('the compiler part of analyzer versions', () => {
         'eslint-lint@1;lint=tsgolint',
         'structure@1',
       ]);
+      expect(versionsOf([analyzer('eslint-lint')], {})).toEqual([
+        `eslint-lint@1;lint=tsrs@${TSRS_VERSION};tsrs@${TSRS_VERSION}`,
+      ]);
+      expect(versionsOf([analyzer('eslint-lint')], tsgo)).toEqual(['eslint-lint@1']);
     },
   );
 
@@ -93,8 +98,6 @@ describe('the compiler part of analyzer versions', () => {
       analyzer('pmd', { packaged: false }),
       analyzer('eslint-lint', { versioned: false }),
     ];
-    const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
-
     expect(versionsOf(analyzers, tsgo)).toEqual([
       'structure@1',
       'coverage@1',
@@ -118,8 +121,6 @@ describe('the compiler part of analyzer versions', () => {
       const [configured] = applyCompilerVersion([sized], policy, environment);
       return Number(fieldOf(configured?.memoryScale, 'programMegabytes'));
     }
-    const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
-
     expect(programOf(tsgo, {})).toBeGreaterThan(programOf(tsrs, {}));
     expect(programOf(tsgo, served)).toBeLessThan(programOf(tsgo, {}));
   });

@@ -4611,27 +4611,30 @@ To run the policy on ESLint itself, set the engine:
 
 ### Type-aware linter
 
-oxlint runs the lint rules that need types in a second program, tsgolint. tsrs, the
-[TypeScript compiler](#typescript-compiler) nitpicker installs, has a linter for the same rules that
-took about 70% less CPU time on 24 Backstage packages. To use it:
+oxlint runs the lint rules that need types in a second program. By default that is the linter inside
+tsrs, the [TypeScript compiler](#typescript-compiler) nitpicker installs. On 24 Backstage packages it took
+about 70% less CPU time than tsgolint, the program that ran these rules before. To go back to tsgolint:
 
 ```json
-{ "tools": { "eslint": { "typedLinter": "tsrs" } } }
+{ "tools": { "eslint": { "typedLinter": "tsgolint" } } }
 ```
 
-It is not the default, because it is a release candidate (nitpicker pins its exact version) and its
-findings differ a little. It follows newer releases of tsgolint than the one nitpicker installs. On
-those packages 75 of about 11,100 findings were new and 23 were gone. One difference is known to be
-wrong: `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
+`"typescript": { "compiler": "tsgo" }` under `tools` goes back as well, for the type check too.
+
+tsrs is a release candidate; nitpicker pins its exact version. Its findings differ a little, because it
+follows newer releases of tsgolint than the one nitpicker installs. On those packages 75 of about 11,100
+findings were new and 23 were gone. One difference is known to be wrong: `no-unnecessary-type-assertion`
+misses a cast that does nothing on a call of a generic function.
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
-the reports. They stay where the engine does not run, where it cannot read a file, and in a project
-without a typed rule of nitpicker's own, for which the engine would have to load the types first.
+the reports. Where the engine or a `tsconfig.json` is missing, tsgolint, which does not report these keys,
+stays the default. A report can still be left in a single file the engine cannot answer for.
 
-On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
-report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works
-with either `compiler` and has no effect with `"engine": "eslint"`.
+On Windows, and when no tsrs is installed or none can start, tsgolint runs. With `"typedLinter": "tsrs"` the
+notes of the report say so, and the linter inside tsrs then runs with either `compiler` and without the
+engine too. When the tsrs linter starts and then fails, the run stops with an error. The setting has no
+effect with `"engine": "eslint"`.
 
 ### Type check engine
 

@@ -73,11 +73,12 @@ describe('the TypeScript checks of nitpicker doctor', () => {
   it.skipIf(process.platform === 'win32')('names the linter of the type-aware rules', () => {
     const working = { TSRS_BINARY: script('tsrs', 0) };
     const chosen = { tools: { eslint: { typedLinter: 'tsrs' } } };
+    const tsgolint = { tools: { eslint: { typedLinter: 'tsgolint' } } };
 
-    expect(checks({}, working).get('type-aware lint')?.found).toBe(
+    expect(checks(tsgolint, working).get('type-aware lint')?.found).toBe(
       `tsgolint at ${tsgolintBinary()}`,
     );
-    expect(checks(chosen, working).get('type-aware lint')?.found).toBe(
+    expect(checks({}, working).get('type-aware lint')?.found).toBe(
       `tsrs at ${working.TSRS_BINARY}`,
     );
     expect(checks(chosen, { TSRS_BINARY: '/missing' }).get('type-aware lint')).toEqual({

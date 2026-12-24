@@ -60,6 +60,7 @@ type AttemptContext = LintTiming & {
   readonly residualRuns: Map<string, Promise<LintResult[]>>;
   readonly treeFile: string;
   readonly replay: NodeReplay | undefined;
+  readonly unfilteredKeys: boolean;
 };
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
@@ -126,6 +127,7 @@ async function lintStage({
       ...(await lintUntilAccepted({
         plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),
         replay: engine.replay,
+        unfilteredKeys: engine.unfilteredKeys,
         stage,
         projectRoot,
         runEslintCli,

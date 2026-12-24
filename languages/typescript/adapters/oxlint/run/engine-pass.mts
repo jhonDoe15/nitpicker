@@ -49,6 +49,7 @@ import {
   type EngineRequests,
   engineRequests,
   importEngineRequests,
+  pluginRulesOnEngine,
   thirdPartyRulesOnEngine,
 } from './requests/engine-requests.mts';
 import { filesOfRules, LINT_COMMAND, LINT_STEP } from './requests/lint-step.mts';
@@ -71,6 +72,7 @@ type EngineLint = {
   readonly coverage: TypedCoverage;
   readonly replay?: NodeReplay | undefined;
   readonly narrowedKeys: readonly EngineFinding[];
+  readonly unfilteredKeys: boolean;
 };
 
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
@@ -81,6 +83,7 @@ type EngineRules = {
   readonly types: TypesSource | undefined;
   readonly typedFiles: ReadonlySet<string>;
   readonly narrowedFiles: ReadonlySet<string>;
+  readonly unfilteredKeys: boolean;
 };
 
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
@@ -109,18 +112,6 @@ function listedLine(
   ].join('\t');
 }
 
-function pluginRulesOnEngine(
-  groups: readonly PlanGroup[],
-  { engineRuleName, runsOnEngine }: EngineRequests,
-): string[] {
-  const settings = groups.flatMap((group) => Object.entries(group.rules));
-  const named = settings.filter(([ruleId]) => engineRuleName(ruleId) !== ruleId);
-  const javascript = new Set(
-    named.filter((entry) => !runsOnEngine(entry)).map(([ruleId]) => ruleId),
-  );
-  return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
-}
-
 function engineRulesOf(pass: EnginePass): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
@@ -137,8 +128,8 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     new Set(plugin.filter(requests.isTypedOnEngine)),
   );
   const wanted = new Set(groups.flatMap((group) => residualRules(plan, group)));
-  const types = wanted.size > 0 ? typesSource(pass) : undefined;
-  const narrows = types !== undefined && pass.next === 'oxlint';
+  const keyed = pass.next === 'oxlint' ? filesToNarrow(plan, pass.environment) : new Set<string>();
+  const types = wanted.size + keyed.size > 0 ? typesSource(pass) : undefined;
   const usable = plugin.filter(
     (ruleId) => !requests.isTypedOnEngine(ruleId) || (types !== undefined && wanted.has(ruleId)),
   );
@@ -147,7 +138,8 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     testingLibrary,
     types,
     typedFiles: new Set(types === undefined ? [] : groups.flatMap((group) => group.files)),
-    narrowedFiles: narrows ? filesToNarrow(plan, pass.environment) : new Set(),
+    narrowedFiles: types === undefined ? new Set() : keyed,
+    unfilteredKeys: keyed.size > 0,
   };
 }
 
@@ -227,18 +219,23 @@ function runEngine(
 
 async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const rules = engineRulesOf(pass);
-  if (pass.parityOracle === 'javascript-rules' || rules.ids.length === 0) {
-    return { environment: pass.environment, coverage: NO_COVERAGE, narrowedKeys: [] };
+  const { environment } = pass;
+  const { unfilteredKeys, narrowedFiles } = rules;
+  if (
+    pass.parityOracle === 'javascript-rules' ||
+    (rules.ids.length === 0 && narrowedFiles.size === 0)
+  ) {
+    return { environment, coverage: NO_COVERAGE, narrowedKeys: [], unfilteredKeys };
   }
-  const binary = findEngine(pass.environment);
+  const binary = findEngine(environment);
   if (binary === undefined) {
     noteMissingEngine(LINT_STEP);
     return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
   }
   const { files, out, run } = await withTypedSessions(
     {
-      environment: pass.environment,
-      fileCount: new Set([...rules.typedFiles, ...rules.narrowedFiles]).size,
+      environment,
+      fileCount: new Set([...rules.typedFiles, ...narrowedFiles]).size,
     },
     (compilers) => runEngine(pass, rules, { binary, compilers }),
   );
@@ -246,7 +243,9 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
     noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
   }
   const rows = run.status === 0 ? readEngineFindings(out) : [];
-  return engineOutput(pass, rules, { files, rows });
+  const filtered = run.status === 0 && narrowedFiles.size > 0;
+  const ran = { ...rules, unfilteredKeys: unfilteredKeys && !filtered };
+  return engineOutput(pass, ran, { files, rows });
 }
 
 async function engineOutput(
@@ -270,6 +269,7 @@ async function engineOutput(
     coverage: { rules: new Set(typed), files: new Set(covered) },
     replay: writtenReplay(replay, { findings, sections }, pass.requests.conditionsHold),
     narrowedKeys,
+    unfilteredKeys: rules.unfilteredKeys,
   };
 }
 
