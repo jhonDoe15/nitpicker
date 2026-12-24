@@ -1,0 +1,1 @@
+rows.sort((a, b) => (a.v.localeCompare(b.v) !== 0 ? a.v.localeCompare(b.v) : a.w - b.w));
