@@ -607,6 +607,13 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   that adopts an icon package does not report every old svg. Existing files are baselined by path. A
   new icon or illustration that is a design decision needs an exception for the file.
 
+## Known upstream bugs
+
+- Rules that work out a constant's value (`react-x`, `react-dom`, `react-web-api` and `regexp` rules)
+  read the names in its initializer where the initializer stands. The plugins look those names up
+  from the place that uses the constant, so with `const x = 1; const a = x;` they take `a` for 2
+  inside a block that declares its own `const x = 2`. The preset does not copy this.
+
 ## Known differences from the original rules
 
 The maintainers decided in #3900 that a rule is hardened against false positives even where it then
