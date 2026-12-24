@@ -4408,6 +4408,7 @@
               {
                 "type": "object",
                 "properties": { "castsOnly": { "type": "boolean" } },
+                "required": ["castsOnly"],
                 "additionalProperties": false
               }
             ],

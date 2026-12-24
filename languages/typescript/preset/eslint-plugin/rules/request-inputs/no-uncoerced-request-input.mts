@@ -8,7 +8,7 @@ import type { Checker, Kind, Library, Located, Problem } from './problem-types.m
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageIds = 'rejected' | 'unconverted' | 'booleanCast';
-type Options = readonly [{ readonly castsOnly?: boolean }?];
+type Options = readonly [{ readonly castsOnly: boolean }?];
 type Context = Readonly<TSESLint.RuleContext<MessageIds, Options>>;
 
 const ZOD_BOOLEAN =
@@ -117,6 +117,7 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
       {
         type: 'object',
         properties: { castsOnly: { type: 'boolean' } },
+        required: ['castsOnly'],
         additionalProperties: false,
       },
     ],
