@@ -50,8 +50,7 @@ function remaining(
     { runs: [{ results: found }] },
     { projectRoot: root, sourceRoots: ROOTS, published },
   );
-  const [run] = listOf(fieldOf(log, 'runs'));
-  return listOf(fieldOf(run, 'results')).length;
+  return listOf(fieldOf(listOf(fieldOf(log, 'runs'))[0], 'results')).length;
 }
 
 const EVENT = 'public class Event {\n  public String source;\n}\n';
@@ -81,6 +80,10 @@ describe('public fields reached from outside the module', () => {
     'List<Event> events = all();\n    mapper.writeValueAsString(events);',
     'var event = new Event();\n    gson.toJson(event);',
     'gson.toJson(Event.of(json));',
+    'gson.toJson(flag ? this.event : null);\n    Event event;',
+    'gson.toJson(thisEvent);\n    Event thisEvent;',
+    'gson.toJson(a_b1);\n    Event a_b1;',
+    'gson.toJson(event , other.name());\n    Event event;',
   ])('drops the unread fields of a serialised model: %s', (usage) => {
     const use = `class Use {\n  void run() {\n    ${usage}\n  }\n}\n`;
 
@@ -133,8 +136,8 @@ describe('the published flag of the manifest', () => {
       }),
     );
     const read = readingFrom(readJavaFindings)(root, {});
-    const findings = listOf(fieldOf(read, 'findings'));
-    return findings.filter((finding) => fieldOf(finding, 'rule') === UNREAD).length;
+    return listOf(fieldOf(read, 'findings')).filter((found) => fieldOf(found, 'rule') === UNREAD)
+      .length;
   }
 
   it('drops the fields of a published module only', () => {
@@ -151,6 +154,33 @@ describe('same-named classes', () => {
     };
 
     expect(remaining(files, [result(UNREAD, 'demo.Event.source')], true)).toBe(1);
+  });
+});
+
+describe('names a serialiser call does not hand over', () => {
+  const found = [result(UNREAD, 'demo.Event.source')];
+
+  it.each([
+    'event (1)',
+    'event\n\t.name()',
+    'event.name',
+    `${'e'.repeat(20_000)}()`,
+    `event${' '.repeat(20_000)}(1)`,
+  ])('keeps the field when the argument is a call or a receiver: %#', (argument) => {
+    const use = `class Use {\n  Event event;\n  void run() {\n    gson.toJson(${argument});\n  }\n}\n`;
+
+    expect(remaining({ 'demo/Event.java': EVENT, 'Use.java': use }, found)).toBe(1);
+  });
+});
+
+describe('copied entry sets of a field whose name holds a dollar sign', () => {
+  it('reads the name as text, not as a pattern', () => {
+    const source = entries(
+      'a$b = new TreeMap<>(given);',
+      'private Map<String, String> a$b',
+    ).replace('(tags.entrySet())', '(a$b.entrySet())');
+
+    expect(remaining({ 'Use.java': source }, [result(ENTRY_SETS, '', 'Use.java', 7)])).toBe(0);
   });
 });
 

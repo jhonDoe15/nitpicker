@@ -4,11 +4,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { javaExtractRecipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
 import { BASE, appliedFiles, filesOf } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
 
-const recipe = await javaExtractRecipe();
+const recipe = javaExtractInProcess;
 
 const FOLDER = 'src/main/java/demo';
 

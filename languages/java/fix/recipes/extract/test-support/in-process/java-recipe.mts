@@ -5,36 +5,31 @@ import {
   grammarsFor,
 } from '../../../../../adapters/near-duplicates/batches/tree-request.mts';
 import { present } from '../../../../../adapters/near-duplicates/tree/nodes.mts';
-import type { FixRecipe, RecipePlan } from '../../../../../../../core/fix/typed/fix-types.mts';
+import type { RecipePlan, RecipeSource } from '../../../../../../../core/fix/typed/fix-types.mts';
 
-type Grammars = Awaited<ReturnType<typeof grammarsFor>>;
+await Parser.init();
+const grammars = await grammarsFor([]);
 
-function recipeOf(grammars: Grammars, id: string, mode: 'whole' | 'partial') {
-  function read(
-    projectRoot: string | undefined,
-    texts: Readonly<Record<string, string>>,
-    requested: string,
-  ): RecipePlan {
-    const request = {
-      root: present(projectRoot),
-      files: Object.keys(texts),
-      texts,
-      mode: requested,
-    };
-    return extractionResult(request, texts, grammars);
-  }
-  return extractionRecipe({ id, mode }, read);
+function read(
+  projectRoot: string | undefined,
+  texts: Readonly<Record<string, string>>,
+  mode: string,
+): RecipePlan {
+  const request = { root: present(projectRoot), files: Object.keys(texts), texts, mode };
+  return extractionResult(request, texts, grammars);
 }
 
-async function loadedRecipe(id: string, mode: 'whole' | 'partial') {
-  await Parser.init();
-  return recipeOf(await grammarsFor([]), id, mode);
-}
+export const javaExtractInProcess = extractionRecipe(
+  { id: 'java-extract-near-duplicate', mode: 'whole' },
+  read,
+);
 
-export function javaExtractRecipe(): Promise<FixRecipe> {
-  return loadedRecipe('java-extract-near-duplicate', 'whole');
-}
+export const javaPartialInProcess = extractionRecipe(
+  { id: 'java-extract-partial-run', mode: 'partial' },
+  read,
+);
 
-export function javaPartialRecipe(): Promise<FixRecipe> {
-  return loadedRecipe('java-extract-partial-run', 'partial');
+export function plannedNotes(files: readonly RecipeSource[]): unknown[] {
+  const { fixes, notes = [] } = javaExtractInProcess.plan({ files, projectRoot: '/nonexistent' });
+  return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];
 }

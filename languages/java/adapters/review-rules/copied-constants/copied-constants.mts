@@ -145,11 +145,18 @@ function visibleConstants(
       .map(({ text }) => text),
   );
   const namesOwner = ownerLookup(test, identifiers);
-  const mentioned = constants.flatMap((constant) => {
+  const byValue = new Map<string, MentionedConstant[]>();
+  for (const constant of constants) {
     const mentions = sees(test, constant, namesOwner);
-    return mentions === undefined ? [] : [{ ...constant, mentions }];
-  });
-  return Map.groupBy(mentioned, (constant) => valueKey(constant.value));
+    if (mentions === undefined) {
+      continue;
+    }
+    const key = valueKey(constant.value);
+    const group = byValue.get(key) ?? [];
+    byValue.set(key, group);
+    group.push({ ...constant, mentions });
+  }
+  return byValue;
 }
 
 function displayName(constant: Constant): string {

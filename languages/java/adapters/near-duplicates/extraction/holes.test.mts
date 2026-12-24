@@ -6,10 +6,10 @@ import { nameHoles } from '../extract/helper-shape/hole-names.mts';
 import { boundedHoles } from '../extract/holes/bounds.mts';
 import { deferredValue, supplierOf } from '../extract/holes/deferred.mts';
 import { present } from '../tree/nodes.mts';
-import { javaParsing, nodeOf, nodesOf } from '../test-support/in-process/java-nodes.mts';
+import { nodeOf, nodesOf, javaTrees } from '../test-support/in-process/java-nodes.mts';
 import type { AlignHole, NamedTypeHole } from '../extract-types.mts';
 
-const { parseJava } = await javaParsing();
+const { parseJava } = await javaTrees();
 
 function methodIn(text: string) {
   return nodeOf(parseJava(text), 'method_declaration');

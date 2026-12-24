@@ -10,6 +10,7 @@ import {
 import { projectEnums } from '../types/project-enums.mts';
 import { loggedValues, type Logged } from './logged-values.mts';
 import { logsJson } from './json-logs.mts';
+import { uriOf } from '../../sarif-location/result-uri.mts';
 
 const PATTERN = 'CRLF_INJECTION_LOGS';
 const WARNING = 'warning';
@@ -48,10 +49,6 @@ function lineOf(result: SarifResult): number {
     typeof region === 'object' && region !== null ? Reflect.get(region, 'startLine') : 0,
     0,
   );
-}
-
-export function uriOf(result: SarifResult): string | undefined {
-  return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
 function readsInput(result: SarifResult, read: Reader): boolean {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { javaExtractRecipe } from '../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
+import { plannedNotes } from '../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
 import { shapeOf } from '../extract/creation/factories.mts';
 import { innerProblem } from '../extract/creation/factory-problems.mts';
 import { nameClash } from '../extract/creation/result/interface-names.mts';
@@ -12,11 +12,10 @@ import {
   plannedOutcome,
 } from '../../../fix/recipes/extract/test-support/cross-sources.mts';
 import { present } from '../tree/nodes.mts';
-import { javaParsing, nodesOf } from '../test-support/in-process/java-nodes.mts';
+import { nodesOf, javaTrees } from '../test-support/in-process/java-nodes.mts';
 import type { NamedTypeHole } from '../extract-types.mts';
 
-const recipe = await javaExtractRecipe();
-const { parseJava } = await javaParsing();
+const { parseJava } = await javaTrees();
 
 const DEMO = 'src/main/java/demo';
 const HEADER = 'package demo;';
@@ -199,7 +198,7 @@ describe('the near-duplicates of two files', () => {
   it('declines a shared class name that a copy already uses', () => {
     const extra = '    private static final Object SqlAdapters = null;\n';
 
-    expect(plannedOutcome(recipe, filesOf({ extra }, { extra }))).toEqual([
+    expect(plannedNotes(filesOf({ extra }, { extra }))).toEqual([
       0,
       ['the name SqlAdapters is used in a copy'],
     ]);
@@ -228,7 +227,7 @@ describe('the near-duplicates of methods that cannot be told apart', () => {
   it('declines a copy that shares its line and name with an overload', () => {
     const text = `${head}class Align {\n${shadowed('pick')}\n${copy('take', 'Set<String>')}\n}\n`;
 
-    expect(plannedOutcome(recipe, [{ path: `${DEMO}/Align.java`, text }])).toEqual([0, [PLAIN]]);
+    expect(plannedNotes([{ path: `${DEMO}/Align.java`, text }])).toEqual([0, [PLAIN]]);
   });
 
   it('declines such a copy across two files', () => {
@@ -237,6 +236,6 @@ describe('the near-duplicates of methods that cannot be told apart', () => {
       text: `${head}class ${name} {\n${shadowed('pick')}\n}\n`,
     }));
 
-    expect(plannedOutcome(recipe, files)).toEqual([0, [PLAIN]]);
+    expect(plannedNotes(files)).toEqual([0, [PLAIN]]);
   });
 });

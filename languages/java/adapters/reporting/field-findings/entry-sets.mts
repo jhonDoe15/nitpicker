@@ -1,8 +1,7 @@
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { Finding } from '../source-facts/finding-view.mts';
 import { classAt, lastCode, lineText, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
-import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
-import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const ENTRY_SET_OF = /(?:([\w$\])]+)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\.\s*entrySet\s*\(/gu;
 const DISTINCT =
@@ -25,7 +24,7 @@ function distinctField(source: JavaSource, offset: number, name: string): boolea
     return false;
   }
   const assigned = new RegExp(String.raw`(?<![\w$])${escapeRegExp(name)}\s*=(?!=)([^;]*)`, 'gu');
-  const values = [...source.clean.matchAll(assigned)].map((match) => present(match[1]));
+  const values = [...source.clean.matchAll(assigned)].map((match) => match[1] ?? '');
   return (
     declaredOnce(source.clean, name) &&
     values.length > 0 &&
@@ -47,7 +46,7 @@ export function distinctEntries(finding: Finding, index: SourceIndex): boolean {
     copied.length > 0 &&
     copied.every(
       ([, holder, name]) =>
-        (holder === undefined || holder === 'this') && distinctField(source, offset, present(name)),
+        (holder === undefined || holder === 'this') && distinctField(source, offset, name ?? ''),
     )
   );
 }

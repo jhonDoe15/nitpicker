@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractRecipe } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
+import { javaExtractInProcess } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
 
-const recipe = await javaExtractRecipe();
+const recipe = javaExtractInProcess;
 
 const PATH = 'A.java';
 

@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import { javaExtractRecipe } from '../test-support/in-process/java-recipe.mts';
+import { plannedNotes } from '../test-support/in-process/java-recipe.mts';
 import { type AdapterOverrides, filesOf } from '../test-support/cross-sources.mts';
-
-const recipe = await javaExtractRecipe();
-
-function reasons(files: readonly RecipeSource[]) {
-  const { fixes, notes = [] } = recipe.plan({ files, projectRoot: '/nonexistent' });
-  return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];
-}
 
 function both(overrides: AdapterOverrides) {
   return filesOf(overrides, overrides);
@@ -39,7 +31,7 @@ describe('javaExtractNearDuplicateRecipe declines copies in two files', () => {
     ],
     ['two packages', filesOf({ package: 'other' }, {}), 'the copies are in different packages'],
   ])('leaves the source alone for %s', (_name, files, reason) => {
-    expect(reasons(files)).toEqual([0, [reason]]);
+    expect(plannedNotes(files)).toEqual([0, [reason]]);
   });
 
   it.each([
@@ -65,7 +57,7 @@ describe('javaExtractNearDuplicateRecipe declines copies in two files', () => {
       'a copy uses a type nested in its class, which the shared class cannot name',
     ],
   ])('leaves the source alone for %s', (_name, overrides, reason) => {
-    expect(reasons(both(overrides))).toEqual([0, [reason]]);
+    expect(plannedNotes(both(overrides))).toEqual([0, [reason]]);
   });
 
   it('leaves copies in two folders alone', () => {
@@ -76,6 +68,6 @@ describe('javaExtractNearDuplicateRecipe declines copies in two files', () => {
           ? { ...file, path: 'src/main/java/demo/sub/SqlTimeAdapter.java' }
           : file,
       );
-    expect(reasons(moved)).toEqual([0, ['the copies are in different folders']]);
+    expect(plannedNotes(moved)).toEqual([0, ['the copies are in different folders']]);
   });
 });

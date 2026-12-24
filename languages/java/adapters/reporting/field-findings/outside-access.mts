@@ -21,7 +21,7 @@ type Facts = {
 
 function declaredPublic(source: JavaSource, found: JavaClass): boolean {
   const before = source.clean.slice(0, found.start);
-  const from = largest([';', '{', '}'].map((end) => before.lastIndexOf(end)));
+  const from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}'));
   return /\bpublic\b/u.test(before.slice(from + 1));
 }
 

@@ -3,7 +3,7 @@ import type {
   RecipeFix,
   RecipeSource,
 } from '../../../../../../core/fix/typed/fix-types.mts';
-import type { javaExtractRecipe } from './in-process/java-recipe.mts';
+import type { javaExtractInProcess } from './in-process/java-recipe.mts';
 import { applied } from './sources.mts';
 
 export const BASE =
@@ -235,7 +235,7 @@ export function twoClasses(): RecipeSource[] {
   ];
 }
 
-type Recipe = Awaited<ReturnType<typeof javaExtractRecipe>>;
+type Recipe = typeof javaExtractInProcess;
 
 export function plannedOutcome(
   recipe: Recipe,

@@ -35,7 +35,6 @@ function namesDecision(text: string): boolean {
     );
 }
 
-/** Whether the value is the name of a constant of one of the project's enums. */
 function enumName({ view, isEnum, offset }: Site, value: string): boolean {
   const [, holder, constant] = NAME_OF.exec(value) ?? [];
   if (holder === undefined) {
@@ -48,7 +47,9 @@ function enumName({ view, isEnum, offset }: Site, value: string): boolean {
   return types.length > 0 && types.every(({ type }) => isEnum(type));
 }
 
-function constantFold(site: Site, method: string, receiver: string, argument: string): boolean {
+type Fold = { readonly method: string; readonly receiver: string; readonly argument: string };
+
+function constantFold(site: Site, { method, receiver, argument }: Fold): boolean {
   if (method === 'equalsIgnoreCase' || method === 'compareToIgnoreCase') {
     return [receiver, argument].some((value) => FORMAT.test(value) || enumName(site, value));
   }
@@ -62,7 +63,8 @@ function foldsOnlyConstants(site: Site, statement: string): boolean {
     folds.every((fold) => {
       const receiver = RECEIVER.exec(statement.slice(0, fold.index))?.[1] ?? '';
       const plain = receiver.replaceAll(/\s/gu, '');
-      return constantFold(site, String(fold[1]), plain, String(fold[2]).trim());
+      const argument = String(fold[2]).trim();
+      return constantFold(site, { method: String(fold[1]), receiver: plain, argument });
     })
   );
 }

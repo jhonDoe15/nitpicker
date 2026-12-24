@@ -415,9 +415,8 @@ describe('Java file limits', () => {
       path.join(projectRoot, 'generatorConfig.xml'),
       '<javaModelGenerator targetPackage="com.demo.dal" targetProject="mybatis"/>',
     );
-    for (const index of Array.from({ length: 7 }).keys()) {
-      const file = `mybatis/com/demo/dal/R${String(index)}.java`;
-      writeFileSync(path.join(projectRoot, file), 'class R {}\n');
+    for (const name of Array.from({ length: 7 }, (_, index) => `R${String(index)}`)) {
+      writeFileSync(path.join(projectRoot, `mybatis/com/demo/dal/${name}.java`), 'class R {}\n');
     }
 
     const found = readJavaFileLimitFindings(projectRoot, {

@@ -6,14 +6,14 @@ import {
   filesOf,
   plannedOutcome,
 } from '../../../../fix/recipes/extract/test-support/cross-sources.mts';
-import { javaExtractRecipe } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
+import { javaExtractInProcess } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
 import { readTreeUnits } from '../../batches/tree-batches.mts';
 import { meaningProblem } from '../../extract/cross/names/imports.mts';
 import { diskProblem, packageScanner } from '../../extract/cross/shared-class.mts';
-import { javaParsing } from '../../test-support/in-process/java-nodes.mts';
+import { javaTrees } from '../../test-support/in-process/java-nodes.mts';
 
-const recipe = await javaExtractRecipe();
-const { parseJava } = await javaParsing();
+const recipe = javaExtractInProcess;
+const { parseJava } = await javaTrees();
 
 const PACKAGE = 'demo';
 const SMALL = 'Small.java';

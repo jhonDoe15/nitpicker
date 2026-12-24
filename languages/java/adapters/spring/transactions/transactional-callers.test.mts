@@ -424,7 +424,7 @@ interface LedgerRepository extends JpaRepository<Ledger, Long> {
   });
 
   it('settles methods that call one another without retrying every order', () => {
-    const names = Array.from({ length: 30 }, (_, index) => `step${index}`);
+    const names = Array.from({ length: 30 }, (_, index) => `step${String(index)}`);
     const calls = names.map((name) => `    ${name}(id);`).join('\n');
     const methods = names.map((name) => `  public void ${name}(long id) {\n${calls}\n  }`);
     const all = `  public void remove(long id) ${removes}\n${methods.join('\n')}`;

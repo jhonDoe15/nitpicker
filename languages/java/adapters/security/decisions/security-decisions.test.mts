@@ -64,6 +64,21 @@ class Exports {
       poolSize = 4; // lazy
     }
     if (poolSize == null) {
+      poolSize   =   4   ; // lazy
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(Integer.parseInt(env.getProperty("pool.size"))); // lazy
+    }
+    if (poolSize == null) {
+      poolSize = Integer.valueOf(Registry.parseAndRegister("pool")); // shared
+    }
+    if (poolSize == null) {
+      poolSize = Registry.valueOf(env.getProperty("pool.size")); // shared
+    }
+    if (poolSize == null) {
+      poolSize = ; // shared
+    }
+    if (poolSize == null) {
       poolSize = Integer.valueOf(env.getProperty("pool.size")); // lazy
     }
     if (poolSize == null) {

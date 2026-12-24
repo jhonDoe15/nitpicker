@@ -3,12 +3,12 @@ import { descendants } from '../../extract/syntax.mts';
 import { present } from '../../tree/nodes.mts';
 import { loadGrammar } from '../../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 
-type JavaParsing = {
+type JavaTrees = {
   readonly parseJava: (text: string) => Node;
   readonly parseTree: (text: string) => ReturnType<Parser['parse']>;
 };
 
-export async function javaParsing(): Promise<JavaParsing> {
+export async function javaTrees(): Promise<JavaTrees> {
   await Parser.init();
   const parser = new Parser();
   parser.setLanguage(await loadGrammar('java'));

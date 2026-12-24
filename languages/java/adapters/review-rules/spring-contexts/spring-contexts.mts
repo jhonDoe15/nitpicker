@@ -92,37 +92,32 @@ function configurationOf(chain: readonly Located[], localConfiguration: boolean)
   return [...new Set(written), ...own, ...searched].toSorted().join('\n');
 }
 
-type Names = {
-  readonly byName: ReadonlyMap<string, Located>;
-  readonly ambiguous: ReadonlySet<string>;
-};
-type Configurations = Map<string, Map<string, Located[]>>;
-
-function bootChain(found: Located, { byName, ambiguous }: Names): readonly Located[] | undefined {
+function usableChain(
+  found: Located,
+  { byName, ambiguous }: { byName: Map<string, Located>; ambiguous: ReadonlySet<string> },
+): readonly Located[] | undefined {
   const chain = chainOf(found, byName);
-  const annotations = chain?.flatMap(({ annotations: written }) => written) ?? [];
-  const usable =
-    chain !== undefined &&
-    !chain.some(({ name }) => ambiguous.has(name)) &&
-    annotations.some((text) => BOOT_TEST.test(text)) &&
-    !annotations.some((text) => REBUILT.test(text));
-  return usable ? chain : undefined;
+  if (chain === undefined || chain.some(({ name }) => ambiguous.has(name))) {
+    return undefined;
+  }
+  const annotations = chain.flatMap(({ annotations: written }) => written);
+  const booted = annotations.some((text) => BOOT_TEST.test(text));
+  return booted && !annotations.some((text) => REBUILT.test(text)) ? chain : undefined;
 }
+
+type Configurations = Map<string, Map<string, Located[]>>;
 
 function addContext(
   configurations: Configurations,
-  chain: readonly Located[],
-  { found, localConfiguration }: { found: Located; localConfiguration: boolean },
+  { chain, found }: { chain: readonly Located[]; found: Located },
+  localConfiguration: boolean,
 ): void {
   const configuration = configurationOf(chain, localConfiguration);
   const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
   const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
-  const sharing = contexts.get(mocks);
-  if (sharing) {
-    sharing.push(found);
-  } else {
-    contexts.set(mocks, [found]);
-  }
+  const sharing = contexts.get(mocks) ?? [];
+  contexts.set(mocks, sharing);
+  sharing.push(found);
   configurations.set(configuration, contexts);
 }
 
@@ -133,9 +128,9 @@ function contextsOf(classes: readonly Located[], localConfiguration: boolean): C
   );
   const configurations: Configurations = new Map();
   for (const found of classes.filter((item) => !item.abstract && item.tests)) {
-    const chain = bootChain(found, { byName, ambiguous });
+    const chain = usableChain(found, { byName, ambiguous });
     if (chain !== undefined) {
-      addContext(configurations, chain, { found, localConfiguration });
+      addContext(configurations, { chain, found }, localConfiguration);
     }
   }
   return [...configurations.values()].map((contexts) =>
