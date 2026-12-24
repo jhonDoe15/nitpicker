@@ -3945,7 +3945,9 @@ as unused; this is a known difference from knip
 
 In a workspace, a file that another workspace package imports by a subpath of this package's name
 (`@acme/lib/fetchUsername` from `apps/web`, outside its tests) is an entry of this package's run, since
-the run of one package does not see the code of the others. Its exports all count as used, where knip
+the run of one package does not see the code of the others. So is the file that such an import reaches by a
+relative path (`../lib/src/date`) or by an alias from the `paths` of that package's own `tsconfig.json`
+([#6207](https://github.com/jhonDoe15/nitpicker/issues/6207)). Its exports all count as used, where knip
 analysing the whole workspace at once would still report the ones nobody imports.
 
 A package a tool config file (`vitest.config.ts`, `oxlint.config.ts`, `.eslintrc.js` and the like) uses
