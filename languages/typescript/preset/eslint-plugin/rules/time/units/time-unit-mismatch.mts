@@ -109,31 +109,39 @@ function checkNamed(
   }
 }
 
-function checkPattern(context: Context, property: TSESTree.Property): void {
+type Renamed = { local: string; localUnit: Unit; key: string; keyUnit: Unit };
+
+function renamedUnits(property: TSESTree.Property): Renamed | undefined {
   const local =
     property.value.type === AST_NODE_TYPES.AssignmentPattern ? property.value.left : property.value;
   const key = keyName(property);
-  const localUnit = local.type === AST_NODE_TYPES.Identifier ? unitOfName(local.name) : undefined;
-  const keyUnit = key === undefined ? undefined : unitOfName(key);
-  if (
-    local.type === AST_NODE_TYPES.Identifier &&
-    key !== undefined &&
-    localUnit !== undefined &&
-    keyUnit !== undefined &&
-    localUnit !== keyUnit
-  ) {
-    context.report({
-      node: property,
-      messageId: 'assignedUnit',
-      data: {
-        target: local.name,
-        targetUnit: unitLabel(localUnit),
-        value: key,
-        valueUnit: unitLabel(keyUnit),
-        ...unitData(keyUnit, localUnit, key),
-      },
-    });
+  if (local.type !== AST_NODE_TYPES.Identifier || key === undefined) {
+    return undefined;
   }
+  const localUnit = unitOfName(local.name);
+  const keyUnit = unitOfName(key);
+  return localUnit !== undefined && keyUnit !== undefined && localUnit !== keyUnit
+    ? { local: local.name, localUnit, key, keyUnit }
+    : undefined;
+}
+
+function checkPattern(context: Context, property: TSESTree.Property): void {
+  const renamed = renamedUnits(property);
+  if (renamed === undefined) {
+    return;
+  }
+  const { local, localUnit, key, keyUnit } = renamed;
+  context.report({
+    node: property,
+    messageId: 'assignedUnit',
+    data: {
+      target: local,
+      targetUnit: unitLabel(localUnit),
+      value: key,
+      valueUnit: unitLabel(keyUnit),
+      ...unitData(keyUnit, localUnit, key),
+    },
+  });
 }
 
 function checkCall(context: Context, node: CallLike): void {

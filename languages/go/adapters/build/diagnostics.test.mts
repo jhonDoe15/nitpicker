@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { diagnosticFindings } from '../typed/go-report-readers.mts';
+import { diagnosticFindings } from './diagnostics.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-diagnostics-'));
 writeFileSync(

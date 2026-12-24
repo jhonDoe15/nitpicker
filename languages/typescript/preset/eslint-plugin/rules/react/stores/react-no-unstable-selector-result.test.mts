@@ -172,3 +172,58 @@ tester.run('react-no-unstable-selector-result', rule, {
     ),
   ],
 });
+
+writeFileSync(
+  path.join(root, 'src/state/shapes.ts'),
+  [
+    "import { create } from 'zustand';",
+    "import './side-effect';",
+    "import fallback from './fallback';",
+    "import * as kit from 'store-kit';",
+    'import broken from unquoted;',
+    'export const useParenthesized = (create((set) => ({ items: [] }))) as Store;',
+    'export const useIndexed = makers[0]((set) => ({}));',
+    'export const useNamespaced = kit.create((set) => ({}));',
+    'export const useEmpty = create();',
+    'export default useParenthesized;',
+  ].join('\n'),
+);
+writeFileSync(
+  path.join(root, 'src/state/huge.ts'),
+  `import { create } from 'zustand';\nexport const useHuge = create((set) => ({}));\n${' '.repeat(1_000_001)}`,
+);
+const picks = '((state) => ({ a: state.a }))';
+
+function fromShapes(name: string, module = 'shapes') {
+  return {
+    filename,
+    code: `import { ${name} } from '../state/${module}'; export function P() { ${name}${picks}; return <div />; }`,
+  };
+}
+
+tester.run('react-no-unstable-selector-result with stores it may not recognise', rule, {
+  valid: [
+    fromShapes('useIndexed'),
+    fromShapes('useNamespaced'),
+    fromShapes('useEmpty'),
+    fromShapes('useNotExported'),
+    fromShapes('useHuge', 'huge'),
+    {
+      filename,
+      code: `import useThing from 'react-redux'; export function P() { useThing${picks}; return <div />; }`,
+    },
+    {
+      filename,
+      code: `import { 'other name' as useOther } from 'react-redux'; export function P() { useOther${picks}; return <div />; }`,
+    },
+  ],
+  invalid: [{ ...fromShapes('useParenthesized'), errors: [{ messageId: 'zustandSelector' }] }],
+});
+
+tester.run('react-no-unstable-selector-result on calls that build nothing new', rule, {
+  valid: [
+    'const one = useSelector((state) => build(state));',
+    'const two = useSelector((state) => state.items[method]());',
+  ].map((body) => ({ filename, code: inPanel(body) })),
+  invalid: [],
+});

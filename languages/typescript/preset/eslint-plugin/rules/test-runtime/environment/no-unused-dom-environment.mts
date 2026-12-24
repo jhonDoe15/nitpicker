@@ -167,7 +167,7 @@ function projectReport(options: EnvironmentOptions | undefined, runner: string):
     messageId: 'unusedGlobalDom',
     data: {
       environment,
-      setup: options?.globalDom ?? GLOBAL_REGISTRARS[environment ?? ''],
+      setup: options?.globalDom ?? GLOBAL_REGISTRARS[String(environment)],
       ...(GLOBAL_DOM_SETUP[runner] ?? DEFAULT_GLOBAL_DOM_SETUP),
     },
   };
@@ -195,6 +195,22 @@ function reportFor(
     data: { environment: declared.name, directive: declared.directive },
     ...(declared.loc === undefined ? {} : { loc: declared.loc }),
   };
+}
+
+function needsDom(
+  { filename, sourceCode, cwd }: Readonly<TSESLint.RuleContext<MessageId, Options>>,
+  options: EnvironmentOptions | undefined,
+): boolean {
+  const aliases = bundlerAliases(options);
+  return (
+    mayUseDom(filename, sourceCode.text, aliases) || projectSetupUsesDom(options, cwd, aliases)
+  );
+}
+
+function nodePlan(declared: Declared | undefined) {
+  return declared?.loc === undefined || declared.nameRange === undefined
+    ? undefined
+    : replacing(declared.nameRange, 'node');
 }
 
 export const rule: TSESLint.RuleModule<MessageId, Options> = {
@@ -245,18 +261,12 @@ export const rule: TSESLint.RuleModule<MessageId, Options> = {
         if (!isDomEnvironment(environment)) {
           return;
         }
-        const aliases = bundlerAliases(options);
-        if (mayUseDom(filename, sourceCode.text, aliases)) {
+        if (needsDom(context, options)) {
           return;
         }
-        if (projectSetupUsesDom(options, context.cwd, aliases)) {
-          return;
-        }
-        const plan =
-          declared?.loc === undefined || declared.nameRange === undefined
-            ? undefined
-            : replacing(declared.nameRange, 'node');
-        context.report(fixable({ node: program, ...reportFor(declared, options, runner) }, plan));
+        context.report(
+          fixable({ node: program, ...reportFor(declared, options, runner) }, nodePlan(declared)),
+        );
       },
     };
   },

@@ -1,0 +1,38 @@
+{
+  "bf714584c6aa": {
+    "verdict": "true",
+    "reason": "The test database is postgres:latest; the next commit of the project pins it to 16-alpine."
+  },
+  "7c6d702b4e2a": {
+    "verdict": "true",
+    "reason": "The test database is postgres:latest; the next commit pins it to 16-alpine."
+  },
+  "50e160fa941c": {
+    "verdict": "true",
+    "reason": "The test database is postgres:latest; the next commit pins it."
+  },
+  "bfd7d0940c03": {
+    "verdict": "true",
+    "reason": "The test cache is redis:latest; the next commit pins it."
+  },
+  "d7c10b980c4f": {
+    "verdict": "unrelated",
+    "reason": "A magic number, the exposed port."
+  },
+  "a86f0a401ffb": {
+    "verdict": "unrelated",
+    "reason": "A magic number, the exposed port."
+  },
+  "939fd50b0992": {
+    "verdict": "true",
+    "reason": "The broker container is parsed from 'rabbitmq' with no tag, so the test runs whatever was published last."
+  },
+  "cc66a4c32968": {
+    "verdict": "true",
+    "reason": "The example's tests start mongo:latest while other tests of the repository pin mongo:7.0."
+  },
+  "29abc25b906f": {
+    "verdict": "unrelated",
+    "reason": "A closeable finding on the same line."
+  }
+}

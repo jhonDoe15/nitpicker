@@ -254,18 +254,16 @@ export function isFixed(view: SpringView, site: SiteLike): boolean {
   );
 }
 
-function compact(text: string | undefined): string {
-  return (text ?? '').trim().replaceAll(/\s+/gu, ' ');
+function compact(text: string): string {
+  return text.trim().replaceAll(/\s+/gu, ' ');
 }
 
 export function collectionLabel(site: Frame): string {
-  const text = site.host === REPEAT ? site.argument : (site.qualifier ?? site.range);
-  const owner = SIZE_OWNER.exec(text ?? '')?.[1];
+  const text = (site.host === REPEAT ? site.argument : (site.qualifier ?? site.range)) ?? '';
+  const owner = SIZE_OWNER.exec(text)?.[1];
   if (
     owner !== undefined &&
-    (site.host === REPEAT ||
-      site.collection?.range !== undefined ||
-      (text ?? '').includes('indices'))
+    (site.host === REPEAT || site.collection?.range !== undefined || text.includes('indices'))
   ) {
     return owner;
   }

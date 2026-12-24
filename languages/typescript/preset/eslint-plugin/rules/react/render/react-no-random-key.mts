@@ -33,10 +33,10 @@ function memberChain(
         root,
         names: pending
           .toReversed()
-          .flatMap(
-            (part) =>
-              nameOf(part.type === AST_NODE_TYPES.MemberExpression ? part.property : part) ?? [],
-          ),
+          .map((part) =>
+            nameOf(part.type === AST_NODE_TYPES.MemberExpression ? part.property : part),
+          )
+          .filter((name) => name !== undefined),
       }
     : undefined;
 }
@@ -81,7 +81,7 @@ function localFunctionOf(
   }
   const init =
     definition?.type === TSESLint.Scope.DefinitionType.Variable ? definition.node.init : undefined;
-  return init !== undefined && init !== null && isFunctionNode(init) ? init : undefined;
+  return init && isFunctionNode(init) ? init : undefined;
 }
 
 function returnedExpressions(fn: FunctionNode): TSESTree.Node[] {
@@ -187,13 +187,16 @@ function generatedConstant(
   filename: string,
 ): string | undefined {
   const variable = variableNamed(sourceCode, identifier);
-  const [definition] = variable?.defs ?? [];
   const inRender = variable?.scope.variableScope.type === TSESLint.Scope.ScopeType.function;
-  const isConst =
-    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.parent.kind === 'const';
-  const init = isConst && inRender ? definition.node.init : undefined;
+  const init = inRender ? constInit(variable.defs[0]) : undefined;
   return init ? firstFoundIn(init, (node) => generatedBy(sourceCode, node, filename)) : undefined;
+}
+
+function constInit(definition: TSESLint.Scope.Definition | undefined) {
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const'
+    ? definition.node.init
+    : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'randomKey'> = {

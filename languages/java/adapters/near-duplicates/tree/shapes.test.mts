@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { javaShapes } from '../test-support/parse-jvm.mts';
+import type { Node } from 'web-tree-sitter';
+import type { Language } from '../jvm-types.mts';
+import { javaShapes, jvmGrammars } from '../test-support/parse-jvm.mts';
+import { shownShape } from '../test-support/shape-views.mts';
+import { at, present } from './nodes.mts';
+import { languageUnits } from './unit-driver.mts';
 
 const { unitsOf, bodyOf } = await javaShapes();
 
@@ -68,6 +73,34 @@ class A {
     expect(unitsOf(text)).toEqual([
       'A.r function(none parameters block(evaluate(call(name=#go()))))',
       'A.new Runnable.run() function(type=void parameters block)',
+    ]);
+  });
+});
+
+describe('the unit driver', () => {
+  it('reads the list a converter returns as one block', async () => {
+    const declaration = (program: Node) =>
+      present(program.descendantsOfType('local_variable_declaration')[0]);
+    const language: Language = {
+      converters: {
+        local_variable_declaration: (source) => [at('first', source), at('second', source)],
+      },
+      context: {},
+      isStatementNode: () => true,
+      fileScope: () => ({ imported: new Map(), packageName: '', stars: [], classes: [] }),
+      outerScope: () => ({ fields: new Map(), methods: new Map(), unstable: new Set() }),
+      boundNames: () => new Set(),
+      isUnit: (node) => node.type === 'method_declaration',
+      isFinal: () => true,
+      unitLabel: () => 'f',
+      scopeOf: (_, entry) => entry,
+      functionOf: (node, context) => at('function', node, [context.get(declaration(node))]),
+    };
+    const { parser } = (await jvmGrammars()).java;
+    const program = present(parser.parse('class A { void f() { int a; } }')).rootNode;
+
+    expect(languageUnits(language, program, 'A.java').map(({ tree }) => shownShape(tree))).toEqual([
+      'function(block(first second))',
     ]);
   });
 });

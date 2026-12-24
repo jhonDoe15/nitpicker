@@ -25,22 +25,23 @@ function isTextDecoder(node: TSESTree.Node | undefined): node is TSESTree.NewExp
   );
 }
 
+function replacesInvalidBytes(context: Context, options: TSESTree.Node): boolean {
+  if (
+    options.type !== AST_NODE_TYPES.ObjectExpression ||
+    options.properties.some((entry) => entry.type !== AST_NODE_TYPES.Property)
+  ) {
+    return false;
+  }
+  const fatal = propertyNamed(context, options, 'fatal');
+  return fatal === undefined || (fatal.type === AST_NODE_TYPES.Literal && fatal.value === false);
+}
+
 function isLenientUtf8(context: Context, decoder: TSESTree.NewExpression): boolean {
   const [label, options] = decoder.arguments;
   if (label !== undefined && !UTF8.test(stringValue(label) ?? '')) {
     return false;
   }
-  if (options === undefined) {
-    return true;
-  }
-  if (options.type !== AST_NODE_TYPES.ObjectExpression) {
-    return false;
-  }
-  if (options.properties.some((entry) => entry.type !== AST_NODE_TYPES.Property)) {
-    return false;
-  }
-  const fatal = propertyNamed(context, options, 'fatal');
-  return fatal === undefined || (fatal.type === AST_NODE_TYPES.Literal && fatal.value === false);
+  return options === undefined || replacesInvalidBytes(context, options);
 }
 
 function initializerOf(
@@ -71,19 +72,24 @@ function utf8Encoding(context: Context, node: TSESTree.Node | undefined): boolea
   return UTF8.test(stringValue(plain) ?? '');
 }
 
+function isFileRead(node: TSESTree.Node): node is TSESTree.CallExpression {
+  return node.type === AST_NODE_TYPES.CallExpression && READ_FILE.has(plainName(node.callee) ?? '');
+}
+
+function bufferPath(context: Context, call: TSESTree.CallExpression): string | undefined {
+  const [path, encoding] = call.arguments;
+  return path !== undefined && encoding === undefined
+    ? context.sourceCode.getText(path)
+    : undefined;
+}
+
 function bufferRead(context: Context, node: TSESTree.Node): string | undefined {
   const pending: TSESTree.Node[] = [node];
   for (const current of pending) {
     const plain = unwrapped(current);
     const inner = plain.type === AST_NODE_TYPES.AwaitExpression ? unwrapped(plain.argument) : plain;
-    if (
-      inner.type === AST_NODE_TYPES.CallExpression &&
-      READ_FILE.has(plainName(inner.callee) ?? '')
-    ) {
-      const [path, encoding] = inner.arguments;
-      return path !== undefined && encoding === undefined
-        ? context.sourceCode.getText(path)
-        : undefined;
+    if (isFileRead(inner)) {
+      return bufferPath(context, inner);
     }
     const init =
       inner.type === AST_NODE_TYPES.Identifier ? initializerOf(context, inner) : undefined;

@@ -104,3 +104,28 @@ typedTester.run('no-unescaped-html-interpolation with types', rule, {
     ]),
   ],
 });
+
+const page = (value: string) => `export const a = (n: string) => \`<p>\${${value}}</p>\`;`;
+
+tester.run('no-unescaped-html-interpolation with other value shapes', rule, {
+  valid: [
+    'export const a = (name: string) => raw`\\u <p>${name}</p>`;',
+    'export const a = async (t: string) => `<p>${(await getEscaper()).run(t)}</p>`;',
+    'export const a = (name: string) => { throw `<p>${name} is missing</p>`; };',
+    'export const a = (colorRows: string[]) => `<ul>${colorRows.join("")}</ul>`;',
+    page('-n'),
+  ],
+  invalid: [
+    ...[
+      'join(n)',
+      'helpers[0](n)',
+      'await load(n)',
+      'data[n]',
+      'globalName',
+      'new Date()',
+      '`hi ${n}`',
+      '"hi " + n',
+    ].map((value) => flagged(page(value), value)),
+    flagged('export const a = (t: string) => build()(`<p>${t}</p>`);', 't'),
+  ],
+});

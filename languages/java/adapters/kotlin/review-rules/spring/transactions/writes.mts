@@ -87,9 +87,16 @@ function repositoryWrite(view: SpringView, invocation: InvocationFact): boolean 
   );
 }
 
-function rootType(view: SpringView, invocation: InvocationFact): string | undefined {
-  const root = ROOT.exec(invocation.receiver ?? '')?.[0];
-  return root === undefined ? undefined : view.typeOf(invocation.scope, root);
+function rootedAt(
+  view: SpringView,
+  { scope, receiver }: InvocationFact,
+  { chain, fqns }: { chain: RegExp; fqns: Fqns },
+): boolean {
+  return (
+    receiver !== undefined &&
+    chain.test(receiver) &&
+    typed(view, view.typeOf(scope, ROOT.exec(receiver)?.[0]), fqns)
+  );
 }
 
 function sqlText(view: SpringView, text = ''): string {
@@ -119,8 +126,7 @@ function jooqWrite(
 ): boolean {
   return (
     (JOOQ_RUNS.has(invocation.name) &&
-      JOOQ_CHAIN.test(invocation.receiver ?? '') &&
-      typed(view, rootType(view, invocation), JOOQ_CONTEXT)) ||
+      rootedAt(view, invocation, { chain: JOOQ_CHAIN, fqns: JOOQ_CONTEXT })) ||
     (JOOQ_CONTEXT_WRITES.has(invocation.name) && typed(view, type, JOOQ_CONTEXT)) ||
     (JOOQ_RECORD_WRITES.has(invocation.name) &&
       type !== undefined &&
@@ -139,13 +145,12 @@ export function databaseWrite(view: SpringView, invocation: InvocationFact): boo
   if (jdbcWrite(view, invocation, type) || jooqWrite(view, invocation, type)) {
     return true;
   }
-  if (invocation.name === UPDATE && JDBC_CLIENT_CHAIN.test(invocation.receiver ?? '')) {
-    return typed(view, rootType(view, invocation), JDBC);
+  if (invocation.name === UPDATE) {
+    return rootedAt(view, invocation, { chain: JDBC_CLIENT_CHAIN, fqns: JDBC });
   }
   return (
     invocation.name === 'executeUpdate' &&
     (typed(view, type, QUERY_TYPES) ||
-      (QUERY_FACTORY.test(invocation.receiver ?? '') &&
-        typed(view, rootType(view, invocation), ENTITY_MANAGER)))
+      rootedAt(view, invocation, { chain: QUERY_FACTORY, fqns: ENTITY_MANAGER }))
   );
 }

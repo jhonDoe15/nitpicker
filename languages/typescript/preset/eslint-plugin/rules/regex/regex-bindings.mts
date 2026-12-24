@@ -57,14 +57,16 @@ function creationFlags(context: SourceContext, node: Node): string | undefined {
   if (literal !== undefined) {
     return literal;
   }
-  if (!isRegExpCall(target) || target.arguments.length === 0) {
+  if (!isRegExpCall(target)) {
     return undefined;
   }
   const [pattern, flags] = target.arguments;
-  if (flags !== undefined) {
-    return stringValue(resolveConstant(context, flags));
+  if (pattern === undefined) {
+    return undefined;
   }
-  return (pattern === undefined ? undefined : literalFlags(pattern)) ?? '';
+  return flags === undefined
+    ? (literalFlags(pattern) ?? '')
+    : stringValue(resolveConstant(context, flags));
 }
 
 function statefulFlag(flags: string | undefined): string | undefined {
@@ -195,9 +197,16 @@ function memberValue(context: SourceContext, member: TSESTree.MemberExpression):
   if (object.type === AST_NODE_TYPES.ThisExpression) {
     return thisMemberValue(member, name);
   }
-  if (object.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
+  return object.type === AST_NODE_TYPES.Identifier
+    ? namedMemberValue(context, object, name)
+    : undefined;
+}
+
+function namedMemberValue(
+  context: SourceContext,
+  object: TSESTree.Identifier,
+  name: string,
+): Node | undefined {
   const definition = onlyDefinition(context, object)?.definition;
   if (definition?.type === DefinitionType.ClassName) {
     return classMemberValue(definition.node, name, true);
@@ -266,14 +275,17 @@ function branchOf(owner: Node, node: Node): Node | undefined {
   );
 }
 
-export function areExclusive(left: Node, right: Node): boolean {
-  const shared = ancestorsOf(left).find(
-    (ancestor) => ancestor.range[0] <= right.range[0] && right.range[1] <= ancestor.range[1],
-  );
-  if (shared === undefined) {
-    return false;
-  }
-  const leftBranch = branchOf(shared, left);
-  const rightBranch = branchOf(shared, right);
+function inDifferentBranches(owner: Node, left: Node, right: Node): boolean {
+  const leftBranch = branchOf(owner, left);
+  const rightBranch = branchOf(owner, right);
   return leftBranch !== undefined && rightBranch !== undefined && leftBranch !== rightBranch;
+}
+
+export function areExclusive(left: Node, right: Node): boolean {
+  return ancestorsOf(left)
+    .filter(
+      (ancestor) => ancestor.range[0] <= right.range[0] && right.range[1] <= ancestor.range[1],
+    )
+    .slice(0, 1)
+    .some((shared) => inDifferentBranches(shared, left, right));
 }

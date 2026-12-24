@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createGoContext } from '../go-steps.mts';
-import { tidy } from './go-mod-tidy.mts';
-import { tidyFindings } from '../typed/go-report-readers.mts';
+import { tidy, tidyFindings } from './go-mod-tidy.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-tidy-'));
 writeFileSync(

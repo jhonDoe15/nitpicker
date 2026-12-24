@@ -9,6 +9,7 @@ import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { findingsOf } from '../../kotlin/rules/test-support/findings-list.mts';
 import { schemaChecked as untypedSchemaChecked } from '../../../../../core/diff/comparison/test-support/findings-schema-check.mts';
 import { summarize } from '../../../../../shared/test-support/findings-by-rule.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 export const kotlinE2eEnabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 
@@ -75,7 +76,7 @@ export function git(project: KotlinProject, ...args: string[]): string {
   return execFileSync('git', args, {
     cwd: project.root,
     encoding: 'utf8',
-    env: { ...process.env, ...gitEnvironment },
+    env: { ...environmentWithoutGit(), ...gitEnvironment },
     timeout: GIT_TIMEOUT_MS,
   });
 }

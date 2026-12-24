@@ -82,12 +82,19 @@ function probeOf(state: State, work: Work, node: TSESTree.Node): void {
   queue(work, [node], probe);
 }
 
+function receiverField(
+  member: TSESTree.MemberExpression | undefined,
+  method: string | undefined,
+  state: State,
+): Field | undefined {
+  return member === undefined || method === undefined ? undefined : fieldOf(member.object, state);
+}
+
 function visitCall(node: TSESTree.CallExpression, state: State, work: Work): void {
   const callee = unwrapped(node.callee);
   const member = callee.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
   const method = member === undefined ? undefined : memberName(member);
-  const field =
-    member === undefined || method === undefined ? undefined : fieldOf(member.object, state);
+  const field = receiverField(member, method, state);
   if (field !== undefined && FIELD_METHODS.has(method)) {
     state.fields.push(field);
   } else if (member !== undefined && MEMBERSHIP_METHODS.has(method)) {
@@ -216,15 +223,12 @@ function readsColumns(context: Context, state: State): boolean {
   return services === undefined || !state.fields.some((field) => isComputed(services, field));
 }
 
-export function readsOnlyFields(
-  context: Context,
-  node: MaybeNode,
+type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
+
+function boundState(
+  fn: Callback,
   { rows, accumulator }: ReadOptions,
-): boolean {
-  const fn = unwrapped(node);
-  if (!isCallback(fn) || fn.async || fn.generator) {
-    return false;
-  }
+): ReturnType<typeof newState> | undefined {
   const leading = accumulator === undefined ? 0 : 1;
   const accumulators = new Set<string | undefined>(
     accumulator === undefined ? [] : [nameOf(fn.params[0])],
@@ -233,11 +237,26 @@ export function readsOnlyFields(
   const rowParams = fn.params.slice(leading);
   const bound =
     fn.params.length === leading + rows && rowParams.every((p) => bindPattern(p, state));
-  const body = bound ? returnedExpression(fn) : undefined;
-  if (
-    body === undefined ||
-    (accumulator !== undefined && fn.params[0]?.type !== AST_NODE_TYPES.Identifier)
-  ) {
+  return bound ? state : undefined;
+}
+
+function plainReturn(fn: Callback, { accumulator }: ReadOptions): MaybeNode {
+  const isPlain = accumulator === undefined || fn.params[0]?.type === AST_NODE_TYPES.Identifier;
+  return isPlain ? returnedExpression(fn) : undefined;
+}
+
+function isPlainCallback(node: MaybeNode): node is Callback {
+  return isCallback(node) && !node.async && !node.generator;
+}
+
+export function readsOnlyFields(context: Context, node: MaybeNode, options: ReadOptions): boolean {
+  const fn = unwrapped(node);
+  if (!isPlainCallback(fn)) {
+    return false;
+  }
+  const state = boundState(fn, options);
+  const body = state === undefined ? undefined : plainReturn(fn, options);
+  if (state === undefined || body === undefined) {
     return false;
   }
   visit(body, state);

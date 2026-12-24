@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-lazy-relation-in-loop': () => import('../../rules/effects/no-lazy-relation-in-loop.mts'),
   'no-listen-on-all-interfaces': () =>
     import('../../rules/listeners/no-listen-on-all-interfaces.mts'),
   'no-listing-order-in-assertions': () =>
@@ -33,6 +34,8 @@ export const partLoaders: RuleLoaders = {
   'no-module-level-let': () => import('../../rules/modules/no-module-level-let.mts'),
   'no-module-level-mutable-state': () =>
     import('../../rules/guards/no-module-level-mutable-state.mts'),
+  'no-moving-image-in-tests': () =>
+    import('../../rules/test-runtime/images/no-moving-image-in-tests.mts'),
   'no-multiple-collection-joins': () =>
     import('../../rules/joins/no-multiple-collection-joins.mts'),
   'no-mutating-method-in-domain': () =>
@@ -156,6 +159,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts'),
   'no-surrogate-splitting-cut': () =>
     import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
-  'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
-  'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
 };

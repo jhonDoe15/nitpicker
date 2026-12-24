@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { hash as untypedHash } from '../../../../../../../shared/rules/finding-parts.mts';
 import { file, fn, importOf, type Loose } from '../../spring/spring-test-facts.mts';
 import { fanOutFindings } from '../fan-out/fan-out.mts';
 import { reactiveFanOutMessage } from './reactive-fan-out.mts';
 import type { SourceFile } from '../../spring/typed/spring-shapes.mts';
 
+const hash: (text: string) => string = untypedHash;
 const CLIENT = 'client';
 const SEND = 'send';
 const ITEMS = 'items';
@@ -28,19 +30,20 @@ const flatMap = invocation(FLAT_MAP, {
   receiver: SOURCE_TEXT,
   arguments: [{ text: '{ send(it) }', lambda: true }],
 });
+const LOAD = { id: 1, k: 'fun', name: 'load', line: 1 };
 const worker = { id: 2, k: 'lambda', host: FLAT_MAP, parent: 1, line: 2 };
 const request = invocation(SEND, { receiver: CLIENT, scope: 2, line: 3 });
 
 type Shape = { invocations: Loose[]; scopes?: Loose[]; functions?: Loose[] };
 
-function messages({ invocations, scopes = [worker], functions = [] }: Shape): string[] {
+function reported({ invocations, scopes = [worker], functions = [] }: Shape) {
   const facts: unknown = file({
     file: 'Feed.kt',
     imports: [importOf('java.net.http.HttpClient')],
     classes: [],
     functions,
     properties: [],
-    scopes: [{ id: 1, k: 'fun', name: 'load', line: 1 }, ...scopes],
+    scopes: [...(scopes.some(({ id }) => id === 1) ? [] : [LOAD]), ...scopes],
     invocations,
     locals: [1, 2, 7].map((scope) => ({ name: CLIENT, scope, line: 1, type: 'HttpClient' })),
   });
@@ -50,7 +53,15 @@ function messages({ invocations, scopes = [worker], functions = [] }: Shape): st
     projectFiles: files,
     projectRoot: '/nonexistent',
     javaRoots: [],
-  }).findings.map(({ message }) => message);
+  }).findings;
+}
+
+function messages(shape: Shape): string[] {
+  return reported(shape).map(({ message }) => message);
+}
+
+function identities(shape: Shape): string[] {
+  return reported(shape).map(({ identity }) => identity);
 }
 
 function operator(collection: string): string {
@@ -140,6 +151,36 @@ describe('reactive sources and operators', () => {
         collection: 'the flow',
         work: { call: `${CLIENT}.${SEND}`, kind: 'remote' },
       }),
+    ]);
+  });
+});
+
+describe('reactive calls with parts missing', () => {
+  it.each([
+    [
+      'an operator without a receiver',
+      [from, invocation(FLAT_MAP, { arguments: [{ text: '{ }' }] })],
+    ],
+    [
+      'a source that is no iterable',
+      [
+        invocation('load', { receiver: ITEMS, after: [FLAT_MAP] }),
+        {
+          ...flatMap,
+          receiver: `${ITEMS}.load()`,
+        },
+      ],
+    ],
+    ['a source without a receiver', [invocation(FROM, { after: [FLAT_MAP] }), flatMap]],
+  ])('allows %s', (_, invocations) => {
+    expect(messages({ invocations: [...invocations, request] })).toEqual([]);
+  });
+
+  it('reports a subscription outside any function', () => {
+    const scopes = [{ id: 1, k: 'class', name: 'Feed' }, worker];
+
+    expect(identities({ invocations: [from, flatMap, request], scopes })).toEqual([
+      `UnboundedReactiveFanOut:${hash(` ${ITEMS} ${FLAT_MAP} ${CLIENT}.${SEND}`)}`,
     ]);
   });
 });

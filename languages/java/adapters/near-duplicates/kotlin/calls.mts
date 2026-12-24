@@ -1,11 +1,8 @@
 import type { Node } from 'web-tree-sitter';
 import type { KotlinContext, PlacedNode, ShapeNode } from '../jvm-types.mts';
-import { at, codeChildren, field, present, required, typeNode } from '../tree/nodes.mts';
+import { at, codeChildren, present, required, typeNode } from '../tree/nodes.mts';
 import { placedWithSnippet } from '../jvm-views.mts';
-
-export function operatorText(source: Node): string {
-  return present(field(source, 'operator')).type;
-}
+import { isPrefix, liftingPrefix, operatorText } from './prefixes.mts';
 
 function argumentOf(argument: Node, context: KotlinContext): ShapeNode {
   const parts = codeChildren(argument);
@@ -15,8 +12,7 @@ function argumentOf(argument: Node, context: KotlinContext): ShapeNode {
       value,
     ]);
   }
-  const spread = argument.children.some((child) => child.type === '*');
-  return spread ? at({ kind: 'expression', value: 'spread' }, argument, [value]) : value;
+  return value;
 }
 
 function argumentsOf(parts: readonly Node[], context: KotlinContext): ShapeNode[] {
@@ -39,11 +35,10 @@ function calleeOf(callee: Node, context: KotlinContext): ShapeNode {
   return context.get(callee);
 }
 
-const PREFIX_OPERATORS = new Set(['!', '-', '+']);
 const CALLEES = new Set(['identifier', 'navigation_expression']);
 
 function prefixedOperand(callee: Node | undefined): Node | undefined {
-  if (callee?.type !== 'unary_expression' || !PREFIX_OPERATORS.has(operatorText(callee))) {
+  if (callee === undefined || !isPrefix(callee)) {
     return undefined;
   }
   const operand = required(callee, 'argument');
@@ -68,11 +63,12 @@ export function callOf(source: Node, context: KotlinContext): PlacedNode {
     return at({ kind: 'unary', value: operatorText(present(callee)) }, source, [call]);
   }
   const typeArguments = parts.find((part) => part.type === 'type_arguments');
-  const call = at('call', source, [
-    calleeOf(present(callee), context),
-    ...argumentsOf(parts, context),
-  ]);
-  return typeArguments === undefined
-    ? call
-    : { ...call, children: [...call.children, typeNode(typeArguments)] };
+  const from = present(callee);
+  const rest = argumentsOf(parts, context);
+  const types = typeArguments === undefined ? [] : [typeNode(typeArguments)];
+  const shape = calleeOf(from, context);
+  function build(lifted: ShapeNode): PlacedNode {
+    return at('call', source, [lifted, ...rest, ...types]);
+  }
+  return isPrefix(from) ? build(shape) : liftingPrefix(source, { child: from, shape }, build);
 }

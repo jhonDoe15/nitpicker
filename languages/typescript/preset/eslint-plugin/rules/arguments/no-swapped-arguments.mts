@@ -41,19 +41,7 @@ type Callee = {
   readonly declaration: TypeScript.SignatureDeclaration;
 };
 
-function calleeOf(
-  program: TypeScript.Program,
-  signature: TypeScript.Signature,
-): Callee | undefined {
-  const { declaration } = signature;
-  if (
-    declaration === undefined ||
-    ts.isJSDocSignature(declaration) ||
-    ts.isJSDocFunctionType(declaration) ||
-    !isProjectSource(program, declaration.getSourceFile())
-  ) {
-    return undefined;
-  }
+function parametersOf(declaration: TypeScript.SignatureDeclaration): Parameter[] {
   const parameters: Parameter[] = [];
   for (const parameter of declaration.parameters) {
     if (parameter.dotDotDotToken !== undefined || !ts.isIdentifier(parameter.name)) {
@@ -63,7 +51,23 @@ function calleeOf(
       parameters.push({ name: parameter.name.text, type: parameter.type?.getText() ?? '' });
     }
   }
-  return { parameters, declaration };
+  return parameters;
+}
+
+function calleeOf(
+  program: TypeScript.Program,
+  signature: TypeScript.Signature | undefined,
+): Callee | undefined {
+  const declaration = signature?.declaration;
+  if (
+    declaration === undefined ||
+    ts.isJSDocSignature(declaration) ||
+    ts.isJSDocFunctionType(declaration) ||
+    !isProjectSource(program, declaration.getSourceFile())
+  ) {
+    return undefined;
+  }
+  return { parameters: parametersOf(declaration), declaration };
 }
 
 export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
@@ -94,9 +98,6 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
       }
       const tsCall = services.esTreeNodeToTSNodeMap.get(call);
       const signature = checker.getResolvedSignature(tsCall);
-      if (signature === undefined) {
-        return;
-      }
       const callee = calleeOf(services.program, signature);
       if (callee === undefined) {
         return;
@@ -109,12 +110,7 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
         context.report({
           node: call,
           messageId: 'swappedArguments',
-          data: {
-            passed: given[swap.index] ?? '',
-            slot: parameters[swap.index]?.name ?? '',
-            other: given[swap.other] ?? '',
-            otherSlot: parameters[swap.other]?.name ?? '',
-          },
+          data: swap.data,
         });
       }
     }

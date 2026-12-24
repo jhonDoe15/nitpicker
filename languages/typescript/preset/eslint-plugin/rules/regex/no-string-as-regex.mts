@@ -41,17 +41,21 @@ function isRuntimeStringType(type: TypeScript.Type): boolean {
   return parts.some((part) => (part.flags & RUNTIME_STRING_FLAGS) !== 0);
 }
 
+function isRawTemplate(node: Node): node is TSESTree.TaggedTemplateExpression {
+  return (
+    node.type === AST_NODE_TYPES.TaggedTemplateExpression &&
+    node.tag.type === AST_NODE_TYPES.MemberExpression &&
+    nameOf(node.tag.object) === 'String' &&
+    nameOf(node.tag.property) === 'raw'
+  );
+}
+
 function patternParts(node: Node): readonly Node[] {
   const target = unwrapped(node);
   if (target.type === AST_NODE_TYPES.TemplateLiteral) {
     return target.expressions;
   }
-  if (
-    target.type === AST_NODE_TYPES.TaggedTemplateExpression &&
-    target.tag.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(target.tag.object) === 'String' &&
-    nameOf(target.tag.property) === 'raw'
-  ) {
+  if (isRawTemplate(target)) {
     return target.quasi.expressions;
   }
   if (target.type === AST_NODE_TYPES.BinaryExpression && target.operator === '+') {

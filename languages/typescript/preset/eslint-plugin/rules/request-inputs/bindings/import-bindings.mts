@@ -26,7 +26,13 @@ function importedName(
   if (clause.name?.text === name) {
     return { imported: 'default' };
   }
-  const bindings = clause.namedBindings;
+  return boundName(clause.namedBindings, name);
+}
+
+function boundName(
+  bindings: TypeScript.NamedImportBindings | undefined,
+  name: string,
+): { readonly imported: string } | undefined {
   if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
     return bindings.name.text === name ? { imported: '*' } : undefined;
   }
@@ -36,17 +42,21 @@ function importedName(
     : { imported: (element.propertyName ?? element.name).text };
 }
 
+function isRequire(call: TypeScript.Expression | undefined): call is TypeScript.CallExpression {
+  return (
+    call !== undefined &&
+    ts.isCallExpression(call) &&
+    ts.isIdentifier(call.expression) &&
+    call.expression.text === 'require'
+  );
+}
+
 function requiredName(
   declaration: TypeScript.VariableDeclaration,
   name: string,
 ): ImportBinding | undefined {
   const call = declaration.initializer;
-  const isRequire =
-    call !== undefined &&
-    ts.isCallExpression(call) &&
-    ts.isIdentifier(call.expression) &&
-    call.expression.text === 'require';
-  if (!isRequire) {
+  if (!isRequire(call)) {
     return undefined;
   }
   const source = moduleText(call.arguments[0]);

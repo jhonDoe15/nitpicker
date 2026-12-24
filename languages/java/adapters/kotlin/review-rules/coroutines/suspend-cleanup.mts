@@ -49,7 +49,7 @@ function memberSuspend(files: KotlinFile[], type: string, name: string): boolean
   const simple = type.slice(type.lastIndexOf('.') + 1);
   const owners = files.flatMap((candidate) =>
     candidate.classes
-      .filter((klass) => klass.name === simple || klass.qualified === type)
+      .filter((klass) => klass.name === simple)
       .map((klass) => ({ candidate, klass })),
   );
   const [only, ...others] = owners;

@@ -111,12 +111,23 @@ function isVariableDefinition(
   return definition.type === DefinitionType.Variable;
 }
 
+function derivedRoot(identifier: TSESTree.Identifier): TSESTree.Identifier | undefined {
+  const init = schemaDeclarator(identifier)?.init;
+  const root = init === undefined || init === null ? undefined : chainRoot(init);
+  return root?.type === AST_NODE_TYPES.Identifier ? root : undefined;
+}
+
+function queueConstant(pending: Set<TSESTree.Identifier>, base: VariableDefinition): void {
+  if (base.parent.kind === 'const') {
+    pending.add(base.name);
+  }
+}
+
 function isSchemaConstant(identifier: TSESTree.Identifier, sourceCode: SourceCode): boolean {
   const pending = new Set([identifier]);
   for (const current of pending) {
-    const init = schemaDeclarator(current)?.init;
-    const root = init === undefined || init === null ? undefined : chainRoot(init);
-    if (root?.type !== AST_NODE_TYPES.Identifier || pending.size > MAX_SCHEMA_DEPTH) {
+    const root = derivedRoot(current);
+    if (root === undefined || pending.size > MAX_SCHEMA_DEPTH) {
       return false;
     }
     if (isSchemaLibraryBinding(sourceCode, root)) {
@@ -126,9 +137,7 @@ function isSchemaConstant(identifier: TSESTree.Identifier, sourceCode: SourceCod
     if (base === undefined) {
       return importedSchemaDerivation(sourceCode, root);
     }
-    if (base.parent.kind === 'const' && !pending.has(base.name)) {
-      pending.add(base.name);
-    }
+    queueConstant(pending, base);
   }
   return false;
 }

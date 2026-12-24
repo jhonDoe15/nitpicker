@@ -74,7 +74,7 @@ function templateText(context: Context, template: TSESTree.TemplateLiteral): str
     (current) => current.flatMap((piece) => expandPiece(context, piece)),
     initial,
   );
-  return pieces.map((piece) => (typeof piece === 'string' ? piece : DYNAMIC)).join('');
+  return pieces.filter((piece) => typeof piece === 'string').join('');
 }
 
 function isInsideSqlTemplate(node: TSESTree.Node): boolean {
@@ -86,21 +86,29 @@ function consumedAsSql(context: Context, node: TSESTree.Node): boolean {
   return sinkFor(context, node) !== undefined;
 }
 
+function taggedSqlText(
+  context: Context,
+  node: TSESTree.TaggedTemplateExpression,
+): string | undefined {
+  return isSqlTemplate(node) && !isInsideSqlTemplate(node)
+    ? templateText(context, node.quasi)
+    : undefined;
+}
+
+function looksLikeStatement(context: Context, node: TSESTree.Node, text: string): boolean {
+  return ORDER_WORDS.test(text) && (STATEMENT_START.test(text) || consumedAsSql(context, node));
+}
+
 function sqlTextOf(context: Context, node: TSESTree.Node): string | undefined {
   if (node.type === AST_NODE_TYPES.TaggedTemplateExpression) {
-    return isSqlTemplate(node) && !isInsideSqlTemplate(node)
-      ? templateText(context, node.quasi)
-      : undefined;
+    return taggedSqlText(context, node);
   }
   if (node.parent?.type === AST_NODE_TYPES.TaggedTemplateExpression || isInsideSqlTemplate(node)) {
     return undefined;
   }
   const text =
     node.type === AST_NODE_TYPES.TemplateLiteral ? templateText(context, node) : stringValue(node);
-  if (typeof text !== 'string' || !ORDER_WORDS.test(text)) {
-    return undefined;
-  }
-  return STATEMENT_START.test(text) || consumedAsSql(context, node) ? text : undefined;
+  return typeof text === 'string' && looksLikeStatement(context, node, text) ? text : undefined;
 }
 
 export function sqlGaps(context: Context, node: TSESTree.Node): SqlGap[] {

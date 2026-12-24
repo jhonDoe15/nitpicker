@@ -11,9 +11,15 @@ import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type EffectsJoin,
   type EffectsModuleRun,
+  once,
   startEffectsOnEngine,
   writeUnavailable,
 } from '../../builds/effects/effects-engine.mts';
+import {
+  awaitSessionEffects,
+  effectsSession,
+  submitEffectsModule,
+} from '../../builds/effects/effects-requests.mts';
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';
 
 type Analyzed = { readonly module: MavenModule; readonly classpaths: Classpaths };
@@ -47,12 +53,42 @@ function runsOf(context: BuildContext): EffectsModuleRun[] {
   }));
 }
 
+function compiledBy(entry: string, { outputDirectory }: MavenModule): boolean {
+  const output = textOf(outputDirectory);
+  const packaged = entry.endsWith('.jar') && path.dirname(entry) === path.dirname(output);
+  return entry === output || packaged;
+}
+
+function neededBy(classpath: readonly string[], context: BuildContext, self: string): string[] {
+  return context.analyzed
+    .map(({ module }) => module)
+    .filter((module) => module.basedir !== self)
+    .filter((module) => classpath.some((entry) => compiledBy(entry, module)))
+    .map((module) => module.basedir);
+}
+
+function sentToSession(
+  context: BuildContext,
+  runs: readonly EffectsModuleRun[],
+  javaHome: string,
+): string | undefined {
+  const folder = effectsSession({ javaHome, environment: context.environment });
+  if (folder !== undefined) {
+    for (const run of runs) {
+      const found = context.analyzed.find(({ module }) => module.basedir === run.id);
+      const needs = neededBy(found?.classpaths.mainCompile ?? [], context, run.id);
+      submitEffectsModule(folder, { ...run, needs });
+    }
+  }
+  return folder;
+}
+
 /**
- * Starts the effects rules of every module in one engine process, detached, before the per-module
- * checks, and returns the join that leaves each module's `effects.json` written. The engine reads
- * only the build's class folders and class paths, which the per-module checks never write, so they
- * run meanwhile. Without a JDK for the engine to read, or without the engine, each module's
- * `effects.json` says why its rules did not run.
+ * Starts the effects rules of every module in the build's engine session, or without one in one engine process,
+ * detached, before the per-module checks, and returns the join that leaves each module's `effects.json` written.
+ * The engine reads only the build's class folders and class paths, which the per-module checks never write, so
+ * they run meanwhile. Without a JDK for the engine to read, or without the engine, each module's `effects.json`
+ * says why its rules did not run.
  */
 export function startMavenEffects(context: BuildContext): EffectsJoin {
   const runs = runsOf(context);
@@ -67,8 +103,15 @@ export function startMavenEffects(context: BuildContext): EffectsJoin {
     }
     return () => undefined;
   }
-  return startEffectsOnEngine(runs, {
-    javaHome: javaHomeOf(java, context.environment),
-    environment: context.environment,
+  const javaHome = javaHomeOf(java, context.environment);
+  const start = () => startEffectsOnEngine(runs, { javaHome, environment: context.environment });
+  const session = sentToSession(context, runs, javaHome);
+  if (session === undefined) {
+    return start();
+  }
+  return once(() => {
+    if (!awaitSessionEffects(session, runs)) {
+      start()();
+    }
   });
 }

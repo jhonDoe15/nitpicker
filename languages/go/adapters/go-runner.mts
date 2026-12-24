@@ -9,16 +9,22 @@ import { GO_ANALYZER_NAME, GO_MUTATION_ANALYZER_NAME } from './go-analyzer.mts';
 import { goRouteRule, readGoFindings } from './go-findings.mts';
 import {
   applyFindingPolicy,
-  createGoContext,
   describeError,
   parseSharedArguments,
   readHeadPolicyFile,
-  readMutationFindings,
-  runGoSteps,
-} from './typed/go-run-readers.mts';
+} from './typed/runner-readers.mts';
+import { createGoContext, runGoSteps } from './go-steps.mts';
+import { readMutationFindings } from './mutation/go-mutation.mts';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import type { FindingRow, GoContext, GoPolicy, Spawn, ToolFailure } from './go-types.mts';
+import type {
+  FindingRow,
+  GoContext,
+  GoPolicy,
+  GoSettings,
+  Spawn,
+  ToolFailure,
+} from './go-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting as untypedWithTroubleshooting,
@@ -27,7 +33,7 @@ import { withInternalFrames } from '../../../shared/messages/crashes/internal-er
 
 type GoOptions = {
   projectRoot: string;
-  settings?: object;
+  settings?: GoSettings;
   policy?: GoPolicy;
   environment?: Environment | undefined;
   spawn?: Spawn | undefined;
@@ -117,7 +123,7 @@ export function analyzeGoSnapshot({
 
 function parseGoArguments(runnerArguments: readonly string[]): {
   projectRoot: string;
-  settings: object;
+  settings: GoSettings;
   policy: GoPolicy;
   part: string;
 } {

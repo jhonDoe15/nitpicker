@@ -143,3 +143,12 @@ export const Panel = memo(({ title }) => { document.title = title; return <div>{
     },
   ],
 });
+
+tester.run('react-no-render-side-effect on calls it cannot resolve', rule, {
+  valid: [
+    valid('build().push("/home");'),
+    valid('handlers[0]();'),
+    valid('router[method]("/home");'),
+  ],
+  invalid: [],
+});

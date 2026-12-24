@@ -153,3 +153,31 @@ ruleTester.run('no-unused-dom-environment under a DOM that Mocha or node:test re
     },
   ],
 });
+
+ruleTester.run('no-unused-dom-environment names the global DOM registrar', rule, {
+  valid: [],
+  invalid: [
+    {
+      filename,
+      code: logic,
+      options: [{ environment: 'jsdom', globalDom: 'global-jsdom/register' }],
+      errors: report('unusedGlobalDom', {
+        environment: 'jsdom',
+        setup: 'global-jsdom/register',
+        setupPlace: 'the test setup',
+        separateRun: 'a separate test run',
+      }),
+    },
+    {
+      filename,
+      code: logic,
+      options: [{ environment: 'happy-dom', runner: 'mocha' }],
+      errors: report('unusedGlobalDom', {
+        environment: 'happy-dom',
+        setup: '@happy-dom/global-registrator',
+        setupPlace: 'the Mocha `require` setup (.mocharc or the test script)',
+        separateRun: 'a separate Mocha run',
+      }),
+    },
+  ],
+});

@@ -1,10 +1,18 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import {
+  AST_NODE_TYPES,
+  TSESLint,
+  type ParserServicesWithTypeInformation,
+  type TSESTree,
+} from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { term } from '../../analysis/logic/term-views.mts';
 import { toTerm } from '../../analysis/logic/estree-terms.mts';
 import { scopeChain, type SourceCode } from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
-import { fact, factOfTerm, typedServices, type Fact } from '../facts.mts';
+import type { FlowContext } from '../effects.mts';
+import { fact, factOfTerm, type Fact } from '../facts.mts';
+
+type Scope = Pick<FlowContext, 'sourceCode' | 'services'>;
 
 const { DefinitionType } = TSESLint.Scope;
 const ASSERT_MODULES = new Set(['assert', 'node:assert', 'assert/strict', 'node:assert/strict']);
@@ -51,29 +59,40 @@ function equalityFact(
   return factOfTerm(equality, { holds: true, reason: throwsUnless(line, text) });
 }
 
+function methodOf(callee: TSESTree.CallExpression['callee']): string | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.property.type === AST_NODE_TYPES.Identifier
+    ? callee.property.name
+    : undefined;
+}
+
+function strictEqualFact(
+  call: TSESTree.CallExpression,
+  sourceCode: SourceCode,
+  line: string,
+): Fact | undefined {
+  const [left, right] = call.arguments;
+  const isTested =
+    left !== undefined && right !== undefined && (isNumberLiteral(left) || isNumberLiteral(right));
+  return isTested ? equalityFact([left, right], sourceCode, line) : undefined;
+}
+
 function libraryFact(
   call: TSESTree.CallExpression,
   sourceCode: SourceCode,
   line: string,
 ): Fact | undefined {
   const { callee } = call;
-  const [left, right] = call.arguments;
-  if (left === undefined || !isLibraryAssert(callee, sourceCode)) {
+  const [condition] = call.arguments;
+  if (condition === undefined || !isLibraryAssert(callee, sourceCode)) {
     return undefined;
   }
-  const method =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.property.type === AST_NODE_TYPES.Identifier
-      ? callee.property.name
-      : undefined;
+  const method = methodOf(callee);
   if (method === undefined || CONDITION_METHODS.has(method)) {
-    const reason = throwsUnless(line, sourceCode.getText(left));
-    return fact(left, sourceCode, { holds: true, reason });
+    const reason = throwsUnless(line, sourceCode.getText(condition));
+    return fact(condition, sourceCode, { holds: true, reason });
   }
-  const isTested = right !== undefined && (isNumberLiteral(left) || isNumberLiteral(right));
-  return method === 'strictEqual' && isTested
-    ? equalityFact([left, right], sourceCode, line)
-    : undefined;
+  return method === 'strictEqual' ? strictEqualFact(call, sourceCode, line) : undefined;
 }
 
 function assertedParameter(predicate: TypeScript.TypePredicate | undefined): number | undefined {
@@ -82,15 +101,10 @@ function assertedParameter(predicate: TypeScript.TypePredicate | undefined): num
     : undefined;
 }
 
-function projectFact(
+function assertedArgument(
   call: TSESTree.CallExpression,
-  sourceCode: SourceCode,
-  line: string,
-): Fact | undefined {
-  const services = sourceCode.parserServices;
-  if (!typedServices(services)) {
-    return undefined;
-  }
+  services: ParserServicesWithTypeInformation,
+): TSESTree.CallExpressionArgument | undefined {
   const checker = services.program.getTypeChecker();
   const signature = checker.getResolvedSignature(services.esTreeNodeToTSNodeMap.get(call));
   const predicate =
@@ -99,7 +113,15 @@ function projectFact(
   const isProject =
     file !== undefined && !file.isDeclarationFile && !file.fileName.includes('node_modules');
   const index = assertedParameter(predicate);
-  const argument = index !== undefined && isProject ? call.arguments[index] : undefined;
+  return index !== undefined && isProject ? call.arguments[index] : undefined;
+}
+
+function projectFact(
+  call: TSESTree.CallExpression,
+  { sourceCode, services }: Scope,
+  line: string,
+): Fact | undefined {
+  const argument = assertedArgument(call, services);
   if (argument === undefined) {
     return undefined;
   }
@@ -113,12 +135,12 @@ function projectFact(
  * What a call statement to `node:assert` (`assert(c)`, `assert.ok(c)`, `assert.strictEqual(x,
  * literal)`) or to a project function with an `asserts c` signature guarantees after it.
  */
-export function assertionFacts(node: TSESTree.Statement, sourceCode: SourceCode): Fact[] {
+export function assertionFacts(node: TSESTree.Statement, flow: Scope): Fact[] {
   const call = node.type === AST_NODE_TYPES.ExpressionStatement ? node.expression : undefined;
   if (call?.type !== AST_NODE_TYPES.CallExpression || call.optional) {
     return [];
   }
   const line = String(node.loc.start.line);
-  const known = libraryFact(call, sourceCode, line) ?? projectFact(call, sourceCode, line);
+  const known = libraryFact(call, flow.sourceCode, line) ?? projectFact(call, flow, line);
   return known === undefined ? [] : [known];
 }
