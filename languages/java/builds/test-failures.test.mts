@@ -350,7 +350,8 @@ describe('failedCaseEntries of sparse reports', () => {
 
     expect(
       entriesIn(
-        `<testsuites><testsuite name="CartTest"><testcase name="adds"><failure>${trace}</failure></testcase></testsuite></testsuites>`,
+        '<testsuites><testsuite name="CartTest"><testcase name="adds">' +
+          `<failure>${trace}</failure></testcase></testsuite></testsuites>`,
       ),
     ).toMatchObject([
       {

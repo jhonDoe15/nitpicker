@@ -404,7 +404,9 @@ describe('resolvedRulesets of sparse rulesets', () => {
     'base.xml': `<ruleset><exclude-pattern/>${query('Base', '//A')}</ruleset>`,
     'both.xml': '<ruleset><rule ref="base.xml"/><rule ref="base.xml/Base"/></ruleset>',
     'loop.xml': '<ruleset><rule ref="loop.xml"/></ruleset>',
-    'bare.xml': `<ruleset><rule name="Bare" language="java" class="${XPATH}"><properties><property/></properties></rule></ruleset>`,
+    'bare.xml':
+      `<ruleset><rule name="Bare" language="java" class="${XPATH}">` +
+      '<properties><property/></properties></rule></ruleset>',
   };
   const reading = () => resolvedRulesets((reference) => sparse[reference] ?? '');
 
