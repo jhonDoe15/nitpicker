@@ -1,9 +1,7 @@
-use super::{PRIVATE, PUBLIC_OR_PROTECTED, Planned, STATIC, User, View};
+use super::{INTERFACE, PRIVATE, PUBLIC_OR_PROTECTED, Planned, STATIC, User, View};
 use crate::java::index::store::Index;
 use crate::java::index::summary::{Kind, Reference, Role, Symbol};
 use std::collections::{BTreeSet, HashMap, HashSet};
-
-const INTERFACE: u32 = 0x0200;
 
 type Slots = HashMap<String, Vec<(Symbol, Symbol, bool)>>;
 
