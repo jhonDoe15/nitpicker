@@ -1,6 +1,14 @@
 {
   "issue": 4992,
   "language": "typescript-lint",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
   "rules": ["react-no-unstable-hook-dependency"],
   "expect": "Reports an effect that navigates, fetches or subscribes and depends on a value a project hook builds anew on every render, so the effect runs after every render.",
   "cases": [

@@ -1,6 +1,14 @@
 {
   "issue": 5008,
   "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
   "rules": ["no-undefined-orm-filter"],
   "expect": "Reports teardown bulk writes filtered by a variable that is unassigned when setup fails. No wrong reports.",
   "cases": [
