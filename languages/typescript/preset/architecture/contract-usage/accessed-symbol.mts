@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 
 const ts = typescriptApi();
 
@@ -32,9 +32,46 @@ function destructuredSymbol(
   if (!ts.isObjectBindingPattern(node.parent)) {
     return undefined;
   }
-  const name = node.propertyName ?? node.name;
-  return ts.isIdentifier(name) && names.has(name.text)
-    ? checker.getTypeAtLocation(node.parent).getProperty(name.text)
+  const name = writtenName(node.propertyName ?? node.name);
+  return name !== undefined && names.has(name)
+    ? checker.getTypeAtLocation(node.parent).getProperty(name)
+    : undefined;
+}
+
+function writtenName(name: TypeScript.PropertyName | TypeScript.BindingName): string | undefined {
+  const written = ts.isComputedPropertyName(name) ? name.expression : name;
+  const literal = ts.isStringLiteralLike(written);
+  return literal || (ts.isIdentifier(written) && written === name) ? written.text : undefined;
+}
+
+function patternAround(node: TypeScript.Node): TypeScript.Node | undefined {
+  const { parent } = node;
+  if (ts.isPropertyAssignment(parent)) {
+    return parent.initializer === node ? parent.parent : undefined;
+  }
+  return ts.isArrayLiteralExpression(parent) ? parent : undefined;
+}
+
+function isAssigned(node: TypeScript.Node): boolean {
+  const { parent } = node;
+  return (
+    (ts.isBinaryExpression(parent) &&
+      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      parent.left === node) ||
+    (ts.isForOfStatement(parent) && parent.initializer === node)
+  );
+}
+
+function isAssignmentTarget(pattern: TypeScript.ObjectLiteralExpression): boolean {
+  return chainOf<TypeScript.Node>(pattern, patternAround).some(isAssigned);
+}
+
+function assignedSymbol(
+  { name, parent }: TypeScript.ShorthandPropertyAssignment | TypeScript.PropertyAssignment,
+  { checker, names }: SymbolLookup,
+): TypeScript.Symbol | undefined {
+  return ts.isIdentifier(name) && names.has(name.text) && isAssignmentTarget(parent)
+    ? checker.getPropertySymbolOfDestructuringAssignment(name)
     : undefined;
 }
 
@@ -47,6 +84,9 @@ export function accessedSymbol(
   }
   if (ts.isElementAccessExpression(node)) {
     return elementSymbol(node, lookup);
+  }
+  if (ts.isShorthandPropertyAssignment(node) || ts.isPropertyAssignment(node)) {
+    return assignedSymbol(node, lookup);
   }
   return ts.isBindingElement(node) ? destructuredSymbol(node, lookup) : undefined;
 }

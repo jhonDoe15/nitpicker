@@ -7,6 +7,8 @@ const IMPLEMENTED_PORT =
   'export interface Port { required(): void; optional(): void; } ' +
   'export class Implementation implements Port { required() {} optional() {} }';
 
+const INDEXED = 'declare global { interface Array<T> { length: number; [at: number]: T; } }';
+
 type LookupSpy = (name: string | symbol) => void;
 
 type FixtureOptions = {
@@ -99,8 +101,20 @@ it.each([
   'function run({ required, optional }: Port) { required(); optional(); } run(new Implementation());',
   'const run = ({ inner: { required, optional } }: { inner: Port }) => { required(); optional(); }; run;',
   'const make: (use: (port: Port) => void) => void = () => {}; make(({ required, optional }) => {});',
+  'const { "required": x, ["optional"]: y }: Port = new Implementation(); x(); y();',
+  'let required, y; const port: Port = new Implementation(); ({ required, optional: y } = port);',
+  'let x, y; const port: { inner: Port } = { inner: new Implementation() }; ({ inner: { required: x, optional: y } } = port);',
+  `${INDEXED} let x, y; const ports: Port[] = []; for ({ required: x, optional: y } of ports) {}`,
+  `${INDEXED} let x, y; const all: { inner: Port }[] = []; [{ inner: { required: x, optional: y } }] = all;`,
 ])('counts a member read by a destructuring pattern: %s', (consumer) => {
   expect(analyzeFixture(consumer)).toEqual([]);
+});
+
+it.each([
+  'const required = 1; const optional = 2; const held = { required, optional }; held;',
+  'let held; const run = () => {}; held = { required: run, optional: [{ optional: run }] };',
+])('does not count an object literal that is no pattern: %s', (consumer) => {
+  expect(analyzeFixture(consumer).map(({ method }) => method)).toEqual(['optional', 'required']);
 });
 
 it('recognizes literal element access through the public interface', () => {
