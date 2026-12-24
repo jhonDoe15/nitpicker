@@ -9,7 +9,9 @@ import {
 } from '../extract/cross/names/imports.mts';
 import { inheritedProblem } from '../extract/cross/names/inherited.mts';
 import { importEditing } from '../extract/cross/names/qualified.mts';
-import { nodeOf, parseJava, parseTree } from '../test-support/in-process/java-nodes.mts';
+import { nodeOf, javaTrees } from '../test-support/in-process/java-nodes.mts';
+
+const { parseJava, parseTree } = await javaTrees();
 
 const SPACED = 'import java . util.List;';
 const INHERITED =

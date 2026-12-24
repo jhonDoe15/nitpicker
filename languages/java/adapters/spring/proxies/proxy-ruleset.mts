@@ -10,6 +10,7 @@ export const SPRING_RULESET = path.join(GRADLE_DIRECTORY, 'spring-ruleset.xml');
 const PROXY_RULES = ['SpringProxyMethodVisibility', 'SpringProxySelfCall'];
 const SCHEDULE_RULE = 'SpringScheduledFixedDelay';
 const RULESET_FILE = 'spring-ruleset-project.xml';
+const RULE_END = '  </rule>';
 
 function escaped(text: string): string {
   return textOf(escapeXml(text));
@@ -21,7 +22,7 @@ function property(name: string, values: readonly string[]): string {
 
 export function springRuleset(
   { proxied, constraints }: ProxyAnnotations,
-  concurrentSchedules = false,
+  { concurrentSchedules }: { readonly concurrentSchedules: boolean },
 ): string {
   const reference = escaped(SPRING_RULESET);
   const replaced = concurrentSchedules ? [...PROXY_RULES, SCHEDULE_RULE] : PROXY_RULES;
@@ -31,14 +32,14 @@ export function springRuleset(
     "  <description>Nitpicker's Spring rules, told what it found in the project.</description>",
     `  <rule ref="${reference}">`,
     ...replaced.map((rule) => `    <exclude name="${rule}"/>`),
-    '  </rule>',
+    RULE_END,
     ...PROXY_RULES.flatMap((rule) => [
       `  <rule ref="${reference}/${rule}">`,
       '    <properties>',
       property('projectProxyAnnotations', proxied),
       property('projectConstraintAnnotations', constraints),
       '    </properties>',
-      '  </rule>',
+      RULE_END,
     ]),
     ...(concurrentSchedules
       ? [
@@ -46,7 +47,7 @@ export function springRuleset(
           '    <properties>',
           property('projectConcurrentSchedules', ['true']),
           '    </properties>',
-          '  </rule>',
+          RULE_END,
         ]
       : []),
     '</ruleset>',
@@ -61,6 +62,6 @@ export function writeSpringRuleset(projectRoot: string, directory: string): stri
     return undefined;
   }
   const file = path.join(directory, RULESET_FILE);
-  writeFileSync(file, springRuleset(annotations, concurrent));
+  writeFileSync(file, springRuleset(annotations, { concurrentSchedules: concurrent }));
   return file;
 }
