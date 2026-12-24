@@ -173,3 +173,12 @@ tester.run('settle-pending-on-close: a typed collection filled later', rule, {
     ),
   ],
 });
+
+tester.run('settle-pending-on-close in a function expression that has a name', rule, {
+  valid: [],
+  invalid: ['function', 'function boot'].map((head) => ({
+    filename: 'start.ts',
+    code: `export const start = ${head}() { const pending = new Map(); return { send(id) { return new Promise((resolve) => { pending.set(id, resolve); }); }, close() { pending.clear(); } }; };`,
+    errors: 1,
+  })),
+});
