@@ -29,6 +29,7 @@ struct Given {
     published: Vec<String>,
     other: Vec<String>,
     library: Vec<String>,
+    callers: Vec<String>,
     language: &'static str,
     options: Options,
 }
@@ -46,6 +47,7 @@ fn given(args: &[String]) -> (crate::cli::Args, Given) {
             "--entries" => given.entries = listed(&arguments.value("--entries")),
             "--published" => given.published = listed(&arguments.value("--published")),
             "--other" => given.other = listed(&arguments.value("--other")),
+            "--callers" => given.callers = listed(&arguments.value("--callers")),
             "--library" => given.library = listed(&arguments.value("--library")),
             "--language" => {
                 given.language = match arguments.value("--language").as_str() {
@@ -91,7 +93,7 @@ fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts,
         let request = crate::cli::args::read(&file);
         serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
     });
-    calls::facts(&Request { project, files, packages, tests: given.tests, entries: given.entries })
+    calls::facts(&Request { project, files, packages, tests: given.tests, entries: given.entries, callers: given.callers })
 }
 
 pub fn run(args: &[String]) {

@@ -43,6 +43,12 @@ describe('decided-condition value models on Java', () => {
     ]);
   });
 
+  it('gives a plain call named random no random-number fact', () => {
+    const text = inClass('  boolean f() {', '    return random() >= 1;', '  }');
+
+    expect(decided(text)).toEqual([]);
+  });
+
   it('knows an absolute value of a floating-point number is not negative, not an int one', () => {
     const text = inClass(
       '  boolean f(double d, int n) {',
@@ -112,6 +118,12 @@ describe('decided-condition value models on Java', () => {
 });
 
 describe('decided-condition value models on Kotlin', () => {
+  it('gives a plain call named random no random-number fact', () => {
+    const text = ['fun f(): Boolean {', '    return random() >= 1', '}'].join('\n');
+
+    expect(decided(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
+  });
+
   it('knows sizes, isEmpty, index searches and floating-point absolute values', () => {
     const text = [
       'fun f(list: List<String>, s: String, a: IntArray, d: Double): Int {',

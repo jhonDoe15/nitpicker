@@ -83,12 +83,19 @@ export function occurrenceCounter(): OccurrenceCounter {
   };
 }
 
+export type FindingAnchor = {
+  readonly key: string;
+  readonly otherKeys?: readonly string[];
+  readonly moveKey?: string;
+};
+
 type RuleFindingInput = {
   readonly rule: string;
   readonly path: string;
   readonly identity: string;
   readonly symbol?: string | undefined;
   readonly line?: number | undefined;
+  readonly anchor?: FindingAnchor | undefined;
   readonly message: string;
   readonly occurrence?: number | undefined;
 };
@@ -100,7 +107,7 @@ export function ruleFindingFactory(
   isReportOnly: (rule: string) => boolean,
 ): RuleFinding {
   const nextOccurrence = occurrenceCounter();
-  return ({ rule, path, identity, symbol, line, message, occurrence: counted }) => {
+  return ({ rule, path, identity, symbol, line, anchor, message, occurrence: counted }) => {
     if (context.isExcepted(rule, path)) {
       return [];
     }
@@ -114,6 +121,7 @@ export function ruleFindingFactory(
         message: `${message} ${exceptionHint(rule, path)}`,
         classification: isReportOnly(rule) ? 'descriptive' : 'enforceable',
         ...(symbol === undefined ? {} : { symbol }),
+        ...(anchor === undefined ? {} : { anchor }),
         ...(line === undefined ? {} : { location: { line } }),
       },
     ];

@@ -22,6 +22,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   a new directory, never a new `if`, `?:` or `??` in a shared entry point: lookups and their
   missing-value checks go in the feature's `adapters/`.
 - New code goes under the source roots (`layout.sourceRoots`); the gate reports anything outside.
+- Return only fields that a caller reads (`structure/unread-result-field`), and add no parameter that every call
+  leaves out or passes as the same constant (`structure/needless-parameter`). Both fail.
 - Follow neighbouring signatures (parameter order, naming) and reuse helpers that exist.
 - A file stays within 300 lines (a test file 500) and a line within 120 characters. A folder holds
   at most 6 source files and 6 test files directly: group the rest into subfolders by what they do.

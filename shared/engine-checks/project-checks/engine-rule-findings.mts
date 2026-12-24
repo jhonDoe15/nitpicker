@@ -1,5 +1,5 @@
 import { exceptionMatcher } from '../../rules/exceptions.mts';
-import { hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
+import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, optionalText, textOf } from '../../values/readers.mts';
 import { findEngine } from '../../engine/engine-binary.mts';
@@ -35,8 +35,10 @@ export type ProjectCheckRun = {
 
 export type ProjectCheckRules = {
   readonly ids: readonly string[];
+  readonly failing?: readonly string[];
   readonly subjectOf: (row: unknown) => string;
   readonly isPlace?: (row: unknown) => boolean;
+  readonly anchorOf?: (rule: string, subject: string) => FindingAnchor | undefined;
 };
 
 type SingleRuleCheck = {
@@ -91,12 +93,12 @@ function engineRows(
 
 export function rowFindings(
   { analyzerName, exceptions }: Pick<ProjectCheckRequest, 'analyzerName' | 'exceptions'>,
-  { ids, subjectOf, isPlace }: ProjectCheckRules,
+  { ids, failing = [], subjectOf, isPlace, anchorOf }: ProjectCheckRules,
   rows: readonly unknown[],
 ): Finding[] {
   const finding = ruleFindingFactory(
     { analyzerName, isExcepted: exceptionMatcher(exceptions) },
-    (rule) => ids.includes(rule),
+    (rule) => !failing.includes(rule),
   );
   const atPlace = placeCounter();
   return rows.flatMap((row) => {
@@ -104,12 +106,14 @@ export function rowFindings(
     if (!ids.includes(rule)) {
       return [];
     }
+    const subject = subjectOf(row);
     const path = textOf(fieldOf(row, 'file'));
-    const identity = `${rule}:${hash(subjectOf(row))}`;
+    const identity = `${rule}:${hash(subject)}`;
     const line = numberOr(fieldOf(row, 'line'), 1);
     const occurrence =
       isPlace?.(row) === true ? atPlace(`${rule}\0${path}\0${identity}`, line) : undefined;
-    return finding({ rule, path, identity, line, message: messageOf(row), occurrence });
+    const anchor = anchorOf?.(rule, subject);
+    return finding({ rule, path, identity, line, anchor, message: messageOf(row), occurrence });
   });
 }
 
