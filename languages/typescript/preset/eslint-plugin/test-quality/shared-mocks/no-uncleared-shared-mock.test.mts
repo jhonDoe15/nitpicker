@@ -62,6 +62,18 @@ tester.run('no-uncleared-shared-mock', rule, {
     lines(
       IMPORTS,
       'const send = vi.fn();',
+      'beforeEach(() => { vi[wrapper](send).mockReset(); });',
+      ...SEND_TESTS,
+    ),
+    lines(
+      IMPORTS,
+      'const send = vi.fn();',
+      "it('a', () => { notify(send); expect().toHaveBeenCalledTimes(1); });",
+      "it('b', () => { notify(send); expect(send.mock[field]).toBe(1); });",
+    ),
+    lines(
+      IMPORTS,
+      'const send = vi.fn();',
       "it('a', () => { notify(send); });",
       "it('b', () => { notify(send); });",
       "it('c', () => { const send = vi.fn(); notify(send); expect(send).toHaveBeenCalledTimes(1); });",
