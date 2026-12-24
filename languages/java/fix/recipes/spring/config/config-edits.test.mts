@@ -109,6 +109,50 @@ describe('Spring YAML recipes', () => {
     expect(some.read(YML)).toBe(`${prefix}          - health\n`);
     expect(none.read(YML)).toBe(`${prefix}          - "health"\n`);
   });
+  it.each([
+    ['${EXPOSED:env,health}', '${EXPOSED:health}'],
+    ['${EXPOSED:*}', '${EXPOSED:health}'],
+    ['${OUTER:${INNER:info,env}}', '${OUTER:${INNER:info}}'],
+    ['${EXPOSED:env,heapdump,${MORE}}', '${EXPOSED:${MORE}}'],
+    ['${EXPOSED:health,${MORE:env}}', '${EXPOSED:health,${MORE:health}}'],
+    ['env,${MORE:info}', '${MORE:info}'],
+    ['info,${EXPOSED:env}', 'info,${EXPOSED:health}'],
+  ])('narrows the default of the exposure placeholder %s', (from, to) => {
+    const prefix = 'management.endpoints.web.exposure.include: ';
+    const { read, remaining } = run(`${prefix}"${from}"\n`, 'actuator-exposure');
+
+    expect(read(YML)).toBe(`${prefix}"${to}"\n`);
+    expect(remaining('actuator-exposure')).toEqual([]);
+  });
+  it('narrows a placeholder inside a list and keeps it', () => {
+    const prefix = 'management.endpoints.web.exposure.include:';
+    const flow = run(`${prefix} [info, "\${EXPOSED:env}"]\n`, 'actuator-exposure');
+    const block = run(`${prefix}\n  - "\${EXPOSED:env}"\n  - env\n`, 'actuator-exposure');
+
+    expect(flow.read(YML)).toBe(`${prefix} [info, "\${EXPOSED:health}"]\n`);
+    expect(block.read(YML)).toBe(`${prefix}\n  - "\${EXPOSED:health}"\n`);
+  });
+  it.each(['', '- '])(
+    'leaves %stext glued to a placeholder default to be changed by hand',
+    (dash) => {
+      const value = '"en${EXPOSED:v}"';
+      const include = dash === '' ? ` ${value}\n` : `\n  ${dash}${value}\n`;
+      const text = `management.endpoints.web.exposure.include:${include}`;
+      const { read, result } = run(text, 'actuator-exposure');
+
+      expect(read(YML)).toBe(text);
+      expect(result.notes).toHaveLength(1);
+    },
+  );
+  it.each([
+    ['["${EXPOSED:env},health", info]', '["${EXPOSED:health},health", info]'],
+    ['\n  - "info,${EXPOSED:env}"\n  - health', '\n  - "info,${EXPOSED:health}"\n  - health'],
+  ])('narrows the defaults inside one item of %s', (from, to) => {
+    const prefix = 'management.endpoints.web.exposure.include: ';
+    const { read } = run(`${prefix}${from}\n`, 'actuator-exposure');
+
+    expect(read(YML)).toBe(`${prefix}${to}\n`);
+  });
   it('adds open-in-view under an existing spring and jpa tree', () => {
     const jpa = run('spring:\n  jpa:\n    show-sql: false\n  name: x\n', 'open-in-view');
     const spring = run('spring:\n  name: x\nserver:\n  port: 1\n', 'open-in-view');

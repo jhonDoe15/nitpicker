@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess as recipe } from './test-support/in-process/java-recipe.mts';
+import { javaExtractInProcess } from './test-support/in-process/java-recipe.mts';
 import { classOf, method } from './test-support/sources.mts';
+
+const recipe = javaExtractInProcess;
 
 const PATH = 'src/main/java/demo/Align.java';
 const TOP = method('top');

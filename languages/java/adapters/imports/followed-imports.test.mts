@@ -121,3 +121,20 @@ describe('the Gradle run', () => {
     ]);
   });
 });
+
+describe('a star import finding on a line the file no longer has', () => {
+  it('stays, since the line is no static import', () => {
+    const found = [
+      {
+        tool: 'checkstyle',
+        rule: 'AvoidStarImport',
+        path: 'src/test/java/demo/ATest.java',
+        location: { line: 99 },
+      },
+    ];
+
+    expect(
+      withoutFollowedImports(found, { 'java.testStaticImports': 'wildcard' }, () => 'class A {}'),
+    ).toEqual(found);
+  });
+});

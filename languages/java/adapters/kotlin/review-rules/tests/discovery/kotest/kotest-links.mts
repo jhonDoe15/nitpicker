@@ -61,7 +61,7 @@ function linksOf({ scanned }: KotestView): Links {
 }
 
 function includedRanges(links: Links, { args, open }: { args: string; open: number }): Span[] {
-  const name = INCLUDED.exec(args.split(',').at(-1) ?? '')?.[1];
+  const name = INCLUDED.exec(args.slice(args.lastIndexOf(',') + 1))?.[1];
   return links.factories
     .filter(
       (factory) =>

@@ -5,7 +5,8 @@ import {
   isRelation as untypedIsRelation,
 } from '../../../../../../shared/logic/comparisons/constant-verdicts.mts';
 import { isStable, nodeKey, nodeText, unwrapped } from './operand-terms.mts';
-import type { Forest, Tree } from '../typed/operand-shapes.mts';
+import type { Forest, Token, Tree } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Constant = { kind: string; type: string; value: number | string };
 type Oriented = { subject: Tree; operator: string; constant: Constant };
@@ -56,27 +57,29 @@ function constantOf(forest: Forest, node: Tree): Constant | undefined {
   if (inner.operator !== undefined) {
     return undefined;
   }
-  const tokens = inner.items.flatMap((item) => forest.tokens[item.token] ?? []);
+  const tokens = inner.items.map((item) => present(forest.tokens[item.token]));
   const negated =
     tokens.length === 2 && tokens[0]?.text === '-' && inner.items[1]?.close === undefined;
-  const [literal] = negated ? tokens.slice(1) : tokens;
-  if (literal === undefined || tokens.length !== (negated ? 2 : 1)) {
+  if (tokens.length !== (negated ? 2 : 1)) {
     return undefined;
   }
+  const literal = present(tokens.at(-1));
   if (literal.kind === 'number') {
-    const number = numberValue(literal.text);
-    return number === undefined
-      ? undefined
-      : { kind: 'number', type: number.type, value: negated ? -number.value : number.value };
+    return numberConstant(literal.text, negated);
   }
-  const { literal: string } = literal;
-  const isPlain =
-    literal.kind === 'string' &&
-    string !== undefined &&
-    !string.template &&
-    !string.text.includes('\\') &&
-    !negated;
-  return isPlain ? { kind: 'string', type: 'String', value: string.text } : undefined;
+  return negated ? undefined : stringConstant(literal);
+}
+
+function numberConstant(text: string, negated: boolean): Constant | undefined {
+  const number = numberValue(text);
+  return number === undefined
+    ? undefined
+    : { kind: 'number', type: number.type, value: negated ? -number.value : number.value };
+}
+
+function stringConstant({ literal }: Token): Constant | undefined {
+  const isPlain = literal !== undefined && !literal.template && !literal.text.includes('\\');
+  return isPlain ? { kind: 'string', type: 'String', value: literal.text } : undefined;
 }
 
 function oriented(forest: Forest, node: Tree & { operator: string }): Oriented | undefined {
@@ -120,7 +123,7 @@ function samplesFor(first: Constant, second: Constant): Sample[] {
 }
 
 function comparable(first: ConstantComparison, second: ConstantComparison): boolean {
-  if (first.subjectKey !== second.subjectKey || first.constant.kind !== second.constant.kind) {
+  if (first.constant.kind !== second.constant.kind) {
     return false;
   }
   const equality = EQUALITIES.has(first.operator) || EQUALITIES.has(second.operator);

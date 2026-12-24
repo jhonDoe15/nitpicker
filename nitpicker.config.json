@@ -110,6 +110,16 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
+      "reason": "The reuse step hands the engine lookup the environment this process was started with; it is reached from the Java report readers and the ahead-of-time reuse build, and no composition root above them passes a config down."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/adapters/metrics/java-coupling.mts"],
+      "reason": "Only probes whether a class's source file exists under the build's source roots, which may lie outside the project root; the class name has every dot replaced by a slash, so it cannot hold a `..` segment."
+    },
+    {
       "rule": "@typescript-eslint/no-require-imports",
       "paths": [
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
@@ -1055,6 +1065,11 @@
         "languages/java/adapters/near-duplicates/tree/expressions.mts"
       ],
       "reason": "A recovered tree here can only change indentation, decline a fix or change one unit shape; Kotlin units with errors are skipped, and Java annotated varargs parse as errors and are read on purpose."
+    },
+    {
+      "rule": "nitpicker/require-tree-sitter-error-check",
+      "paths": ["languages/java/adapters/near-duplicates/test-support/parse-jvm.mts"],
+      "reason": "Test support hands recovered trees to the tests on purpose: the annotated-varargs tests read them."
     },
     {
       "rule": "nitpicker/no-prefix-without-boundary",

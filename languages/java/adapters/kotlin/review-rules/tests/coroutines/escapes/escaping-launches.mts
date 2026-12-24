@@ -63,7 +63,13 @@ function argumentLaunches(context: BodyContext, range: Span): Launch[] {
     const offset = range.start + match.index;
     const open = offset + match[0].length - 1;
     const close = closeOf(context, open);
-    const kind = kindOfText(code.slice(open + 1, close).split(',')[0] ?? '', context);
+    const kind = kindOfText(
+      code
+        .slice(open + 1, close)
+        .split(',', 1)
+        .join(''),
+      context,
+    );
     const hosts = enclosingHosts(context, range.start, offset);
     return kind === undefined
       ? []
@@ -86,6 +92,10 @@ function isTestDriven(context: BodyContext, found: Launch): boolean {
   );
 }
 
+function isReceiverJoined(bodyText: string, { name }: Launch): boolean {
+  return name !== undefined && isJoined(bodyText, name, 'receiver');
+}
+
 function isAwaited(context: BodyContext, found: Launch): boolean {
   const { code, bodyText, teardown, unit, syncs } = context;
   if (isTestDriven(context, found)) {
@@ -100,7 +110,7 @@ function isAwaited(context: BodyContext, found: Launch): boolean {
     joinedRightAfter(code, end) ||
     isOwnedByEnclosingCall(context, found) ||
     assigned.some((name) => isJoined(bodyText, name, 'named')) ||
-    (found.name !== undefined && isJoined(bodyText, found.name, 'receiver')) ||
+    isReceiverJoined(bodyText, found) ||
     names.some((name) => isTornDown(teardown, name)) ||
     waitsAfter(code.slice(end, unit.body.end), syncs)
   );

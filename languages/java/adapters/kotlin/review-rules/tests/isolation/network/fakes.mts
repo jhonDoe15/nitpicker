@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import { groupOf } from '../../typed/indexing.mts';
 import { closeOf, remembered } from '../../discovery/text-scan.mts';
@@ -72,10 +73,5 @@ export function mockNames(scanned: TestScanned): Set<string> {
 
 export function namesOfType(scanned: TestScanned, types: string[]): Set<string> {
   const matches = [...scanned.code.matchAll(typedPattern(types.join('|')))];
-  return new Set(
-    matches.flatMap((match) => {
-      const name = match[1] ?? match[2];
-      return name === undefined ? [] : [name];
-    }),
-  );
+  return new Set(matches.map((match) => present(match[1] ?? match[2])));
 }

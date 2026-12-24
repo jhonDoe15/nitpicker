@@ -89,3 +89,27 @@ describe('formatterOptions', () => {
     expect(formatterOptions(root, 'goimports', ['project'])).toEqual(['-local', 'a.com/x,b.com/y']);
   });
 });
+
+describe('formatter settings that say little', () => {
+  function optionsFor(config: string, formatter: string) {
+    return formatterOptions(project({ '.golangci.json': config }), formatter, ['project']);
+  }
+
+  it.each([
+    ['goimports', { 'local-prefixes': '' }, []],
+    ['goimports', { 'local-prefixes': ['a.com', ''] }, ['-local', 'a.com']],
+    ['goimports', {}, []],
+    ['gofumpt', { 'module-path': 'example.com/m' }, ['-modpath', 'example.com/m']],
+    ['gofumpt', {}, []],
+    ['gofmt', {}, []],
+    ['golines', {}, []],
+  ])('gives %s with %j the options %j', (formatter, settings, expected) => {
+    const config = JSON.stringify({ formatters: { settings: { [formatter]: settings } } });
+    expect(optionsFor(config, formatter)).toEqual(expected);
+  });
+
+  it('keeps gofmt when a golangci-lint config enables no formatter', () => {
+    const root = project({ '.golangci.json': '{"linters":{"enable":["errcheck"]}}' });
+    expect(detectFormatters(root)).toEqual({ formatters: ['gofmt'], from: undefined });
+  });
+});

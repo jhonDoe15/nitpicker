@@ -127,6 +127,7 @@ describe('Java regex pattern defects', () => {
     ['a POSIX class', '  Pattern P = Pattern.compile("\\\\p{Alpha}|\\\\p{Alpha}");'],
     ['a COMMENTS flag', '  Pattern P = Pattern.compile("a|a", Pattern.COMMENTS);'],
     ['a flags variable', '  Pattern p(int f) { return Pattern.compile("a|a", f); }'],
+    ['a flags call', '  Pattern p() { return Pattern.compile("a|a", flags(1)); }'],
     ['a split limit', '  String[] s(String s) { return s.split("[ab]", 2); }'],
   ])('leaves %s alone', (_name, line) => {
     expect(candidates(line)).toEqual([]);

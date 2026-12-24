@@ -12,7 +12,7 @@ export type Finding = {
 };
 
 function simpleClass(name: string): string {
-  return name.split('.').at(-1)?.split('$').at(-1) ?? name;
+  return name.slice(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
 }
 
 function logicalOf(result: unknown, kind: string): string | undefined {

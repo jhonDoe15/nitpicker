@@ -9,22 +9,14 @@ import {
   textAt,
   topLevelIndexes,
 } from './jvm-members.mts';
-import type { ImportEntry, Token } from '../jvm-reuse-types.mts';
-import type {
-  Header,
-  LanguageRules,
-  Member,
-  MemberInfo,
-  Range,
-  Structure,
-} from './jvm-source-types.mts';
+import type { Token } from '../jvm-reuse-types.mts';
+import type { LanguageRules, Member, MemberInfo, Range, Structure } from './jvm-source-types.mts';
 
 import {
   INTERFACE,
   JAVA_MODIFIERS,
   JAVA_TYPES,
   KOTLIN_TYPES,
-  NAME_PARTS,
   BODY_OPENERS,
   ASSIGNMENT,
   ANGLE_DEPTH,
@@ -36,71 +28,12 @@ import {
   LITERAL_WORDS,
   LITERAL_OPERATORS,
 } from './declarations/declaration-words.mts';
+import { readHeader } from './declarations/file-header.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Tokens = readonly Token[];
 type Found = Pick<MemberInfo, 'kind' | 'name'> & { readonly paren?: number };
 type MemberReader = (tokens: Tokens, close: Int32Array, range: Range) => Found | undefined;
-
-function isNamePart(token: Token | undefined): boolean {
-  return NAME_PARTS.has(token?.kind ?? '') || token?.text === '*';
-}
-
-function dottedName(tokens: Tokens, index: number): { parts: string[]; end: number } {
-  const parts: string[] = [];
-  const positions = [index];
-  for (const position of positions) {
-    if (isNamePart(tokens[position])) {
-      parts.push(textAt(tokens, position));
-      positions.push(...(tokens[position + 1]?.text === '.' ? [position + 2] : []));
-    }
-  }
-  const last = positions.at(-1) ?? index;
-  return { parts, end: isNamePart(tokens[last]) ? last + 1 : Math.max(index, last - 1) };
-}
-
-function importAt(tokens: Tokens, index: number): { entry: ImportEntry; end: number } {
-  const isStatic = tokens[index + 1]?.text === 'static';
-  const { parts, end } = dottedName(tokens, index + (isStatic ? 2 : 1));
-  const aliased = tokens[end]?.text === 'as' && tokens[end + 1]?.kind === 'identifier';
-  const wildcard = parts.at(-1) === '*';
-  return {
-    entry: {
-      path: (wildcard ? parts.slice(0, -1) : parts).join('.'),
-      wildcard,
-      static: isStatic,
-      ...(aliased ? { alias: textAt(tokens, end + 1) } : {}),
-    },
-    end: aliased ? end + 2 : end,
-  };
-}
-
-function headerStep(tokens: Tokens, header: Header, index: number): number | undefined {
-  const text = textAt(tokens, index);
-  if (text === 'package') {
-    const { parts, end } = dottedName(tokens, index + 1);
-    header.packageName = parts.join('.');
-    return end;
-  }
-  if (text === 'import') {
-    const { entry, end } = importAt(tokens, index);
-    header.imports.push(entry);
-    return end;
-  }
-  return text === ';' ? index + 1 : undefined;
-}
-
-function readHeader(tokens: Tokens, close: Int32Array): Header {
-  const header: Header = { packageName: '', imports: [], end: 0 };
-  const positions = [0];
-  for (const position of positions) {
-    const next = headerStep(tokens, header, annotationsEnd(tokens, close, position));
-    if (next !== undefined) {
-      header.end = next;
-      positions.push(next);
-    }
-  }
-  return header;
-}
 
 function firstAt(
   tokens: Tokens,
@@ -119,7 +52,7 @@ function lastIdentifierBefore(tokens: Tokens, from: number, to: number): number 
 
 function bodyOf(tokens: Tokens, close: Int32Array, { start, end }: Member): Range | undefined {
   const open = firstAt(tokens, close, { from: start, to: end, texts: BODY_OPENERS });
-  return open === -1 ? undefined : { from: open + 1, to: Math.max(open + 1, close[open] ?? -1) };
+  return open === -1 ? undefined : { from: open + 1, to: Math.max(open + 1, present(close[open])) };
 }
 
 function modifiersOf(
@@ -169,7 +102,7 @@ function javaModifiers(
       positions.push(index + 1);
     }
   }
-  return { modifiers, index: positions.at(-1) ?? from };
+  return { modifiers, index: present(positions.at(-1)) };
 }
 
 function declaresSeveral(tokens: Tokens, close: Int32Array, range: Range): boolean {
@@ -186,20 +119,27 @@ function declaresSeveral(tokens: Tokens, close: Int32Array, range: Range): boole
   return false;
 }
 
-function javaMember(tokens: Tokens, close: Int32Array, member: Member): MemberInfo {
-  const { modifiers, index } = javaModifiers(tokens, close, member.start);
+function javaType(tokens: Tokens, index: number): Found | undefined {
   const text = textAt(tokens, index);
   if (text === '@' && tokens[index + 1]?.text === INTERFACE) {
-    return { modifiers, kind: 'type', name: tokens[index + 2]?.text, type: true };
+    return { kind: 'type', name: tokens[index + 2]?.text };
   }
-  if (JAVA_TYPES.has(text)) {
-    return { modifiers, kind: JAVA_TYPES.get(text), name: tokens[index + 1]?.text, type: true };
+  return JAVA_TYPES.has(text)
+    ? { kind: JAVA_TYPES.get(text), name: tokens[index + 1]?.text }
+    : undefined;
+}
+
+function javaMember(tokens: Tokens, close: Int32Array, member: Member): MemberInfo {
+  const { modifiers, index } = javaModifiers(tokens, close, member.start);
+  const type = javaType(tokens, index);
+  if (type !== undefined) {
+    return { modifiers, ...type, type: true };
   }
   const mark = firstAt(tokens, close, { from: index, to: member.end, texts: JAVA_MEMBER_MARKS });
   if (mark !== -1 && textAt(tokens, mark) === '(') {
     return { modifiers, kind: 'function', name: tokens[mark - 1]?.text, paren: mark, from: index };
   }
-  const nameIndex = lastIdentifierBefore(tokens, index, mark === -1 ? member.end : mark);
+  const nameIndex = lastIdentifierBefore(tokens, index, mark);
   const kind = declaresSeveral(tokens, close, { from: index, to: member.end }) ? 'fields' : 'field';
   return { modifiers, kind, name: tokens[nameIndex]?.text };
 }

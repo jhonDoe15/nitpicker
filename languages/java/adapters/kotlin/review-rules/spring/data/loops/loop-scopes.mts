@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { ENTITY_MANAGER, group } from '../../spring-types.mts';
 import { elementOf, isCollectionType } from '../../view/member-types.mts';
 import { ENTITY_WRITES } from '../data-types.mts';
@@ -221,7 +222,7 @@ function referenced(
   const match = REFERENCE.exec(text.trim());
   return match === null
     ? localReference(view, invocation, text.trim())
-    : [match[1] ?? '', match[2] ?? ''];
+    : [present(match[1]), present(match[2])];
 }
 
 function references(view: SpringView, invocation: InvocationFact): InvocationFact[] {

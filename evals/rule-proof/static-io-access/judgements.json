@@ -1,0 +1,22 @@
+{
+  "46b72a5c484e": {
+    "verdict": "true",
+    "reason": "logKill reads the job group through XxlJobAdminBootstrap.getInstance(), a mapper the controller could have injected."
+  },
+  "73b770069e2a": {
+    "verdict": "true",
+    "reason": "logKill completes the log, which writes to the database, through the static instance of a Spring bean."
+  },
+  "c90b4433615b": {
+    "verdict": "true",
+    "reason": "logDetailCat loads the job group through the static instance instead of an injected mapper."
+  },
+  "522a98110498": {
+    "verdict": "true",
+    "reason": "EmailJobAlarm is a component and reaches the job group mapper through the static instance."
+  },
+  "4294883d3aca": {
+    "verdict": "true",
+    "reason": "The service now sends its request through a static client that no constructor shows and no test can replace."
+  }
+}

@@ -1,9 +1,13 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { goFactFindings } from './go-fact-findings.mts';
+import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { goFactFindings, readGoBaseline } from './go-fact-findings.mts';
 import { goFacts } from './go-facts.mts';
 import { reportUsage } from '../test-support/go-report-fixtures.mts';
 import type { FindingRow, GoDefinition, GoUsage } from '../go-types.mts';
 
+const { temporaryRoot } = useGitFixtures();
 const BODY = [
   'func',
   'clamp',
@@ -137,5 +141,38 @@ describe('shared fact rules on Go facts', () => {
     );
 
     expect(duplicates(input)).toEqual([]);
+  });
+});
+
+describe('the base facts Go copies are compared with', () => {
+  function baseline(extra: { baselineMovesFile?: string }, snapshot = 'head') {
+    const projectRoot = temporaryRoot('nitpicker-go-base-');
+    writeFileSync(path.join(projectRoot, 'inspect-base.json'), '{}');
+    const context = {
+      projectRoot,
+      reportRoot: projectRoot,
+      module: 'shop',
+      snapshot,
+      baselineRoot: projectRoot,
+      ...extra,
+    };
+    return readGoBaseline(context);
+  }
+
+  it('carries the moved files along, when there are any', () => {
+    expect(baseline({ baselineMovesFile: 'moves.json' })?.movesFile).toBe('moves.json');
+    expect(baseline({})).not.toHaveProperty('movesFile');
+  });
+
+  it('is not read for the base snapshot itself', () => {
+    expect(baseline({}, 'base')).toBeUndefined();
+  });
+
+  it('reads an edge from a file the report does not list as production code', () => {
+    const facts = goFacts(
+      { files: [], definitions: [], usages: [usage('gone.go', { local: ['clamp'] })] },
+      { module: 'shop' },
+    );
+    expect(facts.imports.map(({ role }) => role)).toEqual(['production']);
   });
 });

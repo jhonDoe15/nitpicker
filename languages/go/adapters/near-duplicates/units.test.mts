@@ -304,3 +304,78 @@ describe('Go units for the shared engine', () => {
     expect(parse(text).map(({ name }) => name)).toEqual(['fine(int)']);
   });
 });
+
+describe('less common Go shapes', () => {
+  it.each([
+    [
+      'unnamed parameters',
+      'func F(int, string) { return }',
+      'function(none parameters(parameter(type:int name:_) parameter(type:string name:_)) block(return(none)))',
+    ],
+    [
+      'declarations from one call, without a value and of several names',
+      'func F() { var a, b = g(); var c int; var d, e int = 1, 2 }',
+      'function(none parameters block(declare(none name:a none) declare(none name:b none) evaluate(assign:=(expression:tuple(name:a name:b) call(name:g))) declare(type:int name:c none) declare(type:int name:d literal:1) declare(type:int name:e literal:2)))',
+    ],
+    [
+      'a loop without a head',
+      'func F() { for {} }',
+      'function(none parameters block(for(block none block block)))',
+    ],
+    [
+      'a loop without a condition',
+      'func F() { for i := 0; ; i++ {} }',
+      'function(none parameters block(for(block(declare(type:int name:i literal:0)) none block(evaluate(update:postfix++(name:i))) block)))',
+    ],
+    [
+      'a range without variables',
+      'func F(xs []int) { for range xs { g() } }',
+      'function(none parameters(parameter(type:[]int name:xs)) block(foreach(none none name:xs block(evaluate(call(name:g))))))',
+    ],
+    [
+      'every way a select receives',
+      'func F(ch chan int) { select { case <-ch: g(); case v = <-ch: g(); case v := <-ch: h(v); default: } }',
+      'function(none parameters(parameter(type:chan int name:ch)) block(statement:select(none statement:case(call(name:<-recv name:ch) block(evaluate(call(name:g)))) statement:case(call(name:<-recv name:ch) block(evaluate(assign:=(name:v expression:received)) evaluate(call(name:g)))) statement:case(call(name:<-recv name:ch) block(declare(none name:v none) evaluate(call(name:h name:v)))) statement:case(literal:default block))))',
+    ],
+    [
+      'a type switch that binds no name',
+      'func F(x any) { switch x.(type) { case int: g() ; default: } }',
+      'function(none parameters(parameter(type:any name:x)) block(block(statement:type-switch(name:x statement:case(type:int block(evaluate(call(name:g)))) statement:else(block)))))',
+    ],
+    [
+      'a break of a loop inside a switch case',
+      'func F(n int) { switch { case n > 0: for { break }; case n < 0: } }',
+      'function(none parameters(parameter(type:int name:n)) block(statement:when(none statement:case(binary:>(name:n literal:0) block(for(block none block block(break)))) statement:case(binary:<(name:n literal:0) block))))',
+    ],
+    [
+      'addresses of parts of a value',
+      'func F() { p := &s[0]; q := &(t); r := &u.f; w := &f().x; g(p, q, r, w) }',
+      'function(none parameters block(declare(none name:p expression:address(index(name:s literal:0))) declare(none name:q expression:address(name:t)) declare(none name:r expression:address(member:f(name:u))) declare(none name:w expression:address(member:x(call(name:f)))) evaluate(call(name:g name:p name:q name:r name:w))))',
+    ],
+    [
+      'a redeclared name beside a new one',
+      'func F() { a, b := g(); a, c := g(); h(a, b, c) }',
+      'function(none parameters block(declare(none name:a none) declare(none name:b none) evaluate(assign:=(expression:tuple(name:a name:b) call(name:g))) declare(none name:c none) evaluate(assign:=(expression:tuple(name:a name:c) call(name:g))) evaluate(call(name:h name:a name:b name:c))))',
+    ],
+    [
+      'named results',
+      'func F() (a, b int) { return }',
+      'function(type:int,int parameters block(return(none)))',
+    ],
+  ])('shapes %s', (_name, source, expected) => {
+    expect(parse(inPackage(source)).map((unit) => outline(unit.tree))).toEqual([expected]);
+  });
+
+  it('reads grouped declarations and imports that bind no name', () => {
+    const units = parse(
+      inPackage(
+        'import ( _ "embed"; . "math"; "example.com/shop/v2" )',
+        'var ( limit = 1; other = 2 )',
+        'func F() { shop.Add(limit, other) }',
+      ),
+    );
+    expect(units.map((unit) => statements(unit))).toEqual([
+      ['evaluate(call(member:Add(name:example.com/shop/v2) name:pkg#limit name:pkg#other))'],
+    ]);
+  });
+});

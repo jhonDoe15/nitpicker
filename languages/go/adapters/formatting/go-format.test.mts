@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatFindings } from '../typed/go-run-readers.mts';
+import { createGoContext } from '../go-steps.mts';
+import { unformattedFiles } from './go-format.mts';
 
 const roots: string[] = [];
 
@@ -56,5 +58,23 @@ describe('formatFindings', () => {
     expect(formatFindings(context, { formatter: 'gofumpt', files: ['a.go'] })[0]?.message).toBe(
       'File is not formatted with gofumpt. Run `nitpicker --fix`, or format the file with `gofumpt -w <file>`.',
     );
+  });
+});
+
+describe('a Go toolchain that prints nothing', () => {
+  it('finds no unformatted file, with gofmt taken from an empty GOROOT', () => {
+    const calls: string[] = [];
+    const context = createGoContext({
+      projectRoot: '/nowhere',
+      reportRoot: '/nowhere',
+      environment: {},
+      spawn: (program: string, args: readonly string[]) => {
+        calls.push([program, ...args].join(' '));
+        return { status: 0 };
+      },
+    });
+
+    expect(unformattedFiles(context, 'gofmt', ['cart.go'])).toEqual([]);
+    expect(calls).toEqual(['go env GOROOT', 'bin/gofmt -l cart.go']);
   });
 });
