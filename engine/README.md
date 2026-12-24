@@ -955,6 +955,12 @@ method.
   `@Value`, `@Qualifier`, `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or
   constructor, or to the only constructor of a stereotype class (`@Component`, `@Service`, `@Repository`,
   `@Controller`, `@Configuration`, `@Named`, ... or an annotation that carries one).
+- `nitpicker:declaresBean()` on a class: the class, or a class or interface of the run's sources it extends or
+  implements, has a method with `@Bean` or with an annotation that carries it. An abstract or private method above the
+  class does not count, nor one that a class below declares again. A library's `@Bean` methods are not looked at.
+- `nitpicker:runsAsync()` on a method: Spring runs it on another thread. The method, its class, or a class or
+  interface above them carries `@Async` or an annotation that carries it. A method above counts when it has the same
+  name and no parameters, as a `@Scheduled` method has.
 - `nitpicker:supportClass()` on a class: it exists to be extended or to configure a container, so a test runner
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
