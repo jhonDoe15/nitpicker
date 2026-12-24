@@ -22,6 +22,10 @@ export function statementsIn(node: Node): Node[] | undefined {
   return isNodeList(statements) ? statements : undefined;
 }
 
+export function isExit(statement: Node | undefined): boolean {
+  return statement !== undefined && EXITS.has(statement.type);
+}
+
 export function exitsWhenOutside(check: Check, statement: Node): boolean {
   return leavesWhenOutside(check, statement, EXITS) || callsThrowingGuard(check, statement);
 }

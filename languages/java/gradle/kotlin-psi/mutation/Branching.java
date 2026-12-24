@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
+import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS;
@@ -21,34 +23,111 @@ import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtReturnExpression;
 import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtValueArgument;
+import org.jetbrains.kotlin.psi.KtVisitorVoid;
 import org.jetbrains.kotlin.psi.KtWhenCondition;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 import org.jetbrains.kotlin.psi.KtWhileExpressionBase;
 
-final class Branching {
+final class Branching extends KtVisitorVoid {
   private static final Set<String> INLINE_BRANCHING =
       Set.of(
-          "map", "mapNotNull", "mapIndexed", "mapIndexedNotNull", "filter", "filterNot", "filterIndexed",
-          "filterNotNull", "filterIsInstance", "forEach", "forEachIndexed", "onEach", "onEachIndexed", "any", "all",
-          "none", "count", "find", "findLast", "first", "firstOrNull", "last", "lastOrNull", "single",
-          "singleOrNull", "indexOfFirst", "indexOfLast", "sumOf", "sumBy", "fold", "foldIndexed", "reduce",
-          "reduceOrNull", "flatMap", "flatMapIndexed", "associate", "associateBy", "associateWith", "groupBy",
-          "partition", "takeWhile", "dropWhile", "repeat", "use", "require", "requireNotNull", "check",
-          "checkNotNull", "assert", "getOrElse", "getOrPut", "takeIf", "takeUnless", "ifEmpty", "ifBlank",
-          "coerceAtLeast", "coerceAtMost", "coerceIn", "maxOf", "minOf", "maxOfOrNull", "minOfOrNull", "maxByOrNull",
-          "minByOrNull", "mapCatching", "recover", "getOrNull", "getOrDefault", "isNullOrBlank", "isNullOrEmpty",
-          "isEmpty", "isNotEmpty", "isBlank", "isNotBlank", "orEmpty");
-  private static final Set<Object> COMPARISONS =
-      Set.of(KtTokens.LT, KtTokens.GT, KtTokens.LTEQ, KtTokens.GTEQ, KtTokens.EQEQ, KtTokens.EXCLEQ,
-          KtTokens.EQEQEQ, KtTokens.EXCLEQEQEQ, KtTokens.ANDAND, KtTokens.OROR, KtTokens.ELVIS,
-          KtTokens.IN_KEYWORD, KtTokens.NOT_IN);
+          "map",
+          "mapNotNull",
+          "mapIndexed",
+          "mapIndexedNotNull",
+          "filter",
+          "filterNot",
+          "filterIndexed",
+          "filterNotNull",
+          "filterIsInstance",
+          "forEach",
+          "forEachIndexed",
+          "onEach",
+          "onEachIndexed",
+          "any",
+          "all",
+          "none",
+          "count",
+          "find",
+          "findLast",
+          "first",
+          "firstOrNull",
+          "last",
+          "lastOrNull",
+          "single",
+          "singleOrNull",
+          "indexOfFirst",
+          "indexOfLast",
+          "sumOf",
+          "sumBy",
+          "fold",
+          "foldIndexed",
+          "reduce",
+          "reduceOrNull",
+          "flatMap",
+          "flatMapIndexed",
+          "associate",
+          "associateBy",
+          "associateWith",
+          "groupBy",
+          "partition",
+          "takeWhile",
+          "dropWhile",
+          "repeat",
+          "use",
+          "require",
+          "requireNotNull",
+          "check",
+          "checkNotNull",
+          "assert",
+          "getOrElse",
+          "getOrPut",
+          "takeIf",
+          "takeUnless",
+          "ifEmpty",
+          "ifBlank",
+          "coerceAtLeast",
+          "coerceAtMost",
+          "coerceIn",
+          "maxOf",
+          "minOf",
+          "maxOfOrNull",
+          "minOfOrNull",
+          "maxByOrNull",
+          "minByOrNull",
+          "mapCatching",
+          "recover",
+          "getOrNull",
+          "getOrDefault",
+          "isNullOrBlank",
+          "isNullOrEmpty",
+          "isEmpty",
+          "isNotEmpty",
+          "isBlank",
+          "isNotBlank",
+          "orEmpty");
+  private static final Set<IElementType> COMPARISONS =
+      Set.of(
+          KtTokens.LT,
+          KtTokens.GT,
+          KtTokens.LTEQ,
+          KtTokens.GTEQ,
+          KtTokens.EQEQ,
+          KtTokens.EXCLEQ,
+          KtTokens.EQEQEQ,
+          KtTokens.EXCLEQEQEQ,
+          KtTokens.ANDAND,
+          KtTokens.OROR,
+          KtTokens.ELVIS,
+          KtTokens.IN_KEYWORD,
+          KtTokens.NOT_IN);
 
   private final Spans spans;
   private final Set<String> projectInline;
-  private final Set<Integer> branching = new TreeSet<>();
+  private final Set<Integer> lines = new TreeSet<>();
   private final Set<Integer> casts = new TreeSet<>();
-  private final Set<Integer> otherBranching = new TreeSet<>();
+  private final Set<Integer> otherLines = new TreeSet<>();
   private final Set<Integer> lastEntries = new TreeSet<>();
 
   Branching(Spans spans, Set<String> projectInline) {
@@ -57,7 +136,7 @@ final class Branching {
   }
 
   List<Integer> branchingLines() {
-    return new ArrayList<>(branching);
+    return new ArrayList<>(lines);
   }
 
   List<Integer> castLines() {
@@ -65,109 +144,105 @@ final class Branching {
   }
 
   List<Integer> exhaustiveLastEntryLines() {
-    Set<Integer> lines = new TreeSet<>(lastEntries);
-    lines.removeAll(otherBranching);
-    return new ArrayList<>(lines);
+    Set<Integer> only = new TreeSet<>(lastEntries);
+    only.removeAll(otherLines);
+    return new ArrayList<>(only);
   }
 
-  void visit(PsiElement element) {
-    if (element instanceof KtIfExpression) {
-      ifExpression((KtIfExpression) element);
-    } else if (element instanceof KtWhenExpression) {
-      whenExpression((KtWhenExpression) element);
-    } else if (element instanceof KtLoopExpression) {
-      loop((KtLoopExpression) element);
-    } else if (element instanceof KtBinaryExpression) {
-      binary((KtBinaryExpression) element);
-    } else if (element instanceof KtIsExpression) {
-      mark(((KtIsExpression) element).getOperationReference());
-    } else if (element instanceof KtBinaryExpressionWithTypeRHS) {
-      cast((KtBinaryExpressionWithTypeRHS) element);
-    } else if (element instanceof KtPrefixExpression) {
-      prefix((KtPrefixExpression) element);
-    } else if (element instanceof KtPostfixExpression) {
-      postfix((KtPostfixExpression) element);
-    } else if (element instanceof KtSafeQualifiedExpression) {
-      mark(((KtSafeQualifiedExpression) element).getOperationTokenNode().getPsi());
-    } else if (element instanceof KtCallExpression) {
-      call((KtCallExpression) element);
-    }
-  }
-
-  private void ifExpression(KtIfExpression expression) {
+  @Override
+  public void visitIfExpression(KtIfExpression expression) {
     mark(expression.getIfKeyword());
     markEnds(expression.getCondition());
   }
 
-  private void whenExpression(KtWhenExpression expression) {
+  @Override
+  public void visitWhenExpression(KtWhenExpression expression) {
     mark(expression.getWhenKeyword());
     markEnds(expression.getSubjectExpression());
-    List<KtWhenEntry> entries = expression.getEntries();
-    KtWhenEntry exhaustiveLast = exhaustiveLastEntry(expression, entries);
-    for (KtWhenEntry entry : entries) {
-      KtWhenCondition[] conditions = entry.getConditions();
-      for (int index = 0; index < conditions.length; index++) {
-        if (entry == exhaustiveLast && index == conditions.length - 1) {
-          markLastEntry(conditions[index]);
-        } else {
-          markEnds(conditions[index]);
-        }
-      }
+    KtWhenCondition alwaysTrue = lastOfExhaustive(expression);
+    for (KtWhenEntry entry : expression.getEntries()) {
       if (entry.isElse()) {
         mark(entry.getElseKeyword());
       }
+      markConditions(entry.getConditions(), alwaysTrue);
     }
   }
 
-  private static KtWhenEntry exhaustiveLastEntry(KtWhenExpression expression, List<KtWhenEntry> entries) {
-    if (expression.getSubjectExpression() == null || entries.isEmpty() || expression.getElseExpression() != null
-        || !usedAsValue(expression)) {
+  private void markConditions(KtWhenCondition[] conditions, @Nullable KtWhenCondition alwaysTrue) {
+    for (KtWhenCondition condition : conditions) {
+      if (condition == alwaysTrue) {
+        markLastEntry(condition);
+      } else {
+        markEnds(condition);
+      }
+    }
+  }
+
+  private static @Nullable KtWhenCondition lastOfExhaustive(KtWhenExpression expression) {
+    List<KtWhenEntry> entries = expression.getEntries();
+    if (entries.isEmpty()
+        || expression.getSubjectExpression() == null
+        || expression.getElseExpression() != null
+        || !isUsedAsValue(expression)) {
       return null;
     }
-    return entries.get(entries.size() - 1);
+    KtWhenCondition[] conditions = entries.get(entries.size() - 1).getConditions();
+    return conditions.length == 0 ? null : conditions[conditions.length - 1];
   }
 
-  private static boolean usedAsValue(KtWhenExpression expression) {
+  private static boolean isUsedAsValue(KtWhenExpression expression) {
     PsiElement parent = expression.getParent();
-    if (parent instanceof KtDeclarationWithBody) {
-      return ((KtDeclarationWithBody) parent).getBodyExpression() == expression;
-    }
-    if (parent instanceof KtProperty) {
-      return ((KtProperty) parent).getInitializer() == expression;
-    }
-    return parent instanceof KtReturnExpression || parent instanceof KtValueArgument;
+    return parent instanceof KtDeclarationWithBody
+        || parent instanceof KtProperty
+        || parent instanceof KtReturnExpression
+        || parent instanceof KtValueArgument;
   }
 
-  private void loop(KtLoopExpression loop) {
+  @Override
+  public void visitLoopExpression(KtLoopExpression loop) {
     mark(loop.getFirstChild());
-    if (loop instanceof KtForExpression) {
-      markEnds(((KtForExpression) loop).getLoopRange());
-      markEnds(((KtForExpression) loop).getLoopParameter());
-    } else if (loop instanceof KtWhileExpressionBase) {
+    if (loop instanceof KtForExpression each) {
+      markEnds(each.getLoopRange());
+      markEnds(each.getLoopParameter());
+    } else {
       markEnds(((KtWhileExpressionBase) loop).getCondition());
     }
   }
 
-  private void binary(KtBinaryExpression expression) {
+  @Override
+  public void visitBinaryExpression(KtBinaryExpression expression) {
     if (COMPARISONS.contains(expression.getOperationToken())) {
       mark(expression.getOperationReference());
       markEnds(expression);
     }
   }
 
-  private void prefix(KtPrefixExpression expression) {
+  @Override
+  public void visitIsExpression(KtIsExpression expression) {
+    mark(expression.getOperationReference());
+  }
+
+  @Override
+  public void visitPrefixExpression(KtPrefixExpression expression) {
     if (expression.getOperationToken() == KtTokens.EXCL) {
       mark(expression.getOperationReference());
     }
   }
 
-  private void postfix(KtPostfixExpression expression) {
+  @Override
+  public void visitPostfixExpression(KtPostfixExpression expression) {
     if (expression.getOperationToken() == KtTokens.EXCLEXCL) {
       mark(expression.getOperationReference());
     }
   }
 
-  private void cast(KtBinaryExpressionWithTypeRHS expression) {
+  @Override
+  public void visitSafeQualifiedExpression(KtSafeQualifiedExpression expression) {
+    mark(expression.getOperationTokenNode().getPsi());
+  }
+
+  @Override
+  public void visitBinaryWithTypeRHSExpression(KtBinaryExpressionWithTypeRHS expression) {
     mark(expression.getOperationReference());
     if (expression.getOperationReference().getReferencedNameElementType() == KtTokens.AS_KEYWORD) {
       casts.add(spans.startLine(expression));
@@ -175,34 +250,35 @@ final class Branching {
     }
   }
 
-  private void call(KtCallExpression call) {
+  @Override
+  public void visitCallExpression(KtCallExpression call) {
     KtExpression callee = call.getCalleeExpression();
-    String name = callee == null ? null : callee.getText();
-    if (name != null && (INLINE_BRANCHING.contains(name) || projectInline.contains(name))) {
+    String name = callee.getText();
+    if (INLINE_BRANCHING.contains(name) || projectInline.contains(name)) {
       mark(callee);
     }
   }
 
   private void mark(PsiElement element) {
-    if (element != null) {
-      branching.add(spans.startLine(element));
-      otherBranching.add(spans.startLine(element));
-    }
+    lines.add(spans.startLine(element));
+    otherLines.add(spans.startLine(element));
   }
 
-  private void markEnds(PsiElement element) {
+  private void markEnds(@Nullable PsiElement element) {
     if (element != null) {
       mark(element);
-      branching.add(spans.endLineNotBeforeStart(element));
-      otherBranching.add(spans.endLineNotBeforeStart(element));
+      lines.add(spans.endLineNotBeforeStart(element));
+      otherLines.add(spans.endLineNotBeforeStart(element));
     }
   }
 
   private void markLastEntry(PsiElement element) {
-    for (int line = spans.startLine(element); line <= spans.endLineNotBeforeStart(element); line++) {
+    int start = spans.startLine(element);
+    int end = spans.endLineNotBeforeStart(element);
+    for (int line = start; line <= end; line++) {
       lastEntries.add(line);
     }
-    branching.add(spans.startLine(element));
-    branching.add(spans.endLineNotBeforeStart(element));
+    lines.add(start);
+    lines.add(end);
   }
 }

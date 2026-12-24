@@ -3,115 +3,114 @@ package nitpicker.kotlinpsi.design;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import nitpicker.kotlinpsi.design.judge.Owned;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
 
-public final class TypeFacts {
-  private TypeFacts() {}
+final class TypeFacts {
+  private final Ctx ctx;
+  private final Owner owner;
+  private final String kind;
 
-  public static List<Object> build(Ctx ctx) {
-    List<Object> types = new ArrayList<>();
+  private TypeFacts(Ctx ctx, Owner owner) {
+    this.ctx = ctx;
+    this.owner = owner;
+    this.kind = Kinds.of(owner);
+  }
+
+  static List<Map<String, Object>> build(Ctx ctx) {
+    List<Map<String, Object>> types = new ArrayList<>();
     for (Owner owner : ctx.index.owners) {
-      if (owner.listed && (!owner.module() || hasMembers(owner))) {
-        types.add(describe(ctx, owner));
+      if (owner.listed()) {
+        types.add(new TypeFacts(ctx, owner).facts());
       }
     }
     return types;
   }
 
-  private static boolean hasMembers(Owner module) {
-    return !module.funs.isEmpty() || !module.props.isEmpty();
-  }
-
-  private static Map<String, Object> describe(Ctx ctx, Owner owner) {
-    String kind = Kinds.of(owner);
+  private Map<String, Object> facts() {
+    boolean exported = owner.exported();
     return m(
-        "id", owner.id, "file", owner.source.path, "name", owner.name, "line", line(owner), "kind", kind,
-        "exported", owner.exported, "published", ctx.library && owner.exported ? Boolean.TRUE : null,
-        "fields", fields(ctx, owner, kind),
-        "cases", kind.equals("enum") ? new ArrayList<Object>(owner.cases) : null,
-        "supertypes", supertypes(ctx, owner),
-        "references", references(ctx, owner));
+        "id",
+        owner.id(),
+        "file",
+        owner.source.path,
+        "name",
+        owner.name,
+        "line",
+        owner.source.line(place()),
+        "kind",
+        kind,
+        "exported",
+        exported,
+        "published",
+        (ctx.library && exported) ? Boolean.TRUE : null,
+        "fields",
+        fields(),
+        "cases",
+        "enum".equals(kind) ? new ArrayList<>(owner.cases) : null,
+        "supertypes",
+        supertypes(),
+        "references",
+        owner.module() ? ids(ctx.references.initializers(owner)) : null);
   }
 
-  private static List<Object> supertypes(Ctx ctx, Owner owner) {
-    List<Object> ids = new ArrayList<>();
+  private @Nullable List<Object> supertypes() {
+    Set<Object> ids = new LinkedHashSet<>();
     for (Owner parent : ctx.hierarchy.supers(owner)) {
-      if (parent.listed && !parent.module() && parent != owner && !ids.contains(parent.id)) {
-        ids.add(parent.id);
+      if (parent.listed() && parent != owner) {
+        ids.add(parent.id());
       }
     }
-    return ids.isEmpty() ? null : ids;
+    return Missing.nonEmpty(new ArrayList<>(ids));
   }
 
-  private static List<Object> references(Ctx ctx, Owner owner) {
-    if (!owner.module()) {
-      return null;
-    }
+  private static @Nullable List<Object> ids(Iterable<Fun> functions) {
     List<Object> ids = new ArrayList<>();
-    for (Fun target : ctx.references.initializers(owner)) {
-      ids.add(target.id);
-    }
-    return ids.isEmpty() ? null : ids;
+    functions.forEach(function -> ids.add(function.id()));
+    return Missing.nonEmpty(ids);
   }
 
-  @SuppressWarnings("unchecked")
-  public static void dropTargets(Map<String, Object> type, Set<String> missing) {
-    Object references = type.get("references");
-    if (references instanceof List) {
-      ((List<Object>) references).removeIf(missing::contains);
-      if (((List<?>) references).isEmpty()) {
-        type.remove("references");
-      }
+  private PsiElement place() {
+    if (owner.psi != null) {
+      PsiElement name = owner.psi.getNameIdentifier();
+      return name == null ? owner.psi : name;
     }
+    Stream<PsiElement> functions = owner.funs.stream().map(function -> function.psi);
+    Stream<PsiElement> properties = owner.props.values().stream().map(prop -> prop.psi);
+    return Stream.concat(functions, properties)
+        .min(Comparator.comparingInt(PsiElement::getTextOffset))
+        .orElseThrow();
   }
 
-  private static int line(Owner owner) {
-    if (!owner.module()) {
-      PsiElement at = owner.psi.getNameIdentifier() != null ? owner.psi.getNameIdentifier() : owner.psi;
-      return owner.source.line(at);
-    }
-    return owner.source.line(firstDeclaration(owner));
-  }
-
-  private static PsiElement firstDeclaration(Owner module) {
-    List<PsiElement> declarations = new ArrayList<>();
-    for (Fun function : module.funs) {
-      declarations.add(function.psi);
-    }
-    for (Prop prop : module.props.values()) {
-      declarations.add(prop.psi);
-    }
-    PsiElement first = module.source.psi;
-    int offset = Integer.MAX_VALUE;
-    for (PsiElement declaration : declarations) {
-      if (declaration.getTextOffset() < offset) {
-        offset = declaration.getTextOffset();
-        first = declaration;
-      }
-    }
-    return first;
-  }
-
-  private static List<Object> fields(Ctx ctx, Owner owner, String kind) {
-    List<Object> fields = new ArrayList<>();
-    if (kind.equals("interface")) {
+  private @Nullable List<Object> fields() {
+    if ("interface".equals(kind)) {
       return null;
     }
+    List<Object> fields = new ArrayList<>();
     for (Prop prop : owner.props.values()) {
-      if (prop.field || kind.equals("data")) {
-        fields.add(m("name", prop.name, "mutable", Owned.mutable(ctx, prop) ? Boolean.TRUE : null,
-            "private", prop.hidden() ? Boolean.TRUE : null));
+      if (prop.field || "data".equals(kind)) {
+        fields.add(
+            m(
+                "name",
+                prop.name,
+                "mutable",
+                Owned.mutable(ctx, prop) ? Boolean.TRUE : null,
+                "private",
+                prop.modifiers.hidden() ? Boolean.TRUE : null));
       }
     }
-    return fields.isEmpty() ? null : fields;
+    return Missing.nonEmpty(fields);
   }
 }

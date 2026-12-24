@@ -29,6 +29,8 @@ pub struct Scan<'s, 'a> {
     pub captured: RefCell<HashMap<u32, Vec<Fact>>>,
     plain: RefCell<HashMap<u32, bool>>,
     pub found: RefCell<Vec<(u32, u32, String)>>,
+    /// The conditions already reported, which an outer chain or an inner one of its own may reach again.
+    pub reported: RefCell<HashSet<u32>>,
 }
 
 pub fn is_function(node: Node) -> bool {
@@ -62,16 +64,6 @@ pub fn pattern_names(pattern: Node) -> Vec<String> {
     inside(pattern).into_iter().filter(|node| node.is("Identifier")).filter_map(|node| node.name().map(|name| name.into_owned())).collect()
 }
 
-/// A property read by name (`a.b`, `a["b"]`) that is not called.
-pub fn is_read_of_property(node: Node) -> bool {
-    if !node.is("MemberExpression") {
-        return false;
-    }
-    let named = !node.flag("computed") || node.node("property").is_some_and(|property| property.is("Literal"));
-    let callee = node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
-    named && !callee
-}
-
 impl<'s, 'a> Scan<'s, 'a> {
     pub fn new(view: &'s View, scopes: &'s Scopes<'a, 's>, semantic: &'s Semantic<'a>, file: &'s ParsedFile<'a>, types: Option<&'s RefCell<Types>>) -> Scan<'s, 'a> {
         let scoping = semantic.scoping();
@@ -95,6 +87,7 @@ impl<'s, 'a> Scan<'s, 'a> {
             captured: RefCell::new(HashMap::new()),
             plain: RefCell::new(HashMap::new()),
             found: RefCell::new(Vec::new()),
+            reported: RefCell::new(HashSet::new()),
         };
         scan.ask_plain_properties();
         scan
@@ -167,7 +160,7 @@ impl<'s, 'a> Scan<'s, 'a> {
     /// answers it with the signature's `__index` symbol where TypeScript 6 answers none.
     fn ask_plain_properties(&self) {
         let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return };
-        let reads: Vec<Node> = self.view.nodes().filter(|node| is_read_of_property(*node)).collect();
+        let reads: Vec<Node> = self.view.nodes().filter(|node| super::is_read_of_property(*node)).collect();
         let mut asked = Vec::new();
         let mut handles = Vec::new();
         for read in reads {
@@ -204,7 +197,7 @@ impl<'s, 'a> Scan<'s, 'a> {
             return Vec::new();
         }
         let plain = self.plain.borrow();
-        inside(root).into_iter().filter(|node| is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false)).collect()
+        inside(root).into_iter().filter(|node| super::is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false)).collect()
     }
 }
 

@@ -1,0 +1,97 @@
+{
+  "issue": 4006,
+  "language": "rust",
+  "rules": ["no-axum-path-syntax-mismatch"],
+  "expect": "Reports route parameters written for another axum version, where the other rules report nothing. Silent after the fix. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "tile-server-0-8",
+      "kind": "fix",
+      "repo": "https://github.com/jessekrubin/utiles",
+      "commit": "4f72a2041458e1e25a769f56aa1f6b6769c7b183",
+      "fixed": "1abe33037c961a745bf989ed57ea73732b2c9079",
+      "files": [
+        "crates/utiles/src/server/mod.rs",
+        "crates/utiles/Cargo.toml",
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "at": [
+        {
+          "file": "crates/utiles/src/server/mod.rs",
+          "lines": [149, 151]
+        }
+      ]
+    },
+    {
+      "name": "wildcard-0-8",
+      "kind": "fix",
+      "repo": "https://github.com/XDSEC/WebSocketReflectorX",
+      "commit": "a6c451be9e655b04b9bdbb761daecb40b4073100",
+      "fixed": "e5ff2dfa6dcb8354836bcb05c45bb8b3956c7f2b",
+      "files": ["crates/wsrx/src/cli/serve.rs", "crates/wsrx/Cargo.toml", "Cargo.toml"],
+      "at": [
+        {
+          "file": "crates/wsrx/src/cli/serve.rs",
+          "lines": [84, 84]
+        }
+      ]
+    },
+    {
+      "name": "metrics-0-8",
+      "kind": "fix",
+      "repo": "https://github.com/sebadob/hiqlite",
+      "commit": "52122ae7163d051d6b488d751018f76596f7d8f7",
+      "fixed": "9824bcfcf186a10c747bba5960678f8b1589e9f8",
+      "files": ["hiqlite/src/server/proxy/mod.rs", "hiqlite/Cargo.toml", "Cargo.toml"],
+      "at": [
+        {
+          "file": "hiqlite/src/server/proxy/mod.rs",
+          "lines": [60, 60]
+        }
+      ]
+    },
+    {
+      "name": "new-syntax-0-7",
+      "kind": "fix",
+      "repo": "https://github.com/HeliosDatabase/HeliosDB-Nano",
+      "commit": "de56d02b0c00c59b68e34f2b18d687d6a562d57a",
+      "fixed": "69eb33f65b0e4ad658c1e82fbc2d7445385469fc",
+      "files": ["src/api/routes", "Cargo.toml", "Cargo.lock"],
+      "at": [
+        {
+          "file": "src/api/routes/rest.rs",
+          "lines": [28, 30]
+        }
+      ]
+    },
+    {
+      "name": "auth-api",
+      "kind": "sample",
+      "repo": "https://github.com/better-auth-rs/better-auth-rs",
+      "commit": "cfee70e34e864af18f83b6a8577f91a8437aa02b",
+      "files": ["crates/api/src", "crates/api/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "node-example",
+      "kind": "sample",
+      "repo": "https://github.com/ProvableHQ/snarkOS",
+      "commit": "b33d23b2eddc11c39e88413a21451c76060975b2",
+      "files": [
+        "node/bft/examples",
+        "node/bft/Cargo.toml",
+        "node/rest/src",
+        "node/rest/Cargo.toml",
+        "Cargo.toml",
+        "Cargo.lock"
+      ]
+    },
+    {
+      "name": "config-server",
+      "kind": "sample",
+      "repo": "https://github.com/zino-rs/zino",
+      "commit": "7915843425489ceab26d1fa329264ef4248ac1e9",
+      "files": ["crates/zino-cli/src", "crates/zino-cli/Cargo.toml", "Cargo.toml"]
+    }
+  ]
+}

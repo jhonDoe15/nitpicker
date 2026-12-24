@@ -72,6 +72,16 @@
       "reason": "This program and the Kotlin one are compiled apart, each from its own folder, so each needs its own JSON writer."
     },
     {
+      "rule": "duplicates/duplicate-clone",
+      "paths": [
+        "gradle/kotlin-psi/catches/Coroutines.java",
+        "gradle/kotlin-psi/coroutines/InlineScopes.java",
+        "gradle/kotlin-psi/design/resolve/Lambdas.java",
+        "gradle/kotlin-psi/mutation/Branching.java"
+      ],
+      "reason": "Lists of different function names for different questions, which only look alike once the names are left out."
+    },
+    {
       "rule": "pmd/CloseResource",
       "paths": ["gradle/host/ToolHost.java"],
       "reason": "The thread that answers a connection closes it, not the loop that accepts it."
@@ -152,13 +162,22 @@
     },
     {
       "rule": "pmd/SelfRecursion",
+      "paths": ["gradle/kotlin-psi/coroutines/ReceiverTypes.java"],
+      "reason": "Each step from a value to its receiver or its initializer adds one to the depth, and the search stops at depth 4."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
       "paths": [
         "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
         "gradle/kotlin-psi/catches/Handler.java",
+        "gradle/kotlin-psi/design/resolve/Typer.java",
+        "gradle/kotlin-psi/design/walk/Walk.java",
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
-        "gradle/kotlin-psi/facts/updates/ValueScan.java"
+        "gradle/kotlin-psi/facts/updates/ValueScan.java",
+        "gradle/kotlin-psi/metrics/MetricsCollector.java",
+        "gradle/kotlin-psi/mutation/MutationFacts.java"
       ],
       "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
     },
@@ -191,6 +210,11 @@
       "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
       "paths": ["gradle/kotlin-psi/KotlinPsi.java", "gradle/kotlin-psi/Reports.java"],
       "reason": "The program answers a failure with its exit code, and a source that cannot be measured is reported and left out."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/kotlin-psi/design/DesignFacts.java"],
+      "reason": "A function that is nested too deeply for the stack is reported and left out, and so is every fact that points to it."
     }
   ]
 }

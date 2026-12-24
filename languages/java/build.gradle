@@ -73,6 +73,7 @@ tasks.named('test') {
     }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('helper-tests/design/expected').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('helper-tests/nitpicker/kotlinpsi/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/published').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('helper-tests/nitpicker/kotlinpsi/expected').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

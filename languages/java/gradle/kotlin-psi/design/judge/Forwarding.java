@@ -5,73 +5,73 @@ import static nitpicker.kotlinpsi.syntax.Psi.m;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
-import org.jetbrains.kotlin.psi.*;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtReturnExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.ValueArgument;
 
 public final class Forwarding {
+  private record Body(KtCallExpression call, boolean returned) {}
+
   private Forwarding() {}
 
-  public static Map<String, Object> of(Ctx ctx, Fun function) {
-    if (!(function.psi instanceof KtNamedFunction) || function.property != null) {
+  public static @Nullable Map<String, Object> of(Ctx ctx, Fun function) {
+    Body body = function.psi instanceof KtNamedFunction declaration ? bodyOf(declaration) : null;
+    Fun target = body == null ? null : ctx.calls.target(body.call());
+    if (body == null || target == null || target == function) {
       return null;
     }
-    KtNamedFunction declaration = (KtNamedFunction) function.psi;
-    KtExpression body = declaration.getBodyExpression();
-    if (body == null) {
-      return null;
-    }
-    Body single = declaration.hasBlockBody()
-        ? blockBody(declaration, (KtBlockExpression) body)
-        : new Body(Ps.parens(body), true);
-    return single == null ? null : forward(ctx, function, single);
+    List<Object> arguments = arguments(ctx, function, body.call());
+    return arguments == null
+        ? null
+        : m("target", target.id(), "arguments", arguments, "returned", body.returned());
   }
 
-  private static Body blockBody(KtNamedFunction declaration, KtBlockExpression block) {
+  private static @Nullable Body bodyOf(KtNamedFunction declaration) {
+    if (!(declaration.getBodyExpression() instanceof KtBlockExpression block)) {
+      return body(declaration.getBodyExpression(), true);
+    }
     List<KtExpression> statements = block.getStatements();
     if (statements.size() != 1) {
       return null;
     }
     KtExpression only = statements.get(0);
-    if (only instanceof KtReturnExpression) {
-      return new Body(Ps.parens(((KtReturnExpression) only).getReturnedExpression()), true);
+    if (only instanceof KtReturnExpression result) {
+      return body(result.getReturnedExpression(), true);
     }
-    return returnsUnit(declaration) ? new Body(Ps.parens(only), false) : null;
+    return returnsUnit(declaration) ? body(only, false) : null;
+  }
+
+  private static @Nullable Body body(@Nullable KtExpression expression, boolean returned) {
+    KtCallExpression call = callOf(Ps.parens(expression));
+    return call == null ? null : new Body(call, returned);
   }
 
   private static boolean returnsUnit(KtNamedFunction declaration) {
-    String declared = Ps.typeText(declaration.getTypeReference());
-    return declared == null || declared.equals("Unit");
+    return "Unit".equals(Ps.typeText(declaration.getTypeReference(), "Unit"));
   }
 
-  private record Body(KtExpression expression, boolean returned) {}
-
-  private static Map<String, Object> forward(Ctx ctx, Fun function, Body body) {
-    KtCallExpression call = callOf(body.expression());
-    Fun target = call == null ? null : ctx.calls.target(call);
-    if (target == null || target == function) {
-      return null;
+  private static @Nullable KtCallExpression callOf(@Nullable KtExpression expression) {
+    if (expression instanceof KtCallExpression call) {
+      return call;
     }
-    List<Object> arguments = arguments(ctx, function, call);
-    return arguments == null ? null : m("target", target.id, "arguments", arguments, "returned", body.returned());
+    return expression instanceof KtDotQualifiedExpression dot
+            && dot.getSelectorExpression() instanceof KtCallExpression call
+            && plain(dot.getReceiverExpression())
+        ? call
+        : null;
   }
 
-  private static KtCallExpression callOf(KtExpression expression) {
-    if (expression instanceof KtCallExpression) {
-      return (KtCallExpression) expression;
-    }
-    if (!(expression instanceof KtDotQualifiedExpression)) {
-      return null;
-    }
-    KtDotQualifiedExpression dot = (KtDotQualifiedExpression) expression;
-    boolean plain = dot.getSelectorExpression() instanceof KtCallExpression
-        && plainReceiver(dot.getReceiverExpression());
-    return plain ? (KtCallExpression) dot.getSelectorExpression() : null;
-  }
-
-  private static List<Object> arguments(Ctx ctx, Fun function, KtCallExpression call) {
+  private static @Nullable List<Object> arguments(Ctx ctx, Fun function, KtCallExpression call) {
     List<Object> arguments = new ArrayList<>();
     boolean passes = false;
     for (ValueArgument argument : call.getValueArguments()) {
@@ -85,28 +85,17 @@ public final class Forwarding {
     return arguments.isEmpty() || passes ? arguments : null;
   }
 
-  private static int parameter(Ctx ctx, Fun function, KtExpression expression) {
-    KtExpression e = Ps.parens(expression);
-    if (!(e instanceof KtNameReferenceExpression)) {
-      return -1;
-    }
-    Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-    if (binding.kind != Binding.Kind.LOCAL) {
-      return -1;
-    }
-    for (int i = 0; i < function.params.size(); i++) {
-      if (function.params.get(i) == binding.declaration) {
-        return i;
-      }
-    }
-    return -1;
+  private static int parameter(Ctx ctx, Fun function, @Nullable KtExpression expression) {
+    return Ps.parens(expression) instanceof KtNameReferenceExpression name
+        ? function.indexOf(ctx.bindings.bind(name).local())
+        : -1;
   }
 
-  private static boolean plainReceiver(KtExpression expression) {
-    KtExpression e = Ps.parens(expression);
-    while (e instanceof KtDotQualifiedExpression
-        && ((KtDotQualifiedExpression) e).getSelectorExpression() instanceof KtNameReferenceExpression) {
-      e = Ps.parens(((KtDotQualifiedExpression) e).getReceiverExpression());
+  private static boolean plain(KtExpression receiver) {
+    KtExpression e = Ps.parens(receiver);
+    while (e instanceof KtDotQualifiedExpression dot
+        && dot.getSelectorExpression() instanceof KtNameReferenceExpression) {
+      e = Ps.parens(dot.getReceiverExpression());
     }
     return e instanceof KtThisExpression || e instanceof KtNameReferenceExpression;
   }

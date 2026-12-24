@@ -1,0 +1,134 @@
+{
+  "004141860c08": {
+    "verdict": "true",
+    "reason": "The snapshot path comes from the configured data folder. A folder with a quote in its name ends the VACUUM INTO string."
+  },
+  "394f1b581a4e": {
+    "verdict": "true",
+    "reason": "The snapshot path comes from the configured data folder. A folder with a quote in its name ends the VACUUM INTO string."
+  },
+  "14c4eff6a939": {
+    "verdict": "true",
+    "reason": "The file name is the user's argument of an export command. The fix commit binds it and adds a test with a quote in the name."
+  },
+  "94a0765713ea": {
+    "verdict": "true",
+    "reason": "The words a user types into the search box go into the LIKE pattern unescaped: SQL injection."
+  },
+  "2ce97a23ecc7": {
+    "verdict": "true",
+    "reason": "The words a user types into the search box go into the LIKE pattern unescaped: SQL injection."
+  },
+  "0428bf71379e": {
+    "verdict": "debatable",
+    "reason": "The callers pass the number at the start of a migration file name as text, so no quote gets in today. The method takes any text and the drivers support parameters."
+  },
+  "e046a2fd7044": {
+    "verdict": "debatable",
+    "reason": "The callers pass the number at the start of a migration file name as text, so no quote gets in today. The method takes any text and the drivers support parameters."
+  },
+  "5943ccdd0649": {
+    "verdict": "debatable",
+    "reason": "The callers pass the number at the start of a migration file name as text, so no quote gets in today. The method takes any text and the drivers support parameters."
+  },
+  "acd2c2ca337b": {
+    "verdict": "debatable",
+    "reason": "The callers pass the number at the start of a migration file name as text, so no quote gets in today. The method takes any text and the drivers support parameters."
+  },
+  "1878136343e0": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "ca669c2d0faa": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "d9d54e053d6c": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "25edecc7439b": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "ddf9d89b1f74": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "ac871e4f34a8": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "064c2aeaa2ec": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "815ed9adee54": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "6afc7174849f": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "82055a1364c1": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "fc133934f0e3": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "9491dc07ff9f": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "35e99f885694": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "4a34c8ff7af7": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "69bb60b3c00e": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "814ed3dfe300": {
+    "verdict": "true",
+    "reason": "Catalog, namespace and table names and locations of the caller go into a data query between quotes. A name with a quote breaks the statement or changes which rows it touches."
+  },
+  "a0fea5c5e468": {
+    "verdict": "true",
+    "reason": "A public function of a web API puts the user's email (and token) into the statement between quotes, with an empty parameter list beside it."
+  },
+  "bff31b393c3d": {
+    "verdict": "true",
+    "reason": "A public function of a web API puts the user's email (and token) into the statement between quotes, with an empty parameter list beside it."
+  },
+  "de3ea2fdd048": {
+    "verdict": "debatable",
+    "reason": "Every caller passes a constant plugin name, so no quote gets in today. The function is public and takes any text."
+  },
+  "1419561bb38f": {
+    "verdict": "true",
+    "reason": "The names and metadata location of the second table of the commit go into the insert between quotes. A name with a quote breaks the statement."
+  },
+  "12288b73e4be": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "86eecd492862": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "f469cc4fb702": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  },
+  "b6da30573b45": {
+    "verdict": "true",
+    "reason": "A field of the web request (email or token) goes into the statement between quotes, with an empty parameter list beside it: SQL injection."
+  }
+}

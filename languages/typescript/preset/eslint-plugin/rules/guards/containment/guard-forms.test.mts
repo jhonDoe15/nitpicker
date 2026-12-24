@@ -53,6 +53,54 @@ tester.run('no-unsafe-path-join: what may stand between a realpath and its check
   ]),
 });
 
+const TRIED = `${HEAD}export function f(root, name) { let real;`;
+const RESOLVE = 'real = fs.realpathSync(path.join(root, name));';
+const LEAVE = 'if (!real.startsWith(root + path.sep)) { return; } return fs.readFileSync(real); }';
+
+tester.run('no-unsafe-path-join: a realpath in a try whose catch leaves', rule, {
+  valid: cases([
+    `${TRIED} try { ${RESOLVE} } catch { return; } ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } catch (error) { log(error); throw error; } ${LEAVE}`,
+    `${HEAD}import { realpath } from "node:fs/promises"; export async function f(root, name) { let real; try { real = await realpath(path.join(root, name)); } catch { return; } ${LEAVE}`,
+  ]),
+  invalid: unsafe([
+    `${TRIED} try { ${RESOLVE} } catch { log(); } ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } catch {} ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } finally { log(); } ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } catch { return; } finally { log(real); } ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} fs.readFileSync(real); } catch { return; } ${LEAVE}`,
+    `${TRIED} try { log(); } catch { ${RESOLVE} } ${LEAVE}`,
+    `${TRIED} const read = () => fs.readFileSync(real); try { ${RESOLVE} } catch { return; } ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } catch { return; } fs.readFileSync(real); ${LEAVE}`,
+    `${TRIED} try { ${RESOLVE} } catch { return; } if (!real.startsWith(root + path.sep)) { return; } real = other; return fs.readFileSync(real); }`,
+    `${HEAD}export function f(root, name) { let real = root; try { ${RESOLVE} } catch { return; } ${LEAVE}`,
+    `${TRIED} if (name) { try { ${RESOLVE} } catch { return; } ${LEAVE} }`,
+    `${TRIED} ${RESOLVE} ${LEAVE}`,
+    `${HEAD}export function f(root, name, held) { try { held.real = fs.realpathSync(path.join(root, name)); } catch { return; } }`,
+  ]),
+});
+
+const INSIDE = 'real.startsWith(root + path.sep)';
+
+tester.run('no-unsafe-path-join: a realpath used only where it is inside', rule, {
+  valid: cases([
+    `${REAL}if (${INSIDE}) { return fs.readFileSync(real); } }`,
+    `${REAL}if (${INSIDE} && fs.existsSync(real)) { return fs.readFileSync(real); } return; }`,
+    `${REAL}const shown = path.basename(real); if (${INSIDE}) { return shown; } }`,
+    `${REAL}const other = path.basename(root); if (${INSIDE}) { return real; } return other; }`,
+  ]),
+  invalid: unsafe([
+    `${REAL}if (!${INSIDE}) { fs.readFileSync(real); return; } return real; }`,
+    `${REAL}if (${INSIDE}) { log(); } return fs.readFileSync(real); }`,
+    `${REAL}if (${INSIDE}) { return 1; } else { return fs.readFileSync(real); } }`,
+    `${REAL}if (fs.existsSync(real) && ${INSIDE}) { return fs.readFileSync(real); } }`,
+    `${REAL}if (${INSIDE} || name) { return fs.readFileSync(real); } }`,
+    `${REAL}const sibling = path.join(real, name); if (${INSIDE}) { return 1; } return sibling; }`,
+    `${HEAD}export function f(root, name) { function load() { return fs.readFileSync(real); } const real = fs.realpathSync(path.join(root, name)); if (${INSIDE}) { return load(); } return load(); }`,
+    `${REAL}while (${INSIDE}) { return fs.readFileSync(real); } }`,
+  ]),
+});
+
 tester.run('no-unsafe-path-join: names without dots', rule, {
   valid: cases([
     `${HEAD}export const f = (name) => fs.readFileSync(path.join("/srv", tag\`\\u.\${name.replaceAll(".", "")}\`));`,

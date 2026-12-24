@@ -7,11 +7,14 @@ import java.util.Map;
 import nitpicker.kotlinpsi.syntax.Lines;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.name.FqName;
+import org.jetbrains.kotlin.name.Name;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtImportDirective;
 import org.jetbrains.kotlin.resolve.ImportPath;
 
 public final class Source {
+  private static final String EXTENSION = ".kt";
+
   public final KtFile psi;
   public final String path;
   public final String pkg;
@@ -25,24 +28,20 @@ public final class Source {
     this.path = path;
     this.lines = new Lines(text);
     this.pkg = psi.getPackageFqName().asString();
-    String file = path.substring(path.lastIndexOf('/') + 1);
-    this.stem = file.endsWith(".kt") ? file.substring(0, file.length() - 3) : file;
+    this.stem = path.substring(path.lastIndexOf('/') + 1, path.length() - EXTENSION.length());
     for (KtImportDirective directive : psi.getImportDirectives()) {
       read(directive.getImportPath());
     }
   }
 
   private void read(ImportPath target) {
-    if (target == null) {
-      return;
-    }
     FqName name = target.getFqName();
     if (target.isAllUnder()) {
       stars.add(name.asString());
-    } else {
-      String local = target.getAlias() == null ? name.shortName().asString() : target.getAlias().asString();
-      imports.put(local, name.asString());
+      return;
     }
+    Name alias = target.getAlias();
+    imports.put((alias == null ? name.shortName() : alias).asString(), name.asString());
   }
 
   public int line(PsiElement element) {

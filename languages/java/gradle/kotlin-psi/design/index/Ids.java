@@ -11,10 +11,10 @@ import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.psi.KtParameter;
 
-public final class Ids {
+final class Ids {
   private Ids() {}
 
-  public static void assign(List<Owner> owners) {
+  static void assign(List<Owner> owners) {
     Set<String> used = new HashSet<>();
     for (Owner owner : owners) {
       assign(owner, used);
@@ -28,29 +28,28 @@ public final class Ids {
     for (Fun function : all) {
       groups.computeIfAbsent(base(owner, function), key -> new ArrayList<>()).add(function);
     }
-    for (Map.Entry<String, List<Fun>> group : groups.entrySet()) {
-      for (Fun function : group.getValue()) {
-        String id = group.getValue().size() == 1 ? group.getKey() : group.getKey() + "(" + signature(function) + ")";
-        function.id = unique(id, used);
-      }
-    }
+    groups.forEach(
+        (name, group) -> {
+          for (Fun function : group) {
+            String id = group.size() == 1 ? name : name + "(" + signature(function) + ")";
+            function.identify(unique(id, used));
+          }
+        });
   }
 
   private static String base(Owner owner, Fun function) {
-    String path = owner.source.path + "#";
-    String prefix = owner.module() ? "" : owner.qname + ".";
+    String prefix = owner.source.path + "#" + (owner.module() ? "" : owner.qname() + ".");
     if (function.constructor()) {
-      return path + owner.qname + ".<init>";
+      return prefix + "<init>";
     }
-    String name = function.name + (function.receiver == null ? "" : "@" + Ps.typeText(function.receiver));
-    return path + prefix + name + (Fun.ACCESSOR.equals(function.kind) ? ":get" : "");
+    String receiver = function.receiver == null ? "" : "@" + Ps.typeText(function.receiver);
+    return prefix + function.name + receiver + (function.accessor == null ? "" : ":get");
   }
 
   private static String signature(Fun function) {
     List<String> types = new ArrayList<>();
     for (KtParameter parameter : function.params) {
-      String text = Ps.typeText(parameter.getTypeReference());
-      types.add(text == null ? "?" : text);
+      types.add(Ps.typeText(parameter.getTypeReference(), "?"));
     }
     return String.join(",", types);
   }
