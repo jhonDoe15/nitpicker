@@ -378,9 +378,16 @@ language family and one package (the nearest folder with a `package.json`, `pom.
   or one file imports the other (Java: also the same folder). A union built from the constant
   (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
 - A schema restates a type (`shapes/`) only when every field's zod call chain infers exactly the written type and
-  optionality, both are top-level declarations of one package and their names match once `Z`, `T`, `I`, `Schema` and
-  `Type` are left off. A field type that names another schema matches only an alias declared as its `z.infer`. A
-  name declared twice in the package matches nothing. Any call the engine does not know keeps the pair silent.
+  optionality, both are top-level declarations of one package, the type has two or more fields and their names match
+  once a leading `Z`, `T` or `I` and a trailing `Schema`, `ZodSchema`, `Validator` or `Type` are left off. The schema
+  is exported or in the type's file. Any call the engine does not know keeps the pair silent, as does `refine` unless
+  it checks an object or says it returns `boolean`, and a field that refers to a schema not read as required.
+- A type, constant or enum named on either side must come from the same module on both: declared in the file, or
+  imported by it (a relative path is followed; a package path only to the one declaration whose file ends with its
+  subpath; barrels are not followed). A field that names another schema matches only that module's `z.infer` alias.
+- Generic types, interfaces with `extends`, names declared twice in a file, declaration files and scripts are not
+  read. Under `exactOptionalPropertyTypes` (read from the `tsconfig*.json` files of the folder and its parents and
+  what they extend) an optional field must say `| undefined`. The engine assumes `strict`, which zod requires.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
   same file wins; a path written without `use` is not read). The library imported by the most files of a package is

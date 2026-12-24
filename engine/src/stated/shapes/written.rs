@@ -1,8 +1,8 @@
-use super::{Declared, Field, Shapes, Ty};
+use super::{Declared, Field, Imported, Shapes, Ty};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{
-    Declaration, PropertyKey, Statement, TSLiteral, TSSignature, TSType, TSTypeName, TSTypeOperatorOperator,
-    TSTypeQueryExprName, TSTypeReference,
+    BindingPattern, Declaration, ImportDeclarationSpecifier, PropertyKey, Statement, TSLiteral, TSSignature, TSType,
+    TSTypeName, TSTypeQueryExprName, TSTypeReference,
 };
 use oxc_ast_visit::{Visit, walk};
 
@@ -43,7 +43,6 @@ fn referenced(written: &TSTypeReference) -> Option<Ty> {
     let Some(name) = reference(written) else { return inferred(written) };
     let arguments = written.type_arguments.as_ref().map_or(&[][..], |held| held.params.as_slice());
     match (name, arguments) {
-        ("Date", []) => Some(Ty::Word("Date")),
         ("Array", [item]) => Some(Ty::Array(Box::new(of(item)?))),
         ("Record", [TSType::TSStringKeyword(_), value]) => Some(Ty::Record(Box::new(of(value)?))),
         (_, []) => Some(Ty::Named(name.to_string())),
@@ -77,7 +76,6 @@ pub fn of(ty: &TSType) -> Option<Ty> {
         TSType::TSIndexedAccessType(access) if matches!(access.index_type, TSType::TSNumberKeyword(_)) => {
             queried(&access.object_type).map(Ty::Elements)
         }
-        TSType::TSTypeOperatorType(operator) if operator.operator == TSTypeOperatorOperator::Keyof => None,
         TSType::TSTypeLiteral(object) => fields(&object.members).map(Ty::Object),
         _ => None,
     }
@@ -116,36 +114,69 @@ impl<'a> Visit<'a> for Checked<'_> {
     }
 }
 
+fn imports(statement: &Statement, shapes: &mut Shapes) {
+    let Statement::ImportDeclaration(import) = statement else { return };
+    let Some(module) = import.source.value.as_str() else { return };
+    for specifier in import.specifiers.iter().flatten() {
+        let name = match specifier {
+            ImportDeclarationSpecifier::ImportSpecifier(named) => named.imported.name().to_string(),
+            _ => "*".to_string(),
+        };
+        let local = specifier.local().name.to_string();
+        shapes.imports.push(Imported { local, module: module.to_string(), name });
+    }
+}
+
+fn locals(declaration: &Declaration) -> Vec<String> {
+    let one = |name: &str| vec![name.to_string()];
+    match declaration {
+        Declaration::TSTypeAliasDeclaration(alias) => one(alias.id.name.as_str()),
+        Declaration::TSInterfaceDeclaration(interface) => one(interface.id.name.as_str()),
+        Declaration::TSEnumDeclaration(declared) => one(declared.id.name.as_str()),
+        Declaration::ClassDeclaration(class) => class.id.iter().map(|id| id.name.to_string()).collect(),
+        Declaration::FunctionDeclaration(function) => function.id.iter().map(|id| id.name.to_string()).collect(),
+        Declaration::VariableDeclaration(constants) => constants
+            .declarations
+            .iter()
+            .filter_map(|declarator| match &declarator.id {
+                BindingPattern::BindingIdentifier(id) => Some(id.name.to_string()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 pub fn read(file: &ParsedFile, place: &dyn Fn(u32) -> (usize, usize), shapes: &mut Shapes) {
     Checked(&mut shapes.checked, false).visit_program(file.program);
     for statement in &file.program.body {
+        imports(statement, shapes);
+        shapes.module |= statement.as_module_declaration().is_some();
         let declaration = match statement {
             Statement::ExportDeclaration(export) => Some(&export.declaration),
             other => other.as_declaration(),
         };
+        let Some(declaration) = declaration else { continue };
+        shapes.locals.extend(locals(declaration));
         let mut declare = |name: &str, at: u32, written: Vec<Field>| {
             let (line, column) = place(at);
-            shapes.types.push(Declared { name: name.to_string(), fields: written, line, column });
+            shapes.types.push(Declared { name: name.to_string(), fields: written, line, column, exported: false });
         };
         match declaration {
-            Some(Declaration::TSTypeAliasDeclaration(alias)) if alias.type_parameters.is_none() => {
+            Declaration::TSTypeAliasDeclaration(alias) if alias.type_parameters.is_none() => {
                 let name = alias.id.name.as_str();
-                shapes.names.push(name.to_string());
                 match of(&alias.type_annotation) {
                     Some(Ty::Object(written)) => declare(name, alias.span.start, written),
                     Some(ty) => shapes.aliases.push((name.to_string(), ty)),
                     None => {}
                 }
             }
-            Some(Declaration::TSInterfaceDeclaration(interface)) => {
-                let name = interface.id.name.as_str();
-                shapes.names.push(name.to_string());
+            Declaration::TSInterfaceDeclaration(interface) => {
                 let plain = interface.type_parameters.is_none() && interface.extends.is_empty();
                 if let Some(written) = fields(&interface.body.body).filter(|_| plain) {
-                    declare(name, interface.span.start, written);
+                    declare(interface.id.name.as_str(), interface.span.start, written);
                 }
             }
-            Some(Declaration::TSEnumDeclaration(declared)) => shapes.names.push(declared.id.name.to_string()),
             _ => {}
         }
     }

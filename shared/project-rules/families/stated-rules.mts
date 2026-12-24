@@ -78,7 +78,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       id: ids.restatedSchema,
       check: 'structure',
       limit:
-        "report-only: a TypeScript interface or object type that writes out every field of a zod object schema of the same package, under the same name once `Z`, `T`, `I`, `Schema` and `Type` are left off, with each field's type and optionality equal to what the schema infers; a schema with a field the engine cannot infer for certain (`transform`, `default`, `brand`, `unknown`, a refinement that narrows), an annotated or `.passthrough()` schema, a schema or type not declared at the top of its file and a type named in `z.ZodType<...>` are left alone",
+        "report-only: a TypeScript interface or object type of two or more fields that writes out every field of a zod object schema of the same package, under the same name once a leading `Z`, `T` or `I` and a trailing `Schema`, `ZodSchema`, `Validator` or `Type` are left off, with each field's type and optionality equal to what the schema infers (under `exactOptionalPropertyTypes` an optional field must say `| undefined`); left alone are a schema with a field the engine cannot infer for certain (`transform`, `default`, `brand`, `unknown`, a `refine` that may narrow), an annotated or `.passthrough()` schema, a schema the type's file cannot import, a name the two files do not take from the same module, a generic, extending or merged type, a type in a declaration file or a script, a schema or type not declared at the top of its file and a type named in `z.ZodType<...>`",
       enforcedBy: {
         typescript: true,
         javascript: false,

@@ -48,7 +48,12 @@ fn read(project: &Path, relative: &str) -> Result<Option<Stated>, Value> {
         Family::Rust => read_tree(&path, &crate::rust::Rust, true, &mut stated),
     });
     match parsed.and_then(|read| read) {
-        Ok(()) => Ok(Some(stated)),
+        Ok(()) => {
+            if !stated.shapes.types.is_empty() {
+                stated.shapes.exact = shapes::exact_optional(project, relative);
+            }
+            Ok(Some(stated))
+        }
         Err(reason) => Err(lost(&reason)),
     }
 }

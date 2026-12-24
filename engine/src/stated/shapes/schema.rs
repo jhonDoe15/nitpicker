@@ -2,7 +2,7 @@ use super::{Declared, Field, Shapes, Ty, written};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{
     Argument, CallExpression, Declaration, Expression, ImportDeclarationSpecifier, ObjectPropertyKind, Statement,
-    VariableDeclarator,
+    TSType, VariableDeclarator,
 };
 
 const UNCHANGED: &[&str] = &[
@@ -98,7 +98,8 @@ impl Zod {
             "nullable" if bare => Some(Inferred { ty: nullable(ty), optional }),
             "nullish" if bare => Some(Inferred { ty: nullable(ty), optional: true }),
             "array" if bare && !optional => Some(Inferred { ty: Ty::Array(Box::new(ty)), optional }),
-            "refine" | "superRefine" if !narrows(arguments) => Some(Inferred { ty, optional }),
+            "superRefine" => Some(Inferred { ty, optional }),
+            "refine" if !narrows(arguments, &ty) => Some(Inferred { ty, optional }),
             name if UNCHANGED.contains(&name) => Some(Inferred { ty, optional }),
             _ => None,
         }
@@ -191,11 +192,15 @@ fn constant(expression: &Expression) -> Option<Ty> {
     }
 }
 
-fn narrows(arguments: &[Argument]) -> bool {
-    match arguments.first().and_then(Argument::as_expression) {
-        Some(Expression::ArrowFunctionExpression(check)) => check.return_type.is_some(),
-        Some(Expression::FunctionExpression(check)) => check.return_type.is_some(),
-        _ => true,
+fn narrows(arguments: &[Argument], checked: &Ty) -> bool {
+    let annotation = match arguments.first().and_then(Argument::as_expression) {
+        Some(Expression::ArrowFunctionExpression(check)) => check.return_type.as_ref(),
+        Some(Expression::FunctionExpression(check)) => check.return_type.as_ref(),
+        _ => return true,
+    };
+    match annotation {
+        Some(written) => !matches!(written.type_annotation, TSType::TSBooleanKeyword(_)),
+        None => !matches!(checked, Ty::Object(_)),
     }
 }
 
@@ -218,23 +223,39 @@ fn zod(file: &ParsedFile) -> Zod {
     Zod { names }
 }
 
+fn exports(file: &ParsedFile) -> Vec<String> {
+    file.program
+        .body
+        .iter()
+        .filter_map(|statement| match statement {
+            Statement::ExportNamedDeclaration(export) => Some(&export.specifiers),
+            _ => None,
+        })
+        .flatten()
+        .filter(|specifier| specifier.local.name() == specifier.exported.name())
+        .map(|specifier| specifier.local.name().to_string())
+        .collect()
+}
+
 pub fn read(file: &ParsedFile, place: &dyn Fn(u32) -> (usize, usize), shapes: &mut Shapes) {
     let zod = zod(file);
+    let listed = exports(file);
     for statement in &file.program.body {
-        let declaration = match statement {
-            Statement::ExportDeclaration(export) => Some(&export.declaration),
-            other => other.as_declaration(),
+        let (declaration, exported) = match statement {
+            Statement::ExportDeclaration(export) => (Some(&export.declaration), true),
+            other => (other.as_declaration(), false),
         };
         let Some(Declaration::VariableDeclaration(constants)) = declaration else { continue };
         for declarator in constants.declarations.iter().filter(|_| constants.kind.is_const()) {
             let Some(name) = declarator.id.get_identifier_name() else { continue };
-            shapes.names.push(name.to_string());
-            if !declarator.init.as_ref().is_some_and(|built| zod.rooted(built)) {
-                continue;
+            let Some(built) = declarator.init.as_ref().filter(|built| zod.rooted(built)) else { continue };
+            if zod.of(built).is_some_and(|held| !held.optional) {
+                shapes.required.push(name.to_string());
             }
             if let Some(fields) = zod.declared(declarator) {
                 let (line, column) = place(declarator.span.start);
-                shapes.schemas.push(Declared { name: name.to_string(), fields, line, column });
+                let exported = exported || listed.iter().any(|held| held == name.as_str());
+                shapes.schemas.push(Declared { name: name.to_string(), fields, line, column, exported });
             }
         }
     }
