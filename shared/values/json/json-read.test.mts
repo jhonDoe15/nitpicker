@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
+import { fieldOf } from '../readers.mts';
 import { readJson } from './json-read.mts';
 
 const project = useTempProjects('nitpicker-json-read-');
@@ -14,8 +15,8 @@ describe('readJson', () => {
   });
 
   it('gives the error of a file it cannot read', () => {
-    expect(readJson(path.join(project({}), 'missing.json')).error).toMatchObject({
-      code: 'ENOENT',
-    });
+    const { error } = readJson(path.join(project({}), 'missing.json'));
+
+    expect(fieldOf(error, 'code')).toBe('ENOENT');
   });
 });
