@@ -114,3 +114,15 @@ describe('a change that can change the plan', () => {
     expect(changedAfter({ 'packages/k/src/B.java': '' }, ['packages/k/src/B.java'])).toBe(true);
   });
 });
+
+describe('the base of a folder the base does not have', () => {
+  it('has no plan', () => {
+    const { root, baseSha } = repository(WORKSPACE);
+
+    expect(
+      ['gone', '..'].map(
+        (prefix) => basePlanOf({ repositoryRoot: root, prefix, mergeBaseSha: baseSha }).plan,
+      ),
+    ).toEqual([undefined, undefined]);
+  });
+});

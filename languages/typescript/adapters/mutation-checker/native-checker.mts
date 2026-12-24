@@ -19,6 +19,8 @@ import type { StrykerConfig } from '../../preset/project-configs/project-config-
 import { apiEntry, nativeDiagnostics } from '../typecheck/native-diagnostics.mts';
 import type { NativeOutcome } from '../typecheck/native-api.mts';
 import { strykerPlugins } from './plugin.mts';
+import { PACKAGE_ROOT, resolveTool } from '../../../../core/tooling/tool-resolution.mts';
+import { shippedCompilerManifest } from '../../../../core/tooling/compilers/shipped-compiler.mts';
 
 type Typecheck = { readonly clean: boolean; readonly native: boolean };
 
@@ -30,10 +32,18 @@ const PROBE_CONFIG = '.nitpicker-diff-tsconfig.stryker-probe.json';
 
 const PROBE_OPTIONS = { noEmit: true, incremental: false };
 
+const NATIVE_COMPILER = '@typescript/native';
+
 const STRYKER_NATIVE_SUBPATH = './unstable/sync';
 
-export function strykerNativePreviewLoads(subpath: string = STRYKER_NATIVE_SUBPATH): boolean {
-  const manifest = fileURLToPath(import.meta.resolve('@typescript/native/package.json'));
+export function strykerNativePreviewLoads(
+  subpath: string = STRYKER_NATIVE_SUBPATH,
+  packageRoot: string = PACKAGE_ROOT,
+): boolean {
+  if (shippedCompilerManifest(NATIVE_COMPILER, packageRoot) !== undefined) {
+    return false;
+  }
+  const manifest = path.join(resolveTool(NATIVE_COMPILER).root, 'package.json');
   return (
     fieldOf(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'exports'), subpath) !== undefined
   );
