@@ -125,6 +125,41 @@ fn too_deep(group: &str, cases: &BTreeMap<String, String>) -> Lines {
     }))
 }
 
+fn rule_part(rule: &str, pattern: &str) -> Option<String> {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../languages/java/gradle/pmd-main-ruleset.xml");
+    let ruleset = std::fs::read_to_string(file).expect("ruleset");
+    let found = regex::Regex::new(&format!(r#"(?s)<rule name="{rule}"[^>]*?{pattern}"#))
+        .expect("pattern")
+        .captures(&ruleset);
+    found.map(|parts| parts[1].to_string())
+}
+
+fn found(rule: &str, group: &str, cases: &BTreeMap<String, String>) -> Lines {
+    let project = Project::new(group, cases);
+    let Some(query) = rule_part(rule, r#">.*?<!\[CDATA\[(.*?)\]\]>"#) else {
+        return project.lines(std::iter::empty());
+    };
+    let rules = serde_json::json!([{
+        "name": rule,
+        "file": "pmd-main-ruleset.xml",
+        "xpath": query,
+        "message": "",
+        "suppress": "",
+        "properties": {}
+    }]);
+    std::fs::write(project.root.join("rules.json"), rules.to_string()).expect("rules");
+    run(Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(project.root.join("src"))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(project.root.join("out.json"))
+        .arg("--xpath-rules")
+        .arg(project.root.join("rules.json")));
+    let report = project.json("out.json");
+    let findings = report["findings"].as_array().expect("findings").iter();
+    project.lines(findings.map(|finding| (text(&finding["file"]), finding["line"].to_string())))
+}
+
 fn check(expected: &Lines, found: &Lines) {
     let wrong: Vec<String> = expected
         .iter()
@@ -140,6 +175,16 @@ fn check(expected: &Lines, found: &Lines) {
     );
 }
 
+fn check_rule(rule: &str, group: &str, text: &str) {
+    let cases = cases(text);
+    check(&marked(&cases), &found(rule, group, &cases));
+}
+
+fn check_message(rule: &str, expected: &[&str]) {
+    let message = rule_part(rule, r#"message="([^"]*)""#).unwrap_or_default();
+    assert_eq!(message.replace("&amp;", "&"), expected.join(" "));
+}
+
 #[test]
 fn list_callbacks_count_as_a_level() {
     let cases = cases(include_str!("java_complexity/nested-callbacks.txt"));
@@ -150,4 +195,33 @@ fn list_callbacks_count_as_a_level() {
 fn other_callbacks_start_again() {
     let cases = cases(include_str!("java_complexity/flat-callbacks.txt"));
     check(&marked(&cases), &too_deep("flat", &cases));
+}
+
+#[test]
+fn an_else_after_a_branch_that_leaves_is_reported() {
+    check_rule(
+        "ElseAfterJump",
+        "else-reported",
+        include_str!("java_complexity/else-after-jump.txt"),
+    );
+}
+
+#[test]
+fn an_else_that_is_needed_is_left_alone() {
+    check_rule(
+        "ElseAfterJump",
+        "else-silent",
+        include_str!("java_complexity/else-that-stays.txt"),
+    );
+}
+
+#[test]
+fn the_else_message_says_what_to_do() {
+    check_message(
+        "ElseAfterJump",
+        &[
+            "This else follows a branch that always leaves.",
+            "Remove the else and put its code after the if, one level less deep.",
+        ],
+    );
 }
