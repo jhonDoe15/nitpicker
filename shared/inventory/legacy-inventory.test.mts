@@ -104,3 +104,36 @@ describe('withLegacyInventory', () => {
     );
   });
 });
+
+describe('inventories that are not inventories', () => {
+  function inventory(text: string): string {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-inventory-'));
+    roots.push(root);
+    writeFileSync(path.join(root, DEFAULT_LEGACY_INVENTORY), text);
+    return root;
+  }
+
+  it.each([
+    ['[]', /^Invalid legacy inventory: /u],
+    ['{"sites": [{"file": "a"}]}', /^Coding-standard baseline contains an invalid site$/u],
+    [
+      '{"sites": [{"file": "a", "rule": "r", "source": "s"}]}',
+      /^Coding-standard baseline counts must be positive integers$/u,
+    ],
+  ])('rejects %s', (text, message) => {
+    expect(() => readOptionalInventory(inventory(text), DEFAULT_LEGACY_INVENTORY)).toThrow(message);
+  });
+
+  it('hashes the inventory alone for an analyzer without a configuration hash', () => {
+    const root = inventory('{}');
+    const plain: {
+      createInvocation: () => { args: string[] };
+      resolveConfigurationHash?: (projectRoot: string) => string | undefined;
+    } = { createInvocation: () => ({ args: [] }) };
+    const analyzer = withLegacyInventory(plain, DEFAULT_LEGACY_INVENTORY);
+
+    expect(analyzer.resolveConfigurationHash?.(root)).toBe(
+      createHash('sha256').update('').update('{}').digest('hex'),
+    );
+  });
+});

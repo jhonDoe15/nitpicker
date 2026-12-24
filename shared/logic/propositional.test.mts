@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decide } from './decide.mts';
 import { decideByTruthTable, needsValues } from './propositional.mts';
+import { term } from './terms.mts';
 import { and, binary, call, name, not, number, or, text } from './test-support/build.mts';
 
 const ready = name('ready');
@@ -44,6 +45,16 @@ describe('truth tables before the solver', () => {
       'open',
     ],
   ])('enumerates literals for %s', async (_case, conditions, query, expected) => {
+    expect(decideByTruthTable(conditions, query)).toBe(expected);
+    expect(await decide(conditions, query)).toBe(expected);
+  });
+
+  it.each([
+    ['both branches', [], or(ready, not(ready)), 'true'],
+    ['the chosen branch', [ready], loaded, 'open'],
+  ])('reads a conditional over %s', async (_case, conditions, branch, expected) => {
+    const query = term('conditional', undefined, [ready, branch, branch]);
+
     expect(decideByTruthTable(conditions, query)).toBe(expected);
     expect(await decide(conditions, query)).toBe(expected);
   });

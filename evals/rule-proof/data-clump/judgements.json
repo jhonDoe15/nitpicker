@@ -1,7 +1,7 @@
 {
   "92908b8457e0": {
-    "verdict": "false",
-    "reason": "StyleContext belongs to the convention checks and requires two further members these notices do not have."
+    "verdict": "debatable",
+    "reason": "The parameters repeat, but a value type for them would hold no rule of its own."
   },
   "146cea4c35e3": {
     "verdict": "debatable",
@@ -13,7 +13,7 @@
   },
   "6de56b8410b6": {
     "verdict": "false",
-    "reason": "No Annotation type in the project has `code`, `start` and `end`, so the named type does not have these fields."
+    "reason": "A type with exactly these field names exists, the span of an annotation; here `code` is a whole file, so it means something else."
   },
   "79ecf343274b": {
     "verdict": "false",
@@ -24,16 +24,16 @@
     "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
   },
   "ebdcaa30c573": {
-    "verdict": "false",
-    "reason": "CoreRequest is the request of a fix recipe; scope lookups are not one."
+    "verdict": "debatable",
+    "reason": "The parameters repeat, but a value type for them would hold no rule of its own."
   },
   "ed2dbd9d2b3c": {
     "verdict": "debatable",
     "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
   },
   "47b4fc457a74": {
-    "verdict": "false",
-    "reason": "The Site type with these three fields belongs to a batch-lookup fix and requires further members, so it is a different thing."
+    "verdict": "debatable",
+    "reason": "The parameters repeat, but a value type for them would hold no rule of its own."
   },
   "e0a2c41ef8bd": {
     "verdict": "debatable",

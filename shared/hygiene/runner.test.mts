@@ -214,6 +214,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/bundles/minified-bundles.mts',
       'hygiene/check-types.mts',
       'hygiene/cli.mts',
+      'hygiene/engine/engine-rows.mts',
       'hygiene/files/build-output.mts',
       'hygiene/files/env-files.mts',
       'hygiene/files/known-files.mts',

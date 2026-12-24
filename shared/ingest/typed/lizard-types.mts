@@ -33,12 +33,6 @@ export type CrapState<Row extends CrapRow> = {
   readonly sameSourceByFile: Map<string, OccurrenceCounter>;
 };
 
-export type CsvState = { fields: string[]; current: string; quoted: boolean };
-
-export type CsvToken = { readonly char: string; readonly next: string | undefined };
-
-export type CsvCharacters = { next(): unknown };
-
 export type SameSourceKey = {
   readonly name: string;
   readonly sourceHash: string | undefined;

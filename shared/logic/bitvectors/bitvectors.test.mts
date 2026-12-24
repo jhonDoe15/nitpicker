@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { counterexample, decide } from '../decide.mts';
-import { and, binary, not, or } from '../test-support/build.mts';
+import { term } from '../terms.mts';
+import { and, binary, name, not, or } from '../test-support/build.mts';
 import {
   absolute,
   arithmetic,
@@ -164,6 +165,52 @@ describe('deciding conditions that contain arithmetic', () => {
       'true',
     );
     await expect(holds(not(equal(remainder, int(2))))).resolves.toBe('true');
+  });
+});
+
+describe('unsigned values and mixed operands', () => {
+  const big = variable('u', 'char');
+  const small = variable('v', 'char');
+  const choice = (whenTrue: Term, whenFalse: Term): Term => ({
+    ...term('conditional', undefined, [variable('flag'), whenTrue, whenFalse]),
+    bits: 32,
+    signed: true,
+  });
+
+  it('divides and compares unsigned operands without a sign', async () => {
+    const quotient = arithmetic('/', big, constant(2, 'char'), 'char');
+    const rest = arithmetic('%', big, constant(2, 'char'), 'char');
+
+    await expect(holds(binary('<=', quotient, int(32767)))).resolves.toBe('true');
+    await expect(holds(binary('<', rest, int(2)))).resolves.toBe('true');
+    await expect(holds(binary('>=', big, constant(0, 'char')))).resolves.toBe('true');
+    await expect(holds(binary('<', big, small))).resolves.toBe('open');
+  });
+
+  it('leaves a unary plus unchanged', async () => {
+    await expect(holds(equal(negated(int(5), 'int', '+'), int(5)))).resolves.toBe('true');
+  });
+
+  it('decides a choice between two fixed-width values', async () => {
+    await expect(holds(binary('<=', choice(int(1), int(2)), int(2)))).resolves.toBe('true');
+    await expect(holds(equal(choice(int(1), int(2)), int(1)))).resolves.toBe('open');
+  });
+
+  it('treats a choice with a branch without a width as unknown', async () => {
+    const claim = binary('<=', choice(int(1), name('p')), int(2));
+    const sum = arithmetic('+', int(1), name('p'));
+
+    await expect(holds(claim)).resolves.toBe('open');
+    await expect(holds(equal(sum, int(3)))).resolves.toBe('open');
+  });
+
+  it('shows an unsigned counterexample without a sign', async () => {
+    const found = await counterexample(
+      [equal(big, constant(65000, 'char'))],
+      binary('<', big, int(5)),
+    );
+
+    expect(found).toBe('name:"u" = 65000');
   });
 });
 

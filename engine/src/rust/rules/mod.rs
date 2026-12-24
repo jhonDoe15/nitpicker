@@ -3,14 +3,17 @@
 pub mod crates;
 pub mod flags;
 pub mod loops;
+pub mod memory;
 pub mod order;
 pub mod per_item;
 pub mod serde;
 pub mod shape;
+pub mod sql;
 pub mod state;
 pub mod support;
 pub mod temp;
 pub mod text;
+pub mod unsafety;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -36,6 +39,9 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(flags::BooleanFlagParameter::default()),
+        Box::new(sql::UncommittedTransaction),
+        Box::new(memory::UnboundedInputAllocation),
+        Box::new(unsafety::DanglingRawPointer),
     ]
 }
 

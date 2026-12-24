@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { runHygieneCheck } from '../runner.mts';
+import { migrationOrderFindings } from './migration-order.mts';
 import type { HygienePolicy } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
 
@@ -236,5 +237,18 @@ describe('migration order details', () => {
 
     expect(orderFindings(base, head, { exceptions })).toEqual([]);
     expect(orderFindings(base, head, { exclude: [`${folder}/V1_1__*`] })).toEqual([]);
+  });
+});
+
+describe('migrationOrderFindings', () => {
+  it('has nothing to compare when the change keeps no base migration', () => {
+    const context = {
+      projectRoot: '.',
+      baselineRoot: '.',
+      baseFiles: ['migrations/1_a.sql'],
+      files: ['migrations/2_b.sql'],
+    };
+
+    expect(migrationOrderFindings('repository-hygiene', context)).toEqual([]);
   });
 });

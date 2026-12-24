@@ -142,3 +142,12 @@ describe('applyFindingExceptions', () => {
     expect(applyFindingExceptions(findings, [])).toBe(findings);
   });
 });
+
+describe('an exception naming one glob', () => {
+  const finding = { tool: 't', rule: 'r', path: 'src/a.ts', identity: 'i' };
+
+  it('lifts what the glob matches, and nothing when it names no path', () => {
+    expect(applyFindingExceptions([finding], [{ rule: 'r', glob: 'src/**' }])).toEqual([]);
+    expect(applyFindingExceptions([finding], [{ rule: 'r' }])).toEqual([finding]);
+  });
+});

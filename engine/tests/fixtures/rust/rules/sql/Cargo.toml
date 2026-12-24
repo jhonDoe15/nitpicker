@@ -1,0 +1,9 @@
+[package]
+name = "sql-app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sqlx = "0.8"
+tokio-postgres = "0.7"
+rusqlite = "0.32"
