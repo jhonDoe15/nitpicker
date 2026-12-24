@@ -38,6 +38,7 @@ import {
   oxlintDirectiveLocations,
   rewriteDirectiveComments,
 } from './stage/oxlint-directives.mts';
+import { overlayMarkedFiles } from './stage/oxlint-inline-config.mts';
 import {
   type StageConfig,
   createStage,
@@ -117,6 +118,7 @@ async function lintStage({
   readonly stage: string;
   readonly treeFile: string;
 }): Promise<LintResult[]> {
+  overlayMarkedFiles({ stage, projectRoot: options.projectRoot, files });
   const inlineConfig = neutralizeInlineConfig(stage, options.projectRoot, plan.noInlineConfig);
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;

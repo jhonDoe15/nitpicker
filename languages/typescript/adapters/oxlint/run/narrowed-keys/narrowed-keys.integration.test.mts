@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
@@ -47,7 +48,7 @@ const files = {
     include: ['src/**/*.ts'],
   }),
   'src/keys.ts': source,
-  'src/domain/keys.ts': source,
+  'src/domain/keys.ts': `\uFEFF${source}`,
 };
 const typedRoot = createProject('nitpicker-narrowed-keys-typed-', {
   ...files,
@@ -59,6 +60,21 @@ const untypedRoot = createProject('nitpicker-narrowed-keys-untyped-', {
   ...files,
   'policy.mjs': policyWith(),
 });
+const { 'tsconfig.json': _tsconfig, ...filesAlone } = files;
+const configlessRoot = createProject('nitpicker-narrowed-keys-configless-', {
+  ...filesAlone,
+  'policy.mjs': policyWith(),
+});
+const refusedRoot = createProject('nitpicker-narrowed-keys-refused-', {
+  ...files,
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { strict: true, module: 'amd', outFile: 'all.js', types: [] },
+    include: ['src/**/*.ts'],
+  }),
+  'policy.mjs': policyWith(),
+});
+removedAfterAll(configlessRoot);
+removedAfterAll(refusedRoot);
 removedAfterAll(typedRoot);
 removedAfterAll(untypedRoot);
 
@@ -67,7 +83,7 @@ async function lintersAndPlaces(root: string, engine: Environment = {}) {
   const results = await lintProject({
     root,
     patterns: ['src/**/*.ts'],
-    projectConfigName: 'tsconfig.json',
+    projectConfigName: existsSync(path.join(root, 'tsconfig.json')) ? 'tsconfig.json' : undefined,
     environment: { ...process.env, [HEAD_POLICY_ENV]: undefined, ...engine },
     spawnReport(command, options) {
       linters.add(path.basename(options.env?.['OXLINT_TSGOLINT_PATH'] ?? 'none'));
@@ -98,8 +114,13 @@ describe.skipIf(process.platform === 'win32')('no-deprecated by default', () => 
     expect(await lintersAndPlaces(root)).toEqual({ linters: ['tsrs-lint'], places: RIGHT_PLACES });
   });
 
-  it('runs in tsgolint, which does not report the other members, when the engine is missing', async () => {
-    expect(await lintersAndPlaces(untypedRoot, { NITPICKER_ENGINE: 'off' })).toEqual({
+  it.each([
+    ['the engine is missing', untypedRoot, { NITPICKER_ENGINE: 'off' }],
+    ['the engine fails', untypedRoot, { NITPICKER_ENGINE: '/bin/false' }],
+    ['the project has no tsconfig', configlessRoot, {}],
+    ['the compiler does not open the project', refusedRoot, {}],
+  ])('runs in tsgolint, which does not report such keys, when %s', async (_case, root, engine) => {
+    expect(await lintersAndPlaces(root, engine)).toEqual({
       linters: [path.basename(tsgolintBinary())],
       places: RIGHT_PLACES,
     });

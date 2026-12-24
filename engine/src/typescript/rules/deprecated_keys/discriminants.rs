@@ -10,9 +10,8 @@ use std::borrow::Cow;
 
 const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
 const NOTHING: u32 = type_flags::NULL | type_flags::UNDEFINED | type_flags::VOID;
-const UNKNOWN_SHAPE: u32 = type_flags::ANY_OR_UNKNOWN | type_flags::INSTANTIABLE;
 
-pub struct Discriminant<'v> {
+struct Discriminant<'v> {
     name: Cow<'v, str>,
     value: Node<'v>,
 }
@@ -28,7 +27,7 @@ fn may_be_constant(value: Node) -> bool {
     }
 }
 
-pub fn discriminants_of(literal: Node<'_>) -> Vec<Discriminant<'_>> {
+fn discriminants_of(literal: Node<'_>) -> Vec<Discriminant<'_>> {
     let properties = literal.nodes("properties").into_iter();
     properties
         .filter_map(|property| {
@@ -37,6 +36,24 @@ pub fn discriminants_of(literal: Node<'_>) -> Vec<Discriminant<'_>> {
             Some(Discriminant { name, value })
         })
         .collect()
+}
+
+/// The type of a value that does not take its type from the place it is written in, as a function or an object does.
+pub fn own_type(types: &mut Types, property: Node) -> Option<Type> {
+    let value = property.node("value")?;
+    let has_own = matches!(value.kind(), "Identifier" | "MemberExpression" | "CallExpression" | "NewExpression");
+    if has_own { types.type_at(value.start(), value.end()) } else { None }
+}
+
+/// Whether the member's property can have a value of the given type.
+pub fn takes(types: &mut Types, member: &Type, name: &str, given: &Type) -> bool {
+    let Some(declared) = declared_type(types, member, name) else { return true };
+    types.is_assignable(given, &declared)
+}
+
+fn declared_type(types: &mut Types, member: &Type, name: &str) -> Option<Type> {
+    let property = types.property(member, name)?;
+    types.about("getTypeOfSymbol", property.id, json!({ "symbol": property.id }))
 }
 
 /// The constant a type stands for: a string, number or boolean literal, or an enum member.
@@ -59,29 +76,14 @@ fn accepts(types: &mut Types, declared: &Type, given: &[Value]) -> bool {
     })
 }
 
-/// Whether an object spread into the literal may bring the property along.
-fn may_bring(types: &mut Types, spread: Node, name: &str) -> bool {
-    let argument = spread.node("argument").and_then(|argument| types.type_at(argument.start(), argument.end()));
-    let Some(argument) = argument else { return true };
-    types.parts(&argument).iter().any(|part| part.flags & UNKNOWN_SHAPE != 0 || types.property(part, name).is_some())
-}
-
-/// Whether a spread after the property may replace its value.
-fn is_overwritten(types: &mut Types, literal: Node, discriminant: &Discriminant) -> bool {
-    let properties = literal.nodes("properties").into_iter();
-    let mut later = properties.filter(|property| property.is("SpreadElement") && property.start() > discriminant.value.start());
-    later.any(|spread| may_bring(types, spread, &discriminant.name))
-}
-
-/// The names and values that say which member of the union the literal is.
+/// The names and values that say which member of the union the literal is. As in the compiler, a spread does not
+/// change them.
 pub fn givens(types: &mut Types, literal: Node) -> Vec<(String, Vec<Value>)> {
     let mut givens = Vec::new();
     for discriminant in discriminants_of(literal) {
         let kind = types.type_at(discriminant.value.start(), discriminant.value.end());
         let Some(values) = kind.and_then(|kind| constants(types, &kind)) else { continue };
-        if !is_overwritten(types, literal, &discriminant) {
-            givens.push((discriminant.name.into_owned(), values));
-        }
+        givens.push((discriminant.name.into_owned(), values));
     }
     givens
 }
@@ -89,8 +91,6 @@ pub fn givens(types: &mut Types, literal: Node) -> Vec<(String, Vec<Value>)> {
 /// Whether nothing the literal says rules this member out. A property the member lacks says nothing.
 pub fn can_be(types: &mut Types, member: &Type, givens: &[(String, Vec<Value>)]) -> bool {
     givens.iter().all(|(name, values)| {
-        let Some(property) = types.property(member, name) else { return true };
-        let declared: Option<Type> = types.about("getTypeOfSymbol", property.id, json!({ "symbol": property.id }));
-        declared.is_none_or(|declared| accepts(types, &declared, values))
+        declared_type(types, member, name).is_none_or(|declared| accepts(types, &declared, values))
     })
 }

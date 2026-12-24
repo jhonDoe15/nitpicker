@@ -5,6 +5,7 @@ import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
 import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
 import type { LintResult, OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import {
+  answersFor,
   filesToNarrow,
   NARROWED_KEYS_RULE,
   withNarrowedKeys,
@@ -73,6 +74,16 @@ describe('the deprecated keys of other union members', () => {
       ]),
       linted('src/b.ts', [[DEPRECATED, 3, 5]]),
     ]);
+  });
+
+  it('are answered for when the engine had the types of every file', () => {
+    const asked = new Set(['src/a.ts']);
+    const without = { ...row('no-silent-catch', 1, 1), rule: '!types' };
+
+    expect(answersFor(asked, [row(NARROWED_KEYS_RULE, 3, 5)])).toBe(true);
+    expect(answersFor(asked, [{ ...without, file: 'src/b.ts' }])).toBe(true);
+    expect(answersFor(asked, [without])).toBe(false);
+    expect(answersFor(new Set(), [])).toBe(false);
   });
 
   it('are asked for only when the linter that reports them runs the rule', () => {

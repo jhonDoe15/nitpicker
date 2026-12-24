@@ -4628,8 +4628,9 @@ misses a cast that does nothing on a call of a generic function.
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
-the reports. Where the engine or a `tsconfig.json` is missing, tsgolint, which does not report these keys,
-stays the default. A report can still be left in a single file the engine cannot answer for.
+the reports, so that a key is reported only when every type the object can be deprecates it.
+Where the engine or a `tsconfig.json` is missing, or the engine does not get the types of every
+file, tsgolint stays the default.
 
 On Windows, and when no tsrs is installed or none can start, tsgolint runs. With `"typedLinter": "tsrs"` the
 notes of the report say so, and the linter inside tsrs then runs with either `compiler` and without the
@@ -4775,7 +4776,8 @@ With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error
 install, and the engine's type-aware checks run without types, as when no TypeScript 7 compiler is
 installed. The type check uses `compiler` only with the `native` engine; the engine's type-aware
 checks use it with either engine. Stryker's mutant checks keep TypeScript 7. The type-aware
-lint rules that oxlint runs have [a setting of their own](#type-aware-linter).
+lint rules that oxlint runs follow `"compiler": "tsgo"` too, unless
+[a setting of their own](#type-aware-linter) names their linter.
 
 ### TypeScript project config
 

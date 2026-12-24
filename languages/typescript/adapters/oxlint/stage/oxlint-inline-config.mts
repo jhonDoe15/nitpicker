@@ -1,4 +1,15 @@
-import { lstatSync, mkdirSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
@@ -26,7 +37,8 @@ const ts = typescriptApi();
 
 const TOGGLE_KEYWORD = /(?:eslint|oxlint)-(?:disable|enable)(?:-line|-next-line)?/u;
 const LINE_DIRECTIVE = directivePattern(TOGGLE_KEYWORD);
-const INVISIBLE_TO_OXLINT = '\uFEFF';
+const BYTE_ORDER_MARK = '\uFEFF';
+const INVISIBLE_TO_OXLINT = BYTE_ORDER_MARK;
 const RULE_TOKEN = /[\w@/-]+/gu;
 const BLOCK_DIRECTIVE = directivePattern(
   new RegExp(`${TOGGLE_KEYWORD.source}|eslint|eslint-env|globals?|exported`, 'u'),
@@ -145,7 +157,39 @@ export function overlayFile({
     path.basename(relativePath),
   );
   unlinkSync(filePath);
-  writeFileSync(filePath, content);
+  writeFileSync(filePath, withoutByteOrderMark(content));
+}
+
+function withoutByteOrderMark(text: string): string {
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+}
+
+function hasByteOrderMark(file: string): boolean {
+  const start = Buffer.alloc(Buffer.byteLength(BYTE_ORDER_MARK));
+  const descriptor = openSync(file, 'r');
+  try {
+    readSync(descriptor, start);
+  } finally {
+    closeSync(descriptor);
+  }
+  return start.toString('utf8') === BYTE_ORDER_MARK;
+}
+
+/**
+ * Stages the files that begin with a byte order mark without it, because the type-aware linters leave it out of
+ * their offsets.
+ */
+export function overlayMarkedFiles({
+  stage,
+  projectRoot,
+  files,
+}: StagedFile & { readonly files: readonly string[] }): void {
+  for (const relativePath of files) {
+    const file = path.join(projectRoot, relativePath);
+    if (hasByteOrderMark(file)) {
+      overlayFile({ stage, projectRoot, relativePath, content: readFileSync(file, 'utf8') });
+    }
+  }
 }
 
 export function materializedDirectory({

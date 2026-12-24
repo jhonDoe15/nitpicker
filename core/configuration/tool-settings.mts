@@ -86,8 +86,9 @@ const CHOICES = new Map<string, EngineSetting>([
       key: TYPED_LINTER_KEY,
       values: ['tsgolint', 'tsrs'],
       meaning:
-        '"tsrs" runs the type-aware lint rules of oxlint in the linter inside tsrs (the default when ' +
-        'it can start and "compiler" is not "tsgo"); "tsgolint" runs them in tsgolint',
+        '"tsrs" runs the type-aware lint rules of oxlint in the linter inside tsrs (the default, except ' +
+        'on Windows, with "compiler": "tsgo", and where nitpicker\'s engine cannot check its reports); ' +
+        '"tsgolint" runs them in tsgolint',
     },
   ],
 ]);

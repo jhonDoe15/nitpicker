@@ -29,6 +29,7 @@ import { reactSettings } from '../plan/react-version.mts';
 import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
 import { type TypesSource, typesSource } from './typed-sessions/types-source.mts';
 import {
+  answersFor,
   filesToNarrow,
   NARROWED_KEYS_RULE,
   withNarrowedKeys,
@@ -233,17 +234,14 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
     return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
   }
   const { files, out, run } = await withTypedSessions(
-    {
-      environment,
-      fileCount: new Set([...rules.typedFiles, ...narrowedFiles]).size,
-    },
+    { environment, fileCount: new Set([...rules.typedFiles, ...narrowedFiles]).size },
     (compilers) => runEngine(pass, rules, { binary, compilers }),
   );
   if (run.status !== 0) {
     noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
   }
   const rows = run.status === 0 ? readEngineFindings(out) : [];
-  const filtered = run.status === 0 && narrowedFiles.size > 0;
+  const filtered = run.status === 0 && answersFor(narrowedFiles, rows);
   const ran = { ...rules, unfilteredKeys: unfilteredKeys && !filtered };
   return engineOutput(pass, ran, { files, rows });
 }

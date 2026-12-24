@@ -63,6 +63,16 @@ type Untagged =
     }
   | { right: number; size: number };
 
+type Labelled =
+  | { type: 'member'; 'aria-label': string; 0: string }
+  | {
+      type: 'enum';
+      /** @deprecated of no use */
+      'aria-label': string;
+      /** @deprecated of no use */
+      0: string;
+    };
+
 declare function use(node: Member | EnumMember | undefined): void;
 declare function useThree(node: Member | EnumMember | Method): void;
 declare function useCall(node: { type: 'member' | 'call'; computed: boolean } | EnumMember): void;
@@ -81,6 +91,16 @@ declare function useAbove(
 declare function useOther(node: Other | EnumMember): void;
 declare function useEither(node: Method | EnumMember): void;
 declare function useUntagged(node: Untagged): void;
+type Described =
+  | {
+      /** @deprecated give a text */
+      about: Date;
+    }
+  | { about?: string };
+declare function useDescribed(node: Described): void;
+declare const text: string;
+declare const date: Date;
+declare function useLabelled(node: Partial<Labelled>): void;
 declare function useOptional(node: Optional): void;
 declare const type: 'member';
 declare const either: 'member' | 'enum';
@@ -89,8 +109,10 @@ declare const anything: any;
 declare const size: { size: number };
 declare const twoOthers: 'enum' | 'method';
 declare const memberOrCall: 'member' | 'call';
+declare function made(): 'member';
 declare const rest: { type: 'member' };
 declare const computed: boolean;
+declare const isIt: boolean;
 
 use({ type: 'member', computed: true }); // narrowed: computed
 use({ type: 'enum', computed: true });
@@ -100,18 +122,18 @@ use({ type: 'member' as const, computed: true }); // narrowed: computed
 use({ type: `member`, computed }); // narrowed: computed
 use({ type, computed: true }); // narrowed: computed
 use({ type: type, computed: true }); // narrowed: computed
-use({ type: either, computed: true });
-use({ computed: true, ...rest });
+use({ type: either, computed: true }); // narrowed: computed
+use({ computed: true, ...rest }); // narrowed: computed
 use({ type: 'member', computed: true, ...size }); // narrowed: computed
-use({ type: 'member', computed: true, ...perhaps });
+use({ type: 'member', computed: true, ...perhaps }); // narrowed: computed
 use({ ...perhaps, type: 'member', computed: true }); // narrowed: computed
-use({ type: 'member', computed: true, ...(computed && { type: 'enum' as const }) });
-use({ type: 'member', computed: true, ...anything });
-useThree({ type: either, computed: true });
+use({ type: 'member', computed: true, ...(isIt && { type: 'enum' as const }) }); // narrowed: computed
+use({ type: 'member', computed: true, ...anything }); // narrowed: computed
+useThree({ type: either, computed: true }); // narrowed: computed
 useThree({ type: twoOthers, computed: true });
 useCall({ type: memberOrCall, computed: true }); // narrowed: computed
 export function spread<T extends object>(more: T) {
-  use({ type: 'member', computed: true, ...more });
+  use({ type: 'member', computed: true, ...more }); // narrowed: computed
 }
 useThree({ type: 'member', computed: true }); // narrowed: computed
 useThree({ type: 'method', computed: true });
@@ -123,11 +145,26 @@ useAbove({ type: 'built', computed: true });
 useAbove({ type: 'left', computed: true });
 useAbove({ type: 'member', computed: true }); // narrowed: computed
 useOther({ type: 'member', computed: true }); // narrowed: computed
-useOther({ type: 'enum', computed: true });
+useOther({ type: 'enum', computed: true }); // narrowed: computed
 useEither({ type: 'enum', computed: true });
-useUntagged({ right: 1, size: 2 });
+useUntagged({ right: 1, size: 2 }); // narrowed: size
 useOptional({ type: 'b', optional });
 useOptional({ type: 'b', optional: true }); // narrowed: optional
+
+use({ type: made(), computed: true }); // narrowed: computed
+use({ type: computed ? 'member' : 'enum', computed: true }); // narrowed: computed
+use({ type: 'enum', computed: true, ...rest });
+use({ type: 'member', ['computed']: true }); // narrowed: ['computed']
+use({ type: 'enum', ['computed']: true });
+use({ type: 'member', [made()]: 1, computed: true }); // narrowed: computed
+useLabelled({ 'aria-label': 'a' }); // narrowed: 'aria-label'
+useLabelled({ type: 'member', 'aria-label': 'a' }); // narrowed: 'aria-label'
+useLabelled({ type: 'enum', 'aria-label': 'a' });
+useLabelled({ type: 'member', 0: 'a' }); // narrowed: 0
+useDescribed({ about: date });
+useDescribed({ about: new Date(0) });
+useDescribed({ about: text }); // narrowed: about
+useDescribed({ about: 'text' }); // narrowed: about
 
 export const members: ByEnum[] = [
   { kind: Kind.Member, computed: true }, // narrowed: computed
