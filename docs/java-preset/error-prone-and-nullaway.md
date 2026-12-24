@@ -992,6 +992,11 @@ no fixture.
   against a parameter, field or call, a value test behind any other condition (`a == b || (loose && a.equals(b))`),
   an ordering next to `==` (`a.compareTo(b) < 0 || a == b`), the branch of `a != null || b != null`, strings and
   other types that declare `equals` compared alone, and fields in the null branch, stay reported.
+- `OBL_UNSATISFIED_OBLIGATION` and `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` (#5084): in the engine's default
+  hardened mode, a statement handed to a static or private helper of the same file that closes its `AutoCloseable`
+  parameter counts as closed. The helper's `close()` may be guarded only by a test of that parameter, and every
+  method of that name and argument count in the class has to close it. A helper in another file is not followed.
+  SpotBugs settles only a `Closeable` or typed parameter, and `--spotbugs-exact` keeps that.
 - `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported when the other
   side can only be one of those two instances: one of them written out, `Boolean.valueOf(...)`, an autoboxed
   `boolean`, or a local never reassigned that starts as one of those. Nor is `==` between two values that can only be

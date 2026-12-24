@@ -15,6 +15,7 @@
 //! - only checked exceptions make edges: what a call declares, a `throw` of a checked type. A `throw` of an unchecked
 //!   one ends its path, caught or not.
 use super::super::super::Context;
+use super::helpers;
 use crate::engine::source::{ancestor, named_children, walk};
 use crate::java::flow::cfg::unwrap;
 use crate::java::types::expr::Binding;
@@ -27,6 +28,7 @@ pub const STATEMENT: usize = 4;
 pub const RESULT_SET: usize = 5;
 const MADE: [(&str, usize); 4] = [("java.io.FileInputStream", 0), ("java.io.FileOutputStream", 1), ("java.io.FileReader", 2), ("java.io.FileWriter", 3)];
 const CLOSEABLE: &str = "java.io.Closeable";
+const AUTO_CLOSEABLE: &str = "java.lang.AutoCloseable";
 const BODIES: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "static_initializer"];
 const STATEMENTS: &[&str] = &["createStatement", "prepareStatement"];
 /// Wrappers whose constructor taking only a value of the type settles one obligation, not two.
@@ -136,7 +138,8 @@ fn handed(context: &Context, call: Node, constructor: bool) -> Vec<usize> {
     for (position, parameter) in resolved.method.parameters.iter().enumerate() {
         let name = parameter.erased().name();
         let by_parameter = if owns && matches!(parameter, Type::Class(..)) { kind_of(context, &name) } else { None };
-        let by_argument = || (name == CLOSEABLE).then(|| given.get(position).and_then(|value| kind_of_value(context, *value))).flatten();
+        let closes = || name == AUTO_CLOSEABLE && super::super::super::hardened() && helpers::closes(context, call, position);
+        let by_argument = || (name == CLOSEABLE || closes()).then(|| given.get(position).and_then(|value| kind_of_value(context, *value))).flatten();
         settled.extend(by_parameter.or_else(by_argument));
     }
     settled
