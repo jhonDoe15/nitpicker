@@ -51,9 +51,13 @@ function assignmentOf(statement: TreeNode): Assignment | undefined {
     : undefined;
 }
 
+function soleStatement(block: TreeNode | undefined): TreeNode | undefined {
+  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
+}
+
 function conditionalAssignment(statement: TreeNode): Step | undefined {
   const [condition, then, otherwise] = statement.kind === 'if' ? statement.children : [];
-  const [only] = then?.kind === 'block' && then.children.length === 1 ? then.children : [];
+  const only = soleStatement(then);
   const assigned = only === undefined ? undefined : assignmentOf(only);
   return condition !== undefined && otherwise?.kind === 'none' && assigned !== undefined
     ? { condition, target: assigned.target, value: assigned.value }
@@ -79,8 +83,22 @@ function withInteger(value: Term | undefined, integer: boolean): Term | undefine
   return integer && value !== undefined ? { ...value, integer: true } : value;
 }
 
+function isPureStep({ value, condition }: Step): boolean {
+  return isPure(value) && (condition === undefined || isPure(condition));
+}
+
+function chosen(
+  condition: Term | undefined,
+  value: Term | undefined,
+  current: Term | undefined,
+): Term | undefined {
+  return condition === undefined || value === undefined || current === undefined
+    ? undefined
+    : term('conditional', undefined, [condition, value, current]);
+}
+
 function applyStep(step: Step, context: ProgramContext, state: State): boolean {
-  if (!isPure(step.value) || (step.condition !== undefined && !isPure(step.condition))) {
+  if (!isPureStep(step)) {
     return false;
   }
   const targetName = present(step.target.value);
@@ -92,10 +110,7 @@ function applyStep(step: Step, context: ProgramContext, state: State): boolean {
     return value !== undefined;
   }
   const condition = logicTerm(step.condition, context);
-  const joined =
-    condition === undefined || value === undefined || current === undefined
-      ? undefined
-      : withInteger(term('conditional', undefined, [condition, value, current]), integer);
+  const joined = withInteger(chosen(condition, value, current), integer);
   context.locals.set(targetName, joined);
   return joined !== undefined;
 }

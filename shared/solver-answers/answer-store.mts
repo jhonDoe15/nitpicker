@@ -17,8 +17,8 @@ function cellsOf(line: string): readonly unknown[] {
   try {
     const cells: unknown = JSON.parse(line);
     return Array.isArray(cells) ? cells : [];
-  } catch (error) {
-    return error instanceof SyntaxError ? [] : [error];
+  } catch {
+    return [];
   }
 }
 
@@ -35,8 +35,8 @@ function entryOf(line: string): readonly [string, unknown] | undefined {
 function linesOf(file: string): string[] {
   try {
     return readFileSync(file, 'utf8').split(/\r?\n/u).slice(0, -1);
-  } catch (error) {
-    return error instanceof Error ? [] : [String(error)];
+  } catch {
+    return [];
   }
 }
 
@@ -48,12 +48,12 @@ function storedAnswers(file: string): Map<string, unknown> {
   );
 }
 
-function appendFailure(file: string, line: string): unknown {
+function appended(file: string, line: string): boolean {
   try {
     appendFileSync(file, line);
-    return undefined;
-  } catch (error) {
-    return error ?? new Error(`could not append to ${file}`);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -83,7 +83,7 @@ export function answerStore(directory: string | undefined): AnswerStore {
       if (known().has(digest)) {
         return;
       }
-      if (appendFailure(file, `${JSON.stringify([digest, result])}\n`) === undefined) {
+      if (appended(file, `${JSON.stringify([digest, result])}\n`)) {
         known().set(digest, result);
       }
     },

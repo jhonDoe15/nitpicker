@@ -31,6 +31,23 @@ describe('normalizing a condition', () => {
       term('conditional', undefined, [x, literal('true'), y]),
       'x || y',
     ],
+    ['a neutral right operand', and(x, literal('true')), 'x'],
+    ['an absorbing right operand that cannot be skipped', and(x, literal('false')), 'false'],
+    [
+      'a ternary that answers false first',
+      term('conditional', undefined, [x, literal('false'), y]),
+      '!x && y',
+    ],
+    [
+      'a ternary that answers false then true',
+      term('conditional', undefined, [x, literal('false'), literal('true')]),
+      '!x',
+    ],
+    [
+      'a right operand that must still be evaluated',
+      and(binary('/', x, y), literal('false')),
+      'x / y && false',
+    ],
     ['repeated operands in any order', and(and(y, x), x), 'x && x && y'],
   ])('rewrites %s', (_case, node, expected) => {
     expect(normalized(node)).toBe(expected);
