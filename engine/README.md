@@ -4720,11 +4720,12 @@ major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint
 
 Known differences from javac:
 
-- A cast to a raw type that the code does not compile without is not reported (#5113): on a `?:` of two types, or on a
-  call whose result javac infers from its target, `List<Integer> x = (List) (f ? raw : names)`. javac calls such a cast
-  redundant because the operand has that type once it is there. The report names each as `needed-cast`, so that
-  nitpicker drops the row javac gives for a file handed back to it. A cast like it that the engine is not sure is
-  redundant, where inference is involved, is left out too.
+- A cast to a raw type that the code does not compile without is not reported (#5113), when the engine can show it: a
+  branch of the `?:` or `switch` it is on does not fit the type arguments the place wants
+  (`List<Integer> x = (List) (f ? raw : names)`), or the call it is on returns a type javac infers and fits two
+  overloads (`new EnumMap((Class) load())`). javac calls such a cast redundant because the operand has that type once
+  it is there. The report names each as `needed-cast`, so that nitpicker drops the row javac gives for a file handed
+  back to it. Needed casts that only a full type inference can tell are still reported, as javac does.
 - With `--lombok` (#4519) the members Lombok writes come from the class files of the compile (`--classes`), and a row on
   a field is given once, where javac gives it once more for each member Lombok wrote from the field. A type annotation
   that is part of a raw type's name (`found raw type: @lombok.NonNull List`) is left out. A file with

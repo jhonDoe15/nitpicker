@@ -19,11 +19,13 @@ class NeededCasts {
         return value;
     }
 
-    void needed(boolean f, List raw, Class kind) {
+    void needed(int k, boolean f, List raw, Class kind, List<String> names) {
         List<? extends Number> mixed = (List) (f ? raw : new ArrayList<String>());
         List<String> passed = id((List) load());
         EnumSet.noneOf((Class) (f ? kind : String.class));
         Map<String, Object> map = new EnumMap((Class) type());
+        List<Integer> chosen = (List) switch (k) { case 1 -> raw; default -> names; };
+        List<Integer> other = (List) (f ? names : raw);
     }
 
     void redundant(boolean f, List raw, Class kind) {

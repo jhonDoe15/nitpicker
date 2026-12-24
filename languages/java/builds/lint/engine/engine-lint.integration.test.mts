@@ -54,7 +54,9 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
     expect(alone.failure).toBeUndefined();
     const handed = answer?.handed ?? [];
     expect(handed.length > 0 && handed.length < plan.sources.length).toBe(true);
-    const needed = [23, 24, 25, 26].map((line) => `n/NeededCasts.java:${String(line)}: warning: [cast]`);
+    const needed = [23, 24, 25, 26, 27].map(
+      (line) => `n/NeededCasts.java:${String(line)}: warning: [cast]`,
+    );
     const wanted = headers(alone.report).filter(
       (line) => !needed.some((start) => line.includes(start)),
     );

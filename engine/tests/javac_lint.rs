@@ -40,9 +40,13 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("names/n/Branches.java", "cast"),
     ("names/n/Branches.java", "unchecked"),
     ("names/n/InferredVars.java", "unchecked"),
+    ("names/n/KeptBranches.java", "cast"),
+    ("names/n/KeptBranches.java", "unchecked"),
+    ("names/n/KeptCasts.java", "unchecked"),
     ("names/n/NeededCasts.java", "cast"),
     ("names/n/NeededCasts.java", "unchecked"),
     ("names/n/Permits.java", "unchecked"),
+    ("names/n/SilentCasts.java", "cast"),
     ("names/n/WildVars.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
@@ -66,6 +70,7 @@ const NEEDED_CASTS: &[(&str, u64, &str)] = &[
     ("names/n/NeededCasts.java", 24, "redundant cast to List"),
     ("names/n/NeededCasts.java", 25, "redundant cast to Class"),
     ("names/n/NeededCasts.java", 26, "redundant cast to Class"),
+    ("names/n/NeededCasts.java", 27, "redundant cast to List"),
 ];
 
 /// What a javac before 21 adds to `HANDED_BACK`: casts to arrays of `? extends Object` types, whose verdict depends on

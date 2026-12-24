@@ -271,6 +271,21 @@ fn mentions(kind: &Type, variable: &str) -> bool {
     }
 }
 
+/// The values a switch expression can have: what its arrow cases name and its `yield` statements give.
+pub fn switch_values<'t>(expression: Node<'t>) -> Vec<Node<'t>> {
+    let mut values = Vec::new();
+    crate::engine::source::walk(expression, |node| {
+        let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
+        let value = match node.kind() {
+            "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
+            "yield_statement" => node.named_child(0),
+            _ => None,
+        };
+        values.extend(value.filter(|_| owner() == Some(expression.id())));
+    });
+    values
+}
+
 pub fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     let Some(list) = call.field("arguments") else { return Vec::new() };
     let mut cursor = list.walk();
@@ -2344,19 +2359,13 @@ impl<'a> Resolver<'a> {
     }
 
     fn switch_results(&self, expression: Node) -> Option<Type> {
-        let mut results = Vec::new();
-        crate::engine::source::walk(expression, |node| {
-            let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
-            let value = match node.kind() {
-                "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
-                "yield_statement" => node.named_child(0),
-                _ => None,
-            };
-            if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
+        let results: Vec<Option<Type>> = switch_values(expression)
+            .into_iter()
+            .map(|value| {
                 let inner = unwrap(value);
-                results.push(if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) });
-            }
-        });
+                if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) }
+            })
+            .collect();
         let mut classes = results.iter().filter(|result| !matches!(result, Some(Type::Null)));
         let first = classes.next()?.clone()?;
         (matches!(first, Type::Class(..)) && classes.all(|result| result.as_ref() == Some(&first))).then_some(first)
