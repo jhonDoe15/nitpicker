@@ -99,15 +99,18 @@ function scopedAnalyzer(
 }
 
 function isFileLocal(analyzer: unknown): analyzer is ProfiledAnalyzer {
+  return hasFileLocalName(analyzer) && isBuiltInWithInvocation(analyzer);
+}
+
+function hasFileLocalName(analyzer: unknown): boolean {
+  const name = fieldOf(analyzer, 'name');
+  return typeof name === 'string' && FILE_LOCAL_ANALYZERS.has(name);
+}
+
+function isBuiltInWithInvocation(analyzer: unknown): boolean {
   return (
-    typeof analyzer === 'object' &&
-    analyzer !== null &&
-    'name' in analyzer &&
-    typeof analyzer.name === 'string' &&
-    FILE_LOCAL_ANALYZERS.has(analyzer.name) &&
-    'createInvocation' in analyzer &&
-    typeof analyzer.createInvocation === 'function' &&
-    (!('custom' in analyzer) || analyzer.custom !== true)
+    typeof fieldOf(analyzer, 'createInvocation') === 'function' &&
+    fieldOf(analyzer, 'custom') !== true
   );
 }
 

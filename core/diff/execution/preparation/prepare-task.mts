@@ -2,7 +2,12 @@ import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
-import { type Invocation, validateAnalyzer, validateInvocation } from '../validation/analyzers.mts';
+import {
+  type Invocation,
+  type ValidAnalyzer,
+  validateAnalyzer,
+  validateInvocation,
+} from '../validation/analyzers.mts';
 import type { CarriedTask, TaskCheckpoint } from '../tasks.mts';
 import {
   type AnalyzerMetadata,
@@ -140,12 +145,37 @@ function createTask(
   metadata: AnalyzerMetadata,
   context: TaskContext,
 ): PreparedTask {
-  const { projectRoot, policyRoot, toolRoot, snapshot, liveProjectRoot } = context;
+  const { liveProjectRoot } = context;
   const countFiles = context.countFiles ?? projectFileCount;
   const carried = context.carried ?? [];
   const analyzer = withResolvedMetadata(source, metadata);
   validateAnalyzer(analyzer);
-  const invocation = analyzer.createInvocation.call(source, {
+  const invocation = analyzer.createInvocation.call(
+    source,
+    invocationContext(analyzer, context, carried),
+  );
+  validateInvocation(analyzer.name, invocation);
+  const allowanceMs = sizeAllowanceMs(analyzer, liveProjectRoot, countFiles);
+  const memory = memoryEstimate(analyzer, liveProjectRoot, countFiles);
+  return {
+    ...declaredTaskFields(analyzer),
+    timeoutMs: baseTimeoutMs(analyzer) + allowanceMs,
+    sizeAllowanceMs: allowanceMs,
+    memoryMegabytes: memory.total,
+    ownProcessMegabytes: memory.ownProcess,
+    reportedTools: [...(analyzer.reportedTools ?? []), ...carried.map(({ name }) => name)],
+    invocation,
+    ...(carried.length === 0 ? {} : { carried }),
+  };
+}
+
+function invocationContext(
+  analyzer: ValidAnalyzer,
+  context: TaskContext,
+  carried: NonNullable<TaskContext['carried']>,
+): object {
+  const { projectRoot, policyRoot, toolRoot, snapshot, liveProjectRoot } = context;
+  return {
     projectRoot,
     policyRoot: analyzer['policyFromPackage'] === true ? PACKAGE_ROOT : policyRoot,
     projectPolicyRoot: policyRoot,
@@ -157,10 +187,10 @@ function createTask(
     ...(context.mutationScope === undefined ? {} : { mutationScope: context.mutationScope }),
     ...(carried.length === 0 ? {} : { carried: carried.map(({ name }) => name) }),
     ...logLocation(context.logRoot, liveProjectRoot),
-  });
-  validateInvocation(analyzer.name, invocation);
-  const allowanceMs = sizeAllowanceMs(analyzer, liveProjectRoot, countFiles);
-  const memory = memoryEstimate(analyzer, liveProjectRoot, countFiles);
+  };
+}
+
+function declaredTaskFields(analyzer: ValidAnalyzer) {
   return {
     name: analyzer.name,
     dependencies: analyzer.dependencies ?? [],
@@ -168,14 +198,7 @@ function createTask(
     concurrencyWeight: analyzer.concurrencyWeight ?? 1,
     concurrencyGroup: analyzer.concurrencyGroup,
     executionPriority: analyzer.executionPriority ?? 0,
-    timeoutMs: baseTimeoutMs(analyzer) + allowanceMs,
-    sizeAllowanceMs: allowanceMs,
-    memoryMegabytes: memory.total,
-    ownProcessMegabytes: memory.ownProcess,
     configuredTimeout: analyzer['configuredTimeout'] === true,
-    reportedTools: [...(analyzer.reportedTools ?? []), ...carried.map(({ name }) => name)],
     acceptedExitCodes: [0, ...(analyzer.findingExitCodes ?? [])],
-    invocation,
-    ...(carried.length === 0 ? {} : { carried }),
   };
 }

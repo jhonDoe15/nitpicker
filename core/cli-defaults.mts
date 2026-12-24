@@ -18,6 +18,12 @@ type Host = Pick<NodeJS.Process, 'argv' | 'env'> & {
   readonly stderr: TextOutput;
 };
 
+function isInteractive({ interactive, stdout }: CliInput, host: Host): boolean {
+  return typeof interactive === 'boolean'
+    ? interactive
+    : [host.stdin, stdout ?? host.stdout].every(isTerminal);
+}
+
 export function withCliDefaults(options: CliInput, host: Host): Omit<Cli, 'indexFile'> {
   const stderr = options.stderr ?? host.stderr;
   const progress = options.progress ?? stderr;
@@ -29,10 +35,7 @@ export function withCliDefaults(options: CliInput, host: Host): Omit<Cli, 'index
     arguments_: (options.arguments_ ?? host.argv.slice(2)).map(helpFlag),
     environment: options.environment ?? host.env,
     spawnEnvironment: { ...host.env, ...options.environment },
-    interactive:
-      typeof options.interactive === 'boolean'
-        ? options.interactive
-        : [host.stdin, options.stdout ?? host.stdout].every(isTerminal),
+    interactive: isInteractive(options, host),
     snapshotAnalyzers: options.snapshotAnalyzers ?? options.analyzers,
     stdout: options.stdout ?? host.stdout,
     stderr,

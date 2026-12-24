@@ -43,10 +43,7 @@ export function validateTestConsole(testConsole: unknown): void {
   validateEntries(allow, 'testConsole.allow', validateAllowEntry);
 }
 
-function validateAllowEntry(entry: unknown, label: string): void {
-  if (!isPlainObject(entry)) {
-    throw configError(`"${label}" must be an object`);
-  }
+function validateAllowKeys(entry: Record<string, unknown>, label: string): void {
   for (const key of Object.keys(entry)) {
     if (!ALLOW_KEYS.includes(key)) {
       const hint =
@@ -56,6 +53,13 @@ function validateAllowEntry(entry: unknown, label: string): void {
       throw configError(`unknown key "${key}" in "${label}"${hint}`);
     }
   }
+}
+
+function validateAllowEntry(entry: unknown, label: string): void {
+  if (!isPlainObject(entry)) {
+    throw configError(`"${label}" must be an object`);
+  }
+  validateAllowKeys(entry, label);
   if (typeof entry['contains'] !== 'string' || !hasSpecificText(entry['contains'])) {
     throw configError(
       `"${label}.contains" must keep at least 3 characters once numbers and ids become <n> and <id>`,

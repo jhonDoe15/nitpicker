@@ -29,15 +29,18 @@ function subjectOf(node: TreeNode): string | undefined {
     : undefined;
 }
 
+function literalOf(node: TreeNode | undefined): string | undefined {
+  return node?.kind === 'literal' ? node.value : undefined;
+}
+
 function comparisonOf({ condition }: Arm): Comparison | undefined {
   if (condition?.kind !== 'binary' || !EQUALITY.has(condition.value)) {
     return undefined;
   }
   const [left, right] = condition.children;
   const subject = left === undefined ? undefined : subjectOf(left);
-  return subject === undefined || right?.kind !== 'literal' || right.value === undefined
-    ? undefined
-    : { subject, literal: right.value };
+  const literal = literalOf(right);
+  return subject === undefined || literal === undefined ? undefined : { subject, literal };
 }
 
 function exclusive(left: readonly Arm[], right: readonly Arm[]): boolean {

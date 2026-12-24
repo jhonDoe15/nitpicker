@@ -127,6 +127,10 @@ function isMetadataTag(tag: string): boolean {
   return METADATA_TAGS.has(tag.slice(1).toLowerCase());
 }
 
+function lineContent(line: string, tag: string | undefined): string {
+  return tag === undefined ? line : tagContent(line, tag);
+}
+
 export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPatterns): boolean {
   const lines = text.split('\n').map((raw) => raw.replace(marker, '').trim());
   const fences = pairedFences(lines);
@@ -138,7 +142,7 @@ export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPa
     }
     const tag = insideFence ? undefined : blockTag.exec(line)?.[0];
     counted = tag === undefined ? counted : !isMetadataTag(tag);
-    if (counted && HAS_WORD.test(tag === undefined ? line : tagContent(line, tag))) {
+    if (counted && HAS_WORD.test(lineContent(line, tag))) {
       return true;
     }
   }

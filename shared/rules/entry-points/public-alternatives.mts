@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { MESSAGES, RULE_IDS, messageFields } from '../../policy.mts';
 import { exceptionText } from '../exceptions.mts';
 import { addToGroup, appendAll } from '../../lists/lists.mts';
@@ -21,10 +22,6 @@ type Step = { file: string; name: string };
 type Found = { entry: string; name: string; folder: string };
 
 const PRODUCTION = 'production';
-
-export function folderOf(file: string): string {
-  return file.slice(0, file.lastIndexOf('/') + 1);
-}
 
 function publicNamesOf(
   record: FactImport,
@@ -78,10 +75,13 @@ function outermostEntry(
   { from, to }: FactImport,
 ): Found | undefined {
   return entries
-    .map((entry) => ({ ...entry, folder: folderOf(entry.entry) }))
+    .map((entry) => ({ ...entry, folder: path.posix.dirname(entry.entry) }))
     .filter(
       ({ entry, folder }) =>
-        folder !== '' && entry !== to && to.startsWith(folder) && !from.startsWith(folder),
+        folder !== '.' &&
+        entry !== to &&
+        to.startsWith(`${folder}/`) &&
+        !from.startsWith(`${folder}/`),
     )
     .reduce<Found | undefined>(
       (best, entry) =>

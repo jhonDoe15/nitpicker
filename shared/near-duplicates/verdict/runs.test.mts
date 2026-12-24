@@ -176,3 +176,25 @@ describe('several shared runs', () => {
     expect(provedSource(source(first, second)).verdict).toBe('partial-run');
   });
 });
+
+describe('statement runs that only match out of step', () => {
+  const run = (...steps: number[]): string => {
+    const calls = steps.map(
+      (step) => `\n    audit.record(request.headers, request.id, options.user, ${String(step)});`,
+    );
+    return `${calls.join('')}\n    send(options.target, request.id, name, options.user);`;
+  };
+  const around = (first: number[], second: number[]): string =>
+    functions(
+      `\n    prepare(request);${run(...first)}\n    return options.subject;`,
+      `\n    if (options.strict) { reject(request, 'strict'); }${run(...second)}\n    return options.issuer;`,
+    );
+
+  it('declines a run whose statements line up one place apart', () => {
+    expect(proveSource(around([1, 2], [2, 3]))).toBeUndefined();
+  });
+
+  it('finds the run when the same statements line up in step', () => {
+    expect(provedSource(around([1, 2], [1, 2])).verdict).toBe('partial-run');
+  });
+});

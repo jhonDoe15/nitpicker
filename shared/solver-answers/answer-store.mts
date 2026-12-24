@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AnswerStore } from '../logic/typed/solver-types.mts';
+import { attempt, valueOr } from '../values/attempt/attempt.mts';
+import { listOf, parseJson } from '../values/readers.mts';
 
 export const SOLVER_ANSWERS_ENVIRONMENT = 'NITPICKER_SOLVER_ANSWERS';
 
@@ -14,12 +16,7 @@ function digestOf(id: string): string {
 }
 
 function cellsOf(line: string): readonly unknown[] {
-  try {
-    const cells: unknown = JSON.parse(line);
-    return Array.isArray(cells) ? cells : [];
-  } catch (error) {
-    return error instanceof SyntaxError ? [] : [error];
-  }
+  return listOf(valueOr(() => parseJson(line), []));
 }
 
 function entryOf(line: string): readonly [string, unknown] | undefined {
@@ -33,11 +30,8 @@ function entryOf(line: string): readonly [string, unknown] | undefined {
 }
 
 function linesOf(file: string): string[] {
-  try {
-    return readFileSync(file, 'utf8').split(/\r?\n/u).slice(0, -1);
-  } catch (error) {
-    return error instanceof Error ? [] : [String(error)];
-  }
+  const text = valueOr(() => readFileSync(file, 'utf8'), '');
+  return text.split(/\r?\n/u).slice(0, -1);
 }
 
 function storedAnswers(file: string): Map<string, unknown> {
@@ -48,13 +42,10 @@ function storedAnswers(file: string): Map<string, unknown> {
   );
 }
 
-function appendFailure(file: string, line: string): unknown {
-  try {
+function appended(file: string, line: string): boolean {
+  return attempt(() => {
     appendFileSync(file, line);
-    return undefined;
-  } catch (error) {
-    return error ?? new Error(`could not append to ${file}`);
-  }
+  }).ok;
 }
 
 /**
@@ -83,7 +74,7 @@ export function answerStore(directory: string | undefined): AnswerStore {
       if (known().has(digest)) {
         return;
       }
-      if (appendFailure(file, `${JSON.stringify([digest, result])}\n`) === undefined) {
+      if (appended(file, `${JSON.stringify([digest, result])}\n`)) {
         known().set(digest, result);
       }
     },

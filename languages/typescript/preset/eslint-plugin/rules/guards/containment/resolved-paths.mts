@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { importedCalleeName } from '../../analysis/subprocess-calls.mts';
 import { variableNamed } from '../../typed/node-views.mts';
 import { outsideOperands, type Check, type ContainmentScope } from './containment-tests.mts';
-import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { expandsFully } from '../../../../../../../shared/traversal.mts';
 import { exitsWhenOutside, statementsIn } from './checked-statements.mts';
 
 type Node = TSESTree.Node;
@@ -39,15 +39,7 @@ function pureParts(scope: ContainmentScope, value: Node): Node[] | undefined {
 }
 
 function isPureValue(scope: ContainmentScope, node: Node): boolean {
-  const pending = [node];
-  for (const value of pending) {
-    const parts = pureParts(scope, value);
-    if (parts === undefined) {
-      return false;
-    }
-    appendAll(pending, parts);
-  }
-  return true;
+  return expandsFully(node, (value) => pureParts(scope, value));
 }
 
 function onlyDerivesPaths(scope: ContainmentScope, statement: Node): boolean {

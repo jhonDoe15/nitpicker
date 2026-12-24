@@ -76,6 +76,15 @@ const QUOTED_START = /^\s*["'/]/u;
 const TRUE = 'true';
 const FALSE = 'false';
 
+function quotedValue(text: string): Literal {
+  const string = STRING_LITERAL.exec(text);
+  if (string === null) {
+    return REGEX_LITERAL.exec(text)?.[1];
+  }
+  const [, double, single, rawDouble, rawSingle] = string;
+  return (double ?? single)?.replaceAll('\\\\', '\\') ?? rawDouble ?? rawSingle;
+}
+
 function literalValue(raw: string): Literal {
   const text = raw.trim().replace(CLASS_LITERAL, '');
   if (NUMBER.test(text)) {
@@ -84,12 +93,7 @@ function literalValue(raw: string): Literal {
   if (text === TRUE || text === FALSE) {
     return text === TRUE;
   }
-  const string = STRING_LITERAL.exec(text);
-  if (string === null) {
-    return REGEX_LITERAL.exec(text)?.[1];
-  }
-  const [, double, single, rawDouble, rawSingle] = string;
-  return (double ?? single)?.replaceAll('\\\\', '\\') ?? rawDouble ?? rawSingle;
+  return quotedValue(text);
 }
 
 export function parseArguments(text: string): ParsedArguments {

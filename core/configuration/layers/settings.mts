@@ -39,11 +39,7 @@ export function normalizeProjectPath(value: string): string {
   return normalized === '' ? '.' : normalized;
 }
 
-function validateEntryFields(
-  entry: Record<string, unknown>,
-  label: string,
-  presets: readonly string[],
-): void {
+function validateEntryKeys(entry: Record<string, unknown>, label: string): void {
   for (const key of Object.keys(entry)) {
     if (!PROJECT_ENTRY_KEYS.includes(key)) {
       throw configError(
@@ -51,6 +47,14 @@ function validateEntryFields(
       );
     }
   }
+}
+
+function validateEntryFields(
+  entry: Record<string, unknown>,
+  label: string,
+  presets: readonly string[],
+): void {
+  validateEntryKeys(entry, label);
   validateProjectRelativePath(entry['path'], `${label}.path`);
   if (
     entry['preset'] !== undefined &&

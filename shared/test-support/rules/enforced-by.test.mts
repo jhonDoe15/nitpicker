@@ -104,10 +104,6 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
-    'public-alternative-bypass': {
-      file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
-      evidence: /kotlin \? kotlinEntryPointFindings/u,
-    },
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   kotlin: {
