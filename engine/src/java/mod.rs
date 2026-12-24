@@ -63,6 +63,7 @@ impl Java {
         rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(wiring::SelfBuiltClient));
+        rules.push(Box::new(wiring::HandBuiltBean));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));
