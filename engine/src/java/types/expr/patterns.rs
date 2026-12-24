@@ -1,11 +1,11 @@
 //! Where the variable a pattern binds is in scope (JLS 6.3.1, 6.3.2): there it hides a field of the same name.
-use super::{Resolver, endless, leaves, unwrap};
+use super::{Resolver, leaves, unwrap};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::fields::Fields;
+use crate::java::types::completion::{Facts, completes};
 use crate::java::types::model::Type;
+use std::rc::Rc;
 use tree_sitter::Node;
-
-const BODIES: &[&str] = &["lambda_expression", "class_body", "enum_body", "interface_body", "annotation_type_body"];
 
 impl Resolver<'_> {
     /// The type of the pattern variable `name` that hides a field of the class at `class` at a usage: nothing when
@@ -18,20 +18,21 @@ impl Resolver<'_> {
         while inner.id() != class.id() {
             let holder = parent(inner)?;
             if let Some(pattern) = self.bound_in(holder, inner, name) {
-                return Some(self.pattern_type(pattern, name));
+                return Some(self.pattern_type(inner, pattern, name));
             }
             inner = holder;
         }
         None
     }
 
-    fn pattern_type(&self, pattern: Node, name: &str) -> Option<Type> {
-        let (_, listed) = self.patterns_around(pattern)?;
-        listed.iter().find(|(start, known, _)| *start == pattern.start_byte() && known == name).and_then(|(_, _, kind)| kind.clone())
+    /// The type of the pattern variable whose pattern starts at `pattern`, in the method around a node.
+    fn pattern_type(&self, node: Node, pattern: usize, name: &str) -> Option<Type> {
+        let (_, listed) = self.patterns_around(node)?;
+        listed.iter().find(|(start, known, _)| *start == pattern && known == name).and_then(|(_, _, kind)| kind.clone())
     }
 
-    /// The pattern that binds `name` for the part `inner` of `holder`.
-    fn bound_in<'t>(&self, holder: Node<'t>, inner: Node<'t>, name: &str) -> Option<Node<'t>> {
+    /// Where the pattern starts that binds `name` for the part `inner` of `holder`.
+    fn bound_in(&self, holder: Node, inner: Node, name: &str) -> Option<usize> {
         let at = |field: &'static str| holder.field(field) == Some(inner);
         let tested = |truth: bool| self.bound_when(holder.field("condition")?, truth, name);
         match holder.kind() {
@@ -51,7 +52,7 @@ impl Resolver<'_> {
         }
     }
 
-    fn labelled<'t>(&self, holder: Node<'t>, name: &str) -> Option<Node<'t>> {
+    fn labelled(&self, holder: Node, name: &str) -> Option<usize> {
         children(holder).into_iter().filter(|part| part.kind() == "switch_label").find_map(|label| {
             let guard = children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| named_children(guard).last().copied());
             self.bound_by(label, label.end_byte(), name).or_else(|| self.bound_when(guard?, true, name))
@@ -59,17 +60,26 @@ impl Resolver<'_> {
     }
 
     /// The pattern a statement before `inner` in the same block binds for the statements after it.
-    fn bound_before<'t>(&self, block: Node<'t>, inner: Node<'t>, name: &str) -> Option<Node<'t>> {
-        let before = children(block).into_iter().take_while(|part| part.id() != inner.id());
-        before.filter_map(|statement| self.bound_after(statement, name)).last()
+    fn bound_before(&self, block: Node, inner: Node, name: &str) -> Option<usize> {
+        let key = (block.id(), name.to_string());
+        let known = self.bound.borrow().get(&key).cloned();
+        let bound = known.unwrap_or_else(|| {
+            let statements = children(block).into_iter();
+            let found = statements.filter_map(|statement| Some((statement.start_byte(), self.bound_after(statement, name)?)));
+            let found = Rc::new(found.collect::<Vec<_>>());
+            self.bound.borrow_mut().insert(key, found.clone());
+            found
+        });
+        let before = bound.partition_point(|(statement, _)| *statement < inner.start_byte());
+        bound[..before].last().map(|(_, pattern)| *pattern)
     }
 
-    fn bound_after<'t>(&self, statement: Node<'t>, name: &str) -> Option<Node<'t>> {
+    fn bound_after(&self, statement: Node, name: &str) -> Option<usize> {
         let condition = || statement.field("condition");
         match statement.kind() {
             "if_statement" => {
-                let then = self.completes(statement.field("consequence")?);
-                let otherwise = statement.field("alternative").is_none_or(|part| self.completes(part));
+                let then = completes(self, statement.field("consequence")?);
+                let otherwise = statement.field("alternative").is_none_or(|part| completes(self, part));
                 match (then, otherwise) {
                     (false, true) => self.bound_when(condition()?, false, name),
                     (true, false) => self.bound_when(condition()?, true, name),
@@ -85,7 +95,7 @@ impl Resolver<'_> {
     }
 
     /// The pattern that binds `name` when a condition is `truth`.
-    fn bound_when<'t>(&self, condition: Node<'t>, truth: bool, name: &str) -> Option<Node<'t>> {
+    fn bound_when(&self, condition: Node, truth: bool, name: &str) -> Option<usize> {
         let condition = unwrap(condition);
         match condition.kind() {
             "instanceof_expression" if truth => self.bound_by(condition, condition.end_byte(), name),
@@ -101,50 +111,38 @@ impl Resolver<'_> {
     }
 
     /// The pattern variable `name` declared by the patterns of an `instanceof` or a case label, before `end`.
-    fn bound_by<'t>(&self, holder: Node<'t>, end: usize, name: &str) -> Option<Node<'t>> {
+    fn bound_by(&self, holder: Node, end: usize, name: &str) -> Option<usize> {
         let tested = holder.field("left").map(|left| left.id());
         let mut pending = vec![holder];
         while let Some(node) = pending.pop() {
             if bound_name(node).is_some_and(|written| written.start_byte() < end && self.file.text_of(written) == name) {
-                return Some(node);
+                return Some(node.start_byte());
             }
             pending.extend(children(node).into_iter().filter(|part| Some(part.id()) != tested && part.kind() != "guard"));
         }
         None
     }
+}
 
-    /// Whether a statement can complete normally (JLS 14.22), which decides what its condition binds after it.
-    fn completes(&self, statement: Node) -> bool {
-        let body = || statement.field("body").is_none_or(|body| self.completes(body));
-        match statement.kind() {
-            "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
-            "block" => children(statement).into_iter().all(|part| self.completes(part)),
-            "if_statement" => match (statement.field("consequence"), statement.field("alternative")) {
-                (Some(then), Some(otherwise)) => self.completes(then) || self.completes(otherwise),
-                _ => true,
-            },
-            "while_statement" | "for_statement" | "do_statement" => !endless(statement),
-            "labeled_statement" => {
-                let label = statement.named_child(0).map(|label| self.file.text_of(label));
-                named_children(statement).last().is_none_or(|body| self.completes(*body) || self.breaks_to(*body, label))
-            }
-            "synchronized_statement" => body(),
-            "try_statement" | "try_with_resources_statement" => {
-                let parts = children(statement);
-                let caught = parts.iter().filter(|part| part.kind() == "catch_clause").any(|clause| clause.field("body").is_none_or(|body| self.completes(body)));
-                let finally = parts.iter().find(|part| part.kind() == "finally_clause").and_then(|clause| children(*clause).into_iter().find(|part| part.kind() == "block"));
-                (body() || caught) && finally.is_none_or(|finally| self.completes(finally))
-            }
-            _ => true,
+impl Facts for Resolver<'_> {
+    fn text(&self, node: Node) -> &str {
+        self.file.text_of(node)
+    }
+
+    fn truth(&self, condition: Node) -> Option<bool> {
+        match unwrap(condition).kind() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
         }
     }
 
-    fn breaks_to(&self, node: Node, label: Option<&str>) -> bool {
-        children(node).into_iter().any(|part| match part.kind() {
-            "break_statement" => part.named_child(0).is_some_and(|name| Some(self.file.text_of(name)) == label),
-            kind if BODIES.contains(&kind) => false,
-            _ => self.breaks_to(part, label),
-        })
+    fn exits(&self, _: Node) -> bool {
+        false
+    }
+
+    fn leaves_label(&self) -> bool {
+        true
     }
 }
 

@@ -1,6 +1,7 @@
 //! Calls that javac calls unchecked: of a member of a raw type, whose parameter types are not their own erasure, and
 //! of a method that takes a value of a raw type where its parameter has type arguments.
 use super::super::super::shown::{class_shown, method_shown};
+use super::super::varargs::arguments;
 use super::super::{UNCHECKED, Unchecked, reifiable};
 use super::{Use, raw_conversion};
 use crate::engine::source::{children, named_children, parent};
@@ -139,6 +140,3 @@ fn applied(unchecked: &Unchecked, node: Node, call: &Call) {
     unchecked.lint.report(line, UNCHECKED, format!("unchecked method invocation: {what} {} in {kind} {shown} is applied to given types", call.method.name));
 }
 
-fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
-    call.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}

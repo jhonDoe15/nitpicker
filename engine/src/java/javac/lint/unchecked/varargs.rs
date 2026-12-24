@@ -114,7 +114,7 @@ fn referenced(unchecked: &Unchecked, reference: Node) -> Option<Call> {
     Some(Call { raw: false, receiver, declaring: info.name.clone(), method: method.clone() })
 }
 
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     call.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
 }
 
@@ -148,7 +148,8 @@ fn settled_receiver(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool 
     match call.kind() {
         "object_creation_expression" if crate::java::javac::classes::diamond(unchecked.lint.file, call) => false,
         _ => {
-            let given = unchecked.lint.index.declared_arguments_as(&resolved.receiver, &resolved.declaring);
+            let receiver = unchecked.resolver.captured(&resolved.receiver);
+            let given = unchecked.lint.index.declared_arguments_as(&receiver, &resolved.declaring);
             given.is_some_and(|given| !given.is_empty() && !given.iter().any(|part| matches!(part, Type::Wildcard | Type::Bounded(..))))
         }
     }

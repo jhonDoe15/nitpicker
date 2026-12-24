@@ -48,14 +48,11 @@ fn table(count: usize) -> String {
     format!("{head}{field}{});\n}}\n", entries.join(",\n"))
 }
 
-/// The type of an expression, and for a lambda the type it is checked against, with how many types the resolver
-/// worked out for it.
-fn ask(resolver: &Resolver, node: Node) -> (String, u64) {
-    resolver.work.set(0);
+/// The type of an expression, and for a lambda the type it is checked against.
+fn ask(resolver: &Resolver, node: Node) -> String {
     let target = if node.kind() == "lambda_expression" { resolver.lambda_target(node) } else { None };
-    let work = u64::from(resolver.work.replace(0));
     let kind = resolver.type_of(node);
-    (format!("{kind:?} {target:?}"), work + u64::from(resolver.work.get()))
+    format!("{kind:?} {target:?}")
 }
 
 /// The expressions of the file in a shuffled order, the same for the same seed.
@@ -81,10 +78,9 @@ fn same_in_any_order(file: &SourceFile) -> u64 {
         let resolver = Resolver::exact(&project.index, file, &scope);
         let mut found = vec![String::new(); all.len()];
         for (at, node) in order {
-            let (answer, done) = ask(&resolver, node);
-            found[at] = answer;
-            work.set(work.get() + done);
+            found[at] = ask(&resolver, node);
         }
+        work.set(work.get() + resolver.steps.get());
         found
     };
     let first = answers(all.iter().copied().enumerate().collect());
@@ -105,12 +101,11 @@ fn types_do_not_depend_on_the_order_of_the_questions() {
     same_in_any_order(&source_file(SOURCE));
 }
 
-/// Counted in types worked out, which is the same on every machine. Twice the entries take about five times the work;
+/// Counted in types worked out, which is the same on every machine. Twice the entries take five to six times the work;
 /// typing the entries again for each other entry takes far more.
 #[test]
 fn the_work_for_a_table_of_lambdas_grows_with_its_size() {
     let (small, large) = (same_in_any_order(&source_file(&table(8))), same_in_any_order(&source_file(&table(16))));
-    println!("work {small} {large}");
     assert!(large < 8 * small, "{small} types for 8 entries, {large} for 16");
 }
 

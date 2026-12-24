@@ -20,3 +20,27 @@ class Open<K, V> {
     void anonymous() { o = new Box("s") {}; }
     void sideways(Q<K, V> both) { o = (W<K>) both; }
 }
+
+class Captured {
+    static class Slot<X> {
+        X value;
+        X get() { return value; }
+        void lists(List<X>... values) {}
+    }
+
+    static class Below<Y> extends Slot<Y> {}
+
+    static <Any> Any same(Any value) { return value; }
+
+    void spread(Slot<?> any, Below<?> below) {
+        any.lists();
+        below.lists();
+    }
+
+    Object casts(Slot<?> any, Slot<? extends CharSequence> texts, boolean flag) {
+        Object value = (Object) same(any.value);
+        CharSequence text = (CharSequence) same(texts.get());
+        var local = same(texts.get());
+        return (Object) (flag ? any.value : local);
+    }
+}

@@ -132,6 +132,9 @@ pub struct Resolver<'a> {
     pub(super) skipped: Cell<u64>,
     /// Types worked out since the outermost question began; past a limit the question is given up.
     pub(super) work: Cell<u32>,
+    /// Types worked out since the resolver was made.
+    #[cfg(test)]
+    pub(super) steps: Cell<u64>,
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
@@ -154,6 +157,8 @@ pub struct Resolver<'a> {
     simples: RefCell<HashMap<(usize, String), Option<String>>>,
     pub(super) locals: RefCell<HashMap<usize, std::rc::Rc<Vec<(String, usize, u32, u32)>>>>,
     /// The pattern variables declared in a method, lambda or class body: where each starts, its name and its type.
+    /// The patterns that bind a name after a statement of a block: where each statement and pattern starts.
+    pub(super) bound: RefCell<HashMap<(usize, String), std::rc::Rc<Vec<(usize, usize)>>>>,
     pub(super) patterns: RefCell<HashMap<usize, std::rc::Rc<Vec<(usize, String, Option<Type>)>>>>,
     /// The method each call resolved to when asked from the outside: several rules ask about the same call.
     pub(super) calls: RefCell<HashMap<usize, Option<std::rc::Rc<super::expr::Call>>>>,
@@ -222,7 +227,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -1343,6 +1348,7 @@ impl<'a> Resolver<'a> {
                         self.with_dimensions(member, kind.unwrap_or(unknown.clone()))
                     };
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
+                    let (type_parameters, type_bounds) = self.own_parameters(member);
                     let wild_formals = member.field("parameters").is_some_and(|list| self.file.text_of(list).contains('?'));
                     let wild_result = member.field("type").filter(|written| self.file.text_of(*written).contains('?'));
                     if wild_formals || wild_result.is_some() {
@@ -1362,8 +1368,8 @@ impl<'a> Resolver<'a> {
                         returns: returned(false).erased(),
                         generic_parameters,
                         generic_returns: returned(true),
-                        type_parameters: self.own_parameters(member).0,
-                        type_bounds: self.own_parameters(member).1,
+                        type_parameters,
+                        type_bounds,
                         package_private: !info.is_interface && !has(member, "public") && !has(member, "protected") && !has(member, "private"),
                         is_static: has(member, "static"),
                         is_private: has(member, "private"),

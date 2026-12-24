@@ -468,7 +468,10 @@ impl<'a> Resolver<'a> {
         let single = self.scope.static_single.get(name).into_iter().flatten();
         single.chain(&self.scope.static_on_demand).find_map(|owner| {
             let owner = if self.index.has(owner) { owner.clone() } else { self.class_name(usage, owner)? };
-            self.index.field(&owner, name).map(|(declaring, field)| (Binding::Field(Type::class(&owner), declaring, field), "field"))
+            let (declaring, field) = self.index.field(&owner, name)?;
+            let file = self.file.tree.root_node();
+            let hidden = self.pattern_over_field(usage, name, file).map(|bound| (Binding::Local(bound), "pattern"));
+            Some(hidden.unwrap_or_else(|| (Binding::Field(Type::class(&owner), declaring, field), "field")))
         })
     }
 
@@ -727,7 +730,7 @@ impl<'a> Resolver<'a> {
             let mut pending = vec![condition];
             while let Some(node) = pending.pop() {
                 match node.kind() {
-                    "parenthesized_expression" => pending.extend(node.named_child(0)),
+                    "parenthesized_expression" if unwrap(node) != node => pending.push(unwrap(node)),
                     "binary_expression" if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") => {
                         pending.extend(node.field("left"));
                         pending.extend(node.field("right"));
@@ -1070,9 +1073,15 @@ impl<'a> Resolver<'a> {
         changed.then_some(loose)
     }
 
+    fn step(&self) {
+        self.work.set(self.work.get() + 1);
+        #[cfg(test)]
+        self.steps.set(self.steps.get() + 1);
+    }
+
     /// Counts one step of work and tells whether the question in progress has used up its share.
     fn spent(&self) -> bool {
-        self.work.set(self.work.get() + 1);
+        self.step();
         self.work.get() > WORK_LIMIT
     }
 
@@ -2344,13 +2353,7 @@ impl<'a> Resolver<'a> {
                 _ => None,
             };
             if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
-                let mut inner = value;
-                while inner.kind() == "parenthesized_expression" {
-                    match inner.named_child(0) {
-                        Some(next) => inner = next,
-                        None => break,
-                    }
-                }
+                let inner = unwrap(value);
                 results.push(if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) });
             }
         });
@@ -2511,7 +2514,7 @@ impl<'a> Resolver<'a> {
         if self.work.get() > WORK_LIMIT {
             return None;
         }
-        self.work.set(self.work.get() + 1);
+        self.step();
         self.depth.set(self.depth.get() + 1);
         let before = self.skipped.get();
         let mark = self.mark_refusals();

@@ -3,7 +3,7 @@
 mod judge;
 
 use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
-use crate::engine::source::children;
+use crate::engine::source::{SourceFile, children};
 use crate::java::errorprone::nodes::position;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
@@ -73,7 +73,7 @@ fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
             let inferred = |part: &Type| matches!(part, Type::Variable(name) if call.method.type_parameters.contains(name));
             !erased && call.method.generic_returns.contains(&inferred)
         }),
-        "identifier" => var_local(unchecked, value),
+        "identifier" => var_local(unchecked.lint.file, value),
         "ternary_expression" => mixed_branches(unchecked, value),
         "switch_expression" => true,
         _ => false,
@@ -92,8 +92,7 @@ fn mixed_branches(unchecked: &Unchecked, value: Node) -> bool {
     one.is_none() || other.is_none() || (one != object && other != object && one != other && one != Some(Type::Null) && other != Some(Type::Null))
 }
 
-fn var_local(unchecked: &Unchecked, name: Node) -> bool {
-    let file = unchecked.lint.file;
+pub fn var_local(file: &SourceFile, name: Node) -> bool {
     let Some(body) = crate::engine::source::ancestor(name, &["method_declaration", "constructor_declaration", "lambda_expression", "class_body"]) else { return false };
     let mut found = false;
     crate::engine::source::walk(body, |node| {

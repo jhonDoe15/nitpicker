@@ -2,7 +2,7 @@
 //! conversions and calls. The engine reports the casts (`casts`), the varargs (`varargs`), and the uses of values of a
 //! raw type (`uses`) it can decide. `gate` hands the file back to javac at the first use it cannot, or when a type it
 //! would need is not known.
-mod casts;
+pub mod casts;
 mod gate;
 mod uses;
 mod values;
