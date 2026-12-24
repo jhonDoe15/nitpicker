@@ -35,7 +35,7 @@ function innerStatements(statement: Statement): Statement[] {
 function stepsOf(list: StatementList): Statement[] {
   return list.statements
     .flatMap((first) => [...depthFirst(first, innerStatements)])
-    .filter((statement) => !ts.isTryStatement(statement) && !ts.isEmptyStatement(statement));
+    .filter((statement) => !(ts.isTryStatement(statement) || ts.isEmptyStatement(statement)));
 }
 
 export function placeOf(node: TypeScript.Node): string | undefined {
