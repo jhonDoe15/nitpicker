@@ -35,6 +35,13 @@ describe('runRustCli', () => {
     expect(run(['--project-root', project(), '--part'])).toEqual({ code: 2, errors: PART_ERROR });
   });
 
+  it('refuses nested projects that are not a list of folders', () => {
+    expect(run(['--project-root', project(), '--nested-projects', '{}'])).toEqual({
+      code: 2,
+      errors: 'Rust analyzer failed: --nested-projects must be a JSON array of strings\n',
+    });
+  });
+
   it('needs a project root', () => {
     const { code, errors } = run([]);
 

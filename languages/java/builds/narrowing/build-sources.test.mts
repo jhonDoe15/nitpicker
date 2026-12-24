@@ -60,6 +60,23 @@ describe('the source roots a Gradle script declares', () => {
   });
 });
 
+describe('the source roots declared after a slashy string with quotes', () => {
+  it('are read as without it', () => {
+    const script = [
+      "def text = file('versions.yml').text",
+      String.raw`def found = text =~ /(?m)^\s*${DOLLAR}{name}\s*:\s*'([^']+)'/`,
+      "sourceSets { main { java { srcDirs = ['gradle'] } } }",
+    ].join('\n');
+
+    expect(rootsOf({ 'build.gradle': script })).toEqual([
+      'gradle',
+      'src/main/kotlin',
+      'src/test/java',
+      'src/test/kotlin',
+    ]);
+  });
+});
+
 describe('the source roots a POM declares', () => {
   it('are the declared directories and the ones the helper plugins add', () => {
     const pom = `<project>

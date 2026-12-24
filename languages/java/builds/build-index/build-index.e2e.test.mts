@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../adapters/java-diff.mts';
@@ -10,7 +9,6 @@ import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { indexGradleBuild } from './gradle-index.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
-const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'];
 const projectWith = useTempProjects('nitpicker-build-index-e2e-');
@@ -86,7 +84,7 @@ function mavenProject(modules: readonly string[]) {
   };
 }
 
-describe.skipIf(!(enabled && engineOn))('the build index of a Gradle build', () => {
+describe.skipIf(!enabled)('the build index of a Gradle build', () => {
   it.each([
     ['every module whole', [], []],
     [
@@ -117,7 +115,7 @@ describe.skipIf(!(enabled && engineOn))('the build index of a Gradle build', () 
   );
 });
 
-describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run', () => {
+describe.skipIf(!enabled)('the build index of a whole Gradle run', () => {
   const settings = "include 'lib', 'app'\n";
   const build = (app: string) =>
     "subprojects { apply plugin: 'java'; repositories { mavenCentral() } }\n" +
@@ -154,6 +152,28 @@ describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run',
     ).toEqual(whole);
   }, 180_000);
 
+  it('drops ThreadLocalUsage only for a class that another module makes in initializers', () => {
+    const local =
+      'private final ThreadLocal<java.util.List<String>> context = new ThreadLocal<>();';
+    const registry =
+      'package app;\npublic class App {\n' +
+      '    public static final demo.Once ONCE = new demo.Once();\n' +
+      '    public demo.Each each() { return new demo.Each(); }\n}\n';
+    const root = projectWith({
+      'lib/src/main/java/demo/Once.java': `package demo;\npublic class Once {\n    ${local}\n}\n`,
+      'lib/src/main/java/demo/Each.java': `package demo;\npublic class Each {\n    ${local}\n}\n`,
+      'app/src/main/java/app/App.java': registry,
+      'settings.gradle': settings,
+      'build.gradle': build("dependencies { implementation project(':lib') }"),
+    });
+
+    const findings = collectJavaFindings(root, { gradle, policy: { quick: true } });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'ThreadLocalUsage').map(({ path: file }) => file),
+    ).toEqual(['lib/src/main/java/demo/Each.java']);
+  }, 180_000);
+
   it('knows that a module needs another whose classes it takes as files', () => {
     const root = projectWith({
       ...SOURCES,
@@ -188,7 +208,7 @@ describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run',
   }, 180_000);
 });
 
-describe.skipIf(!(enabled && engineOn))('the build index of a Maven build', () => {
+describe.skipIf(!enabled)('the build index of a Maven build', () => {
   it.each([
     ['every module whole', [], null],
     [

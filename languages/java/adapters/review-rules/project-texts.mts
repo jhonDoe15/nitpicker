@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import {
   blankComments as untypedBlankComments,
   blankLiterals as untypedBlankLiterals,
@@ -14,6 +15,8 @@ export type TextProject = {
   readonly sourceRoots: readonly string[];
   readonly kotlinSourceRoots: readonly string[];
   readonly resourceRoots: readonly string[];
+  readonly testSourceRoots?: readonly string[] | undefined;
+  readonly kotlinTestSourceRoots?: readonly string[] | undefined;
 };
 
 export type ProjectText = {
@@ -135,6 +138,19 @@ function moduleDirectories(projects: readonly TextProject[]): string[] {
   return [...new Set(['', ...projects.map((project) => project.qualifier)])];
 }
 
+export function testRootsOf(
+  project: Pick<TextProject, 'testSourceRoots' | 'kotlinTestSourceRoots'>,
+): string[] {
+  return [...(project.testSourceRoots ?? []), ...(project.kotlinTestSourceRoots ?? [])];
+}
+
+function mainFiles(projectRoot: string, project: TextProject): string[] {
+  const tests = testRootsOf(project);
+  return [...project.sourceRoots, ...project.kotlinSourceRoots].flatMap((root) =>
+    filesUnder(pathInside(projectRoot, root)).filter(ownFilesOf(projectRoot, root, tests)),
+  );
+}
+
 export function readProjectTexts(
   projectRoot: string,
   projects: readonly TextProject[],
@@ -142,14 +158,11 @@ export function readProjectTexts(
   function inProject(relative: string): string {
     return pathInside(projectRoot, relative);
   }
-  const sourceRoots = projects.flatMap((project) => [
-    ...project.sourceRoots,
-    ...project.kotlinSourceRoots,
-  ]);
   const resourceRoots = projects.flatMap((project) => project.resourceRoots);
   const directories = moduleDirectories(projects);
   const files = [
-    ...[...sourceRoots, ...resourceRoots].flatMap((root) => filesUnder(inProject(root))),
+    ...projects.flatMap((project) => mainFiles(projectRoot, project)),
+    ...resourceRoots.flatMap((root) => filesUnder(inProject(root))),
     ...directories.flatMap((directory) => filesUnder(inProject(path.join(directory, WEBAPP_ROOT)))),
     ...directories.flatMap((directory) => filesUnder(inProject(path.join(directory, CONFIG_ROOT)))),
     ...directories.flatMap((directory) => filesIn(inProject(directory || '.'))),

@@ -87,6 +87,7 @@
   "structure/restated-list": ["maintainability"],
   "structure/restated-schema": ["maintainability"],
   "structure/second-library": ["maintainability"],
+  "structure/repeated-hook-logic": ["maintainability", "react"],
   "structure/conflicting-default": ["bug"],
   "structure/helper-copy": ["maintainability", "simplification"],
   "structure/list-item-fetch": ["performance", "react"],

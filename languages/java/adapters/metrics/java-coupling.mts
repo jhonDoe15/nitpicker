@@ -20,6 +20,7 @@ import type {
   FeatureRole,
 } from './java-coupling-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { underRoot } from '../../builds/paths/module-path.mts';
 
 function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
   return findingsOf(callUntyped(untyped, ...args));
@@ -99,7 +100,7 @@ function conventionalFile(
   { projectRoot, sourceRoots }: { projectRoot: string; sourceRoots: readonly string[] },
 ): string {
   const relative = `${className.replaceAll('.', '/')}.java`;
-  const candidates = sourceRoots.map((root) => `${root}/${relative}`);
+  const candidates = sourceRoots.map((root) => underRoot(root, relative));
   return (
     candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ??
     candidates[0] ??

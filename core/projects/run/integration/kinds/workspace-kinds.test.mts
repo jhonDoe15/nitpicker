@@ -6,6 +6,7 @@ import { fakeAnalyzer } from '../../../../command/test-support/cli-harness.mts';
 import {
   projectFiles,
   useMonorepoFixtures,
+  violation,
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { manifest } from '../../test-support/package-manifest.mts';
@@ -294,6 +295,25 @@ describe('TypeScript projects wired through tsconfig paths', () => {
       '  run  apps/web (typescript): depends on libs/ui (tsconfig paths)',
       '  run  libs/ui (typescript): 1 changed file',
     ]);
+  });
+});
+
+describe('a project that is new in the change', () => {
+  it('starts from an empty base instead of analyzing a folder the base does not have', async () => {
+    const root = repository({
+      'nitpicker.config.json': JSON.stringify({ projects: ['services/*'] }),
+      ...projectFiles('services/orders', { 'pyproject.toml': '[project]\nname = "orders"\n' }),
+    });
+    writeFiles(root, {
+      ...projectFiles('services/users', { 'pyproject.toml': '[project]\nname = "users"\n' }),
+      'services/users/src/a.ts': violation('new-project'),
+    });
+
+    const result = await run(root);
+
+    expect(statuses(result)).toEqual({ 'services/orders': 'skipped', 'services/users': 'failed' });
+    expect(result.json('services/users/new-findings.json')).toHaveLength(1);
+    expect(result.out).not.toContain('tool error');
   });
 });
 

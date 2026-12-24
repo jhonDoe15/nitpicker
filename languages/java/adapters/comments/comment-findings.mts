@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import path from 'node:path';
 import { hash, occurrenceCounter, projectFilesUnder } from '../typed/finding-views.mts';
 import { lineOf } from '../suppressions/java-suppressions.mts';
@@ -77,6 +78,7 @@ export function readCommentFindings(
   return sourceRoots.flatMap((sourceRoot) =>
     projectFilesUnder(path.join(projectRoot, sourceRoot))
       .filter((file) => file.endsWith('.java'))
+      .filter(ownFilesOf(projectRoot, sourceRoot, sourceRoots))
       .sort()
       .flatMap((file) =>
         commentFindings(

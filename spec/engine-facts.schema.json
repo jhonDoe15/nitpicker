@@ -2195,7 +2195,8 @@
         "handBacks",
         "findings",
         "modules",
-        "nameBytes"
+        "nameBytes",
+        "boundedThreadLocals"
       ],
       "properties": {
         "schemaVersion": {
@@ -2236,7 +2237,19 @@
             "additionalProperties": false
           }
         },
-        "nameBytes": { "type": "integer" }
+        "nameBytes": { "type": "integer" },
+        "boundedThreadLocals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "line"],
+            "properties": {
+              "source": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          }
+        }
       },
       "additionalProperties": false,
       "description": "The report a build session writes for `finish`: the counters of the build index."

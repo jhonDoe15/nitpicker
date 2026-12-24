@@ -81,14 +81,14 @@ tasks.register('nitpickerLint') {
     dependsOn { project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } }
     onlyIf {
         def sets = [sourceSets.main] + project.ext.nitpickerTestSourceSets()
-        sets.any { !it.allJava.matching { include '**/*.java' }.isEmpty() } ||
+        sets.any { !project.ext.nitpickerOutsideBuild(it.allJava).matching { include '**/*.java' }.isEmpty() } ||
             sourceSets.main.output.classesDirs.files.any {
                 it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
             }
     }
     doLast { task ->
         def compile = tasks.named('compileJava').get()
-        def testSets = project.ext.nitpickerTestSourceSets().findAll { !it.allJava.files.isEmpty() }
+        def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
         def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
         def testClassDirs = testSets.collectMany { it.output.classesDirs.files }
         def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
@@ -101,7 +101,7 @@ tasks.register('nitpickerLint') {
                 root            : analysisRoot.absolutePath,
                 basedir         : projectDir.absolutePath,
                 reportRoot      : analysisRoot.absolutePath,
-                sources         : pathsOf(sourceSets.main.allJava.files),
+                sources         : pathsOf(project.ext.nitpickerOutsideBuild(sourceSets.main.allJava).files),
                 generatedSources: generated == null ? [] : [generated.absolutePath],
                 classDirectory  : compile.destinationDirectory.get().asFile.absolutePath,
                 classpath       : pathsOf(compile.classpath.files),
@@ -113,7 +113,7 @@ tasks.register('nitpickerLint') {
                 capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
             ] + (testCompiles.isEmpty() ? [:] : [
                 test            : [
-                    sources         : pathsOf(testSets.collectMany { it.allJava.files }.unique()),
+                    sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
                     generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
                         .findAll { it != null }),
                     classDirectory  : testCompiles[0].destinationDirectory.get().asFile.absolutePath,

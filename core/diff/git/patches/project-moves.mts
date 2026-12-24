@@ -13,7 +13,16 @@ export type ProjectRequest = {
   readonly changes?: RepositoryChanges | undefined;
 };
 
-const PROJECT_MARKERS = ['nitpicker.config.json', 'package.json'];
+const PROJECT_MARKERS = [
+  'nitpicker.config.json',
+  'package.json',
+  'Cargo.toml',
+  'pyproject.toml',
+  'go.mod',
+  'pom.xml',
+  'build.gradle',
+  'build.gradle.kts',
+];
 
 export function resolveBaseProjectPath({
   repositoryRoot,

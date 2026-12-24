@@ -27,7 +27,6 @@ tasks.register('nitpickerJacoco', JacocoReport) {
     dependsOn testTask
     executionData(testTask)
     classDirectories.setFrom(mainClasses)
-    sourceDirectories.setFrom(sourceRoots)
     reports {
         xml.required = true
         xml.outputLocation = reportDir.map { it.file('jacoco.xml') }

@@ -5,6 +5,7 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { indexGradleBuild } from './gradle-index.mts';
 import { indexMavenBuild } from './maven-index.mts';
+import { settledByIndex } from './settle.mts';
 import { INDEX_REPORT, indexBuild, type Runner } from './index-run.mts';
 
 type Sent = { readonly runs: { requests: string[]; plan: string }[]; status: number };
@@ -234,5 +235,39 @@ describe('indexMavenBuild', () => {
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },
     ]);
+  });
+});
+
+describe('settledByIndex', () => {
+  const finding = (rule: string, file: string, line: number) => ({
+    tool: 'errorprone',
+    rule,
+    path: file,
+    location: { line },
+  });
+
+  it('drops only ThreadLocalUsage inside a field the index calls bounded', () => {
+    const root = projectWith({ 'A.java': '', 'B.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    const bounded = { source: path.join(root, 'A.java'), line: 4 };
+    writeFileSync(report, JSON.stringify({ boundedThreadLocals: [bounded] }));
+    const kept = [
+      finding('ThreadLocalUsage', 'A.java', 9),
+      finding('ThreadLocalUsage', 'B.java', 3),
+      finding('OtherCheck', 'A.java', 3),
+    ];
+
+    const found = [finding('ThreadLocalUsage', 'A.java', 4), ...kept];
+
+    expect(settledByIndex(found, { projectRoot: root, report })).toEqual(kept);
+  });
+
+  it('keeps every finding without a report', () => {
+    const root = projectWith({ 'A.java': '' });
+    const found = [finding('ThreadLocalUsage', 'A.java', 4)];
+
+    expect(
+      settledByIndex(found, { projectRoot: root, report: path.join(root, INDEX_REPORT) }),
+    ).toEqual(found);
   });
 });
