@@ -1,9 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../security/security-values.mts';
 import { hasArrayType } from '../support/checked-types.mts';
+import { findVariable } from '../analysis/constant-resolution.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
-import { contains, isNode } from '../typed/node-views.mts';
-import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { contains, nameOf } from '../typed/node-views.mts';
 import { calleeName } from '../typed/syntax-views.mts';
 import { childrenOf, type EnclosingLoop, type LoopNode } from './loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -39,12 +39,29 @@ function forOfChunks(
   loop: TSESTree.ForOfStatement,
 ): readonly TSESLint.Scope.Variable[] {
   const { left, right } = loop;
-  if (left.type !== AST_NODE_TYPES.VariableDeclaration) {
+  const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
+  if (!isChunkSource(right) && !isTypedChunk(context, item)) {
     return [];
   }
-  const [declarator] = left.declarations;
-  const isChunk = isChunkSource(right) || isTypedChunk(context, declarator.id);
-  return isChunk ? declaredIn(context, left) : [];
+  if (left.type === AST_NODE_TYPES.VariableDeclaration) {
+    return declaredIn(context, left);
+  }
+  const variable =
+    left.type === AST_NODE_TYPES.Identifier ? findVariable(context, left, left.name) : undefined;
+  return variable === undefined ? [] : [variable];
+}
+
+function iteratedBy(callback: FunctionNode): TSESTree.Node | undefined {
+  const call = callback.parent;
+  if (
+    call.type !== AST_NODE_TYPES.CallExpression ||
+    call.callee.type !== AST_NODE_TYPES.MemberExpression
+  ) {
+    return undefined;
+  }
+  const { object } = call.callee;
+  const mapsFrom = calleeName(call.callee) === 'from' && nameOf(object) === 'Array';
+  return mapsFrom ? call.arguments[0] : object;
 }
 
 function callbackChunks(
@@ -52,9 +69,10 @@ function callbackChunks(
   callback: FunctionNode,
 ): readonly TSESLint.Scope.Variable[] {
   const [param] = callback.params;
-  const iterables = [fieldOf(fieldOf(callback.parent, 'callee'), 'object')].filter(isNode);
+  const iterable = iteratedBy(callback);
   const isChunk =
-    param !== undefined && (iterables.some(isChunkSource) || isTypedChunk(context, param));
+    param !== undefined &&
+    ((iterable !== undefined && isChunkSource(iterable)) || isTypedChunk(context, param));
   return isChunk
     ? declaredIn(context, callback).filter((variable) =>
         variable.defs.some((def) => contains(param, def.name)),
