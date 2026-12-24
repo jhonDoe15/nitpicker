@@ -35,6 +35,7 @@ public final class Chain {
       KtExpression first, Predicate<KtCallExpression> throwing) {
     Chain chain = new Chain(throwing);
     KtExpression whole = chain.follow(first);
+    chain.fallback(whole);
     chain.place(whole);
     chain.target(whole);
     return chain.data;
@@ -62,14 +63,16 @@ public final class Chain {
     return selector instanceof KtCallExpression call && throwing.test(call);
   }
 
-  private void place(KtExpression whole) {
-    PsiElement parent = whole.getParent();
-    if (parent instanceof KtBinaryExpression elvis
+  private void fallback(KtExpression whole) {
+    if (whole.getParent() instanceof KtBinaryExpression elvis
         && elvis.getLeft() == whole
         && elvis.getOperationToken() == KtTokens.ELVIS) {
       data.put("elvis", clip(elvis.getRight()));
     }
-    boolean statement = parent instanceof KtBlockExpression;
+  }
+
+  private void place(KtExpression whole) {
+    boolean statement = whole.getParent() instanceof KtBlockExpression;
     KtExpression settled = Positions.settled(whole);
     boolean branch = !statement && Positions.statementPosition(settled);
     data.put("statement", statement ? true : null);
