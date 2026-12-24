@@ -671,6 +671,13 @@ the Python preset, `pmd/MixedTimeUnits` and `pmd/EpochNarrowedToInt` in the Java
 Maven; the overlap keeps `pmd/MixedTimeUnits` over Error Prone's `TimeUnitMismatch`) and
 `kotlin-source/TimeUnitMismatch` in the Kotlin preset. The Go preset has no own rule engine yet.
 
+Early answers: `nitpicker/no-full-list-for-early-answer` and `nitpicker/no-key-list-lookup` (production source, in
+`eslint-lint`, type-aware, engine only, report-only) report a list filtered, mapped or reversed to the end before a question
+a few elements answer, and every key of an object, map or set listed on each pass of a loop to test for one. Both read
+the engine's table of equal forms and report only where every condition of the pair is visible: no effects, no callback
+that could throw where it would run less often, a real array, plain object, `Map` or `Set` by type, no `NaN`, `undefined`,
+hole or type guard that would change the answer, and a library that has the shorter form.
+
 Costly collection forms: `nitpicker/no-costly-collection-form` (production source, in `eslint-lint`)
 reports three forms with a cheaper equivalent: an array that is appended to and searched with
 `includes`, `indexOf` or an identity `some` inside a loop, callback or recursive function (a `Set`); a

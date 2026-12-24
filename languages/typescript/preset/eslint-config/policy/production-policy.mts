@@ -124,6 +124,7 @@ function productionRules({ react, routeHandlers }: ProductionScope): RuleEntries
     'nitpicker/no-collected-stream-rows': 'error',
     'nitpicker/no-wasted-collection-step': 'error',
     'nitpicker/no-full-list-for-early-answer': 'error',
+    'nitpicker/no-key-list-lookup': 'error',
     'nitpicker/no-raw-http-value': 'error',
     'nitpicker/no-repeated-string-literal': 'error',
     'nitpicker/no-hardcoded-secret': 'error',

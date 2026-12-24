@@ -32,6 +32,7 @@ describe('report-only ESLint rules', () => {
     ['nitpicker/no-presence-truthiness', 'descriptive'],
     ['nitpicker/no-empty-every-signal', 'descriptive'],
     ['nitpicker/no-full-list-for-early-answer', 'descriptive'],
+    ['nitpicker/no-key-list-lookup', 'descriptive'],
     ['nitpicker/no-decided-condition', 'enforceable'],
   ])('classifies %s as %s', (ruleId, expected) => {
     expect(classificationOf(ruleId)).toBe(expected);

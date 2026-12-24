@@ -156,6 +156,5 @@ export const partLoaders: RuleLoaders = {
   'no-interval-polling-in-tests': () =>
     import('../../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts'),
   'no-io-in-loop': () => import('../../rules/loops/no-io-in-loop.mts'),
-  'no-keyword-regex-over-source': () =>
-    import('../../rules/source-text/no-keyword-regex-over-source.mts'),
+  'no-key-list-lookup': () => import('../../rules/equal-forms/no-key-list-lookup.mts'),
 };

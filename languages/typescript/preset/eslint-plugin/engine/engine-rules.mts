@@ -196,6 +196,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-unscoped-record-access', TYPED],
   ['no-optional-orm-filter', TYPED],
   ['no-full-list-for-early-answer', TYPED],
+  ['no-key-list-lookup', TYPED],
   ['no-unatomic-writes', { facts: jsonFacts('orms', 'opensTransactions') }],
   ['no-unbounded-query-array', {}],
   ['no-unordered-query', {}],

@@ -97,7 +97,7 @@ import { rule as ruleNoInternalModuleMocks } from '../../rules/test-runtime/asse
 import { rule as ruleNoInterpolatedLogMessage } from '../../rules/logging/interpolation/no-interpolated-log-message.mts';
 import { rule as ruleNoIntervalPollingInTests } from '../../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
 import { rule as ruleNoIoInLoop } from '../../rules/loops/no-io-in-loop.mts';
-import { rule as ruleNoKeywordRegexOverSource } from '../../rules/source-text/no-keyword-regex-over-source.mts';
+import { rule as ruleNoKeyListLookup } from '../../rules/equal-forms/no-key-list-lookup.mts';
 
 export const partRules = {
   'bounded-container-teardown': ruleBoundedContainerTeardown,
@@ -199,5 +199,5 @@ export const partRules = {
   'no-interpolated-log-message': ruleNoInterpolatedLogMessage,
   'no-interval-polling-in-tests': ruleNoIntervalPollingInTests,
   'no-io-in-loop': ruleNoIoInLoop,
-  'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
+  'no-key-list-lookup': ruleNoKeyListLookup,
 };

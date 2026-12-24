@@ -1,3 +1,4 @@
+import { rule as ruleNoKeywordRegexOverSource } from '../../rules/source-text/no-keyword-regex-over-source.mts';
 import { rule as ruleNoKnownValueWidening } from '../../rules/widening/no-known-value-widening.mts';
 import { rule as ruleNoLazyRelationInLoop } from '../../rules/effects/no-lazy-relation-in-loop.mts';
 import { rule as ruleNoListenOnAllInterfaces } from '../../rules/listeners/no-listen-on-all-interfaces.mts';
@@ -97,9 +98,9 @@ import { rule as ruleNoStaleRetryAfterConflict } from '../../rules/writes/stale-
 import { rule as ruleNoStatPerListedEntry } from '../../rules/repeated-work/listings/no-stat-per-listed-entry.mts';
 import { rule as ruleNoStatusOnlySpawnCheck } from '../../rules/processes/results/no-status-only-spawn-check.mts';
 import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
-import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-regex.mts';
 
 export const partRules = {
+  'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
   'no-known-value-widening': ruleNoKnownValueWidening,
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-stat-per-listed-entry': ruleNoStatPerListedEntry,
   'no-status-only-spawn-check': ruleNoStatusOnlySpawnCheck,
   'no-stderr-as-failure': ruleNoStderrAsFailure,
-  'no-string-as-regex': ruleNoStringAsRegex,
 };

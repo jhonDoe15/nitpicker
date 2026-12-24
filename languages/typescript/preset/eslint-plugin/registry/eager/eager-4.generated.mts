@@ -1,3 +1,4 @@
+import { rule as ruleReactNoRenderSideEffect } from '../../rules/react/purity/react-no-render-side-effect.mts';
 import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/react-no-stale-state-update.mts';
 import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
 import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
@@ -39,6 +40,7 @@ import { rule as ruleUnboundedReactiveFanOut } from '../../rules/concurrency/rea
 import { rule as ruleUntestedRoundTrip } from '../../rules/round-trips/untested-round-trip.mts';
 
 export const partRules = {
+  'react-no-render-side-effect': ruleReactNoRenderSideEffect,
   'react-no-stale-state-update': ruleReactNoStaleStateUpdate,
   'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
   'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,

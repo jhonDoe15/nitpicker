@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-string-as-regex': () => import('../../rules/regex/no-string-as-regex.mts'),
   'no-string-length-as-byte-count': () =>
     import('../../rules/byte-limits/no-string-length-as-byte-count.mts'),
   'no-subtree-search-per-ancestor': () =>
@@ -156,6 +157,4 @@ export const partLoaders: RuleLoaders = {
   'react-no-out-of-order-response': () =>
     import('../../rules/react/responses/react-no-out-of-order-response.mts'),
   'react-no-random-key': () => import('../../rules/react/render/react-no-random-key.mts'),
-  'react-no-render-side-effect': () =>
-    import('../../rules/react/purity/react-no-render-side-effect.mts'),
 };

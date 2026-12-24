@@ -1,6 +1,8 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'react-no-render-side-effect': () =>
+    import('../../rules/react/purity/react-no-render-side-effect.mts'),
   'react-no-stale-state-update': () =>
     import('../../rules/react/state/react-no-stale-state-update.mts'),
   'react-no-uncached-use-promise': () =>

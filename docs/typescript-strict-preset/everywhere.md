@@ -456,6 +456,23 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   The same stream forms run as `pmd/RedundantStreamStep` (Java), the detekt rules
   `UseAnyOrNoneInsteadOfFind` and `UnnecessaryFilter` (Kotlin) and ruff `C4`, `PERF` and `RUF015`
   (Python).
+- `nitpicker/no-full-list-for-early-answer` and `nitpicker/no-key-list-lookup` (type-aware, `strictNullChecks`,
+  production source; report-only: their findings print as design notes and never fail the change; they run in the
+  engine only, so without it they report nothing): code whose answer a shorter form gives without building a list.
+  The first reports `filter(a)` before `some`, `every`, `find`, `at(-1)` or `pop()`, `map(f)` before `includes`,
+  `some` or `every`, and a copied and reversed list before `find`; allowed forms: one `some`, `every` or `find` that
+  asks both tests, and `findLast`. The second reports `Object.keys(o).includes(k)`, `[...map.keys()].includes(k)`,
+  `[...set].includes(k)` and the same question asked with `some((x) => x === k)`, in a loop body or a callback that runs
+  per element; allowed forms: `Object.hasOwn(o, k)`, `map.has(k)` and `set.has(k)`. Both read one table of equal forms,
+  in which each pair names what must hold for the two forms to give the same answer, and they stay silent when one of
+  those conditions cannot be seen in the file or its types:
+  - the list is an array by its type, not a tuple or a list written out in the code, and has no holes where that matters;
+  - the callbacks are written in the call or in the same file, write nothing and call only functions whose code is
+    visible or known. A callback that would run fewer times cannot throw either (no `!`, no property of `list[0]`);
+  - the second callback does not read the index or the list, and is no type guard where `find` would lose the type;
+  - the wanted value cannot be `NaN` or `undefined` where the forms differ on it, and a key is a string;
+  - the object is plain data by its type: not a class, a list, a function, an error or `any`;
+  - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
 - TypeScript and JavaScript have no map collector that fails on an `undefined` or `null` value (the Java
   `pmd/NullMapValue` rule for `Collectors.toMap`): `Object.fromEntries` and `Map` accept both, so no rule covers it.
 - `nitpicker/no-raw-http-value`: HTTP text compared by exact case or split by hand, in all production

@@ -2571,6 +2571,18 @@
             }
           }
         },
+        "no-key-list-lookup": {
+          "file": "rules/equal-forms/no-key-list-lookup.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report every key of an object, map or set listed on each pass to test for one",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
+          }
+        },
         "no-keyword-regex-over-source": {
           "file": "rules/source-text/no-keyword-regex-over-source.mjs",
           "meta": {
