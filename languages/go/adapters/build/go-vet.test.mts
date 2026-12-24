@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildFlags, vet, VET_REPORT } from './go-vet.mts';
-import { vetFindings } from '../typed/go-report-readers.mts';
+import { buildFlags, vet, VET_REPORT, vetFindings } from './go-vet.mts';
 import { createGoContext } from '../go-steps.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 

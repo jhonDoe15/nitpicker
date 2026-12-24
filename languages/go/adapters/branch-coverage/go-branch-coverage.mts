@@ -1,4 +1,4 @@
-import { blockAt, blockStartingIn } from '../typed/go-readers.mts';
+import { blockAt, blockStartingIn } from './coverage-profile.mts';
 import {
   branchCoverageFindings,
   formatAgnosticText,

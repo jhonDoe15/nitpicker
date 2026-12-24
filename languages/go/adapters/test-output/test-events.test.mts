@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseTestEvents, testRunFindings } from '../typed/go-readers.mts';
+import { parseTestEvents } from './test-events.mts';
+import { testRunFindings } from '../tests/go-test.mts';
 
 const event = (fields: object) => JSON.stringify({ Time: '2026-10-22T20:10:48Z', ...fields });
 
