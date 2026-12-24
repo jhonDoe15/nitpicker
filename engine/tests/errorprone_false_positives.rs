@@ -413,3 +413,26 @@ fn unused_method_skips_methods_that_jackson_reads_by_their_annotation() {
     files.push(("e/Provider.java", MIXIN));
     assert_eq!(lines("UnusedMethod", &files, &[]), vec![16, 17, 21]);
 }
+
+#[test]
+fn unused_method_reads_the_package_of_a_jackson_annotation_and_reports_the_rest() {
+    let source = "package e;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import tools.jackson.databind.annotation.JsonSerialize;
+
+class Order {
+  @JsonSerialize private Object getTotal() { return null; }
+  @com.fasterxml.jackson.annotation.JsonAnyGetter private Object getOthers() { return null; }
+  @JsonIgnore private Order(int spare) {}
+  @JsonNaming private Object getName() { return null; }
+  Order() {}
+  @interface JsonNaming {}
+}
+";
+    let mut files = JACKSON.to_vec();
+    let newer = "package tools.jackson.databind.annotation; public @interface JsonSerialize {}";
+    files.push(("tools/jackson/databind/annotation/JsonSerialize.java", newer));
+    files.push(("e/Order.java", source));
+    assert_eq!(lines("UnusedMethod", &files, &[]), vec![9, 10]);
+}

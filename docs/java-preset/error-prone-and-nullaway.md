@@ -970,7 +970,10 @@ no fixture.
   type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
   strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
   mapping annotations, nor annotations on fields), and Stapler web methods
-  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept. A method with any annotation
+  of `com.fasterxml.jackson.annotation`, `com.fasterxml.jackson.databind.annotation` or
+  `tools.jackson.databind.annotation` (Jackson 3) is used too, since Jackson finds it through the annotation, also a
+  private one (#6209); Error Prone keeps only `@JsonCreator`, `@JsonProperty`, `@JsonSetter` and `@JsonValue`.
 - `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
