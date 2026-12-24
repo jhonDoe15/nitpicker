@@ -2,6 +2,7 @@ mod cli;
 mod context;
 mod custom;
 mod engine;
+mod git_commands;
 mod helpers;
 mod java;
 mod migrations;

@@ -75,6 +75,7 @@ const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
 /** Reads the test sources against the classes of the run, which the engine call holds together. */
 export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
+export const GIT_ENVIRONMENT_RULE = 'GitWithInheritedEnvironmentInTest';
 
 export function enginePlanOf(
   plan: unknown,
@@ -100,7 +101,7 @@ export function enginePlanOf(
 }
 
 function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
-  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE];
+  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE, GIT_ENVIRONMENT_RULE];
   return mainSources.length === 0
     ? ['--rules', always.join(',')]
     : [

@@ -7,6 +7,7 @@ pub mod loops;
 pub mod memory;
 pub mod order;
 pub mod per_item;
+pub mod repository;
 pub mod serde;
 pub mod shape;
 pub mod sql;
@@ -47,6 +48,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(sql::UncommittedTransaction),
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
+        Box::new(repository::InheritedGitEnvironment),
     ]
 }
 

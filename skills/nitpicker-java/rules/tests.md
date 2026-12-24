@@ -77,6 +77,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `@AfterEach`/`@AfterAll`.
 - Test through the interface: never read a private field or call a private method with `ReflectionTestUtils`
   (`ReflectionOnPrivateMemberInTest`).
+- A test that runs `git` in a folder of its own removes git's variables from the process first
+  (`GitWithInheritedEnvironmentInTest`): `builder.environment().keySet().removeIf(name -> name.startsWith("GIT_"))`. Under a
+  git hook `GIT_DIR` would point the command at your own repository.
 - No real clock, unseeded randomness or network in tests (`RealClockInTest`, `RandomInTest`, `NetworkInTest`): pass the
   subject a `Clock.fixed(...)` or a fixed `Instant` instead of `Instant.now()`/`LocalDate.now()`/
   `System.currentTimeMillis()`; use `new Random(42)` and fixed values instead of `new Random()`, `Math.random()` or

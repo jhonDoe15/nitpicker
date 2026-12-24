@@ -93,6 +93,14 @@ const RULES: readonly RuleText[] = [
     allowed: 'Add a per-call counter to the name, or make a new folder for each call.',
   },
   {
+    rule: 'no-inherited-git-environment-in-tests',
+    summary:
+      'Test code that runs a writing or unreadable `git` command in another folder with the parent environment.',
+    why: 'Under a git hook `GIT_DIR` wins over the folder, so the write lands in the repository the hook runs in.',
+    allowed:
+      'Call `env_remove` for every `GIT_` variable before the command runs. A file that names those variables or clears the environment is left alone.',
+  },
+  {
     rule: 'no-http-client-without-timeout',
     summary:
       'A `reqwest` async client or a `ureq` agent built in a file that sets no time limit anywhere.',
@@ -203,6 +211,7 @@ export const RUST_TEST_RULE_IDS: readonly string[] = [
   'no-shared-temp-path-in-tests',
   'no-test-without-assertion',
   'no-sleep-before-assertion-in-tests',
+  'no-inherited-git-environment-in-tests',
 ];
 
 export function rustRuleEntries(): RuleEntry[] {
