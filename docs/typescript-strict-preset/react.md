@@ -607,6 +607,13 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   that adopts an icon package does not report every old svg. Existing files are baselined by path. A
   new icon or illustration that is a design decision needs an exception for the file.
 
+## Known upstream bugs
+
+- Rules that work out a constant's value (`react-x`, `react-dom`, `react-web-api` and `regexp` rules)
+  read the names in its initializer where the initializer stands. The plugins look those names up
+  from the place that uses the constant, so with `const x = 1; const a = x;` they take `a` for 2
+  inside a block that declares its own `const x = 2`. The preset does not copy this.
+
 ## Known differences from the original rules
 
 The maintainers decided in #3900 that a rule is hardened against false positives even where it then
@@ -728,7 +735,9 @@ setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter 
   library forces: `nitpicker/no-promise-chain`).
 
 `eslint-plugin-regexp` (MIT) supplies the `regexp/` rules (super-linear backtracking, the `g` and
-`y` flags, and dead or redundant pattern parts) in every project, React or not.
+`y` flags, and dead or redundant pattern parts) in every project, React or not. Where a rule's message
+or fix would hold half of a character such as an emoji, the message shows that half as an escape
+(`\ude00`), and the fix rewrites the whole character or is left out.
 
 The plugins are `eslint-plugin-react-hooks`, `eslint-plugin-react-x`, `eslint-plugin-react-dom` and
 `eslint-plugin-react-web-api` (the last three are eslint-react, MIT, pinned to one version),

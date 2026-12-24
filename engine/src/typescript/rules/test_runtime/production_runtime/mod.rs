@@ -4,6 +4,7 @@
 //! is reported only when none of its runtime imports reaches production code (one `not-production-runtime` question
 //! each) and none of its module sources is a browser test library (one `not-browser-test-module` question each).
 //! Whether the file is exempt by its path or the `exemptPattern` option arrives as the `exempt` setting.
+use crate::typescript::hashbang;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
@@ -74,7 +75,7 @@ fn runtime_sources(context: &Context) -> Vec<String> {
 
 /// Where typescript-estree starts the program: at its first token, after white space, comments and a hashbang.
 pub fn first_token(text: &str) -> usize {
-    let mut at = if text.starts_with("#!") { text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len()) } else { 0 };
+    let mut at = hashbang(text).map_or(0, |line| line.end);
     loop {
         let rest = &text[at..];
         let Some(next) = rest.chars().next() else { return at };

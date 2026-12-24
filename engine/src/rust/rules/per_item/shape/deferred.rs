@@ -10,14 +10,14 @@ const ONCE: &[&str] = &[
 const KEPT: &[&str] = &["cached", "memoize", "once"];
 const APART: &[&str] = &["tests", "benches", "examples"];
 
-pub fn package_root(path: &Path) -> Option<&Path> {
-    path.ancestors().skip(1).find(|folder| folder.join("Cargo.toml").is_file())
+pub fn in_package(file: &SourceFile) -> (Option<&Path>, &Path) {
+    let path = Path::new(&file.path);
+    let root = path.ancestors().skip(1).find(|folder| folder.join("Cargo.toml").is_file());
+    (root, root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path))
 }
 
 pub fn skipped_file(file: &SourceFile) -> bool {
-    let path = Path::new(&file.path);
-    let root = package_root(path);
-    let within = root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path);
+    let (_, within) = in_package(file);
     within.components().next().is_some_and(|first| APART.iter().any(|apart| first.as_os_str() == *apart))
 }
 

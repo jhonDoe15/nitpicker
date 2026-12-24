@@ -8,10 +8,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Ty;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 
 public final class Uses {
   private static final class Use {
@@ -25,7 +25,7 @@ public final class Uses {
   public Uses(Ctx ctx, Fun function) {
     for (int i = 0; i < function.params.size(); i++) {
       Ty type = ctx.names.resolve(function.params.get(i).getTypeReference(), function.owner.source);
-      if (type.project() && type.owner.listed && Kinds.usable(type.owner) && !function.params.get(i).isVarArg()) {
+      if (type.project() && type.owner.listed() && Kinds.usable(type.owner) && !function.params.get(i).isVarArg()) {
         byParam.put(i, new Use());
       }
     }

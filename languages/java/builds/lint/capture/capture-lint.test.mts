@@ -206,14 +206,15 @@ describe('answeredWith', () => {
     expect(answeredWith(undefined, ['A.java', 'B.java'], capturedAs)).toEqual({
       warnings: 'captured\n',
       handed: ['Left.java'],
+      needed: [],
     });
     expect(asked).toEqual([['A.java', 'B.java']]);
   });
 
   it('keeps the engine answer when it handed nothing back or the capture cannot answer', () => {
     asked.length = 0;
-    const whole = { warnings: 'engine\n', handed: [] };
-    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+    const whole = { warnings: 'engine\n', handed: [], needed: [] };
+    const partial = { warnings: 'engine\n', handed: ['A.java'], needed: [] };
 
     expect(answeredWith(whole, ['A.java'], capturedAs)).toBe(whole);
     expect(answeredWith(partial, ['A.java'], () => undefined)).toBe(partial);
@@ -222,12 +223,25 @@ describe('answeredWith', () => {
 
   it('adds the capture warnings for the files the engine handed back', () => {
     asked.length = 0;
-    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+    const partial = { warnings: 'engine\n', handed: ['A.java'], needed: [] };
 
     expect(answeredWith(partial, ['A.java', 'B.java'], capturedAs)).toEqual({
       warnings: 'engine\ncaptured\n',
       handed: ['Left.java'],
+      needed: [],
     });
     expect(asked).toEqual([['A.java']]);
+  });
+
+  it('drops the capture warnings for casts the engine found needed', () => {
+    const needed = ['A.java:3: warning: [cast] redundant cast to List'];
+    const kept = 'A.java:4: warning: [cast] redundant cast to List\n';
+
+    expect(
+      answeredWith({ warnings: 'engine\n', handed: ['A.java'], needed }, ['A.java'], () => ({
+        warnings: `${needed.join('')}\n${kept}`,
+        handed: ['Left.java'],
+      })),
+    ).toEqual({ warnings: `engine\n${kept}`, handed: ['Left.java'], needed });
   });
 });

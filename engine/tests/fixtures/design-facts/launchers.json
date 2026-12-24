@@ -1,0 +1,24 @@
+{
+  "modules": [
+    {"file": "src/main/java/start/Array.java", "role": "production", "entry": true},
+    {"file": "src/main/java/start/Bare.java", "role": "production", "entry": true},
+    {"file": "src/main/java/start/Counted.java", "role": "production"},
+    {"file": "src/main/java/start/Hidden.java", "role": "production"},
+    {"file": "src/main/java/start/Named.java", "role": "production"},
+    {"file": "src/main/java/start/Nested.java", "role": "production"},
+    {"file": "src/main/java/start/Pair.java", "role": "production"},
+    {"file": "src/main/java/start/Spread.java", "role": "production", "entry": true},
+    {"file": "src/main/java/start/Trailing.java", "role": "production", "entry": true}
+  ],
+  "types": [
+    {"id": "src/main/java/start/Array.java#Array", "file": "src/main/java/start/Array.java", "name": "Array", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Bare.java#Bare", "file": "src/main/java/start/Bare.java", "name": "Bare", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Counted.java#Counted", "file": "src/main/java/start/Counted.java", "name": "Counted", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Hidden.java#Hidden", "file": "src/main/java/start/Hidden.java", "name": "Hidden", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Named.java#Named", "file": "src/main/java/start/Named.java", "name": "Named", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Nested.java#Nested", "file": "src/main/java/start/Nested.java", "name": "Nested", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Pair.java#Pair", "file": "src/main/java/start/Pair.java", "name": "Pair", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Spread.java#Spread", "file": "src/main/java/start/Spread.java", "name": "Spread", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/start/Trailing.java#Trailing", "file": "src/main/java/start/Trailing.java", "name": "Trailing", "line": 3, "kind": "class", "exported": true, "fields": []}
+  ]
+}

@@ -11,12 +11,12 @@ use crate::java::effects::jpa::entities::Entities;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const QUERY: &str = "Lorg/springframework/data/jpa/repository/Query;";
-const NATIVE_QUERY: &str = "Lorg/springframework/data/jpa/repository/NativeQuery;";
-const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
+pub const QUERY: &str = "Lorg/springframework/data/jpa/repository/Query;";
+pub const NATIVE_QUERY: &str = "Lorg/springframework/data/jpa/repository/NativeQuery;";
+pub const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
 const PARAM: &str = "Lorg/springframework/data/repository/query/Param;";
 pub const ENTITY: &[&str] = &["Ljakarta/persistence/Entity;", "Ljavax/persistence/Entity;"];
-const ID: &[&str] = &["Ljakarta/persistence/Id;", "Ljavax/persistence/Id;"];
+pub const ID: &[&str] = &["Ljakarta/persistence/Id;", "Ljavax/persistence/Id;"];
 const TABLE: &[&str] = &["Ljakarta/persistence/Table;", "Ljavax/persistence/Table;"];
 const COLUMN: &[&str] = &["Ljakarta/persistence/Column;", "Ljavax/persistence/Column;"];
 
@@ -41,7 +41,7 @@ pub struct Update {
 }
 
 /// The parts of `text` between the separators that stand outside parentheses and quotes.
-fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
+pub fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
     let (mut parts, mut depth, mut quoted, mut from) = (Vec::new(), 0i32, false, 0);
     let word = |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
     let bytes = text.as_bytes();
@@ -70,7 +70,7 @@ fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
 }
 
 /// The alias (when written) and the property or column a comparison with a parameter names, and the parameter.
-fn comparison(text: &str) -> Option<(Option<&str>, &str, &str)> {
+pub fn comparison(text: &str) -> Option<(Option<&str>, &str, &str)> {
     let mut bare = text.trim();
     while let Some(inner) = bare.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) {
         bare = inner.trim();
@@ -84,7 +84,7 @@ fn comparison(text: &str) -> Option<(Option<&str>, &str, &str)> {
 }
 
 /// The position of the method parameter a query parameter (`:name`, `?1`) stands for.
-fn position(method: &Method, parameter: &str) -> Option<usize> {
+pub fn position(method: &Method, parameter: &str) -> Option<usize> {
     if let Some(number) = parameter.strip_prefix('?') {
         return number.parse::<usize>().ok()?.checked_sub(1);
     }

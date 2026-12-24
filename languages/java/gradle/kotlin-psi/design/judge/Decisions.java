@@ -6,12 +6,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.judge.Comparisons.Equality;
 import nitpicker.kotlinpsi.design.judge.Comparisons.Subject;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Source;
 import nitpicker.kotlinpsi.design.model.Ty;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -140,7 +140,7 @@ public final class Decisions {
     }
     if (condition instanceof KtWhenConditionIsPattern && !((KtWhenConditionIsPattern) condition).isNegated()) {
       Ty type = ctx.names.resolve(((KtWhenConditionIsPattern) condition).getTypeReference(), source);
-      boolean fits = type.project() && type.owner.caseOf != null && type.owner.caseOf == subject.enumOwner;
+      boolean fits = type.project() && type.owner.caseOf() != null && type.owner.caseOf() == subject.enumOwner;
       return fits ? new Equality(null, List.of(type.owner.name)) : null;
     }
     return null;

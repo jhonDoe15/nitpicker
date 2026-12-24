@@ -75,3 +75,11 @@ fn values_eslint_utils_finds_and_the_engine_does_not_are_marked() {
     assert_eq!(unsure("const value = new RegExp('a');"), (None, true));
     assert_eq!(unsure("const value = 'ab'.repeat(2);"), (None, false));
 }
+
+/// A known upstream bug that is not copied: eslint-utils looks the names of an initializer up from the scope of the use,
+/// so it gives 2 for the first text, where JavaScript gives 1.
+#[test]
+fn names_in_an_initializer_are_read_where_it_stands() {
+    assert_eq!(value_of("const x = 1; const a = x; { const x = 2; const value = a; }"), Some(Js::Num(1.0)));
+    assert_eq!(value_of("const x = 1; { const x = 2; const a = x; { const x = 3; const value = a + x; } }"), Some(Js::Num(5.0)));
+}

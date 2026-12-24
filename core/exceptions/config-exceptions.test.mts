@@ -3,6 +3,7 @@ import { JAVA_TOOLS as UNTYPED_JAVA_TOOLS } from '../../languages/java/catalog/g
 import { SHARED_EXCEPTION_RULES } from '../../shared/policy.mts';
 import { JAVA_SIZE_RULES } from '../../shared/project-rules/size-rules.mts';
 import { validateConfig } from '../configuration/validate.mts';
+import { rulesReportedBy } from '../../shared/exceptions/presets/preset-rules.mts';
 
 const JAVA_TOOLS: readonly string[] = UNTYPED_JAVA_TOOLS;
 
@@ -43,7 +44,7 @@ describe('config exceptions', () => {
       const other = { ...exception, rule: 'pmd.SomeRule' };
 
       expect(() => validateConfig({ preset: 'java', exceptions: [other] })).toThrow(
-        `"exceptions[0].rule" must name a finding as it is printed, "<tool>/<rule>" (for example "pmd/SpringConstructorInjection"), or one of ${[...SHARED_EXCEPTION_RULES, ...JAVA_SIZE_RULES].join(', ')}. Tools: ${JAVA_TOOLS.join(', ')}`,
+        `"exceptions[0].rule" must name a finding as it is printed, "<tool>/<rule>" (for example "pmd/SpringConstructorInjection"), or one of ${rulesReportedBy('java', [...SHARED_EXCEPTION_RULES, ...JAVA_SIZE_RULES]).join(', ')}. Tools: ${JAVA_TOOLS.join(', ')}`,
       );
     });
   });

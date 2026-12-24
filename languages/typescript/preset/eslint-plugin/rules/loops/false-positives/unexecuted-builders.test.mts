@@ -30,6 +30,7 @@ ruleTester.run('no-io-in-loop unexecuted builders', ioInLoop, {
     inLoop("const fragment = knex.raw('??', [id]); const later = () => fragment; use(later);"),
     inLoop("unbound = knex.raw('??', [id]);"),
     "function build() { for (const id of ids) { return knex.raw('select ?', [id]); } }",
+    "groups.forEach((ids) => { for (const id of ids) { return knex.raw('select ?', [id]); } });",
   ]),
   invalid: [
     onceFor(inLoop("await knex.raw('select 1 where id = ?', [id]);")),

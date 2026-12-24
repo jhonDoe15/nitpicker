@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withEngineNoticesSync } from '../notices/notice-scope.mts';
 import { modelDepth } from './model-depth.mts';
 
 const FILES = ['src/main/java/shop/Shop.java'];
@@ -27,6 +28,33 @@ describe('the code model depth rows of the design facts', () => {
     expect(rows).toEqual([ROW]);
     expect(calls[0]?.slice(0, 3)).toEqual(['context', '--language', 'java']);
     expect(calls[0]?.slice(5, 7)).toEqual(['--project', '/project']);
+  });
+
+  it('says why the rule did not run when the engine is off or its call ends without facts', () => {
+    const request = { language: 'java', projectRoot: '/project', files: FILES } as const;
+    const off = withEngineNoticesSync(() =>
+      modelDepth({ ...request, environment: { NITPICKER_ENGINE: 'off' } }),
+    );
+    const failed = withEngineNoticesSync(() =>
+      modelDepth(
+        { ...request, environment: ENGINE },
+        { run: () => ({ status: 101, stdout: '', stderr: 'panicked' }) },
+      ),
+    );
+    const silent = withEngineNoticesSync(() =>
+      modelDepth({ ...request, files: [], environment: { NITPICKER_ENGINE: 'off' } }),
+    );
+
+    expect(off.runNotes.map(({ message }) => message)).toEqual([
+      expect.stringMatching(/^The shallow-module rule did not run: the engine is off/u),
+    ]);
+    expect(off.failures).toEqual([]);
+    expect(failed.failures.map(({ message }) => message)).toEqual([
+      expect.stringMatching(
+        /^The shallow-module rule did not run: the engine failed: context ended with status 101: panicked\./u,
+      ),
+    ]);
+    expect([...silent.runNotes, ...silent.failures]).toEqual([]);
   });
 
   it('gives no rows when the engine is off or there are no files', () => {

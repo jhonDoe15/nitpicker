@@ -26,6 +26,7 @@ fn holds(compare: Compare, left: &Ranged, right: &Ranged) -> Rc<Bool> {
 
 /// `value = divisor * quotient + remainder` with `0 <= remainder < divisor`, for a positive constant divisor.
 pub fn floored(encoding: &mut Encoding, value: &Ranged, divisor: &BigInt) -> (Ranged, Ranged) {
+    let mark = encoding.facts.len();
     let (first, last) = (value.least.div_floor(divisor), value.most.div_floor(divisor));
     let quotient = if first == last { constant(&first) } else { fresh(encoding, first, last) };
     if quotient.known().is_none() {
@@ -37,6 +38,9 @@ pub fn floored(encoding: &mut Encoding, value: &Ranged, divisor: &BigInt) -> (Ra
         let top = constant(&(divisor - 1));
         encoding.facts.push(holds(Compare::AtMost, &zero(), &left));
         encoding.facts.push(holds(Compare::AtMost, &left, &top));
+        if divisor.trailing_zeros() == Some(divisor.bits() - 1) {
+            encoding.follows_from(mark);
+        }
     }
     let remainder = Ranged { value: left.value, least: left.least.max(BigInt::zero()), most: left.most.min(divisor - 1) };
     (quotient, remainder)

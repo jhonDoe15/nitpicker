@@ -9,6 +9,8 @@ import { testOptions } from '../../../../test-runners/typed/test-options.mts';
 import { runNodeTool } from '../../../typed/tooling.mts';
 import { type KnipOutcome, knipReports } from '../../knip-run.mts';
 
+export const WITH_KNIP = { NITPICKER_DEAD_CODE_ENGINE: 'off' };
+
 const CONFIG = { entry: ['src/index.ts'], project: ['src/**/*.ts'] };
 
 type Outcomes = {
@@ -34,7 +36,11 @@ async function reportsOf(folders: readonly string[], address: string): Promise<O
   const outcomes: unknown[] = [];
   const statuses: (number | undefined)[] = [];
   for (const folder of folders) {
-    const options = testOptions({ projectRoot: folder, liveProjectRoot: folder });
+    const options = testOptions({
+      projectRoot: folder,
+      liveProjectRoot: folder,
+      environment: WITH_KNIP,
+    });
     const reports = await knipReports(options, [CONFIG, { ...CONFIG, includeEntryExports: true }], {
       run: (request) => {
         alone.push(path.basename(folder));

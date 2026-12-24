@@ -142,6 +142,24 @@ export function capturedWarnings(
     .join('');
 }
 
+/** The log without one warning for each of the given header lines. */
+export function withoutWarnings(log: string, headers: readonly string[]): string {
+  if (headers.length === 0) {
+    return log;
+  }
+  const left = [...headers];
+  return blocks(log)
+    .filter(([header = '']) => {
+      const at = left.indexOf(header.trimEnd());
+      if (at >= 0) {
+        left.splice(at, 1);
+      }
+      return at < 0;
+    })
+    .flat()
+    .join('');
+}
+
 export function hasUnreadWarnings(log: string): boolean {
   return (
     (WARNING_COUNT.test(log) && !PRINTED_WARNING.test(log)) ||

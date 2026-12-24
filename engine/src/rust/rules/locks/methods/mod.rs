@@ -6,7 +6,7 @@ use super::takes::{Take, awaited};
 use crate::rust::bindings::{BodyKind, Hint, Typer};
 use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::per_item::graph;
-use crate::rust::rules::per_item::shape::deferred::package_root;
+use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::support::{View, attributes, callee, in_test, receiver};
 use chosen::Choice;
 use std::path::{Path, PathBuf};
@@ -58,8 +58,7 @@ pub struct Facts {
 pub fn of(view: &View) -> Facts {
     let bindings = view.bindings();
     let typer = Typer::new(view);
-    let path = Path::new(&view.file.path);
-    let package = package_root(path).unwrap_or(path);
+    let package = in_package(view.file).0.unwrap_or(Path::new(&view.file.path));
     let mut facts = Facts { package: package.into(), held: held::of(view, &bindings), ..Facts::default() };
     for node in view.all() {
         match view.kind(node) {

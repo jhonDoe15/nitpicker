@@ -14,6 +14,7 @@ import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
+import { SPOTBUGS_NOTICE } from '../../builds/test-support/engine-writing.mts';
 import { runSpotbugs } from './spotbugs-run.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
@@ -50,6 +51,7 @@ type Scenario = {
     readonly handsBack?: boolean;
     readonly jvm?: boolean;
   };
+  readonly leftBecause?: string;
 };
 
 function engineScript(file: string, marker: string): void {
@@ -122,6 +124,7 @@ function analyzed(scenario: Scenario = {}): Run {
     tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
     configs: scenario.configs ?? {},
     spawn,
+    leftBecause: scenario.leftBecause,
     ...(scenario.auxClasspath === undefined
       ? {}
       : { auxClasspath: scenario.auxClasspath(classes, basedir) }),
@@ -162,6 +165,10 @@ function valueAfter(tokens: readonly string[] | undefined, flag: string): string
 
 function reportOf(run: Run): string {
   return readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8');
+}
+
+function noticeOf(run: Run): unknown {
+  return parseJson(readFileSync(path.join(run.reportDir, 'engine-notice-spotbugs.json'), 'utf8'));
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
@@ -317,6 +324,28 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
         '-pluginList',
         'plugin.jar',
       ]);
+      expect(noticeOf(run)).toEqual({
+        ...SPOTBUGS_NOTICE,
+        reason: 'the run uses SpotBugs settings of the project',
+        failed: false,
+        ranInstead: true,
+      });
+    });
+
+    it('notes the reason the caller gives and starts no engine', () => {
+      const run = analyzed({
+        engine: { fails: false, alone: false },
+        leftBecause: 'of the weather',
+      });
+
+      expect(run.engineRan).toBe(false);
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(noticeOf(run)).toEqual({
+        ...SPOTBUGS_NOTICE,
+        reason: 'of the weather',
+        failed: false,
+        ranInstead: true,
+      });
     });
   });
 

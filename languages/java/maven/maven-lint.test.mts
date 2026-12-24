@@ -46,6 +46,11 @@ const GOOGLE_CHECKS_13 = [
   '      <property name="format"',
   '          value="^(?![a-z]$)[a-z][a-z0-9]*$"/>',
   '    </module>',
+  '    <module name="IllegalTokenText">',
+  '      <property name="tokens" value="STRING_LITERAL, CHAR_LITERAL, TEXT_BLOCK_CONTENT"/>',
+  '      <property name="format"',
+  String.raw`          value="\\u00(09|0(a|A)|5(C|c))|\\(0(10|11)|134)"/>`,
+  '    </module>',
   '    <module name="TodoComment">',
   '      <property name="id" value="TodoFormat"/>',
   '      <property name="format" value="^TODO:"/>',
@@ -87,6 +92,23 @@ describe('nitpickerCheckstyleConfig', () => {
         ),
       ),
     ).toEqual([true, true]);
+  });
+
+  it('takes an illegal escape only when its backslash is not itself escaped', () => {
+    const [, format = ''] =
+      /<module name="IllegalTokenText">[\s\S]*?name="format"\s+value="([^"]*)"/u.exec(config) ?? [];
+    const illegal = new RegExp(format.replaceAll('&lt;', '<'), 'u');
+
+    expect(
+      [
+        String.raw`"\u0009"`,
+        String.raw`"\\u0009"`,
+        String.raw`"\\\u0009"`,
+        String.raw`"\011"`,
+        String.raw`"\\011"`,
+        String.raw`"\\\011"`,
+      ].map((literal) => illegal.test(literal)),
+    ).toEqual([true, false, true, true, false, true]);
   });
 
   it('names the module it cannot find', () => {

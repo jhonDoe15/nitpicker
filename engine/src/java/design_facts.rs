@@ -9,6 +9,7 @@
 //! which `behaves` skips, and the compact-constructor parameters (`TypeInfo.readMethod`) belong to a constructor,
 //! which `behaves` skips too. Exit status 3 (reason on stderr) means "leave this to the JVM program": a file the
 //! grammar rejects.
+mod launch;
 use super::helpers::{has_modifier, modifiers};
 use super::structure::compact;
 use crate::engine::source::{SourceFile, children, named_children, unparenthesized};
@@ -328,11 +329,12 @@ struct Method<'t> {
 /// `TypeInfo.readMethod`, for a method or constructor node; `Surface.isMain` decides `main`.
 fn read_method<'t>(file: &SourceFile, node: Node<'t>, ctor: bool) -> Method<'t> {
     let name = if ctor { "<init>".to_string() } else { node.child_by_field_name("name").map(|name| file.text_of(name).to_string()).unwrap_or_default() };
-    let params = node.child_by_field_name("parameters").map_or(0, |list| parts(list).iter().filter(|param| matches!(param.kind(), "formal_parameter" | "spread_parameter")).count());
+    let written = node.child_by_field_name("parameters").map(parts).unwrap_or_default();
+    let written: Vec<Node> = written.into_iter().filter(|param| matches!(param.kind(), "formal_parameter" | "spread_parameter")).collect();
     let is_static = has_modifier(node, "static");
     let void = node.child_by_field_name("type").is_some_and(|ty| ty.kind() == "void_type");
-    let main = !ctor && name == "main" && is_static && has_modifier(node, "public") && params == 1 && void;
-    Method { name, ctor, is_static, params, body: node.child_by_field_name("body"), accessor_field: None, main }
+    let main = !ctor && name == "main" && is_static && has_modifier(node, "public") && void && launch::launchable(file, &written);
+    Method { name, ctor, is_static, params: written.len(), body: node.child_by_field_name("body"), accessor_field: None, main }
 }
 
 /// `model/TypeInfo.java`.

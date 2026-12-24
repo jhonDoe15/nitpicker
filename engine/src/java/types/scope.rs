@@ -146,6 +146,8 @@ pub struct Resolver<'a> {
     bounded: bool,
     /// Members keep their types as declared (`expr/declared.rs`): with bounded wildcards, and type variables in scope.
     pub(super) as_declared: bool,
+    /// Whether the variables of a `case` are known in its own guard.
+    pub(super) in_guards: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
     pub(super) loose: RefCell<HashMap<usize, Option<Type>>>,
     /// For an exact resolver, the outer guards that refused work since the outermost question began.
@@ -227,7 +229,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, in_guards: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -255,9 +257,15 @@ impl<'a> Resolver<'a> {
         Resolver { exact: true, ..Resolver::new(index, file, scope) }
     }
 
+    /// A resolver that knows the variables of a `case` in the guard of that `case`, as javac does. The others follow PMD,
+    /// which does not.
+    pub fn guarding(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
+        Resolver { in_guards: true, ..Resolver::new(index, file, scope) }
+    }
+
     /// A second resolver for the same file whose types keep the type variables in scope, as javac prints them.
     pub fn symbolic(&self) -> Resolver<'a> {
-        Resolver { symbolic: true, ..Resolver::new(self.index, self.file, self.scope) }
+        Resolver { symbolic: true, in_guards: self.in_guards, ..Resolver::new(self.index, self.file, self.scope) }
     }
 
     pub fn printing(&self) -> Resolver<'a> {
@@ -266,7 +274,7 @@ impl<'a> Resolver<'a> {
 
     /// A `printing` resolver that also reads the types of members as they are declared, as javac's lint needs them.
     pub fn linting(&self) -> Resolver<'a> {
-        Resolver { as_declared: true, ..self.printing() }
+        Resolver { as_declared: true, in_guards: true, ..self.printing() }
     }
 
     /// A second resolver for the same file whose types keep bounded wildcards.
@@ -323,7 +331,8 @@ impl<'a> Resolver<'a> {
             return Some(imported.clone());
         }
         // A single static import of a member type shadows the package's own types, like a single type import.
-        let nested = self.scope.static_single.get(name).into_iter().flatten().map(|owner| format!("{owner}.{name}"));
+        // The type can be one the named class inherits.
+        let nested = self.scope.static_single.get(name).into_iter().flatten().map(|owner| self.member_class(owner.clone(), &[name]));
         if let Some(found) = nested.into_iter().find(|candidate| self.index.has(candidate)) {
             return Some(found);
         }
@@ -341,7 +350,7 @@ impl<'a> Resolver<'a> {
                 hidden.get_or_insert(candidate);
             }
         }
-        let mut wide = self.scope.static_on_demand.iter().map(|owner| format!("{owner}.{name}"));
+        let mut wide = self.scope.static_on_demand.iter().map(|owner| self.member_class(owner.clone(), &[name]));
         if let Some(found) = wide.find(|candidate| self.index.has(candidate)) {
             return Some(found);
         }

@@ -3,70 +3,75 @@ package nitpicker.kotlinpsi.facts.updates;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.kotlinpsi.facts.tree.Invocations;
+import nitpicker.kotlinpsi.facts.tree.Trees;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
-import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFunction;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.KtTryExpression;
+import org.jetbrains.kotlin.psi.KtWhenExpression;
+import org.jetbrains.kotlin.psi.ValueArgument;
 
 final class ValueScan {
-  static final Set<Object> ASSIGNMENTS =
-      Set.of(KtTokens.EQ, KtTokens.PLUSEQ, KtTokens.MINUSEQ, KtTokens.MULTEQ, KtTokens.DIVEQ, KtTokens.PERCEQ);
+  private static final String NAME = "name";
+  private static final String RECEIVER_KIND = "kind";
+  private static final Set<String> ASYNC = Set.of("async");
 
-  final List<Object> items = new ArrayList<>();
-  boolean branching;
+  private final List<Object> items = new ArrayList<>();
+  private final List<String> reads = new ArrayList<>();
+  private boolean calls;
+  private boolean branching;
 
-  static String assignedName(KtBinaryExpression assignment) {
-    if (!ASSIGNMENTS.contains(assignment.getOperationToken())) {
-      return null;
+  static ValueScan of(@Nullable PsiElement value) {
+    ValueScan scan = new ValueScan();
+    if (value != null) {
+      scan.walk(value);
     }
-    return assignment.getLeft() instanceof KtNameReferenceExpression ? nameOf(assignment.getLeft()) : null;
+    return scan;
   }
 
-  static List<Object> writes(PsiElement statement, KtBinaryExpression own) {
-    Set<String> names = new TreeSet<>(Comparator.nullsFirst(Comparator.naturalOrder()));
-    for (KtBinaryExpression binary : PsiTreeUtil.findChildrenOfType(statement, KtBinaryExpression.class)) {
-      if (binary != own && assignedName(binary) != null) {
-        names.add(assignedName(binary));
-      }
-    }
-    if (statement instanceof KtBinaryExpression binary && binary != own && assignedName(binary) != null) {
-      names.add(assignedName(binary));
-    }
-    for (KtUnaryExpression unary : PsiTreeUtil.findChildrenOfType(statement, KtUnaryExpression.class)) {
-      Object token = unary.getOperationToken();
-      if ((token == KtTokens.PLUSPLUS || token == KtTokens.MINUSMINUS)
-          && unary.getBaseExpression() instanceof KtNameReferenceExpression) {
-        names.add(nameOf(unary.getBaseExpression()));
-      }
-    }
-    for (KtDestructuringDeclarationEntry entry :
-        PsiTreeUtil.findChildrenOfType(statement, KtDestructuringDeclarationEntry.class)) {
-      names.add(entry.getName());
-    }
-    names.remove(null);
-    return new ArrayList<>(names);
+  List<Object> items() {
+    return items;
   }
 
-  void walk(PsiElement element) {
+  boolean hasCalls() {
+    return calls;
+  }
+
+  boolean isBranching() {
+    return branching;
+  }
+
+  boolean readsAnyOf(List<Object> names) {
+    return reads.stream().anyMatch(names::contains);
+  }
+
+  private void walk(PsiElement element) {
     if (element instanceof KtLambdaExpression
         || element instanceof KtFunction
         || element instanceof KtClassOrObject) {
       return;
     }
-    if (element instanceof KtIfExpression || element instanceof KtWhenExpression
-        || element instanceof KtTryExpression) {
-      branching = true;
-    } else if (element instanceof KtBinaryExpression) {
-      Object token = ((KtBinaryExpression) element).getOperationToken();
-      branching |= token == KtTokens.ELVIS || token == KtTokens.ANDAND || token == KtTokens.OROR;
-    }
-    if (element instanceof KtQualifiedExpression) {
-      qualified((KtQualifiedExpression) element);
-    } else if (element instanceof KtCallExpression) {
-      call((KtCallExpression) element, null);
-    } else if (element instanceof KtNameReferenceExpression) {
-      items.add(m("k", "read", "name", nameOf(element), "viaThis", false));
+    branching |= isBranch(element);
+    if (element instanceof KtQualifiedExpression qualified) {
+      qualified(qualified);
+    } else if (element instanceof KtCallExpression call) {
+      call(call, m(RECEIVER_KIND, "none"));
+    } else if (element instanceof KtNameReferenceExpression name) {
+      read(name, false);
     } else {
       for (PsiElement child : element.getChildren()) {
         walk(child);
@@ -74,40 +79,50 @@ final class ValueScan {
     }
   }
 
+  private static boolean isBranch(PsiElement element) {
+    return element instanceof KtIfExpression
+        || element instanceof KtWhenExpression
+        || element instanceof KtTryExpression
+        || (element instanceof KtBinaryExpression binary && Trees.isShortCircuit(binary));
+  }
+
   private void qualified(KtQualifiedExpression expression) {
     KtExpression receiver = expression.getReceiverExpression();
     walk(receiver);
     KtExpression selector = expression.getSelectorExpression();
-    if (selector instanceof KtCallExpression) {
-      call((KtCallExpression) selector, receiverOf(receiver));
-    } else if (receiver instanceof KtThisExpression && selector instanceof KtNameReferenceExpression) {
-      items.add(m("k", "read", "name", nameOf(selector), "viaThis", true));
+    if (selector instanceof KtCallExpression call) {
+      call(call, receiverOf(receiver));
+    } else if (receiver instanceof KtThisExpression
+        && selector instanceof KtNameReferenceExpression name) {
+      read(name, true);
+    }
+  }
+
+  private void read(KtNameReferenceExpression reference, boolean viaThis) {
+    String name = reference.getReferencedName();
+    reads.add(name);
+    items.add(m("k", "read", NAME, name, "viaThis", viaThis));
+  }
+
+  private void call(KtCallExpression call, Map<String, Object> receiver) {
+    for (ValueArgument argument : call.getValueArguments()) {
+      walk(argument.getArgumentExpression());
+    }
+    String name = Invocations.calleeName(call);
+    if (name != null) {
+      calls = true;
+      items.add(m("k", "call", NAME, name, "receiver", receiver));
     }
   }
 
   private static Map<String, Object> receiverOf(KtExpression receiver) {
     if (receiver instanceof KtThisExpression) {
-      return m("kind", "this");
+      return m(RECEIVER_KIND, "this");
     }
     if (receiver instanceof KtNameReferenceExpression) {
-      return m("kind", "name", "name", nameOf(receiver));
+      return m(RECEIVER_KIND, NAME, NAME, nameOf(receiver));
     }
-    if (receiver instanceof KtCallExpression
-        && "async".equals(nameOf(((KtCallExpression) receiver).getCalleeExpression()))) {
-      return m("kind", "async");
-    }
-    return m("kind", "other");
-  }
-
-  private void call(KtCallExpression call, Map<String, Object> receiver) {
-    for (ValueArgument argument : call.getValueArguments()) {
-      if (argument.getArgumentExpression() != null) {
-        walk(argument.getArgumentExpression());
-      }
-    }
-    String name = nameOf(call.getCalleeExpression());
-    if (name != null) {
-      items.add(m("k", "call", "name", name, "receiver", receiver == null ? m("kind", "none") : receiver));
-    }
+    boolean async = receiver instanceof KtCallExpression call && Invocations.calls(call, ASYNC);
+    return m(RECEIVER_KIND, async ? "async" : "other");
   }
 }
