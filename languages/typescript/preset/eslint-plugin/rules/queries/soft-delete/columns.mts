@@ -66,11 +66,15 @@ export function filtersByTable(entries: readonly string[] = []): Map<string, Tab
   for (const entry of entries) {
     const [table = '', ...rest] = entry.split(SEPARATOR);
     const isHelper = rest[0] === HELPER_PART && rest.length > 1;
+    const name = rest.slice(isHelper ? 1 : 0).join(SEPARATOR);
+    if (name === '') {
+      continue;
+    }
     const found: TableFilter = tables.get(table) ?? { columns: new Map(), helpers: new Set() };
     if (isHelper) {
-      found.helpers.add(rest.slice(1).join(SEPARATOR));
-    } else if (rest.length > 0) {
-      found.columns.set(columnKey(rest.join(SEPARATOR)), rest.join(SEPARATOR));
+      found.helpers.add(name);
+    } else {
+      found.columns.set(columnKey(name), name);
     }
     tables.set(table, found);
   }

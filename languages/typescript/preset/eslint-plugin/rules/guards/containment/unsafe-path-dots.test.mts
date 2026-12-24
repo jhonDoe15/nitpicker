@@ -1,5 +1,5 @@
-import { typescriptRuleTester, ruleModule } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unsafe-path-join.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
+import { rule } from '../no-unsafe-path-join.mts';
 
 typescriptRuleTester().run('no-unsafe-path-join: a name with every dot replaced', rule, {
   valid: [

@@ -26,6 +26,18 @@ function writeJunit(call: FakeCall, status: number): void {
   write(call, target, report);
 }
 
+function reportWithoutData(call: FakeCall): number {
+  const omitted = lines(call, 'no-coverage-data.txt');
+  const files = call.args.filter((arg) => arg.endsWith('.py') && !omitted.includes(arg));
+  if (files.length === 0) {
+    out(call, 'No data to report.\n');
+    return 1;
+  }
+  const table = Object.fromEntries(files.map((file) => [file, { executed_lines: [] }]));
+  write(call, valueOf(call, '-o'), JSON.stringify({ files: table }));
+  return 0;
+}
+
 export function coverage(call: FakeCall): void {
   const { args, env, result } = call;
   if (args[0] === '--version') {
@@ -41,6 +53,8 @@ export function coverage(call: FakeCall): void {
     }
     out(call, status === 0 ? '1 passed\n' : '1 failed: test_greet\n');
     result.status = status;
+  } else if (args[0] === 'json' && (args.includes('--') || exists(call, 'no-coverage-data.txt'))) {
+    result.status = reportWithoutData(call);
   } else if (args[0] !== 'combine') {
     write(call, valueOf(call, '-o'), readOr(call, 'coverage-data.json', '{"files":{}}'));
   }

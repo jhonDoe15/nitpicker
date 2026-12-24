@@ -303,6 +303,7 @@
   "pmd/SwitchStmtsShouldHaveDefault": ["bug"],
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
+  "pmd/GitWithInheritedEnvironmentInTest": ["tests", "bug"],
   "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
   "pmd/UnawaitedAsyncVerificationInTest": ["bug", "async", "tests"],
   "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],

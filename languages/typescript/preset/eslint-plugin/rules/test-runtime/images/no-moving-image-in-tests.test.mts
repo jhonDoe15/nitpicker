@@ -27,6 +27,8 @@ typescriptRuleTester().run('no-moving-image-in-tests', rule, {
     valid("new GenericContainer('registry:5000/app:1.2');"),
     valid("new GenericContainer('5.4.3');"),
     valid('new GenericContainer(process.env.IMAGE);'),
+    valid("class Plain { constructor() { super('redis'); } }"),
+    valid("super('redis');"),
     valid("let image = 'redis';\nimage = 'redis:7';\nnew GenericContainer(image);"),
     valid('const version = 7;\nnew GenericContainer(`redis:${version}`);'),
     valid('new PostgreSqlContainer();'),

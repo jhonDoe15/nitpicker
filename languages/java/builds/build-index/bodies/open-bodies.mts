@@ -37,7 +37,7 @@ export function settledBodies<Covered extends Fact>(
     }
     const bodies = textsOf(fact['bodies']);
     const closed = bodies.every(
-      (body) => open?.has(body) === false && !open.has(body.split('#', 1)[0] ?? body),
+      (body) => open?.has(body) === false && !open.has(body.slice(0, body.indexOf('#'))),
     );
     return { ...fact, verdict: closed && bodies.length > 0 ? 'exempt' : 'owned' };
   });

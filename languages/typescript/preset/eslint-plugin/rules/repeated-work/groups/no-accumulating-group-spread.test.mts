@@ -88,6 +88,8 @@ const READ = 'type Index = Map<string, Row[]>; const read: (root: string) => Ind
 
 tester.run('no-accumulating-group-spread once for each key of a Map', rule, {
   valid: [
+    `function read(): Map<string, Row[]> { return load(); } export function f(out: Map<string, Row[]>) { for (const [name, rows] of read()) { ${MERGE} } }`,
+    `const read = (): Map<string, Row[]> => load(); export function f(out: Map<string, Row[]>) { for (const [name, rows] of read()) { ${MERGE} } }`,
     `${READ} export function f(out: Index) { for (const [name, rows] of read('a')) { ${MERGE} } }`,
     `export function f(out: Map<string, Row[]>, more: ReadonlyMap<string, Row[]>) { for (const [name, rows] of more) { ${MERGE} } }`,
     `export function f(out: Map<string, Row[]>) { const more = new Map<string, Row[]>(); more.forEach((rows, name) => { ${MERGE} }); }`,
@@ -96,6 +98,31 @@ tester.run('no-accumulating-group-spread once for each key of a Map', rule, {
   invalid: [
     `export function f(out: Map<string, Row[]>, more: [string, Row[]][]) { for (const [name, rows] of more) { ${MERGE} } }`,
     `export function f(out: Map<string, Row[]>, all: Map<string, Row[]>[]) { for (const more of all) { for (const [name, rows] of more) { ${MERGE} } } }`,
+    ...[
+      'let name; for ([name, rows] of more)',
+      'for (const [name, rows] of load())',
+      'for (const [name, rows] of store.load())',
+      'for (const [name, rows] of parts())',
+      'for (const [name, rows] of plain())',
+      'for (const [name, rows] of deep)',
+      'const { all } = more; for (const [name, rows] of all)',
+      'for (const name of more)',
+      'for (const [name, rows] of rows())',
+      'for (const [name, rows] of more())',
+      'for (const [name, rows] of Shapes())',
+      'for (const [name, rows] of shaped)',
+    ].map(
+      (loop) =>
+        `type A = Map<string, Row[]>; type B = A; type C = B; type D = C; type E = D; const parts = function () {}; const plain = () => load(); const [load] = parts; interface Shape { size: number } class Shapes {} export function f(out: A, rows: Row[], shaped: Shape, deep: E, more: A) { ${loop} { ${MERGE} } }`,
+    ),
+    `export function f(out: Map<string, Row[]>, more: Map<string, Row[]>) { more.forEach(([name, rows]) => { ${MERGE} }); }`,
+    `export function f(out: Map<string, Row[]>, more: Row[]) { more.map((rows, name) => { ${MERGE} }); }`,
+    {
+      code: `export function f(all: { out: Map<string, Row[]> }, more: Map<string, Row[]>) { for (const [name, rows] of more) { all.${MERGE.replace('out.get', 'all.out.get')} } }`,
+      errors: [COPIED('all.out', 'name')],
+    },
     `export function f(out: Map<string, Row[]>, more: Map<string, Row[]>) { for (const [id, rows] of more) { const name = id.slice(1); ${MERGE} } }`,
-  ].map((code) => ({ code, errors: [COPIED('out', 'name')] })),
+  ].map((test) =>
+    typeof test === 'string' ? { code: test, errors: [COPIED('out', 'name')] } : test,
+  ),
 });
