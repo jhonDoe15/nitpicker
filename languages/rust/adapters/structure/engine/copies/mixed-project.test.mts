@@ -86,6 +86,6 @@ describe.skipIf(engine === undefined)('a project with real and apparent copies',
       'src/backup.rs': writer('backup', 'backup 4', 'name.escape_default().to_string()'),
     };
 
-    expect(copiedPairs(files)).toEqual(['src/backup.rs free_name = src/archive.rs:29 free_name']);
+    expect(copiedPairs(files)).toEqual(['src/backup.rs free_name = src/archive.rs:28 free_name']);
   });
 });
