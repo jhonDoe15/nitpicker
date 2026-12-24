@@ -54,13 +54,26 @@ function errorCount(project: Project, name: string): number {
   );
 }
 
-function withImporters(project: Project, names: readonly string[]): string[] {
+function importersIn(project: Project): Map<string, string[]> {
   const importers = new Map<string, string[]>();
   for (const { source, dependencies } of projectGraph(project).modules) {
     for (const { resolved } of dependencies) {
       addToGroup(importers, resolved, source);
     }
   }
+  return importers;
+}
+
+function importersOfRemoved(project: Project, removed: readonly string[]): string[] {
+  if (removed.length === 0) {
+    return [];
+  }
+  const importers = importersIn(project);
+  return removed.flatMap((name) => importers.get(name) ?? []);
+}
+
+function withImporters(project: Project, names: readonly string[]): string[] {
+  const importers = importersIn(project);
   const covered = new Set(names);
   for (const name of covered) {
     for (const importer of importers.get(name) ?? []) {
@@ -78,6 +91,7 @@ export function verifyMove(
   const moves = new Map(renames.map(({ from, to }) => [to, from]));
   const texts = overlayOf(context, edits, moves);
   const written = [...texts].filter(([, text]) => text !== undefined).map(([name]) => name);
+  const removed = [...texts].filter(([, text]) => text === undefined).map(([name]) => name);
   const after = createProject({
     projectRoot: context.projectRoot,
     files: [...context.files, ...written.map((name) => ({ path: name }))],
@@ -85,7 +99,7 @@ export function verifyMove(
     javascript: context.inputs?.layout?.javascript === true,
   });
   try {
-    const worse = withImporters(after, written).find(
+    const worse = withImporters(after, [...written, ...importersOfRemoved(project, removed)]).find(
       (name) => errorCount(after, name) > errorCount(project, moves.get(name) ?? name),
     );
     return worse === undefined ? undefined : `the change would add errors to ${worse}`;
