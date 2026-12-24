@@ -2225,6 +2225,9 @@ remove it. The same rules run on every preset whose column in the
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
   their own entry's data, often several components down, so 100 rows send 100 requests.
+- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
+  and reads an environment variable that the bundler leaves undefined there, often in a shared module that
+  a client component imports.
 
 Two of them do fail, because they are not a guess:
 
@@ -4562,7 +4565,8 @@ Findings match ESLint's with these known differences:
   `@typescript-eslint/unbound-method` can find a few cases TypeScript 6 missed.
   TypeScript 7 removed some compiler options, so oxlint gets a copy of the lint config with those
   unset (TypeScript 7's defaults apply), `rootDir` unset, `isolatedDeclarations` off, and `types` that
-  are not installed and options TypeScript 6 does not know left out. A config error oxlint still reports fails the analyzer; see
+  are not installed and options TypeScript 6 does not know left out, and `es2026` read as `esnext`.
+  A config error oxlint still reports fails the analyzer; see
   [The TypeScript config cannot be read](troubleshooting.md#the-typescript-config-cannot-be-read).
 - A disable comment for a rule the analyzer does not run is reported as unused, where ESLint
   reports that the rule definition was not found.

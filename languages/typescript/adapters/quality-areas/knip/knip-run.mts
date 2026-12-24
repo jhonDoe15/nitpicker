@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,9 @@ import type { KnipConfig } from '../typed/policy.mts';
 import type { KnipReport } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 import type { ToolSettings } from '../../../preset/typed/head-policy-types.mts';
 import { readHeadPolicy } from '../../typed/head-policy.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
+import { runOnRunHost } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { runNodeTool } from '../typed/tooling.mts';
 import {
   type KnipLayer,
@@ -24,6 +28,7 @@ import {
   writtenKnipConfig,
 } from './knip-layers.mts';
 import { KNIP_JSON_REPORTER_VARIABLE } from './knip-reporter.mts';
+import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
 
 const hasEncodedRegExp: (value: KnipConfig) => boolean = untypedHasEncodedRegExp;
 const revivedExpression: (value: KnipConfig) => string = untypedRevivedExpression;
@@ -32,19 +37,8 @@ const projectToolLayer: (
   settings: ToolSettings | undefined,
 ) => KnipLayer | undefined = untypedProjectToolLayer;
 
-const MANIFEST_GUARD = checkoutModuleUrl(new URL('manifest-guard.mjs', import.meta.url)).href;
-const FILE_REPORTER = fileURLToPath(
-  checkoutModuleUrl(new URL('knip-reporter.mjs', import.meta.url)),
-);
 const RUNS_ENTRY = fileURLToPath(checkoutModuleUrl(new URL('runs/knip-runs.mjs', import.meta.url)));
 
-function manifestGuard(manifestPath: string): string {
-  const source = [
-    `import { guardKnipManifest } from ${JSON.stringify(MANIFEST_GUARD)};`,
-    `guardKnipManifest(${JSON.stringify(manifestPath)});`,
-  ].join('\n');
-  return `data:text/javascript,${encodeURIComponent(source)}`;
-}
 function isKnipReport(value: unknown): value is KnipReport {
   return typeof value === 'object' && value !== null;
 }
@@ -94,6 +88,10 @@ type RunKnip = (request: Parameters<typeof runNodeTool>[0]) => {
   readonly stderr?: string;
 };
 
+type KnipHost = typeof runOnRunHost;
+
+export type KnipProcesses = { readonly run?: RunKnip; readonly host?: KnipHost };
+
 export type KnipOutcome = KnipReport | Error;
 
 export function knipReportOf(outcome: KnipOutcome | undefined): KnipReport {
@@ -125,39 +123,67 @@ function writtenRuns(root: string, configs: readonly KnipConfig[]): KnipRunFiles
   });
 }
 
-function groupOutcomes(
+const REPORTED_STATUSES = new Set<number | undefined>([0, SPENT_HOST_STATUS]);
+
+function completeOutcomes(group: readonly KnipRunFiles[]): readonly KnipOutcome[] | undefined {
+  const outcomes = group.map(({ report }) => outcomeOf(report, ''));
+  return outcomes.some((outcome) => outcome instanceof Error) ? undefined : outcomes;
+}
+
+async function reportedOnHost(
+  { projectRoot }: QualityAreaOptions,
+  request: { readonly arguments_: readonly string[]; readonly environment: Environment },
+  { group, host }: { group: readonly KnipRunFiles[]; host: KnipHost },
+): Promise<readonly KnipOutcome[] | undefined> {
+  const answer = await host({
+    script: RUNS_ENTRY,
+    args: request.arguments_,
+    cwd: projectRoot,
+    env: { ...process.env, ...request.environment },
+    timeoutMs: TOOL_RUN_CEILING_MS,
+  });
+  if (answer !== undefined && answer.status === undefined && answer.signal === undefined) {
+    throw new Error(`knip failed on the run's host: ${answer.stderr.trim()}`);
+  }
+  return REPORTED_STATUSES.has(answer?.status) ? completeOutcomes(group) : undefined;
+}
+
+async function groupOutcomes(
   options: QualityAreaOptions,
   group: readonly KnipRunFiles[],
-  run: RunKnip,
-): KnipOutcome[] {
+  { run = runNodeTool, host = runOnRunHost }: KnipProcesses,
+): Promise<readonly KnipOutcome[]> {
   const knip = knipPaths(options);
+  const request = {
+    arguments_: [knip.dist, ...group.flatMap((files) => [files.config, files.report])],
+    environment: { [KNIP_JSON_REPORTER_VARIABLE]: knip.jsonReporter },
+  };
+  const hosted = await reportedOnHost(options, request, { group, host });
+  if (hosted !== undefined) {
+    return hosted;
+  }
+  await Promise.all(group.map(({ report }) => rm(report, { force: true })));
   const result = run({
+    ...request,
     options,
     absoluteToolPath: RUNS_ENTRY,
-    nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
-    arguments_: [
-      knip.dist,
-      FILE_REPORTER,
-      ...group.flatMap((files) => [files.config, files.report]),
-    ],
-    environment: { [KNIP_JSON_REPORTER_VARIABLE]: knip.jsonReporter },
     acceptedStatuses: [0, 1],
   });
   const printed = [result.stdout, result.stderr ?? ''].join('\n');
   return group.map((files) => outcomeOf(files.report, printed));
 }
 
-export function knipReports(
+export async function knipReports(
   options: QualityAreaOptions,
   configs: readonly KnipConfig[],
-  run: RunKnip = runNodeTool,
-): KnipOutcome[] {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-report-'));
+  processes: KnipProcesses = {},
+): Promise<readonly KnipOutcome[]> {
+  const root = await mkdtemp(path.join(tmpdir(), 'nitpicker-knip-report-'));
   trackTemporaryPath(root);
   try {
-    return groupOutcomes(options, writtenRuns(root, configs), run);
+    return await groupOutcomes(options, writtenRuns(root, configs), processes);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
     untrackTemporaryPath(root);
   }
 }

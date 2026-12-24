@@ -1,4 +1,4 @@
-import { LIST_FETCH_RULE_IDS } from '../../../shared/project-rules/families/list-fetch-rules.mts';
+import { PROJECT_CHECK_RULE_IDS } from '../../../shared/project-rules/families/project-check-rules.mts';
 import { STATED_RULE_IDS } from '../../../shared/project-rules/families/stated-rules.mts';
 import path from 'node:path';
 import { floorOf } from '../../../shared/support/versions.mts';
@@ -25,7 +25,7 @@ const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
 const UNREAD_BY_PYTHON = new Set([
   ...Object.values(STATED_RULE_IDS),
-  ...Object.values(LIST_FETCH_RULE_IDS),
+  ...Object.values(PROJECT_CHECK_RULE_IDS),
 ]);
 
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [

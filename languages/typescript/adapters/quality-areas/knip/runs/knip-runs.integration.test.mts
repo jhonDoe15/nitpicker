@@ -50,27 +50,29 @@ function cliReport(project: string, config: typeof CONFIG): unknown {
 }
 
 describe('knip runs in one process', () => {
-  it("gives the report knip's own CLI writes for the same config", () => {
+  it("gives the report knip's own CLI writes for the same config", async () => {
     const project = tree(PROJECT);
     const options = testOptions({ projectRoot: project, liveProjectRoot: project });
-    expect(knipReports(options, [CONFIG])).toEqual([cliReport(project, CONFIG)]);
+    expect(await knipReports(options, [CONFIG])).toEqual([cliReport(project, CONFIG)]);
   }, 60_000);
 
-  it('gives each config the report a separate knip process gives it', () => {
+  it('gives each config the report a separate knip process gives it', async () => {
     const project = tree(PROJECT);
     const options = testOptions({ projectRoot: project, liveProjectRoot: project });
     const entryExports = { ...CONFIG, includeEntryExports: true };
-    const together = knipReports(options, [CONFIG, entryExports, CONFIG]);
-    const apart = [CONFIG, entryExports, CONFIG].map((config) => knipReports(options, [config])[0]);
-    expect(together).toEqual(apart);
+    const together = await knipReports(options, [CONFIG, entryExports, CONFIG]);
+    const apart = await Promise.all(
+      [CONFIG, entryExports, CONFIG].map((config) => knipReports(options, [config])),
+    );
+    expect(together).toEqual(apart.flat());
     expect(exportNames(together[0])).toEqual(['"name":"unused"']);
     expect(exportNames(together[1])).toEqual(ENTRY_EXPORT_NAMES);
   }, 60_000);
 
-  it('keeps the earlier reports and says why a later run failed', () => {
+  it('keeps the earlier reports and says why a later run failed', async () => {
     const project = tree(PROJECT);
     const options = testOptions({ projectRoot: project, liveProjectRoot: project });
-    const [normal, broken, skipped] = knipReports(options, [
+    const [normal, broken, skipped] = await knipReports(options, [
       CONFIG,
       { ...CONFIG, bogusKey: 1 },
       CONFIG,

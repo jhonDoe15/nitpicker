@@ -1,5 +1,3 @@
-import { realpathSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import type { Finding } from '../../static-checks/shared.mts';
 import { withTypeScriptHint } from '../../hints/tool-failure-hint.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
@@ -12,11 +10,6 @@ import { compactMetricFindings as untypedCompactMetricFindings } from '../../../
 
 const compactMetricFindings: (findings: readonly Finding[]) => readonly unknown[] =
   untypedCompactMetricFindings;
-
-export function isInvokedModule(moduleUrl: string): boolean {
-  const invokedPath = process.argv[1];
-  return invokedPath !== undefined && moduleUrl === pathToFileURL(realpathSync(invokedPath)).href;
-}
 
 export type AdapterOutput = {
   readonly stdout: { write(text: string): unknown };
