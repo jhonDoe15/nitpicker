@@ -56,11 +56,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
       },
       expected: {
         legacy: 'pmd UnusedPrivateField Legacy.java',
-        violation: [
-          'errorprone DefaultCharset Bad.java',
-          'errorprone EmptyCatch Bad.java',
-          'pit mutant-nocoverage Bad.java',
-        ],
+        violation: ['errorprone EmptyCatch Bad.java', 'pit mutant-nocoverage Bad.java'],
       },
     });
   },

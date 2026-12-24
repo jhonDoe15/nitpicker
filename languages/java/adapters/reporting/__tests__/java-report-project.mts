@@ -46,7 +46,11 @@ export function projectWithReports({ shift = 0 }: { readonly shift?: number } = 
   writeFileSync(sourceFile, `${sourceLines.join('\n')}\n`);
   writeFileSync(
     path.join(reports, 'manifest.json'),
-    JSON.stringify({ versions: {}, sourceRoots: ['src/main/java', 'src/missing/java'] }),
+    JSON.stringify({
+      versions: {},
+      sourceRoots: ['src/main/java', 'src/missing/java'],
+      compiler: { release: '17' },
+    }),
   );
   function run(name: string, results: readonly object[]): object {
     return { runs: [{ tool: { driver: { name, rules: [] } }, results }] };

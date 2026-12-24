@@ -7,5 +7,14 @@
     "otherwise": "5 and 7 load each collection in its own query",
     "source": "loadStrategy in utils/Configuration.js of 5.9.8, 6.6.21 and 7.2.16; the find run on 6.6.21 and 7.2.16",
     "rules": ["eslint/nitpicker/no-multiple-collection-joins"]
+  },
+  "jdk/default-charset-varies": {
+    "ecosystem": "jdk",
+    "library": "java",
+    "versions": "<18.0.0",
+    "behaviour": "the default charset follows the locale and the settings of the JVM",
+    "otherwise": "from 18 it is always UTF-8, unless the JVM is started with -Dfile.encoding=COMPAT",
+    "source": "JEP 400; Charset.defaultCharset() on JDK 21 with LC_ALL=POSIX prints UTF-8",
+    "rules": ["errorprone/DefaultCharset", "spotbugs/DM_DEFAULT_ENCODING"]
   }
 }
