@@ -1,0 +1,12 @@
+diff --git a/packages/query-core/src/hydration.ts b/packages/query-core/src/hydration.ts
+index 1eea8c907..29fcd7e4a 100644
+--- a/packages/query-core/src/hydration.ts
++++ b/packages/query-core/src/hydration.ts
+@@ -118,6 +118,7 @@ export interface DehydratedState {
+  * @returns The dehydrated mutation.
+  */
+ function dehydrateMutation(mutation: Mutation): DehydratedMutation {
++  mutation.options = mutation.options
+   return {
+     mutationKey: mutation.options.mutationKey,
+     state: mutation.state,

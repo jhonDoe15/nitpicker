@@ -399,6 +399,12 @@ describe('nitpicker rules', () => {
     expect(detekt.includes('detekt/detekt.style.MagicNumber')).toBe(false);
   });
 
+  it('suggests no rule for a name close to none', () => {
+    expect(run(['explain', 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz']).stderr).toBe(
+      'nitpicker: unknown rule "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz". Run nitpicker rules to list the rules.\n',
+    );
+  });
+
   it('fails on an unknown preset and on a bad option, and prints usage for --help', () => {
     expect(run(['rules', '--preset', 'cobol'])).toEqual({
       exitCode: 2,

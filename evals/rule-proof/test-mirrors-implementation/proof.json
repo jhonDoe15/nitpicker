@@ -1,0 +1,37 @@
+{
+  "issue": 5037,
+  "language": "java",
+  "rules": ["test-mirrors-implementation"],
+  "expect": "Reports a test whose expected value is computed the way the method under test computes it, which no other check compares. No wrong reports.",
+  "runner": "command",
+  "command": ["mirrored-expectations", "--root", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "cases": [
+    {
+      "name": "copied-formula",
+      "kind": "seeded",
+      "repo": "https://github.com/TheAlgorithms/Java",
+      "commit": "fa085d9dea07e1821581927af56dde59150ea81c",
+      "files": [
+        "src/main/java/com/thealgorithms/conversions/TemperatureConverter.java",
+        "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java"
+      ],
+      "patch": "copied-formula.patch",
+      "at": [
+        {
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "lines": [58, 58]
+        }
+      ]
+    },
+    {
+      "name": "algorithms-conversions",
+      "kind": "sample",
+      "repo": "https://github.com/TheAlgorithms/Java",
+      "commit": "fa085d9dea07e1821581927af56dde59150ea81c",
+      "files": [
+        "src/main/java/com/thealgorithms/conversions",
+        "src/test/java/com/thealgorithms/conversions"
+      ]
+    }
+  ]
+}

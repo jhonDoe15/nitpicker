@@ -208,3 +208,18 @@ describe('repository file helpers', () => {
     expect(outermost(['.', 'a', 'a/b', 'c'], { rootContainsAll: true })).toEqual(['.']);
   });
 });
+
+describe('a listed workspace whose root is a member', () => {
+  it('keeps the folder of the entry for it', () => {
+    const root = repository({
+      'apps/package.json': '{"workspaces":[".","web"]}',
+      'apps/src/a.ts': '',
+      'apps/web/package.json': '{}',
+    });
+
+    expect(resolve(root, [{ path: 'apps' }]).map(({ path: folder }) => folder)).toEqual([
+      'apps',
+      'apps/web',
+    ]);
+  });
+});

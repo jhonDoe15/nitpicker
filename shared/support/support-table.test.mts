@@ -63,3 +63,9 @@ describe('the table of supported versions', () => {
     expect(JSON.stringify(workflow.jobs[row.ci.job])).toContain(row.ci.version);
   });
 });
+
+describe('versionDifference', () => {
+  it('counts a part the version does not print as zero', () => {
+    expect(versionDifference('v20', '20.1')).toBe(-1);
+  });
+});
