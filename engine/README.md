@@ -998,7 +998,10 @@ method.
   (primitives, boxed values, strings, and `java.util` collections it creates itself in a final field), calls only
   its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
   `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
-  nothing; and every use of each field it touches outside the class's construction runs under the same monitor (a
+  nothing; a lookup, a string joined with `+` and an `Objects` call count only for values whose `equals`, `hashCode`
+  or `toString` is known to run no other code (`facts/lock_sections/quiet_values.rs`: primitives, JDK value classes, enums,
+  arrays, records of them, and types that leave the method to `Object`), so `items.contains(o)` on an `Object` keeps the
+  finding (#4437); and every use of each field it touches outside the class's construction runs under the same monitor (a
   `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class
   literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
   reference or a nested class, a name a local may hide, and a field reached through another object keep the
