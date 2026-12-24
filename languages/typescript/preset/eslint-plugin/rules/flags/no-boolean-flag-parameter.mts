@@ -95,23 +95,30 @@ function isProgramChild(node: TSESTree.Node): boolean {
   return node.parent?.type === AST_NODE_TYPES.Program;
 }
 
-function exportedFunctionName(node: FunctionNode): string | undefined {
+function nameInContainer(node: FunctionNode): string | undefined {
+  const { parent } = node;
+  if (isMember(parent)) {
+    return isPublicMember(parent) && !suppliedBySupertype(parent) ? ownerName(node) : undefined;
+  }
+  if (parent.type === AST_NODE_TYPES.Property) {
+    return isExportedMethod(parent) ? ownerName(node) : undefined;
+  }
+  return isDirectParent(parent) ? (ownerName(node) ?? 'default') : undefined;
+}
+
+function exportedFunction(
+  node: FunctionNode,
+): { readonly owner: string; readonly statement: TSESTree.Node } | undefined {
   const chain = ancestorsOf(node);
   if (chain.some(isFunction)) {
     return undefined;
   }
-  const member = isMember(node.parent) ? node.parent : undefined;
   const statement = [node, ...chain].find(isProgramChild);
   if (statement === undefined || !isExportedStatement(statement.parent, statement)) {
     return undefined;
   }
-  if (member !== undefined) {
-    return isPublicMember(member) && !suppliedBySupertype(member) ? ownerName(node) : undefined;
-  }
-  if (node.parent.type === AST_NODE_TYPES.Property) {
-    return isExportedMethod(node.parent) ? ownerName(node) : undefined;
-  }
-  return isDirectParent(node.parent) ? (ownerName(node) ?? 'default') : undefined;
+  const owner = nameInContainer(node);
+  return owner === undefined ? undefined : { owner, statement };
 }
 
 function isBooleanLiteral(node: TSESTree.Node): node is BooleanLiteral {
@@ -154,17 +161,23 @@ function isGuardedStatement(
   );
 }
 
-function isCarried(parent: ConditionParent): boolean {
-  if (parent === undefined) {
-    return false;
+function isNegationOrBooleanTest(parent: TSESTree.Node): boolean {
+  if (parent.type === AST_NODE_TYPES.UnaryExpression) {
+    return parent.operator === '!';
   }
   return (
-    TRANSPARENT.has(parent.type) ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === '!') ||
-    parent.type === AST_NODE_TYPES.LogicalExpression ||
-    (parent.type === AST_NODE_TYPES.BinaryExpression &&
-      EQUALITY_OPERATORS.has(parent.operator) &&
-      [parent.left, parent.right].some(isBooleanLiteral))
+    parent.type === AST_NODE_TYPES.BinaryExpression &&
+    EQUALITY_OPERATORS.has(parent.operator) &&
+    [parent.left, parent.right].some(isBooleanLiteral)
+  );
+}
+
+function isCarried(parent: ConditionParent): boolean {
+  return (
+    parent !== undefined &&
+    (TRANSPARENT.has(parent.type) ||
+      parent.type === AST_NODE_TYPES.LogicalExpression ||
+      isNegationOrBooleanTest(parent))
   );
 }
 
@@ -184,16 +197,39 @@ function isFlag(variable: TSESLint.Scope.Variable): boolean {
   );
 }
 
-function jsdocFlags(sourceCode: Readonly<TSESLint.SourceCode>, node: FunctionNode): Set<string> {
-  const statement = [node, ...ancestorsOf(node)].find(isProgramChild);
-  const member = node.parent.type === AST_NODE_TYPES.MethodDefinition ? node.parent : undefined;
-  const anchor = member ?? statement ?? node;
+function jsdocFlags(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  node: FunctionNode,
+  statement: TSESTree.Node,
+): Set<string> {
+  const anchor = node.parent.type === AST_NODE_TYPES.MethodDefinition ? node.parent : statement;
   const text = sourceCode
     .getCommentsBefore(anchor)
     .filter((comment) => comment.type === AST_TOKEN_TYPES.Block && comment.value.startsWith('*'))
     .map((comment) => comment.value)
     .join('\n');
-  return new Set([...text.matchAll(BOOLEAN_TAG)].flatMap((match) => match[1] ?? []));
+  return new Set([...text.matchAll(BOOLEAN_TAG)].flatMap((match) => match.slice(1, 2)));
+}
+
+function taggedNames(
+  { sourceCode, options }: Readonly<TSESLint.RuleContext<'booleanFlag', JsdocOptions>>,
+  node: FunctionNode,
+  statement: TSESTree.Node,
+): Set<string> {
+  return options[0]?.['jsdoc'] === true ? jsdocFlags(sourceCode, node, statement) : new Set();
+}
+
+function flagTarget(
+  parameter: TSESTree.Parameter,
+  tagged: ReadonlySet<string>,
+): TSESTree.Identifier | undefined {
+  const flag = asParameter(parameter);
+  if (flag !== undefined) {
+    return flag.optional === true ? undefined : flag.target;
+  }
+  return parameter.type === AST_NODE_TYPES.Identifier && tagged.has(parameter.name)
+    ? parameter
+    : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'booleanFlag', JsdocOptions> = {
@@ -210,29 +246,19 @@ export const rule: TSESLint.RuleModule<'booleanFlag', JsdocOptions> = {
     const { sourceCode } = context;
 
     function check(node: FunctionNode): void {
-      const owner = exportedFunctionName(node);
-      if (owner === undefined || FACTORY_NAME.test(owner)) {
+      const exported = exportedFunction(node);
+      if (exported === undefined || FACTORY_NAME.test(exported.owner)) {
         return;
       }
-      const tagged =
-        context.options[0]?.['jsdoc'] === true ? jsdocFlags(sourceCode, node) : new Set<string>();
+      const { owner, statement } = exported;
+      const tagged = taggedNames(context, node, statement);
       const variables = new Map(
         sourceCode.getDeclaredVariables(node).map((each) => [each.name, each]),
       );
       for (const parameter of node.params) {
-        const flag = asParameter(parameter);
-        const named =
-          flag === undefined &&
-          parameter.type === AST_NODE_TYPES.Identifier &&
-          tagged.has(parameter.name);
-        const target = flag?.target ?? (named ? parameter : undefined);
+        const target = flagTarget(parameter, tagged);
         const variable = target === undefined ? undefined : variables.get(target.name);
-        if (
-          target !== undefined &&
-          variable !== undefined &&
-          flag?.optional !== true &&
-          isFlag(variable)
-        ) {
+        if (target !== undefined && variable !== undefined && isFlag(variable)) {
           context.report({
             node: target,
             messageId: 'booleanFlag',

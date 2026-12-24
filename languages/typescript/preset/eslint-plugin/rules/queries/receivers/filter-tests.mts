@@ -25,6 +25,14 @@ function boundNames(params: readonly TSESTree.Parameter[]): Set<string> {
   return new Set(params.flatMap(boundName));
 }
 
+function mentions(root: TSESTree.Node | null | undefined, source: string): boolean {
+  return [root]
+    .flat()
+    .filter((each) => !!each)
+    .flatMap((each) => [...depthFirst<TSESTree.Node>(each, nodeChildren)])
+    .some((node) => node.type === AST_NODE_TYPES.Identifier && node.name === source);
+}
+
 function isDerivedFrom(
   context: Context,
   collection: TSESTree.Node,
@@ -38,13 +46,9 @@ function isDerivedFrom(
     return true;
   }
   const definition = findVariable(context, collection, name)?.defs.at(0)?.node;
-  const init = definition?.type === AST_NODE_TYPES.VariableDeclarator ? definition.init : undefined;
-  return (
-    init !== null &&
-    init !== undefined &&
-    [...depthFirst<TSESTree.Node>(init, nodeChildren)].some(
-      (node) => node.type === AST_NODE_TYPES.Identifier && node.name === source,
-    )
+  return mentions(
+    definition?.type === AST_NODE_TYPES.VariableDeclarator ? definition.init : undefined,
+    source,
   );
 }
 

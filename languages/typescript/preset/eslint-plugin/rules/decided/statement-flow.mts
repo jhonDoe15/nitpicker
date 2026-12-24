@@ -194,6 +194,10 @@ function loopFlow(node: Loop, facts: readonly Fact[], context: FlowContext): Flo
   };
 }
 
+function tryLists(node: TSESTree.TryStatement): (readonly Statement[])[] {
+  return [node.block.body, node.handler?.body.body ?? [], node.finalizer?.body ?? []];
+}
+
 function nestedLists(node: Statement): (readonly Statement[])[] {
   if (node.type === AST_NODE_TYPES.BlockStatement) {
     return [node.body];
@@ -204,10 +208,7 @@ function nestedLists(node: Statement): (readonly Statement[])[] {
   if (node.type === AST_NODE_TYPES.SwitchStatement) {
     return node.cases.map((switchCase) => switchCase.consequent);
   }
-  if (node.type === AST_NODE_TYPES.TryStatement) {
-    return [node.block.body, node.handler?.body.body ?? [], node.finalizer?.body ?? []];
-  }
-  return [];
+  return node.type === AST_NODE_TYPES.TryStatement ? tryLists(node) : [];
 }
 
 const KEPT_ENTRY = new Set<string>([
@@ -232,7 +233,7 @@ function otherFlow(node: Statement, facts: readonly Fact[], context: FlowContext
   return {
     checks: [...checks, ...(cases?.checks ?? [])],
     children: cases?.children ?? lists.map((statements) => ({ statements, facts: entry })),
-    after: [...after, ...assignedFacts(node, sourceCode), ...assertionFacts(node, sourceCode)],
+    after: [...after, ...assignedFacts(node, sourceCode), ...assertionFacts(node, context)],
   };
 }
 

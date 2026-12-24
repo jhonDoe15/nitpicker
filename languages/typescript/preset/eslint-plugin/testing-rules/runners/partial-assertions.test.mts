@@ -69,6 +69,7 @@ describe('partial output assertions under node:test', () => {
   it.each([
     "assert.ok(output.includes('fragment'));",
     "assert(output.includes('fragment'));",
+    'assert.match(output, /fragment/u);',
     "t.assert.ok(output.includes('fragment'));",
   ])('reports %s', (code) => {
     expect(messagesFor(code, 'node')).toEqual([outputMessage('node')]);
@@ -86,6 +87,9 @@ describe('partial output assertions under node:test', () => {
     'assert.ok(list.includes(item));',
     "assert.ok(!output.includes('secret'));",
     'assert.doesNotMatch(output, /secret/u);',
+    'assert.match(output, /^whole$/u);',
+    'assert[check](output, expected);',
+    'getAssert()(output);',
   ])('accepts %s', (code) => {
     expect(messagesFor(code, 'node')).toEqual([]);
   });
@@ -100,6 +104,8 @@ describe('partial output assertions with Chai under Mocha', () => {
     "assert.include(output, 'fragment');",
     'assert.deepInclude(list, { id: 1 });',
     "assert.isTrue(output.includes('fragment'));",
+    'expect(output).to.match(/fragment/u);',
+    'expect(output).matches(/fragment/u);',
   ])('reports %s', (code) => {
     expect(messagesFor(code, 'mocha')).toEqual([outputMessage('mocha')]);
   });
@@ -121,6 +127,8 @@ describe('partial output assertions with Chai under Mocha', () => {
     'expect(list).to.include(item);',
     "assert.notInclude(output, 'secret');",
     'expect(list).to.have.members([1, 2]);',
+    'expect(output).to.match(/^whole$/u);',
+    'expect(output).to[matcher](value);',
   ])('accepts %s', (code) => {
     expect(messagesFor(code, 'mocha')).toEqual([]);
   });

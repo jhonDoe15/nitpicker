@@ -12,11 +12,10 @@ function isCallee(node: TSESTree.Node): boolean {
   return node.parent?.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node;
 }
 
-function nameNode(tsNode: TypeScript.Node): TypeScript.Node {
-  if (ts.isPropertyAccessExpression(tsNode)) {
-    return tsNode.name;
-  }
-  return ts.isElementAccessExpression(tsNode) ? tsNode.argumentExpression : tsNode;
+function nameNode(
+  tsNode: TypeScript.PropertyAccessExpression | TypeScript.ElementAccessExpression,
+): TypeScript.Node {
+  return ts.isPropertyAccessExpression(tsNode) ? tsNode.name : tsNode.argumentExpression;
 }
 
 function isPlainProperty(
@@ -59,7 +58,8 @@ export function withUnsteadyReads(built: Term, nodes: readonly TSESTree.Node[]):
   const ranges = new Set(nodes.map((node) => rangeKey(node.range)));
   return foldTerm<Term>(built, (current, children) => {
     const rebuilt: Term = { ...current, children };
-    const isUnsteady = current.kind === 'member' && ranges.has(rangeKey(current.range ?? [0, 0]));
+    const isRead = current.range !== undefined && ranges.has(rangeKey(current.range));
+    const isUnsteady = current.kind === 'member' && isRead;
     return isUnsteady ? withRange(term('call', undefined, [rebuilt]), current.range) : rebuilt;
   });
 }

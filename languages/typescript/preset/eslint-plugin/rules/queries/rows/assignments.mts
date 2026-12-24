@@ -2,6 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { memberName, unwrapped } from '../../security/security-values.mts';
 import { expandsFully } from '../../../../../../../shared/traversal.mts';
+import { methodCallOn } from '../columns/sole-field.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Children = readonly TSESTree.Node[] | undefined;
 type Loop = {
@@ -30,7 +32,7 @@ function rootOf(node: TSESTree.Node): TSESTree.Node {
       pending.push(unwrapped(current.object));
     }
   }
-  return pending.at(-1) ?? node;
+  return lastOf(pending, node);
 }
 
 function dependentOn(element: string, name: string): Children {
@@ -67,13 +69,14 @@ function leafChildren(target: TSESTree.Node, element: string): Children {
   if (target.type === AST_NODE_TYPES.MemberExpression) {
     return [rootOf(target), target.property];
   }
+  return timeChildren(target);
+}
+
+function timeChildren(target: TSESTree.Node): Children {
   if (target.type === AST_NODE_TYPES.NewExpression) {
     return isDateConstruction(target) ? target.arguments : undefined;
   }
-  if (target.type === AST_NODE_TYPES.CallExpression) {
-    return isDateNow(target) ? [] : undefined;
-  }
-  return undefined;
+  return target.type === AST_NODE_TYPES.CallExpression && isDateNow(target) ? [] : undefined;
 }
 
 function childrenOf(target: TSESTree.Node, element: string): Children {
@@ -131,24 +134,22 @@ function forOfLoop(parent: TSESTree.ForOfStatement): Loop | undefined {
   return element === undefined ? undefined : { loop: parent, element, body: parent.body };
 }
 
+function forEachLoop(read: TSESTree.Node): Loop | undefined {
+  const call = methodCallOn(read, 'forEach');
+  const callback = call?.arguments[0];
+  if (call === undefined || !isFunctionNode(callback)) {
+    return undefined;
+  }
+  const [param] = callback.params;
+  return param?.type === AST_NODE_TYPES.Identifier
+    ? { loop: call, element: param.name, body: callback.body }
+    : undefined;
+}
+
 export function loopOf(read: TSESTree.Node): Loop | undefined {
   const { parent } = read;
   if (parent?.type === AST_NODE_TYPES.ForOfStatement && parent.right === read) {
     return forOfLoop(parent);
   }
-  const call = parent?.parent;
-  if (
-    parent?.type !== AST_NODE_TYPES.MemberExpression ||
-    parent.object !== read ||
-    memberName(parent) !== 'forEach' ||
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee !== parent
-  ) {
-    return undefined;
-  }
-  const [callback] = call.arguments;
-  const [param] = isFunctionNode(callback) ? callback.params : [];
-  return param?.type === AST_NODE_TYPES.Identifier && isFunctionNode(callback)
-    ? { loop: call, element: param.name, body: callback.body }
-    : undefined;
+  return forEachLoop(read);
 }
