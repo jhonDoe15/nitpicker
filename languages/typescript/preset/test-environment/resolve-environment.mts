@@ -60,14 +60,14 @@ function isEnvironments(value: unknown): value is Environments {
   );
 }
 
-function environmentsOf(value: unknown): Environments {
+export function environmentsOf(value: unknown): Environments {
   if (!isEnvironments(value)) {
     throw new TypeError('A test environment reader returned no scopes');
   }
   return value;
 }
 
-function failureOf(outcome: unknown): string {
+export function failureOf(outcome: unknown): string {
   const failure = fieldOf(outcome, 'failure');
   return typeof failure === 'string' ? failure : 'unknown failure';
 }

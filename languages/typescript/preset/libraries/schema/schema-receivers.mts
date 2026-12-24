@@ -18,18 +18,26 @@ export function methodNameOf(member: TSESTree.MemberExpression): string | undefi
   return hasKind(member.property, IDENTIFIER) ? member.property.name : undefined;
 }
 
-export function hasLibraryType(
+function typeDeclarations(
   { services }: SchemaContext,
+  node: TSESTree.Node,
+): readonly { getSourceFile(): { readonly fileName: string } }[] {
+  const program = services?.program;
+  const nodeMap = services?.esTreeNodeToTSNodeMap;
+  if (!program || !nodeMap) {
+    return [];
+  }
+  const type = program.getTypeChecker().getTypeAtLocation(nodeMap.get(node));
+  const symbol = type.aliasSymbol ?? type.getSymbol();
+  return symbol?.declarations ?? [];
+}
+
+export function hasLibraryType(
+  ctx: SchemaContext,
   node: TSESTree.Node,
   packages: readonly string[],
 ): boolean {
-  const nodeMap = services?.esTreeNodeToTSNodeMap;
-  if (services?.program === null || services?.program === undefined || nodeMap === undefined) {
-    return false;
-  }
-  const type = services.program.getTypeChecker().getTypeAtLocation(nodeMap.get(node));
-  const symbol = type.aliasSymbol ?? type.getSymbol();
-  return (symbol?.declarations ?? []).some((declaration) =>
+  return typeDeclarations(ctx, node).some((declaration) =>
     packages.some((name) =>
       declaration.getSourceFile().fileName.includes(`/node_modules/${name}/`),
     ),

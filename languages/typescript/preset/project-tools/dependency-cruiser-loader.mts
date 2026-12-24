@@ -33,6 +33,18 @@ function isProjectFile(root: string, file: string): boolean {
   );
 }
 
+function filePathOf(url: string | undefined): string | undefined {
+  return url?.startsWith(FILE_PROTOCOL) ? fileURLToPath(url) : undefined;
+}
+
+function escapes(
+  root: string,
+  specifier: string,
+  { parent, target }: { readonly parent: string; readonly target: string },
+): boolean {
+  return isLocalSpecifier(specifier) && isProjectFile(root, parent) && !isInside(root, target);
+}
+
 function containLocalImports(root: string): void {
   if (typeof nodeModule.registerHooks !== 'function') {
     return;
@@ -40,18 +52,12 @@ function containLocalImports(root: string): void {
   nodeModule.registerHooks({
     resolve(specifier, context, nextResolve) {
       const resolved = nextResolve(specifier, context);
-      const parent = context.parentURL?.startsWith(FILE_PROTOCOL)
-        ? fileURLToPath(context.parentURL)
-        : undefined;
-      const target = resolved.url.startsWith(FILE_PROTOCOL)
-        ? fileURLToPath(resolved.url)
-        : undefined;
+      const parent = filePathOf(context.parentURL);
+      const target = filePathOf(resolved.url);
       if (
         parent !== undefined &&
         target !== undefined &&
-        isLocalSpecifier(specifier) &&
-        isProjectFile(root, parent) &&
-        !isInside(root, target)
+        escapes(root, specifier, { parent, target })
       ) {
         throw new Error(`${specifier} in ${path.relative(root, parent)} is outside the project`);
       }

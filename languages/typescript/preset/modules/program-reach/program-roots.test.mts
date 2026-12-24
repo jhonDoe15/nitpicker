@@ -84,3 +84,16 @@ describe('the folders a type check program reaches', () => {
     expect(reached(root, 'app')).toEqual(['app']);
   });
 });
+
+describe('a path mapping with a wildcard inside a folder name', () => {
+  it('reaches the folder that holds the matching names', () => {
+    const root = repository({
+      'app/tsconfig.json': JSON.stringify({
+        compilerOptions: { paths: { 'kit/*': ['../shared/kit-*'] } },
+      }),
+      'shared/kit-one/index.ts': '',
+    });
+
+    expect(reached(root, 'app')).toEqual(['app', 'shared']);
+  });
+});

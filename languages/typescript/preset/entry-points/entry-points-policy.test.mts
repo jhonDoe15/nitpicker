@@ -77,3 +77,24 @@ describe('production entry-point policy', () => {
     expect(() => analyzeEntryPoints({}, 'src/main')).toThrow(/modules array/);
   });
 });
+
+describe('entry points of a project whose source root is the project root', () => {
+  it('names components by the first folder', () => {
+    const report = analyzeEntryPoints(
+      {
+        modules: [
+          { source: 'alpha/consumer.ts', dependencies: [{ resolved: 'beta/store.ts' }] },
+          { source: 'beta/index.ts' },
+          { source: 'beta/store.ts' },
+        ],
+      },
+      '.',
+      options,
+    );
+
+    expect([
+      Reflect.get(report, 'components'),
+      report.unexportedTargetImports.map((item) => item.target),
+    ]).toEqual([['alpha', 'beta'], ['beta/store.ts']]);
+  });
+});
