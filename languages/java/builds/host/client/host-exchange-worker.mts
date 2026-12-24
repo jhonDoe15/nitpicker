@@ -24,6 +24,7 @@ function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void
   }
   process.on('uncaughtException', died);
   process.on('unhandledRejection', died);
+  process.on('exit', died);
   async function answer({ id, job }: ExchangeRequest): Promise<void> {
     port.postMessage({ id, outcome: await outcomeOf(job) });
     signalFrom(signal, id);

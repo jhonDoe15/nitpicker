@@ -12,7 +12,6 @@
       "languages/java/adapters/near-duplicates/jvm-trees-process.mts",
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
       "languages/java/maven/parallel/tool-supervisor.mts",
-      "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
@@ -1043,11 +1042,6 @@
       "rule": "nitpicker/report-module-load-effects",
       "paths": ["languages/typescript/preset/eslint-config/i18n/test-support/i18n-cases.mts"],
       "reason": "Test cases need the loaded i18n config while the test file is collected."
-    },
-    {
-      "rule": "nitpicker/no-buffered-growing-output",
-      "paths": ["languages/java/builds/host/client/host-client.mts"],
-      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
     },
     {
       "rule": "nitpicker/no-buffered-growing-output",

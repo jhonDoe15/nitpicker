@@ -97,8 +97,15 @@ function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void
   }
   process.on('uncaughtException', died);
   process.on('unhandledRejection', died);
-  parent.on('message', (batch: ToolCallBatch) => {
-    void answer(batch, port, signal);
+  process.on('exit', died);
+  parent.on('message', (message: ToolCallBatch | { readonly stop: true }) => {
+    if ('stop' in message) {
+      pool.stop();
+      parent.close();
+      port.close();
+      return;
+    }
+    void answer(message, port, signal);
   });
   signalFrom(signal, WORKER_READY);
 }

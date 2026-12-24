@@ -5,7 +5,7 @@ import type { ChildProcess } from 'node:child_process';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { READY, SOCKET } from '../../config/host-files.mts';
 import { exchange } from '../host-connect.mts';
-import { pidOf, spawnFakeHost } from './fake-host.mts';
+import { pidOf, spawnFakeHost } from './test-support/fake-host.mts';
 
 const NOW = Date.UTC(2020, 0, 1);
 const KEY = 'tools';

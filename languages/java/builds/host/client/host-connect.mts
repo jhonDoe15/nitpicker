@@ -18,7 +18,7 @@ import {
 } from '../config/host-files.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
-export type Launch = {
+type Launch = {
   readonly java: string;
   readonly jvmArgs: readonly string[];
   readonly classpath: string;

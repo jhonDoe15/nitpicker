@@ -160,6 +160,21 @@ describe('the tool call worker', () => {
     port1.close();
   });
 
+  it('stops its pool and closes its ports when told to stop', async () => {
+    const signal = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+    const fake = parentOf();
+    const { port1, added } = await served(fake, signal);
+
+    fake.emit('message', { stop: true });
+
+    expect(fake.close).toHaveBeenCalledTimes(1);
+    for (const entry of added) {
+      process.off('uncaughtException', entry);
+      process.off('unhandledRejection', entry);
+    }
+    port1.close();
+  });
+
   it('does nothing when it is not started as a worker with its channels', async () => {
     const fake = parentOf();
 

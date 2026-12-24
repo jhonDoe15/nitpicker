@@ -108,19 +108,20 @@ export function workerBridge(
     cannotStart: false,
   };
 
+  function drop(): void {
+    void held.bridge?.worker.terminate();
+    held.bridge = undefined;
+  }
+
   function live(): Bridge | undefined {
     if (held.cannotStart || isUsable(held.bridge)) {
       return held.bridge;
     }
+    drop();
     const started = attempt(() => startBridge(script, env));
     held.bridge = started.ok ? started.value : undefined;
     held.cannotStart = !started.ok;
     return held.bridge;
-  }
-
-  function stop(): void {
-    void held.bridge?.worker.terminate();
-    held.bridge = undefined;
   }
 
   return {
@@ -134,10 +135,13 @@ export function workerBridge(
       const answer = awaitReply(bridge, bridge.next, timeoutMs, startMs);
       if (answer.kind !== 'answer') {
         held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
-        stop();
+        drop();
       }
       return answer;
     },
-    stop,
+    stop() {
+      held.bridge?.worker.postMessage({ stop: true });
+      held.bridge = undefined;
+    },
   };
 }

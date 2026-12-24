@@ -45,6 +45,7 @@ describe('workerBridge', () => {
   it.each([
     ['timeout', 'silent', SHORT_MS],
     ['died', 'die', LONG_MS],
+    ['died', 'exit', LONG_MS],
   ] as const)(
     'reports %s and starts a new worker for the next request',
     (kind, mode, timeoutMs) => {
