@@ -12,7 +12,8 @@ export function containedPath(
   },
 ): string {
   const full = path.resolve(root, relative);
-  if (!(full.startsWith(root + path.sep) || (includeRoot && full === root))) {
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!(full === root ? includeRoot : full.startsWith(prefix))) {
     throw new Error(outside(relative));
   }
   return full;

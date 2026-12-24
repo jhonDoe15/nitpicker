@@ -138,11 +138,12 @@ function pointText(point: Point | undefined): string {
 }
 
 function armName(branch: BranchMapEntry, index: number, source: string): string {
-  const pair = PAIRED_ARMS.get(branch.type ?? '');
+  const type = branch.type ?? '';
+  const pair = PAIRED_ARMS.get(type);
   if (pair !== undefined) {
     return index === 0 ? pair[0] : pair[1];
   }
-  switch (branch.type) {
+  switch (type) {
     case 'binary-expr':
       return `the ${sideName(index)} side of ${logicalOperator(branch, source)}`;
     case 'switch':

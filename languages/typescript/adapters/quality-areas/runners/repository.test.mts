@@ -1,26 +1,11 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFileTree } from '../../test-support/file-tree.mts';
-import {
-  createAnalyzerRunnerProject,
-  removeAnalyzerRunnerProject,
-} from './test-support/analyzer-runner-project.mts';
+import { createAnalyzerRunnerProject, inProject } from './test-support/analyzer-runner-project.mts';
 import { runCodingStandards, runStructure } from './repository.mts';
-import type { QualityAreaOptions } from '../typed/area-types.mts';
 
 const STANDARDS = 'languages/typescript/preset/coding-standards/check.mjs';
 const STRUCTURE = 'languages/typescript/preset/structure/analyze.mjs';
-
-async function inProject<T>(
-  project: ReturnType<typeof createAnalyzerRunnerProject>,
-  run: (options: QualityAreaOptions) => Promise<T>,
-): Promise<T> {
-  try {
-    return await run(project.options);
-  } finally {
-    removeAnalyzerRunnerProject(project.directory);
-  }
-}
 
 describe('the coding standard sites of a change', () => {
   it('compares them with the recorded inventory and words a site without a message', async () => {

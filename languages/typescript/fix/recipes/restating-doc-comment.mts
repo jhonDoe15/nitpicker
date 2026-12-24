@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { fieldOf, moduleExporting } from '../../../../shared/values/readers.mts';
 import type { TSESTree } from '@typescript-eslint/utils';
 import type { DeletionFix, PlanContext } from './typed/doc-comment-types.mts';
 import type { CommentSource } from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
@@ -66,7 +67,11 @@ function sourceCodeFor(program: ParsedProgram): CommentSource {
 
 function parsed(name: string, text: string): ParsedProgram | { readonly failure: unknown } {
   try {
-    const { parser }: { readonly parser: Parser } = require('typescript-eslint');
+    const parser = moduleExporting<Parser>(
+      fieldOf(require('typescript-eslint'), 'parser'),
+      'parseForESLint',
+      'typescript-eslint does not export a parser',
+    );
     return parser.parseForESLint(text, {
       range: true,
       loc: true,

@@ -25,8 +25,18 @@ describe('linking the dependencies of the analyzers', () => {
   });
 
   it.each([
-    ['a prepared folder', (link: string) => mkdirSync(link)],
-    ['the expected link', (link: string, target: string) => symlinkSync(target, link)],
+    [
+      'a prepared folder',
+      (link: string) => {
+        mkdirSync(link);
+      },
+    ],
+    [
+      'the expected link',
+      (link: string, target: string) => {
+        symlinkSync(target, link);
+      },
+    ],
   ])('leaves %s in place', (_name, prepare) => {
     const { dependencyRoot, project, link } = roots();
     prepare(link, dependencyRoot);
@@ -35,8 +45,18 @@ describe('linking the dependencies of the analyzers', () => {
   });
 
   it.each([
-    ['a file', (link: string) => writeFileSync(link, '')],
-    ['a link elsewhere', (link: string) => symlinkSync(path.dirname(link), link)],
+    [
+      'a file',
+      (link: string) => {
+        writeFileSync(link, '');
+      },
+    ],
+    [
+      'a link elsewhere',
+      (link: string) => {
+        symlinkSync(path.dirname(link), link);
+      },
+    ],
   ])('refuses to replace %s and takes back what it linked', (_name, prepare) => {
     const { dependencyRoot, project, link } = roots();
     const first = temporaryDirectory('nitpicker-policy-first-');

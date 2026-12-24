@@ -1,5 +1,7 @@
 import { indentationStyle, winner } from '../typed/measure-views.mts';
 
+import { indentOf } from '../layout-measures.mts';
+
 const TWO = 2;
 const FOUR = 4;
 const SECTION_OPENER = /^\s*(?![-#\s])[^#]*:\s*$/;
@@ -55,10 +57,6 @@ export function dataConventionOptions(
     return {};
   }
   return value === 'tab' ? { useTabs: true } : { useTabs: false, tabWidth: Number(value) };
-}
-
-function indentOf(line: string): number {
-  return line.length - line.trimStart().length;
 }
 
 function yamlIndentation(text: string): string | undefined {

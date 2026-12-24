@@ -1,14 +1,19 @@
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { parse } from '@typescript-eslint/typescript-estree';
+import type { TSESTree } from '@typescript-eslint/utils';
+import { parse } from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { isInertValue } from './inert-values.mts';
 
+function isNode(value: unknown): value is TSESTree.Node {
+  return typeof fieldOf(value, 'type') === 'string';
+}
+
 function inert(source: string): boolean {
-  const [statement] = parse(`(${source});`).body;
-  if (statement?.type !== AST_NODE_TYPES.ExpressionStatement) {
+  const expression = fieldOf(parse(`(${source});`).body[0], 'expression');
+  if (!isNode(expression)) {
     throw new TypeError(`${source} is not an expression`);
   }
-  return isInertValue(statement.expression);
+  return isInertValue(expression);
 }
 
 describe('isInertValue', () => {

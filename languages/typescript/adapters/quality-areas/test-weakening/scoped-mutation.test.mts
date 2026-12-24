@@ -43,9 +43,9 @@ function changedTests(moduleCount: number): QualityAreaOptions {
   return testOptions({ baselineRoot, projectRoot: root, analyzerName: 'mutation' });
 }
 
-function run(options: QualityAreaOptions, outcomes: MutationOutcome[]) {
+async function run(options: QualityAreaOptions, outcomes: MutationOutcome[]) {
   const targets: (readonly string[] | undefined)[] = [];
-  return runScopedMutation(options, {
+  const findings = await runScopedMutation(options, {
     layout,
     exceptions: [],
     mutationReport: (_, requested) => {
@@ -53,7 +53,8 @@ function run(options: QualityAreaOptions, outcomes: MutationOutcome[]) {
       return Promise.resolve(outcomes.shift() ?? HEAD);
     },
     normalize: () => [],
-  }).then((findings) => ({ findings, targets }));
+  });
+  return { findings, targets };
 }
 
 describe('a whole-project mutation run', () => {

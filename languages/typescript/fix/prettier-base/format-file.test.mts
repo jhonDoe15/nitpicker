@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as prettier from 'prettier';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { formatOne } from './format-file.mts';
 import { ignoreOptions, inputOf, layersOf, type Layers } from './prettier-runner-types.mts';
@@ -65,7 +65,7 @@ describe('formatOne', () => {
   });
 
   it('reports a thrown value that is not an Error', async () => {
-    const formatter = { ...prettier, getFileInfo: () => Promise.reject('stopped') };
+    const formatter = { ...prettier, getFileInfo: vi.fn().mockRejectedValue('stopped') };
 
     await expect(format('a.ts', UGLY, { formatter })).resolves.toEqual({
       path: 'a.ts',

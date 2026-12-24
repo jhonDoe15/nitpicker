@@ -49,6 +49,15 @@ describe('assertion helper evidence', () => {
     expect(evidence(text)).toEqual(expected);
   });
 
+  it('follows chains ten thousand links long without overflowing the stack', () => {
+    const chain = `checkRow${'.and'.repeat(10_000)}();`;
+
+    expect(evidence(inTest(chain))).toEqual(['use:checkRow']);
+    expect(evidence(`it${'.only'.repeat(10_000)}('a', () => {\n  checkRow();\n});\n`)).toEqual([
+      'use:checkRow',
+    ]);
+  });
+
   it.each([
     ['function assertOk(r) {\n  expect(r.ok).toBe(true);\n}\n', ['def:assertOk']],
     ['export const assertOk = (r) => {\n  assert(r.ok);\n};\n', ['def:assertOk']],

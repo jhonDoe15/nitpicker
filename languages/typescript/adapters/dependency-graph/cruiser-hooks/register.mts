@@ -89,12 +89,15 @@ type HookRegistry = {
   readonly register: (url: string) => void;
 };
 
-export function installResolveHook(registry: HookRegistry, mainThread: boolean): void {
+export function installResolveHook(
+  registry: HookRegistry,
+  thread: { readonly isMainThread: boolean },
+): void {
   if (typeof registry.registerHooks === 'function') {
     registry.registerHooks({ resolve });
-  } else if (mainThread) {
+  } else if (thread.isMainThread) {
     registry.register(import.meta.url);
   }
 }
 
-installResolveHook(nodeModule, isMainThread);
+installResolveHook(nodeModule, { isMainThread });

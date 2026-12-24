@@ -92,7 +92,7 @@ export function sourceFileOf(project: Project, name: string): TypeScript.SourceF
   return sourceFile;
 }
 
-export function functionsIn(
+function functionsIn(
   sourceFile: TypeScript.SourceFile,
 ): [TypeScript.FunctionDeclaration, TypeScript.FunctionDeclaration] {
   const [first, second] = sourceFile.statements.filter((node) => ts.isFunctionDeclaration(node));

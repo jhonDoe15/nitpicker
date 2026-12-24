@@ -1,32 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createAnalyzerRunnerProject,
-  removeAnalyzerRunnerProject,
-} from './test-support/analyzer-runner-project.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import { createAnalyzerRunnerProject, inProject } from './test-support/analyzer-runner-project.mts';
 import { runTestRuntime } from './repository.mts';
-import type { QualityAreaOptions } from '../typed/area-types.mts';
 
 const CRUISER = 'languages/typescript/preset/defaults/dependency-cruiser.config.mjs';
 const TYPESCRIPT = 'languages/typescript/preset/defaults/tsconfig.quality.json';
 const TEST_RUNTIME = 'languages/typescript/preset/test-runtime/analyze.mjs';
 
-async function inProject<T>(
-  project: ReturnType<typeof createAnalyzerRunnerProject>,
-  run: (options: QualityAreaOptions) => Promise<T>,
-): Promise<T> {
-  try {
-    return await run(project.options);
-  } finally {
-    removeAnalyzerRunnerProject(project.directory);
-  }
-}
-
 describe('the test runtime of a change', () => {
   it.each([
     ["new Map([['a.test.ts', 'x']])", 'x'],
-    ['new Map()', 'x'],
-    ['({})', 'x'],
-  ])('hashes the source text of a finding from %s', async (sources) => {
+    ["new Map([['b.test.ts', 'x'], ['a.test.ts', 'y']])", 'y'],
+    ['new Map()', ''],
+    ["({ 'a.test.ts': 'z' })", ''],
+  ])('hashes the source text of a finding from %s', async (sources, hashed) => {
     const project = createAnalyzerRunnerProject({
       name: 'runtime',
       analyzer: TEST_RUNTIME,
@@ -44,6 +31,8 @@ describe('the test runtime of a change', () => {
 
     const findings = await inProject(project, runTestRuntime);
 
-    expect(findings.map(({ path: file }) => file)).toEqual(['a.test.ts']);
+    expect(findings.map(({ path: file, identity }) => [file, identity])).toEqual([
+      ['a.test.ts', `test:a.test.ts:source:${hash(hashed)}`],
+    ]);
   });
 });

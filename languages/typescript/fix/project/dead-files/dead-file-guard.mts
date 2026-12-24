@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { Project } from '../typed/project-types.mts';
 
 type PlannedDeletion = { readonly name: string; readonly deleted: boolean };
@@ -27,13 +28,19 @@ type Declines = {
 };
 
 function loadedModel(): ProjectModel {
-  const loaded: ProjectModel = require(modulePath('../model/project-model.mjs'));
-  return loaded;
+  return moduleExporting<ProjectModel>(
+    require(modulePath('../model/project-model.mjs')),
+    'withProject',
+    'The project model does not load',
+  );
 }
 
 function loadedDeclines(): Declines {
-  const loaded: Declines = require(modulePath('../edits/declines.mjs'));
-  return loaded;
+  return moduleExporting<Declines>(
+    require(modulePath('../edits/declines.mjs')),
+    'fileReferenceProblem',
+    'The edit declines do not load',
+  );
 }
 
 function readFromDisk(projectRoot: string): (name: string) => string | undefined {

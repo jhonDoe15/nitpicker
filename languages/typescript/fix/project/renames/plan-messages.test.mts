@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoryFiles } from '../test-support/memory-project.mts';
-import { answered, type Asked } from '../test-support/planned-request.mts';
+import { answered, type Asked } from '../test-support/memory-project.mts';
 import { planMessage as planName } from './naming-convention.mts';
 import { planMessage as planShim } from './no-compatibility-shim.mts';
 

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { FixContext } from '../typed/project-types.mts';
 import type { ToolFinding } from '../typed/reuse-views.mts';
 
@@ -22,10 +22,14 @@ export function findingLine({
 }
 
 export function reuseFindingsFor(context: FixContext, rule: string): ToolFinding[] {
-  const { reuseFindings }: { readonly reuseFindings: ReuseFindings } = require(
-    checkoutModulePath(
-      path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
+  const { reuseFindings } = moduleExporting<{ readonly reuseFindings: ReuseFindings }>(
+    require(
+      checkoutModulePath(
+        path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
+      ),
     ),
+    'reuseFindings',
+    'The reuse findings module does not export reuseFindings',
   );
   const environment = fieldOf(context.inputs, 'policyEnvironment') ?? {};
   return reuseFindings(

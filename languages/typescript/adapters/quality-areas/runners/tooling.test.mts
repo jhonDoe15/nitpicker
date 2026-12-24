@@ -15,19 +15,29 @@ describe('the tools of a quality area', () => {
     expect(() => spawnNodeTool({ options, arguments_: ['--version'] })).toThrow('ENOENT');
   });
 
-  it('refuses a companion config that is absolute, empty, outside the root or a folder', () => {
+  it.each([
+    ['no path', () => undefined],
+    ['an empty path', () => ''],
+    ['an absolute path', (root: string) => root],
+  ])('refuses %s as a companion config', (_name, relativeOf) => {
     const root = tree({ 'a/b.json': '{}' });
 
-    for (const relative of [undefined, '', root]) {
-      expect(() => policyFile(root, relative)).toThrow(
-        'Mutation companion config must be a relative path',
-      );
-    }
-    for (const relative of ['..', '../x.json', 'a']) {
-      expect(() => policyFile(root, relative)).toThrow(
-        `Mutation companion config must stay within the policy root: ${relative}`,
-      );
-    }
+    expect(() => policyFile(root, relativeOf(root))).toThrow(
+      'Mutation companion config must be a relative path',
+    );
+  });
+
+  it.each(['..', '../x.json', 'a'])('refuses the companion config %s', (relative) => {
+    const root = tree({ 'a/b.json': '{}' });
+
+    expect(() => policyFile(root, relative)).toThrow(
+      `Mutation companion config must stay within the policy root: ${relative}`,
+    );
+  });
+
+  it('takes a companion config inside the policy root', () => {
+    const root = tree({ 'a/b.json': '{}' });
+
     expect(policyFile(root, 'a/b.json')).toBe(path.join(root, 'a/b.json'));
   });
 

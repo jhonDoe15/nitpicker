@@ -40,6 +40,16 @@ describe('preparing the dependencies of a snapshot', () => {
     );
   });
 
+  it('installs for other manifests and accepts the folder it installed', () => {
+    const projectRoot = folder({ manifest: 'a' });
+    const liveProjectRoot = folder({ manifest: 'b' });
+    const request = { projectRoot, liveProjectRoot, dependencyHook: hook };
+
+    expect(prepareSnapshotDependencies(request)).toEqual(hook.install());
+    mkdirSync(path.join(projectRoot, 'deps'));
+    expect(prepareSnapshotDependencies(request)).toBeUndefined();
+  });
+
   it('takes the package of nitpicker as the live project by default', () => {
     const projectRoot = folder();
     mkdirSync(path.join(projectRoot, 'deps'));
@@ -70,9 +80,9 @@ describe('preparing the dependencies of a snapshot', () => {
 
 describe('removing the dependencies of a snapshot', () => {
   it('refuses what nitpicker did not prepare', () => {
-    expect(() => removeSnapshotDependencies({ kind: 'linked' })).toThrow(
-      new TypeError('The snapshot dependencies were not prepared by nitpicker'),
-    );
+    expect(() => {
+      removeSnapshotDependencies({ kind: 'linked' });
+    }).toThrow(new TypeError('The snapshot dependencies were not prepared by nitpicker'));
   });
 
   it('removes a link and skips a member that is gone', () => {
@@ -96,14 +106,14 @@ describe('removing the dependencies of a snapshot', () => {
     symlinkSync(root, link);
     const member = path.join(root, 'member');
 
-    expect(() =>
+    expect(() => {
       removeSnapshotDependencies({
         kind: 'linked',
         dependencyPath: link,
         dependencyRoot: root,
         memberPaths: [member],
-      }),
-    ).toThrow(new Error(`Refusing to remove replaced member dependencies: ${member}`));
+      });
+    }).toThrow(new Error(`Refusing to remove replaced member dependencies: ${member}`));
   });
 
   it.each(['installed', 'linked'])('refuses a replaced %s dependency path', (kind) => {
@@ -111,13 +121,13 @@ describe('removing the dependencies of a snapshot', () => {
     const dependencyPath = path.join(root, 'deps');
     writeFileSync(dependencyPath, '');
 
-    expect(() => removeSnapshotDependencies({ kind, dependencyPath })).toThrow(
-      /^Refusing to remove replaced dependency (?:directory|link): /u,
-    );
+    expect(() => {
+      removeSnapshotDependencies({ kind, dependencyPath });
+    }).toThrow(/^Refusing to remove replaced dependency (?:directory|link): /u);
     unlinkSync(dependencyPath);
     symlinkSync(root, dependencyPath);
-    expect(() => removeSnapshotDependencies({ kind, dependencyPath })).toThrow(
-      /^Refusing to remove replaced dependency (?:directory|link): /u,
-    );
+    expect(() => {
+      removeSnapshotDependencies({ kind, dependencyPath });
+    }).toThrow(/^Refusing to remove replaced dependency (?:directory|link): /u);
   });
 });

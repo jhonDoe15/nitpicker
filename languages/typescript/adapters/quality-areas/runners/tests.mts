@@ -2,6 +2,7 @@ import type { Finding } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions, TextOutput } from '../typed/area-types.mts';
 import { runNodeTool, parseReportJson } from '../typed/tooling.mts';
 import path from 'node:path';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import {
@@ -93,7 +94,11 @@ function keepCoverageReport(options: QualityAreaOptions): void {
   if (directory === undefined || directory === '') {
     return;
   }
-  const target = path.resolve(directory, `${options.snapshot}-coverage-final.json`);
+  const target = insideFolder(
+    directory,
+    `${options.snapshot}-coverage-final.json`,
+    'Kept coverage report',
+  );
   mkdirSync(directory, { recursive: true });
   copyFileSync(source, target);
 }

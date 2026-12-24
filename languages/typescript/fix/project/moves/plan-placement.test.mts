@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../../preset/layout.mts';
 import { memoryContext } from '../test-support/memory-project.mts';
-import { answered } from '../test-support/planned-request.mts';
+import { answered } from '../test-support/memory-project.mts';
 import type { FixLayout } from '../typed/project-types.mts';
 import { fileNameCasingRecipe, planMessage } from './file-name-casing.mts';
 import { helperOptions, helperTarget, integrationTarget, testRootOf } from './test-placement.mts';

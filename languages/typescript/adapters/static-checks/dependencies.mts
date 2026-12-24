@@ -17,6 +17,8 @@ import {
 import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
+const INSTALL = 'install';
+
 type DependencyHook = ReturnType<typeof resolveDependencyHook>;
 
 type PreparationRequest = {
@@ -46,7 +48,7 @@ export function dependencyPreparationMode({
   projectRoot,
   liveProjectRoot = PACKAGE_ROOT,
   dependencyHook = resolveDependencyHook(),
-}: PreparationRequest): 'existing' | 'link' | 'install' {
+}: PreparationRequest): 'existing' | 'link' | typeof INSTALL {
   if (projectRoot === liveProjectRoot) {
     return 'existing';
   }
@@ -54,9 +56,7 @@ export function dependencyPreparationMode({
   if (!existsSync(containedPath(projectRoot, projectManifest))) {
     return 'link';
   }
-  return dependencyManifestsDiffer(projectRoot, liveProjectRoot, dependencyHook)
-    ? 'install'
-    : 'link';
+  return dependencyManifestsDiffer(projectRoot, liveProjectRoot, dependencyHook) ? INSTALL : 'link';
 }
 
 function sameFile(left: string, right: string): boolean {
@@ -118,7 +118,7 @@ export function prepareSnapshotDependencies(
     }
     return undefined;
   }
-  return mode === 'install'
+  return mode === INSTALL
     ? dependencyHook.install(options.projectRoot, liveProjectRoot)
     : linkDependencies(options, dependencyHook);
 }
@@ -129,13 +129,13 @@ function validatePreparedDependencies({
   liveProjectRoot,
   dependencyHook,
 }: {
-  readonly mode: 'link' | 'install';
+  readonly mode: 'link' | typeof INSTALL;
   readonly dependencyPath: string;
   readonly liveProjectRoot: string;
   readonly dependencyHook: DependencyHook;
 }): void {
   const entry = lstatSync(dependencyPath);
-  if (mode === 'install' && entry.isDirectory() && !entry.isSymbolicLink()) {
+  if (mode === INSTALL && entry.isDirectory() && !entry.isSymbolicLink()) {
     return;
   }
   const dependencyRoot = liveDependencyRoot(liveProjectRoot, dependencyHook);

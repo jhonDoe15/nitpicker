@@ -16,12 +16,9 @@ type Formatted = {
   readonly unparsable?: true;
 };
 
-async function isIgnored(
-  formatter: typeof prettier,
-  input: Input,
-  layers: Layers,
-  relativePath: string,
-) {
+type Run = { readonly input: Input; readonly layers: Layers };
+
+async function isIgnored(formatter: typeof prettier, { input, layers }: Run, relativePath: string) {
   if (input.layered) {
     return isIgnoredByLayers(formatter, { ...layers, relativePath });
   }
@@ -32,12 +29,7 @@ async function isIgnored(
   return info.ignored || info.inferredParser === null;
 }
 
-function optionsFor(
-  formatter: typeof prettier,
-  input: Input,
-  layers: Layers,
-  relativePath: string,
-) {
+function optionsFor(formatter: typeof prettier, { input, layers }: Run, relativePath: string) {
   return input.layered
     ? layeredPrettierOptions(formatter, { ...layers, relativePath })
     : layers.policyOptions;
@@ -49,14 +41,14 @@ function messageOf(error: unknown) {
 
 export async function formatOne(
   formatter: typeof prettier,
-  { input, layers }: { readonly input: Input; readonly layers: Layers },
+  run: Run,
   { path: relativePath, filePath, source }: SourceFile,
 ): Promise<Formatted> {
   try {
-    if (await isIgnored(formatter, input, layers, relativePath)) {
+    if (await isIgnored(formatter, run, relativePath)) {
       return { path: relativePath, ignored: true };
     }
-    const options = await optionsFor(formatter, input, layers, relativePath);
+    const options = await optionsFor(formatter, run, relativePath);
     return {
       path: relativePath,
       formatted: await formatter.format(source, { ...options, filepath: filePath }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inMemory, type MemoryFiles } from '../test-support/memory-project.mts';
-import { answered, type Asked } from '../test-support/planned-request.mts';
+import { answered, type Asked } from '../test-support/memory-project.mts';
 import type { Planned } from '../typed/project-types.mts';
 import { planMessage } from './forwarding-wrapper.mts';
 import { targetOrigin, wrapperDeclaration } from './wrapper-target.mts';

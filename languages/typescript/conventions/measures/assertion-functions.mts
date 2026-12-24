@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { followedHelpers } from '../../../../shared/conventions/detect.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { chainEnd } from '../../../../shared/traversal.mts';
 import { descendants, parsedSource } from '../typed/measure-views.mts';
 
 type Ts = typeof TypeScript;
@@ -42,15 +43,17 @@ export function assertionFunctionNames(conventions: object = {}): string[] {
   ];
 }
 
+function accessedExpression(ts: Ts, node: Node): Node | undefined {
+  return ts.isCallExpression(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node)
+    ? node.expression
+    : undefined;
+}
+
 function rootName(ts: Ts, expression: Node): string | undefined {
-  if (
-    ts.isCallExpression(expression) ||
-    ts.isPropertyAccessExpression(expression) ||
-    ts.isElementAccessExpression(expression)
-  ) {
-    return rootName(ts, expression.expression);
-  }
-  return ts.isIdentifier(expression) ? expression.text : undefined;
+  const root = chainEnd(expression, (node) => accessedExpression(ts, node));
+  return ts.isIdentifier(root) ? root.text : undefined;
 }
 
 function headLink(ts: Ts, node: Node): Node | undefined {
@@ -66,11 +69,8 @@ function headLink(ts: Ts, node: Node): Node | undefined {
 }
 
 function isTestHead(ts: Ts, expression: Node): boolean {
-  if (ts.isIdentifier(expression)) {
-    return TEST_ROOTS.has(expression.text);
-  }
-  const next = headLink(ts, expression);
-  return next !== undefined && isTestHead(ts, next);
+  const root = chainEnd(expression, (node) => headLink(ts, node));
+  return ts.isIdentifier(root) && TEST_ROOTS.has(root.text);
 }
 
 function isFunction(ts: Ts, node: Node | undefined): node is Callback {
@@ -123,15 +123,16 @@ function definedAssertions(ts: Ts, nodes: Node[]): string[] {
   });
 }
 
+function wrappedExpression(ts: Ts, node: Node): Node | undefined {
+  return ts.isAwaitExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node)
+    ? node.expression
+    : undefined;
+}
+
 function unwrapped(ts: Ts, expression: Node): Node {
-  if (
-    ts.isAwaitExpression(expression) ||
-    ts.isParenthesizedExpression(expression) ||
-    ts.isNonNullExpression(expression)
-  ) {
-    return unwrapped(ts, expression.expression);
-  }
-  return expression;
+  return chainEnd(expression, (node) => wrappedExpression(ts, node));
 }
 
 function terminalExpression(ts: Ts, callback: Callback): Node | undefined {

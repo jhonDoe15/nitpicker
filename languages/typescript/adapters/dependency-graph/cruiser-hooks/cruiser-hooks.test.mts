@@ -351,7 +351,7 @@ describe('the guards of the cruiser hooks', () => {
   ])('registers an asynchronous hook %s only once', (_place, mainThread, count) => {
     const older = registry();
 
-    installResolveHook(older, mainThread);
+    installResolveHook(older, { isMainThread: mainThread });
 
     expect(older.registered).toHaveLength(count);
   });

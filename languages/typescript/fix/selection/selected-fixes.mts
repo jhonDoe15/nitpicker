@@ -1,8 +1,4 @@
-import {
-  singleSuggestionEdit,
-  textEditOf,
-  type SuggestionEdit,
-} from '../suggestions/apply-suggestions.mts';
+import { singleSuggestionEdit, textEditOf } from '../suggestions/apply-suggestions.mts';
 import {
   isListedSuggestion,
   suggestionName,
