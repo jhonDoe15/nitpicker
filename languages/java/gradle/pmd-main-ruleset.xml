@@ -3012,10 +3012,11 @@ let $ioTypes := '(Repository|Dao|DAO|Client|EntityManager|JdbcTemplate|RestTempl
     $writes := ('save', 'saveAndFlush', 'delete', 'deleteById', 'persist', 'merge', 'remove'),
     $batches := ('saveAll', 'saveAllAndFlush', 'deleteAll', 'deleteAllById', 'deleteAllInBatch', 'findAllById'),
     $loops := (//ForeachStatement | //ForStatement | //WhileStatement | //DoStatement),
+    $lambdas := //LambdaExpression[parent::ArgumentList/parent::MethodCall[matches(@MethodName, '^(forEach|forEachOrdered|map|flatMap|filter|peek|reduce|anyMatch|allMatch|noneMatch|mapToObj|mapToInt|mapToLong|collect)$')]
+          [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]],
     $bodies := (
       //ForeachStatement/*[last()] | //ForStatement/*[last()] | //WhileStatement/*[last()] | //DoStatement/*[1]
-      | //LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek', 'reduce', 'anyMatch', 'allMatch', 'noneMatch', 'mapToObj', 'mapToInt', 'mapToLong', 'collect')]
-          [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]]),
+      | $lambdas),
     $attempts := $loops/Block/TryStatement
       [Block[1]//(ReturnStatement | BreakStatement)]
       [CatchClause[not(Block/(ThrowStatement | ReturnStatement | BreakStatement))]]
@@ -3033,7 +3034,7 @@ let $iterated := function($call) {
     or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')])
 },
     $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')][$iterated(.)]])
@@ -3059,7 +3060,7 @@ return
   [*[1][pmd-java:typeIs('org.springframework.data.repository.Repository') or (pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]] else ()),
     $springRowWrites := (if ($springData) then (
 let $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')]
@@ -3120,10 +3121,58 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
     $batchedWrites := (//ForStatement | //ForeachStatement | //WhileStatement | //DoStatement | //LambdaExpression)
       [.//MethodCall[@MethodName = 'clear'][*[1][pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')]]]
       //MethodCall[@MethodName = ($writes, 'flush')],
-    $elements := //ArgumentList/VariableAccess[pmd-java:typeIs('java.lang.Iterable')]
+    $pieces := //VariableAccess
       [let $name := @Name
        return exists(ancestor::ForeachStatement/LocalVariableDeclaration//VariableId[@Name = $name]
-         | ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])],
+         | ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])]
+      [pmd-java:typeIs('java.lang.Iterable')],
+    $elements := $pieces[parent::ArgumentList],
+    $passes := $bodies[not((self::LambdaExpression | parent::*[not(self::ArgumentList)])[nitpicker:polling()])],
+    $slices := //MethodCall[@MethodName = 'subList']
+      [let $start := ArgumentList/*[1][self::VariableAccess]/@Name,
+           $loop := ancestor::*[self::ForStatement or self::WhileStatement or self::DoStatement][1]
+       return exists($loop//AssignmentExpression[*[1][self::VariableAccess][@Name = $start]]
+         [ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement][1] is $loop]
+         [(@Operator = '+=' and not(*[2][@ConstValue = 1 or @ValueAsInt = 1]))
+           or (@Operator = '=' and exists(*[2][self::InfixExpression][@Operator = '+'][VariableAccess/@Name = $start]
+             [not(*[@ConstValue = 1 or @ValueAsInt = 1])]))])],
+    $built := (for $build in //MethodCall[@MethodName = 'build']
+      return $build/descendant-or-self::MethodCall[empty(ancestor::ArgumentList intersect $build//ArgumentList)]),
+    $carriers := ('stream', 'parallelStream', 'map', 'filter', 'distinct', 'sorted', 'boxed', 'mapToObj', 'mapToInt',
+      'mapToLong', 'collect', 'toList', 'toSet', 'toArray', 'copyOf', 'asList', 'unmodifiableList', 'join',
+      'of', 'ofEntries', 'entry', 'singletonMap', 'addValue'),
+    $reached := function($part) {
+  $part/ancestor::* except $part/ancestor::*[self::LambdaExpression or self::ClassBody or self::ArrayAccess or self::FieldAccess
+    or self::MethodCall[not(@MethodName = $carriers)][empty(. intersect $built)]][1]/ancestor::*
+},
+    $kept := function($parts) {
+  $parts | (for $part in $parts, $pass in ($part/ancestor::* intersect $passes)[last()],
+      $holder in $reached($part)/(self::VariableDeclarator/VariableId
+        | self::AssignmentExpression[@Operator = '=']/*[1][self::VariableAccess]
+        | self::MethodCall[matches(@MethodName, '^(put|putAll|add|addAll|addValue|set[A-Z]\w*)$')]
+            /*[1][self::VariableAccess][@Name = $pass//VariableDeclarator/VariableId/@Name])
+    return $pass//VariableAccess[@Name = $holder/@Name][. >> $holder])
+},
+    $parts := $kept($kept($kept($pieces | $slices))),
+    $taking := (for $part in $parts
+      return $reached($part)[self::MethodCall][exists(ArgumentList intersect $part/ancestor::*)])
+      [count(ancestor::* intersect $passes) = 1],
+    $statements := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]],
+    $flushes := $statements[@MethodName = ('executeBatch', 'executeLargeBatch')]
+      [let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name,
+           $adds := $pass//MethodCall[@MethodName = 'addBatch'][*[1]/@Name = $statement]
+       return exists((ancestor::IfStatement intersect $pass/descendant-or-self::*)/*[position() > 1]
+             [exists(. intersect $call/ancestor::*)]
+             [exists($adds except .//MethodCall) or empty($adds)]
+         | (ancestor::* intersect $pass/descendant::*)/preceding-sibling::IfStatement
+             [*[2]/descendant-or-self::ContinueStatement]
+             [let $guard := . return exists($adds[. << $guard]) or empty($adds)]
+         | $pass//ForeachStatement[*[2] intersect $parts]//MethodCall intersect $adds)],
+    $sent := $flushes
+      | $statements[@MethodName = ('addBatch', 'clearBatch', 'clearParameters')]
+      | //MethodCall[@MethodName = 'commit'][*[1][pmd-java:typeIs('java.sql.Connection')]]
+          [exists(parent::ExpressionStatement/preceding-sibling::*[self::ExpressionStatement
+            or self::LocalVariableDeclaration]//MethodCall intersect $flushes)],
     $windows := //ForStatement//MethodCall[@MethodName = 'setFirstResult']
       [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name]
       [let $first := .
@@ -3132,13 +3181,15 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
          [@MethodName = 'setMaxResults'][not(ArgumentList/*[1][@ConstValue = 1 or @ValueAsInt = 1])])],
     $stepped := $windows | //ForStatement//MethodCall[@MethodName = 'setParameter'
         and ArgumentList/MethodCall[@MethodName = ('subList', 'partition')]]
+        [not(ArgumentList/MethodCall[@MethodName = 'subList']/ArgumentList/*[2][self::InfixExpression][@Operator = '+']
+          [VariableAccess][NumericLiteral[@ValueAsInt = 1]])]
       [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name],
-    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped,
+    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped | $taking,
     $chunks := $bound | $bound/*[1]/descendant-or-self::MethodCall
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
     $polled := //(MethodCall | ConstructorCall)[ancestor::*[self::ForStatement or self::ForeachStatement
       or self::WhileStatement or self::DoStatement or self::LambdaExpression][1][nitpicker:polling()]],
-    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled
+    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled except $sent
 return
 (
   $calls[
@@ -3168,7 +3219,7 @@ return
             or pmd-java:typeIs('java.net.http.HttpClient')]]
     or self::MethodCall[not(@MethodName = $batches)][matches(@MethodName, '^(find|load|read|query|select|insert|update|delete|exists|count|execute|fetch|list|write)([A-Z0-9_]|$)|^(get|send|post|put|patch|exchange|retrieve|save)$')]
          [*[1][matches(@Name, '^(repo|repository|dao|jdbc|jdbcTemplate|restTemplate|client|webClient|httpClient|connection|statement|entityManager|gateway|api)$|(Repo|Repository|Dao|DAO|Client|Connection|Statement|EntityManager|Gateway|Api|API|Template)$')]]
-  ][not(nitpicker:callKind() = 'none')]
+  ][not(nitpicker:callKind() = 'none')][not(nitpicker:leavesLoops())]
   |
   //MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek')]
     [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]
@@ -3264,10 +3315,20 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
     $constant := function($e) {
       exists($e[self::StringLiteral or self::NumericLiteral or self::CharLiteral or self::BooleanLiteral
                 or self::NullLiteral or self::FieldAccess[*[1][self::TypeExpression]]])
+      or exists($e/self::VariableAccess[@Name = $e/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody]
+                  /FieldDeclaration[@Static = true()]/VariableDeclarator[*[2][self::StringLiteral
+                    or self::NumericLiteral or self::CharLiteral or self::BooleanLiteral]]/VariableId/@Name])
+    },
+    $writtenOut := function($e) {
+      exists($e[self::ArrayInitializer or self::ArrayAllocation[.//ArrayInitializer]
+                or self::MethodCall[@MethodName = ('of', 'asList')][*[1][self::TypeExpression]]
+                     [ArgumentList/@Size > 1 or ArgumentList/*[1][not(self::VariableAccess)]]
+                or self::MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0][*[1][self::TypeExpression]]])
     },
     $literalList := function($e) {
-      exists($e[self::MethodCall[@MethodName = ('of', 'asList')][*[1][self::TypeExpression]]
-                  [ArgumentList/@Size > 1 or ArgumentList/*[1][not(self::VariableAccess)]]])
+      $writtenOut($e)
+      or $writtenOut($e/self::MethodCall[@MethodName = ('unmodifiableList', 'unmodifiableSet', 'unmodifiableMap',
+                                                      'unmodifiableCollection')]/ArgumentList/*[1])
     },
     $body := function($lambda) {
       if ($lambda/*[2][self::Block]) then $lambda/*[2][count(*) = 1]/ReturnStatement/*[1] else $lambda/*[2]
@@ -3291,12 +3352,28 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
     },
     $isProbe := function($side, $p) {
       empty($side/descendant-or-self::VariableAccess[@Name = $p]) and not($constant($side))
+      and empty($side/descendant-or-self::MethodCall[@MethodName = ('next', 'nextInt', 'nextLong', 'poll', 'pop')])
+    },
+    $flags := function($side) {
+      exists($side/self::MethodCall[starts-with(@MethodName, 'is') or starts-with(@MethodName, 'has')])
     },
     $matches := function($test, $p) {
       exists($test) and (every $part in $conjuncts($test) satisfies
         (let $s := $sides($part)
-         return count($s) = 2
+         return count($s) = 2 and not($flags($s[1]) and $flags($s[2]))
            and (($isKey($s[1], $p) and $isProbe($s[2], $p)) or ($isKey($s[2], $p) and $isProbe($s[1], $p)))))
+    },
+    $keysOf := function($test, $p) {
+      for $part in $conjuncts($test)
+      return for $side in (if ($part/self::InfixExpression[@Operator = '!=']) then $part/* else $sides($part))
+             return if ($isKey($side, $p))
+                    then ($side/self::MethodCall/@MethodName, $side/self::FieldAccess/@Name) else ()
+    },
+    $setterOf := function($key) {
+      let $bare := if (starts-with($key, 'get') and string-length($key) > 3) then substring($key, 4)
+                   else if (starts-with($key, 'is') and string-length($key) > 2) then substring($key, 3)
+                   else $key
+      return concat('set', upper-case(substring($bare, 1, 1)), substring($bare, 2))
     },
     $keyed := function($lambda) {
       let $p := $lambda/LambdaParameterList[count(LambdaParameter) = 1]/LambdaParameter/VariableId/@Name
@@ -3317,12 +3394,14 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
       return if (exists($block))
         then $block/LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]
         else $at/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody]
-               /FieldDeclaration[@Static = true()][@Final = true()]/VariableDeclarator[VariableId/@Name = $name]
+               /FieldDeclaration/VariableDeclarator[VariableId[@Final = true()]/@Name = $name]
     },
     $shortList := function($at, $source) {
       $literalList($source)
       or (exists($source[self::VariableAccess or self::FieldAccess])
           and $literalList($declarationOf($at, $source/@Name)/*[2]))
+      or (exists($source[self::MethodCall[@MethodName = 'values'][*[1][self::VariableAccess]]])
+          and $literalList($declarationOf($at, $source/*[1]/@Name)/*[2]))
     },
     $fixedTurns := function($repeat) {
       if ($repeat/self::ForeachStatement) then $shortList($repeat, $repeat/*[2])
@@ -3346,18 +3425,7 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                           or pmd-java:typeIs('java.lang.Iterable') or pmd-java:typeIs('java.util.Map')]]]]
       | $at/self::MethodReference[parent::ArgumentList/parent::MethodCall[@MethodName = $iterating]]
     },
-    $runsOnce := function($at, $runs) {
-      let $outer := $runs[1],
-          $between := $at/ancestor-or-self::*[some $a in ancestor::* satisfies $a is $outer],
-          $loopsOnly := empty($runs[self::LambdaExpression]),
-          $exits := ($between/self::ReturnStatement[$loopsOnly], $between/self::ThrowStatement,
-                     $between/self::Block[empty(.//ContinueStatement)]/*[last()]
-                       [self::ThrowStatement or (self::ReturnStatement and $loopsOnly)
-                        or (self::BreakStatement and $loopsOnly and count($runs) = 1
-                            and empty($between/self::SwitchStatement))])
-      return exists($exits)
-    },
-    $steady := function($at, $source) {
+    $steady := function($at, $source, $keys) {
       let $name := $nameOf($source),
           $handed := exists($handedOut($source)),
           $block := $at/ancestor::Block[LocalVariableDeclaration/VariableDeclarator/VariableId[@Name = $name]][1],
@@ -3371,7 +3439,15 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                     else if (exists($parameter)) then $method
                     else $at/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody][1],
           $uses := $scope//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name],
-          $changes := ($scope//MethodCall[@MethodName = $mutators]
+          $getter := $handedOut($source)/@MethodName,
+          $aliases := $scope//VariableDeclarator[*[2][self::MethodCall[@MethodName = $getter]
+                        [*[1][self::VariableAccess[@Name = $name]]]]]/VariableId/@Name,
+          $changes := ($scope//MethodCall[@MethodName = ('iterator', 'listIterator', 'descendingIterator')]
+                         [*[1][self::VariableAccess[@Name = $name]]]
+                       | $scope//MethodReference[@MethodName = $mutators]
+                           [*[1][self::VariableAccess[@Name = $name] or self::FieldAccess[@Name = $name]]]
+                       | $scope//MethodCall[@MethodName = $mutators][*[1][self::VariableAccess[@Name = $aliases]]]
+                       | $scope//MethodCall[@MethodName = $mutators]
                          [*[1][self::VariableAccess[@Name = $name]
                                or self::FieldAccess[@Name = $name][*[1][self::ThisExpression]]
                                or self::MethodCall[*[1][self::VariableAccess[@Name = $name]]]]]
@@ -3382,22 +3458,40 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                           | $uses/parent::MethodCall[starts-with(@MethodName, 'set')])
                     else (),
           $runs := $repeatsAround($at),
-          $since := if (exists($local)) then $runs[. >> $local] else $runs
+          $since := if (exists($local)) then $runs[. >> $local] else $runs,
+          $movedKeys := exists($keys) and exists((
+                          $since/descendant-or-self::MethodCall[@MethodName = (for $k in $keys return $setterOf($k))],
+                          $since/descendant-or-self::AssignmentExpression[*[1][self::FieldAccess[@Name = $keys]]])),
+          $movedOwner := $handed and exists($since/descendant-or-self::MethodCall
+                          [*[1][self::VariableAccess[@Name = $name]]]
+                          [not(starts-with(@MethodName, 'get') or starts-with(@MethodName, 'is')
+                               or @MethodName = ('equals', 'hashCode', 'toString', 'size', 'stream', 'contains',
+                                                 'values'))]
+                          [not(ArgumentList/@Size = 0 and *[1][pmd-java:typeIs('java.lang.Record')])])
       return exists($name) and empty($bound) and empty($changes) and empty($leaks)
+        and not($movedKeys) and not($movedOwner)
         and not($shortList($at, $source))
         and exists($since)
         and (some $repeat in $since satisfies not($fixedTurns($repeat)))
-        and not($runsOnce($at, $since))
+        and exists($at[not(nitpicker:leavesLoops())])
     },
     $collected := function($at, $source) {
       let $name := $source/self::VariableAccess/@Name,
           $init := $at/ancestor::Block/LocalVariableDeclaration/VariableDeclarator
                      [VariableId/@Name = $name]/*[2],
           $stream := $init/self::MethodCall[*[1][pmd-java:typeIs('java.util.stream.BaseStream')]]
-      return exists($stream[@MethodName = 'toList'][ArgumentList/@Size = 0])
+      return empty($init/descendant-or-self::MethodCall[@MethodName = 'stream'][$shortList($at, *[1])])
+        and (exists($stream[@MethodName = 'toList'][ArgumentList/@Size = 0])
         or exists($stream[@MethodName = 'collect']/ArgumentList/MethodCall[@MethodName = 'toList'])
+        or exists($stream[@MethodName = 'collect']/ArgumentList/MethodCall[@MethodName = 'toCollection']
+                    [ArgumentList//ClassType[@SimpleName = ('ArrayList', 'LinkedList')]])
         or exists($init/self::ConstructorCall[ClassType[@SimpleName = ('ArrayList', 'LinkedList')]]
-                    /ArgumentList[@Size = 1]/*[1][pmd-java:typeIs('java.util.Collection')][not($literalList(.))])
+                    /ArgumentList[@Size = 1]/*[1][pmd-java:typeIs('java.util.Collection')][not($literalList(.))]))
+    },
+    $handedOn := function($at, $source) {
+      exists($at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+               //MethodCall[not(@MethodName = ('size', 'addAll', 'containsAll', 'copyOf', 'of', 'asList', 'join'))]
+                 /ArgumentList/VariableAccess[@Name = $source/@Name])
     },
     $item := function($side, $list, $at) {
       exists($side[self::MethodCall[ArgumentList/@Size = 0] or self::FieldAccess]
@@ -3412,7 +3506,8 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
           $skips := exists($first/*[2][self::ContinueStatement or self::Block[count(*) = 1]/ContinueStatement])
       return if ($skips and $test/self::UnaryExpression[@Operator = '!']) then $test/*[1]
         else if ($skips and $test/self::InfixExpression[@Operator = '!=']) then $test
-        else if (count($statements) = 1) then $test else ()
+        else if (count($statements) = 1 and empty($test/self::InfixExpression[@Operator = '!='])) then $test
+        else ()
     },
     $eachMatches := function($loop) {
       let $p := $loop/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
@@ -3440,13 +3535,17 @@ return (
   //MethodCall[@MethodName = ('filter', 'anyMatch', 'noneMatch')]
     [ArgumentList/*[1][self::LambdaExpression][$keyed(.)]]
     [some $stream in *[1][self::MethodCall[@MethodName = 'stream'][ArgumentList/@Size = 0]]
-     satisfies $steady(., $stream/*[1])],
+     satisfies $steady(., $stream/*[1], $keysOf($body(ArgumentList/*[1]),
+       ArgumentList/*[1]/LambdaParameterList/LambdaParameter/VariableId/@Name))],
   //MethodCall[@MethodName = 'contains'][ArgumentList/@Size = 1][not($constant(ArgumentList/*[1]))]
-    [$collected(., *[1]) and $steady(., *[1])],
+    [$collected(., *[1]) and not($handedOn(., *[1])) and $steady(., *[1], ())],
   //MethodReference[@MethodName = 'contains']
-    [some $source in *[1][self::VariableAccess] satisfies ($collected(., $source) and $steady(., $source))],
-  //ForeachStatement[$eachMatches(.) and $steady(., *[2])],
-  //ForStatement[some $source in $countedList(.) satisfies $steady(., $source)]
+    [some $source in *[1][self::VariableAccess]
+     satisfies ($collected(., $source) and not($handedOn(., $source)) and $steady(., $source, ()))],
+  //ForeachStatement[$eachMatches(.) and $steady(., *[2],
+    $keysOf($condition(.), LocalVariableDeclaration/VariableDeclarator/VariableId/@Name))],
+  //ForStatement[some $source in $countedList(.) satisfies $steady(., $source,
+    (for $side in $condition(.)/* return ($side/self::MethodCall/@MethodName, $side/self::FieldAccess/@Name)))]
 )
 ]]></value>
       </property>
@@ -4738,6 +4837,7 @@ return
 //MethodCall[pmd-java:matchesSig('java.lang.String#matches(_)') or pmd-java:matchesSig('java.lang.String#replaceAll(_,_)')
      or pmd-java:matchesSig('java.lang.String#replaceFirst(_,_)') or pmd-java:matchesSig('java.util.regex.Pattern#matches(_,_)')]
   [$constant(ArgumentList/*[1])]
+  [not(nitpicker:leavesLoops())]
   [let $m := .
    return exists(ancestor::ForeachStatement[*[last()]//MethodCall[. is $m]])
    or exists(ancestor::ForStatement[not(ForInit//MethodCall[. is $m])]) or exists(ancestor::WhileStatement) or exists(ancestor::DoStatement)
@@ -7875,6 +7975,7 @@ let $bodies := (//ForeachStatement/*[last()] | //ForStatement/*[last()] | //Whil
           or self::LambdaExpression][1]
         [not(self::LambdaExpression) or exists(*[last()] intersect $bodies)]
         [not(self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])]]
+      [not(nitpicker:leavesLoops())]
 return
 $calls[@MethodName = ('getMethod', 'getDeclaredMethod', 'getField', 'getDeclaredField', 'getConstructor',
     'getDeclaredConstructor')]
@@ -8388,48 +8489,198 @@ return (
     [pmd-java:matchesSig('java.util.concurrent.Future#get(long,java.util.concurrent.TimeUnit)')]
     [let $call := .,
        $boundary := ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration
-                                 or self::Initializer or self::ClassBody][1],
+                                 or self::CompactConstructorDeclaration or self::Initializer or self::ClassBody][1],
        $timeout := 'java.util.concurrent.TimeoutException',
        $try := (ancestor::TryStatement[(Block)[1]//MethodCall intersect $call]
                   [CatchClause/CatchParameter//ClassType[pmd-java:typeIs($timeout)]]
                   [. intersect $boundary//TryStatement])[last()],
-       $name := *[1][self::VariableAccess or self::FieldAccess]/@Name,
-       $origin := if (exists($name))
-                  then ($boundary//VariableDeclarator[@Name = $name][@Initializer = true()]/*[last()])[1]
-                  else *[1],
+       $handlers := $try/CatchClause[CatchParameter//ClassType[pmd-java:typeIs($timeout)]],
+       $inside := function($node, $top) {
+                    not($node/ancestor::*[self::LambdaExpression or self::ClassBody] intersect $top//*) },
+       $abandoned := some $handler in $handlers satisfies empty($handler//ThrowStatement[$inside(., $handler)])
+   return $abandoned and (let $top := function($node) {
+                 $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                                   or self::CompactConstructorDeclaration or self::FieldDeclaration][last()] },
        $down := function($start) { fold-left(1 to 8, $start, function($node, $i) {
-                  if ($node/*[1][self::MethodCall]) then $node/*[1] else $node }) },
-       $source := $down($origin)[self::MethodCall]
+                  if ($node/*[1][self::MethodCall]) then $node/*[1]
+                  else if ($node[self::CastExpression]) then $node/*[last()] else $node }) },
+       $named := function($node, $wanted) {
+                   $node[(self::VariableAccess or self::FieldAccess) and @Name = $wanted] },
+       $declared := function($scope, $wanted) {
+                      ($scope/ancestor::*/(LocalVariableDeclaration/VariableDeclarator
+                                           | FormalParameters/FormalParameter
+                                           | LambdaParameterList/LambdaParameter
+                                           | ResourceList/Resource/LocalVariableDeclaration/VariableDeclarator)
+                         /VariableId[@Name = $wanted][. << $scope])[last()] },
+       $typeBody := function($scope) {
+                      $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody][1] },
+       $fieldRoom := function($scope, $wanted) {
+                       $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody]
+                         [FieldDeclaration/VariableDeclarator/VariableId/@Name = $wanted][1] },
+       $closes := function($place, $starters) {
+                    let $all := ($starters,
+                                 $place//VariableDeclarator[VariableId/@Name = $starters]
+                                   /ConstructorCall/ArgumentList/*/@Name)
+                    return exists($place//MethodCall[@MethodName = ('shutdownNow', 'close', 'awaitTermination')]
+                                    [*[1]/@Name = $all])
+                           or exists($place//ResourceList/Resource[.//@Name = $all]) },
+       $values := function($scope, $value) {
+                    if (not($value[self::VariableAccess or self::FieldAccess])) then $value
+                    else let $wanted := $value/@Name,
+                             $id := if ($value[self::FieldAccess]) then () else $declared($scope, $wanted),
+                             $list := $id/ancestor::LocalVariableDeclaration/parent::ForeachStatement/*[2]/@Name,
+                             $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
+                                        [not(*[2][self::NullLiteral])],
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
+                                      else if (exists($near)) then () else $fieldRoom($scope, $wanted)
+                         return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
+                                 $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]
+                                   [@Initializer = true()]/*[last()],
+                                 $room//AssignmentExpression[$named(*[1], $wanted)]
+                                   [exists($id) or (($typeBody(.) intersect $room)
+                                      and (*[1][self::FieldAccess] or empty($declared(., $wanted))))]/*[2],
+                                 if (empty($list)) then ()
+                                 else $id/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        //MethodCall[@MethodName = 'add'][$named(*[1], $list)]/ArgumentList/*[1]) },
+       $cancels := function($place, $wanted) {
+                     $place//MethodCall[@MethodName = 'cancel'][*[1]/@Name = $wanted]
+                       [not(ArgumentList/BooleanLiteral[@True = false()])] },
+       $waits := function($place, $wanted) {
+                   $place//MethodCall[@MethodName = ('get', 'join')][ArgumentList/@Size = 0][*[1]/@Name = $wanted] },
+       $keeping := ('trace', 'debug', 'info', 'warn', 'error', 'log', 'print', 'println', 'printf', 'format',
+                    'execute', 'submit', 'requireNonNull', 'hash', 'valueOf', 'append'),
+       $takers := function($place, $wanted) {
+                    $place//(MethodCall[not(@MethodName = $keeping)]
+                             | ConstructorCall[not(ClassType[pmd-java:typeIs('java.lang.Thread')])])
+                      [ArgumentList/*[$named(., $wanted)]] },
+       $owner := $top($call),
+       $receiver := *[1][self::VariableAccess or self::FieldAccess],
+       $name := $receiver/@Name,
+       $id := $receiver[self::VariableAccess]/$declared($call, $name),
+       $reach := if (empty($id)) then $boundary
+                 else $id/ancestor::*[self::Block or self::ForeachStatement or self::LambdaExpression
+                                      or self::MethodDeclaration or self::ConstructorDeclaration][1],
+       $list := $id/ancestor::LocalVariableDeclaration/parent::ForeachStatement/*[2]/@Name,
+       $method := $id/parent::FormalParameter/parent::FormalParameters/parent::MethodDeclaration,
+       $size := count($method/FormalParameters/FormalParameter),
+       $position := count($id/parent::FormalParameter/preceding-sibling::FormalParameter) + 1,
+       $callers := if (empty($method)
+                       or count($method/parent::*/MethodDeclaration[@Name = $method/@Name]
+                                  [count(FormalParameters/FormalParameter) = $size]) > 1) then ()
+                   else $method/parent::*//MethodCall[@MethodName = $method/@Name][ArgumentList/@Size = $size]
+                          [ArgumentList intersect *[1] or *[1][self::ThisExpression]]
+                          [$typeBody(.) intersect $method/parent::*],
+       $given := for $caller in $callers return
+                 let $argument := $caller/ArgumentList/*[$position],
+                     $around := $top($caller),
+                     $sent := $values($caller, $argument)
+                 return if (exists($cancels($around, $argument/@Name)) or exists($waits($around, $argument/@Name))
+                            or $closes($around, $sent/(*[1] | ArgumentList/*[2])/@Name)) then ()
+                        else $sent,
+       $found := $values($call, *[1]),
+       $aliases := $found[self::VariableAccess]/@Name,
+       $first := for $one in $found
+                 return if ($one[self::VariableAccess or self::FieldAccess]) then $values($one, $one) else $one,
+       $origins := for $one in ($first, $given)
+                   return if ($one[self::CastExpression]) then $one/*[last()] else $one,
+       $asyncs := for $one in $origins return $down($one)[self::MethodCall]
                     [pmd-java:matchesSig('java.util.concurrent.CompletableFuture#supplyAsync(_*)')
                      or pmd-java:matchesSig('java.util.concurrent.CompletableFuture#runAsync(_*)')],
-       $logging := ('trace', 'debug', 'info', 'warn', 'error', 'log', 'print', 'println', 'printf', 'format'),
-       $owned := function($handler) {
-                   exists($handler//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::ClassBody]
-                                                       intersect $handler//*)])
-                   or exists($handler//ArgumentList/*[(self::VariableAccess or self::FieldAccess) and @Name = $name]
-                                                     [not(../../self::MethodCall[@MethodName = $logging])]) },
-       $abandoned := some $handler in $try/CatchClause[CatchParameter//ClassType[pmd-java:typeIs($timeout)]]
-                     satisfies not($owned($handler)),
-       $stops := $boundary//MethodCall[*[1][self::VariableAccess or self::FieldAccess]],
-       $executor := $source/ArgumentList/*[2][self::VariableAccess or self::FieldAccess]/@Name,
-       $stopped := some $stop in $stops satisfies
-                     $stop/@MethodName = 'shutdownNow' and $stop/*[1]/@Name = $executor
-   return exists($try) and exists($source) and $abandoned and not($stopped)]
+       $again := exists($name)
+                 and (exists($waits(if (exists($id)) then $reach else $owner, $name)[. >> $call])
+                      or exists($handlers//MethodCall[@MethodName = 'get'][*[1]/@Name = $name])
+                      or (not($handlers//ReturnStatement[$inside(., $try)])
+                          and not($handlers//BreakStatement[$inside(., $try)]
+                                    [empty(ancestor::*[self::SwitchStatement or self::ForStatement or self::DoStatement
+                                                       or self::ForeachStatement or self::WhileStatement]
+                                             intersect $handlers//*)])
+                          and exists($try/ancestor::*[self::WhileStatement or self::DoStatement
+                                                      or self::ForStatement[empty(ForUpdate)]]
+                                       [. intersect $boundary//*]
+                                       [not(.//VariableId[@Name = $name])]
+                                       [not(.//AssignmentExpression[$named(*[1], $name)])]
+                                       [exists($id)
+                                        or not(.//MethodCall/@MethodName
+                                               = $fieldRoom($call, $name)
+                                                   //MethodDeclaration[.//AssignmentExpression[$named(*[1], $name)]]
+                                                   /@Name)]))),
+       $handed := exists($takers($reach, $name))
+                  or exists($reach//(AssignmentExpression/*[2] | ReturnStatement/(* | ConditionalExpression/*)
+                                     | VariableDeclarator[@Initializer = true()]/*[last()])[$named(., $name)]
+                              [exists($id) or empty(parent::VariableDeclarator)])
+                  or exists($takers($owner, $list))
+                  or exists($cancels($owner//ForeachStatement[*[2]/@Name = $list],
+                                     $owner//ForeachStatement[*[2]/@Name = $list]/LocalVariableDeclaration//@Name))
+                  or exists($owner//MethodCall[@MethodName = 'forEach'][*[1]/@Name = $list]
+                              //(MethodCall[not(ArgumentList/BooleanLiteral[@True = false()])] | MethodReference)
+                                [@MethodName = 'cancel']),
+       $ends := function($starter) {
+                  $closes($owner, $starter)
+                  or (exists($given)
+                      and exists($owner//MethodCall[@MethodName = ('shutdownNow', 'interrupt')]
+                                   [*[1]/@Name = $method/FormalParameters/FormalParameter/VariableId/@Name])) }
+     return exists($asyncs) and not($again or $handed or $ends($asyncs/ArgumentList/*[2]/@Name)))]
   |
   //MethodCall[@MethodName = ('orTimeout', 'completeOnTimeout')]
     [pmd-java:typeIs('java.util.concurrent.CompletableFuture')]
     [let $call := .,
-         $scope := ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration
-                                or self::Initializer][1],
-         $down := function($start) { fold-left(1 to 8, $start, function($node, $i) {
-                    if ($node/*[1][self::MethodCall]) then $node/*[1] else $node }) },
+       $top := function($node) {
+                 $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                                   or self::CompactConstructorDeclaration or self::FieldDeclaration][last()] },
+       $down := function($start) { fold-left(1 to 8, $start, function($node, $i) {
+                  if ($node/*[1][self::MethodCall]) then $node/*[1]
+                  else if ($node[self::CastExpression]) then $node/*[last()] else $node }) },
+       $named := function($node, $wanted) {
+                   $node[(self::VariableAccess or self::FieldAccess) and @Name = $wanted] },
+       $declared := function($scope, $wanted) {
+                      ($scope/ancestor::*/(LocalVariableDeclaration/VariableDeclarator
+                                           | FormalParameters/FormalParameter
+                                           | LambdaParameterList/LambdaParameter
+                                           | ResourceList/Resource/LocalVariableDeclaration/VariableDeclarator)
+                         /VariableId[@Name = $wanted][. << $scope])[last()] },
+       $typeBody := function($scope) {
+                      $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody][1] },
+       $fieldRoom := function($scope, $wanted) {
+                       $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody]
+                         [FieldDeclaration/VariableDeclarator/VariableId/@Name = $wanted][1] },
+       $closes := function($place, $starters) {
+                    let $all := ($starters,
+                                 $place//VariableDeclarator[VariableId/@Name = $starters]
+                                   /ConstructorCall/ArgumentList/*/@Name)
+                    return exists($place//MethodCall[@MethodName = ('shutdownNow', 'close', 'awaitTermination')]
+                                    [*[1]/@Name = $all])
+                           or exists($place//ResourceList/Resource[.//@Name = $all]) },
+       $values := function($scope, $value) {
+                    if (not($value[self::VariableAccess or self::FieldAccess])) then $value
+                    else let $wanted := $value/@Name,
+                             $id := if ($value[self::FieldAccess]) then () else $declared($scope, $wanted),
+                             $list := $id/ancestor::LocalVariableDeclaration/parent::ForeachStatement/*[2]/@Name,
+                             $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
+                                        [not(*[2][self::NullLiteral])],
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
+                                      else if (exists($near)) then () else $fieldRoom($scope, $wanted)
+                         return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
+                                 $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]
+                                   [@Initializer = true()]/*[last()],
+                                 $room//AssignmentExpression[$named(*[1], $wanted)]
+                                   [exists($id) or (($typeBody(.) intersect $room)
+                                      and (*[1][self::FieldAccess] or empty($declared(., $wanted))))]/*[2],
+                                 if (empty($list)) then ()
+                                 else $id/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        //MethodCall[@MethodName = 'add'][$named(*[1], $list)]/ArgumentList/*[1]) },
+         $owner := $top($call),
          $bottom := $down(*[1]),
          $source := if ($bottom[self::VariableAccess])
-                    then $down(($scope//VariableDeclarator[@Name = $bottom/@Name]/*[last()])[1])
-                    else $bottom
+                    then $declared($call, $bottom/@Name)/parent::VariableDeclarator[@Initializer = true()]
+                           /$down(*[last()])
+                    else $bottom,
+         $executors := $source/ArgumentList/*[2]/@Name
      return exists($source[self::MethodCall]
               [pmd-java:matchesSig('java.util.concurrent.CompletableFuture#supplyAsync(_*)')
-               or pmd-java:matchesSig('java.util.concurrent.CompletableFuture#runAsync(_*)')])]
+               or pmd-java:matchesSig('java.util.concurrent.CompletableFuture#runAsync(_*)')])
+            and not($closes($owner, $executors))]
 )
 ]]></value>
       </property>
@@ -8445,41 +8696,154 @@ return (
     [pmd-java:matchesSig('java.util.concurrent.Future#get(long,java.util.concurrent.TimeUnit)')]
     [let $call := .,
        $boundary := ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration
-                                 or self::Initializer or self::ClassBody][1],
+                                 or self::CompactConstructorDeclaration or self::Initializer or self::ClassBody][1],
        $timeout := 'java.util.concurrent.TimeoutException',
        $try := (ancestor::TryStatement[(Block)[1]//MethodCall intersect $call]
                   [CatchClause/CatchParameter//ClassType[pmd-java:typeIs($timeout)]]
                   [. intersect $boundary//TryStatement])[last()],
-       $name := *[1][self::VariableAccess or self::FieldAccess]/@Name,
-       $origin := if (exists($name))
-                  then ($boundary//VariableDeclarator[@Name = $name][@Initializer = true()]/*[last()])[1]
-                  else *[1],
+       $handlers := $try/CatchClause[CatchParameter//ClassType[pmd-java:typeIs($timeout)]],
+       $inside := function($node, $top) {
+                    not($node/ancestor::*[self::LambdaExpression or self::ClassBody] intersect $top//*) },
+       $abandoned := some $handler in $handlers satisfies empty($handler//ThrowStatement[$inside(., $handler)])
+   return $abandoned and (let $top := function($node) {
+                 $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                                   or self::CompactConstructorDeclaration or self::FieldDeclaration][last()] },
        $down := function($start) { fold-left(1 to 8, $start, function($node, $i) {
-                  if ($node/*[1][self::MethodCall]) then $node/*[1] else $node }) },
-       $source := $down($origin)[self::MethodCall]
+                  if ($node/*[1][self::MethodCall]) then $node/*[1]
+                  else if ($node[self::CastExpression]) then $node/*[last()] else $node }) },
+       $named := function($node, $wanted) {
+                   $node[(self::VariableAccess or self::FieldAccess) and @Name = $wanted] },
+       $declared := function($scope, $wanted) {
+                      ($scope/ancestor::*/(LocalVariableDeclaration/VariableDeclarator
+                                           | FormalParameters/FormalParameter
+                                           | LambdaParameterList/LambdaParameter
+                                           | ResourceList/Resource/LocalVariableDeclaration/VariableDeclarator)
+                         /VariableId[@Name = $wanted][. << $scope])[last()] },
+       $typeBody := function($scope) {
+                      $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody][1] },
+       $fieldRoom := function($scope, $wanted) {
+                       $scope/ancestor::*[self::ClassBody or self::RecordBody or self::EnumBody]
+                         [FieldDeclaration/VariableDeclarator/VariableId/@Name = $wanted][1] },
+       $closes := function($place, $starters) {
+                    let $all := ($starters,
+                                 $place//VariableDeclarator[VariableId/@Name = $starters]
+                                   /ConstructorCall/ArgumentList/*/@Name)
+                    return exists($place//MethodCall[@MethodName = ('shutdownNow', 'close', 'awaitTermination')]
+                                    [*[1]/@Name = $all])
+                           or exists($place//ResourceList/Resource[.//@Name = $all]) },
+       $values := function($scope, $value) {
+                    if (not($value[self::VariableAccess or self::FieldAccess])) then $value
+                    else let $wanted := $value/@Name,
+                             $id := if ($value[self::FieldAccess]) then () else $declared($scope, $wanted),
+                             $list := $id/ancestor::LocalVariableDeclaration/parent::ForeachStatement/*[2]/@Name,
+                             $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
+                                        [not(*[2][self::NullLiteral])],
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
+                                      else if (exists($near)) then () else $fieldRoom($scope, $wanted)
+                         return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
+                                 $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]
+                                   [@Initializer = true()]/*[last()],
+                                 $room//AssignmentExpression[$named(*[1], $wanted)]
+                                   [exists($id) or (($typeBody(.) intersect $room)
+                                      and (*[1][self::FieldAccess] or empty($declared(., $wanted))))]/*[2],
+                                 if (empty($list)) then ()
+                                 else $id/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+                                        //MethodCall[@MethodName = 'add'][$named(*[1], $list)]/ArgumentList/*[1]) },
+       $cancels := function($place, $wanted) {
+                     $place//MethodCall[@MethodName = 'cancel'][*[1]/@Name = $wanted]
+                       [not(ArgumentList/BooleanLiteral[@True = false()])] },
+       $waits := function($place, $wanted) {
+                   $place//MethodCall[@MethodName = ('get', 'join')][ArgumentList/@Size = 0][*[1]/@Name = $wanted] },
+       $keeping := ('trace', 'debug', 'info', 'warn', 'error', 'log', 'print', 'println', 'printf', 'format',
+                    'execute', 'submit', 'requireNonNull', 'hash', 'valueOf', 'append'),
+       $takers := function($place, $wanted) {
+                    $place//(MethodCall[not(@MethodName = $keeping)]
+                             | ConstructorCall[not(ClassType[pmd-java:typeIs('java.lang.Thread')])])
+                      [ArgumentList/*[$named(., $wanted)]] },
+       $owner := $top($call),
+       $receiver := *[1][self::VariableAccess or self::FieldAccess],
+       $name := $receiver/@Name,
+       $id := $receiver[self::VariableAccess]/$declared($call, $name),
+       $reach := if (empty($id)) then $boundary
+                 else $id/ancestor::*[self::Block or self::ForeachStatement or self::LambdaExpression
+                                      or self::MethodDeclaration or self::ConstructorDeclaration][1],
+       $list := $id/ancestor::LocalVariableDeclaration/parent::ForeachStatement/*[2]/@Name,
+       $method := $id/parent::FormalParameter/parent::FormalParameters/parent::MethodDeclaration,
+       $size := count($method/FormalParameters/FormalParameter),
+       $position := count($id/parent::FormalParameter/preceding-sibling::FormalParameter) + 1,
+       $callers := if (empty($method)
+                       or count($method/parent::*/MethodDeclaration[@Name = $method/@Name]
+                                  [count(FormalParameters/FormalParameter) = $size]) > 1) then ()
+                   else $method/parent::*//MethodCall[@MethodName = $method/@Name][ArgumentList/@Size = $size]
+                          [ArgumentList intersect *[1] or *[1][self::ThisExpression]]
+                          [$typeBody(.) intersect $method/parent::*],
+       $given := for $caller in $callers return
+                 let $argument := $caller/ArgumentList/*[$position],
+                     $around := $top($caller),
+                     $sent := $values($caller, $argument)
+                 return if (exists($cancels($around, $argument/@Name)) or exists($waits($around, $argument/@Name))
+                            or $closes($around, $sent/(*[1] | ArgumentList/*[2])/@Name)) then ()
+                        else $sent,
+       $found := $values($call, *[1]),
+       $aliases := $found[self::VariableAccess]/@Name,
+       $first := for $one in $found
+                 return if ($one[self::VariableAccess or self::FieldAccess]) then $values($one, $one) else $one,
+       $origins := for $one in ($first, $given)
+                   return if ($one[self::CastExpression]) then $one/*[last()] else $one,
+       $asyncs := for $one in $origins return $down($one)[self::MethodCall]
                     [pmd-java:matchesSig('java.util.concurrent.CompletableFuture#supplyAsync(_*)')
                      or pmd-java:matchesSig('java.util.concurrent.CompletableFuture#runAsync(_*)')],
-       $logging := ('trace', 'debug', 'info', 'warn', 'error', 'log', 'print', 'println', 'printf', 'format'),
-       $owned := function($handler) {
-                   exists($handler//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::ClassBody]
-                                                       intersect $handler//*)])
-                   or exists($handler//ArgumentList/*[(self::VariableAccess or self::FieldAccess) and @Name = $name]
-                                                     [not(../../self::MethodCall[@MethodName = $logging])]) },
-       $abandoned := some $handler in $try/CatchClause[CatchParameter//ClassType[pmd-java:typeIs($timeout)]]
-                     satisfies not($owned($handler)),
-       $stops := $boundary//MethodCall[*[1][self::VariableAccess or self::FieldAccess]],
-       $handles := $boundary//MethodCall[ArgumentList/*[(self::VariableAccess or self::FieldAccess) and @Name = $name]]
-                     /*[1][self::VariableAccess or self::FieldAccess]/@Name,
-       $executors := ($origin[self::MethodCall]/*[1][self::VariableAccess or self::FieldAccess]/@Name, $handles),
-       $threads := $boundary//VariableDeclarator[ConstructorCall[ClassType[pmd-java:typeIs('java.lang.Thread')]]
-                     /ArgumentList/VariableAccess/@Name = $name]/@Name,
-       $stopped := some $stop in $stops satisfies
-                     ($stop/@MethodName = 'cancel' and $stop/*[1]/@Name = $name
-                        and not($stop/ArgumentList/BooleanLiteral[@True = false()]))
-                     or ($stop/@MethodName = 'shutdownNow' and (empty($origin) or $stop/*[1]/@Name = $executors))
-                     or ($stop/@MethodName = 'interrupt'
-                         and ($stop/*[1]/@Name = $threads or (empty($origin) and exists($name))))
-   return exists($try) and empty($source) and $abandoned and not($stopped)]
+       $again := exists($name)
+                 and (exists($waits(if (exists($id)) then $reach else $owner, $name)[. >> $call])
+                      or exists($handlers//MethodCall[@MethodName = 'get'][*[1]/@Name = $name])
+                      or (not($handlers//ReturnStatement[$inside(., $try)])
+                          and not($handlers//BreakStatement[$inside(., $try)]
+                                    [empty(ancestor::*[self::SwitchStatement or self::ForStatement or self::DoStatement
+                                                       or self::ForeachStatement or self::WhileStatement]
+                                             intersect $handlers//*)])
+                          and exists($try/ancestor::*[self::WhileStatement or self::DoStatement
+                                                      or self::ForStatement[empty(ForUpdate)]]
+                                       [. intersect $boundary//*]
+                                       [not(.//VariableId[@Name = $name])]
+                                       [not(.//AssignmentExpression[$named(*[1], $name)])]
+                                       [exists($id)
+                                        or not(.//MethodCall/@MethodName
+                                               = $fieldRoom($call, $name)
+                                                   //MethodDeclaration[.//AssignmentExpression[$named(*[1], $name)]]
+                                                   /@Name)]))),
+       $handed := exists($takers($reach, $name))
+                  or exists($reach//(AssignmentExpression/*[2] | ReturnStatement/(* | ConditionalExpression/*)
+                                     | VariableDeclarator[@Initializer = true()]/*[last()])[$named(., $name)]
+                              [exists($id) or empty(parent::VariableDeclarator)])
+                  or exists($takers($owner, $list))
+                  or exists($cancels($owner//ForeachStatement[*[2]/@Name = $list],
+                                     $owner//ForeachStatement[*[2]/@Name = $list]/LocalVariableDeclaration//@Name))
+                  or exists($owner//MethodCall[@MethodName = 'forEach'][*[1]/@Name = $list]
+                              //(MethodCall[not(ArgumentList/BooleanLiteral[@True = false()])] | MethodReference)
+                                [@MethodName = 'cancel']),
+       $ends := function($starter) {
+                  $closes($owner, $starter)
+                  or (exists($given)
+                      and exists($owner//MethodCall[@MethodName = ('shutdownNow', 'interrupt')]
+                                   [*[1]/@Name = $method/FormalParameters/FormalParameter/VariableId/@Name])) },
+       $tasks := $origins[self::MethodCall[@MethodName = ('submit', 'schedule')]
+                             [*[1][pmd-java:typeIs('java.util.concurrent.Executor')
+                                   or pmd-java:typeIs('java.util.concurrent.CompletionService')]]
+                          or self::ConstructorCall[ClassType[pmd-java:typeIs('java.util.concurrent.FutureTask')]]],
+       $rooms := (if (exists($id)) then $reach else $owner) | $fieldRoom($call, ($name[empty($id)], $aliases)),
+       $copies := $fieldRoom($call, $name)[empty($id)]//VariableDeclarator[*[last()][$named(., $name)]]
+                    /VariableId/@Name,
+       $stops := $cancels($rooms, ($name, $aliases, $copies))
+                   [exists($id) or *[1][self::FieldAccess] or *[1]/@Name = $copies
+                    or empty($declared(., $name))],
+       $starters := ($tasks/*[1]/@Name,
+                     $boundary//MethodCall[ArgumentList/*[$named(., $name)]]/*[1]/@Name),
+       $threads := $owner//ConstructorCall[ClassType[pmd-java:typeIs('java.lang.Thread')]]
+                     [ArgumentList/*[$named(., $name)]]
+                     /(parent::VariableDeclarator/VariableId | parent::AssignmentExpression/*[1])/@Name
+     return exists($tasks) and empty($asyncs) and empty($stops) and not($again or $handed or $ends($starters))
+            and empty($owner//MethodCall[@MethodName = 'interrupt'][*[1]/@Name = $threads]))]
 ]]></value>
       </property>
     </properties>

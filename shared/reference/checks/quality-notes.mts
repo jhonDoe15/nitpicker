@@ -27,7 +27,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
   'skipped-request-validation': [
-    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
+    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
   ],
@@ -132,7 +132,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give the class a method that answers the question, and call that.',
   ],
   'unused-result': [
-    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
+    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a function (such as an unsubscribe callback), a new promise, a forwarded call without a written type, and a value a test reads.',
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
     'Stop building the value, or make the callers handle what it says.',
   ],

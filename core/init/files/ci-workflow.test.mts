@@ -332,7 +332,10 @@ describe('workflow for Java and Kotlin projects', () => {
     };
 
     expect(stepList(renderWorkflow(root, context)).slice(2)).toEqual([
-      { uses: 'actions/setup-java@v6.1.0', with: { distribution: 'temurin', 'java-version': 21 } },
+      {
+        uses: 'actions/setup-java@v6.1.0',
+        with: { distribution: 'temurin', 'java-version': 21, 'verify-signature': true },
+      },
       gateStep(PINNED),
     ]);
   });

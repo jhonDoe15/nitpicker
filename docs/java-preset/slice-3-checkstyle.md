@@ -76,12 +76,14 @@ legacy method does not take its base.
 
 - **Wildcard imports follow the project.** Wildcard and explicit imports are both valid, so
   the `java.wildcardImports` convention (`explicit` or `wildcard`, default `explicit`) marks a file
-  `wildcard` when it has any wildcard import except a static one in a test source set, and the plurality
-  of files wins. With `wildcard`, `checkstyle/AvoidStarImport` and `errorprone/WildcardImport` are
+  `wildcard` when it has any wildcard import except a static one in a test source set. The project counts
+  as `explicit` only when at least 75% of the files with imports are. Below that it mixes both forms, and a
+  mix is read as `wildcard`, so a few new files never turn every old wildcard into a finding (#5841). With
+  `wildcard`, `checkstyle/AvoidStarImport` and `errorprone/WildcardImport` are
   dropped on Gradle and on Maven alike (the Kotlin preset's Java files too); PMD and google-java-format
   have no such rule. Static wildcards in test sources (`import static org.assertj.core.api.Assertions.*;`)
   are their own convention, `java.testStaticImports`, measured over the test source sets
-  (`src/test`, `src/integrationTest`, ...): with `wildcard`, only star findings on a
+  (`src/test`, `src/integrationTest`, ...) with the same 75%: with `wildcard`, only star findings on a
   `import static` line of a test file are dropped, and the ban stays everywhere else. Pin either in
   `conventions` (see [Configuration](../usage.md#configuration)).
 

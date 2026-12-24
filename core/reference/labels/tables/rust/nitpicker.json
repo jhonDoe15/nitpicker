@@ -30,6 +30,7 @@
   "rust-rules/no-unused-public-item": ["simplification"],
   "rust-rules/no-dangling-raw-pointer": ["bug"],
   "rust-rules/no-lock-taken-twice": ["bug", "reliability"],
+  "rust-rules/no-opposite-lock-order": ["bug", "reliability"],
   "rust-rules/no-blocking-call-in-async": ["reliability", "performance"],
   "rust-rules/no-unflushed-async-writer": ["bug"],
   "rust-rules/no-cancel-unsafe-select-in-loop": ["bug"]

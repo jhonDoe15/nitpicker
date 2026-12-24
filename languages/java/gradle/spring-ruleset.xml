@@ -24,9 +24,11 @@
   [not(ModifierList/Annotation[
     pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
     or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.StepScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
     or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
-        and not(AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]/StringLiteral[@ConstValue =
-          'singleton']))])]
+        and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
+          /*[not(@ConstValue = ('singleton', 'application', '') or @Name = ('SCOPE_SINGLETON', 'SCOPE_APPLICATION'))])])]
   /ClassBody ! (
   let $body := .,
       $collections := $body/FieldDeclaration[pmd-java:modifiers() = 'final']
@@ -474,6 +476,14 @@ return
     or pmd-java:typeIs('org.springframework.web.bind.annotation.ControllerAdvice')
     or pmd-java:typeIs('org.springframework.web.bind.annotation.RestControllerAdvice')]]
   /ClassBody/FieldDeclaration[not(pmd-java:modifiers() = 'final')]
+  [pmd-java:modifiers() = 'static' or not(../../ModifierList/Annotation[
+    pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
+    or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.StepScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
+    or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
+        and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
+          /*[not(@ConstValue = ('singleton', 'application', '') or @Name = ('SCOPE_SINGLETON', 'SCOPE_APPLICATION'))])])]
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
   [not(nitpicker:writtenOnlyAt('setup') and (nitpicker:injected() or not(nitpicker:writtenOnlyAt('construction'))))]
@@ -1675,7 +1685,7 @@ return
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
 let $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')]
@@ -1916,7 +1926,7 @@ let $iterated := function($call) {
     or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')])
 },
     $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')][$iterated(.)]])
@@ -1953,7 +1963,7 @@ return
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
 let $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')]
@@ -2019,7 +2029,7 @@ return (
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
 let $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')]

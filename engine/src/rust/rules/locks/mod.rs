@@ -1,8 +1,11 @@
 mod held;
 mod methods;
+pub mod order;
+mod outer;
 mod takes;
 #[cfg(test)]
 mod tests;
+pub mod twice;
 
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
@@ -10,82 +13,42 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::shape::deferred::skipped_file;
 use crate::rust::rules::support::View;
 use methods::Facts;
-use methods::reach::Methods;
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Mutex;
-use takes::Library;
-
-const ID: &str = "no-lock-taken-twice";
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 const NAMES: &[&str] = &["Mutex", "RwLock", "self."];
 
-#[derive(Default)]
-pub struct LockTakenTwice(Mutex<BTreeMap<String, Facts>>);
+pub fn rules() -> [Box<dyn FileRule>; 2] {
+    let files = Files::default();
+    [Box::new(twice::LockTakenTwice(files.clone())), Box::new(order::OppositeLockOrder(files))]
+}
 
-impl FileRule for LockTakenTwice {
-    fn id(&self) -> &'static str {
-        ID
-    }
+#[derive(Clone, Default)]
+pub struct Files(Arc<Mutex<BTreeMap<String, Arc<Facts>>>>);
 
-    fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
-        if skipped_file(file) || !NAMES.iter().any(|name| file.text.contains(name)) {
+impl Files {
+    fn note(&self, file: &SourceFile) {
+        let known = || self.0.lock().is_ok_and(|files| files.contains_key(&file.path));
+        if skipped_file(file) || !NAMES.iter().any(|name| file.text.contains(name)) || known() {
             return;
         }
-        let facts = methods::of(&View::of(file));
+        let facts = Arc::new(methods::of(&View::of(file)));
         if let Ok(mut files) = self.0.lock() {
             files.insert(file.path.clone(), facts);
         }
     }
 
-    fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
-        let packages = Methods::by_package(&files);
-        for (file, facts) in &files {
-            let Some(methods) = packages.get(facts.package.as_path()) else { continue };
-            let mut seen = BTreeSet::new();
-            for held in &facts.held {
-                let Some(library) = methods.library(&held.holder, &held.take) else { continue };
-                if !held.take.holds(library) {
-                    continue;
-                }
-                for again in &held.takes {
-                    if again.clashes(&held.take, library) && seen.insert((again.line, again.column)) {
-                        let message = message(&held.take.path, held.take.line, None, library);
-                        out.push(finding(file, again.line, again.column, message));
-                    }
-                }
-                for call in &held.calls {
-                    let Some(through) = methods.locks_again(call, &held.take, library) else { continue };
-                    if seen.insert((call.line, call.column)) {
-                        let message = message(&held.take.path, held.take.line, Some((&call.name, through)), library);
-                        out.push(finding(file, call.line, call.column, message));
-                    }
-                }
-            }
-        }
+    fn noted(&self) -> BTreeMap<String, Arc<Facts>> {
+        self.0.lock().map(|files| files.clone()).unwrap_or_default()
     }
 }
 
-fn message(path: &[String], line: usize, through: Option<(&str, &str)>, library: Library) -> String {
-    let lock = format!("self.{}", path.join("."));
-    let waits = if library == Library::Tokio { "task" } else { "thread" };
-    let does = match through {
-        None => format!("This locks `{lock}` again"),
-        Some((called, last)) if called == last => format!("`{called}` locks `{lock}` again"),
-        Some((called, last)) => format!("`{called}` reaches `{last}`, which locks `{lock}` again"),
-    };
-    format!(
-        "{does} while the guard taken on line {line} is still held: the {waits} waits for itself and never goes on. \
-         Drop that guard first, or pass the locked value down."
-    )
-}
-
-fn finding(file: &str, line: usize, column: usize, message: String) -> Finding {
+fn finding(rule: &str, file: &str, (line, column): (usize, usize), message: String) -> Finding {
     Finding {
         file: file.to_string(),
         line,
         column,
-        rule: ID.to_string(),
+        rule: rule.to_string(),
         message,
         symbol: None,
         priority: None,

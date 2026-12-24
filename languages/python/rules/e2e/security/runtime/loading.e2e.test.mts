@@ -51,7 +51,7 @@ describeRules('unsafe-deserialization: loaders ruff does not report', () => {
     ],
     [
       'partial, an options dict and a ruamel typ set afterwards',
-      'import functools\n\nimport numpy as np\nimport torch\nfrom ruamel.yaml import YAML\n\nOPTIONS = {"allow_pickle": True}\nload_checkpoint = functools.partial(torch.load, map_location="cpu")\nload_weights = functools.partial(torch.load, weights_only=True)\n\n\ndef f(path, text):\n    np.load(path, **OPTIONS)\n    y = YAML()\n    y.typ = "unsafe"\n    return y.load(text)\n',
+      'import functools\n\nimport numpy as np\nimport torch\nfrom ruamel.yaml import YAML\n\nOPTIONS = {"allow_pickle": True}\nload_checkpoint = functools.partial(torch.load, weights_only=False)\nload_weights = functools.partial(torch.load, weights_only=True)\n\n\ndef f(path, text):\n    np.load(path, **OPTIONS)\n    y = YAML()\n    y.typ = "unsafe"\n    return y.load(text)\n',
       [`${LOAD}:8 torch.load`, `${LOAD}:13 numpy.load`, `${LOAD}:15 ruamel.yaml.YAML`],
     ],
   ]);

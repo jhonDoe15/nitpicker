@@ -72,6 +72,34 @@ pub fn chain_arguments(call: Node) -> Vec<Node> {
     calls.filter(|each| each.is("CallExpression")).flat_map(|each| each.nodes("arguments")).collect()
 }
 
+fn previous_link(node: Node) -> Option<Node> {
+    match node.kind() {
+        "TaggedTemplateExpression" => node.node("tag"),
+        "CallExpression" => node.node("callee"),
+        "MemberExpression" => node.node("object"),
+        "TSTypeAssertion" => node.node("expression"),
+        kind if WRAPPERS.contains(&kind) => node.node("expression"),
+        _ => None,
+    }
+}
+
+/// `chainStart`: what the first call of the chain is made on.
+pub fn chain_start(call: Node) -> Node {
+    std::iter::successors(Some(call), |link| previous_link(*link)).last().unwrap_or(call)
+}
+
+/// `inputsSoFar`: what the call and the earlier steps of its chain take.
+pub fn inputs_so_far(call: Node) -> Vec<Node> {
+    let links = std::iter::successors(Some(call), |link| previous_link(*link));
+    links
+        .flat_map(|link| match link.kind() {
+            "TaggedTemplateExpression" => link.node("quasi").into_iter().collect(),
+            "CallExpression" => link.nodes("arguments"),
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
 fn is_executing_step(link: Node) -> bool {
     let method = if link.is("MemberExpression") && !link.flag("computed") { name_of(link.node("property")) } else { None };
     method.is_some_and(|method| PROMISE_STEPS.contains(&method.as_str()) || is_terminal_method(Some(&method)))

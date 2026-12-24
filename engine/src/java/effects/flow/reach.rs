@@ -61,28 +61,79 @@ fn reach_from(
         if handlers {
             stack.extend(blocks.iter().filter(covers).map(|block| block.handler as usize));
         }
-        match flow.insn(index).map(|insn| (insn, &insn.operand)) {
-            None => stack.push(index + 1),
-            Some((insn, Operand::Var(_))) if insn.opcode == RET => return vec![true; flow.len()],
-            Some((insn, Operand::Jump(target))) if insn.opcode == GOTO => stack.push(*target as usize),
-            Some((insn, Operand::Jump(target))) => {
-                let jumps = if insn.opcode == JSR { None } else { decided(index) };
-                if jumps != Some(false) {
-                    stack.push(*target as usize);
-                }
-                if jumps != Some(true) {
-                    stack.push(index + 1);
-                }
-            }
-            Some((_, Operand::Switch(switch))) => {
-                stack.push(switch.default as usize);
-                stack.extend(switch.targets.iter().map(|target| *target as usize));
-            }
-            Some((insn, _)) if (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW => {}
-            _ => stack.push(index + 1),
+        if !onward(flow, index, decided, &mut stack) {
+            return vec![true; flow.len()];
         }
         let next: Vec<_> = stack.drain(known..).filter(|to| follow(index, *to)).collect();
         stack.extend(next);
     }
     reached
+}
+
+/// Puts the nodes that can run right after `index` on `next`, handlers left out; `false` for `ret`, whose way back is
+/// not in the node list.
+fn onward(flow: &MethodFlow, index: usize, decided: &dyn Fn(usize) -> Option<bool>, next: &mut Vec<usize>) -> bool {
+    let Some(insn) = flow.insn(index) else {
+        next.push(index + 1);
+        return true;
+    };
+    match &insn.operand {
+        Operand::Var(_) if insn.opcode == RET => return false,
+        Operand::Jump(target) if insn.opcode == GOTO => next.push(*target as usize),
+        Operand::Jump(target) => {
+            let jumps = if insn.opcode == JSR { None } else { decided(index) };
+            if jumps != Some(false) {
+                next.push(*target as usize);
+            }
+            if jumps != Some(true) {
+                next.push(index + 1);
+            }
+        }
+        Operand::Switch(switch) => {
+            next.push(switch.default as usize);
+            next.extend(switch.targets.iter().map(|target| *target as usize));
+        }
+        _ if (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW => {}
+        _ => next.push(index + 1),
+    }
+    true
+}
+
+/// The nodes from `start` to `end`, a loop, that no path inside it leads from back to `start`: those of a branch that
+/// always returns, throws or breaks out. An exception leads into every handler around the node, so a node in a `try`
+/// whose `catch` goes on with the next item is not one of them. Empty when there are none.
+pub(super) fn leaving(flow: &MethodFlow, start: usize, end: usize) -> Vec<bool> {
+    let out = |index: usize| {
+        let Some(insn) = flow.insn(index) else { return false };
+        match &insn.operand {
+            Operand::Jump(target) => insn.opcode == GOTO && !(start..=end).contains(&(*target as usize)),
+            Operand::Switch(_) => true,
+            _ => (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW,
+        }
+    };
+    if !(start..=end).any(out) {
+        return Vec::new();
+    }
+    let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
+    let mut before: Vec<Vec<usize>> = vec![Vec::new(); end - start + 1];
+    let mut next = Vec::new();
+    for index in start..=end {
+        next.clear();
+        if !onward(flow, index, &|_| None, &mut next) {
+            return Vec::new();
+        }
+        let covers = |block: &&TryCatch| (block.start as usize..block.end as usize).contains(&index);
+        next.extend(blocks.iter().filter(covers).map(|block| block.handler as usize));
+        for target in next.iter().filter(|target| (start..=end).contains(*target)) {
+            before[target - start].push(index);
+        }
+    }
+    let mut leaves = vec![true; before.len()];
+    let mut stack = vec![start];
+    while let Some(index) = stack.pop() {
+        if std::mem::replace(&mut leaves[index - start], false) {
+            stack.extend(&before[index - start]);
+        }
+    }
+    if leaves.contains(&true) { leaves } else { Vec::new() }
 }

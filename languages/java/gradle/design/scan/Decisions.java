@@ -28,6 +28,7 @@ import nitpicker.designfacts.resolve.Typer;
 import nitpicker.designfacts.scope.Ctx;
 import nitpicker.designfacts.syntax.Names;
 import nitpicker.designfacts.syntax.Nullable;
+import nitpicker.designfacts.syntax.YesNo;
 
 public final class Decisions {
   public record Subject(String id, String text, @Nullable TypeInfo enumType) {
@@ -231,7 +232,7 @@ public final class Decisions {
     }
     Grouping grouping = new Grouping(subject);
     boolean known = cases.stream().allMatch(grouping::add);
-    return known ? decision(subject, grouping.finish(), line) : null;
+    return known ? YesNo.marked(decision(subject, grouping.finish(), line), cases) : null;
   }
 
   private final class Grouping {
@@ -249,9 +250,7 @@ public final class Decisions {
       if (!entry.getLabels().stream().allMatch(this::addLabel)) {
         return false;
       }
-      boolean closes =
-          entry.getCaseKind() == CaseTree.CaseKind.RULE || !entry.getStatements().isEmpty();
-      if (closes && !pending.isEmpty()) {
+      if (!YesNo.fallsThrough(entry) && !pending.isEmpty()) {
         groups.add(pending);
         pending = new ArrayList<>();
       }

@@ -5,7 +5,7 @@ import { calleeDeclaration } from '../../../rules/support/io/implementations.mts
 import { declaringPackage } from '../../../rules/support/io/packages/declaring-package.mts';
 import { declarationsOf, isReference, ts } from '../../../rules/typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { packageVersion } from './project-files.mts';
+import { packageVersion } from '../../../../dependency-versions/library-behaviour.mts';
 import { TYPEORM_PACKAGES } from './typeorm-columns.mts';
 
 const IOREDIS = 'ioredis';

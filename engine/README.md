@@ -1,9 +1,13 @@
-# nitpicker-engine (prototype)
+# nitpicker-engine
 
-A Rust program that runs nitpicker's Java rules without a JVM: tree-sitter parses the sources, a type index
-reads class files, and an XPath 3.1 evaluator runs the PMD XPath rules of the Java rulesets unchanged. The
-goal is the same findings as PMD in a fraction of the time. A Java run of nitpicker sends the XPath rules of a
-module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
+The Rust program behind much of nitpicker's static analysis. It runs rules for TypeScript, JavaScript, Java
+and Rust, the custom rules of a project, and checks that nitpicker used to need other tools for (see "What runs
+on the engine, per tool"). It has two goals: the same findings as the tool it replaces in a fraction of the
+time, and one shared picture of the project, so that a rule can see more than one file.
+
+For Java it needs no JVM: tree-sitter parses the sources, a type index reads class files, and an XPath 3.1
+evaluator runs the PMD XPath rules of the Java rulesets unchanged. A Java run of nitpicker sends the XPath
+rules of a module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
 
 ## Layout
 
@@ -999,6 +1003,9 @@ method.
   followed by `test`. The name is matched across the run's sources, not by class, so a same-named field elsewhere
   counts too. Known limits: other source sets (`src/integrationTest`) and a checkout whose own path holds `src/test`
   count as test code too. The PMD path, which has no such fact, reads it as false.
+- `nitpicker:leavesLoops()` on a node in a loop: every path after it leaves all the loops around it in its method
+  or lambda (`return`, `throw`, or a `break` out of the outermost one), so it runs at most once. A `continue`, a
+  `break` that an outer loop repeats, and a `try` whose `catch` or `finally` can go on in the loop do not count.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an

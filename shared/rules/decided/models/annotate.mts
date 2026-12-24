@@ -89,8 +89,8 @@ function isFloatArgument(argument: FlowNode, scope: ModelScope): boolean {
 }
 
 function isMathCall(callee: FlowNode): boolean {
-  const owner = present(callee.children[0]);
-  return callee.kind === 'member' && owner.kind === 'name' && isOneOf(MATH, owner.value);
+  const owner = callee.kind === 'member' ? present(callee.children[0]) : undefined;
+  return owner?.kind === 'name' && isOneOf(MATH, owner.value);
 }
 
 function isKotlinAbs(callee: FlowNode, scope: ModelScope): boolean {
@@ -102,7 +102,7 @@ function isFloatAbsolute(callee: FlowNode, args: readonly FlowNode[], scope: Mod
   if (callee.value !== 'abs' || args.length !== 1 || !isFloatArgument(present(args[0]), scope)) {
     return false;
   }
-  return (callee.kind === 'member' && isMathCall(callee)) || isKotlinAbs(callee, scope);
+  return isMathCall(callee) || isKotlinAbs(callee, scope);
 }
 
 function modelOfCall(call: FlowNode, scope: ModelScope): ModelName | undefined {
@@ -149,7 +149,10 @@ function getterKey(callee: FlowNode, scope: ModelScope): string | undefined {
   if (callee.kind === 'name') {
     return present(callee.value).replace(/\(\)$/u, '');
   }
-  const owner = present(callee.children[0]);
+  const owner = callee.kind === 'member' ? callee.children[0] : undefined;
+  if (owner === undefined) {
+    return undefined;
+  }
   const type = owner.kind === 'this' ? scope.owner : typeOfName(owner, scope);
   return type === undefined ? undefined : `${type.replace(/<.*$/u, '')}#${String(callee.value)}`;
 }

@@ -113,3 +113,40 @@
             }
         }
     }
+## a set of ids collected to a list by its type
+    void taken(List<User> users, List<Order> orders) {
+        List<String> ids = users.stream().map(User::id).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (ids.contains(order.userId())) { use(order); } // reported
+        }
+    }
+## the list search is in an inner loop before a return
+    List<Object> attempt(List<Order> orders, List<User> users) {
+        while (true) {
+            List<Object> out = new ArrayList<>();
+            for (Order order : orders) {
+                out.add(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+            }
+            return out;
+        }
+    }
+## an inner loop before a throw
+    void attempt(List<List<Order>> all, List<User> users) {
+        for (List<Order> orders : all) {
+            if (orders.size() > 3) {
+                List<Object> out = new ArrayList<>();
+                for (Order order : orders) {
+                    out.add(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+                }
+                throw new IllegalStateException(out.toString());
+            }
+        }
+    }
+## a lambda that returns the search, submitted per element
+    void attempt(List<Order> orders, List<User> users, List<java.util.concurrent.Callable<Object>> jobs) {
+        for (Order order : orders) {
+            jobs.add(() -> {
+                return users.stream().filter(user -> user.id().equals(order.userId())).findFirst(); // reported
+            });
+        }
+    }
