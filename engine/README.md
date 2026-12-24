@@ -329,7 +329,8 @@ be written ends the session with a non-zero exit status and leaves no earlier re
 An answer about who uses a symbol is unknown, never "nobody", in these cases:
 
 - A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
-  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  a source file without a class (unless it holds no code but `package` and `import` lines, as an empty or commented-out
+  file does), or a module sent twice. A missing module hides its own symbols and those of every
   module it needs. A module the plan does not list is hidden.
 - The symbol is a compile-time constant, because javac copies the value into its readers.
 - Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local
