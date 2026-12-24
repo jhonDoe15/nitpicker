@@ -52,7 +52,7 @@ export function isTestFile(
   { pythonFiles, testpaths = [], django }: TestFileSettings,
 ): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = file.slice(file.lastIndexOf('/') + 1);
   const broad = pythonFiles.some((pattern) => isBroad(pattern));
   const patterns = [
     ...STANDARD_TEST_FILES,
@@ -62,7 +62,7 @@ export function isTestFile(
   return (
     name === 'conftest.py' ||
     parts.slice(0, -1).some((part) => TEST_DIRECTORIES.has(part)) ||
-    (parts.length > 1 && TOP_LEVEL_TEST_DIRECTORIES.includes(parts[0] ?? '')) ||
+    TOP_LEVEL_TEST_DIRECTORIES.some((directory) => file.startsWith(`${directory}/`)) ||
     (broad && underTestPath(parts, testpaths)) ||
     matchesAny(name, patterns)
   );
@@ -72,7 +72,7 @@ export function isCollectedTestFile(
   file: string,
   { pythonFiles, django }: TestFileSettings,
 ): boolean {
-  const name = file.split('/').at(-1) ?? '';
+  const name = file.slice(file.lastIndexOf('/') + 1);
   const patterns = [...pythonFiles, ...(django ? DJANGO_TEST_FILES : [])];
   return name === 'conftest.py' || matchesAny(name, patterns);
 }

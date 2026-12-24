@@ -15,10 +15,12 @@ import type {
 } from '../../../libraries/typed/dependency-types.mts';
 
 export type DistributionScan = ImportScan & {
+  readonly modules: NonNullable<ImportScan['modules']>;
+  readonly stdlib: NonNullable<ImportScan['stdlib']>;
   readonly python: readonly number[];
-  readonly entryPoints?: readonly string[];
-  readonly optional?: Readonly<Record<string, readonly string[]>>;
-  readonly references?: readonly string[];
+  readonly entryPoints: readonly string[];
+  readonly optional: Readonly<Record<string, readonly string[]>>;
+  readonly references: readonly string[];
 };
 
 export type DependenciesReport = {

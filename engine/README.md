@@ -217,7 +217,9 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
 The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
-leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
+between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
@@ -235,7 +237,7 @@ project, the Spring architecture rules), as a request of one family, so what the
 again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
 architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
-`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
 
@@ -249,8 +251,10 @@ view, like a dependency no module compiled. So is one that never arrived, once t
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
 between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
 session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
-across both kinds of request in an inbox. Gradle and Maven do not
-send these requests yet (#4559).
+across both kinds of request in an inbox. Gradle sends a module's
+request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
+against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
+modules of that JDK in one `effects` command, as without a session (`languages/java/builds/effects/`, #4559).
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`

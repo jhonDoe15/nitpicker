@@ -276,14 +276,16 @@ function decidedProperties(bodies: readonly string[]): unknown {
 
 describe.skipIf(!pythonUsable())('which properties are stored state', () => {
   it('counts a getter, also one that copies, casts or defaults what it returns', () => {
-    expect(decidedProperties(STORED)).toMatchObject([
-      { decided: STORED.map((_, at) => `p${String(at)}`) },
+    const fields = STORED.map((_, at) => `p${String(at)}`);
+
+    expect(decidedProperties(STORED)).toEqual([
+      { type: 'model.py#Account', fields, line: 3, decided: fields },
     ]);
   });
 
   it('does not count a property that computes an answer', () => {
-    expect(decidedProperties(COMPUTED)).toEqual([
-      expect.not.objectContaining({ decided: expect.anything() }),
-    ]);
+    const fields = COMPUTED.map((_, at) => `p${String(at)}`);
+
+    expect(decidedProperties(COMPUTED)).toEqual([{ type: 'model.py#Account', fields, line: 3 }]);
   });
 });

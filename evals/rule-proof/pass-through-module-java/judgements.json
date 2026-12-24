@@ -1,0 +1,10 @@
+{
+  "6d11465e1236": {
+    "verdict": "true",
+    "reason": "All three methods pass their parameters to CargoRepository unchanged, while other services call that repository directly, so the class hides and adds nothing."
+  },
+  "445f2383e849": {
+    "verdict": "unrelated",
+    "reason": "Asks for a null-marking annotation, not about what the class adds."
+  }
+}

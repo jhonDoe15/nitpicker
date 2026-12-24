@@ -3,16 +3,16 @@ import { testCommand, testEnvironment } from '../../execution/python-test-runner
 import { JUNIT_REPORT, RERUN_REPORT } from '../junit-results.mts';
 import { slowCandidates } from '../slow-tests.mts';
 import type { ToolContext, ToolOutcome } from '../../typed/context/tool-context-types.mts';
-import type { JunitTestCase } from '../typed/run-types.mts';
+import type { NamedTestCase } from '../typed/run-types.mts';
 
 type RerunRun = {
-  readonly testCase: Pick<JunitTestCase, 'id' | 'runtimeId' | 'qualifiedClass' | 'functionName'>;
+  readonly testCase: Pick<NamedTestCase, 'id' | 'runtimeId' | 'qualifiedClass' | 'functionName'>;
 };
 
 function selection(context: ToolContext, { testCase }: RerunRun): string[] {
   return context.project.testRunner === 'pytest'
     ? [testCase.id]
-    : ['-k', testCase.runtimeId ?? `${testCase.qualifiedClass}.${testCase.functionName ?? ''}`];
+    : ['-k', testCase.runtimeId ?? `${testCase.qualifiedClass}.${testCase.functionName}`];
 }
 
 export function rerunCommand(context: ToolContext, runs: readonly RerunRun[]): string[] {

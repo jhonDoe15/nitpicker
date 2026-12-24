@@ -90,8 +90,9 @@ public final class DesignFacts {
     Prepare.run(project, root);
     Lookup lookup = new Lookup(project);
     Typer typer = new Typer(project, lookup);
+    Surface surface = new Surface(project, lookup);
     TypeFacts typeFacts = new TypeFacts(new Mutability(typer), project);
-    CallableFacts callableFacts = new CallableFacts(typer, new Surface(project, lookup));
+    CallableFacts callableFacts = new CallableFacts(typer, surface);
     Bundle bundle = new Bundle();
     for (TypeInfo type : project.types) {
       if (type.designKind != null) {

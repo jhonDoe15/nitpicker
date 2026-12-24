@@ -34,23 +34,26 @@ function lineRanges(text: string): LineRange[] {
     });
 }
 
-function keyAt(lines: LineRange[], index: number, text: string): TomlKey {
-  const line = lines[index] ?? { start: 0, next: 0, content: '' };
-  const match = KEY.exec(line.content) ?? [''];
+function keyAt(
+  lines: LineRange[],
+  { index, line, match }: { index: number; line: LineRange; match: RegExpExecArray },
+  text: string,
+): TomlKey & { last: number } {
   let depth = depthChange(line.content.slice(match[0].length));
   let last = index;
+  let finalLine = line;
   for (const following of lines.slice(index + 1)) {
     if (depth <= 0) {
       break;
     }
     last += 1;
+    finalLine = following;
     depth += depthChange(following.content);
   }
-  const finalLine = lines[last] ?? line;
   const valueStart = line.start + match[0].length;
   const end = finalLine.start + finalLine.content.length;
   return {
-    key: unquoted(match[2] ?? ''),
+    key: unquoted(String(match[2])),
     lineStart: line.start,
     lineEnd: finalLine.next,
     valueStart,
@@ -67,18 +70,21 @@ export function scanToml(text: string): TomlSection[] {
   let skipUntil = -1;
   for (const [index, line] of lines.entries()) {
     const header = HEADER.exec(line.content);
+    const match = KEY.exec(line.content);
     if (index <= skipUntil) {
       continue;
     }
     if (header !== null) {
       sections.push({
-        name: (header[1] ?? '').trim().replaceAll(/\s*\.\s*/gu, '.'),
+        name: String(header[1])
+          .trim()
+          .replaceAll(/\s*\.\s*/gu, '.'),
         start: line.start,
         bodyStart: line.next,
         keys: [],
       });
-    } else if (KEY.test(line.content)) {
-      const key = keyAt(lines, index, text);
+    } else if (match !== null) {
+      const key = keyAt(lines, { index, line, match }, text);
       sections.at(-1)?.keys.push(key);
       skipUntil = key.last;
     }

@@ -2158,6 +2158,9 @@ remove it. The same rules run on every preset whose column in the
   the same fields of it, a question the class could answer.
 - `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
   more implementations only refuse by throwing that it is not supported.
+- `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more
+  public functions only forward to one other class or module of the project, which other code
+  already calls directly.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
 - `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
@@ -2178,6 +2181,7 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
+- `repeated-condition` (Java): one condition on a type of the project written in several files.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
   infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under

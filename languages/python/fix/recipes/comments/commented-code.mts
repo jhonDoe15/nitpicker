@@ -29,10 +29,10 @@ function runOf(lines: readonly string[], row: number): Run | undefined {
   }
   const { top, bottom } = groupEnds(lines, row);
   const above = Array.from({ length: row - top }, (_, offset) => row - 1 - offset);
-  const stop = above.find((at) => shapeOf(lines[at - 1] ?? '') === 'prose');
+  const stop = above.find((at) => shapeOf(String(lines[at - 1])) === 'prose');
   const reach = stop === undefined ? top : stop + 1;
   const body = Array.from({ length: row - reach }, (_, offset) => reach + offset);
-  const start = body.find((at) => shapeOf(lines[at - 1] ?? '') !== 'neutral') ?? row;
+  const start = body.find((at) => shapeOf(String(lines[at - 1])) !== 'neutral') ?? row;
   const texts = lines.slice(start - 1, bottom);
   return confidentlyCode(texts) ? { first: row, start, end: bottom } : undefined;
 }
@@ -66,7 +66,7 @@ function fixesOf(name: string, text: string, rows: readonly number[]): RecipeFix
         {
           type: 'replace' as const,
           path: name,
-          start: starts[start - 1] ?? 0,
+          start: Number(starts[start - 1]),
           end: starts[end] ?? text.length,
           text: '',
         },
