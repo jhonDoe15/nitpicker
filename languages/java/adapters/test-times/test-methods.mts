@@ -67,7 +67,7 @@ function outermostClasses(text: string, scope: Scope): ClassRange[] {
 }
 
 function scopeOf(text: string, className: string | undefined): Scope | undefined {
-  const names = (className ?? '').split('.').pop()?.split('$') ?? [];
+  const names = String(className?.split('.').at(-1) ?? '').split('$');
   let scope: Scope = { start: 0, end: text.length, classBody: false };
   for (const [index, name] of names.entries()) {
     const body = outermostClasses(text, scope).find((range) => range.name === name);
@@ -83,7 +83,7 @@ function declarations(text: string, scope: Scope): Declaration[] {
   const nested = scope.classBody ? outermostClasses(text, scope) : [];
   return [...text.slice(scope.start, scope.end).matchAll(DECLARATION)]
     .map((match) => ({
-      name: (match[1] ?? '').replace(NAME_QUOTES, ''),
+      name: String(match[1]).replace(NAME_QUOTES, ''),
       index: scope.start + match.index,
       spock: SPOCK_DECLARATION.test(match[0]),
     }))

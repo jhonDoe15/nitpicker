@@ -21,16 +21,32 @@ const sourceOfType: (
 ) => SourceFile | undefined = sourceOfTypeUntyped;
 
 const MAX_LEVELS = 10;
-const REGEXP_SPECIALS = /\$/gu;
 
 export function superclassOf(text: string, className: string): string | undefined {
-  const simple =
-    (className.split('.').pop() ?? '').split('$').pop()?.replaceAll(REGEXP_SPECIALS, '\\$&') ?? '';
+  const simple = String(className.split(/[.$]/u).at(-1));
   const declaration = new RegExp(
     String.raw`\bclass\s+${simple}\b(?:<[^{]*?>)?[^{]*?(?:\bextends\s+([\w.]+)|:\s*([\w.]+)\s*\()`,
     'u',
   ).exec(text);
   return declaration?.[1] ?? declaration?.[2];
+}
+
+type Ancestor = { readonly text: string; readonly className: string };
+
+function parentOf(
+  { text, className }: Ancestor,
+  locate: Locate,
+  projectRoot: string,
+): (Ancestor & { readonly source: string }) | undefined {
+  const written = superclassOf(text, className);
+  if (written === undefined) {
+    return undefined;
+  }
+  const qualified = qualifiedName(text, written);
+  const found = sourceOfType(locate, projectRoot, qualified);
+  return found === undefined
+    ? undefined
+    : { source: found.relative, className: qualified, text: readFileSync(found.file, 'utf8') };
 }
 
 export function inheritedMethod({
@@ -44,20 +60,18 @@ export function inheritedMethod({
   locate: Locate;
   projectRoot: string;
 }): InheritedMethod | undefined {
-  const pending = [{ text, className: testCase.className }];
+  const pending: Ancestor[] = [{ text, className: testCase.className }];
   for (const current of pending) {
-    const written = superclassOf(current.text, current.className);
-    const className = written === undefined ? undefined : qualifiedName(current.text, written);
-    const found =
-      className === undefined ? undefined : sourceOfType(locate, projectRoot, className);
-    const superText = found === undefined ? undefined : readFileSync(found.file, 'utf8');
-    const method =
-      superText === undefined ? undefined : testMethod(superText, testCase.name, className);
-    if (method !== undefined && found !== undefined && className !== undefined) {
-      return { source: found.relative, className, method };
+    const parent = parentOf(current, locate, projectRoot);
+    if (parent === undefined) {
+      continue;
     }
-    if (superText !== undefined && className !== undefined && pending.length < MAX_LEVELS) {
-      pending.push({ text: superText, className });
+    const method = testMethod(parent.text, testCase.name, parent.className);
+    if (method !== undefined) {
+      return { source: parent.source, className: parent.className, method };
+    }
+    if (pending.length < MAX_LEVELS) {
+      pending.push(parent);
     }
   }
   return undefined;

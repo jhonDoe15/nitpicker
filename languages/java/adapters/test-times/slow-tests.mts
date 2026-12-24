@@ -132,7 +132,7 @@ function movedFrom(
   baselineRoot: string,
   { source, modulePath, testRoots, projectRoot }: SlowTest,
 ): string[] {
-  const name = path.basename(source ?? '');
+  const name = path.basename(String(source));
   return testRoots.flatMap((root) => {
     const directory = path.join(baselineRoot, inModule(modulePath, root));
     return existsSync(directory)
@@ -150,13 +150,13 @@ function inheritedChanged(
   baselineRoot: string,
 ): boolean {
   const { modulePath, testCase, text } = slow;
-  const baseText = readOptional(baselineRoot, inModule(modulePath, slow.source ?? '.'));
+  const baseText = readOptional(baselineRoot, inModule(modulePath, String(slow.source)));
   const owners = baseText === undefined ? movedFrom(baselineRoot, slow) : [baseText];
   const baseDeclaring = readOptional(baselineRoot, inModule(modulePath, declaring.source));
   return (
     !owners.some(
       (owner) =>
-        superclassOf(owner, testCase.className) === superclassOf(text ?? '', testCase.className),
+        superclassOf(owner, testCase.className) === superclassOf(String(text), testCase.className),
     ) ||
     baseDeclaring === undefined ||
     testMethod(baseDeclaring, testCase.name, declaring.className)?.text !== declaring.method.text
@@ -203,7 +203,7 @@ function slowTestFinding({
     identity: `test:${testCase.className}#${testCase.name}`,
     ...(method === undefined ? {} : { location: { line: method.line } }),
     ...messageFields(MESSAGES.slowTest, {
-      name: `${(testCase.className.split('.').pop() ?? '').replaceAll('$', '.')} ${testCase.name}`,
+      name: `${String(testCase.className.split('.').at(-1)).replaceAll('$', '.')} ${testCase.name}`,
       seconds: shownSeconds(testCase.seconds, limit),
       kind: integration ? 'an integration' : 'a unit',
       limit,
