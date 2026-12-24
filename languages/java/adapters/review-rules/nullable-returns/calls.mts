@@ -145,7 +145,7 @@ function callableAt(scope: Scope, index: number): Callable | undefined {
     close >= 0 &&
     before !== 'new' &&
     before !== '::';
-  if (!callable || classes === undefined) {
+  if (!callable) {
     return undefined;
   }
   const count = splitTopLevel(scope.model.source, { from: index + 2, to: close }).length;
