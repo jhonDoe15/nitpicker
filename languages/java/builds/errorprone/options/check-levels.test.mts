@@ -211,3 +211,11 @@ describe('checksNamed', () => {
     expect(checksNamed('NotACheckName')).toStrictEqual([]);
   });
 });
+
+describe('a global flag after a level it does not rewrite', () => {
+  it('keeps that level', () => {
+    const levels = checkLevels(['-Xep:FallThrough:OFF', ALL_ERRORS_AS_WARNINGS]);
+
+    expect(levels?.has('FallThrough')).toBe(false);
+  });
+});

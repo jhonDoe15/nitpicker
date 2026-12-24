@@ -116,3 +116,21 @@ describe('PreconditionMessageNamesOtherValue in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('PreconditionMessageNamesOtherValue outside methods and across lines', () => {
+  it('reads the names declared outside any method for a field initializer', () => {
+    expect(
+      java(
+        'private Long ttl;\nprivate String unit;\nprivate Object checked = Objects.requireNonNull(ttl, "unit must not be null");',
+      ),
+    ).toEqual(['unit']);
+  });
+
+  it('leaves a Kotlin value derived from the named one on a line without a semicolon', () => {
+    expect(
+      kotlin(
+        'fun set(unit: String) { val ttl = unit.length\n require(ttl > 0) { "unit must be set" } }',
+      ),
+    ).toEqual([]);
+  });
+});

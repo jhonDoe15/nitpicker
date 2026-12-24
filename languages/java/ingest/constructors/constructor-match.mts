@@ -14,19 +14,20 @@ const PRIMITIVES: Readonly<Record<string, string | undefined>> = {
 const DESCRIPTOR_TYPE = /(\[*)(?:L([^;]+);|([BCDFIJSZ]))/gu;
 
 function descriptorType([, dimensions, className, primitive]: RegExpMatchArray): string {
-  const name = className === undefined ? PRIMITIVES[primitive ?? ''] : simpleClassName(className);
-  return `${String(name)}${'[]'.repeat((dimensions ?? '').length)}`;
+  const name = className === undefined ? PRIMITIVES[String(primitive)] : simpleClassName(className);
+  return `${String(name)}${'[]'.repeat(String(dimensions).length)}`;
 }
 
 export function descriptorTypes(descriptor: string | undefined): string[] | undefined {
   const parameters = /^\(([^)]*)\)/u.exec(descriptor ?? '');
   return parameters === null
     ? undefined
-    : [...(parameters[1] ?? '').matchAll(DESCRIPTOR_TYPE)].map((match) => descriptorType(match));
+    : [...String(parameters[1]).matchAll(DESCRIPTOR_TYPE)].map((match) => descriptorType(match));
 }
 
 export function simpleClassName(internalName: string): string {
-  return (internalName.split('/').at(-1) ?? '').split('$').at(-1)?.replace(/^\d+/u, '') ?? '';
+  const [innermost] = String(internalName.split('/').at(-1)).split('$').slice(-1);
+  return String(innermost).replace(/^\d+/u, '');
 }
 
 export function sameConstructor(

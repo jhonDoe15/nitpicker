@@ -237,4 +237,40 @@ describe('parseTestEvents', () => {
     expect(testRunFindings(none).map(({ rule }) => rule)).toEqual(['no-tests-ran']);
     expect(testRunFindings({ ...none, buildFailures: ['example.com/shop'] })).toEqual([]);
   });
+
+  it('keeps a line that is not valid JSON and defaults the fields an event leaves out', () => {
+    const parsed = parseTestEvents(
+      [
+        '{broken',
+        event({ Action: 'pass', Test: 'TestAlone' }),
+        event({ Action: 'output', Package: 'example.com/shop [example.com/shop.test]' }),
+        event({ Package: 'example.com/shop' }),
+      ].join('\n'),
+    );
+    expect(parsed.tests).toEqual([
+      { package: '', name: 'TestAlone', seconds: 0, outcome: 'passed' },
+    ]);
+    expect(parsed.outputs).toEqual([{ package: 'example.com/shop', test: '', output: '' }]);
+    expect(parsed.testsRan).toBe(false);
+  });
+});
+
+describe('Go tests that end early or untimed', () => {
+  it('keeps the output of a package whose unfinished test printed nothing', () => {
+    const run = parseTestEvents(
+      [
+        event({ Action: 'run', Package: 'example.com/shop', Test: 'TestHang' }),
+        event({ Action: 'output', Package: 'example.com/shop', Output: 'panic: boom\n' }),
+        event({ Action: 'fail', Package: 'example.com/shop' }),
+      ].join('\n'),
+    );
+    expect(run.failures).toEqual([
+      { id: 'example.com/shop', package: 'example.com/shop', output: 'panic: boom\n' },
+    ]);
+  });
+
+  it('times a test that reports no duration as instant', () => {
+    const run = parseTestEvents(event({ Action: 'pass', Package: 'a', Test: 'TestA' }));
+    expect(run.tests).toEqual([{ package: 'a', name: 'TestA', seconds: 0, outcome: 'passed' }]);
+  });
 });

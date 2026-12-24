@@ -4,6 +4,7 @@ import type { KotlinFound, ScannedKotlin, Span } from '../../../shared/kotlin-sc
 import { type RepositoryTypes, repositoryTypes } from '../../../project/repository-types.mts';
 import { isIterableName, isRepositoryName } from '../declared-names.mts';
 import { isDiscardedStatement } from '../statement-position.mts';
+import { captured, spanOf } from '../../../shared/captured.mts';
 
 const WHOLE_OPERATIONS: Readonly<Record<string, string>> = {
   save: 'saveAll',
@@ -25,7 +26,7 @@ const CALL = new RegExp(
   'u',
 );
 const REFERENCE = new RegExp(String.raw`^(${NAME})\s*::\s*(save|delete|deleteById)$`, 'u');
-const LAMBDA = /^\s*(?:([A-Za-z_]\w*)\s*->)?/u;
+const PARAMETER = /^\s*([A-Za-z_]\w*)\s*->/u;
 
 type Searched = ScannedKotlin & { readonly known: RepositoryTypes };
 
@@ -46,7 +47,7 @@ function iterableSource(code: string, text: string, known: RepositoryTypes): boo
   const findAll = /^(.+)\.findAll\(\)$/u.exec(plain(text));
   return findAll === null
     ? isIterableName(code, plain(text))
-    : isRepositoryName(code, findAll[1] ?? '', known);
+    : isRepositoryName(code, captured(findAll, 1), known);
 }
 
 function accepted(scanned: Searched, site: Site): KotlinFound | undefined {
@@ -67,12 +68,12 @@ function accepted(scanned: Searched, site: Site): KotlinFound | undefined {
 }
 
 function bodyOf(code: string, from: number): { readonly text: string; readonly end: number } {
-  const bodyStart = from + (/^\s*/u.exec(code.slice(from))?.[0].length ?? 0);
+  const bodyStart = code.length - code.slice(from).trimStart().length;
   if (code[bodyStart] === '{') {
     const close = closingIndex(code, bodyStart);
     return { text: code.slice(bodyStart + 1, close), end: close + 1 };
   }
-  const length = code.slice(bodyStart).split('\n')[0]?.trimEnd().length ?? 0;
+  const length = code.slice(bodyStart).split('\n', 1).join('').trimEnd().length;
   return { text: code.slice(bodyStart, bodyStart + length), end: bodyStart + length };
 }
 
@@ -84,7 +85,6 @@ function forLoops(scanned: Searched): readonly KotlinFound[] {
   const { code } = scanned;
   return [...code.matchAll(FOR_HEADER)].flatMap((match) => {
     const [headerText = '', variable = ''] = match;
-    const [from = 0, to = 0] = match.indices?.[2] ?? [];
     const body = bodyOf(code, match.index + headerText.length);
     const call = CALL.exec(body.text.trim());
     if (call === null || call[3] !== variable) {
@@ -93,9 +93,9 @@ function forLoops(scanned: Searched): readonly KotlinFound[] {
     const site = {
       start: match.index,
       end: body.end,
-      iterated: { start: from, end: to },
-      receiver: call[1] ?? '',
-      method: call[2] ?? '',
+      iterated: spanOf(match, 2),
+      receiver: captured(call, 1),
+      method: captured(call, 2),
       call: callOffset(code, body.text, match.index + headerText.length),
     };
     const found = accepted(scanned, site);
@@ -111,19 +111,18 @@ function lambdaSite(
   const { code } = scanned;
   const close = closingIndex(code, open);
   const inner = code.slice(open + 1, close);
-  const [prefix = '', parameter = 'it'] = LAMBDA.exec(inner) ?? [];
-  const body = inner.slice(prefix.length);
+  const parameter = PARAMETER.exec(inner)?.[1] ?? 'it';
+  const body = inner.replace(PARAMETER, '');
   const call = CALL.exec(body.trim());
-  const [from = 0, to = 0] = match.indices?.[1] ?? [];
   if (call === null || call[3] !== parameter) {
     return undefined;
   }
   return accepted(scanned, {
     start: match.index,
     end: close + 1,
-    iterated: { start: from, end: to },
-    receiver: call[1] ?? '',
-    method: call[2] ?? '',
+    iterated: spanOf(match, 1),
+    receiver: captured(call, 1),
+    method: captured(call, 2),
     call: callOffset(code, body, open + 1),
   });
 }
@@ -140,19 +139,15 @@ function referenceSite(
     return undefined;
   }
   const reference = REFERENCE.exec(code.slice(only.start, only.end).trim());
-  const [from = 0, to = 0] = match.indices?.[1] ?? [];
-  if (reference === null) {
-    return undefined;
-  }
-  if (/^\s*\{/u.test(code.slice(close + 1))) {
+  if (reference === null || /^\s*\{/u.test(code.slice(close + 1))) {
     return undefined;
   }
   return accepted(scanned, {
     start: match.index,
     end: close + 1,
-    iterated: { start: from, end: to },
-    receiver: reference[1] ?? '',
-    method: reference[2] ?? '',
+    iterated: spanOf(match, 1),
+    receiver: captured(reference, 1),
+    method: captured(reference, 2),
     call: only.start,
   });
 }

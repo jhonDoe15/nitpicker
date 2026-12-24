@@ -159,3 +159,24 @@ describe('--fix for Go', () => {
     ]);
   });
 });
+
+describe('--fix for Go with a formatter that fails', () => {
+  it('reports an exit status that is not a syntax error', async () => {
+    const repository = topic({}, { 'a.go': 'package  a\n' });
+    const tools = fakeGoFormat({ formatterReply: { status: 2, stdout: '', stderr: 'bad flag' } });
+
+    const result = await fix(repository, tools, { tools: { gofmt: { precedence: ['project'] } } });
+
+    expect(result.toolErrors).toHaveLength(1);
+  });
+
+  it('runs no later formatter on a file an earlier one cannot parse', async () => {
+    const goMod = `${GO_MOD}\ntool (\n\tmvdan.cc/gofumpt\n\tgolang.org/x/tools/cmd/goimports\n)\n`;
+    const repository = topic({ 'go.mod': goMod }, { 'a.go': 'package  a\nBROKEN\n' });
+    const tools = fakeGoFormat();
+
+    const result = await fix(repository, tools, { tools: { gofmt: { precedence: 'project' } } });
+
+    expect([result.fixedFiles, tools.formatterCalls()]).toEqual([[], [expect.anything()]]);
+  });
+});

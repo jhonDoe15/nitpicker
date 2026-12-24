@@ -119,4 +119,58 @@ describe('race reports', () => {
       classification: 'descriptive',
     });
   });
+
+  it('reports a race with one readable access, and nothing for a block with none', () => {
+    const single = [
+      '==================',
+      WARNING,
+      'Atomic write of size 8 at 0x00c000012318 by main goroutine:',
+      '  main.set[go.shape.int]()',
+      '      example.com/other/set.go:4 +0x1',
+      '==================',
+      '==================',
+      WARNING,
+      'an unreadable report',
+      '==================',
+    ].join('\n');
+    const races = parseRaces(single, MODULE);
+    expect(races).toEqual([
+      [
+        {
+          kind: 'atomic write',
+          function: 'main.set[go.shape.int]',
+          full: 'main.set[go.shape.int]',
+        },
+      ],
+    ]);
+    expect(raceFindings([{ accesses: races[0] ?? [], test: '' }])[0]?.message).toBe(
+      `Data race: atomic write in main.set[go.shape.int] touch the same memory from two goroutines without synchronization. ${FIX}`,
+    );
+  });
+
+  it('places no frame of a trimmed build when the module path is unknown', () => {
+    const trimmed = REPORT.replaceAll('/work/my shop/', 'example.com/shop/');
+    const [race] = parseRaces(trimmed, { root: MODULE.root, path: undefined });
+    expect(race?.map(({ file }) => file)).toEqual([undefined, undefined]);
+  });
+
+  it('rejects a report without accesses', () => {
+    expect(() => raceFindings([{ accesses: [], test: '' }])).toThrow(
+      'A race report has no accesses',
+    );
+  });
+});
+
+describe('race reports with one access or an unknown file', () => {
+  it('describes a race that names a single access', () => {
+    const [finding] = raceFindings([{ accesses: [ADD], test: '' }]);
+    expect(finding?.message).toBe(
+      'Data race: write in cart.(*Counter).Add (cart/counter.go:5) touch the same memory from two goroutines without synchronization. Guard the shared value with a sync.Mutex, make it a sync/atomic value, or hand it over through a channel.',
+    );
+  });
+
+  it('places no frame from a module it cannot trim', () => {
+    const trimmed = REPORT.replaceAll('/work/my shop/', 'other.org/lib/');
+    expect(parseRaces(trimmed, MODULE)[0]?.map(({ file }) => file)).toEqual([undefined, undefined]);
+  });
 });

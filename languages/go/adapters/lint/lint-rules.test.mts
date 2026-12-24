@@ -241,3 +241,17 @@ describe('Go lint messages', () => {
     expect(hinted.size).toBe(GOSEC_HINTS.length);
   });
 });
+
+describe('a copied string constant', () => {
+  it('is quoted as text', () => {
+    const message = JSON.stringify({
+      names: ['Mode'],
+      owner: 'shop',
+      kind: 'string',
+      value: 'fast',
+    });
+    expect(lintMessage({ tool: 'go-rules', rule: 'copied-constant-in-test', message })).toBe(
+      'This literal copies Mode from package shop: when Mode changes, the test keeps checking the old value or stops testing the case it was written for. Use Mode (or build the text from it). If the value is a contract the test pins on purpose, assert it next to the constant: `if Mode != "fast" { t.Fatalf(...) }`, or `assert.Equal(t, "fast", Mode)`.',
+    );
+  });
+});

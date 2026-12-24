@@ -48,7 +48,7 @@ function isLombokName(name: string, imports: Imports): boolean {
   if (name.startsWith(LOMBOK_PACKAGE)) {
     return true;
   }
-  const simple = name.split('.')[0] ?? '';
+  const simple = textOf(name.split('.')[0]);
   return imports.explicit.has(simple) || (imports.wildcard && !imports.other.has(simple));
 }
 
@@ -58,7 +58,7 @@ function lombokAnnotationAt(block: readonly string[], importsOf: ImportsOf): boo
   const annotation = column < 0 ? undefined : ANNOTATION.exec(source.slice(column));
   return (
     annotation?.[1] !== undefined &&
-    isLombokName(annotation[1], importsOf(WARNING.exec(header)?.[1] ?? ''))
+    isLombokName(annotation[1], importsOf(textOf(WARNING.exec(header)?.[1])))
   );
 }
 

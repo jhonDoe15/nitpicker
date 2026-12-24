@@ -15,7 +15,8 @@ type Added = { readonly offset: number; readonly text: string };
 
 const LINE_BREAK = /\r\n|\r|\n/;
 const IMPORT = /^[ \t]*import\b[^\n\r]*/gm;
-const NAME = /^[\w.*]+/;
+const AFTER_NAME = /[^\w.*][\s\S]*$/;
+const AFTER_INDENT = /[^ \t][\s\S]*$/;
 const PACKAGE = /^[ \t]*package\s[^\n\r]*$/m;
 const SCHEDULING = 'org.springframework.scheduling.annotation';
 const FEATURES = new Map<string, Feature>([
@@ -47,7 +48,10 @@ function importLines(text: string): ImportLine[] {
       start: match.index,
       end: match.index + match[0].length,
       isStatic,
-      name: NAME.exec(words[isStatic ? 2 : 1] ?? '')?.[0] ?? '',
+      name: words
+        .slice(isStatic ? 2 : 1)
+        .join(' ')
+        .replace(AFTER_NAME, ''),
     };
   });
 }
@@ -100,7 +104,7 @@ function importInsertion(
 function annotationLine(text: string, offset: number): { start: number; indent: string } {
   const start =
     Math.max(text.lastIndexOf('\n', offset - 1), text.lastIndexOf('\r', offset - 1)) + 1;
-  return { start, indent: /^[ \t]*/.exec(text.slice(start))?.[0] ?? '' };
+  return { start, indent: text.slice(start).replace(AFTER_INDENT, '') };
 }
 
 function byImportName(left: Feature, right: Feature): number {

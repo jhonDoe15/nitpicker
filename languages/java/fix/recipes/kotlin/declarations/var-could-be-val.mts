@@ -1,6 +1,7 @@
 import { kindOfBody } from '../shared/body-kind.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex, enclosingOpen, escapeRegExp } from '../shared/kotlin-scan.mts';
+import { captured } from '../shared/captured.mts';
 
 const LOCAL_VAR = /(?<![\w.`])var([ \t]+)([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)/gu;
 
@@ -59,7 +60,7 @@ export const varCouldBeValRecipe = kotlinRecipe({
       ) {
         return [];
       }
-      const name = match[2] ?? '';
+      const name = captured(match, 2);
       const rest = code.slice(match.index + match[0].length, block.close);
       const earlier = code.slice(block.open + 1, match.index);
       const whole = code.slice(block.open, block.close);

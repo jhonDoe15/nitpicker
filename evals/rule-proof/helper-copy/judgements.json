@@ -1,0 +1,38 @@
+{
+  "eb27afc96ac1": {
+    "verdict": "true",
+    "reason": "The seeded function has the body and parameter types of the exported clamp, which the file already imports from."
+  },
+  "383c24030e4a": {
+    "verdict": "true",
+    "reason": "The body equals the isChildPath that cli-common exports, repo-tools depends on cli-common, and both call path.relative."
+  },
+  "4929371b1531": {
+    "verdict": "true",
+    "reason": "Both turn an unknown error into its message with the same expression and messageOf is exported."
+  },
+  "1cb9ed9b668c": {
+    "verdict": "true",
+    "reason": "Both are the same stat call for a regular file and isFile is the shared one."
+  },
+  "bea5abac8c07": {
+    "verdict": "true",
+    "reason": "Both return the value when it is an array and an empty list otherwise, and listOf is the shared reader."
+  },
+  "bbe1aa676acf": {
+    "verdict": "true",
+    "reason": "Both are the same three way text comparison and compareText is the shared one."
+  },
+  "589bae42cbee": {
+    "verdict": "true",
+    "reason": "Both join the same two generator checks from one module."
+  },
+  "773c7ddb9f49": {
+    "verdict": "true",
+    "reason": "Both are the same string type guard and isText is exported for it."
+  },
+  "81970bf967bf": {
+    "verdict": "true",
+    "reason": "All three are the same plain object guard with the same asserted type, and isPlainObject is exported."
+  }
+}

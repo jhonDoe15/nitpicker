@@ -84,4 +84,18 @@ describe('tri-state findings on a constrained request body', () => {
     expect(kept(valid, 6)).toBe(1);
     expect(kept({})).toBe(1);
   });
+
+  it('keeps the finding of a record with an optional Boolean, and other rules', () => {
+    const source =
+      'import jakarta.validation.constraints.NotNull;\nrecord Toggle(@NotNull String a, Boolean b) {}\n';
+    const files = { [CONTROLLER]: controller('@Valid @RequestBody Toggle body'), [BODY]: source };
+    const other = [{ tool: 'pmd', rule: 'SpringValidRequestBody', path: BODY }];
+    const unplaced = [{ tool: 'pmd', rule: 'TriStateBoolean', path: BODY }];
+    const projectRoot = project(files, { jpa: false });
+
+    expect(kept(files, 2)).toBe(1);
+    expect(kept({ [BODY]: 'class Toggle { Boolean enabled; }' }, 1)).toBe(1);
+    expect(withoutValidatedBodies(other, { projectRoot, roots: [] })).toEqual(other);
+    expect(withoutValidatedBodies(unplaced, { projectRoot, roots: [] })).toEqual(unplaced);
+  });
 });

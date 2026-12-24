@@ -1,10 +1,11 @@
 pub use super::text::{compare_text, json_text};
 use serde::Deserialize;
 use std::fmt::Write;
-use std::rc::Rc;
+use crate::near::units::TreeNode;
+use std::sync::Arc;
 
-pub type Text = Rc<str>;
-pub type Tree = Rc<Node>;
+pub type Text = Arc<str>;
+pub type Tree = Arc<Node>;
 
 #[derive(Clone, Default)]
 pub struct Node {
@@ -75,6 +76,21 @@ fn block_slots(kind: &str) -> &'static [usize] {
     }
 }
 
+pub fn from_unit(node: &TreeNode) -> Tree {
+    let raw = RawNode {
+        kind: node.kind.to_string(),
+        children: Vec::new(),
+        value: node.value.clone(),
+        text: node.text.clone(),
+        binding: node.binding.map(String::from),
+        literal: node.literal.map(String::from),
+        commutes: None,
+        start: node.start.map(i64::from),
+        end: node.end.map(i64::from),
+    };
+    assemble(raw, node.children.iter().map(from_unit).collect())
+}
+
 pub fn text(value: Option<String>) -> Option<Text> {
     value.map(Text::from)
 }
@@ -84,11 +100,16 @@ const PROTOTYPE_NAMES: [&str; 12] = [
     "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "__proto__", "toLocaleString",
 ];
 
-pub fn normalized(raw: RawNode) -> Tree {
+pub fn normalized(mut raw: RawNode) -> Tree {
+    let children = std::mem::take(&mut raw.children).into_iter().map(normalized).collect();
+    assemble(raw, children)
+}
+
+fn assemble(raw: RawNode, children: Vec<Tree>) -> Tree {
     assert!(!PROTOTYPE_NAMES.contains(&raw.kind.as_str()), "near-duplicate tree: {} is not a node kind", raw.kind);
-    let children: Vec<Tree> = raw.children.into_iter().map(normalized).collect();
     if let Some(count) = arity(&raw.kind) {
-        assert!(children.len() == count, "near-duplicate tree: {} needs {count} children", raw.kind);
+        let valued_break = raw.kind == "break" && children.len() == 1;
+        assert!(children.len() == count || valued_break, "near-duplicate tree: {} needs {count} children", raw.kind);
     }
     for slot in block_slots(&raw.kind) {
         assert!(&*children[*slot].kind == "block", "near-duplicate tree: child {slot} of {} must be a block", raw.kind);
@@ -96,7 +117,7 @@ pub fn normalized(raw: RawNode) -> Tree {
     if raw.kind == "name" {
         assert!(matches!(raw.binding.as_deref(), Some("bound" | "free")), "near-duplicate tree: a name needs binding");
     }
-    Rc::new(Node {
+    Arc::new(Node {
         kind: raw.kind.into(),
         children,
         value: text(raw.value),
@@ -152,21 +173,21 @@ pub fn make(kind: &str, children: Vec<Tree>) -> Node {
 }
 
 pub fn none() -> Tree {
-    Rc::new(make("none", Vec::new()))
+    Arc::new(make("none", Vec::new()))
 }
 
 pub fn with_children(node: &Node, children: Vec<Tree>) -> Tree {
-    Rc::new(Node { children, ..node.clone() })
+    Arc::new(Node { children, ..node.clone() })
 }
 
 pub fn spanning(mut node: Node, first: &Node, last: &Node) -> Tree {
     node.start = first.start;
     node.end = last.end;
-    Rc::new(node)
+    Arc::new(node)
 }
 
 pub fn same_tree(left: &Tree, right: &Tree) -> bool {
-    Rc::ptr_eq(left, right)
+    Arc::ptr_eq(left, right)
         || (left.kind == right.kind
             && left.value == right.value
             && left.binding == right.binding

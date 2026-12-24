@@ -75,6 +75,14 @@ function keepSourceFile(_className: string, sourceFile: string): unknown {
   return sourceFile;
 }
 
+function locatedPath(mutant: Mutant, unneeded: boolean, resolvePath: ResolvePath): unknown {
+  return unneeded ? undefined : resolvePath(mutant.className, mutant.sourceFile);
+}
+
+function count(statusCounts: Map<string, number>, status: string): void {
+  statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
+}
+
 function groupMutants(
   mutants: readonly Mutant[],
   {
@@ -88,15 +96,16 @@ function groupMutants(
   const judge = generated?.(mutants);
   for (const mutant of mutants) {
     const status = STATUS_NAMES[mutant.status] ?? 'Unknown';
-    const filePath =
-      status === KILLED_STATUS && judge === undefined
-        ? undefined
-        : resolvePath(mutant.className, mutant.sourceFile);
+    const filePath = locatedPath(
+      mutant,
+      status === KILLED_STATUS && judge === undefined,
+      resolvePath,
+    );
     if (judge?.(mutant, filePath) !== undefined) {
       leftOut += 1;
       continue;
     }
-    statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
+    count(statusCounts, status);
     if (status !== KILLED_STATUS && typeof filePath === 'string') {
       addToGroup(groups, { mutant, status, filePath });
     }
@@ -220,28 +229,35 @@ function mutator(qualifiedName: string): string {
   return qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1);
 }
 
-function parseMutant(attributes: string, body: string): Mutant | undefined {
-  const status = /\bstatus\s*=\s*['"]([^'"]*)['"]/u.exec(attributes)?.[1];
-  function field(name: string): string | undefined {
+function fieldReader(body: string): (name: string) => string | undefined {
+  return (name) => {
     const match = new RegExp(`<${escapeRegExp(name)}>([^<]*)</${escapeRegExp(name)}>`, 'u').exec(
       body,
     );
-    return match === null ? undefined : textOf(decodeEntities(match[1] ?? ''));
-  }
+    return match === null ? undefined : textOf(decodeEntities(String(match[1])));
+  };
+}
+
+function parseMutant(attributes: string, body: string): Mutant | undefined {
+  const status = /\bstatus\s*=\s*['"]([^'"]*)['"]/u.exec(attributes)?.[1];
+  const field = fieldReader(body);
   const className = field('mutatedClass');
   const sourceFile = field('sourceFile');
   if (status === undefined || className === undefined || sourceFile === undefined) {
     return undefined;
   }
+  function text(name: string): string {
+    return field(name) ?? '';
+  }
   return {
     status,
     className,
     sourceFile,
-    method: field('mutatedMethod') ?? '',
-    methodDescription: field('methodDescription') ?? '',
+    method: text('mutatedMethod'),
+    methodDescription: text('methodDescription'),
     mutatorName: mutator(field('mutator') ?? 'unknown'),
-    description: field('description') ?? '',
-    line: Number.parseInt(field('lineNumber') ?? '', 10) || 0,
-    block: Number.parseInt(/\d+/u.exec(field('blocks') ?? '')?.[0] ?? '', 10) || 0,
+    description: text('description'),
+    line: Number.parseInt(text('lineNumber'), 10) || 0,
+    block: Number(/\d+/u.exec(text('blocks'))?.[0] ?? 0),
   };
 }

@@ -1,3 +1,4 @@
+import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { forward, startsNewLine } from '../max-value-sums/source/source-file.mts';
 import type { BareSource, Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
@@ -31,8 +32,8 @@ export function statementStop(source: BareSource, from: number): { index: number
 export type Branch = Span & { readonly next: number };
 
 export function blockBranch(source: BareSource, start: number): Branch | undefined {
-  const { tokens, partner } = source;
-  const close = partner[start] ?? -1;
+  const { tokens } = source;
+  const close = partnerAt(source, start);
   if (tokens[start]?.text === '{' && close > start) {
     return { from: start + 1, to: close, next: close + 1 };
   }
@@ -74,7 +75,7 @@ export function textsOf(source: BareSource, from: number, to: number): string[] 
 }
 
 export function callBefore(source: BareSource, index: number): string | undefined {
-  const open = source.opener[index] ?? -1;
+  const open = openerAt(source, index);
   return open >= 0 && source.tokens[open]?.text === '(' ? source.tokens[open - 1]?.text : undefined;
 }
 

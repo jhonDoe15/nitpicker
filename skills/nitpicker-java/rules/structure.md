@@ -20,6 +20,7 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `if (n > 20)` after `if (n > 10) return`) fails: remove it, or fix the condition you meant (`Boolean.TRUE.equals(x)` under `if (x != null && x)` is one: write `true`). A condition with an exactly equivalent shorter form (`shorter-condition`: `n > 3 && n > 5` is `n > 5`, `(a && b) || (a && !b)` is `a`) fails: write the printed form. Two arms of an `else if` chain or two `switch` cases with the same body (`duplicate-branch`) fail: merge them. `list.indexOf(x) > 0` misses a match at position 0 (`result-slip`): test `>= 0` or use `contains`. `a - b > 0`, a comparator that returns `a - b` and `Math.abs(hash) % n` break on overflow (`integer-slip`): use `Integer.compare` or `Math.floorMod`. Don't give two classes one name and use both in
   one file, one fully qualified (`exported-name-collision`): rename one.
 - A main class only tests use belongs in the test sources (`coupling/test-only-export`).
+- A type only its own package uses is package-private (`coupling/needless-public-type`, report-only).
 - Read environment variables and system properties (`System.getenv`, `System.getProperty`, `Integer.getInteger`,
   `Long.getLong`, `Boolean.getBoolean`) once in the composition root: the class with `main`, a Guice or Dagger
   module, a CDI producer or Micronaut `@Factory`, or the framework's typed configuration (Spring or Micronaut

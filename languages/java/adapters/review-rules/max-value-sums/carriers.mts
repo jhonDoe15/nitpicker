@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from './source/positions.mts';
 import {
   angleStep,
   between,
@@ -59,7 +61,7 @@ function valueEnd(source: SourceFile, from: number): number {
   let last = from;
   for (const { index, end, group } of forward(source, from)) {
     const stops =
-      ENDS_VALUE.has(source.tokens[index]?.text ?? '') ||
+      ENDS_VALUE.has(textAt(source.tokens, index)) ||
       (index > from && startsNewLine(source.tokens, index));
     if (!group && stops) {
       return index;
@@ -73,7 +75,7 @@ function typeEnd(source: SourceFile, from: number): number | undefined {
   const { tokens } = source;
   let angle = 0;
   for (const { index, group } of forward(source, from)) {
-    const text = tokens[index]?.text ?? '';
+    const text = textAt(tokens, index);
     if (startsNewLine(tokens, index)) {
       return undefined;
     }
@@ -90,13 +92,14 @@ function typeEnd(source: SourceFile, from: number): number | undefined {
 
 function assignmentStart(source: SourceFile, index: number): number | undefined {
   const { tokens } = source;
-  if (tokens[index]?.kind !== 'identifier' || tokens[index - 1]?.text === ':') {
+  if (tokens[index]?.kind !== 'identifier' || textAt(tokens, index - 1) === ':') {
     return undefined;
   }
-  if (tokens[index + 1]?.text === '=') {
+  const next = textAt(tokens, index + 1);
+  if (next === '=') {
     return index + 2;
   }
-  return source.kotlin && tokens[index + 1]?.text === ':' ? typeEnd(source, index + 2) : undefined;
+  return source.kotlin && next === ':' ? typeEnd(source, index + 2) : undefined;
 }
 
 function recordNamed(
@@ -104,13 +107,13 @@ function recordNamed(
   source: SourceFile,
   { index, kind }: { index: number; kind: NumberKind },
 ): void {
-  const { tokens, opener } = source;
-  const open = opener[index] ?? -1;
+  const { tokens } = source;
+  const open = openerAt(source, index);
   const declared = source.frames.find((each) => each.open === open);
   if (declared === undefined) {
-    state.marks.push({ callee: tokens[open - 1]?.text, name: tokens[index]?.text ?? '', kind });
+    state.marks.push({ callee: tokens[open - 1]?.text, name: textAt(tokens, index), kind });
   } else {
-    state.remember(nested(state.frames, declared), tokens[index]?.text ?? '', kind);
+    state.remember(nested(state.frames, declared), textAt(tokens, index), kind);
   }
 }
 
@@ -119,7 +122,7 @@ function recordField(
   source: SourceFile,
   { index, kind }: { index: number; kind: NumberKind },
 ): void {
-  const name = source.tokens[index]?.text ?? '';
+  const name = textAt(source.tokens, index);
   state.remember(nested(state.files, source.file), name, kind);
   state.remember(state.fields, name, kind);
   if (source.opener[index] === -1) {
@@ -127,40 +130,43 @@ function recordField(
   }
 }
 
+function isNamedArgument(source: SourceFile, index: number): boolean {
+  const { tokens, kotlin } = source;
+  const before = textAt(tokens, index - 1);
+  return (
+    kotlin && (before === '(' || before === ',') && textAt(tokens, openerAt(source, index)) === '('
+  );
+}
+
 function recordAssignment(state: CarrierState, source: SourceFile, index: number): void {
   const from = assignmentStart(source, index);
   if (from === undefined) {
     return;
   }
-  const { tokens, opener } = source;
-  const before = tokens[index - 1]?.text;
+  const { tokens } = source;
+  const member = textAt(tokens, index - 1) === '.';
   const frame = frameAt(source, index);
   const kind = valueKind(state, { source, frame }, { from, to: valueEnd(source, from) });
-  const inCall =
-    (before === '(' || before === ',') &&
-    source.kotlin &&
-    tokens[opener[index] ?? -1]?.text === '(';
-  if (kind === undefined || (before === '.' && tokens[index - 2]?.text !== 'this')) {
+  if (kind === undefined || (member && textAt(tokens, index - 2) !== 'this')) {
     return;
   }
-  if (inCall) {
+  if (isNamedArgument(source, index)) {
     recordNamed(state, source, { index, kind });
-  } else if (frame !== undefined && before !== '.') {
-    state.remember(nested(state.frames, frame), tokens[index]?.text ?? '', kind);
+  } else if (frame !== undefined && !member) {
+    state.remember(nested(state.frames, frame), textAt(tokens, index), kind);
   } else {
     recordField(state, source, { index, kind });
   }
 }
 
 function recordCall(state: CarrierState, source: SourceFile, index: number): void {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const callee = tokens[index];
-  const closing = partner[index + 1] ?? -1;
+  const closing = partnerAt(source, index + 1);
   if (
-    callee === undefined ||
-    callee.kind !== 'identifier' ||
+    callee?.kind !== 'identifier' ||
     KEYWORDS.has(callee.text) ||
-    tokens[index + 1]?.text !== '(' ||
+    textAt(tokens, index + 1) !== '(' ||
     closing < 0
   ) {
     return;
@@ -182,8 +188,8 @@ function recordPageSize(
   { index, kinds }: { index: number; kinds: readonly (NumberKind | undefined)[] },
 ): void {
   const { tokens } = source;
-  const factory = PAGE_FACTORIES.get(tokens[index]?.text ?? '');
-  const owner = tokens[index - 1]?.text === '.' && PAGE_TYPES.has(tokens[index - 2]?.text ?? '');
+  const factory = PAGE_FACTORIES.get(textAt(tokens, index));
+  const owner = tokens[index - 1]?.text === '.' && PAGE_TYPES.has(textAt(tokens, index - 2));
   const kind = factory === undefined ? undefined : kinds[factory];
   if (owner && frame !== undefined && kind !== undefined) {
     state.remember(nested(state.frames, frame), '.pageSize', kind);
@@ -207,14 +213,14 @@ function applyMark(
   { frame, kotlin }: { frame: Frame; kotlin: boolean },
   mark: Mark,
 ): void {
-  const named = mark.name !== undefined;
-  const param = named
-    ? frame.params.find(({ name }) => name === mark.name)
-    : frame.params[mark.position ?? -1];
-  const fits = kotlin
-    ? (mark.count ?? 0) <= frame.params.length
-    : mark.count === frame.params.length;
-  if (param !== undefined && (named || fits)) {
+  const param =
+    'name' in mark
+      ? frame.params.find(({ name }) => name === mark.name)
+      : frame.params[mark.position];
+  const fits =
+    'name' in mark ||
+    (kotlin ? mark.count <= frame.params.length : mark.count === frame.params.length);
+  if (param !== undefined && fits) {
     state.remember(nested(state.frames, frame), param.name, mark.kind);
   }
 }

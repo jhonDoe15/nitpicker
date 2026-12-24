@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readClassLimitFindings } from './class-limits.mts';
+import { forwarderCounts } from './forwarder-counts.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import {
@@ -233,5 +235,46 @@ describe('readClassLimitFindings', () => {
     expect(() => readClassLimitFindings(missing, { thresholds: {} })).toThrow(
       `The classes.json report is missing from ${missing}: the structure step (StructureMetrics.java) did not write it, so the class limits cannot be checked`,
     );
+  });
+});
+
+const FORWARDER_FILE = 'src/main/java/shop/Carts.java';
+const FORWARDER_SOURCE = `package shop;
+
+class Carts implements Store {
+  private Store delegate;
+
+  @Override
+  public void save(Cart cart) {
+    delegate.save(cart);
+  }
+
+  @Override
+  public void clear() {
+    delegate.clear();
+    audit();
+  }
+}
+`;
+const forwardingProject = useTempProjects('nitpicker-forwarder-counts-');
+
+describe('forwarderCounts', () => {
+  it('does not count a method that only forwards to a delegate', () => {
+    const root = forwardingProject({ [FORWARDER_FILE]: FORWARDER_SOURCE });
+
+    expect(forwarderCounts()({ file: FORWARDER_FILE, methods: 2, start: 3 }, root)).toEqual({
+      methods: 1,
+    });
+  });
+
+  it('keeps the reported count without a source to read', () => {
+    const root = forwardingProject({ [FORWARDER_FILE]: FORWARDER_SOURCE });
+    const counts = forwarderCounts();
+
+    expect([
+      counts({ file: 'src/main/java/shop/Gone.java', methods: 2, start: 3 }, root),
+      counts({ file: FORWARDER_FILE, methods: 2, start: 3 }, undefined),
+      counts({ file: 'Carts.kt', methods: 2, start: 3 }, root),
+    ]).toEqual([{}, {}, {}]);
   });
 });

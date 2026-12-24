@@ -4,24 +4,29 @@ const HEX = /^0[xX]([\da-fA-F]+)[lLuU]*$/u;
 const BINARY = /^0[bB]([01]+)[lLuU]*$/u;
 const DECIMAL = /^(\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)[lLfFdDuU]*$/u;
 const NUMBER_START = /^\.?\d/u;
-const JAVA_OCTAL = /^0([0-7]+)$/u;
+const JAVA_OCTAL = /^0([0-7]+)[lL]?$/u;
+const PREFIXED: readonly (readonly [RegExp, number])[] = [
+  [HEX, 16],
+  [BINARY, 2],
+];
+const JAVA_PREFIXED: typeof PREFIXED = [[JAVA_OCTAL, 8], ...PREFIXED];
 
 function numberValue(text: string, kotlin: boolean): number | undefined {
   const plain = text.replaceAll('_', '');
-  const octal = kotlin ? undefined : JAVA_OCTAL.exec(plain.replace(/[lL]$/u, ''));
-  if (octal) {
-    return Number.parseInt(octal[1] ?? '', 8);
+  for (const [pattern, radix] of kotlin ? PREFIXED : JAVA_PREFIXED) {
+    const digits = pattern.exec(plain)?.[1];
+    if (digits !== undefined) {
+      return Number.parseInt(digits, radix);
+    }
   }
-  const hex = HEX.exec(plain);
-  if (hex) {
-    return Number.parseInt(hex[1] ?? '', 16);
-  }
-  const binary = BINARY.exec(plain);
-  if (binary) {
-    return Number.parseInt(binary[1] ?? '', 2);
-  }
-  const decimal = DECIMAL.exec(plain);
-  return decimal ? Number(decimal[1] ?? '') : undefined;
+  const decimal = DECIMAL.exec(plain)?.[1];
+  return decimal === undefined ? undefined : Number(decimal);
+}
+
+function stringLiteral(text: string, kotlin: boolean): Literal | undefined {
+  const isTemplate = kotlin && text.includes('$');
+  const isPlain = !text.startsWith('"""') && text.length >= 2 && !isTemplate;
+  return isPlain ? { kind: 'string', value: text.slice(1, -1) } : undefined;
 }
 
 export function tokenValue(
@@ -29,9 +34,7 @@ export function tokenValue(
   { negated, kotlin }: { negated: boolean; kotlin: boolean },
 ): Literal | undefined {
   if (text.startsWith('"')) {
-    const isTemplate = kotlin && text.includes('$');
-    const isPlain = !text.startsWith('"""') && text.length >= 2 && !isTemplate;
-    return isPlain && !negated ? { kind: 'string', value: text.slice(1, -1) } : undefined;
+    return negated ? undefined : stringLiteral(text, kotlin);
   }
   if (!NUMBER_START.test(text)) {
     return undefined;

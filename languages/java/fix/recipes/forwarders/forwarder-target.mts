@@ -85,6 +85,15 @@ function sameTypeNames(forwarder: Forwarder, method: Method, where: Where): bool
   );
 }
 
+function sameSignature(forwarder: Forwarder, method: Method, where: Where): boolean {
+  const types = signatureOf(method.parameters)?.types.join(',');
+  return (
+    compact(method.returns) === forwarder.returns &&
+    types === forwarder.signature.types.join(',') &&
+    sameTypeNames(forwarder, method, where)
+  );
+}
+
 function problemOf(forwarder: Forwarder, method: Method, where: Where): string | undefined {
   const same = where.source === forwarder.source;
   if (!method.modifiers.includes('static') || method.throws !== '') {
@@ -93,10 +102,7 @@ function problemOf(forwarder: Forwarder, method: Method, where: Where): string |
   if (method.modifiers.includes('private') && !same) {
     return 'the target is private';
   }
-  const types = signatureOf(method.parameters)?.types.join(',');
-  return compact(method.returns) === forwarder.returns &&
-    types === forwarder.signature.types.join(',') &&
-    sameTypeNames(forwarder, method, where)
+  return sameSignature(forwarder, method, where)
     ? undefined
     : 'the target has another return type or parameter list';
 }
@@ -106,20 +112,24 @@ function isBodiless(source: Source, target: string): boolean {
     String.raw`([\w>\]]+)\s+${escapeRegExp(target)}\s*\([^()]*\)\s*(?:throws[^;{]*)?;`,
     'gu',
   );
-  return [...source.code.matchAll(declaration)].some(
-    (found) => !STATEMENT_WORDS.has(found[1] ?? ''),
+  return [...source.code.matchAll(declaration)]
+    .flatMap((found) => found.slice(1, 2))
+    .some((word) => !STATEMENT_WORDS.has(word));
+}
+
+function declaredLocally(home: Source, qualifier: string | undefined, fqn: string): boolean {
+  return (
+    qualifier !== undefined &&
+    declaresType(home, qualifier) &&
+    fqn !== qualified(home.packageName, qualifier)
   );
 }
 
 function typeOf(forwarder: Forwarder, sources: readonly Source[], fqn: string) {
   const { source: home, qualifier } = forwarder;
   const typeName = qualifier ?? forwarder.owner.name;
-  if (
-    qualifier !== undefined &&
-    declaresType(home, qualifier) &&
-    fqn !== qualified(home.packageName, qualifier)
-  ) {
-    return { declined: `${qualifier} is declared inside this file` };
+  if (declaredLocally(home, qualifier, fqn)) {
+    return { declined: `${typeName} is declared inside this file` };
   }
   const source = sources.find(
     (candidate) =>

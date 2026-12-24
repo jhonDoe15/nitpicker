@@ -11,6 +11,7 @@ export type Diagnostic = {
   readonly edits?: readonly LineSpan[];
 };
 type Placed = Diagnostic & { readonly gap: number };
+type Sized = { readonly diagnostic: Diagnostic; readonly size: number };
 type Scope = {
   readonly diagnostics: readonly Diagnostic[];
   readonly checks: readonly string[];
@@ -56,13 +57,18 @@ function editing(
   const lines = changedLines(hunk);
   const slack = slackOf(hunk);
   return diagnostics
-    .filter(({ check, edits }) => wanted.has(check) && edits !== undefined)
-    .filter(({ edits = [] }) => lines.every((changed) => edited(edits, changed, slack)))
-    .reduce<Diagnostic | undefined>(
-      (best, next) =>
-        best === undefined || editSize(next.edits ?? []) < editSize(best.edits ?? []) ? next : best,
+    .flatMap((diagnostic): Sized[] => {
+      const { check, edits } = diagnostic;
+      const covers =
+        wanted.has(check) &&
+        edits !== undefined &&
+        lines.every((changed) => edited(edits, changed, slack));
+      return covers ? [{ diagnostic, size: editSize(edits) }] : [];
+    })
+    .reduce<Sized | undefined>(
+      (best, next) => (best === undefined || next.size < best.size ? next : best),
       undefined,
-    );
+    )?.diagnostic;
 }
 
 function spanning(
@@ -227,7 +233,8 @@ function joinStraddling(entries: readonly LabeledHunk[], scope: Scope): LabeledH
   const root = joinedGroups(straddles);
   return entries.map((entry, index) => {
     const first = entry.group ?? straddles[index]?.[0];
-    return first === undefined ? entry : { ...entry, group: root.get(first) ?? first };
+    const group = first === undefined ? undefined : root.get(first);
+    return group === undefined ? entry : { ...entry, group };
   });
 }
 

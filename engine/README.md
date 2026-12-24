@@ -455,17 +455,22 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
-- Five engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,...` and `--main-roots`.
+- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
-  `pmd/SelfBuiltClient` and `pmd/HandBuiltBean`. `ThreadLocalNeverRemoved` reads
+  `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
+  `pmd/ConfigurationPropertiesNotValidated`; `NestedConstraintsNotCascaded` prints as
+  `pmd/NestedConstraintsNotCascaded`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
   client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
   timeouts that a Spring Boot application builds without the auto-configured builder. `SelfBuiltClient` reports a Spring stereotype class that builds its own
   outbound client and keeps it. `HandBuiltBean` reports `new` on a Spring component that relies on the
-  container. When the engine does not run,
+  container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
+  shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
+  checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
+  never goes into. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -667,6 +672,9 @@ compiled Java classes, a second walk over the TypeScript compiler's tree, and th
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
 crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
 open as findings of `state/write`, for the proof tool.
+`--whole-project --skipped-checks` (Java) prints instead the findings of `skipped-construction-check`: every
+constructor that stores a field holds its value to a condition, and another method that the project or a framework uses
+stores its parameter there with no check. It reads the call sites of the listed files as well.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
@@ -759,6 +767,11 @@ missed and 7 extra. The 19 differences are type questions (a raw `Constructor` r
 overload, a lambda parameter inside `argThat`, the diamond on a self-bounded class) and one file tree-sitter
 parses differently. 302 of the 342 rules fire on these projects; `tests/fixtures/builtins` makes most of the
 rest fire.
+
+Known upstream bug: PMD 7.16.0 drops supertypes without type parameters from a raw type, however it is written
+(declared, extended or built) and wherever the class comes from (sources, compiled classes or jars): a raw `Serde` is no
+`Closeable` there, and `new ArrayList()` no `RandomAccess`, so `typeIs` misses them. The engine keeps them, as Java does
+(`tests/expected/raw-pmd-missed.json`).
 
 ## Memory
 
@@ -1097,7 +1110,7 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
-  model's row of each module), each function's metrics
+  model's row of each module, `--imports` one row per import from a listed file to a listed file), each function's metrics
   (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.
@@ -1181,8 +1194,8 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
 
-A parallel run starts one `typescript-typed-serve` and keeps its compiler for the whole run, so a file that
-several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
+several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
@@ -1194,25 +1207,20 @@ tsconfig's `files`), and nitpicker turns them into findings as it does with a co
 opens when no answer comes.
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
-run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. All
-of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
-works on others; each call has its own channel to it and waits only for its own answers. The first call starts the
-compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
-part way) retires it, and the next call starts another. A compiler that sends nothing for 10 minutes while a question waits is
-stopped, and the call's error says so. A call's first snapshot is built from the latest one any
-call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
-released once no call uses it and a newer one is the latest. When no call has run or waited for 2 s, the server
-asks the compiler to close the project the latest snapshot holds and replaces that snapshot with one that holds none,
-so the compiler frees the last package's program and types between packages and while the run goes on after its last
-call; the next call opens its project from nothing and parses its files again. A call that joins the snapshot while
-it is being closed keeps it. `--debug typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2
-s), and 0 never closes the project. Each snapshot records how many entries of the run's log
-of changed files it holds, so a call that builds on an older snapshot still tells the compiler about every file that
-changed since, even when another call saw the change first. The run's server (`shared/engine/typed-server/`) sends a
-job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
-ledger leases room for its program (half the compiler's memory limit); a call that gets no room runs once room is
+run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A
+compiler answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call
+takes the idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The
+others stop with their call, so a call that runs beside another parses its program from nothing. The compiler's
+JSON-RPC mode (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made
+a question cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way)
+stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
+frees the last package's program and types between packages and while the run goes on after its last call; the next
+call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
+value that is no number leaves 2 s), and 0 never closes the project. Each compiler records the files it read, so a
+later call on it tells it about every file that changed since. The run's server (`shared/engine/typed-server/`) sends
+a job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
+ledger leases room for its compiler (half the compiler's memory limit); a call that gets no room runs once room is
 leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
-A compiler of a call's own, outside the server, still uses the MessagePack pipe.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option

@@ -145,3 +145,16 @@ describe('useCheckOrErrorRecipe', () => {
     expect(applyRecipe(useCheckOrErrorRecipe, text)).toBe(text);
   });
 });
+
+describe('precondition recipes that must not rewrite', () => {
+  it('keeps a braced throw that another statement follows', () => {
+    const body = '    if (a < 0) { throw IllegalArgumentException("m")\n        println(a) }';
+    expect(required(body)).toBe(wrapped(body));
+  });
+  it('keeps a throw of a project type that shadows the standard exception', () => {
+    const text =
+      'class IllegalStateException(m: String) : Exception(m)\n' +
+      'fun f() { throw IllegalStateException("m") }\n';
+    expect(applyRecipe(useCheckOrErrorRecipe, text)).toBe(text);
+  });
+});

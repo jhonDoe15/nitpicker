@@ -53,7 +53,7 @@ function attributeStrings(argumentsText: string, name: string): string[] {
   const rest = argumentsText.slice(attribute.index + attribute[0].length);
   const value = /^[[{]/u.test(rest)
     ? rest.slice(0, closingIndex(rest, 0) + 1)
-    : (rest.split(',')[0] ?? '');
+    : String(rest.split(',')[0]);
   return stringLiterals(value).map(({ value: literal }) => literal);
 }
 
@@ -79,9 +79,9 @@ function conditionKeys(text: string, code: string): string[] {
 }
 
 function endpointKeys(text: string): string[] {
-  return [...text.matchAll(ENDPOINT)].flatMap(([, id = '']) => [
-    `management.endpoint.${id}`,
-    `management.health.${id}`,
+  return [...text.matchAll(ENDPOINT)].flatMap(([, id]) => [
+    `management.endpoint.${String(id)}`,
+    `management.health.${String(id)}`,
   ]);
 }
 

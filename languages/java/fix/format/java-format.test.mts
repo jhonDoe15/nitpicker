@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
 import { unlessRefuted } from './java-format.mts';
 
 const FORMATTED = 'class A {}\n';
@@ -77,5 +78,16 @@ describe('unlessRefuted', () => {
       ]),
     );
     expect(notes()).toHaveLength(1);
+  });
+});
+
+describe('readWorkspaceFile', () => {
+  it('refuses what a formatter wrote in another encoding', () => {
+    expect(() =>
+      withWorkspace((directory) => {
+        writeWorkspaceFile(directory, 'A.java', new Uint8Array([0xff, 0xfe]));
+        return readWorkspaceFile(directory, 'A.java');
+      }),
+    ).toThrow('The formatter wrote A.java in an encoding other than UTF-8');
   });
 });

@@ -28,9 +28,8 @@ export type Folding = { readonly view: SourceView; readonly isEnum: (name: strin
 type Site = Folding & { readonly offset: number };
 
 function namesDecision(text: string): boolean {
-  const words = text.replaceAll(/\bLocale\.[A-Z]+/gu, '').match(WORD) ?? [];
-  return words
-    .map((word) => word.toLowerCase())
+  return [...text.replaceAll(/\bLocale\.[A-Z]+/gu, '').matchAll(WORD)]
+    .map(([word]) => word.toLowerCase())
     .some(
       (word) => DECIDING_WORDS.has(word) || DECIDING_STEMS.some((stem) => word.startsWith(stem)),
     );

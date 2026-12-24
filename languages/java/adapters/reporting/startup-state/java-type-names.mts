@@ -93,8 +93,8 @@ export function declaresSeveral(clean: string, field: Member): boolean {
  * The header of a type, from the end of the previous statement or block to its opening brace.
  * Parentheses are skipped whole, so an annotation argument such as `{"a", "b"}` does not end it.
  */
-export function typeHeader(clean: string, type: OutlineType): string {
-  const end = Number(type.start);
+export function typeHeader(clean: string, type: Pick<OutlineType, 'start'>): string {
+  const end = type.start;
   let depth = 0;
   for (const [back, character] of clean.slice(0, end).split('').reverse().entries()) {
     if (depth === 0 && ';{}'.includes(character)) {

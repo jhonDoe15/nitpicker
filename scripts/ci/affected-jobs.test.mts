@@ -392,7 +392,11 @@ describe('the required checks of the typescript workflow', () => {
     const shards = listOf(fieldAt(jobs, 'self-gate-shard', 'strategy', 'matrix', 'shard'));
     const combining = budgetOf('self-gate');
 
-    expect(fieldAt(jobs, 'self-gate', 'needs')).toEqual(['self-gate-shard', 'self-gate-tests']);
+    expect(fieldAt(jobs, 'self-gate', 'needs')).toEqual([
+      'self-gate-shard',
+      'self-gate-tests',
+      'self-gate-helpers',
+    ]);
     expect(shards).toEqual([1, 2, 3]);
     expect(
       runsOf('self-gate').filter((run) => run.startsWith('node core/cli.mts aggregate')),

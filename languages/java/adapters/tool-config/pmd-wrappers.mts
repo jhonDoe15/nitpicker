@@ -61,15 +61,34 @@ function rulesetExcluding({
   ].join('\n');
 }
 
-export function writeRulesets({
-  module,
-  reportDir,
-  configs,
-  spring,
-  springData,
-  springRules,
-  reactor,
-}: RulesetsOptions): { mainRuleset: string; testsRuleset: string; layers: PmdLayerFiles } {
+function mainRules(
+  layers: PmdLayerFiles,
+  {
+    spring,
+    springData,
+    springRules,
+    reactor,
+  }: Omit<RulesetsOptions, 'module' | 'reportDir' | 'configs'>,
+): string[] {
+  return [
+    ...mainReferences(layers.main ?? MAIN_RULESET, spring && springData),
+    ...(spring
+      ? [
+          springReference(
+            springRules ?? path.join(GRADLE_DIRECTORY, 'spring-ruleset.xml'),
+            springData,
+          ),
+        ]
+      : []),
+    ...(reactor ? [path.join(GRADLE_DIRECTORY, 'reactor-ruleset.xml')] : []).map(reference),
+  ];
+}
+
+export function writeRulesets({ module, reportDir, configs, ...options }: RulesetsOptions): {
+  mainRuleset: string;
+  testsRuleset: string;
+  layers: PmdLayerFiles;
+} {
   const layers = pmdLayerFiles({
     ...configs.pmd,
     projectWins: configs.pmd?.projectWins ?? true,
@@ -81,18 +100,7 @@ export function writeRulesets({
     rulesetExcluding({
       name: 'nitpicker-main',
       description: "Nitpicker's main-only rules on main sources only.",
-      rules: [
-        ...mainReferences(layers.main ?? MAIN_RULESET, spring && springData),
-        ...(spring
-          ? [
-              springReference(
-                springRules ?? path.join(GRADLE_DIRECTORY, 'spring-ruleset.xml'),
-                springData,
-              ),
-            ]
-          : []),
-        ...(reactor ? [path.join(GRADLE_DIRECTORY, 'reactor-ruleset.xml')] : []).map(reference),
-      ],
+      rules: mainRules(layers, options),
       roots: module.testSourceRoots,
     }),
   );
@@ -104,7 +112,9 @@ export function writeRulesets({
       description: "Nitpicker's test-only rules on test sources only.",
       rules: [
         reference(layers.tests ?? TEST_RULESET),
-        ...(spring ? [path.join(GRADLE_DIRECTORY, 'spring-test-ruleset.xml')] : []).map(reference),
+        ...(options.spring ? [path.join(GRADLE_DIRECTORY, 'spring-test-ruleset.xml')] : []).map(
+          reference,
+        ),
       ],
       roots: module.sourceRoots,
     }),

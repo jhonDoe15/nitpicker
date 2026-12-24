@@ -3,6 +3,8 @@ import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { runHygieneCheck } from '../runner.mts';
 import type { Finding } from '../../values/findings.mts';
+import { useTempProjects } from '../../test-support/temp-projects.mts';
+import { revisionGraphs } from './revision-graph.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -224,5 +226,59 @@ describe('migration order with Django', () => {
         [`${APP}/0003_helpers.py`]: 'def helper():\n    return 1\n',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('revisionGraphs', () => {
+  const project = useTempProjects('nitpicker-graphs-');
+
+  it('passes over files that declare no revision or cannot be read', () => {
+    const root = project({ [`${VERSIONS}/env.py`]: 'import os\n' });
+
+    expect(revisionGraphs(root, [`${VERSIONS}/env.py`, `${VERSIONS}/gone.py`])).toEqual(new Map());
+  });
+
+  it('takes the app most dependencies name when the folder is not the label', () => {
+    const files = {
+      'x/migrations/0001_a.py': django([]),
+      'x/migrations/0002_b.py': django([['other', '0001_a']]),
+      'x/migrations/0003_c.py': django([
+        ['shop', '0001_a'],
+        ['shop', '0002_b'],
+        ['third', '0001_a'],
+      ]),
+    };
+    const graph = revisionGraphs(project(files), Object.keys(files)).get('x/migrations');
+
+    expect([...(graph?.values() ?? [])].map(({ parents }) => parents)).toEqual([
+      [],
+      [],
+      ['0001_a', '0002_b'],
+    ]);
+  });
+
+  it('reads a dependency list that never closes and a migration without one', () => {
+    const files = {
+      'x/migrations/0001_a.py': 'class Migration(migrations.Migration):\n    pass\n',
+      'x/migrations/0002_b.py':
+        'class Migration(migrations.Migration):\n    dependencies = [("x", "0001_a")\n',
+    };
+    const graph = revisionGraphs(project(files), Object.keys(files)).get('x/migrations');
+
+    expect(graph?.get('0002_b')?.parents).toEqual(['0001_a']);
+    expect(graph?.get('0001_a')?.parents).toEqual([]);
+  });
+
+  it('does not name a latest migration when the base has two', () => {
+    const base = { ...ALEMBIC_BASE, [`${VERSIONS}/c3_items.py`]: alembic('c3', '"a1"') };
+    const findings = orderFindings(base, {
+      ...base,
+      [`${VERSIONS}/d4_orders.py`]: alembic('d4', '"a1"'),
+    });
+
+    expect(findings.map(({ message }) => message.split('. ')[1])).toEqual([
+      'Make it follow the latest migration on the base branch, or add a merge migration ' +
+        '(`alembic merge heads`, `manage.py makemigrations --merge`)',
+    ]);
   });
 });

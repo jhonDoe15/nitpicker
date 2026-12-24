@@ -89,3 +89,33 @@ describe('Go public alternatives', () => {
     expect(goReexports(report, MODULE).map(({ from }) => from)).toEqual(['sales/sales.go']);
   });
 });
+
+describe('Go aliases under another name', () => {
+  const report = {
+    files: [file('sales/sales.go'), file('sales/orders/order.go'), file('sales/bare.go')],
+    definitions: [
+      type('sales/sales.go', 'Purchase', ['Purchase', '=', 'o', '.', 'Order']),
+      type('sales/orders/order.go', 'Order'),
+      type('sales/bare.go', 'Other', ['Other', '=', 'orders', '.', 'Order']),
+    ],
+    usages: [
+      usage('sales/sales.go', {
+        imports: [
+          { path: 'fmt', name: '', line: 2 },
+          { path: ORDERS, name: 'o', line: 3 },
+        ],
+      }),
+    ],
+  };
+
+  it('keeps both names, and ignores an alias in a file whose imports are unknown', () => {
+    expect(goReexports(report, MODULE)).toEqual([
+      {
+        from: 'sales/sales.go',
+        to: 'sales/orders/order.go',
+        names: [{ name: 'Order', alias: 'Purchase' }],
+        reexport: true,
+      },
+    ]);
+  });
+});

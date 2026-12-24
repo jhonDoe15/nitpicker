@@ -1,6 +1,6 @@
-//! One compiler server for the typed checks of many projects. A run starts `typescript-typed-serve` once and
+//! Compiler servers for the typed checks of many projects. A run starts `typescript-typed-serve` once and
 //! writes each call's arguments to its input, one JSON line per call; the server stays up between calls, so a
-//! file that several projects' programs hold is parsed once. A call started with `--server <address>` hands
+//! file that the programs of calls running one after another hold is parsed once. A call started with `--server <address>` hands
 //! its arguments to the run that listens there and waits for the answer; when nothing listens, it runs alone.
 use super::Options;
 use crate::typescript::types::compiler;
@@ -88,22 +88,6 @@ impl Kept {
         server.references.forget();
         Kept { compiler: compiler.to_path_buf(), version, server }
     }
-
-    /// A server for one more call on the same compiler, when the compiler answers several calls at once.
-    fn another(&self) -> Option<Kept> {
-        Some(Kept { compiler: self.compiler.clone(), version: self.version.clone(), server: self.server.another()? })
-    }
-
-    /// The server with no snapshot of a call left in use, to hand out servers for later calls.
-    fn idle(mut self) -> Kept {
-        self.server.leave();
-        self
-    }
-}
-
-thread_local! {
-    /// Whether a new compiler on this thread is to answer several calls at once: true on the threads of `serve`.
-    pub(super) static SHARING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn parse(args: &[String]) -> Result<Request, String> {
@@ -195,7 +179,7 @@ pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>
         None => {
             let version = compiler::supported_version(compiler)?;
             let folder = Path::new(&absolute(project)).parent().map(Path::to_path_buf).ok_or("the tsconfig has no folder")?;
-            let server = if SHARING.with(std::cell::Cell::get) { Server::start_shared(compiler, &folder)? } else { Server::start(compiler, &folder)? };
+            let server = Server::start(compiler, &folder)?;
             Ok((server, version))
         }
     }
@@ -221,12 +205,6 @@ fn job_of(line: &str) -> Result<Job, Answer> {
         let id = serde_json::from_str::<Numbered>(line).ok().and_then(|numbered| numbered.id);
         Answer { id, ..Answer::failed(BAD_REQUEST, error.to_string()) }
     })
-}
-
-/// The compiler and the tsconfig a job names, to start the run's compiler with before the job runs.
-fn compiler_of(job: &Job) -> Option<(PathBuf, String)> {
-    let value = |name: &str| job.args.iter().position(|arg| arg == name).and_then(|at| job.args.get(at + 1)).cloned();
-    Some((PathBuf::from(value("--compiler")?), value("--project")?))
 }
 
 fn answer_numbered(job: Job, kept: &mut Option<Kept>) -> Answer {

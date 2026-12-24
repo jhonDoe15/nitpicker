@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findNearDuplicates } from './engine.mts';
 import type { NearFinding } from './engine.mts';
+import { normalizeTree } from './tree/shape.mts';
 import { COPIES as FIXTURE } from './test-support/copies.mts';
 import { javascriptUnits } from './test-support/javascript.mts';
 
@@ -38,6 +39,13 @@ const ENGINE_SCRIPT = [
 ].join('\n');
 
 describe('finding near-duplicate functions', () => {
+  it('reads a break that carries a value, as Rust trees do', () => {
+    const value = { kind: 'literal', children: [] };
+
+    expect(normalizeTree({ kind: 'break', children: [value] }).children).toHaveLength(1);
+    expect(() => normalizeTree({ kind: 'break', children: [value, value] })).toThrow('break');
+  });
+
   it('gives the same verdicts and template hashes on every machine', () => {
     const findings = findNearDuplicates(javascriptUnits(FIXTURE, { file: 'copies.js' }));
 

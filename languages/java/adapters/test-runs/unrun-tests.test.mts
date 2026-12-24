@@ -117,6 +117,17 @@ describe('readUnrunTestFindings in a Maven submodule', () => {
   });
 });
 
+describe('readUnrunTestFindings without a package', () => {
+  it('matches a test class of the default package by its plain name', () => {
+    const files = {
+      'src/test/java/OrderIT.java': JAVA_IT.replace('package shop;\n\n', ''),
+      'target/nitpicker/test-results/surefire/TEST-OrderIT.xml': '<testsuite/>',
+    };
+
+    expect(read(files, maven(false))).toEqual([]);
+  });
+});
+
 describe('readUnrunTestFindings on Gradle', () => {
   it('reports the tests of a test source set that no test task runs', () => {
     const found = read(

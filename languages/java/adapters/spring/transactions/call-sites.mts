@@ -17,7 +17,7 @@ function callSitesOf({ file, text }: CallSource): { name: string; site: CallSite
   return [...text.matchAll(CALL_SITE)]
     .filter((match) => !isDeclaration(text, match))
     .map((match) => ({
-      name: match[1] ?? match[2] ?? '',
+      name: String(match[1] ?? match[2]),
       site: { file, offset: match.index, reference: match[2] !== undefined },
     }));
 }
