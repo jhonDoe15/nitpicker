@@ -19,6 +19,9 @@ pub trait Hooks {
     fn label(&self, _node: Node) -> Option<String> {
         None
     }
+    fn item(&self, _walker: &Walker, _node: Node) -> Option<String> {
+        None
+    }
     /// Whether no override can change the unit.
     fn is_final(&self, _node: Node) -> bool {
         true
@@ -83,7 +86,8 @@ impl Walker<'_> {
     }
 
     pub fn opaque(&self, kind: &'static str, node: Node) -> TreeNode {
-        let tree = self.valued(kind, format!("{}:{}", node.kind(), self.text(node)), node, Vec::new());
+        let value = format!("{}:{}", node.kind(), self.text(node));
+        let tree = self.standing(self.valued(kind, value, node, Vec::new()), node);
         if kind == "expression" { self.snippet(tree, node) } else { tree }
     }
 
@@ -106,7 +110,16 @@ impl Walker<'_> {
     pub fn name(&self, node: Node) -> TreeNode {
         let text = self.file.text_of(node).to_string();
         let binding = if self.bound.contains(&text) { "bound" } else { "free" };
-        TreeNode { binding: Some(binding), text: Some(text.clone()), ..self.valued("name", text, node, Vec::new()) }
+        let name = TreeNode { binding: Some(binding), text: Some(text.clone()), ..self.valued("name", text, node, Vec::new()) };
+        if binding == "free" { self.standing(name, node) } else { name }
+    }
+
+    pub fn binds(&self, name: &str) -> bool {
+        self.bound.contains(name)
+    }
+
+    fn standing(&self, tree: TreeNode, node: Node) -> TreeNode {
+        TreeNode { item: self.hooks.item(self, node), ..tree }
     }
 
     pub fn field(&self, node: Node, field: &str) -> TreeNode {
@@ -114,7 +127,7 @@ impl Walker<'_> {
     }
 
     pub fn type_of(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(none, |kind| self.valued("type", self.text(kind), kind, Vec::new()))
+        node.child_by_field_name(field).map_or_else(none, |kind| self.standing(self.valued("type", self.text(kind), kind, Vec::new()), kind))
     }
 
     pub fn part(&self, node: Node, part: &Part) -> Vec<TreeNode> {
@@ -142,10 +155,13 @@ impl Walker<'_> {
     fn shaped(&self, node: Node, shape: &Shape) -> TreeNode {
         match shape {
             Shape::Name => self.name(node),
-            Shape::FreeName => TreeNode { binding: Some("free"), text: Some(self.text(node)), ..self.valued("name", self.text(node), node, Vec::new()) },
+            Shape::FreeName => {
+                let name = self.standing(self.valued("name", self.text(node), node, Vec::new()), node);
+                TreeNode { binding: Some("free"), text: Some(self.text(node)), ..name }
+            }
             Shape::This => self.at("this", node, Vec::new()),
             Shape::Literal(literal) => TreeNode { literal: Some(literal), ..self.valued("literal", self.file.text_of(node), node, Vec::new()) },
-            Shape::Type => self.valued("type", self.text(node), node, Vec::new()),
+            Shape::Type => self.standing(self.valued("type", self.text(node), node, Vec::new()), node),
             Shape::Inner => self.kids(node).first().map_or_else(none, |inner| self.expression(*inner)),
             Shape::Opaque => self.opaque("expression", node),
             Shape::Node { kind, value, parts, snippet } => {

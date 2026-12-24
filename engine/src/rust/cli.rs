@@ -219,10 +219,14 @@ pub fn structure(rest: &[String]) {
 /// or `{path, unparsed}`.
 pub fn reuse(rest: &[String]) {
     let given = given("rust-reuse", rest, &[]);
-    let lines = each(&given.files, "rust-reuse", |file, shown| serde_json::json!({ "path": shown, "nearDuplicateUnits": super::units::units(file, shown) }));
+    let mut files = each(&given.files, "rust-reuse", |file, shown| (shown.to_string(), super::standing::read(file, shown)));
+    super::standing::settle(&mut files.iter_mut().flatten().map(|(_, read)| read).collect::<Vec<_>>());
     let mut sink = args::sink(given.out.as_deref());
-    for line in lines {
-        let value = line.unwrap_or_else(|(path, reason)| serde_json::json!({ "path": path, "unparsed": reason }));
+    for file in files {
+        let value = match file {
+            Ok((path, read)) => serde_json::json!({ "path": path, "nearDuplicateUnits": read.units }),
+            Err((path, reason)) => serde_json::json!({ "path": path, "unparsed": reason }),
+        };
         writeln!(sink, "{value}").unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     }
     sink.flush().unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));

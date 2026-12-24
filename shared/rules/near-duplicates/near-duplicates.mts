@@ -6,6 +6,7 @@ import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { isPlatformVariant } from './platform-variants.mts';
+import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
@@ -263,6 +264,7 @@ export function nearDuplicateMatches(
     .filter(({ finding, pair }) => !isTypeSpecialized(finding, pair))
     .filter(({ finding, pair }) => !isObjectContractBoilerplate(finding, pair))
     .filter(({ pair }) => !isPlatformVariant(pair))
+    .filter(({ finding, pair }) => !isSeparateRustPair(finding, pair))
     .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)));
 }
 

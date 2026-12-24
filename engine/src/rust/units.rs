@@ -3,6 +3,7 @@
 //! ranges, `let`, `if`, loops, `match`, `break` and `continue`, blocks).
 //! A name is `bound` when the function declares it (parameters, `let`, loop and closure patterns, match arms) and
 //! `free` otherwise.
+use super::standing::{Reader, places_any, rendered};
 use super::structure;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::near::units::{Fold, Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, SNIPPET_LENGTH, Unit, Value, Walker, none};
@@ -68,8 +69,9 @@ pub const GRAMMAR: Grammar = Grammar {
 };
 
 /// The functions of one file, named as the structure facts name them.
-struct RustHooks {
+struct RustHooks<'r> {
     names: Vec<structure::Function>,
+    reader: Option<&'r Reader<'r>>,
 }
 
 /// The branch of an `if` or the value of a match arm as a block: a block as itself, anything else as a block of one
@@ -141,7 +143,7 @@ fn operator(walker: &Walker, node: Node) -> String {
     }
 }
 
-impl Hooks for RustHooks {
+impl Hooks for RustHooks<'_> {
     fn expression(&self, walker: &Walker, node: Node) -> Option<TreeNode> {
         match node.kind() {
             "unary_expression" | "reference_expression" | "try_expression" | "await_expression" => {
@@ -209,6 +211,12 @@ impl Hooks for RustHooks {
         Some(self.names.iter().find(|function| function.at == node.start_byte()).map_or_else(|| "fn".to_string(), |function| function.function.clone()))
     }
 
+    fn item(&self, walker: &Walker, node: Node) -> Option<String> {
+        let reader = self.reader?;
+        let words = reader.words(reader.placed(node)?, &|_, name| walker.binds(name));
+        places_any(&words).then(|| rendered(&words))
+    }
+
     /// A function of a trait can be overridden by its impls.
     fn is_final(&self, node: Node) -> bool {
         !crate::engine::source::parent(node).and_then(crate::engine::source::parent).is_some_and(|holder| holder.kind() == "trait_item")
@@ -217,7 +225,11 @@ impl Hooks for RustHooks {
 
 /// The units of the file's functions with a body, named as the structure facts name them.
 pub fn units(file: &SourceFile, display: &str) -> Vec<Unit> {
-    let mut units = crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file) });
+    placed_units(file, display, None)
+}
+
+pub fn placed_units<'r>(file: &'r SourceFile, display: &str, reader: Option<&'r Reader<'r>>) -> Vec<Unit> {
+    let mut units = crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file), reader });
     let mut changing: std::collections::HashMap<u32, std::collections::HashSet<String>> = Default::default();
     crate::engine::source::walk(file.tree.root_node(), |node| {
         if node.kind() == "function_item" {

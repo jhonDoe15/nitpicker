@@ -17,10 +17,13 @@ use std::sync::Arc;
 use tree_sitter::Node;
 
 mod graph;
+mod items;
 mod locals;
 mod written;
 
 pub use graph::Import;
+pub(in crate::rust) use items::Site;
+pub(in crate::rust) use locals::bound_locally;
 
 /// Crates every crate can name without a manifest entry.
 const BUILT_IN_CRATES: &[&str] = &["std", "core", "alloc", "proc_macro"];
@@ -115,6 +118,11 @@ impl<'f> Model<'f> {
     pub(in crate::rust) fn with_cache(file: &'f SourceFile, cache: Rc<Cache>) -> Model<'f> {
         let path = normal(Path::new(&file.path));
         let package = manifest::of(&path);
+        Model::in_package(file, package, cache)
+    }
+
+    fn in_package(file: &'f SourceFile, package: Option<Arc<Package>>, cache: Rc<Cache>) -> Model<'f> {
+        let path = normal(Path::new(&file.path));
         let home = package.as_ref().and_then(|found| found.home_of(&path).map(|(root, module)| (Home { package: found.clone(), root }, module)));
         Model { file, package, home, cache, visiting: RefCell::default() }
     }

@@ -8,7 +8,7 @@ const CONDITIONS: &[&str] = &["let_chain", "match_pattern"];
 
 /// Whether a variable of the function around the node (a parameter, `let`, `for`, `match` arm or closure parameter)
 /// is bound to `name` where the node stands: such a name is a value, not a path, and stays unresolved.
-pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
+pub(in crate::rust) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
     let Some(function) = ancestor(node, &["function_item"]) else { return false };
     let at = node.start_byte();
     let mut bound = false;

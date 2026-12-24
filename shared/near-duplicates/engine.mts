@@ -1,11 +1,12 @@
 import { alignTrees, type Alignment } from './align/align.mts';
 import { parameterOf } from './align/state.mts';
+import { namesUnlikeItems, withLikeSignatures } from './align/meaning.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import type { Environment } from '../processes/environment.mts';
 import { searchedSets, sortedUnits } from './engine-search.mts';
+import { largest, smallest } from '../lists/lists.mts';
 import { inlinedTrees } from './proof/inline.mts';
-import { proveSameLogic } from './proof/prove.mts';
-import type { Proof, ProofSide } from './proof/prove.mts';
+import { proveSameLogic, type Proof, type ProofSide } from './proof/prove.mts';
 import { attempted, idsOf, inlinedPair, pairsIn } from './search/pair-attempts.mts';
 import { bagOf, createVocabulary, matchMasks } from './search/tokens.mts';
 import { THRESHOLDS } from './thresholds/thresholds.mts';
@@ -61,7 +62,6 @@ type Proving = {
   readonly proveLogic: ProveLogic;
 };
 type Tokenizer = (root: TreeNode) => number[];
-import { largest, smallest } from '../lists/lists.mts';
 
 export function prepareUnit(
   unit: NearUnit,
@@ -120,6 +120,9 @@ function provedLogic(
   [first, second]: Pair,
   { alignment, cachedKey, refuted, proveLogic }: Proving & { alignment: Alignment },
 ): NearFinding | undefined {
+  if (namesUnlikeItems([first.tree, second.tree])) {
+    return undefined;
+  }
   const proof = proveLogic([
     { unit: first.unit, tree: first.tree },
     { unit: second.unit, tree: second.tree },
@@ -281,13 +284,14 @@ export function findNearDuplicates(
     refuted: options.refuted ?? [],
     proveLogic: options.proveLogic ?? proveSameLogic,
   };
-  const { variants, pairs, mixedPairs } = pairSetsOf(units, options);
+  const { variants, mixedPairs, ...found } = pairSetsOf(units, options);
+  const pairs = withLikeSignatures(found.pairs);
   const seen = new Set(pairs.map(idsOf));
   const context = { variants, proof, onSkipped: options.onSkipped ?? ignored };
   return [
     ...directFindings(pairs, context),
     ...variantFindings(
-      mixedPairs.filter((pair) => !seen.has(idsOf(pair))),
+      withLikeSignatures(mixedPairs).filter((pair) => !seen.has(idsOf(pair))),
       context,
     ),
   ]

@@ -307,6 +307,17 @@ functions are found with the shared proofs (`structure/near-duplicate`). Both ne
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
 
+`near-duplicate` compares a called name, constant or type by the item it stands for, not by its
+spelling. The same helper under two paths is no difference, and helpers of the same name in two
+modules are one, unless their definitions are equal. A name from a glob import or a macro is
+compared by its spelling. These pairs are not reported:
+
+- Functions that use one name for different items, or whose signatures do. Equal lines around such a
+  use are still reported when they are long enough on their own.
+- Queries on two tables, or on two columns of one table, of a `table!` schema module.
+- `From`, `TryFrom` and `Into` methods that convert different types. Two conversions from one type
+  into types of the project are still compared.
+
 ## Conditions
 
 The same proofs as for the other languages read each production function:
