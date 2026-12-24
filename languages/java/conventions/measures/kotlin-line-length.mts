@@ -39,7 +39,7 @@ export function withoutRawStrings(lines: string[]): string[] {
 function joinLength({ opener, inner, closer }: BracketGroup): number {
   const elements = inner.map((line) => line.trim());
   const last = elements.length - 1;
-  elements[last] = (elements[last] ?? '').replace(TRAILING_COMMA, '');
+  elements[last] = String(elements[last]).replace(TRAILING_COMMA, '');
   return opener.trimEnd().length + elements.join(' ').length + closer.trim().length;
 }
 
@@ -49,7 +49,7 @@ function wrappedJoinLengths(lines: string[]): number[] {
       ({ inner }) =>
         inner.length > 0 &&
         inner.every(
-          (line) => indentOf(line) === indentOf(inner[0] ?? '') && !INNER_SKIP.test(line),
+          (line) => indentOf(line) === indentOf(String(inner[0])) && !INNER_SKIP.test(line),
         ),
     )
     .map(joinLength);

@@ -215,3 +215,19 @@ describe('saveInLoopRecipe declines', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('saveInLoopRecipe at the end of a statement', () => {
+  const top = 'val items = listOf(1)\nclass A(val orderRepository: OrderRepository) {\n';
+  it('rewrites a loop that a semicolon or the end of the file closes', () => {
+    expect(fix(`${top}  fun f() { items.forEach { orderRepository.save(it) };`)).toBe(
+      `${top}  fun f() { orderRepository.saveAll(items);`,
+    );
+    expect(fix(`${top}  fun f() { items.forEach { orderRepository.save(it) }`)).toBe(
+      `${top}  fun f() { orderRepository.saveAll(items)`,
+    );
+  });
+  it('keeps a method reference that a lambda follows', () => {
+    const chained = inFunction('items.forEach(orderRepository::save) { }');
+    expect(fix(chained)).toBe(chained);
+  });
+});

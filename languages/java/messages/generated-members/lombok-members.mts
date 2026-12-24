@@ -59,7 +59,7 @@ export function lombokImports(raw: string): Set<string> {
 
 function lombokName(annotation: Annotation, imported: Set<string>): string | undefined {
   const parts = annotation.name.split('.');
-  const first = parts[0] ?? '';
+  const first = String(parts[0]);
   if (first === LOMBOK) {
     return parts.slice(1).join('.');
   }
@@ -157,7 +157,7 @@ function readConfig(file: string): Map<string, string> {
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/u)) {
     const match = CONFIG_LINE.exec(line.replace(/#.*$/u, ''));
     if (match !== null) {
-      settings.set((match[1] ?? '').toLowerCase(), (match[2] ?? '').toLowerCase());
+      settings.set(String(match[1]).toLowerCase(), String(match[2]).toLowerCase());
     }
   }
   return settings;
@@ -165,12 +165,14 @@ function readConfig(file: string): Map<string, string> {
 
 export function lombokConfig(projectRoot: string): (sourceFile: string) => LombokConfig {
   const byDirectory = new Map<string, Map<string, string>>();
+  function readSettings(directory: string): Map<string, string> {
+    const file = path.join(directory, 'lombok.config');
+    return existsSync(file) ? readConfig(file) : new Map<string, string>();
+  }
   function settingsIn(directory: string): Map<string, string> {
-    if (!byDirectory.has(directory)) {
-      const file = path.join(directory, 'lombok.config');
-      byDirectory.set(directory, existsSync(file) ? readConfig(file) : new Map<string, string>());
-    }
-    return byDirectory.get(directory) ?? new Map<string, string>();
+    const settings = byDirectory.get(directory) ?? readSettings(directory);
+    byDirectory.set(directory, settings);
+    return settings;
   }
   const root = path.resolve(projectRoot);
   return (sourceFile) => {

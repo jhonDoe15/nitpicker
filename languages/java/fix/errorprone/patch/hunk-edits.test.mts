@@ -119,6 +119,18 @@ describe('hunkEdit', () => {
     );
   });
 
+  it('appends after the last line of a file that does not end in a newline', () => {
+    const hunk = hunkOf('+c\n', '@@ -2,0 +3 @@');
+
+    expect(applied('a\nb', hunk)).toBe('a\nb\nc');
+  });
+
+  it('refuses a pure insertion that points past the end of the file', () => {
+    const hunk = hunkOf('+x\n', '@@ -9,0 +10 @@');
+
+    expect(hunkEdit('a\n', hunk)).toBeUndefined();
+  });
+
   it('uses offsets into the decoded text for multi-byte characters', () => {
     const text = 'ü\n  void run() {}\n';
     const hunk = hunkOf(' ü\n-  void run() {}\n+  @Override void run() {}\n', '@@ -1,2 +1,2 @@');
@@ -142,5 +154,9 @@ describe('changedLines', () => {
     const hunk = hunkOf('-a\n b\n-c\n', '@@ -7,3 +7,1 @@');
 
     expect(changedLines(hunk)).toEqual([7, 9]);
+  });
+
+  it('lists the lines around an insertion written without context', () => {
+    expect(changedLines(hunkOf('+x\n', '@@ -3,0 +4 @@'))).toEqual([3, 4]);
   });
 });

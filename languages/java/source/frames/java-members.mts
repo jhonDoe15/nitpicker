@@ -19,7 +19,7 @@ export type OutlineType = {
   members: Member[];
   constants: boolean;
   current?: Member | undefined;
-  start?: number;
+  start: number;
   end?: number;
 };
 
@@ -32,7 +32,7 @@ type Frame = OutlineType | BlockFrame;
 type OutlineState = { text: string; stack: Frame[]; types: OutlineType[]; unitStart: number };
 type TypeInit = { kind: string; parent?: OutlineType | undefined; owner?: Member | undefined };
 type Place = { type: OutlineType; member: Member | undefined };
-type Span = { start?: number; end?: number | undefined };
+type Span = { start: number; end?: number | undefined };
 
 const STRUCTURE = /[{}();,[\]]/gu;
 const TYPE_HEADER = /(?:^|[^\w$.])(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
@@ -55,6 +55,7 @@ function typeFrame(name: string, { kind, parent, owner }: TypeInit): OutlineType
     depth: 0,
     memberStart: 0,
     members: [],
+    start: 0,
     constants: kind === 'enum',
   };
 }
@@ -144,14 +145,14 @@ function openInType(state: OutlineState, type: OutlineType, index: number): Fram
   }
   const declared = TYPE_HEADER.exec(header);
   if (declared !== null && (!header.includes('(') || declared.index < header.indexOf('('))) {
-    const kind = declared[1] ?? '';
+    const kind = String(declared[1]);
     const member = addMember(type, {
       kind: 'type',
       name: declared[2],
       isStatic: true,
       start: type.memberStart,
     });
-    return typeFrame(declared[2] ?? '', { kind, parent: type, owner: member });
+    return typeFrame(String(declared[2]), { kind, parent: type, owner: member });
   }
   const body = memberFromHeader(type, header, { start: type.memberStart, brace: true });
   return { frame: BLOCK, body: addMember(type, body) };
@@ -163,8 +164,8 @@ function openInBlock(state: OutlineState, index: number): Frame {
     before.slice(Math.max(before.lastIndexOf(';'), before.lastIndexOf('{')) + 1),
   );
   if (declared !== null) {
-    return typeFrame(declared[2] ?? '', {
-      kind: declared[1] ?? '',
+    return typeFrame(String(declared[2]), {
+      kind: String(declared[1]),
       parent: undefined,
       owner: undefined,
     });
@@ -174,20 +175,18 @@ function openInBlock(state: OutlineState, index: number): Frame {
     : { frame: BLOCK };
 }
 
-function open(state: OutlineState, index: number): void {
+function topFrame(state: OutlineState, index: number): Frame {
   const top = state.stack.at(-1);
   if (top === undefined) {
     const declared = TYPE_HEADER.exec(state.text.slice(state.unitStart, index));
-    state.stack.push(typeFrame(declared?.[2] ?? '', { kind: declared?.[1] ?? 'class' }));
-  } else {
-    state.stack.push(
-      top.frame === 'type' ? openInType(state, top, index) : openInBlock(state, index),
-    );
+    return typeFrame(declared?.[2] ?? '', { kind: declared?.[1] ?? 'class' });
   }
-  const pushed = state.stack.at(-1);
-  if (pushed === undefined) {
-    return;
-  }
+  return top.frame === 'type' ? openInType(state, top, index) : openInBlock(state, index);
+}
+
+function open(state: OutlineState, index: number): void {
+  const pushed = topFrame(state, index);
+  state.stack.push(pushed);
   pushed.start = index;
   if (pushed.frame === 'type') {
     pushed.memberStart = index + 1;
@@ -277,7 +276,7 @@ export function javaOutline(text: string): OutlineType[] {
 }
 
 function contains(range: Span, offset: number): boolean {
-  return (range.start ?? 0) <= offset && offset <= (range.end ?? Number.POSITIVE_INFINITY);
+  return range.start <= offset && offset <= (range.end ?? Number.POSITIVE_INFINITY);
 }
 
 function namedPlace(type: OutlineType, member: Member | undefined): Place {

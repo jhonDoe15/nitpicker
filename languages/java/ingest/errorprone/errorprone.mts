@@ -96,7 +96,7 @@ function parseMessage(text: unknown, guava: boolean): Parsed | undefined {
     return undefined;
   }
   const lines = text.split(/\r?\n/);
-  const first = lines[0] ?? '';
+  const first = String(lines[0]);
   const match = CHECK.exec(first);
   const check = match?.[1];
   if (match === null || check === undefined) {

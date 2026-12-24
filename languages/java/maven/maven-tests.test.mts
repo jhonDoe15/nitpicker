@@ -408,3 +408,44 @@ describe('runPit', () => {
     );
   });
 });
+
+describe('runPit with test JVM arguments', () => {
+  it.each([
+    ['double quotes', 'plain', '"'],
+    ['single quotes in a folder whose name holds a double quote', 'a"b', "'"],
+  ])('hands them to PIT in an argument file, named between %s', (_name, folder, quote) => {
+    const root = path.join(
+      tree({
+        [`${folder}/classes/demo/A.class`]: '',
+        [`${folder}/test-classes/demo/ATest.class`]: '',
+      }),
+      folder,
+    );
+    const calls: string[][] = [];
+    runPit({
+      module: {
+        basedir: root,
+        outputDirectory: path.join(root, 'classes'),
+        testOutputDirectory: path.join(root, 'test-classes'),
+        sourceRoots: [],
+        testJvmArgs: ['-Xmx1g'],
+      },
+      reportDir: root,
+      tools: { pit: [] },
+      classpaths: { testRuntime: [] },
+      isArchunit: () => false,
+      spawn: (_command: string, [argumentFile]: readonly string[]) => {
+        calls.push(readFileSync(textOf(argumentFile).slice(1), 'utf8').split('\n'));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [tokens = []] = calls;
+    const jvmArguments = path.join(root, 'pit', 'jvm-arguments');
+
+    const argument = tokens[tokens.indexOf('"--argLine"') + 1] ?? '';
+    expect(argument.slice(1, -1).replaceAll('\\', '')).toBe(
+      `${quote}@${jvmArguments}${quote}`.replaceAll('\\', ''),
+    );
+    expect(readFileSync(jvmArguments, 'utf8')).toBe('"-Xmx1g"\n');
+  });
+});

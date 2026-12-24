@@ -180,3 +180,19 @@ describe('readDependencyFindings', () => {
     ]);
   });
 });
+
+describe('a dependency report without entries', () => {
+  it.each([
+    ['declares nothing', {}],
+    [
+      'lists a dependency with no archives',
+      { declared: [{ configuration: 'implementation', group: 'a', name: 'b' }] },
+    ],
+  ])('finds nothing when the build %s', (_case, extra) => {
+    const root = trees.tree();
+    const report = { analyzed: true, classDirectories: [root], ...extra };
+    writeFileSync(path.join(root, 'dependencies.json'), JSON.stringify(report));
+
+    expect(readDependencyFindings(root)).toEqual([]);
+  });
+});

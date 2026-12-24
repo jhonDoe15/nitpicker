@@ -1,6 +1,7 @@
 import { withoutGroups } from '../shared/boundaries.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex } from '../shared/kotlin-scan.mts';
+import { captured } from '../shared/captured.mts';
 
 const LET = /(?<![\w.)\]!])((?:[A-Za-z_]\w*\??\.)*[A-Za-z_]\w*)(\??)\.let\s*\{/gu;
 const MEMBERS = /^[A-Za-z_]\w*(?:(?:\?\.|\.)[A-Za-z_]\w*)*(?:!!)?$/u;
@@ -11,16 +12,10 @@ const IT_ARGUMENT = /^([A-Za-z_][\w.]*)\(\s*it\s*\)$/u;
 const IDENTIFIER = /^[A-Za-z_]\w*/u;
 const BARE = /^[A-Za-z_]\w*$/u;
 
-function singleSegment(member: string): boolean {
-  const name = IDENTIFIER.exec(member)?.[0] ?? '';
-  const rest = member.slice(name.length);
-  if (name === '' || rest === '') {
-    return name !== '';
-  }
+function isOneCall(rest: string): boolean {
   let depth = 0;
   for (const [offset, character] of Array.from(rest).entries()) {
-    depth += character === '(' ? 1 : 0;
-    depth -= character === ')' ? 1 : 0;
+    depth += { '(': 1, ')': -1 }[character] ?? 0;
     if (depth === 0 && offset < rest.length - 1) {
       return false;
     }
@@ -28,17 +23,39 @@ function singleSegment(member: string): boolean {
   return rest.startsWith('(') && rest.endsWith(')') && depth === 0;
 }
 
-function memberAccess(body: string, safe: string, receiver: string): string | undefined {
+function singleSegment(member: string): boolean {
+  const rest = member.replace(IDENTIFIER, '');
+  return rest !== member && (rest === '' || isOneCall(rest));
+}
+
+type ItMember = { readonly optional: string; readonly member: string };
+
+function itMember(body: string): ItMember | undefined {
   const found = IT_MEMBER.exec(body);
-  const member = found?.[2];
-  if (found === null || member === undefined || /\bit\b/u.test(member) || member.includes('\n')) {
+  if (found === null) {
     return undefined;
   }
-  const plain = MEMBERS.test(withoutGroups(member).trim()) && !/[{}]/u.test(member);
-  const nullSafe = safe === '' && found[1] === '' ? '.' : '?.';
-  return plain && (safe === '' || singleSegment(member))
-    ? `${receiver}${nullSafe}${member}`
-    : undefined;
+  const member = captured(found, 2);
+  return /\bit\b/u.test(member) || member.includes('\n')
+    ? undefined
+    : { optional: captured(found, 1), member };
+}
+
+function isPlainChain(member: string): boolean {
+  return MEMBERS.test(withoutGroups(member).trim()) && !/[{}]/u.test(member);
+}
+
+function memberAccess(body: string, safe: string, receiver: string): string | undefined {
+  const found = itMember(body);
+  if (found === undefined) {
+    return undefined;
+  }
+  const { optional, member } = found;
+  if (!(isPlainChain(member) && (safe === '' || singleSegment(member)))) {
+    return undefined;
+  }
+  const nullSafe = safe === '' && optional === '' ? '.' : '?.';
+  return `${receiver}${nullSafe}${member}`;
 }
 
 function argument(body: string, safe: string, receiver: string): string | undefined {

@@ -284,3 +284,66 @@ final class Ledger {
     ]);
   });
 });
+
+describe('a lock-order inversion outside methods', () => {
+  it('names the constructor by its name and a static block by what it is', () => {
+    const source = `class Ledger {
+  static {
+    synchronized (Ledger.A) { synchronized (Ledger.B) { run(); } }
+  }
+
+  Ledger() {
+    synchronized (Ledger.B) { synchronized (Ledger.A) { run(); } }
+  }
+}
+`;
+    const named = findings(source, [
+      [LOCK_ORDER_RULE, 'synchronized (Ledger.B) { run'],
+      [LOCK_ORDER_RULE, 'synchronized (Ledger.A) { run'],
+    ]);
+
+    expect(named.map(({ message }) => evidence(message))).toEqual([
+      'static-block takes `B` while it holds `A`, and Ledger takes `A` while it holds `B`',
+      'Ledger takes `A` while it holds `B`, and static-block takes `B` while it holds `A`',
+    ]);
+  });
+});
+
+describe('lock findings the evidence has nothing to say about', () => {
+  const source = `package shop;
+
+final class Ledger {
+  private static int total;
+  static {
+    total = 1;
+  }
+
+  void once() {
+    synchronized (audit) {
+      total = 2;
+    }
+    synchronized (audit) {
+      synchronized (journal) {
+        total = 3;
+      }
+    }
+  }
+}
+`;
+
+  it('keeps the generic text and keys them by class, member and lock', () => {
+    const named = findings(source, [
+      [LOCK_ORDER_RULE, 'synchronized (audit)'],
+      [FIELD_LOCKING_RULE, 'total = 1'],
+      [LOCK_ORDER_RULE, 'synchronized (journal)'],
+      [LOCK_ORDER_RULE, 'final class Ledger'],
+    ]);
+
+    expect(named.map(({ identity }) => identity.replace('fp:nitpicker/subject=', ''))).toEqual([
+      'Ledger.once(): audit',
+      'Ledger.static-block: total',
+      'Ledger.once(): journal',
+      expect.not.stringContaining('Ledger.'),
+    ]);
+  });
+});

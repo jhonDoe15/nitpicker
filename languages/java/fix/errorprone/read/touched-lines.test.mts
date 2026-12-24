@@ -31,4 +31,10 @@ describe('touchedByFile', () => {
 
     expect([...touched.values()]).toEqual(['all', 'all']);
   });
+
+  it('takes no line of a file whose current text was not read', () => {
+    const touched = touchedByFile({ files, baseSources, live: new Map(), allFiles: false });
+
+    expect(touched.get('Old.java')).toEqual(new Set());
+  });
 });

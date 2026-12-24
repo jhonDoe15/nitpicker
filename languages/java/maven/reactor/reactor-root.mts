@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../shared/values/readers.mts';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
 
 const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
@@ -22,8 +23,8 @@ function listsModule(parent: string, child: string): boolean {
     return false;
   }
   const text = readFileSync(pomFile, 'utf8').replace(COMMENT, '').replace(PROFILES, '');
-  return [...text.matchAll(MODULE_ENTRY)].some(([, entry]) => {
-    const target = path.resolve(parent, (entry ?? '').trim());
+  return [...text.matchAll(MODULE_ENTRY)].some((match) => {
+    const target = path.resolve(parent, textOf(match[1]).trim());
     return same(target, child) || same(target, path.join(child, 'pom.xml'));
   });
 }

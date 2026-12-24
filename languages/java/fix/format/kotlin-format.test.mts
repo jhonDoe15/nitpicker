@@ -154,6 +154,17 @@ describe('kotlinFormat', () => {
       ).unformattable,
     ).toEqual(['-A.kt']);
   });
+  it('refuses a formatter that is not a Kotlin formatter', () => {
+    expect(() =>
+      kotlinFormat({
+        formatter: 'none',
+        tools: {},
+        style: undefined,
+        classpath: [],
+        executeFixCommand: fakeJvmTools().executeFixCommand,
+      }),
+    ).toThrow('none is not a Kotlin formatter');
+  });
   it('passes the files to ktlint after the end of its options', () => {
     const tools = fakeJvmTools();
 

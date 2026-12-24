@@ -21,12 +21,12 @@ export function propertyAt(
   if (first === undefined) {
     return undefined;
   }
-  const found = KEY.exec(first.text) ?? undefined;
+  const found = KEY.exec(first.text);
   if (found?.[2] !== entry.key) {
     return undefined;
   }
   const last = lastLineOf(table, lineNumber - 1);
-  const keyStart = first.start + (found[1] ?? '').length;
+  const keyStart = first.start + found.slice(1, 2).join('').length;
   const valueStart = first.start + found[0].length;
   const lastLine = lineAt(table, last);
   const valueEnd = Math.max(valueStart, lastLine.start + lastLine.text.trimEnd().length);

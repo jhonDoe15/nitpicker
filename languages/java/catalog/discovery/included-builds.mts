@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { filesUnder as untypedFilesUnder } from '../../../../shared/filesystem.mts';
 import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 import { BUILD_LOGIC_FOLDERS } from './kotlin-plugin.mts';
 
 const filesUnder: (
@@ -41,9 +42,7 @@ export function hasGradleSettings(directory: string): boolean {
 }
 
 export function includedBuilds(directory: string): string[] {
-  return [...settingsText(directory).matchAll(INCLUDE_BUILD)].flatMap(([, folder]) =>
-    folder === undefined ? [] : [folder],
-  );
+  return [...settingsText(directory).matchAll(INCLUDE_BUILD)].map((match) => textOf(match[1]));
 }
 
 export function includesSubprojects(directory: string): boolean {

@@ -37,6 +37,14 @@ describe('a Maven tool that finds no JDK to run on', () => {
     expect(readFileSync(path.join(reportDir, 'errorprone.json'), 'utf8')).toEqual('[]\n');
   });
 
+  it('writes no note outside the report directory', () => {
+    expect(() => {
+      skipWithoutJdk({ reportDir: reportDirectory(), file: '../escape.txt' }, () => {
+        throw noFittingJdk('no JDK');
+      });
+    }).toThrow('../escape.txt is outside the report directory');
+  });
+
   it('still fails on any other error', () => {
     expect(() => {
       skipWithoutJdk({ reportDir: reportDirectory(), file: 'x.txt' }, () => {

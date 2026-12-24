@@ -41,7 +41,7 @@ const SETTING_VALUE = /^[\w.]*/u;
 
 function valueAfter(rest: string): string {
   const value = rest.replace(LEADING_SEPARATORS, '');
-  return SETTING_VALUE.exec(value)?.[0] ?? '';
+  return String(SETTING_VALUE.exec(value)?.[0]);
 }
 
 function carriesTimeout(value: string): boolean {

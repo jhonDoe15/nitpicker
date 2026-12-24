@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
@@ -218,7 +219,7 @@ export function suppressionsFile(formatting: Formatting): string {
 
 function alwaysSuppressed(suppressions: string): RegExp[] {
   return [...suppressions.replaceAll(XML_COMMENT, '').matchAll(ALWAYS_SUPPRESSED)].map(
-    ([, checks]) => new RegExp(checks ?? '', 'u'),
+    (match) => new RegExp(textOf(match[1]), 'u'),
   );
 }
 

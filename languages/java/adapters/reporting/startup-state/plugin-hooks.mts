@@ -72,7 +72,7 @@ export function isStartJobShape(facts: PluginFile, type: OutlineType, member: Me
     extendsPlayType(header, facts.names, PLAY_JOB) &&
     onType.some(runsBeforeRequests) &&
     onType.every((annotation) => runsBeforeRequests(annotation) || INERT.has(annotation.simple)) &&
-    !RUNS_AGAIN.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !RUNS_AGAIN.test(facts.clean.slice(type.start, type.end)) &&
     annotationsOf(written, facts.names).every((annotation) => INERT.has(annotation.simple)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );

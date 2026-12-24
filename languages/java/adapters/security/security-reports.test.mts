@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { javaFindingsOf } from '../reporting/__tests__/kotlin-report-project.mts';
 import { reportBaseOf, writeModules } from '../test-support/report-base.mts';
-import { securityMessage } from './security-advice.mts';
+import { securityMessage, securitySubject, withoutDuplicateSites } from './security-advice.mts';
 
 const PATTERN = 'SQL_INJECTION_SPRING_JDBC';
 const { temporaryRoot } = useGitFixtures();
@@ -85,5 +85,14 @@ describe('readJavaFindings: find-sec-bugs', () => {
       'fp:nitpicker/subject=JdbcTemplate.queryForList a.B.one',
       'fp:nitpicker/subject=JdbcTemplate.queryForList a.B.two',
     ]);
+  });
+});
+
+describe('duplicate sites of empty logs', () => {
+  it('keeps a row that names no rule or location, next to a PMD run without results', () => {
+    const log = withoutDuplicateSites({ runs: [{ results: [{}] }] }, { runs: [{}] });
+
+    expect(log.runs?.[0]?.results).toEqual([{}]);
+    expect(securitySubject({}, 'message')).toBe('message');
   });
 });
