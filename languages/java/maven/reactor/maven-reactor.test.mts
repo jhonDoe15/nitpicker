@@ -213,9 +213,9 @@ describe('the modules a change reaches', () => {
     });
 
   it('ignore a dependency from outside the reactor', () => {
-    expect(scope(['app/src/main/java/A.java']).reported.map((module) => module.coordinates)).toEqual([
-      'demo:app',
-    ]);
+    expect(
+      scope(['app/src/main/java/A.java']).reported.map((module) => module.coordinates),
+    ).toEqual(['demo:app']);
   });
 
   it('are all of them when the change reaches no module with code', () => {
@@ -234,9 +234,9 @@ describe('a build the Maven preset refuses', () => {
   it('is one where every module has packaging pom', () => {
     const { root, effective } = reactorOn({ '.': { packaging: 'pom' } });
 
-    expect(() =>
-      runMavenPreset(root, { maven: 'mvn', spawn: effectiveOnly(effective) }),
-    ).toThrow(`No Maven module under ${root} builds Java classes: every module has packaging pom`);
+    expect(() => runMavenPreset(root, { maven: 'mvn', spawn: effectiveOnly(effective) })).toThrow(
+      `No Maven module under ${root} builds Java classes: every module has packaging pom`,
+    );
   });
 
   it('is one of a preset that needs Gradle', () => {

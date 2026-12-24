@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  classFiles,
-  classReader,
-  constantPoolStrings,
-  readConstantPool,
-} from './class-file.mts';
+import { classFiles, classReader, constantPoolStrings, readConstantPool } from './class-file.mts';
 import { classWithStrings } from '../classes/test-support/class-bytes.mts';
 
 const roots: string[] = [];

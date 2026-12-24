@@ -6,8 +6,8 @@ const TOOLS =
   encodeURIComponent(
     [
       'export function pass() {}',
-      "export function fail(options) { throw new Error(options.reason); }",
-      "export function crash(options) { process.stderr.write(options.text); process.exit(3); }",
+      'export function fail(options) { throw new Error(options.reason); }',
+      'export function crash(options) { process.stderr.write(options.text); process.exit(3); }',
     ].join('\n'),
   );
 

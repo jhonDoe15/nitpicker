@@ -13,7 +13,13 @@ import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/re
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
 import { pitRunTargets } from '../module/pit-scope.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, messageOf, numberOr, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  messageOf,
+  numberOr,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
 
 type PitOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };

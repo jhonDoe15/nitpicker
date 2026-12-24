@@ -184,7 +184,8 @@ describe('reportingCheckstyleConfig', () => {
 
 describe('a Checkstyle config nitpicker cannot adapt', () => {
   it('is refused when a module it removes is still named', () => {
-    const bundled = '<module name="TreeWalker"><property name="id" value="SuppressWarningsHolder"/></module>';
+    const bundled =
+      '<module name="TreeWalker"><property name="id" value="SuppressWarningsHolder"/></module>';
 
     expect(() => nitpickerCheckstyleConfig(bundled)).toThrow(
       'nitpicker could not remove SuppressWarningsHolder from google_checks.xml',

@@ -415,7 +415,10 @@ describe('runPit with test JVM arguments', () => {
     ['single quotes in a folder whose name holds a double quote', 'a"b', "'"],
   ])('hands them to PIT in an argument file, named between %s', (_name, folder, quote) => {
     const root = path.join(
-      tree({ [`${folder}/classes/demo/A.class`]: '', [`${folder}/test-classes/demo/ATest.class`]: '' }),
+      tree({
+        [`${folder}/classes/demo/A.class`]: '',
+        [`${folder}/test-classes/demo/ATest.class`]: '',
+      }),
       folder,
     );
     const calls: string[][] = [];

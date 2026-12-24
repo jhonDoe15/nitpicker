@@ -315,7 +315,10 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
   });
 
   function finishing({ writesReport }: { readonly writesReport: boolean }) {
-    const { context } = contextFor({ 'set.args': '--sources\n/src/A.java\n', 'home/.keep': '' }, '');
+    const { context } = contextFor(
+      { 'set.args': '--sources\n/src/A.java\n', 'home/.keep': '' },
+      '',
+    );
     vi.stubEnv('HOME', path.join(context.module.basedir, 'home'));
     const report = path.join(context.module.basedir, 'errorprone.json');
     const spawn: JavaSpawn = (_command, args) => {
@@ -341,7 +344,9 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
     written.finish();
 
     expect(readFileSync(written.report, 'utf8')).toBe('ran');
-    expect(finishing({ writesReport: false }).finish).toThrow('Error Prone failed with exit code 0');
+    expect(finishing({ writesReport: false }).finish).toThrow(
+      'Error Prone failed with exit code 0',
+    );
   });
 
   it('writes an empty report when the engine took every set', () => {
@@ -364,7 +369,10 @@ describe('the processor path', () => {
 
 describe('the generated sources of a project that analyzes them', () => {
   it('are not listed as folders to skip', () => {
-    const { context } = contextFor({ 'src/main/java/demo/A.java': 'class A {}' }, 'openjdk version "21"');
+    const { context } = contextFor(
+      { 'src/main/java/demo/A.java': 'class A {}' },
+      'openjdk version "21"',
+    );
     const prepared = (configs: unknown) => {
       const [file = ''] = prepareErrorProne(
         { ...context, configs, environment: {} },

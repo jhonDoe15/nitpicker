@@ -174,7 +174,9 @@ describe('mutation in a comparison', () => {
     );
     const created = names.map((name) => `new ${name}()`).join(', ');
     const test = `package shop;\n\nclass PartsTest {\n  Object[] all = { ${created} };\n}\n`;
-    const [notice] = defined(headPlan(snapshots({ [`${TEST}/PartsTest.java`]: test }, [], parts))).notices;
+    const [notice] = defined(
+      headPlan(snapshots({ [`${TEST}/PartsTest.java`]: test }, [], parts)),
+    ).notices;
 
     expect(notice?.message).toContain(
       `not checked in ${MAIN}/Part20.java, ${MAIN}/Part21.java, ${MAIN}/Part22.java and 1 more.`,
@@ -182,7 +184,9 @@ describe('mutation in a comparison', () => {
   });
 
   it('drops a mutant of a changed class that names no line', () => {
-    const roots = snapshots({ [`${MAIN}/Stock.java`]: 'package shop;\n\npublic class Stock { int n; }\n' });
+    const roots = snapshots({
+      [`${MAIN}/Stock.java`]: 'package shop;\n\npublic class Stock { int n; }\n',
+    });
     const plan = mutationPlanOf(roots.head, {
       policy: { snapshot: 'head', baselineRoot: roots.base },
     });

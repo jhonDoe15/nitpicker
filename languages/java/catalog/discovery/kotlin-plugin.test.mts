@@ -60,7 +60,10 @@ describe('a Kotlin plugin in a Gradle build', () => {
 
   it.each([
     ['declared without a `create` call', 'deps { from(files("gradle/deps.versions.toml")) }'],
-    ['declared with a `create` call', 'create("deps") { from(files("gradle/deps.versions.toml")) }'],
+    [
+      'declared with a `create` call',
+      'create("deps") { from(files("gradle/deps.versions.toml")) }',
+    ],
   ])('is applied through an alias of a catalog %s', (_name, declaration) => {
     const files = {
       'settings.gradle': `dependencyResolutionManagement {\n  versionCatalogs {\n    ${declaration}\n  }\n}\n`,

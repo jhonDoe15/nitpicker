@@ -142,7 +142,10 @@ describe('requireTestngRun', () => {
   };
 
   it.each([
-    ['its suite', '<testsuites><testsuite name="shop.OrderTest"><testcase name="t"/></testsuite></testsuites>'],
+    [
+      'its suite',
+      '<testsuites><testsuite name="shop.OrderTest"><testcase name="t"/></testsuite></testsuites>',
+    ],
     ['its report file', '<testsuite><testcase name="t"/></testsuite>'],
   ])('takes the class of a test case that names none from %s', (_name, report) => {
     const module = moduleWith([]);
