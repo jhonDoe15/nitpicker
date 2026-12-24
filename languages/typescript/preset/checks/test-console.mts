@@ -16,7 +16,7 @@ export function testConsoleCheckFor(exclusions: CheckExclusions): QualityCheck {
       'languages/typescript/adapters/quality-areas/reporting/test-report.mjs',
       'languages/typescript/adapters/quality-areas/runners/console/test-console.mjs',
       'languages/typescript/adapters/quality-areas/runners/tests.mjs',
-      'languages/typescript/adapters/quality-areas/runners/tooling.mjs',
+      'languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mjs',
       'languages/typescript/adapters/test-runners/test-console-run.mjs',
       'languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs',
       'languages/typescript/adapters/patterns/node-patterns.cjs',

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
-import { forOlderCompilers, withoutRejectedOptions } from './inherited-config.mts';
+import { forOlderCompilers, withoutRejectedOptions, writtenLibs } from './inherited-config.mts';
 
 const writtenProject = temporaryProjectMaker('nitpicker-inherited-config-');
 
@@ -111,7 +111,7 @@ describe('a config written for a tool on TypeScript 6', () => {
   it('leaves out inherited options only TypeScript 7 knows and keeps the others', () => {
     const root = project({
       'configs/base.json': {
-        compilerOptions: { checkers: 4, outDir: 'out', charset: 'utf8' },
+        compilerOptions: { checkers: 4, target: 'es2026', outDir: 'out', charset: 'utf8' },
         include: ['lib'],
       },
     });
@@ -122,7 +122,12 @@ describe('a config written for a tool on TypeScript 6', () => {
     });
 
     expect(JSON.parse(text)).toEqual({
-      compilerOptions: { outDir: at(root, 'configs/out'), charset: 'utf8', strict: true },
+      compilerOptions: {
+        target: 'esnext',
+        outDir: at(root, 'configs/out'),
+        charset: 'utf8',
+        strict: true,
+      },
       include: [at(root, 'configs/lib')],
     });
   });
@@ -145,5 +150,27 @@ describe('a config written for a tool on TypeScript 6', () => {
     const config = { extends: './base.json' };
 
     expect(textFor(root, config)).toBe(JSON.stringify(config));
+  });
+});
+
+describe('the libraries a config is written with', () => {
+  it('are its own, else the ones of the last config it extends', () => {
+    const root = project({
+      'a.json': { compilerOptions: { lib: ['es2025'] } },
+      'b.json': { compilerOptions: { lib: ['es2026'] } },
+    });
+    const configPath = path.join(root, 'tsconfig.json');
+    const inheriting = { extends: ['./a.json', './b.json'] };
+
+    expect(writtenLibs(inheriting, configPath)).toEqual(['es2026']);
+    expect(writtenLibs({ ...inheriting, compilerOptions: { lib: ['dom'] } }, configPath)).toEqual([
+      'dom',
+    ]);
+  });
+
+  it('are its own when a config it extends cannot be read', () => {
+    const config = { extends: './missing.json', compilerOptions: { lib: ['es2026'] } };
+
+    expect(writtenLibs(config, path.join(project({}), 'tsconfig.json'))).toEqual(['es2026']);
   });
 });

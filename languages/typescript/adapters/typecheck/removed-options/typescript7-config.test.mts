@@ -137,7 +137,10 @@ describe('options TypeScript 7 removed', () => {
     expect(readdirSync(root).filter((name) => name.includes('typescript7'))).toEqual([]);
   });
 
-  it('has no overrides for a config TypeScript cannot read', () => {
+  it('has no overrides for a config TypeScript cannot read or refuses', () => {
+    const refused = writeConfig('tsconfig.refused.json', { ...LEGACY, nope: true });
+
+    expect(typescript7Overrides(refused)).toBeUndefined();
     expect(typescript7Overrides(path.join(root, 'missing.json'))).toBeUndefined();
   });
 

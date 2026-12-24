@@ -56,6 +56,9 @@ tester.run('no-inherited-git-environment', rule, {
     valid(`${CP} execFileSync('git', ['init'], options);`),
     valid(`${CP} execFileSync('git', ['init'], { ...options, cwd: dir });`),
     valid(`${EXECA} await execa('git', ['init'], { cwd: dir, env, extendEnv: false });`),
+    valid(
+      `${EXECA} await execa('git', ['init'], { cwd: dir, env: { LANG: 'C' }, extendEnv: false });`,
+    ),
     valid(`${CP} delete process.env.GIT_DIR; execFileSync('git', ['init'], { cwd: dir });`),
     valid(
       `${CP} const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))); execFileSync('git', ['init'], { cwd: dir });`,
@@ -105,9 +108,51 @@ tester.run('no-inherited-git-environment', rule, {
       `${CP} execFileSync('git', ['init'], { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } });`,
     ),
     invalid(`${EXECA} await execa('git', ['init'], { cwd, env: { LANG: 'C' } });`),
+    invalid(`${EXECA} await execa('git', ['init'], { cwd, env: { LANG: 'C' }, extendEnv: true });`),
     invalid(
       "import { execaCommandSync } from 'execa'; execaCommandSync('git init', { cwd });",
       'packages/testing/src/dir.ts',
     ),
+  ],
+});
+
+const SPAWN = "import { spawnSync } from 'node:child_process';";
+
+tester.run('no-inherited-git-environment: which git commands write', rule, {
+  valid: [
+    ...[
+      "['remote']",
+      "['remote', 'get-url', 'origin']",
+      "['stash', 'list']",
+      "['stash', 'show']",
+      "['worktree', 'list']",
+      "['symbolic-ref', 'HEAD']",
+      "['notes']",
+      "['notes', 'show']",
+      "['reflog', 'show']",
+      "['submodule', 'status']",
+    ].map((args) => valid(`${CP} execFileSync('git', ${args}, { cwd: dir });`)),
+    valid(`${CP} execSync('', { cwd: 'git' });`),
+    valid(`${CP} execSync(gitCommand, { cwd: dir });`),
+    valid(`${CP} execFileSync('hg', ['init', 'git'], { cwd: dir });`),
+    valid(`${SPAWN} spawnSync('git', { cwd: dir });`),
+    valid(`${CP} execFileSync('git', ['add', '.'], { [folder()]: dir });`),
+  ],
+  invalid: [
+    ...[
+      "['remote', 'add', 'origin', url]",
+      "['stash']",
+      "['worktree', 'add', 'x']",
+      "['symbolic-ref', 'HEAD', 'refs/heads/x']",
+      "['notes', 'add']",
+      "['reflog', 'expire']",
+      "['submodule', 'update']",
+      "['add', , 'x']",
+    ].map((args) => invalid(`${CP} execFileSync('git', ${args}, { cwd: dir });`)),
+    invalid(`${CP} execSync('git init && git status', { cwd: dir });`),
+    invalid(`${CP} execSync('GIT=1; git init', { cwd: dir });`),
+    invalid(`${CP} execFileSync('git', ['init'], { 'cwd': dir });`),
+    invalid(`${CP} ${TMP} execFileSync('git', [command], { cwd: dir });`),
+    invalid(`${SPAWN} spawnSync('git', ['init'], { cwd: dir });`),
   ],
 });

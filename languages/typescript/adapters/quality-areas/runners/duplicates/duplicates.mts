@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../../typed/static-checks.mts';
+import { existingRoots } from '../../../typed/checks/static-checks.mts';
 import { readLayout } from '../../../typed/head-policy.mts';
 import { trackTemporaryPath } from '../../../typed/tooling.mts';
 import { jscpdConfigOf } from '../../../../preset/typed/tool-config/tool-config-guards.mts';

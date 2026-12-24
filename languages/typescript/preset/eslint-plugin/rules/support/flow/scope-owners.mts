@@ -4,7 +4,7 @@ import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/se
 import type { Context } from '../../security/security-values.mts';
 import { calleeOrigin } from '../io-effects.mts';
 import type { CallView } from '../io/call-views.mts';
-import { isDatabasePackage } from '../io/packages.mts';
+import { isDatabasePackage } from '../io/packages/packages.mts';
 import type { CalleeOrigin } from '../io/typed-calls.mts';
 
 export type OwnedSite = {

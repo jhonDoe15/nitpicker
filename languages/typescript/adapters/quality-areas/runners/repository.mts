@@ -12,7 +12,7 @@ import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../typed/static-checks.mts';
+import { existingRoots } from '../../typed/checks/static-checks.mts';
 import { type Layout, readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';

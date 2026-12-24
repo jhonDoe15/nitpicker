@@ -15,7 +15,7 @@ fn is_break_target(node: Node) -> bool {
 }
 
 /// `descendants(root, keys, isFunction)`: the root and every node under it, functions entered only at the root.
-fn descendants(root: Node) -> Vec<Node> {
+pub fn descendants(root: Node) -> Vec<Node> {
     let mut found = Vec::new();
     let mut pending = vec![root];
     let mut at = 0;
@@ -34,11 +34,11 @@ fn breaks_out(node: Node, block: Node) -> bool {
     node.get("label") == crate::typescript::rules::support::view::Value::Null && !node.ancestors().filter(|ancestor| block.contains(*ancestor)).any(is_break_target)
 }
 
-fn exits_loop(block: Node) -> bool {
+pub fn exits_loop(block: Node) -> bool {
     descendants(block).into_iter().any(|node| node.is("ReturnStatement") || (node.is("BreakStatement") && breaks_out(node, block)))
 }
 
-fn retrying_try<'v>(lp: Node<'v>, call: Node) -> Option<Node<'v>> {
+pub fn retrying_try<'v>(lp: Node<'v>, call: Node) -> Option<Node<'v>> {
     let body = lp.node("body")?;
     let statements = if body.is("BlockStatement") { body.nodes("body") } else { vec![body] };
     statements.into_iter().find(|statement| statement.is("TryStatement") && statement.node("block").is_some_and(|block| block.contains(call)))

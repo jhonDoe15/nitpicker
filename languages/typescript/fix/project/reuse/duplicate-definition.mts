@@ -12,7 +12,7 @@ import type {
 import { declined, verifyEdits } from '../typed/project-views.mts';
 import { projectGraph } from '../typed/reuse-views.mts';
 import type { ProjectGraph, ToolFinding } from '../typed/reuse-views.mts';
-import { reachable } from './reachable.mts';
+import { reachable } from '../graph/reachable.mts';
 import { findingLine, reuseFindingsFor } from './reuse-findings.mts';
 import { declarationOf, exportKeywordEdit, importInsertion, removalEdit } from './declarations.mts';
 import type { Declaration } from './declarations.mts';

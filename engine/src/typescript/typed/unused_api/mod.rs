@@ -2,6 +2,7 @@
 //! what role each has; the engine walks the compiler's trees and asks the compiler for symbols and types. The
 //! result is the registry of targets with their members and the references found, as plain data; the Node
 //! side turns it into findings.
+mod imports;
 mod paths;
 mod references;
 mod resolve;
@@ -83,6 +84,7 @@ pub struct Analysis<'a> {
     /// The files among them whose declarations are checked.
     pub owned: HashSet<String>,
     pub registry: Registry,
+    imports: imports::Imports,
 }
 
 impl Analysis<'_> {
@@ -106,7 +108,7 @@ fn is_generated(table: &NodeTable) -> bool {
 
 pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
     let files: Vec<String> = session.files.iter().filter(|name| input.files.contains_key(*name) && !is_declaration_file(name)).cloned().collect();
-    let mut analysis = Analysis { session, input, files, owned: HashSet::new(), registry: Registry::default() };
+    let mut analysis = Analysis { session, input, files, owned: HashSet::new(), registry: Registry::default(), imports: imports::Imports::default() };
     for name in analysis.files.clone() {
         if input.files[&name].ownable && !is_generated(&*analysis.table(&name)?) {
             analysis.owned.insert(name);

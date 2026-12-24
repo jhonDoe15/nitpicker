@@ -9,7 +9,7 @@ import {
   type ImplementationState,
   type TsFunction,
 } from './implementations.mts';
-import { messagePackages, packageFromPath } from './packages.mts';
+import { messagePackages, packageFromPath } from './packages/packages.mts';
 import { resolveCall, type Resolved } from './typed-calls.mts';
 
 type SummaryState = ImplementationState & {

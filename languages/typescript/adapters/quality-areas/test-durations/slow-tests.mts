@@ -7,7 +7,7 @@ import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rul
 import { exceptionMatcher } from '../typed/policy.mts';
 import { parseChangedLines, pathInside } from '../typed/mutation.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { diffAgainstBase } from '../runners/mutation-scope.mts';
+import { diffAgainstBase } from '../runners/scope/mutation-scope.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;

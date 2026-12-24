@@ -85,6 +85,45 @@ const looked = run(
   '  }',
 );
 
+const typeorm = [
+  "import { Repository } from 'typeorm';",
+  "import { User } from './entities';",
+  '/** @type {Repository<User>} */',
+  'const repo = User.repository;',
+  'const ids = [1];',
+].join('\n');
+const stored = run(
+  typeorm,
+  '  for (const id of ids) {',
+  '    const user = await repo.findOneBy({ id });',
+  '    console.log(user);',
+  '  }',
+);
+const held = run(
+  typeorm.replace('{ Repository }', '{ Repository, In }'),
+  '  const usersById = new Map();',
+  '  for (let index = 0; index < ids.length; index += 500) {',
+  '    const part = ids.slice(index, index + 500);',
+  '    for (const row of await repo.findBy({ id: In(part) })) {',
+  '      usersById.set(row.id, row);',
+  '    }',
+  '  }',
+  '  for (const id of ids) {',
+  '    const user = usersById.get(id) ?? null;',
+  '    console.log(user);',
+  '  }',
+);
+
+project.tester.run('typeorm lookups in JavaScript carry no types', ioInLoop, {
+  valid: [],
+  invalid: [
+    {
+      ...javascript('stored', stored),
+      errors: [{ messageId: 'query', suggestions: [{ messageId: 'batchLookup', output: held }] }],
+    },
+  ],
+});
+
 project.tester.run('batched suggestions in JavaScript carry no types', ioInLoop, {
   valid: [],
   invalid: [

@@ -17,6 +17,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import nitpicker.host.io.HostHeap;
 import nitpicker.host.io.JobStreams;
 import nitpicker.host.io.ToolThreads;
 
@@ -27,6 +28,7 @@ public final class ToolHost {
   private final String key;
   private final long owner;
   private final JobRunner runner = new JobRunner();
+  private final HostHeap heap = new HostHeap();
   private final AtomicBoolean busy = new AtomicBoolean();
 
   private ToolHost(Path directory, String key, long owner) {
@@ -68,6 +70,7 @@ public final class ToolHost {
   private void startWatchdog() {
     Thread watchdog = new Thread(() -> {
       while (ownerAlive() && Files.exists(directory)) {
+        heap.collectWhenIdle();
         try {
           Thread.sleep(WATCH_MILLIS);
         } catch (InterruptedException interrupted) {
@@ -131,6 +134,7 @@ public final class ToolHost {
       reply.accept(result);
     };
     JobRunner.Result result;
+    heap.jobStarted();
     try {
       Files.writeString(file(".busy"), "1");
       Wire.writeStrings(out, "started");
@@ -140,11 +144,12 @@ public final class ToolHost {
           1, new byte[0], String.valueOf(failure).getBytes(StandardCharsets.UTF_8));
     } finally {
       Files.deleteIfExists(file(".busy"));
+      heap.jobEnded();
       busy.set(false);
     }
     reply.accept(result);
     touch();
-    System.gc();
+    heap.collectWhenLarge();
   }
 
   private void touch() {

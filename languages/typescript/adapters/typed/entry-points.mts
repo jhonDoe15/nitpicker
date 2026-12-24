@@ -1,5 +1,5 @@
 import type { Finding } from '../static-checks/shared.mts';
-import type { CruiseReport } from './static-checks.mts';
+import type { CruiseReport } from './checks/static-checks.mts';
 import type { Layout } from './head-policy.mts';
 import { toEntryPointDiffFindings as untypedToEntryPointDiffFindings } from '../entry-points.mts';
 

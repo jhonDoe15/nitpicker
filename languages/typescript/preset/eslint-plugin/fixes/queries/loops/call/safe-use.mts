@@ -3,7 +3,7 @@ import type { Context } from '../../../../rules/security/security-values.mts';
 import { hasArrayType } from '../../../../rules/support/checked-types.mts';
 import { isReference, plainChainRoot } from '../invariants.mts';
 import { isItemStable, isIterableStable } from '../item-uses.mts';
-import { descendants } from '../../../../rules/loops/loop-shapes.mts';
+import { descendants } from '../../../../rules/loops/shapes/loop-shapes.mts';
 import type { SourceCode } from '../../../../rules/typed/node-views.mts';
 
 function isPlainChain(node: TSESTree.Node): boolean {

@@ -2,12 +2,12 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   constantNumber,
   isFunctionNode,
+  resolveConstant,
   resolveFunction,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../analysis/test-code-analysis.mts';
-import { variableNamed } from '../typed/node-views.mts';
-import { ASSERTION_FORMS, resolvedThrough } from '../typed/syntax-views.mts';
+import { isUndeclared } from '../typed/node-views.mts';
 import { optionsMayChange } from './process-options-mutations.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -21,7 +21,7 @@ function isUndefined(context: SourceContext, node: MaybeNode): boolean {
   return (
     node?.type === AST_NODE_TYPES.Identifier &&
     node.name === 'undefined' &&
-    (variableNamed(context.sourceCode, node)?.defs.length ?? 0) === 0
+    isUndeclared(context.sourceCode, node)
   );
 }
 
@@ -40,7 +40,7 @@ function propertyValue(
 function expandOptions(context: SourceContext, entry: Entry, call: TSESTree.Node): Expanded {
   const expression =
     entry.node?.type === AST_NODE_TYPES.SpreadElement ? entry.node.argument : entry.node;
-  const value = resolvedThrough(context, expression, ASSERTION_FORMS);
+  const value = resolveConstant(context, expression);
   if (optionsMayChange(context, expression, call)) {
     return { unknown: true, properties: [] };
   }
@@ -110,13 +110,13 @@ export function optionsArgument(
 ): MaybeNode {
   const options = optionsCandidate(context, call, commandOnly);
   const isCallback =
-    isFunctionNode(resolvedThrough(context, options, ASSERTION_FORMS)) ||
+    isFunctionNode(resolveConstant(context, options)) ||
     resolveFunction(context, options) !== undefined;
   return isCallback ? undefined : options;
 }
 
 function isArgumentList(context: SourceContext, node: MaybeNode): boolean {
-  const value = resolvedThrough(context, node, ASSERTION_FORMS);
+  const value = resolveConstant(context, node);
   return value?.type === AST_NODE_TYPES.ArrayExpression || isNothing(context, value);
 }
 
@@ -124,7 +124,7 @@ function timeoutMissing(context: SourceContext, timeout: MaybeNode): boolean {
   if (timeout === undefined) {
     return true;
   }
-  const value = resolvedThrough(context, timeout, ASSERTION_FORMS);
+  const value = resolveConstant(context, timeout);
   if (isUndefined(context, value)) {
     return true;
   }
@@ -135,8 +135,7 @@ function timeoutMissing(context: SourceContext, timeout: MaybeNode): boolean {
 function signalMissing(context: SourceContext, signal: OptionValue): boolean {
   return (
     signal === undefined ||
-    (signal !== UNKNOWN_VALUE &&
-      isNothing(context, resolvedThrough(context, signal, ASSERTION_FORMS)))
+    (signal !== UNKNOWN_VALUE && isNothing(context, resolveConstant(context, signal)))
   );
 }
 

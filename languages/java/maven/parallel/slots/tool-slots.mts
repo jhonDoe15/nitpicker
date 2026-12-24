@@ -9,6 +9,7 @@ const GIB = 1024 ** 3;
 const MEMORY_PER_SLOT = 1.5 * GIB;
 const TOOL_MEMORY_PERCENT = 75;
 const HEAP_GOAL = '-XX:GCTimeRatio=4';
+const SHORT_RUN_COMPILER = '-XX:TieredStopAtLevel=1';
 
 export function toolSlots(cpus = availableParallelism(), memory = plannedMemory()): number {
   const byMemory = Math.floor((memory * TOOL_MEMORY_PERCENT) / 100 / MEMORY_PER_SLOT);
@@ -34,4 +35,9 @@ export function withToolHeap(jvmArgs: readonly string[], slots = toolSlots()): s
 export function javaOptions(slots: number, environment: NodeJS.ProcessEnv): string {
   const own = (environment['JDK_JAVA_OPTIONS'] ?? '').split(/\s+/u).filter((flag) => flag !== '');
   return withToolHeap(own, slots).join(' ');
+}
+
+export function shortRunEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const own = environment['MAVEN_OPTS'] ?? '';
+  return { ...environment, MAVEN_OPTS: `${SHORT_RUN_COMPILER} ${own}`.trim() };
 }

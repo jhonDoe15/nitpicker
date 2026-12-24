@@ -6,7 +6,7 @@ import {
   outermostWrapper as untypedOutermostWrapper,
   scopeChain as untypedScopeChain,
   variableNamed as untypedVariableNamed,
-} from '../analysis/ancestry.mts';
+} from '../analysis/ancestry/ancestry.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import {
   chainOf as untypedChainOf,

@@ -50,8 +50,8 @@ impl Types {
         let (table, index, path) = self.entity_tree(class)?;
         let clause = table.listed(index, "heritageClauses").into_iter().find(|clause| !table.node_text(*clause).starts_with("implements"))?;
         let base = *table.listed(clause, "types").first()?;
-        let found = self.session.types_at(&[table.handle(base, &path)]);
-        let found = self.answered(found).pop().flatten()?;
+        let found = self.session.type_at(&table.handle(base, &path));
+        let found = self.answered(found)?;
         self.entity_class_of(&found)
     }
 }

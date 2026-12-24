@@ -3,7 +3,7 @@ import { isWrittenMember } from '../../rules/analysis/mutations/changed-uses.mts
 import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { globalScopeOf } from '../edits/names.mts';
 import { removingStatement, type FixPlan } from '../support/ranges.mts';
-import { INTL_TYPES } from '../../rules/reuse/construction-kinds.mts';
+import { INTL_TYPES } from '../../rules/reuse/kinds/construction-kinds.mts';
 
 export type Uses = { readonly sites: readonly TSESTree.Node[]; readonly removal?: FixPlan };
 

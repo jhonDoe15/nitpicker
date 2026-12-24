@@ -41,6 +41,23 @@ describe('createRustAnalyzers', () => {
     expect(path.basename(invocation?.args[0] ?? '')).toMatch(/^cli\.m[jt]s$/u);
   });
 
+  it('is told the live project beside the temporary checkout it analyzes', () => {
+    const [analyzer] = createRustAnalyzers();
+
+    const invocation = analyzer?.createInvocation({
+      projectRoot: '/tmp/head',
+      liveProjectRoot: '/work',
+      toolRoot: '/tool',
+    });
+
+    expect(invocation?.args.slice(2)).toEqual([
+      '--project-root',
+      '/tmp/head',
+      '--live-root',
+      '/work',
+    ]);
+  });
+
   it('names the versions of cargo, clippy and rustfmt, and the tools that are missing', () => {
     const bin = temporaryRoot();
     writeFiles(bin, { cargo: FAKE_CARGO });

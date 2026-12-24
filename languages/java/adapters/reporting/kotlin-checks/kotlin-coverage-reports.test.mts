@@ -19,8 +19,8 @@ describe('readJavaFindings with the kotlin preset: coverage and mutation', () =>
 
     expect(jacoco.map(({ rule, path: file }) => [rule, file])).toEqual([
       ['line-coverage', 'src/main/java/demo/Mixed.kt'],
-      ['line-coverage', 'src/main/java/demo/Legacy.java'],
       ['line-coverage', bad],
+      ['line-coverage', 'src/main/java/demo/Legacy.java'],
       ['uncovered-method', bad],
       ['changed-branch-coverage', 'src/main/java/demo/Mixed.kt'],
       ['changed-branch-coverage', bad],

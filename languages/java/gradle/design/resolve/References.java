@@ -3,19 +3,19 @@ package nitpicker.designfacts.resolve;
 import com.sun.source.tree.*;
 import com.sun.source.util.TreeScanner;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class References {
   private final Typer typer;
-  private final Map<FieldInfo, List<MethodInfo>> tables = new IdentityHashMap<>();
+  private final IdentityHashMap<FieldInfo, List<MethodInfo>> tables = new IdentityHashMap<>();
 
   public References(Typer typer) {
     this.typer = typer;
   }
 
-  public MethodInfo resolve(MemberReferenceTree tree, Ctx c, int arity) {
+  public @Nullable MethodInfo resolve(MemberReferenceTree tree, Ctx c, int arity) {
     Tree base = Names.unparen(tree.getQualifierExpression());
     TypeInfo type = qualifier(base, c);
     if (type == null) {
@@ -29,7 +29,7 @@ public final class References {
         type, tree.getName().toString(), new Lookup.Shape(arity, unbound));
   }
 
-  private TypeInfo qualifier(Tree base, Ctx c) {
+  private @Nullable TypeInfo qualifier(Tree base, Ctx c) {
     if (base instanceof IdentifierTree identifier) {
       if (identifier.getName().contentEquals("this")) {
         return c.owner;
@@ -42,7 +42,7 @@ public final class References {
     return named != null ? named : typer.typeOf(base, c).type();
   }
 
-  public List<MethodInfo> table(FieldInfo field) {
+  public List<MethodInfo> table(@Nullable FieldInfo field) {
     if (field == null
         || !field.isStatic
         || !field.isFinal()
@@ -61,13 +61,13 @@ public final class References {
       @Override
       public Void visitMemberReference(MemberReferenceTree tree, Void unused) {
         add(resolve(tree, ctx, Arity.UNKNOWN));
-        return super.visitMemberReference(tree, unused);
+        return super.visitMemberReference(tree, null);
       }
 
       @Override
       public Void visitLambdaExpression(LambdaExpressionTree tree, Void unused) {
         lambdas++;
-        super.visitLambdaExpression(tree, unused);
+        super.visitLambdaExpression(tree, null);
         lambdas--;
         return null;
       }
@@ -77,10 +77,10 @@ public final class References {
         if (lambdas > 0) {
           add(typer.calls.resolve(tree, ctx).target());
         }
-        return super.visitMethodInvocation(tree, unused);
+        return super.visitMethodInvocation(tree, null);
       }
 
-      private void add(MethodInfo method) {
+      private void add(@Nullable MethodInfo method) {
         if (method != null && !found.contains(method)) {
           found.add(method);
         }

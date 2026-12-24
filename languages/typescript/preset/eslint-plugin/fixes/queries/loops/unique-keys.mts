@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
-import { constDefinition, onlySpread } from '../../../rules/typed/syntax-views.mts';
+import { onlySpread } from '../../../rules/typed/syntax-views.mts';
+import { constDefinition } from '../../../rules/analysis/constants/const-definitions.mts';
 
 function isNamed(node: TSESTree.Node, owner: string, method: string): boolean {
   return (

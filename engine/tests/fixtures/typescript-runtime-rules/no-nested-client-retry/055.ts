@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; class A { private client: OpenAI; constructor() { this.client = new OpenAI({ apiKey }); } run() { return pRetry(() => this.client.responses.create({ model })); } }

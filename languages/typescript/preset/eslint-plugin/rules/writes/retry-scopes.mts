@@ -3,7 +3,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { importedBindings, type ImportedBinding } from '../security/imported-names.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { estreeCallView } from '../support/io/call-views.mts';
-import { packageFromPath } from '../support/io/packages.mts';
+import { packageFromPath } from '../support/io/packages/packages.mts';
 import { constantInitializer, nameOf, type SourceCode } from '../typed/node-views.mts';
 
 export type RetryScope = {

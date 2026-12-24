@@ -242,7 +242,7 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/adapters/lint-engine/lint-engine.mts",
-        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts"
       ],
       "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
     },
@@ -378,9 +378,25 @@
     {
       "rule": "nitpicker/no-self-recursion",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/sources/text-sources.mts"
       ],
       "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+      ],
+      "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
+    },
+    {
+      "rule": "nitpicker/no-unguarded-recursion-entry",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
+      ],
+      "reason": "Every turn goes through functionAnswer or answerOf, which count steps and calls against MAX_STEPS and the budget; the EXITS check only ends a statement."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -399,6 +415,16 @@
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
+      "rule": "no-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
       "rule": "@typescript-eslint/no-unsafe-assignment",

@@ -17,7 +17,12 @@ import {
   ONE_WAY_RULE_IDS,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
-import { ONE_WAY_RULES } from '../scan/one-way/one-way-rules.mts';
+import {
+  COROUTINES,
+  ONE_WAY_RULES,
+  POTENTIAL_BUGS,
+  STYLE,
+} from '../scan/one-way/one-way-rules.mts';
 import { expectedMessage, kotlinRuleCases } from './test-support/kotlin-rule-cases.mts';
 import { fileURLToPath } from 'node:url';
 import { repeatedStringLiterals } from '../scan/literals/repeated-strings.mts';
@@ -239,10 +244,10 @@ describe('nitpicker-detekt.yml', () => {
 
     expect(Object.keys(rulesets).toSorted()).toEqual([
       'complexity',
-      'coroutines',
+      COROUTINES,
       'exceptions',
-      'potential-bugs',
-      'style',
+      POTENTIAL_BUGS,
+      STYLE,
     ]);
     expect(ruleSettings).toHaveLength(ONE_WAY_RULE_IDS.length);
     expect(pinnedSettings).toEqual(pinnedSettings.map(() => pinned));
@@ -262,9 +267,9 @@ describe('isBannedSuppression', () => {
     'detekt:potential-bugs:UnsafeCallOnNullableType',
     'detekt.all',
     'detekt:ALL',
-    'style',
+    STYLE,
     'naming',
-    'potential-bugs',
+    POTENTIAL_BUGS,
     'all',
     'ALL',
     'All',

@@ -286,7 +286,7 @@
       "reason": "Loads createOptions, run, the config loader and the resolver caches from the installed knip's dist folder."
     },
     {
-      "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
+      "file": "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts",
       "kind": "repo-files",
       "calls": [
         "import(`${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
@@ -320,7 +320,7 @@
       "reason": "Loads the URL entry-points-runner passes: the preset entry-points analyzer under the policy root."
     },
     {
-      "file": "languages/typescript/adapters/typed/prettier-layers.mts",
+      "file": "languages/typescript/adapters/typed/checks/prettier-layers.mts",
       "kind": "package",
       "calls": ["import(url)"],
       "reason": "Loads the URL its caller passes: prettier's index.mjs from resolveTool('prettier')."

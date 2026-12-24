@@ -14,7 +14,7 @@ import {
   acceptOlderOptions,
   checksWithNewerTypeScript,
 } from '../../../typecheck/removed-options/older-checker.mts';
-import { configuredTargets, MUTATION_REPORT_PATH } from '../mutation-scope.mts';
+import { configuredTargets, MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
 
 export type CompanionTarget = readonly [string | undefined, string];
 

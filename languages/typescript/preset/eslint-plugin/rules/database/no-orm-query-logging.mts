@@ -22,7 +22,7 @@ import {
   ormLocals,
   SEQUELIZE,
   type ModuleScope,
-} from './orm-modules.mts';
+} from './orm/orm-modules.mts';
 import {
   arrayTexts,
   factoryCall,
@@ -36,7 +36,7 @@ import {
   objectOf,
   propertyKey,
   textOf,
-} from './orm-options.mts';
+} from './orm/orm-options.mts';
 
 const QUERY_LEVEL = 'query';
 const LOGGED_LEVELS = new Set<string | undefined>([QUERY_LEVEL, 'all']);

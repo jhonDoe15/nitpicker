@@ -1,13 +1,16 @@
 package nitpicker.designfacts.facts;
 
 import com.sun.source.tree.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class Lombok {
+  private static final String GETTER = "Getter";
   private static final List<String> REPLACING =
       List.of("Setter", "AllArgsConstructor", "Builder", "With", "Data");
 
@@ -29,63 +32,71 @@ public final class Lombok {
       return false;
     }
     try {
-      String text = new String(Files.readAllBytes(config), java.nio.charset.StandardCharsets.UTF_8);
+      String text = new String(Files.readAllBytes(config), StandardCharsets.UTF_8);
       return text.contains("lombok.accessors") || text.contains("lombok.getter");
-    } catch (java.io.IOException unreadable) {
+    } catch (IOException unreadable) {
       return true;
     }
   }
 
-  public static void apply(TypeInfo type, boolean allowed) {
+  public static void apply(TypeInfo type) {
     if (!type.unit.lombok) {
       return;
     }
     ModifiersTree modifiers = type.tree.getModifiers();
     boolean value = Names.hasAnnotation(modifiers, "Value");
     boolean data = Names.hasAnnotation(modifiers, "Data");
-    type.lombokData = value || data;
     String defaults = annotationText(modifiers, "FieldDefaults");
-    type.lombokPrivate = value || defaults.contains("PRIVATE");
-    type.lombokFinal = value || defaults.replace(" ", "").contains("makeFinal=true");
-    type.lombokReplaceable =
+    boolean privateFields = value || defaults.contains("PRIVATE");
+    boolean finalFields = value || defaults.replace(" ", "").contains("makeFinal=true");
+    boolean replaceable =
         !value && REPLACING.stream().anyMatch(name -> Names.hasAnnotation(modifiers, name));
-    if (allowed && !Names.hasAnnotation(modifiers, "Accessors")) {
-      addGetters(type, value || data || Names.hasAnnotation(modifiers, "Getter"));
+    type.annotate(new TypeInfo.Lombok(value || data, privateFields, finalFields, replaceable));
+  }
+
+  public static void addGetters(TypeInfo type) {
+    ModifiersTree classModifiers = type.tree.getModifiers();
+    if (!type.unit.lombok || Names.hasAnnotation(classModifiers, "Accessors")) {
+      return;
+    }
+    boolean wholeClass = type.lombok().data() || Names.hasAnnotation(classModifiers, GETTER);
+    for (FieldInfo field : List.copyOf(type.fields)) {
+      boolean annotated = Names.hasAnnotation(field.tree.getModifiers(), GETTER);
+      if ((annotated || wholeClass) && keepsNames(field)) {
+        addGetter(type, field, flagsFor(levelOf(field, classModifiers)));
+      }
     }
   }
 
-  private static void addGetters(TypeInfo type, boolean wholeClass) {
-    ModifiersTree classModifiers = type.tree.getModifiers();
-    for (FieldInfo field : List.copyOf(type.fields)) {
-      ModifiersTree own = field.tree.getModifiers();
-      boolean annotated = Names.hasAnnotation(own, "Getter");
-      if (field.isStatic || Names.hasAnnotation(own, "Accessors") || !(annotated || wholeClass)) {
-        continue;
-      }
-      String level =
-          annotated ? annotationText(own, "Getter") : annotationText(classModifiers, "Getter");
-      Set<Modifier> flags = flagsFor(level);
-      String name = getterName(field);
-      if (flags != null && !type.declaresGetter(name)) {
-        MethodInfo.Getter getter =
-            new MethodInfo.Getter(
-                name, field.tree.getType(), field.name, flags, type.unit.line(field.tree));
-        type.methods.add(new MethodInfo(type, getter));
-      }
+  private static String levelOf(FieldInfo field, ModifiersTree classModifiers) {
+    ModifiersTree own = field.tree.getModifiers();
+    return annotationText(Names.hasAnnotation(own, GETTER) ? own : classModifiers, GETTER);
+  }
+
+  private static boolean keepsNames(FieldInfo field) {
+    return !(field.isStatic || Names.hasAnnotation(field.tree.getModifiers(), "Accessors"));
+  }
+
+  private static void addGetter(TypeInfo type, FieldInfo field, Set<Modifier> flags) {
+    String name = getterName(field);
+    if (!(flags.isEmpty() || type.declaresGetter(name))) {
+      int line = type.unit.line(field.tree);
+      MethodInfo.Getter getter =
+          new MethodInfo.Getter(name, field.tree.getType(), field.name, flags, line);
+      type.methods.add(new MethodInfo(type, getter));
     }
   }
 
   private static Set<Modifier> flagsFor(String level) {
     if (level.contains("NONE") || level.contains("PRIVATE") || level.contains("PACKAGE")) {
-      return null;
+      return Set.of();
     }
     return Set.of(level.contains("PROTECTED") ? Modifier.PROTECTED : Modifier.PUBLIC);
   }
 
   public static String getterName(FieldInfo field) {
     String name = field.name;
-    boolean primitive =
-        field.tree.getType() != null && field.tree.getType().toString().equals("boolean");
+    boolean primitive = "boolean".equals(String.valueOf(field.tree.getType()));
     if (!primitive) {
       return "get" + Names.capitalize(name);
     }

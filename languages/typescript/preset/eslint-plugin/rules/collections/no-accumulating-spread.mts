@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
-import { TYPE_ASSERTIONS, unwrapOf } from '../typed/syntax-views.mts';
+import { isCallback, TYPE_ASSERTIONS, unwrapOf, type Callback } from '../typed/syntax-views.mts';
 import {
   accumulatingSpreadMessageId,
   accumulatingSpreadMessages,
@@ -10,7 +10,7 @@ import {
   type SpreadMessageId,
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
-import { isFixedShape } from './spread-shapes.mts';
+import { isFixedShape } from './spreads/spread-shapes.mts';
 import { reduceArrayFix } from '../../fixes/collections/reduce/reduce-array-fix.mts';
 import { reduceObjectFix } from '../../fixes/collections/reduce/reduce-object-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
@@ -24,7 +24,7 @@ type VariableDefinition = TSESLint.Scope.Definitions.VariableDefinition;
 type Report = {
   readonly kind: SpreadKind;
   readonly descriptor: { readonly node: TSESTree.Node };
-  readonly callback?: TSESTree.Node;
+  readonly callback?: Callback;
   readonly variable?: Variable;
   readonly primary: boolean;
 };
@@ -120,7 +120,11 @@ function reduceReport(
 ): Report | undefined {
   const fn = definition.node;
   const parameters = formalParameters(fn);
-  if (parameters.length !== 2 || bindingIdentifier(parameters[0]) !== definition.name) {
+  if (
+    !isCallback(fn) ||
+    parameters.length !== 2 ||
+    bindingIdentifier(parameters[0]) !== definition.name
+  ) {
     return undefined;
   }
   const call = fn.parent;
