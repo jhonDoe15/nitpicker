@@ -28,7 +28,6 @@ const get = (overrides = {}) => ({
   name: 'future',
   unit: SECONDS,
   source: { receiver: 'pool', name: 'submit' },
-  visible: true,
   executors: ['pool'],
   threads: [],
   handlers: [{ throws: false, passes: [] }],
@@ -109,19 +108,25 @@ describe('Future.get timeouts in Kotlin', () => {
       'interrupts the thread it runs on',
       get({ threads: ['worker'], stops: [stop('interrupt', 'worker')] }),
     ],
-    [
-      'interrupts a thread for a future from elsewhere',
-      get({ visible: false, executors: [], stops: [stop('interrupt', 'worker')] }),
-    ],
-    [
-      'shuts down an executor for a future from elsewhere',
-      get({ visible: false, executors: [], stops: [stop('shutdownNow', 'executor')] }),
-    ],
     ['rethrows', get({ handlers: [{ throws: true, passes: [] }] })],
     ['hands it to a helper', get({ handlers: [{ throws: false, passes: ['stop'] }] })],
     ['has no timeout handler', get({ handlers: [] })],
   ])('passes a get that %s', (_name, entry) => {
     expect(findingsFor([entry])).toEqual([]);
+  });
+
+  it.each([
+    ['a parameter or a property', undefined],
+    ['a subscription', { receiver: 'bus', name: 'subscribe' }],
+    ['several other futures', { receiver: 'CompletableFuture', name: 'allOf' }],
+  ])('passes a get on %s, which shows no task to stop', (_name, source) => {
+    expect(findingsFor([get({ source, executors: [] })])).toEqual([]);
+  });
+
+  it('reports a get on a scheduled task', () => {
+    const source = { receiver: 'pool', name: 'schedule' };
+
+    expect(findingsFor([get({ source })])).toHaveLength(1);
   });
 
   it.each([

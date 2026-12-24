@@ -270,6 +270,20 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
 
 - `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
   declaration file the compiler resolved, which also finds hoisted and pnpm installs.
+- `npm`, for rules without types: `behaviours::for_source` in the engine and `behaviourForSource` in TypeScript start
+  from the source file and stop at the first step that knows:
+  1. The installed package that Node would load.
+  2. The lockfiles (npm, pnpm, Yarn, `bun.lock`) in the nearest folder that holds one beside a `package.json`, starting
+     at the `package.json` that declares the library and going no further up than the repository. A lockfile counts only
+     when it lists that project. When nothing declares the library, every copy in the lockfile counts.
+  3. The declared range.
+
+  These are unknown: lockfiles or copies that disagree, a version outside the declared range that gives another answer
+  than the range does, and an entry that is not a release of the library (a workspace package, a link or another package
+  under its name). `for_dependency_of` and `behaviourForDependencyOf` ask about a package that only a dependency of the
+  project uses: the copy next to that dependency, or every locked copy. `fixtures/npm-source-cases.json` and
+  `npm-range-cases.json` hold the cases both sides are tested with. Known gap: a Yarn `resolutions` entry that swaps in
+  another package is seen only once the package is installed.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for

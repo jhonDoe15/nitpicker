@@ -40,6 +40,7 @@ pub struct Take {
     pub how: How,
     pub awaited: bool,
     pub unwrapped: bool,
+    pub at: usize,
     pub line: usize,
     pub column: usize,
 }
@@ -56,15 +57,25 @@ impl Take {
             _ => return None,
         };
         let path = path_from_self(view, receiver(view, call)?)?;
-        let (line, column) = view.place(&view.file.text, view.nodes[call as usize].start);
-        Some(Take { path, how, awaited: awaited(view, call), unwrapped: false, line, column })
+        let at = view.nodes[call as usize].start;
+        let (line, column) = view.place(&view.file.text, at);
+        Some(Take { path, how, awaited: awaited(view, call), unwrapped: false, at, line, column })
+    }
+
+    pub fn named(view: &View, value: u32) -> Option<Take> {
+        let text: String = view.text(value).split_whitespace().collect();
+        let at = view.nodes[value as usize].start;
+        let (line, column) = view.place(&view.file.text, at);
+        let path = vec![text];
+        let of_self = path[0].contains("self.");
+        of_self.then_some(Take { path, how: How::Lock, awaited: false, unwrapped: false, at, line, column })
     }
 
     pub fn fits(&self, shared: bool) -> bool {
         shared == (self.how != How::Lock)
     }
 
-    fn waits(&self, library: Library) -> bool {
+    pub fn waits(&self, library: Library) -> bool {
         self.awaited == (library == Library::Tokio)
     }
 
