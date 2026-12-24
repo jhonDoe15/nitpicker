@@ -1,0 +1,84 @@
+{
+  "issue": 4991,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["list-item-fetch"],
+  "runner": "command",
+  "command": ["list-item-fetch", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports a list whose rows each fetch data for their own entry, across the files between the list and the fetch. No wrong reports.",
+  "cases": [
+    {
+      "name": "sentry-monitors-list",
+      "kind": "fix",
+      "repo": "https://github.com/getsentry/sentry",
+      "commit": "6e3b0e7ffe75f1fde77867db2e88578952e4f4f7",
+      "fixed": "394ec1d001e865913bd1942f77559fcbb66f5eac",
+      "files": [
+        "tsconfig.json",
+        "package.json",
+        "static/app/views/detectors",
+        "static/app/views/automations"
+      ],
+      "at": [
+        {
+          "file": "static/app/views/detectors/components/detectorListTable/index.tsx",
+          "lines": [271, 271]
+        }
+      ]
+    },
+    {
+      "name": "sentry-alerts-list",
+      "kind": "fix",
+      "repo": "https://github.com/getsentry/sentry",
+      "commit": "f0051dd5f107236db0d6dbac285f3774ee1479fe",
+      "fixed": "957a393da88a5d71a4aeb5c7158afdf173d57b79",
+      "files": [
+        "tsconfig.json",
+        "package.json",
+        "static/app/views/detectors",
+        "static/app/views/automations"
+      ],
+      "at": [
+        {
+          "file": "static/app/views/automations/components/automationListTable/index.tsx",
+          "lines": [208, 208]
+        }
+      ]
+    },
+    {
+      "name": "sentry-seer-projects",
+      "kind": "sample",
+      "repo": "https://github.com/getsentry/sentry",
+      "commit": "957a393da88a5d71a4aeb5c7158afdf173d57b79",
+      "files": [
+        "tsconfig.json",
+        "package.json",
+        "static/app/components/seer",
+        "static/app/components/events/autofix/preferences",
+        "static/app/utils/project",
+        "static/app/utils/api"
+      ]
+    },
+    {
+      "name": "supabase-team-page",
+      "kind": "sample",
+      "repo": "https://github.com/supabase/supabase",
+      "commit": "9b1dddde11fe616afff4b9492d57311390f9d194",
+      "files": [
+        "apps/studio/components/interfaces/Organization",
+        "apps/studio/data",
+        "apps/studio/hooks",
+        "apps/studio/tsconfig.json",
+        "apps/studio/package.json",
+        "packages/tsconfig"
+      ]
+    }
+  ]
+}

@@ -160,3 +160,17 @@ describe('race reports', () => {
     );
   });
 });
+
+describe('race reports with one access or an unknown file', () => {
+  it('describes a race that names a single access', () => {
+    const [finding] = raceFindings([{ accesses: [ADD], test: '' }]);
+    expect(finding?.message).toBe(
+      'Data race: write in cart.(*Counter).Add (cart/counter.go:5) touch the same memory from two goroutines without synchronization. Guard the shared value with a sync.Mutex, make it a sync/atomic value, or hand it over through a channel.',
+    );
+  });
+
+  it('places no frame from a module it cannot trim', () => {
+    const trimmed = REPORT.replaceAll('/work/my shop/', 'other.org/lib/');
+    expect(parseRaces(trimmed, MODULE)[0]?.map(({ file }) => file)).toEqual([undefined, undefined]);
+  });
+});
