@@ -1,0 +1,92 @@
+=== what is made is not what was looked for
+--- src/orders.ts
+import { findCoupon, createOrder } from './shop';
+export async function order(code: string) {
+  const coupon = await findCoupon(code).catch(() => null);
+  if (!coupon) return createOrder({ discount: 0 });
+  return createOrder({ discount: coupon.discount });
+}
+=== a limit that lets calls through when it cannot count
+--- src/register.ts
+import { checkLimit, registerClient } from './clients';
+export async function register(ip: string) {
+  const limited = await checkLimit(ip).catch(() => null);
+  if (limited) return limited;
+  return registerClient(ip);
+}
+=== the helper comes from a package
+--- src/reset.ts
+import { sessionsOf, revokeSession } from '@acme/sessions';
+export async function signOut(userId: string) {
+  for (const session of await sessionsOf(userId)) await revokeSession(session.id);
+  return { ok: true };
+}
+=== the object is saved somewhere else
+--- src/export.ts
+import { getProfile } from './profiles';
+import { reports } from './reports';
+export async function exportProfile(id: string) {
+  const profile = await getProfile(id).catch(() => ({}));
+  await reports.save({ ...profile, exported: true });
+}
+=== the answer tells how many there were
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  for (const session of sessions) await revokeSession(session.id);
+  return { revoked: sessions.length };
+}
+=== the helper is never called
+--- src/sessions.ts
+import { db } from './db';
+export const sessionsOf = (userId: string) => db.session.findMany({ where: { userId } }).catch(() => []);
+=== an answer is no stored thing
+--- src/calls.ts
+import { createCallNotFoundResponse, getCall } from './calls-store';
+export async function confirm(id: string) {
+  const existing = await getCall(id).catch(() => null);
+  if (!existing) return createCallNotFoundResponse(id);
+  return Response.json(existing);
+}
+=== a default object is built and not stored
+--- src/settings.ts
+import { getSettings, createDefaultSettings } from './settings-store';
+export async function settingsOf(id: string) {
+  const settings = await getSettings(id).catch(() => null);
+  return settings ?? createDefaultSettings();
+}
+=== the name says existing and something else is made
+--- src/login.ts
+import { findUser, createLoginAttempt } from './users';
+export async function login(email: string) {
+  const existing = await findUser(email).catch(() => null);
+  if (!existing) {
+    await createLoginAttempt({ email, ok: false });
+    return { error: 'Unknown user' };
+  }
+  return { user: existing };
+}
+=== a success with the number beside it
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true, revoked: sessions.length };
+}
+=== a zero may be a real count
+--- src/seats.ts
+import { countSeats, createSeat } from './seats-store';
+export async function firstSeat(team: string) {
+  const existing = await countSeats(team).catch(() => 0);
+  if (existing === 0) await createSeat(team);
+}
+=== the handler is a function that the file does not show
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(console.error);
+  for (const session of sessions ?? []) await revokeSession(session.id);
+  return { ok: true };
+}
