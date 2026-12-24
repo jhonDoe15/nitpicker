@@ -11,6 +11,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
+  'server-action-without-auth': [
+    "A Next.js server action (an exported function of a `'use server'` module) that updates or deletes the record whose id it is given and never asks who is signed in, in an app where most writing actions do ask.",
+    'Next.js gives every action that browser code imports a public address. A protected page around the button does not protect it, so anyone can change or delete the record of someone else.',
+    'Check who is signed in first, as the other actions do, and check that this user may change this record, for example with the user id in the `where`.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',

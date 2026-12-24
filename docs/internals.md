@@ -401,6 +401,40 @@ It does not see names that are not all upper case, private names handed to a loo
 `globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
 have their own rules for names and are not read.
 
+## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
+
+`nitpicker-engine server-action-without-auth --out <file> --project <folder> --files <list>` reads the listed files
+that start with `'use server'`, by the package they belong to, and follows each exported function through the
+project's own modules: everything it mentions, and what that mentions in turn. An action of an app falls into one of
+these groups:
+
+- it asks who is signed in: something it reaches calls a function named like `auth`, `requireUser`, `withAuth` or
+  `getSession`, or `getUser()` without arguments;
+- nobody can tell: it reaches a name or package that may have to do with the caller (`cookies`, `permission`, `owner`,
+  `token`), or calls an import that cannot be resolved;
+- it asks nothing, and it changes stored records.
+
+The actions of the last group are reported when three or more writing actions of the app ask, and they are more than
+half of all that write. Such an action must also itself update or delete a record by an id (`id`, `userId`, `slug`)
+that comes from its parameters. The rule knows Prisma, Drizzle, Kysely, Mongoose, Supabase, Firestore's
+`collection().doc()` and SQL text. Each finding has the name of the action in `data.subject`, or the name of its file
+for a default export without one.
+
+It stays silent for:
+
+- an action that no component or hook imports, also through a barrel, because Next.js gives it no address;
+- an action that only creates, or only moves a counter (`views: { increment: 1 }`, `lastSeenAt: new Date()`);
+- a filter on a secret (`token`, `code`, `password`), and an action that reads one or runs in development only;
+- names that start like part of signing in or like something visitors do (`signUp`, `verify`, `subscribe`, `accept`,
+  `track`, `vote`), and names with `guest`, `anonymous`, `newsletter`, `waitlist`, `cart`, `cron` or `demo`;
+- a Supabase client that acts as the signed-in user, because the database checks. A client made with the service role
+  key, or named after one, counts as a write.
+
+It does not see actions declared inside a component, a change by id that the action leaves to a helper, checks in
+`proxy.ts` or `middleware.ts` (a check there covers pages, and an action can be called from any page that is open), or
+an action that checks who is signed in but not whether the record is theirs. Like the other `structure` rules it reads
+the configured source roots only.
+
 ## Props kept in state (`engine/src/typescript/stale_copy/`)
 
 `nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and

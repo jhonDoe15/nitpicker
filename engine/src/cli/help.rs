@@ -172,6 +172,8 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
     [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("list-item-fetch", "list rows that each fetch their own data", "\
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
+    internal("server-action-without-auth", "server actions that change a record without a sign-in check", "\
+nitpicker-engine server-action-without-auth --out <file> --project <folder> --files <list>"),
     internal("undefined-client-env", "environment variables that are undefined in browser code", "\
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
     internal("stale-prop-copy", "children that keep a prop their parent has replaced", "\

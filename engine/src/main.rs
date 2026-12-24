@@ -70,6 +70,7 @@ fn run(command: &str, rest: &[String]) {
         "stated-values" => stated::run(rest),
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
+        "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),

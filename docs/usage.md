@@ -2233,6 +2233,9 @@ remove it. The same rules run on every preset whose column in the
 - `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
   and reads an environment variable that the bundler leaves undefined there, often in a shared module that
   a client component imports.
+- `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
+  record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
+  that the action leaves to a helper is not followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
