@@ -77,12 +77,21 @@ function mentioned(sources: readonly Source[], name: string, except: string): bo
   return sources.some(({ path, text }) => path !== except && word.test(text));
 }
 
+function onlyUsedInCode(
+  sources: readonly Source[],
+  { path, text }: Source,
+  simple: string,
+): boolean {
+  const { code } = scanKotlinSource(text);
+  const inCode = [...code.matchAll(codeWord(simple, 'gu'))].length;
+  const inText = [...text.matchAll(wordPattern(simple, 'gu'))].length;
+  return inCode === inText && !mentioned(sources, simple, path);
+}
+
 function renameable({ sources, source, read }: Context, simple: string, target: string): boolean {
   const { path, text } = source;
   const to = path.replace(new RegExp(`${escapeRegExp(simple)}\\.kt$`, 'u'), () => `${target}.kt`);
   const { code } = scanKotlinSource(text);
-  const inCode = [...code.matchAll(codeWord(simple, 'gu'))].length;
-  const inText = [...text.matchAll(wordPattern(simple, 'gu'))].length;
   return (
     TEST_DECLARATION.test(text) &&
     !isAbstract(text, simple) &&
@@ -91,8 +100,7 @@ function renameable({ sources, source, read }: Context, simple: string, target: 
     read(to) === undefined &&
     !declares(sources, target) &&
     !wordPattern(target, 'u').test(text) &&
-    inCode === inText &&
-    !mentioned(sources, simple, path)
+    onlyUsedInCode(sources, source, simple)
   );
 }
 

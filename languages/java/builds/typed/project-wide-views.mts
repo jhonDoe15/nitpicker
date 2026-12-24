@@ -1,4 +1,3 @@
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { CouplingFeatures } from '../../adapters/metrics/java-coupling-types.mts';
 import { readCouplingFindings, parseJdeps } from '../../adapters/metrics/java-coupling.mts';
 import { readFeatureGraph } from '../../adapters/features/feature-findings.mts';
@@ -114,25 +113,9 @@ export function jdepsEdges(text: string): JdeEdge[] {
 }
 export const couplingFindingsOf: (reportRoot: string, options: CouplingOptions) => JavaFinding[] =
   readCouplingFindings;
-export const kotlinMetricsOf: (reportRoot: string) => unknown = readKotlinMetrics;
-function stringMap(value: unknown): Map<string, string> {
-  const entries = value instanceof Map ? [...value] : [];
-  return new Map(
-    entries.flatMap((entry: unknown): [string, string][] => {
-      const key: unknown = Array.isArray(entry) ? entry[0] : undefined;
-      const text: unknown = Array.isArray(entry) ? entry[1] : undefined;
-      return typeof key === 'string' && typeof text === 'string' ? [[key, text]] : [];
-    }),
-  );
-}
-
-export function kotlinNodesOf(metrics: unknown): KotlinNodes {
-  const nodes = callUntyped(kotlinModules, metrics);
-  return {
-    moduleOf: stringMap(fieldOf(nodes, 'moduleOf')),
-    fileOf: stringMap(fieldOf(nodes, 'fileOf')),
-  };
-}
+type KotlinMetrics = Parameters<typeof kotlinModules>[0];
+export const kotlinMetricsOf: (reportRoot: string) => KotlinMetrics = readKotlinMetrics;
+export const kotlinNodesOf: (metrics: KotlinMetrics) => KotlinNodes = kotlinModules;
 export const fileLimitFindings: (projectRoot: string, options: FileLimits) => JavaFinding[] =
   readJavaFileLimitFindings;
 export const featureGraphOf: (

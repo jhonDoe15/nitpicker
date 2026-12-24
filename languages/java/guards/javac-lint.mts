@@ -90,10 +90,10 @@ export function parseLintWarnings(text: string): LintWarning[] {
       ? []
       : [
           {
-            file: match[1] ?? '',
+            file: String(match[1]),
             line: Number(match[2]),
-            rule: match[3] ?? '',
-            text: match[4] ?? '',
+            rule: String(match[3]),
+            text: String(match[4]),
           },
         ];
   });

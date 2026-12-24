@@ -16,7 +16,7 @@ export function isAbstract(
 const NAME_LITERAL = /"([\w$]+(?:\.[\w$]+)*)"/gu;
 
 export function namesProductionCode(text: string, names: ReadonlySet<string>): boolean {
-  return [...text.matchAll(NAME_LITERAL)].some((match) => names.has(match[1] ?? ''));
+  return [...text.matchAll(NAME_LITERAL)].some((match) => names.has(textOf(match[1])));
 }
 
 const RESOURCE_LITERAL = /"(?:classpath\*?:)?([\w.\-+@/]*[\w.\-+@])"/gu;

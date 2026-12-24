@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,5 +93,18 @@ describe('probeJava', () => {
     expect(
       [first.error?.message, second.error?.message].every((message) => message?.includes('ENOENT')),
     ).toBe(true);
+  });
+});
+
+describe('a damaged probe cache entry', () => {
+  it('is probed again and replaced', () => {
+    const { java, runs } = countingJava();
+    probeJava(java, ['-version'], spawnSync);
+    const cache = path.join(String(process.env['XDG_CACHE_HOME']), 'nitpicker', 'java-probes');
+    const [entry = ''] = readdirSync(cache);
+    writeFileSync(path.join(cache, entry), '{"stdout":1,"stderr":null}');
+
+    expect(probeJava(java, ['-version'], spawnSync).stderr).toBe('openjdk version "21.0.1"\n');
+    expect(runs()).toBe(2);
   });
 });

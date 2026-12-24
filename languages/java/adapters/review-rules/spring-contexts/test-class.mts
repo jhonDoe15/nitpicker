@@ -1,3 +1,5 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { bracketLayout, tokenizeJvm } from '../../reuse/source/tokens/jvm-tokens.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
@@ -40,12 +42,12 @@ function dottedEnd(tokens: readonly Token[], from: number): number {
       positions.push(end + 2);
     }
   }
-  return positions.at(-1) ?? from + 1;
+  return lastOf(positions, from + 1);
 }
 
 function annotationAt(tokens: readonly Token[], layout: Layout, at: number): Annotation {
   const nameEnd = dottedEnd(tokens, at + 1);
-  const name = tokens[nameEnd - 1]?.text ?? '';
+  const name = textAt(tokens, nameEnd - 1);
   const close = tokens[nameEnd]?.text === '(' ? layout.close.get(nameEnd) : undefined;
   const end = close === undefined ? nameEnd : close + 1;
   const written = tokens
@@ -78,14 +80,14 @@ function afterAnnotations(tokens: readonly Token[], layout: Layout, from: number
       positions.push(annotationAt(tokens, layout, at).end);
     }
   }
-  return positions.at(-1) ?? from;
+  return lastOf(positions, from);
 }
 
 function mockedType(tokens: readonly Token[], layout: Layout, annotation: Annotation): string {
   const from = afterAnnotations(tokens, layout, annotation.end);
   const end = tokens.findIndex((token, at) => at >= from && DECLARATION_ENDS.has(token.text));
   return tokens
-    .slice(from, end === -1 ? from : end)
+    .slice(from, Math.max(from, end))
     .filter((token) => !MODIFIERS.has(token.text))
     .slice(0, -1)
     .map((token) => token.text)

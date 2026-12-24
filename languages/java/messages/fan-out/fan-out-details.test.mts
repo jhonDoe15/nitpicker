@@ -209,3 +209,13 @@ describe('pmd/UnboundedReactiveFanOut', () => {
     );
   });
 });
+
+describe('a fan-out finding whose file is gone', () => {
+  it('keeps its generic message', () => {
+    const findings = [finding(1)];
+
+    expect(withFanOutDetails(findings, { projectRoot: projectWith('') + '/gone' })).toEqual(
+      findings,
+    );
+  });
+});

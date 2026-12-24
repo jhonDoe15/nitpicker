@@ -2,6 +2,7 @@ import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex, enclosingOpen, matchingOpenParen } from '../shared/kotlin-scan.mts';
 import type { KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
+import { captured } from '../shared/captured.mts';
 
 const COLLECTION =
   /(?<![\w.$`])(?:java\.lang\.)?(?:(System)\s*\.\s*gc|(Runtime)\s*\.\s*getRuntime\s*\(\s*\)\s*\.\s*gc)\s*\(\s*\)/gu;
@@ -13,10 +14,11 @@ const STATEMENT_ENDS = /[\w)\]"'}{;]/u;
 const OPEN_KEYWORD = /\b(?:else|do|try|finally|return|throw|in|is|as|if|while|for|when)$/u;
 const CONTROL_HEADER = /\b(?:if|for|while|when|catch)\s*$/u;
 const FUNCTION_HEADER = /(?<![\w.])fun\s/u;
+const SEPARATOR = /[ \t]*;?/uy;
 
 function shadowedNames(code: string): ReadonlySet<string> {
   const found = [...code.matchAll(SHADOWING_IMPORT), ...code.matchAll(SHADOWING_TYPE)];
-  return new Set(found.map((match) => match[1] ?? ''));
+  return new Set(found.map((match) => captured(match, 1)));
 }
 
 function startsStatement(code: string, start: number): boolean {
@@ -68,24 +70,33 @@ function trailingComment({ comments, source }: ScannedKotlin, from: number, end:
   return comment !== undefined && source.startsWith('//', comment.start) ? comment.end : from;
 }
 
+function lineAfter(
+  code: string,
+  end: number,
+): { readonly stop: number; readonly end: number; readonly blank: boolean } | undefined {
+  SEPARATOR.lastIndex = end;
+  SEPARATOR.test(code);
+  const stop = SEPARATOR.lastIndex;
+  const rest = lineRest(code, stop);
+  const closes = code.slice(stop, rest.end).trimStart().startsWith('}');
+  if (!(rest.blank || closes || code.slice(end, stop).includes(';'))) {
+    return undefined;
+  }
+  return rest.blank && continuesNextLine(code, rest.end) ? undefined : { stop, ...rest };
+}
+
 function standalone(scanned: ScannedKotlin, start: number, end: number): number | undefined {
   const { code } = scanned;
   if (!startsStatement(code, start)) {
     return undefined;
   }
-  let stop = end;
-  const spaces = /^[ \t]*;?/u.exec(code.slice(end))?.[0] ?? '';
-  stop += spaces.length;
-  const rest = lineRest(code, stop);
-  const closes = code.slice(stop, rest.end).trimStart().startsWith('}');
-  if (!(rest.blank || closes || spaces.includes(';'))) {
+  const line = lineAfter(code, end);
+  if (line === undefined) {
     return undefined;
   }
-  if (rest.blank && continuesNextLine(code, rest.end)) {
-    return undefined;
-  }
-  const after = rest.blank ? trailingComment(scanned, stop, rest.end) : stop;
-  return leavesBlockUsable(code, Math.max(stop, after)) ? Math.max(stop, after) : undefined;
+  const after = line.blank ? trailingComment(scanned, line.stop, line.end) : line.stop;
+  const cut = Math.max(line.stop, after);
+  return leavesBlockUsable(code, cut) ? cut : undefined;
 }
 
 function explicitCollections(scanned: ScannedKotlin): KotlinFound[] {

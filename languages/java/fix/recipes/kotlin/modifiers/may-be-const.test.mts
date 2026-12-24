@@ -58,3 +58,9 @@ describe('mayBeConstRecipe', () => {
     expect(mayBeConstReviewRecipe.safety).toBe('review');
   });
 });
+
+describe('mayBeConstRecipe on the last line of a file', () => {
+  it('adds const to a property that ends without a line break', () => {
+    expect(fix('private val A = 1')).toBe('private const val A = 1');
+  });
+});

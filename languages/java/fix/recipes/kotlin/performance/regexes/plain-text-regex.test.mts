@@ -131,3 +131,22 @@ describe('plainTextRegexRecipe', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('plainTextRegexRecipe receiver types', () => {
+  it('splits a CharSequence or a string literal value by plain text', () => {
+    expect(fix('fun g(c: CharSequence) { c.split(Regex("a")) }')).toBe(
+      'fun g(c: CharSequence) { c.split("a") }',
+    );
+    expect(fix('fun g() {\n    val v = "x"\n    v.split(Regex("a"))\n}')).toBe(
+      'fun g() {\n    val v = "x"\n    v.split("a")\n}',
+    );
+  });
+  it.each([
+    'fun g(n: Int) {\n    val v = n\n    v.split(Regex("a"))\n}',
+    'fun g(b: StringBuilder) { b.split(Regex("a")) }',
+    'fun g() { for (v in list) v.split(Regex("a")) }',
+    'fun g(s: Int) { s.split(Regex("a")) }',
+  ])('keeps a regex on a receiver that may not be text: %s', (text) => {
+    expect(fix(text)).toBe(text);
+  });
+});

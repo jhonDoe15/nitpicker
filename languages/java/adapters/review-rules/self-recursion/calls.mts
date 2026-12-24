@@ -1,5 +1,5 @@
 import { textAt } from '../../reuse/source/jvm-members.mts';
-import { partnerAt } from '../hidden-fields/own-regions.mts';
+import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import { callTarget } from './overloads.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
@@ -48,15 +48,15 @@ function framesByName(source: SourceFile): Map<string, Frame[]> {
 }
 
 function isDeferred(source: SourceFile, index: number): boolean {
-  const opens = [source.opener[index] ?? -1];
+  const opens = [openerAt(source, index)];
   for (const open of opens) {
     if (open < 0) {
       return false;
     }
-    if (source.tokens[open]?.text === '(' && DEFERRING.has(source.tokens[open - 1]?.text ?? '')) {
+    if (textAt(source.tokens, open) === '(' && DEFERRING.has(textAt(source.tokens, open - 1))) {
       return true;
     }
-    opens.push(source.opener[open] ?? -1);
+    opens.push(openerAt(source, open));
   }
   return false;
 }
@@ -108,7 +108,7 @@ function classAt(source: SourceFile, open: number): OwnClass | undefined {
 
 function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
   const classes: OwnClass[] = [];
-  const opens = [source.opener[index] ?? -1];
+  const opens = [openerAt(source, index)];
   for (const open of opens) {
     if (open < 0) {
       return classes;
@@ -117,30 +117,38 @@ function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
     if (found !== undefined) {
       classes.push(found);
     }
-    opens.push(source.opener[open] ?? -1);
+    opens.push(openerAt(source, open));
   }
   return classes;
+}
+
+function lambdaOwner(source: SourceFile, open: number, receiver: string): string | undefined {
+  const { tokens } = source;
+  const own =
+    receiver === 'it' ||
+    (textAt(tokens, open + 1) === receiver && textAt(tokens, open + 2) === '->');
+  const lambda = textAt(tokens, open) === '{' && own && textAt(tokens, open - 2) === '.';
+  return lambda ? textAt(tokens, open - QUALIFIER_END) : undefined;
 }
 
 function elementSources(source: SourceFile, index: number, receiver: string): string[] {
   const { tokens } = source;
   const found: string[] = [];
-  const opens = [source.opener[index] ?? -1];
+  const opens = [openerAt(source, index)];
   for (const open of opens) {
     if (open < 0) {
       break;
     }
-    const own =
-      receiver === 'it' || (tokens[open + 1]?.text === receiver && tokens[open + 2]?.text === '->');
-    if (tokens[open]?.text === '{' && own && tokens[open - 2]?.text === '.') {
-      found.push(tokens[open - QUALIFIER_END]?.text ?? '');
+    const owner = lambdaOwner(source, open, receiver);
+    if (owner !== undefined) {
+      found.push(owner);
     }
-    opens.push(source.opener[open] ?? -1);
+    opens.push(openerAt(source, open));
   }
   const loop = tokens.findIndex(
-    (token, at) => token.text === receiver && tokens[at + 1]?.text === 'in' && at < index,
+    (token, at) => token.text === receiver && textAt(tokens, at + 1) === 'in' && at < index,
   );
-  return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
+  return loop >= 0 ? [...found, textAt(tokens, loop + 2)] : found;
 }
 
 function isPackagePart(source: SourceFile, at: number): boolean {
@@ -224,7 +232,7 @@ function ownCall(source: SourceFile, index: number, caller: Frame): boolean {
 function isPlain(source: SourceFile, index: number, caller: Frame): boolean {
   const before = source.tokens[index - 1]?.text;
   const own = before !== '.' || source.tokens[index - 2]?.text === 'this';
-  return own && (source.opener[index] ?? -1) === caller.body.from - 1;
+  return own && openerAt(source, index) === caller.body.from - 1;
 }
 
 export function callsOf(source: SourceFile): Call[] {
@@ -233,7 +241,7 @@ export function callsOf(source: SourceFile): Call[] {
   return source.tokens.flatMap((token, index): Call[] => {
     const open = index + 1;
     const frames = byName.get(token.text);
-    const previous = source.tokens[index - 1]?.text ?? '';
+    const previous = textAt(source.tokens, index - 1);
     if (
       frames === undefined ||
       source.tokens[open]?.text !== '(' ||

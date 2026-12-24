@@ -94,7 +94,7 @@ export function styleOf(tools: unknown, conventions: unknown): KotlinStyle | und
 export function pinnedKotlinTools(): KotlinPinned {
   const pinned = readPinnedTools();
   function pin(name: string): string {
-    return pinned[name] ?? '';
+    return textOf(pinned[name]);
   }
   return {
     ktlint: pin('ktlint'),

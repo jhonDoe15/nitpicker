@@ -106,23 +106,15 @@ function findingsByFile(
   report: unknown,
   judged: readonly Judged[],
 ): { test: string; category: unknown; sourceHash: string }[] {
-  const byNode = new Map(judged.map((test) => [test.node, test]));
   const files = new Map(
-    listOf(fieldOf(report, 'findings')).flatMap((finding) => {
-      const found = byNode.get(textOf(fieldOf(finding, 'test')));
-      return found === undefined
-        ? []
-        : [
-            [
-              found.file,
-              {
-                test: found.file,
-                category: fieldOf(finding, 'category'),
-                sourceHash: found.sourceHash,
-              },
-            ] as const,
-          ];
-    }),
+    listOf(fieldOf(report, 'findings')).flatMap((finding) =>
+      judged
+        .filter(({ node }) => node === textOf(fieldOf(finding, 'test')))
+        .map(({ file, sourceHash }) => {
+          const category = fieldOf(finding, 'category');
+          return [file, { test: file, category, sourceHash }] as const;
+        }),
+    ),
   );
   return [...files.values()].toSorted((left, right) => left.test.localeCompare(right.test));
 }

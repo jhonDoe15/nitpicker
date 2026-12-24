@@ -134,3 +134,28 @@ describe('compiledProgram', () => {
     ).toEqual([]);
   });
 });
+
+describe('the JDK identity of a helper program', () => {
+  const identityFrom = (status: number, stderr: string) => () =>
+    compiledProgram({
+      tool: 'The effects engine',
+      name: 'effects',
+      sources: [],
+      version: '1',
+      libraries: [],
+      cwd: temporary('nitpicker-programs-identity-'),
+      spawn: () => spawnResult({ status, stderr }),
+    });
+
+  it('is refused with what java printed when java -version fails', () => {
+    expect(identityFrom(1, 'Unrecognized option')).toThrow(
+      'The effects engine need the JDK identity, but java -version failed: Unrecognized option',
+    );
+  });
+
+  it('is refused when java reports no version property', () => {
+    expect(identityFrom(0, '    java.vendor = Acme\n')).toThrow(
+      'The effects engine need the JDK identity, but java reported no java.version',
+    );
+  });
+});

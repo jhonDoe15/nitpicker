@@ -26,19 +26,7 @@ type Block = {
   readonly isEnum: (name: string) => boolean;
 };
 
-function readsConfiguration(block: Block, value: string): boolean {
-  if (new RegExp(`^${LITERAL}$`, 'u').test(value)) {
-    return true;
-  }
-  const [, owner, conversion, inner] = CONVERSION.exec(value) ?? [];
-  if (owner !== undefined) {
-    const converts = BOXED.has(owner) || (conversion === 'valueOf' && block.isEnum(owner));
-    return converts && readsConfiguration(block, String(inner).trim());
-  }
-  const system = SYSTEM.exec(value)?.[1];
-  if (system !== undefined) {
-    return LITERALS.test(system.trim());
-  }
+function getsConfiguration(block: Block, value: string): boolean {
   const [, receiver, method, keys] = GETTER.exec(value) ?? [];
   if (
     receiver === undefined ||
@@ -56,6 +44,23 @@ function readsConfiguration(block: Block, value: string): boolean {
         : CONFIGURATION.test(type),
     )
   );
+}
+
+function readsSource(block: Block, value: string): boolean {
+  const system = SYSTEM.exec(value)?.[1];
+  return system === undefined ? getsConfiguration(block, value) : LITERALS.test(system.trim());
+}
+
+function readsConfiguration(block: Block, value: string): boolean {
+  if (new RegExp(`^${LITERAL}$`, 'u').test(value)) {
+    return true;
+  }
+  const [, owner, conversion, inner] = CONVERSION.exec(value) ?? [];
+  if (owner !== undefined) {
+    const converts = BOXED.has(owner) || (conversion === 'valueOf' && block.isEnum(owner));
+    return converts && readsConfiguration(block, String(inner).trim());
+  }
+  return readsSource(block, value);
 }
 
 function immutable(block: Block, field: string): boolean {

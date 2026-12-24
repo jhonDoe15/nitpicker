@@ -90,7 +90,7 @@ function structureFunctions(structure: unknown): FunctionUnit[] {
       return {
         ccn: complexity,
         file: textOf(fieldOf(entry, 'file')),
-        name: name.split('.').at(-1) ?? name,
+        name: String(name.split('.').at(-1)),
         longName: signature,
         signature,
         parameterTypes: fieldOf(entry, 'parameterTypes'),

@@ -145,7 +145,7 @@ function readRuleset(file: string): string {
 
 function messageText(raw: string): string {
   return raw
-    .replaceAll(ENTITY, (entity) => ENTITIES[entity] ?? entity)
+    .replaceAll(ENTITY, (entity) => String(ENTITIES[entity]))
     .replaceAll(QUOTED_BRACE, '$1')
     .replaceAll(DOUBLED_QUOTE, "'");
 }

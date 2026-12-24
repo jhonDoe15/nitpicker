@@ -102,7 +102,7 @@ function formatterOrigin(entry: DetectedEntry, declared: Declared | undefined): 
 }
 
 function formatterName({ formatter, aosp }: Origin): string {
-  return `${FORMATTER_NAMES[formatter] ?? ''}${aosp ? ' --aosp' : ''}`;
+  return `${String(FORMATTER_NAMES[formatter])}${aosp ? ' --aosp' : ''}`;
 }
 
 function fixedChoices({ formatter, declared, aosp }: Origin): Record<string, string> {
@@ -137,7 +137,7 @@ function contradictions(fixed: Record<string, string>, detected: Detected): Cont
 function contradictionError(origin: Origin, { id, choice, entry }: Contradiction): Error {
   const shown = textOf(entry.choice);
   return configError(
-    `"conventions.${id}" is "${shown}", but ${formatterName(origin)} (${origin.hard ?? ''}) fixes it at "${choice}". Remove the pin, or pin "conventions.${JAVA_FORMATTER}" to "none"`,
+    `"conventions.${id}" is "${shown}", but ${formatterName(origin)} (${String(origin.hard)}) fixes it at "${choice}". Remove the pin, or pin "conventions.${JAVA_FORMATTER}" to "none"`,
     undefined,
   );
 }

@@ -321,4 +321,20 @@ class Tracking implements Input {
     });
     expect(found).toEqual([]);
   });
+
+  it('reads an interface inherited twice once', () => {
+    const found = scan({
+      Base: 'interface Base { default boolean ready() { return true; } }',
+      Left: 'interface Left extends Base { void close(); }',
+      Right: 'interface Right extends Base { void open(); }',
+      Input: 'interface Input extends Left, Right { }',
+      Tracking: `class Tracking implements Input {
+  private final Input inner;
+  public void close() { inner.close(); }
+  public void open() { inner.open(); }
+}`,
+    });
+
+    expect(found.map(({ symbol }) => symbol)).toEqual(['Tracking']);
+  });
 });

@@ -96,26 +96,40 @@ function argumentFileTokens(args: readonly string[]): string[] | undefined {
     : parsed.flat().filter((t) => t !== undefined);
 }
 
+function providerOf(command: string): { name: string; java: string } | undefined {
+  const name = path.basename(command).replace(WINDOWS_SUFFIX, '');
+  const binary = HOSTED_PROVIDERS.has(name) ? locateBinary(command) : undefined;
+  if (binary === undefined) {
+    return undefined;
+  }
+  const java = path.join(path.dirname(binary), 'java');
+  return existsSync(java) ? { name, java } : undefined;
+}
+
+function servable(options: ToolOptions): boolean {
+  const stdout = Array.isArray(options.stdio) ? options.stdio[1] : undefined;
+  return (
+    onlyPlainOptions(options, ['stdio', 'stdoutFile']) &&
+    (typeof stdout !== 'number' || options.stdoutFile !== undefined)
+  );
+}
+
 function hostedProvider(
   command: string,
   args: readonly string[],
   options: ToolOptions,
 ): SpawnSyncReturns<string> | undefined {
-  const name = path.basename(command).replace(WINDOWS_SUFFIX, '');
-  const binary = HOSTED_PROVIDERS.has(name) ? locateBinary(command) : undefined;
-  const java = binary === undefined ? undefined : path.join(path.dirname(binary), 'java');
-  const stdout = Array.isArray(options.stdio) ? options.stdio[1] : undefined;
+  const provider = providerOf(command);
   const fileTokens = argumentFileTokens(args);
   if (
+    provider === undefined ||
     fileTokens === undefined ||
-    !onlyPlainOptions(options, ['stdio', 'stdoutFile']) ||
-    java === undefined ||
-    !existsSync(java) ||
     typeof options.cwd !== 'string' ||
-    (typeof stdout === 'number' && options.stdoutFile === undefined)
+    !servable(options)
   ) {
     return undefined;
   }
+  const { name, java } = provider;
   return dispatchToHost({
     java,
     jvmArgs: [],

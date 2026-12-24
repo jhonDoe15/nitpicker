@@ -104,6 +104,19 @@ describe('--fix for Java', () => {
     );
     expect(result.notes).toEqual([`palantir-java-format rewrote ${JAVA}/New.java`]);
   });
+  it('leaves the files of a build that enforces Spring Java Format to the build', async () => {
+    const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
+
+    const result = await fix(repository, fakeJvmTools(), {
+      headPolicy: { conventions: { 'java.formatter': 'spring' } },
+    });
+
+    expect(result.notes).toEqual([
+      'The build enforces Spring Java Format (conventions "java.formatter" is "spring"), which nitpicker does not run, so Java files were not rewritten: run its apply goal or format task',
+    ]);
+    expect(read(repository, `${JAVA}/New.java`)).toBe('class  New {}\n');
+  });
+
   it('rewrites nothing and says so when the project runs no Java formatter', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
@@ -201,6 +214,27 @@ describe('--fix for Java', () => {
     ]);
     expect(readFileSync(path.join(repository.root, JAVA, 'Latin.java'))).toEqual(latin1);
   });
+  it.each([
+    ['adds a test task to a build file for the selected rule', [], true],
+    ['leaves an excluded build file alone', ['build.gradle'], false],
+  ])('%s', async (_case, exclude, registered) => {
+    const test = 'src/integrationTest/java/demo/OrderTest.java';
+    const build = `${GRADLE['build.gradle']}sourceSets {\n    integrationTest {}\n}\n`;
+    const repository = topic(
+      { 'build.gradle': build },
+      { [test]: 'class OrderTest {\n  @Test\n  void places() {}\n}\n' },
+    );
+
+    await fix(repository, fakeJvmTools(), {
+      headPolicy: { exclude },
+      selectedRules: ['test-runtime/test-not-run'],
+    });
+
+    expect(read(repository, 'build.gradle').includes("tasks.register('integrationTest'")).toBe(
+      registered,
+    );
+  });
+
   it('does nothing when no Java file changed', async () => {
     const repository = topic(GRADLE, { 'notes.md': 'a  b\n' });
     const tools = fakeJvmTools();
