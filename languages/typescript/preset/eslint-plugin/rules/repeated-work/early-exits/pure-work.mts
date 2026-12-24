@@ -86,7 +86,7 @@ function isGlobal(sourceCode: SourceCode, node: TSESTree.Node): boolean {
 }
 
 export function isFsRead(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
-  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : (memberName(callee) ?? '');
+  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : String(memberName(callee));
   return FS_READS.has(name) && isFsCall(sourceCode, callee);
 }
 
@@ -99,7 +99,7 @@ function globalCallName(sourceCode: SourceCode, callee: TSESTree.Node): string |
   }
   const owner = unwrapped(callee.object);
   return isGlobal(sourceCode, owner) && owner.type === AST_NODE_TYPES.Identifier
-    ? `${owner.name}.${memberName(callee) ?? ''}`
+    ? `${owner.name}.${String(memberName(callee))}`
     : undefined;
 }
 
@@ -127,14 +127,20 @@ function argumentParts(call: TSESTree.CallExpression): TSESTree.Node[] | undefin
   return parts;
 }
 
+function lacksCallback(callee: TSESTree.Node, call: TSESTree.CallExpression): boolean {
+  const [first] = call.arguments;
+  return (
+    CALLBACK_STEPS.has(String(memberName(callee))) &&
+    (first === undefined || callbackBody(first) === undefined)
+  );
+}
+
 function callParts(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
 ): TSESTree.Node[] | undefined {
   const callee = unwrapped(call.callee);
-  const takesCallback = CALLBACK_STEPS.has(memberName(callee) ?? '');
-  const [first] = call.arguments;
-  if (takesCallback && (first === undefined || callbackBody(first) === undefined)) {
+  if (lacksCallback(callee, call)) {
     return undefined;
   }
   const parts = argumentParts(call);
@@ -144,7 +150,8 @@ function callParts(
   if (PURE_GLOBAL_CALLS.has(globalCallName(sourceCode, callee) ?? '')) {
     return parts;
   }
-  return callee.type === AST_NODE_TYPES.MemberExpression && PURE_STEPS.has(memberName(callee) ?? '')
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    PURE_STEPS.has(String(memberName(callee)))
     ? [callee.object, ...parts]
     : undefined;
 }
@@ -181,7 +188,7 @@ function isCostlyStep(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   const callee = unwrapped(node.callee);
   return (
     PURE_GLOBAL_CALLS.has(globalCallName(sourceCode, callee) ?? '') ||
-    CALLBACK_STEPS.has(memberName(callee) ?? '')
+    CALLBACK_STEPS.has(String(memberName(callee)))
   );
 }
 

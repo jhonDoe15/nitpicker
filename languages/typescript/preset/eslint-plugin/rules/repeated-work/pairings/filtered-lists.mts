@@ -18,6 +18,7 @@ const WRAPPERS = new Set<string>([
   AST_NODE_TYPES.TSNonNullExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,
 ]);
+const HANDING_ON = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.SpreadElement]);
 const LEAVING = new Set<string>([
   AST_NODE_TYPES.BreakStatement,
   AST_NODE_TYPES.ContinueStatement,
@@ -109,6 +110,16 @@ function measured(sourceCode: SourceCode, side: TSESTree.Node): Variable | undef
     : undefined;
 }
 
+function measuresBoth(
+  sourceCode: SourceCode,
+  test: TSESTree.BinaryExpression,
+  [first, second]: Lists,
+): boolean {
+  const left = measured(sourceCode, test.left);
+  const right = measured(sourceCode, test.right);
+  return (left === first && right === second) || (left === second && right === first);
+}
+
 function lengthsDiffer(sourceCode: SourceCode, test: TSESTree.Node, lists: Lists): boolean {
   if (test.type === AST_NODE_TYPES.LogicalExpression) {
     return (
@@ -116,13 +127,11 @@ function lengthsDiffer(sourceCode: SourceCode, test: TSESTree.Node, lists: Lists
       (lengthsDiffer(sourceCode, test.left, lists) || lengthsDiffer(sourceCode, test.right, lists))
     );
   }
-  if (test.type !== AST_NODE_TYPES.BinaryExpression || !['!=', '!=='].includes(test.operator)) {
-    return false;
-  }
-  const left = measured(sourceCode, test.left);
-  const right = measured(sourceCode, test.right);
-  const [first, second] = lists;
-  return (left === first && right === second) || (left === second && right === first);
+  return (
+    test.type === AST_NODE_TYPES.BinaryExpression &&
+    ['!=', '!=='].includes(test.operator) &&
+    measuresBoth(sourceCode, test, lists)
+  );
 }
 
 export function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
@@ -160,10 +169,14 @@ function readsMember(member: TSESTree.MemberExpression): boolean {
   if (member.computed && !byKey) {
     return true;
   }
-  const name = memberName(member) ?? '';
+  const name = String(memberName(member));
   const called =
     member.parent.type === AST_NODE_TYPES.CallExpression && member.parent.callee === member;
   return called ? READING_STEPS.has(name) : name === 'length';
+}
+
+function isPassedOn(user: TSESTree.Node): boolean {
+  return HANDING_ON.has(user.type) || (WRAPPERS.has(user.type) && onlyReads(user));
 }
 
 function onlyReads(node: TSESTree.Node): boolean {
@@ -175,11 +188,8 @@ function onlyReads(node: TSESTree.Node): boolean {
       return calleeNameOf(user.callee) === 'zip';
     case AST_NODE_TYPES.ForOfStatement:
       return user.right === node;
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.SpreadElement:
-      return true;
     default:
-      return user !== undefined && WRAPPERS.has(user.type) && onlyReads(user);
+      return user !== undefined && isPassedOn(user);
   }
 }
 
@@ -238,20 +248,17 @@ export function filteredOneSide(
   }
   const firstFilter = filterOf(sourceCode, first);
   const secondFilter = filterOf(sourceCode, second);
-  const oneUnfiltered = firstFilter === undefined || secondFilter === undefined;
-  if (oneUnfiltered && lengthsChecked(sourceCode, first, second, at)) {
+  if (firstFilter !== undefined && secondFilter !== undefined) {
+    const same = filterText(sourceCode, firstFilter) === filterText(sourceCode, secondFilter);
+    return same ? undefined : first;
+  }
+  if (lengthsChecked(sourceCode, first, second, at)) {
     return undefined;
   }
-  if (firstFilter === undefined) {
-    return secondFilter === undefined ? undefined : second;
-  }
-  if (secondFilter === undefined) {
+  if (firstFilter !== undefined) {
     return first;
   }
-  const same =
-    firstFilter === secondFilter ||
-    filterText(sourceCode, firstFilter) === filterText(sourceCode, secondFilter);
-  return same ? undefined : first;
+  return secondFilter === undefined ? undefined : second;
 }
 
 const TABLE_NAME = /^[A-Z][A-Z\d_]*$/u;

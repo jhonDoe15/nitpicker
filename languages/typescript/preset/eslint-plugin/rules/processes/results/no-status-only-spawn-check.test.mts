@@ -65,3 +65,39 @@ tester.run('no-status-only-spawn-check', rule, {
     ),
   ],
 });
+
+const ran = (body: string) => `${CP} export function f(key: string) { ${body} }`;
+const held = (body: string) => ran(`const r = spawnSync('tool', []); ${body}`);
+
+tester.run('no-status-only-spawn-check result shapes', rule, {
+  valid: [
+    held('if (typeof r.status === "number") { process.exit(r.status); }'),
+    held('if (isFinite(r.status)) { process.exit(r.status); }'),
+    held('if (r.status == undefined) { fail(); } process.exit(r.status);'),
+    held('process.exit(r[key]);'),
+    held('const total = r.status + 1; use(total);'),
+    held('const chosen = r.status ?? 1; process.exit(chosen);'),
+    held('const flag = r.status || other; use(flag);'),
+    held('const code = key ? r.status : 0; use(code);'),
+    ran("const { ...rest } = spawnSync('tool', []); process.exit(rest.status);"),
+    ran("const { [key]: status } = spawnSync('tool', []); process.exit(status);"),
+    ran("const [first] = spawnSync('tool', []); use(first);"),
+    ran("other = spawnSync('tool', []);"),
+    ran("const list = [spawnSync('tool', [])]; use(list);"),
+  ],
+  invalid: [
+    invalid(held('if (!(r.status && key)) { use(r.stdout); }'), 'nullAsSuccess'),
+    invalid(held('while (key && r.status) { break; }'), 'nullAsSuccess'),
+    invalid(held('const ok = !r.status; use(ok);'), 'nullAsSuccess'),
+    invalid(held("use('exit ' + r.status);"), 'nullInMessage'),
+    invalid(held('use(r.status + `!`);'), 'nullInMessage'),
+    invalid(
+      ran("const { status = 0 } = spawnSync('tool', []); process.exit(status);"),
+      'exitWithNull',
+    ),
+    invalid(
+      ran("const { status, output: [first] } = spawnSync('tool', []); process.exit(status);"),
+      'exitWithNull',
+    ),
+  ],
+});

@@ -31,8 +31,19 @@ const LOOPS = new Set<string>([
   AST_NODE_TYPES.DoWhileStatement,
 ]);
 
+type Loop =
+  | TSESTree.DoWhileStatement
+  | TSESTree.ForInStatement
+  | TSESTree.ForOfStatement
+  | TSESTree.ForStatement
+  | TSESTree.WhileStatement;
+
+export function isLoop(node: TSESTree.Node): node is Loop {
+  return LOOPS.has(node.type);
+}
+
 function repeatsChild(loop: TSESTree.Node, child: TSESTree.Node): boolean {
-  return LOOPS.has(loop.type) && 'body' in loop && child === loop.body;
+  return isLoop(loop) && child === loop.body;
 }
 
 export function innermostRepeat(node: TSESTree.Node): Repeat | undefined {

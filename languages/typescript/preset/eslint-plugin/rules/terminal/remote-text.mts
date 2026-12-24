@@ -28,31 +28,33 @@ type Link =
 type Definition = { readonly name: TSESTree.Node; readonly node: TSESTree.Node };
 
 function peel(node: TSESTree.Node): TSESTree.Node {
-  const pending: TSESTree.Node[] = [node];
-  for (const current of pending) {
-    const plain = unwrapped(current);
-    if (plain.type !== AST_NODE_TYPES.AwaitExpression) {
-      return plain;
-    }
-    pending.push(plain.argument);
+  let plain = unwrapped(node);
+  while (plain.type === AST_NODE_TYPES.AwaitExpression) {
+    plain = unwrapped(plain.argument);
   }
-  return node;
+  return plain;
+}
+
+function isMessageEvent(event: TSESTree.Node | undefined): boolean {
+  return !LIFECYCLE_EVENTS.has(String(stringValue(event)));
+}
+
+function isSocketOn(node: TSESTree.Node): boolean {
+  const callee = unwrapped(node);
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(callee) === 'on' &&
+    SOCKET_NAME.test(String(plainName(callee.object)))
+  );
 }
 
 function isSocketCallback(fn: TSESTree.Node): boolean {
   const call = fn.parent;
-  if (
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.arguments[1] !== fn ||
-    LIFECYCLE_EVENTS.has(stringValue(call.arguments[0]) ?? '')
-  ) {
-    return false;
-  }
-  const callee = unwrapped(call.callee);
   return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    memberName(callee) === 'on' &&
-    SOCKET_NAME.test(plainName(callee.object) ?? '')
+    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments[1] === fn &&
+    isMessageEvent(call.arguments[0]) &&
+    isSocketOn(call.callee)
   );
 }
 
@@ -63,21 +65,28 @@ function readerTaint(reader: string, inner: Taint | undefined): Taint | undefine
   return reader === 'text' ? 'text' : 'body';
 }
 
-function callLink(call: TSESTree.CallExpression): Link {
-  const callee = unwrapped(call.callee);
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return { result: callee.name === 'fetch' || CLIENTS.has(callee.name) ? RESPONSE : undefined };
-  }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return { result: undefined };
-  }
-  const owner = plainName(callee.object) ?? '';
+function bareCallTaint(name: string): Taint | undefined {
+  return name === 'fetch' || CLIENTS.has(name) ? RESPONSE : undefined;
+}
+
+function methodLink(callee: TSESTree.MemberExpression): Link {
+  const owner = String(plainName(callee.object));
   if (callee.object.type === AST_NODE_TYPES.Identifier && CLIENTS.has(owner)) {
     return { result: RESPONSE };
   }
-  const reader = memberName(callee) ?? '';
+  const reader = String(memberName(callee));
   return READERS.has(reader)
     ? { next: callee.object, apply: (inner) => readerTaint(reader, inner) }
+    : { result: undefined };
+}
+
+function callLink(call: TSESTree.CallExpression): Link {
+  const callee = unwrapped(call.callee);
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return { result: bareCallTaint(callee.name) };
+  }
+  return callee.type === AST_NODE_TYPES.MemberExpression
+    ? methodLink(callee)
     : { result: undefined };
 }
 
@@ -85,10 +94,16 @@ function memberLink(member: TSESTree.MemberExpression): Link {
   return {
     next: member.object,
     apply: (owner) =>
-      owner === 'body' || (owner === RESPONSE && BODY_PROPERTIES.has(memberName(member) ?? ''))
+      owner === 'body' || (owner === RESPONSE && BODY_PROPERTIES.has(String(memberName(member))))
         ? 'body'
         : undefined,
   };
+}
+
+function propertyKey(name: TSESTree.Node): string {
+  return String(
+    name.parent?.type === AST_NODE_TYPES.Property ? plainName(name.parent.key) : undefined,
+  );
 }
 
 function destructuredTaint(
@@ -99,22 +114,26 @@ function destructuredTaint(
   if (declarator.id.type === AST_NODE_TYPES.Identifier) {
     return source;
   }
-  const key =
-    name.parent?.type === AST_NODE_TYPES.Property ? plainName(name.parent.key) : undefined;
   if (source === 'body') {
     return 'text';
   }
-  return source === RESPONSE && BODY_PROPERTIES.has(key ?? '') ? 'body' : undefined;
+  return source === RESPONSE && BODY_PROPERTIES.has(propertyKey(name)) ? 'body' : undefined;
+}
+
+function firstParameter(node: TSESTree.Node): TSESTree.Parameter | undefined {
+  return node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node.type === AST_NODE_TYPES.FunctionExpression
+    ? node.params.at(0)
+    : undefined;
+}
+
+function isWithin(inner: TSESTree.Node, outer: TSESTree.Node): boolean {
+  return inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
 }
 
 function parameterTaint(node: TSESTree.Node, name: TSESTree.Node): Taint | undefined {
-  const isFunction =
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node.type === AST_NODE_TYPES.FunctionExpression;
-  const first = isFunction ? node.params.at(0) : undefined;
-  const inFirst =
-    first !== undefined && name.range[0] >= first.range[0] && name.range[1] <= first.range[1];
-  if (!(inFirst && isSocketCallback(node))) {
+  const first = firstParameter(node);
+  if (first === undefined || !isWithin(name, first) || !isSocketCallback(node)) {
     return undefined;
   }
   return name.parent?.type === AST_NODE_TYPES.Property ? 'text' : 'body';

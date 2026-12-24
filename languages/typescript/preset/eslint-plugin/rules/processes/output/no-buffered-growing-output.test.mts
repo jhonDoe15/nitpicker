@@ -104,3 +104,30 @@ tester.run('no-buffered-growing-output', rule, {
     ),
   ],
 });
+
+const listed = (body: string) => `${CP} export async function f(rest, key) { ${body} }`;
+const ls = "'git', ['ls-files']";
+
+tester.run('no-buffered-growing-output options and reads', rule, {
+  valid: [
+    listed("return execFileSync('git', ['ls-tree', '-d', 'HEAD']);"),
+    listed("return execFileSync('npm', ['view', 'x']);"),
+    "import { spawn } from 'node:child_process'; spawn('git', ['ls-files']);",
+    listed(`return execFileSync(${ls}, { ...rest, stdio: 'pipe' });`),
+    listed(`return execFileSync(${ls}, { [key]: 'ignore' });`),
+    listed(`return execFileSync(${ls}, { maxBuffer: 1e999 });`),
+    listed(`return execFileSync(${ls}, { stdio: [key, key] });`),
+    listed("exec('git ls-files', (error, ...out) => use(out));"),
+    listed("exec('git ls-files', (error, out) => null);".replace('null', 'error')),
+    listed(`const { exitCode } = spawnSync(${ls}); return exitCode;`),
+    listed(`const result = spawnSync(${ls}); return result.status;`),
+  ],
+  invalid: [
+    growing(listed("return execFileSync('git', ['ls-tree', '-r', 'HEAD']);"), 'execFileSync'),
+    growing(listed("return execFileSync('npm', ['list']);"), 'execFileSync'),
+    growing(listed(`return execFileSync(${ls}, null);`), 'execFileSync'),
+    growing(listed(`return execFileSync(${ls}, { stdio: [0, 'pipe'] });`), 'execFileSync'),
+    growing(listed(`const result = spawnSync(${ls}); return result.stdout;`), 'spawnSync'),
+    growing(listed(`return spawnSync(${ls}).output;`), 'spawnSync'),
+  ],
+});

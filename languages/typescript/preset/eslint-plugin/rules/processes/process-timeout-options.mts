@@ -21,7 +21,7 @@ function isUndefined(context: SourceContext, node: MaybeNode): boolean {
   return (
     node?.type === AST_NODE_TYPES.Identifier &&
     node.name === 'undefined' &&
-    (variableNamed(context.sourceCode, node)?.defs.length ?? 0) === 0
+    !variableNamed(context.sourceCode, node)?.defs.length
   );
 }
 
@@ -53,13 +53,7 @@ function expandOptions(context: SourceContext, entry: Entry, call: TSESTree.Node
       })),
     };
   }
-  return {
-    unknown:
-      value !== undefined &&
-      !isUndefined(context, value) &&
-      !(value.type === AST_NODE_TYPES.Literal && value.value === null),
-    properties: [],
-  };
+  return { unknown: value !== undefined && !isNothing(context, value), properties: [] };
 }
 
 function optionReader(

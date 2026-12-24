@@ -128,17 +128,12 @@ function isCallOf(node: TSESTree.Node, owner: string, method: string): boolean {
   );
 }
 
-function uniqueStep(value: TSESTree.Node): TSESTree.Node | boolean {
-  if (value.type === AST_NODE_TYPES.NewExpression) {
-    return nameOf(value.callee) === 'Set';
-  }
-  if (value.type === AST_NODE_TYPES.ArrayExpression) {
-    const [only, ...rest] = value.elements;
-    return rest.length === 0 && only?.type === AST_NODE_TYPES.SpreadElement ? only.argument : false;
-  }
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
+function spreadSource(value: TSESTree.ArrayExpression): TSESTree.Node | boolean {
+  const [only, ...rest] = value.elements;
+  return rest.length === 0 && only?.type === AST_NODE_TYPES.SpreadElement ? only.argument : false;
+}
+
+function callStep(value: TSESTree.CallExpression): TSESTree.Node | boolean {
   if (isCallOf(value, 'Object', 'keys')) {
     return true;
   }
@@ -150,6 +145,16 @@ function uniqueStep(value: TSESTree.Node): TSESTree.Node | boolean {
     nameOf(value.callee.property) === 'keys' &&
     value.arguments.length === 0
   );
+}
+
+function uniqueStep(value: TSESTree.Node): TSESTree.Node | boolean {
+  if (value.type === AST_NODE_TYPES.NewExpression) {
+    return nameOf(value.callee) === 'Set';
+  }
+  if (value.type === AST_NODE_TYPES.ArrayExpression) {
+    return spreadSource(value);
+  }
+  return value.type === AST_NODE_TYPES.CallExpression && callStep(value);
 }
 
 function isUniqueSource(node: TSESTree.Node): boolean {

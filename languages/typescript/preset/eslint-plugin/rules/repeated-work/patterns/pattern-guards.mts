@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, someNode } from '../../collections/costly-forms/repeated-runs.mts';
 import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
-import { readsOnlyFixed, type Repeat } from '../support/loop-invariance.mts';
+import { isLoop, readsOnlyFixed, type Repeat } from '../support/loop-invariance.mts';
 
 const CACHE_READS = new Set(['get', 'has']);
 const LEAVES = new Set<string>([
@@ -27,7 +27,7 @@ function readsCache(test: TSESTree.Node): boolean {
     test,
     (node) =>
       node.type === AST_NODE_TYPES.CallExpression &&
-      CACHE_READS.has(memberName(unwrapped(node.callee)) ?? ''),
+      CACHE_READS.has(String(memberName(unwrapped(node.callee)))),
   );
 }
 
@@ -50,16 +50,7 @@ function cached(call: TSESTree.Node, boundary: TSESTree.Node): boolean {
 
 function leavesOnFirstPass(repeat: Repeat): boolean {
   const { node } = repeat;
-  if (
-    repeat.kind !== 'loop' ||
-    !(
-      node.type === AST_NODE_TYPES.DoWhileStatement ||
-      node.type === AST_NODE_TYPES.ForInStatement ||
-      node.type === AST_NODE_TYPES.ForOfStatement ||
-      node.type === AST_NODE_TYPES.ForStatement ||
-      node.type === AST_NODE_TYPES.WhileStatement
-    )
-  ) {
+  if (!isLoop(node)) {
     return false;
   }
   const { body } = node;

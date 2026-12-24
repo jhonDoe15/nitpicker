@@ -60,21 +60,20 @@ function parseChain(
   call: TSESTree.CallExpression,
 ): { readonly parses: boolean; readonly input: TSESTree.Node } | undefined {
   const pending: TSESTree.CallExpression[] = [call];
-  const steps: { readonly parses: boolean; readonly argument: TSESTree.Node }[] = [];
+  const steps: { readonly parses: boolean }[] = [];
+  let input: TSESTree.Node = call;
   for (const current of pending) {
     const step = parseStep(sourceCode, current);
     if (step === undefined) {
       return undefined;
     }
     steps.push(step);
+    input = step.argument;
     if (step.argument.type === AST_NODE_TYPES.CallExpression) {
       pending.push(step.argument);
     }
   }
-  const last = steps.at(-1);
-  return last === undefined
-    ? undefined
-    : { parses: steps.some((step) => step.parses), input: last.argument };
+  return { parses: steps.some((step) => step.parses), input };
 }
 
 function parsedField(

@@ -45,3 +45,11 @@ tester.run('no-incomplete-escaping', rule, {
     ),
   ],
 });
+
+tester.run('no-incomplete-escaping unreadable calls', rule, {
+  valid: [
+    { code: "export const q = (value, pattern) => value.replace(pattern, '\\\\\"');" },
+    { code: 'export const q = (value, how) => value[how](/"/g, \'\\\\"\');' },
+  ],
+  invalid: [],
+});

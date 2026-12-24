@@ -32,30 +32,28 @@ const LOCATION_WORDS = new Set([
   'filename',
 ]);
 
-export function nameText(node: TSESTree.Node): string | undefined {
-  const pending = [node];
-  for (const item of pending) {
-    if (item.type === AST_NODE_TYPES.Identifier) {
-      return item.name;
-    }
-    if (item.type === AST_NODE_TYPES.MemberExpression) {
-      return item.computed || item.property.type !== AST_NODE_TYPES.Identifier
-        ? undefined
-        : item.property.name;
-    }
-    if (item.type === AST_NODE_TYPES.CallExpression) {
-      pending.push(item.callee);
-    } else if (
-      item.type === AST_NODE_TYPES.ChainExpression ||
-      item.type === AST_NODE_TYPES.TSNonNullExpression ||
-      item.type === AST_NODE_TYPES.TSAsExpression
-    ) {
-      pending.push(item.expression);
-    } else {
-      return undefined;
-    }
+function wrappedNode(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return node.callee;
   }
-  return undefined;
+  return node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSAsExpression
+    ? node.expression
+    : undefined;
+}
+
+export function nameText(node: TSESTree.Node): string | undefined {
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return node.name;
+  }
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.computed || node.property.type !== AST_NODE_TYPES.Identifier
+      ? undefined
+      : node.property.name;
+  }
+  const wrapped = wrappedNode(node);
+  return wrapped === undefined ? undefined : nameText(wrapped);
 }
 
 function nameHas(node: TSESTree.Node, words: ReadonlySet<string>): boolean {

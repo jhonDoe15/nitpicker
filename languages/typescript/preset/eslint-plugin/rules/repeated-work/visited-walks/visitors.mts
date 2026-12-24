@@ -43,7 +43,7 @@ function isVisitorArgument(object: TSESTree.ObjectExpression): boolean {
   return (
     holder.type === AST_NODE_TYPES.CallExpression &&
     holder.arguments.includes(object) &&
-    VISITOR_CALLS.has(calleeName(holder) ?? '')
+    VISITOR_CALLS.has(String(calleeName(holder)))
   );
 }
 

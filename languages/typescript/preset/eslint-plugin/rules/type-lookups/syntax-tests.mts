@@ -42,10 +42,20 @@ function isTypeScriptKindCall(context: SourceContext, callee: TSESTree.Expressio
 
 type Pending = { readonly node: TSESTree.Node; readonly depth: number };
 type Expansion = readonly Pending[] | undefined;
-type Expander = (scope: TestScope, node: TSESTree.Node, depth: number) => Expansion;
 
 function at(depth: number, nodes: readonly TSESTree.Node[]): Pending[] {
   return nodes.map((node) => ({ node, depth }));
+}
+
+function constantInit(
+  variable: TSESLint.Scope.Variable | undefined,
+  definition: TSESLint.Scope.Definition,
+): TSESTree.Node | undefined {
+  return variable?.defs.length === 1 &&
+    definition.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const'
+    ? (definition.node.init ?? undefined)
+    : undefined;
 }
 
 function cheapLocal(scope: TestScope, identifier: TSESTree.Identifier, depth: number): Expansion {
@@ -57,17 +67,12 @@ function cheapLocal(scope: TestScope, identifier: TSESTree.Identifier, depth: nu
   if (!contains(scope.walk.body, definition.name)) {
     return [];
   }
-  const init =
-    variable?.defs.length === 1 &&
-    definition.type === DefinitionType.Variable &&
-    definition.parent.kind === 'const'
-      ? (definition.node.init ?? undefined)
-      : undefined;
+  const init = constantInit(variable, definition);
   return init === undefined ? undefined : at(depth + 1, [init]);
 }
 
-function identifierChildren(scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
-  if (node.type !== AST_NODE_TYPES.Identifier || node.name === scope.lookupName) {
+function identifierChildren(scope: TestScope, node: TSESTree.Identifier, depth: number): Expansion {
+  if (node.name === scope.lookupName) {
     return undefined;
   }
   return node.name === scope.walk.nodeName || node.name === 'undefined'
@@ -84,11 +89,8 @@ function isCheapMethod(callee: TSESTree.Node): callee is TSESTree.MemberExpressi
   );
 }
 
-function callChildren(scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
-  if (
-    node.type !== AST_NODE_TYPES.CallExpression ||
-    node.arguments.some((argument) => argument.type === AST_NODE_TYPES.SpreadElement)
-  ) {
+function callChildren(scope: TestScope, node: TSESTree.CallExpression, depth: number): Expansion {
+  if (node.arguments.some((argument) => argument.type === AST_NODE_TYPES.SpreadElement)) {
     return undefined;
   }
   const { callee } = node;
@@ -98,52 +100,43 @@ function callChildren(scope: TestScope, node: TSESTree.Node, depth: number): Exp
   return isCheapMethod(callee) ? at(depth, [...node.arguments, callee.object]) : undefined;
 }
 
-function operandChildren(_scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
-  if (node.type === AST_NODE_TYPES.UnaryExpression) {
-    return node.operator === 'delete' ? undefined : at(depth, [node.argument]);
+function shapeChildren(node: TSESTree.Node, depth: number): Expansion {
+  switch (node.type) {
+    case AST_NODE_TYPES.Literal:
+      return [];
+    case AST_NODE_TYPES.TemplateLiteral:
+      return at(depth, node.expressions);
+    case AST_NODE_TYPES.MemberExpression:
+      return at(depth, node.computed ? [node.object, node.property] : [node.object]);
+    case AST_NODE_TYPES.ChainExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+    case AST_NODE_TYPES.TSAsExpression:
+      return at(depth, [node.expression]);
+    default:
+      return undefined;
   }
-  return node.type === AST_NODE_TYPES.BinaryExpression ||
-    node.type === AST_NODE_TYPES.LogicalExpression
-    ? at(depth, [node.left, node.right])
-    : undefined;
 }
 
-function shapeChildren(_scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
-  if (node.type === AST_NODE_TYPES.Literal) {
-    return [];
+function expand(scope: TestScope, node: TSESTree.Node, depth: number): Expansion {
+  switch (node.type) {
+    case AST_NODE_TYPES.Identifier:
+      return identifierChildren(scope, node, depth);
+    case AST_NODE_TYPES.CallExpression:
+      return callChildren(scope, node, depth);
+    case AST_NODE_TYPES.UnaryExpression:
+      return node.operator === 'delete' ? undefined : at(depth, [node.argument]);
+    case AST_NODE_TYPES.BinaryExpression:
+    case AST_NODE_TYPES.LogicalExpression:
+      return at(depth, [node.left, node.right]);
+    default:
+      return shapeChildren(node, depth);
   }
-  if (node.type === AST_NODE_TYPES.TemplateLiteral) {
-    return at(depth, node.expressions);
-  }
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return at(depth, node.computed ? [node.object, node.property] : [node.object]);
-  }
-  return node.type === AST_NODE_TYPES.ChainExpression ||
-    node.type === AST_NODE_TYPES.TSNonNullExpression ||
-    node.type === AST_NODE_TYPES.TSAsExpression
-    ? at(depth, [node.expression])
-    : undefined;
 }
-
-const EXPANDERS: ReadonlyMap<string, Expander> = new Map<string, Expander>([
-  [AST_NODE_TYPES.Identifier, identifierChildren],
-  [AST_NODE_TYPES.CallExpression, callChildren],
-  [AST_NODE_TYPES.UnaryExpression, operandChildren],
-  [AST_NODE_TYPES.BinaryExpression, operandChildren],
-  [AST_NODE_TYPES.LogicalExpression, operandChildren],
-  [AST_NODE_TYPES.Literal, shapeChildren],
-  [AST_NODE_TYPES.TemplateLiteral, shapeChildren],
-  [AST_NODE_TYPES.MemberExpression, shapeChildren],
-  [AST_NODE_TYPES.ChainExpression, shapeChildren],
-  [AST_NODE_TYPES.TSNonNullExpression, shapeChildren],
-  [AST_NODE_TYPES.TSAsExpression, shapeChildren],
-]);
 
 export function isSyntaxOnly(scope: TestScope, node: TSESTree.Node): boolean {
   const pending: Pending[] = [{ node, depth: 0 }];
   for (const item of pending) {
-    const expand = item.depth > MAX_DEPTH ? undefined : EXPANDERS.get(item.node.type);
-    const children = expand?.(scope, item.node, item.depth);
+    const children = item.depth > MAX_DEPTH ? undefined : expand(scope, item.node, item.depth);
     if (children === undefined) {
       return false;
     }
@@ -169,15 +162,17 @@ function isKindValue(node: TSESTree.Node): boolean {
   );
 }
 
+function isKindCallLeaf(scope: TestScope, node: TSESTree.CallExpression): boolean {
+  return (
+    isTypeScriptKindCall(scope.context, node.callee) &&
+    node.arguments.length === 1 &&
+    node.arguments.every((argument) => isSyntaxOnly(scope, argument))
+  );
+}
+
 function isKindLeaf(scope: TestScope, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.CallExpression) {
-    const [only] = node.arguments;
-    return (
-      isTypeScriptKindCall(scope.context, node.callee) &&
-      node.arguments.length === 1 &&
-      only !== undefined &&
-      isSyntaxOnly(scope, only)
-    );
+    return isKindCallLeaf(scope, node);
   }
   return (
     node.type === AST_NODE_TYPES.BinaryExpression &&

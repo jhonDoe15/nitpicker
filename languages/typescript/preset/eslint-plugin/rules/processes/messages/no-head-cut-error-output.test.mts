@@ -36,3 +36,25 @@ tester.run('no-head-cut-error-output', rule, {
     invalid(`throw new Error(\`failed: \${stderr.slice(0, 4000)}\`);`),
   ],
 });
+
+tester.run('no-head-cut-error-output wrapped output', rule, {
+  valid: [
+    'const head = stderr.slice(0, 500); throw new Error("x");',
+    'const { length } = stderr.slice(0, 500); throw new Error(String(length));',
+    'throw new Error(stderr[cut](0, 500));',
+    'throw new Error(stderr.slice(0, -500));',
+    'throw new Error(stderr.slice(0, ...rest));',
+    'show(stderr.slice(0, 500));',
+    'const parts = [stderr.slice(0, 500)];',
+    'report["error"](stderr.slice(0, 500));',
+    'throw new Error(stderr.join().slice(0, 500));',
+  ],
+  invalid: [
+    invalid('throw new Error(String(stderr).slice(0, 500));'),
+    invalid('throw stderr.slice(0, 500);'),
+    invalid('throw new Error(stderr!.slice(0, 500));'),
+    invalid('throw new Error(result["stderr"] ? output.stderr.toString().slice(0, 500) : "");'),
+    invalid('throw new Error(stderr.slice(0, offsets[0]()));'),
+    invalid('factory()(stderr); reject(stderr.slice(0, 500));'),
+  ],
+});

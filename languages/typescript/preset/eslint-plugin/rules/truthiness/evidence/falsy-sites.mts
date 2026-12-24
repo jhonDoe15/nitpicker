@@ -5,7 +5,7 @@ import { ts } from '../../typed/typescript-views.mts';
 type Sites = Set<TypeScript.Node>;
 type Scan = { readonly checker: TypeScript.TypeChecker; readonly sites: Sites };
 type Call = TypeScript.CallExpression | TypeScript.NewExpression;
-type Named = TypeScript.PropertyAssignment | TypeScript.BinaryExpression;
+type Named = TypeScript.PropertyAssignment | TypeScript.PropertyAccessExpression;
 type Candidates = {
   readonly named: Map<string, Named[]>;
   readonly unnamed: Named[];
@@ -19,12 +19,11 @@ type Index = Scan & {
 
 const indexes = new WeakMap<TypeScript.Program, Index>();
 
-function isFalsyLiteral(node: TypeScript.Node | undefined): boolean {
+function isFalsyLiteral(node: TypeScript.Node): boolean {
   return (
-    node !== undefined &&
-    ((ts.isStringLiteralLike(node) && node.text === '') ||
-      (ts.isNumericLiteral(node) && Number(node.text) === 0) ||
-      node.kind === ts.SyntaxKind.FalseKeyword)
+    (ts.isStringLiteralLike(node) && node.text === '') ||
+    (ts.isNumericLiteral(node) && Number(node.text) === 0) ||
+    node.kind === ts.SyntaxKind.FalseKeyword
   );
 }
 
@@ -35,9 +34,7 @@ function isProjectFile(file: TypeScript.SourceFile): boolean {
 }
 
 function record(scan: Scan, symbol: TypeScript.Symbol | undefined): void {
-  for (const declaration of symbol?.declarations ?? []) {
-    scan.sites.add(declaration);
-  }
+  symbol?.declarations?.forEach((declaration) => scan.sites.add(declaration));
 }
 
 function propertyName(name: TypeScript.PropertyName): string | undefined {
@@ -54,25 +51,21 @@ function recordProperty(scan: Scan, node: TypeScript.PropertyAssignment): void {
   }
 }
 
-function recordAssignment(scan: Scan, node: TypeScript.BinaryExpression): void {
-  if (ts.isPropertyAccessExpression(node.left)) {
-    record(scan, scan.checker.getSymbolAtLocation(node.left.name));
-  }
-}
-
 function recordArguments(scan: Scan, node: Call): void {
-  const parameters = scan.checker.getResolvedSignature(node)?.parameters ?? [];
-  for (const [index, argument] of (node.arguments ?? []).entries()) {
+  const signature = scan.checker.getResolvedSignature(node);
+  node.arguments?.forEach((argument, index) => {
     if (isFalsyLiteral(argument)) {
-      record(scan, parameters[index]);
+      record(scan, signature?.parameters[index]);
     }
-  }
+  });
 }
 
-function assignedName(node: TypeScript.BinaryExpression): string | undefined {
+function assignedMember(
+  node: TypeScript.BinaryExpression,
+): TypeScript.PropertyAccessExpression | undefined {
   const isFalsyWrite =
     node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isFalsyLiteral(node.right);
-  return isFalsyWrite && ts.isPropertyAccessExpression(node.left) ? node.left.name.text : undefined;
+  return isFalsyWrite && ts.isPropertyAccessExpression(node.left) ? node.left : undefined;
 }
 
 function keep(candidates: Candidates, name: string | undefined, node: Named): void {
@@ -88,15 +81,19 @@ function keep(candidates: Candidates, name: string | undefined, node: Named): vo
   }
 }
 
+function collectProperty(candidates: Candidates, node: TypeScript.PropertyAssignment): void {
+  if (isFalsyLiteral(node.initializer)) {
+    keep(candidates, propertyName(node.name), node);
+  }
+}
+
 function collect(candidates: Candidates, node: TypeScript.Node): void {
   if (ts.isPropertyAssignment(node)) {
-    if (isFalsyLiteral(node.initializer)) {
-      keep(candidates, propertyName(node.name), node);
-    }
+    collectProperty(candidates, node);
   } else if (ts.isBinaryExpression(node)) {
-    const name = assignedName(node);
-    if (name !== undefined) {
-      keep(candidates, name, node);
+    const member = assignedMember(node);
+    if (member !== undefined) {
+      keep(candidates, member.name.text, member);
     }
   } else if (
     (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
@@ -135,7 +132,7 @@ function resolveAll(index: Index, nodes: readonly Named[]): void {
     if (ts.isPropertyAssignment(node)) {
       recordProperty(index, node);
     } else {
-      recordAssignment(index, node);
+      record(index, index.checker.getSymbolAtLocation(node.name));
     }
   }
 }
@@ -179,10 +176,10 @@ export function isSetToFalsy(
   program: TypeScript.Program,
   symbol: TypeScript.Symbol | undefined,
 ): boolean {
-  const declarations = symbol?.declarations ?? [];
-  if (symbol === undefined || declarations.length === 0) {
+  if (!symbol?.declarations?.length) {
     return false;
   }
+  const { declarations } = symbol;
   const index = cachedValue(indexes, program, buildIndex);
   resolveNamed(index, symbol.name);
   if (!declarations.every(isMemberDeclaration)) {

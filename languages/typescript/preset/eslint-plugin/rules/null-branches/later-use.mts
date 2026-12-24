@@ -16,11 +16,15 @@ const CHECKING_PARENTS = new Set<string>([
   AST_NODE_TYPES.BinaryExpression,
   AST_NODE_TYPES.LogicalExpression,
 ]);
-function isCheck(node: TSESTree.Node): boolean {
-  const { parent } = node;
-  if (parent === undefined) {
-    return false;
-  }
+function isOnlyArgument(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent.callee !== node &&
+    parent.arguments.length === 1
+  );
+}
+
+function checksFrom(parent: TSESTree.Node, node: TSESTree.Node): boolean {
   if (CHECKING_PARENTS.has(parent.type)) {
     return true;
   }
@@ -30,14 +34,26 @@ function isCheck(node: TSESTree.Node): boolean {
   return (
     ('test' in parent && parent.test === node) ||
     (parent.type === AST_NODE_TYPES.SwitchStatement && parent.discriminant === node) ||
-    (parent.type === AST_NODE_TYPES.CallExpression &&
-      parent.callee !== node &&
-      parent.arguments.length === 1)
+    isOnlyArgument(parent, node)
   );
+}
+
+function isCheck(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return parent !== undefined && checksFrom(parent, node);
 }
 
 function mentions(node: TSESTree.Node, key: string): boolean {
   return nodesWithin(node).some((inner) => targetKey(inner) === key);
+}
+
+function testedExpression(node: TSESTree.Node): TSESTree.Node | undefined {
+  const tested =
+    node.type === AST_NODE_TYPES.IfStatement ||
+    node.type === AST_NODE_TYPES.ConditionalExpression ||
+    node.type === AST_NODE_TYPES.WhileStatement ||
+    node.type === AST_NODE_TYPES.DoWhileStatement;
+  return tested ? node.test : undefined;
 }
 
 function guardTest(node: TSESTree.Node): TSESTree.Node | undefined {
@@ -50,12 +66,7 @@ function guardTest(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.ForStatement) {
     return node.test ?? undefined;
   }
-  const tested =
-    node.type === AST_NODE_TYPES.IfStatement ||
-    node.type === AST_NODE_TYPES.ConditionalExpression ||
-    node.type === AST_NODE_TYPES.WhileStatement ||
-    node.type === AST_NODE_TYPES.DoWhileStatement;
-  return tested ? node.test : undefined;
+  return testedExpression(node);
 }
 
 function stopsHere(node: TSESTree.Node, scan: UseScan): boolean {

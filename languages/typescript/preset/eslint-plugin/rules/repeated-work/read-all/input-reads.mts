@@ -20,25 +20,33 @@ export function isJsonParse(sourceCode: SourceCode, callee: TSESTree.Node): bool
   return isGlobalJson(sourceCode, owner) && memberName(callee) === 'parse';
 }
 
+function isReadCall(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
+  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : String(memberName(callee));
+  return READS.has(name) && isFsRead(sourceCode, callee);
+}
+
+function parsedOrAwaited(
+  sourceCode: SourceCode,
+  value: TSESTree.Node,
+): TSESTree.Node | boolean | undefined {
+  if (value.type === AST_NODE_TYPES.AwaitExpression) {
+    return value.argument;
+  }
+  if (value.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const callee = unwrapped(value.callee);
+  return isJsonParse(sourceCode, callee) ? value.arguments[0] : isReadCall(sourceCode, callee);
+}
+
 export function isInputRead(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {
-  const pending = [node];
-  for (const item of pending) {
-    const value = item === undefined ? undefined : unwrapped(item);
-    if (value?.type === AST_NODE_TYPES.AwaitExpression) {
-      pending.push(value.argument);
-      continue;
+  let item = node;
+  while (item !== undefined) {
+    const step = parsedOrAwaited(sourceCode, unwrapped(item));
+    if (typeof step === 'boolean') {
+      return step;
     }
-    if (value?.type !== AST_NODE_TYPES.CallExpression) {
-      return false;
-    }
-    const callee = unwrapped(value.callee);
-    if (isJsonParse(sourceCode, callee)) {
-      pending.push(value.arguments[0]);
-      continue;
-    }
-    const name =
-      callee.type === AST_NODE_TYPES.Identifier ? callee.name : (memberName(callee) ?? '');
-    return READS.has(name) && isFsRead(sourceCode, callee);
+    item = step;
   }
   return false;
 }

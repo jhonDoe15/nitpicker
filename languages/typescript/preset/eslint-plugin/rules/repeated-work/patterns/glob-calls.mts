@@ -136,6 +136,26 @@ function directCall(
   return library === undefined ? undefined : found(call, callee.name, index[library]);
 }
 
+function libraryIndex(library: Namespace | undefined, method: string): number | undefined {
+  if (library === undefined) {
+    return undefined;
+  }
+  return library === MICROMATCH && LIST_METHODS.has(method)
+    ? 1
+    : COMPILING_METHODS.get(library)?.get(method);
+}
+
+function memberConstruction(
+  sourceCode: SourceCode,
+  call: TSESTree.NewExpression,
+  owner: TSESTree.Expression,
+  method: string,
+): PatternCall | undefined {
+  return method === 'Minimatch' && namespaceOf(bindingOf(sourceCode, owner)) === MINIMATCH
+    ? found(call, `new ${sourceCode.getText(owner)}.${method}`, 0)
+    : undefined;
+}
+
 function memberCall(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression | TSESTree.NewExpression,
@@ -147,22 +167,13 @@ function memberCall(
   const method = callee.property.name;
   const text = `${sourceCode.getText(callee.object)}.${method}`;
   if (call.type === AST_NODE_TYPES.NewExpression) {
-    return method === 'Minimatch' && namespaceOf(bindingOf(sourceCode, callee.object)) === MINIMATCH
-      ? found(call, `new ${text}`, 0)
-      : undefined;
+    return memberConstruction(sourceCode, call, callee.object, method);
   }
   if (method === 'matchesGlob' && isPathModule(sourceCode, callee.object)) {
     return found(call, text, 1);
   }
   const library = namespaceOf(bindingOf(sourceCode, callee.object));
-  if (library === undefined) {
-    return undefined;
-  }
-  const index =
-    library === MICROMATCH && LIST_METHODS.has(method)
-      ? 1
-      : COMPILING_METHODS.get(library)?.get(method);
-  return found(call, text, index);
+  return found(call, text, libraryIndex(library, method));
 }
 
 export function patternCall(

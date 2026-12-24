@@ -73,6 +73,14 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
   ].map((code) => (typeof code === 'string' ? typed(code) : code)),
   invalid: [
     typed(
+      'type O = { alpha?: string }; declare const table: string[]; export function pick(o: O) { return o.alpha || table[0]; }',
+      'o.alpha',
+    ),
+    typed(
+      'type O = { alpha?: string }; declare const a: number; export function pick(o: O) { return o.alpha || a + 1; }',
+      'o.alpha',
+    ),
+    typed(
       'type O = { forceObject?: boolean }; declare const config: { forceObject: boolean };\nexport function ' +
         'pick(options: O) { return options.forceObject || config.forceObject; }',
       'options.forceObject',
