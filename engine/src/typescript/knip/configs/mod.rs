@@ -11,6 +11,7 @@ mod tests;
 use super::enable::Workspace;
 use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;
+pub use plugins::package_from_path;
 use serde_json::{Value, json};
 use std::io::BufRead;
 

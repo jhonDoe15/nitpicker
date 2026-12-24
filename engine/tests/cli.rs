@@ -30,6 +30,7 @@ fn argument_errors_are_a_message_and_exit_2() {
     assert!(refused(&["typescript-knip-plugins", "--production"]).contains("--dir is required"));
     assert!(refused(&["typescript-knip-unused-files", "--production"]).contains("--dir is required"));
     assert!(refused(&["typescript-knip-unused-exports", "--config"]).contains("--config needs a value"));
+    assert!(refused(&["typescript-knip-dependencies", "--config", "x"]).contains("cannot read x"));
     assert!(refused(&["cpd", "--tokens", "many", "--report", "x"]).contains("--tokens needs a number"));
     assert!(refused(&["java-structure", "--structure", "a"]).contains("--classes is required"));
     assert!(refused(&["java-design-facts", "--out", "a"]).contains("--project is required"));
