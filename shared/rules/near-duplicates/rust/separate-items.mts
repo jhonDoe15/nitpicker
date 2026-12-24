@@ -24,6 +24,6 @@ export function withoutSeparateRustPairs(
   const trees = matches.some(isRustPair) ? units.map(({ tree }) => tree) : [];
   const placed = placedTables(trees);
   return matches.filter(
-    (match) => !isRustPair(match) || !isSeparate(match.finding, { pair: match.pair, placed }),
+    (match) => !(isRustPair(match) && isSeparate(match.finding, { pair: match.pair, placed })),
   );
 }
