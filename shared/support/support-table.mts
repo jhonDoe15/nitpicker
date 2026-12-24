@@ -117,9 +117,9 @@ export const SUPPORT = {
     preset: 'Kotlin',
     floor: '1.9',
     below: 'skipped',
-    effect: 'not tried; on 2.2 and older the compiler lint does not run (#5192)',
+    effect: 'not tried; the compiler lint may not run',
     detect: "the build's Kotlin Gradle plugin; `doctor` does not read it",
-    untested: 'tried by hand on 1.9.25 to 2.2.21; a CI run waits for #5192',
+    ci: floorJob('1.9.25'),
   },
   rust: {
     name: 'Rust',
