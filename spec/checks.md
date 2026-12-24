@@ -1416,8 +1416,10 @@ one value per placeholder and a metadata object are allowed.
 Swapped arguments: `nitpicker/no-swapped-arguments` (production source, in `eslint-lint`, with the type checker) reports
 a call that passes a plain name or `this.name` equal to another parameter of the resolved project callee into the slot of
 a different parameter whose own slot gets a different name. Callees outside the project, keyword-style calls, spread
-arguments, single-letter, numbered or `left`/`right` parameter names are not reported. The same form runs as
-`swapped-arguments` in the Python preset and Error Prone `ArgumentSelectionDefectChecker` in the Java preset.
+arguments, single-letter, numbered or `left`/`right` parameter names are not reported. A name that moved to a
+later slot is reported only between parameters with different type annotations, and not when it is a constant
+or the call is recursive. The same check runs as `swapped-arguments` in the Python preset and Error Prone
+`ArgumentSelectionDefectChecker` in the Java preset, which do not make these exceptions.
 
 Type lookups per node: `nitpicker/no-type-lookup-per-node` (production source, in `eslint-lint`) reports a
 `getSymbolAtLocation`, `getTypeAtLocation` or `getTypeOfSymbolAtLocation` call that runs once per node of a tree walk

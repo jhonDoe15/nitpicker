@@ -12,6 +12,7 @@ import {
   TRANSLATION_CALLS as untypedTranslationCalls,
   isIdiomaticText as untypedIsIdiomaticText,
 } from '../../../../../../shared/literals/repeated-literal-exemptions.mts';
+import { clippedText } from '../text-truncation/clipped-text.mts';
 
 const DISCRIMINANT_KEYS: readonly string[] = untypedDiscriminantKeys;
 const MAXIMUM_USES: number = untypedMaximumUses;
@@ -219,7 +220,7 @@ function isCountable(node: Countable, text: unknown): text is string {
 
 function shown(text: string): string {
   const flat = text.replaceAll(/\s+/g, ' ');
-  const clipped = flat.length > SHOWN_LENGTH ? `${flat.slice(0, SHOWN_LENGTH)}...` : flat;
+  const clipped = clippedText(flat, SHOWN_LENGTH);
   return JSON.stringify(clipped);
 }
 

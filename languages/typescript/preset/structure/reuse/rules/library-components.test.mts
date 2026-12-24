@@ -1,3 +1,4 @@
+import { exceptionHint } from '../../../../../../shared/rules/exceptions.mts';
 import { describe, expect, it } from 'vitest';
 import type { PolicyInput } from '../../test-support/policy-views.mts';
 import {
@@ -53,11 +54,13 @@ describe('redefined-library-component', () => {
     };
     const dependencies = { '@acme/ui': '1', '@other/kit': '1' };
 
-    expect(redefined(files, {}, dependencies)[0]?.message).toMatch(
-      /^Card is already rendered from @other\/kit in 2 files\./u,
+    expect(redefined(files, {}, dependencies)[0]?.message).toBe(
+      `Card is already rendered from @other/kit in 2 files. Use that one. ` +
+        exceptionHint('redefined-library-component', 'src/card.tsx'),
     );
-    expect(redefined({ 'src/a.tsx': usesCard('A'), 'src/card.tsx': ownCard })[0]?.message).toMatch(
-      /^Card is already rendered from @acme\/ui in 1 file\./u,
+    expect(redefined({ 'src/a.tsx': usesCard('A'), 'src/card.tsx': ownCard })[0]?.message).toBe(
+      `Card is already rendered from @acme/ui in 1 file. Use that one. ` +
+        exceptionHint('redefined-library-component', 'src/card.tsx'),
     );
   });
 

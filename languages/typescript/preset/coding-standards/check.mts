@@ -49,7 +49,7 @@ function resultSignals(root: string, result: LintResult): Signal[] {
   if (result.messages.some((message) => message.fatal === true)) {
     return [unparsedSignal(file, result.messages)];
   }
-  const lines = readFileSync(result.filePath, 'utf8').split('\n');
+  const lines = readFileSync(result.filePath, 'utf8').split(/\r\n|\r|\n/u);
   return result.messages.map((message) => messageSignal(file, lines, message));
 }
 

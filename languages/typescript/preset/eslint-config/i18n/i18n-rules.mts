@@ -6,9 +6,11 @@ import {
   dropSpacelessScriptMessages,
 } from './i18n-filters.mts';
 
+const ERROR = 'error';
+
 export const i18nRules = {
   'enforce-default-message': {
-    setting: ['error', 'literal'],
+    setting: [ERROR, 'literal'],
     messages: {
       defaultMessageLiteral:
         '`defaultMessage` has to be a non-empty string literal, or a template literal without variables',
@@ -16,57 +18,57 @@ export const i18nRules = {
     hint: `. Write the text as a literal, as in \`defaultMessage: 'Save changes'\`, so extraction can collect it.`,
   },
   'enforce-description': {
-    setting: ['error', 'literal'],
+    setting: [ERROR, 'literal'],
     messages: { enforceDescriptionLiteral: '`description` has to be a non-empty string literal' },
     hint: `. Say where the message appears, as in \`description: 'Button that saves the profile form'\`.`,
   },
   'enforce-placeholders': {
-    setting: 'error',
+    setting: ERROR,
     filters: [dropStaticJsxValues],
     hint: ` Pass every placeholder a value, as in \`formatMessage(descriptor, { name })\`, and drop unused values.`,
   },
   'no-complex-selectors': {
-    setting: 'error',
+    setting: ERROR,
     hint: `. Split the message so it flattens to at most 20 sentences.`,
   },
   'no-invalid-icu': {
-    setting: 'error',
+    setting: ERROR,
     ownsParseErrors: true,
     filters: [dropTagIgnoringCalls],
     hint: '. Close every `{`, and give each `plural` and `select` an `other` branch.',
   },
   'no-literal-string-in-jsx': {
-    setting: 'error',
+    setting: ERROR,
     filters: [dropTextWithoutLetters, dropCodeSamples],
     hint: `. Wrap the text in \`<FormattedMessage defaultMessage="Save" description="Form button" />\`.`,
   },
   'no-missing-icu-plural-one-placeholders': {
-    setting: 'error',
+    setting: ERROR,
     hint: ` Write \`#\` for the count, as in \`one {# item}\`.`,
   },
   'no-multiple-plurals': {
-    setting: 'error',
+    setting: ERROR,
     hint: `. Split it into one message per count.`,
   },
   'no-multiple-whitespaces': {
-    setting: 'error',
+    setting: ERROR,
     hint: `. Use single spaces; layout spacing belongs in the markup.`,
   },
   'no-offset': {
-    setting: 'error',
+    setting: ERROR,
     hint: `. Write each case out, as in \`=0 {none} one {# item} other {# items}\`.`,
   },
   'no-useless-message': {
-    setting: 'error',
+    setting: ERROR,
     hint: ` Use \`<FormattedNumber>\`, \`<FormattedDate>\`, \`<FormattedTime>\` or the matching \`intl.format*\` call.`,
   },
   'prefer-full-sentence': {
-    setting: 'error',
+    setting: ERROR,
     filters: [dropSpacelessScriptMessages],
     hint: `. Write the whole sentence in one message, and format a unit as \`{size, number, ::unit/megabyte}\`.`,
   },
   'prefer-pound-in-plural': {
-    setting: 'error',
+    setting: ERROR,
     hint: ` Write \`#\` for the count, as in \`one {# item}\`.`,
   },
 };
