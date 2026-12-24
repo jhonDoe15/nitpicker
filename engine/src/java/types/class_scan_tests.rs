@@ -2,7 +2,7 @@
 //! jar's versioned entries, a class folder and the JDK (#4381).
 use super::super::project::build;
 use super::super::super_wildcards;
-use super::{ClassInfo, Marked, Slot, TypeIndex, archive_key, classfile, jdk_class, mentions_guard, mentions_marks, read_bytes};
+use super::{ClassInfo, Marked, Known, TypeIndex, archive_key, classfile, jdk_class, mentions_guard, mentions_marks, read_bytes};
 use crate::engine::source::SourceFile;
 use std::collections::HashSet;
 use std::io::Write;
@@ -96,13 +96,13 @@ fn class_path(dir: &Path) -> Vec<PathBuf> {
 fn marks_alone(index: &TypeIndex) -> Marked {
     let mut found = Marked::default();
     let from_jdk = |origin| archive_key(origin).is_some_and(|key| index.jdk_archives.contains(&key));
-    for (name, slot) in &index.classes {
+    for (name, slot) in index.classes.iter() {
         match slot {
-            Slot::Ready(class) => found.add(class),
-            Slot::Later(stored) if !from_jdk(&stored.origin) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_marks(&bytes)) => {
+            Known::Ready(class) => found.add(class),
+            Known::Later(stored) if !from_jdk(&stored.origin) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_marks(&bytes)) => {
                 found.add(index.get(name).expect("parsed"));
             }
-            Slot::Later(..) => {}
+            Known::Later(..) => {}
         }
     }
     for bytes in index.versioned.iter().filter_map(|stored| read_bytes(&stored.origin)).filter(|bytes| mentions_marks(bytes)) {
@@ -118,11 +118,11 @@ fn guards_alone(index: &TypeIndex) -> HashSet<String> {
         found.extend(class.fields.iter().filter(|field| !field.guards.is_empty()).map(|field| field.name.clone()));
         found.extend(class.methods.iter().filter(|method| !method.detail.guards.is_empty()).map(|method| method.name.clone()));
     };
-    for (name, slot) in &index.classes {
+    for (name, slot) in index.classes.iter() {
         match slot {
-            Slot::Ready(class) => add(class, &mut found),
-            Slot::Later(stored) if !jdk_class(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_guard(&bytes)) => add(index.get(name).expect("parsed"), &mut found),
-            Slot::Later(..) => {}
+            Known::Ready(class) => add(class, &mut found),
+            Known::Later(stored) if !jdk_class(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_guard(&bytes)) => add(index.get(name).expect("parsed"), &mut found),
+            Known::Later(..) => {}
         }
     }
     found

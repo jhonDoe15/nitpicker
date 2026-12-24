@@ -5,7 +5,7 @@ use super::super::model::ClassInfo;
 use super::super::super_wildcards::{self, Placed};
 use super::super::wildcard_names::ClassFileNames;
 use super::entries::Stored;
-use super::{Marked, Origin, Slot, TypeIndex, archive_key, jdk_class, mentions_guard, mentions_marks, read_bytes};
+use super::{Marked, Origin, Known, TypeIndex, archive_key, jdk_class, mentions_guard, mentions_marks, read_bytes};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -156,15 +156,15 @@ impl TypeIndex {
         let from_jdk = |origin: &Origin| archive_key(origin).is_some_and(|key| self.jdk_archives.contains(&key));
         let mut scan = ClassScan::default();
         let mut entries = Vec::new();
-        for (name, slot) in &self.classes {
+        for (name, slot) in self.classes.iter() {
             match slot {
-                Slot::Ready(class) => {
+                Known::Ready(class) => {
                     scan.marked.add(class);
                     if guards {
                         add_guarded(class, &mut scan.guarded);
                     }
                 }
-                Slot::Later(stored) => {
+                Known::Later(stored) => {
                     let (marks, guards) = (!from_jdk(&stored.origin), guards && !jdk_class(name));
                     let entry = Entry { stored, marks, guards };
                     if wildcards || entry.marks || entry.guards {
