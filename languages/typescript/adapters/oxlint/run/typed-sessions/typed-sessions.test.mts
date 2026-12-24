@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWeightedSemaphore } from '../../../../../../core/diff/execution/capacity.mts';
+import {
+  chainedSemaphore,
+  createWeightedSemaphore,
+} from '../../../../../../core/diff/execution/capacity.mts';
 import {
   type MemoryBroker,
-  startMemoryBroker,
+  serveLedger,
 } from '../../../../../../core/diff/execution/memory/memory-broker.mts';
 import { leasedSessions, withTypedSessions } from './typed-sessions.mts';
 
@@ -15,7 +18,8 @@ afterEach(async () => {
 });
 
 async function ledgerOf(megabytes: number): Promise<MemoryBroker> {
-  const broker = await startMemoryBroker(megabytes);
+  const semaphore = chainedSemaphore(createWeightedSemaphore(megabytes), undefined);
+  const broker = await serveLedger({ semaphore, capacity: megabytes });
   opened.push(broker);
   return broker;
 }

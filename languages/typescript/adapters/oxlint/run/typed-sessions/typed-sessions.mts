@@ -1,6 +1,6 @@
 import { resolveMaxParallel } from '../../../../../../shared/processes/machine-capacity.mts';
 import {
-  type ImmediateLease,
+  type KeptLease,
   type Release,
   sharedMemoryOf,
 } from '../../../../../../shared/processes/memory/memory-lease.mts';
@@ -14,13 +14,9 @@ type Sessions = { readonly count: number; readonly release: Release };
 
 type Asked = {
   readonly fileCount: number;
-  readonly memory: ImmediateLease | undefined;
+  readonly memory: KeptLease | undefined;
   readonly atMost: number;
 };
-
-function keptUntilTheEngineEnds(): void {
-  return undefined;
-}
 
 /**
  * How many compilers the engine may put on the typed rules of one project. The first runs on the memory the
@@ -31,7 +27,7 @@ export async function leasedSessions({ fileCount, memory, atMost }: Asked): Prom
   const wanted = Math.min(atMost, Math.floor(fileCount / FILES_PER_SESSION));
   const leases: Release[] = [];
   while (memory !== undefined && leases.length + 1 < wanted) {
-    const lease = await memory.tryAcquire(MEGABYTES_PER_SESSION, keptUntilTheEngineEnds);
+    const lease = await memory.tryAcquireKept(MEGABYTES_PER_SESSION);
     if (lease === undefined) {
       break;
     }
