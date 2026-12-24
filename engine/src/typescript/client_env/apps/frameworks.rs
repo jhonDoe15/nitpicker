@@ -72,9 +72,11 @@ pub fn has_node(manifest: &Value) -> bool {
 }
 
 /// The config is there for the tests or the build of a package. An app that bundles the package has its own rules, and
-/// is judged by them.
+/// is judged by them. The `main` that `npm init` writes says nothing while its file does not exist.
 pub fn is_library(folder: &Path, manifest: &Value, config: &str) -> bool {
-    let is_entered = ["main", "module", "exports"].iter().any(|field| manifest.get(field).is_some());
+    let main = manifest.get("main").and_then(Value::as_str);
+    let is_main = main.is_some_and(|main| main != "index.js" || folder.join(main).is_file());
+    let is_entered = is_main || ["module", "exports"].iter().any(|field| manifest.get(field).is_some());
     let has_page = folder.join("index.html").is_file() || config.contains(".html");
     !has_page && (is_entered || config.contains("lib:"))
 }

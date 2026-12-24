@@ -118,3 +118,10 @@ import { names } from 'shared-names';
 export default { plugins: [replace(names)] };
 --- src/a.ts
 export const base = import.meta.env.SHOP_BASE;
+=== an_app_with_the_main_that_npm_init_wrote_is_no_library
+--- package.json
+{ "main": "index.js", "devDependencies": { "vite": "8.0.0", "vitest": "4.0.0" } }
+--- vite.config.ts
+export default { test: { environment: 'jsdom' } };
+--- src/a.ts
+export const base = import.meta.env.SHOP_BASE; //~ SHOP_BASE
