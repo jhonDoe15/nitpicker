@@ -1,0 +1,70 @@
+=== control 2
+interface Ev { id: string; at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== plus 2
+interface Ev { at: Date }
+export const load = (t: string) => { const raw = JSON.parse(t) as Ev; return Number(raw.at) || +raw.at; };
+=== error-body 2
+interface ApiError { message: string; timestamp?: Date }
+export const load = async (r: Response) => { const body = (await r.json()) as ApiError; throw new Error(body.message); };
+=== optional-undefined 2
+type Msg = { kind: 'a'; n: number } | { kind: 'b'; at: Date };
+export const load = (t: string) => { const m = JSON.parse(t) as Msg; return m; };
+=== dup-union 2
+type Msg = { kind: 'a'; at: Date } | { kind: 'b'; at: Date } | { kind: 'c'; at: Date | null; r: Date[] };
+export const load = (t: string) => JSON.parse(t) as Msg;
+=== bare 1
+export const load = (t: string) => new Intl.DateTimeFormat().format(JSON.parse(t) as Date);
+=== list-dates 1
+export const load = (t: string) => JSON.parse(t) as Date[];
+=== map-and-date-msg 2
+interface Ev { m: Map<string, Date>; at: Date }
+export const load = (t: string) => JSON.parse(t) as Ev;
+=== long-type 1
+export const load = (t: string) => JSON.parse(t) as { aaaaaaaaaaaaaaaaaaaaaaaa: string; bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: string; at: Date };
+=== angle 2
+interface Ev { at: Date }
+export const load = (t: string) => <Ev>JSON.parse(t);
+=== optchain 2
+interface Ev { at: Date }
+export const load = async (r?: Response) => (await r?.json()) as Ev;
+=== then 2
+interface Ev { at: Date }
+export const load = (): Promise<Ev> => fetch('/x').then((r) => r.json());
+=== typeorm-save 3
+interface Ev { id: string; at: Date }
+declare const repo: { save(e: Partial<Ev>): void };
+export const POST = async (req: Request) => { const body: Partial<Ev> = await req.json(); repo.save(body); };
+=== number-get 2
+interface Ev { id: string; at: Date }
+export const load = async (r: Response) => { const l = (await r.json()) as Ev[]; return l.map((e) => ({ ...e, ms: Date.parse(e.at as unknown as string) })); };
+=== store-load 2
+interface Saved { n: number; at: Date }
+export class Store { private read(): Saved { return JSON.parse(localStorage.getItem('x')!); }
+ get() { const s = this.read(); return { ...s, at: new Date(s.at) }; } }
+=== two-fn 2
+interface Saved { n: number; at: Date }
+async function getJson(): Promise<Saved> { return (await fetch('/x')).json(); }
+export async function load() { const s = await getJson(); return { ...s, at: new Date(s.at) }; }
+=== nested-fn-date-undefined 2
+interface Q { from?: Date; }
+export const load = (r: Request) => { const q = r.json() as Promise<Q>; return q; };
+=== global-iface 2
+interface Window { at: Date }
+export const load = (t: string) => JSON.parse(t) as { w: Window };
+=== null-date 1
+export const load1 = (t: string) => JSON.parse(t) as { deletedAt: Date | null };
+=== extends-diamond-union 3
+interface A { at: Date } interface B extends A {} interface C extends A {}
+interface D extends B, C {}
+export const load1 = (t: string) => JSON.parse(t) as D;
+=== cast-raw-first 2
+interface Ev { at: Date } interface Raw { at: string }
+export const load = (t: string) => { const raw = JSON.parse(t) as Raw; return raw as unknown as Ev; };
+export const load2 = (t: string) => { const raw: Raw = JSON.parse(t); return conv(raw) as Ev; };
+=== express-body 2
+interface Ev { at: Date }
+export const h = (c: any) => { const e = c.req.json() as Ev; return e; };
+=== cast-in-return 2
+interface Ev { at: Date }
+export const load = async (r: Response): Promise<Ev[]> => { const data = await r.json(); return (data as Ev[]) || []; };

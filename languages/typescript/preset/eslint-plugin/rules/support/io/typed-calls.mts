@@ -11,11 +11,10 @@ import {
   type ImplementationState,
   type TsFunction,
 } from './implementations.mts';
-import { isGeneratedPrismaClient } from '../../contracts/prisma-client.mts';
-import { libraryKind, packageFromPath, type AsyncCheck } from './packages/packages.mts';
+import { declaringPackage } from './packages/declaring-package.mts';
+import { libraryKind, type AsyncCheck } from './packages/packages.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
-const GENERATED_CLIENT = '.prisma/client';
 const PLAIN_VALUES = new Set<string | undefined>(['String', 'Number', 'Array', 'ReadonlyArray']);
 
 type TsView = CallView<TypeScript.Identifier>;
@@ -77,11 +76,7 @@ function declarationPackage(
   if (program.isSourceFileDefaultLibrary(file)) {
     return 'lib';
   }
-  return (
-    ambientModule(declaration) ??
-    packageFromPath(file.fileName) ??
-    (isGeneratedPrismaClient(file.fileName) ? GENERATED_CLIENT : undefined)
-  );
+  return ambientModule(declaration) ?? declaringPackage(file);
 }
 
 function typeDeclaration(
@@ -216,20 +211,12 @@ function isPlainValueMethod(
   );
 }
 
-export function resolveCall(state: ImplementationState, call: TsCall): Resolved {
-  const site: Site = { call, view: tsCallView(call, state.checker) };
-  const { callee, name, receiver } = calleeParts(call);
-  const declaration = calleeDeclaration(state.checker, name);
-  if (declaration === undefined) {
-    return namedEffects(state, site);
-  }
-  const fn = functionLike(declaration);
-  if (fn !== undefined && declarationPackage(state, declaration) === undefined) {
-    return { view: site.view, targets: [fn] };
-  }
-  if (isPlainValueMethod(state, declaration)) {
-    return { view: site.view, effects: new Map<string, string[]>() };
-  }
+function callByTypes(
+  state: ImplementationState,
+  site: Site,
+  declaration: TypeScript.NamedDeclaration,
+): Resolved {
+  const { callee, receiver } = calleeParts(site.call);
   const receiverType = receiver === undefined ? undefined : typeDeclaration(state, receiver);
   const calleeType = typeDeclaration(state, callee);
   if (declarationPackage(state, declaration) !== undefined) {
@@ -240,6 +227,22 @@ export function resolveCall(state: ImplementationState, call: TsCall): Resolved 
   return typed === undefined
     ? projectCall(state, site, declaration)
     : { view: site.view, effects: typed };
+}
+
+export function resolveCall(state: ImplementationState, call: TsCall): Resolved {
+  const site: Site = { call, view: tsCallView(call, state.checker) };
+  const declaration = calleeDeclaration(state.checker, calleeParts(call).name);
+  if (declaration === undefined) {
+    return namedEffects(state, site);
+  }
+  const fn = functionLike(declaration);
+  if (fn !== undefined && declarationPackage(state, declaration) === undefined) {
+    return { view: site.view, targets: [fn] };
+  }
+  if (isPlainValueMethod(state, declaration)) {
+    return { view: site.view, effects: new Map<string, string[]>() };
+  }
+  return callByTypes(state, site, declaration);
 }
 
 function containerName(declaration: TypeScript.Declaration): string | undefined {

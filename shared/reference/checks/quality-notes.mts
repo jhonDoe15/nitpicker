@@ -11,6 +11,21 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
+  'server-action-without-auth': [
+    "A Next.js server action (an exported function of a `'use server'` module) that updates or deletes the record whose id it is given and never asks who is signed in, in an app where most writing actions do ask.",
+    'Next.js gives every action that browser code imports a public address. A protected page around the button does not protect it, so anyone can change or delete the record of someone else.',
+    'Check who is signed in first, as the other actions do, and check that this user may change this record, for example with the user id in the `where`.',
+  ],
+  'stale-prop-copy': [
+    'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
+    'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
+    'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
+  ],
+  'lossy-json-type': [
+    'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
+    'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
+    'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
+  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
@@ -125,6 +140,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A line that end-to-end tests run, that unit or integration coverage measures, and that neither runs. Read from the reports in `NITPICKER_TEST_LAYERS`; without it the rule does nothing.',
     'End-to-end tests fail late and point at no particular line, so a mistake there costs more to find than in a unit or integration test.',
     'Cover the behaviour in a unit or integration test where one can check it; keep the end-to-end test for what only the whole system shows.',
+  ],
+  'new-member-hits-default': [
+    'A `switch` that named every member of an enum or a union of texts, and whose `default` now takes the member that the change adds. The default is the same as before the change, and neither throws nor logs.',
+    'The compiler asks for a missing case only when there is no default, so nobody is told that the new member is handled like an unknown one.',
+    'Add a case for the new member, also when it does what the default does, and let the default throw or call an exhaustiveness helper.',
   ],
   'pass-through-module': [
     'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',

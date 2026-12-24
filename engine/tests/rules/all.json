@@ -748,7 +748,7 @@
  {
   "name": "PairSplitDropsRest",
   "file": "pmd-main-ruleset.xml",
-  "xpath": "\nlet $split := function($e) {\n      exists($e[self::MethodCall][@MethodName = 'split'][ArgumentList/@Size = 1]\n        [pmd-java:matchesSig('java.lang.String#split(java.lang.String)')]\n        [ArgumentList/StringLiteral[@Image = ('\":\"', '\"=\"')]]\n        [not(matches(string-join(*[1]/descendant-or-self::*/(@Name, @MethodName), ' '), 'time|clock|duration|ratio|aspect', 'i'))])\n    }\nreturn //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][\n  $split(*[1])\n  or *[1][self::VariableAccess][let $name := @Name return\n    ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]\n      [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]\n      [not(.//FieldAccess[@Name = 'length'][*[1][self::VariableAccess[@Name = $name]]])]]\n]\n",
+  "xpath": "\nlet $split := function($e) {\n      exists($e[self::MethodCall][@MethodName = 'split'][ArgumentList/@Size = 1]\n        [pmd-java:matchesSig('java.lang.String#split(java.lang.String)')]\n        [ArgumentList/StringLiteral[@Image = ('\":\"', '\"=\"')]]\n        [not(matches(string-join(*[1]/descendant-or-self::*/(@Name, @MethodName), ' '), 'time|clock|duration|ratio|aspect', 'i'))])\n    },\n    $coordinate := function($e) {\n      exists($e[ArgumentList/StringLiteral/@Image = '\":\"']\n        /*[1][matches(string-join((@Name, @MethodName), ''), 'coordinates?$|^gav$', 'i')])\n    }\nreturn //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][\n  *[1][$split(.) and not($coordinate(.))]\n  or *[1][self::VariableAccess][let $name := @Name return\n    ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]\n      [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]\n      [not(.//FieldAccess[@Name = 'length'][*[1][self::VariableAccess[@Name = $name]]])]]\n]\n",
   "message": "This reads the second part of a String.split on \":\" or \"=\", so a value that contains the separator (a URL, a message, a base64 =) loses everything after it, and a text without the separator throws ArrayIndexOutOfBoundsException. Split once with a limit: text.split(\":\", 2) and check the length, or cut at text.indexOf(\":\"). A format that cannot hold the separator twice takes an exceptions entry.",
   "suppress": "",
   "properties": {}
@@ -1713,7 +1713,7 @@
   "name": "SpringConstructorInjection",
   "file": "spring-ruleset.xml",
   "xpath": "\n(\n  //FieldDeclaration/ModifierList/Annotation\n  | //MethodDeclaration/ModifierList/Annotation\n)[pmd-java:typeIs('org.springframework.beans.factory.annotation.Autowired')\n  or (pmd-java:typeIs('jakarta.inject.Inject') or pmd-java:typeIs('javax.inject.Inject'))\n  or (pmd-java:typeIs('jakarta.annotation.Resource') or pmd-java:typeIs('javax.annotation.Resource'))\n  or (pmd-java:typeIs('org.springframework.beans.factory.annotation.Value')\n      and (parent::ModifierList/parent::FieldDeclaration\n           or parent::ModifierList/parent::MethodDeclaration[not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')])]))]\n",
-  "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters.",
+  "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters. On a static member Spring skips them and only logs it, so the value never arrives.",
   "suppress": "",
   "properties": {}
  },
@@ -1728,7 +1728,7 @@
  {
   "name": "SpringLiteConfiguration",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]\n",
+  "xpath": "\n//ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]\n  [../../ClassBody/MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]\n    or ../..[nitpicker:declaresBean()]]\n",
   "message": "Write @Configuration(proxyBeanMethods = false) and take dependencies as @Bean method parameters instead of calling other @Bean methods.",
   "suppress": "",
   "properties": {}
@@ -1970,7 +1970,7 @@
  {
   "name": "SpringScheduledFixedDelay",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]\n  /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]\n",
+  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]\n  [$projectConcurrentSchedules = 'true'\n    or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::MethodDeclaration[1][nitpicker:runsAsync()]]\n  /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]\n",
   "message": "Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.",
   "suppress": "",
   "properties": {}

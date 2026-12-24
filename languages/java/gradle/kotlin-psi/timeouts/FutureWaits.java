@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.timeouts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.*;
 
 import java.util.*;

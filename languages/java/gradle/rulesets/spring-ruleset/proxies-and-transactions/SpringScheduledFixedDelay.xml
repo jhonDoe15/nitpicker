@@ -8,7 +8,8 @@
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]
   [$projectConcurrentSchedules = 'true'
     or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
-    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]]
+    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    or ancestor::MethodDeclaration[1][nitpicker:runsAsync()]]
   /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]
 ]]></value></property>
     </properties>

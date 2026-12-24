@@ -108,12 +108,13 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `files`, `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
-  `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
-  `new-icon-asset`), `list-item-fetch`, `undefined-client-env`, `skipped-request-validation`, the unused-API rules and
-  `component-story-missing`, which come from the `coupling` and `structure` checks, not from ESLint; the JavaScript
-  preset runs them too, except `restated-schema` and `skipped-request-validation`, which need written types. The
-  structure, CRAP and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits
-  the entry to one function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
+  `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
+  `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
+  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `skipped-request-validation`, the unused-API rules and `component-story-missing`, which come from
+  the `coupling` and `structure` checks, not from ESLint; the JavaScript preset runs them too, except
+  `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
+  and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
+  function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
   adds](../usage.md#exceptions-for-rules-nitpicker-adds).
 - `folder-depth-limit`: code may sit at most one folder below `features/<feature>/<layer>/` (a file in
   `domain/orders/x.ts` is fine, one in `domain/orders/rules/x.ts` is not), so nesting cannot dodge
@@ -132,10 +133,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   the rules take exceptions like the file limits.
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`, `near-duplicate`,
   `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
-  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`,
-  `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env` and
-  `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the
-  same way; the JavaScript preset runs them too, except `restated-schema` and `skipped-request-validation`.
+  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`,
+  `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
+  `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type` and
+  `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript preset runs
+  them too, except `restated-schema`, `lossy-json-type` and `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and
   `foreign-feature-persistence` treat as shared and as features; `[]` in `featureRoots` turns it off. The ESLint boundary rules keep the default layout.

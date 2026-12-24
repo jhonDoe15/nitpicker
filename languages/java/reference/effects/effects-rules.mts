@@ -68,6 +68,18 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
   ],
   ['HandlerWithoutAuth', { shape: '@PreAuthorize', declared: 9, total: 10 }],
   ['OverrideDropsBaseState', { method: METHOD, field: '<field>', reader: '<reader>' }],
+  [
+    'EntityReloadedAfterBulkUpdate',
+    {
+      method: METHOD,
+      form: 'shared',
+      entity: ENTITY,
+      property: '<property>',
+      query: '<repository>.updateStatus()',
+      first: '<repository>.findById()',
+      again: '<repository>.findById()',
+    },
+  ],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {

@@ -117,6 +117,20 @@ describe('rule proof runners', () => {
     expect(fieldOf(caseOf(evidence(folder)), 'unread')).toEqual(['src/p/A.java (no-types)']);
   });
 
+  it('blocks support when another rule gives no answer for the file with the problem', () => {
+    const broken = 'class A {\n  int a = BUG; // UNANSWERED\n}\n';
+    const quiet = 'class A {\n  int a = BUG;\n}\n';
+    const fixed = repo.commit({ 'src/p/A.java': 'class A {\n}\n' });
+    const same = repo.commit({ 'src/p/A.java': broken });
+    const other = repo.commit({ 'src/p/A.java': quiet, 'src/p/B.java': '// UNANSWERED\n' });
+    function unreadAt(name: string, commit: string): unknown {
+      const folder = folderOf(name, {}, [{ kind: 'fix', commit, fixed }]);
+      return fieldOf(caseOf(evidence(folder)), 'unread');
+    }
+    expect(unreadAt('unanswered-here', same)).toEqual(['src/p/A.java (not-answered)']);
+    expect(unreadAt('unanswered-elsewhere', other)).toEqual([]);
+  });
+
   it.each(['rust', 'typescript'])('compares a %s rule with the other rules', (language) => {
     const file = language === 'rust' ? 'code/a.rs' : 'code/a.ts';
     const commit = repo.commit({ [file]: 'x\nBUG TODO\n' });

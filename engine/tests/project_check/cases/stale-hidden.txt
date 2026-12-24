@@ -1,0 +1,291 @@
+=== steps-array
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [n, setN] = useState(0);
+  const steps = [<Pick onPick={(u: any) => { setUser(u); setN(1); }} />, <Form user={user} />];
+  return <main>{steps[n]}</main>;
+}
+=== routes
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const nav = useNavigate();
+  return <Routes><Route path='/' element={<List onPick={(u: any) => { setUser(u); nav('/edit'); }} />} /><Route path='/edit' element={<Form user={user} />} /></Routes>;
+}
+=== route-children
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <Router><Route path='/'><List onPick={(u: any) => setUser(u)} /></Route><Route path='/edit'><Form user={user} /></Route></Router>;
+}
+=== step-comp
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <Stepper><Step><List onPick={(u: any) => setUser(u)} /></Step><Step><Form user={user} /></Step></Stepper>;
+}
+=== slideover
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [o, setO] = useState(false);
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => { setUser(u); setO(true); }} />)}<SlideOver open={o} onClose={() => setO(false)}><Form user={user} /></SlideOver></div>;
+}
+=== offcanvas
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [o, setO] = useState(false);
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => { setUser(u); setO(true); }} />)}<Offcanvas show={o}><Form user={user} /></Offcanvas></div>;
+}
+=== dialog-around
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [o, setO] = useState(false);
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => { setUser(u); setO(true); }} />)}<Dialog open={o}><Form user={user} /></Dialog></div>;
+}
+=== keyed-suspense
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <Suspense key={user.id}><button onClick={() => setUser(users[1])} /><Form user={user} /></Suspense>;
+}
+=== disclosure
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => { setUser(u); onOpen(); }} />)}{isOpen && <Form user={user} onSave={onClose} />}</div>;
+}
+=== hook-step
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const { step, next } = useSteps();
+  return <div>{step === 0 && <List onPick={(u: any) => { setUser(u); next(); }} />}{step === 1 && <Form user={user} />}</div>;
+}
+=== hook-step-is
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const { isFirst, isSecond, next } = useSteps();
+  return <div>{isFirst && <List onPick={(u: any) => { setUser(u); next(); }} />}{isSecond && <Form user={user} />}</div>;
+}
+=== query-loading
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const { data, isLoading } = useQuery();
+  useEffect(() => { if (data) setUser(data); }, [data]);
+  if (isLoading) return null;
+  return <Form user={user} />;
+}
+=== null-swap
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => { setUser(null); fetchUser(u.id).then((x: any) => setUser(x)); }} />)}{user && <Form user={user} />}</div>;
+}
+=== disabled-while
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button disabled={!!user} onClick={() => setUser(users[1])} />{user && <Form user={user} />}</div>;
+}
+=== fieldset-dis
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><fieldset disabled={!!user}><button onClick={() => setUser(users[1])} /></fieldset>{user && <Form user={user} />}</div>;
+}
+=== hidden-css
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><ul className={user ? 'hidden' : ''}>{users.map((u: any) => <li key={u.id} onClick={() => setUser(u)} />)}</ul>{user && <Form user={user} />}</div>;
+}
+=== guard-handler
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const pick = (u: any) => { if (user) return; setUser(u); };
+  return <div><button onClick={() => pick(users[1])} />{user && <Form user={user} />}</div>;
+}
+=== toggle
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div>{users.map((u: any) => <a key={u.id} onClick={() => setUser(user ? null : u)} />)}{user && <Form user={user} />}</div>;
+}
+=== once-effect
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  useEffect(() => { api.me().then(setUser); }, []);
+  if (!user) return null;
+  return <Form user={user} />;
+}
+=== once-effect-child-guard
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  useEffect(() => { api.me().then((u: any) => setUser(u)); }, []);
+  return <Form user={user} />;
+}
+=== key-spread
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const p = { key: user.id, user };
+  return <div><button onClick={() => setUser(users[1])} /><Form {...p} /></div>;
+}
+=== key-spread2
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button onClick={() => setUser(users[1])} /><Form {...{ key: user.id }} user={user} /></div>;
+}
+=== login
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return user ? <Form user={user} /> : <Login onLogin={setUser} />;
+}
+=== login-guard
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  if (!user) return <Login onLogin={setUser} />;
+  return <Form user={user} />;
+}
+=== login-beside
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div>{!user && <Login onLogin={setUser} />}{user && <Form user={user} />}</div>;
+}
+=== now-tick
+export function Calendar({ today }: any) { const [month, setMonth] = useState(today); return <Grid month={month} today={today} onNext={() => setMonth(addMonths(month, 1))} />; }
+export function Page() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  return <div><Clock now={now} /><Calendar today={now} /></div>;
+}
+=== filters-sort
+export function Table({ rows, query }: any) { const [sorted, setSorted] = useState(rows); return <ul>{sorted.filter((r: any) => r.name.includes(query)).map((r: any) => <li key={r.id} />)}</ul>; }
+export function Page({ rows }: any) {
+  const [q, setQ] = useState('');
+  const shown = rows.filter((r: any) => r.name.includes(q));
+  return <div><input value={q} onChange={(e) => setQ(e.target.value)} /><Table rows={rows} query={q} /></div>;
+}
+=== count
+export function Counter({ count }: any) { const [n, setN] = useState(count); return <b onClick={() => setN(count)}>{n}</b>; }
+export function Page() {
+  const [items, setItems] = useState<any[]>([]);
+  return <div><button onClick={() => setItems([1, 2])} /><Counter count={items.length} /></div>;
+}
+=== lang-label
+export function Lang({ lang }: any) { const [v, setV] = useState(lang); return <input value={v} onChange={(e) => setV(e.target.value)} />; }
+export function Page() {
+  const [settings, setSettings] = useState(load());
+  return <div><Theme value={settings.theme} onChange={(theme: any) => setSettings(merge(settings, { theme }))} /><Lang lang={settings.lang} /></div>;
+}
+=== pair-sync
+export function Num({ value, onChange }: any) { const [v, setV] = useState(String(value)); return <input value={v} onChange={(e) => { setV(e.target.value); onChange(Number(e.target.value)); }} />; }
+export function Page() {
+  const [price, setPrice] = useState(1);
+  return <div><Slider value={price} onChange={setPrice} /><Num value={price} onChange={setPrice} /></div>;
+}
+=== query-search
+export function Search({ query, onSearch }: any) { const [v, setV] = useState(query); return <input value={v} onChange={(e) => setV(e.target.value)} />; }
+export function Page() {
+  const [q, setQ] = useState('');
+  useEffect(() => { setQ(new URLSearchParams(location.search).get('q') ?? ''); }, []);
+  return <div><Search query={q} onSearch={setQ} /></div>;
+}
+=== handed-setter-shown
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user?.name ?? '');
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+export function Page({ users }: any) {
+  const [editing, setEditing] = useState<any>(null);
+  return <div><Rows users={users} setEditing={setEditing} />{editing && <Form user={editing} />}</div>;
+}

@@ -1,6 +1,7 @@
 //! TypeScript and JavaScript front end: one oxc parse per file, shared by every check of this language.
 pub mod calls;
 pub mod client_env;
+pub mod server_actions;
 pub mod context;
 mod depth;
 pub mod import_scan;
@@ -8,12 +9,15 @@ pub mod imports;
 pub mod js_regex;
 pub mod knip;
 pub mod lines;
+pub mod lossy_json;
 pub mod request_rules;
 pub mod resolve;
 pub mod row_fetches;
 pub mod rules;
 pub mod sibling_files;
+pub mod stale_copy;
 pub mod strings;
+pub mod support;
 pub mod tokens;
 pub mod structure;
 pub mod tree;

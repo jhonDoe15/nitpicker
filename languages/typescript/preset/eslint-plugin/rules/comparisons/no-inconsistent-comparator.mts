@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { resolveFunction, type SourceContext } from '../analysis/constant-resolution.mts';
 import { isFunction, type FunctionNode } from '../typed/syntax-views.mts';
 import { nameOf } from '../typed/node-views.mts';
+import { answersAlike } from './both-orders.mts';
 import {
   branchesOf,
   comparatorOf,
@@ -63,13 +64,36 @@ function asymmetricBranch(comparator: Comparator): TSESTree.Node | undefined {
   )?.node;
 }
 
-export const rule: TSESLint.RuleModule<'neverEqual' | 'asymmetric'> = {
+type Report = {
+  readonly node: TSESTree.Node;
+  readonly messageId: 'neverEqual' | 'asymmetric' | 'sameBothWays';
+};
+
+function reportOf(
+  context: SourceContext,
+  comparator: Comparator,
+  receiver: TSESTree.Node,
+): Report | undefined {
+  const text = context.sourceCode.getText(comparator.fn);
+  const unique = sortsUniqueItems(receiver, text);
+  if (!unique && neverEqual(comparator)) {
+    return { node: comparator.fn, messageId: 'neverEqual' };
+  }
+  const branch = asymmetricBranch(comparator);
+  if (branch !== undefined) {
+    return { node: branch, messageId: 'asymmetric' };
+  }
+  const alike = unique ? undefined : answersAlike(context.sourceCode, comparator);
+  return alike === undefined ? undefined : { node: alike, messageId: 'sameBothWays' };
+}
+
+export const rule: TSESLint.RuleModule<Report['messageId']> = {
   meta: {
     type: 'problem',
     docs: {
       description:
         'Report sort comparators that never return 0 or return one value ' +
-        'for both orders of a missing value',
+        'for both orders of two items',
     },
     schema: [],
     messages: {
@@ -80,6 +104,10 @@ export const rule: TSESLint.RuleModule<'neverEqual' | 'asymmetric'> = {
         'This branch returns the same value when `a` is missing and when `b` is missing, so the ' +
         'order depends on which one the engine passes first. Handle each side on its own: `a` ' +
         'missing sorts first, `b` missing sorts last.',
+      sameBothWays:
+        'This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on ' +
+        'which one the engine passes first. Return opposite signs for the two orders, and 0 when ' +
+        'the items are equal.',
     },
   },
   create(context) {
@@ -87,18 +115,12 @@ export const rule: TSESLint.RuleModule<'neverEqual' | 'asymmetric'> = {
       CallExpression(node: TSESTree.CallExpression) {
         const sorted = sortedWith(context, node);
         const comparator = sorted === undefined ? undefined : comparatorOf(sorted.fn);
-        if (sorted === undefined || comparator === undefined) {
-          return;
-        }
-        const text = context.sourceCode.getText(comparator.fn);
-        const unique = sortsUniqueItems(sorted.receiver, text);
-        if (!unique && neverEqual(comparator)) {
-          context.report({ node: comparator.fn, messageId: 'neverEqual' });
-          return;
-        }
-        const branch = asymmetricBranch(comparator);
-        if (branch !== undefined) {
-          context.report({ node: branch, messageId: 'asymmetric' });
+        const report =
+          sorted === undefined || comparator === undefined
+            ? undefined
+            : reportOf(context, comparator, sorted.receiver);
+        if (report !== undefined) {
+          context.report(report);
         }
       },
     };

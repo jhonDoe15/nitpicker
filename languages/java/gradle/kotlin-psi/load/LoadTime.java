@@ -1,7 +1,7 @@
 package nitpicker.kotlinpsi.load;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -28,11 +28,17 @@ final class LoadTime {
   LoadTime(KtFile file) {
     for (KtCallExpression call : PsiTreeUtil.findChildrenOfType(file, KtCallExpression.class)) {
       String name = nameOf(call.getCalleeExpression());
-      Map<String, Object> context = name == null || hasReceiver(call) ? null : walk(call, false);
-      KtNamedFunction callee = context == null ? null : Callees.resolve(call, name);
-      if (callee != null) {
-        helpers.putIfAbsent(callee, context);
+      if (name != null && !hasReceiver(call)) {
+        addHelper(call, name);
       }
+    }
+  }
+
+  private void addHelper(KtCallExpression call, String name) {
+    Map<String, Object> context = walk(call, false);
+    KtNamedFunction callee = context == null ? null : Callees.resolve(call, name);
+    if (callee != null) {
+      helpers.putIfAbsent(callee, context);
     }
   }
 

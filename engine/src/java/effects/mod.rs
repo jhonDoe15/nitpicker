@@ -59,6 +59,7 @@ mod rows;
 mod rules;
 pub mod scopes;
 mod size;
+mod stale;
 pub(crate) mod starts;
 mod writes;
 

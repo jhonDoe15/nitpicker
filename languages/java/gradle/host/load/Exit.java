@@ -24,15 +24,23 @@ public final class Exit {
     current().leave(code, false);
   }
 
-  public static void halt(int code) {
+  public static void exit(Runtime runtime, int code) {
+    Objects.requireNonNull(runtime);
+    exit(code);
+  }
+
+  public static void halt(Runtime runtime, int code) {
+    Objects.requireNonNull(runtime);
     current().leave(code, true);
   }
 
-  public static void addHook(Thread hook) {
+  public static void addShutdownHook(Runtime runtime, Thread hook) {
+    Objects.requireNonNull(runtime);
     current().addHook(hook);
   }
 
-  public static boolean removeHook(Thread hook) {
+  public static boolean removeShutdownHook(Runtime runtime, Thread hook) {
+    Objects.requireNonNull(runtime);
     return current().removeHook(hook);
   }
 }

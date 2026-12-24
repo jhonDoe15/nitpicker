@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { moduleScope } from '../database/orm/orm-modules.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
-import { assignedTarget } from '../typed/syntax-views.mts';
+import { assignedTarget, outermostOf, TYPE_WRAPPERS } from '../typed/syntax-views.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import {
   chainLibrary,
@@ -28,6 +28,7 @@ type MaybeNode = TSESTree.Node | undefined;
 
 const { DefinitionType } = TSESLint.Scope;
 const ORDER_STEPS = new Set<string | undefined>(['orderBy', 'addOrderBy', 'orderByRaw']);
+const START_STEPS = new Set<string | undefined>(['selectFrom', 'createQueryBuilder']);
 const OPAQUE_STEPS = new Set<string | undefined>([
   '$call',
   '$if',
@@ -87,14 +88,19 @@ export function chainSteps(node: TSESTree.Node): ChainShape {
   return { root: pending.at(-1), steps };
 }
 
+function nextStep(node: TSESTree.Node): TSESTree.CallExpression | undefined {
+  const object = outermostOf(node, TYPE_WRAPPERS);
+  const member = object.parent;
+  if (member?.type !== AST_NODE_TYPES.MemberExpression || member.object !== object) {
+    return undefined;
+  }
+  const callee = outermostOf(member, TYPE_WRAPPERS);
+  const call = callee.parent;
+  return call?.type === AST_NODE_TYPES.CallExpression && call.callee === callee ? call : undefined;
+}
+
 export function isOutermostStep(node: TSESTree.Node): boolean {
-  const parent = node.parent;
-  const member = parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === node;
-  return !(
-    member &&
-    parent.parent.type === AST_NODE_TYPES.CallExpression &&
-    parent.parent.callee === parent
-  );
+  return nextStep(node) === undefined;
 }
 
 type Builder = { readonly variable: TSESLint.Scope.Variable; readonly init: TSESTree.Expression };
@@ -117,8 +123,8 @@ function initialised(variable: Builder['variable']): Builder | undefined {
 function outermostCall(first: TSESTree.CallExpression): TSESTree.CallExpression {
   const calls = [first];
   for (const call of calls) {
-    const next = isOutermostStep(call) ? undefined : call.parent.parent;
-    if (next?.type === AST_NODE_TYPES.CallExpression) {
+    const next = nextStep(call);
+    if (next !== undefined) {
       calls.push(next);
     }
   }
@@ -148,7 +154,9 @@ function variableChains(variable: TSESLint.Scope.Variable): ChainShape[] | undef
 
 function expandedChain(context: Context, node: TSESTree.Node): Expanded | undefined {
   const own = chainSteps(node);
-  const builders = [own.root, assignedTarget(node)]
+  const startsQuery = own.steps.some((step) => START_STEPS.has(step.name));
+  const root = startsQuery ? undefined : own.root;
+  const builders = [root, assignedTarget(outermostOf(node, TYPE_WRAPPERS))]
     .map((identifier) => builderVariable(context, identifier))
     .filter((builder): builder is Builder => builder !== undefined);
   const chains = builders.map(({ variable }) => variableChains(variable));
@@ -156,7 +164,7 @@ function expandedChain(context: Context, node: TSESTree.Node): Expanded | undefi
   if (resolved.length < chains.length) {
     return undefined;
   }
-  const rootBuilder = builderVariable(context, own.root);
+  const rootBuilder = builderVariable(context, root);
   const related = resolved.flat().flatMap((chain) => chain.steps);
   if (rootBuilder === undefined) {
     return { ...own, related };

@@ -26,7 +26,7 @@ mod database;
 pub mod decided;
 mod dual_writes;
 mod effect_code;
-mod effects;
+pub(in crate::typescript) mod effects;
 mod empty_lists;
 mod entity_versions;
 mod errors;

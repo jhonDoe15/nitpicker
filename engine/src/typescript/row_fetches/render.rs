@@ -37,7 +37,7 @@ fn words(name: &str) -> Vec<String> {
     words
 }
 
-fn deferred(name: &str) -> bool {
+pub fn deferred(name: &str) -> bool {
     let words = words(name);
     let last = words.last().is_some_and(|word| DEFERRED_LAST.contains(&word.as_str()));
     last || words.iter().any(|word| DEFERRED.contains(&word.as_str())) || matches!(name, "Show" | "Switch")

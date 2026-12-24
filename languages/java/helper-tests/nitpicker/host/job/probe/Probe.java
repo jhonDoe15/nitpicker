@@ -5,6 +5,10 @@ import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 
 public final class Probe {
   private static final AtomicInteger RUNS = new AtomicInteger();
@@ -31,6 +35,54 @@ public final class Probe {
       case "error-stream" -> System.err.println("problem");
       case "exit" -> System.exit(Integer.parseInt(args[1]));
       case "runtime-exit" -> Runtime.getRuntime().exit(4);
+      case "exit-reference" -> {
+        IntConsumer leave = System::exit;
+        leave.accept(3);
+      }
+      case "runtime-references" -> leaveByReference(Runtime.getRuntime());
+      case "runtime-reference-unbound" -> {
+        BiConsumer<Runtime, Integer> leave = Runtime::exit;
+        leave.accept(Runtime.getRuntime(), 2);
+      }
+      case "exit-beside-thread" -> {
+        startPlainThread(Probe::waitForever);
+        System.exit(6);
+      }
+      case "exit-stops-thread" -> {
+        Thread worker = new Thread(Probe::waitForever);
+        worker.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(worker::interrupt));
+        System.exit(6);
+      }
+      case "exit-twice" -> {
+        Thread worker =
+            new Thread(
+                () -> {
+                  waitForever();
+                  System.exit(1);
+                });
+        worker.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(worker::interrupt));
+        System.exit(3);
+      }
+      case "halt-in-hook" -> {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> Runtime.getRuntime().halt(5)));
+        System.exit(3);
+      }
+      case "thread-throws" -> {
+        Thread worker =
+            new Thread(
+                () -> {
+                  throw new IllegalStateException("boom");
+                },
+                "worker");
+        worker.start();
+      }
+      case "print-after-exit" -> {
+        Thread main = Thread.currentThread();
+        startPlainThread(() -> printAfter(main));
+        System.exit(6);
+      }
       case "throw" -> throw new IllegalStateException("boom");
       case "hook" -> {
         Thread removed = new Thread(() -> print("removed hook ran"));
@@ -44,7 +96,7 @@ public final class Probe {
       }
       case "thread" -> {
         Thread main = Thread.currentThread();
-        new Thread(() -> printAfter(main)).start();
+        startPlainThread(() -> printAfter(main));
       }
       case "daemon" -> {
         Thread daemon = new Thread(Probe::waitForever);
@@ -58,6 +110,20 @@ public final class Probe {
       }
       default -> throw new IllegalArgumentException(args[0]);
     }
+  }
+
+  private static void startPlainThread(Runnable task) {
+    new Thread(task).start();
+  }
+
+  private static void leaveByReference(Runtime runtime) {
+    Consumer<Thread> add = runtime::addShutdownHook;
+    Predicate<Thread> remove = runtime::removeShutdownHook;
+    IntConsumer halt = runtime::halt;
+    Thread hook = new Thread(() -> print("hook ran"));
+    add.accept(hook);
+    print(remove.test(hook));
+    halt.accept(9);
   }
 
   private static void elsewhere(Runnable leave) throws InterruptedException {

@@ -1,0 +1,281 @@
+=== controlled1
+export function Field({ value, defaultValue, onChange }: any) {
+  const [inner, setInner] = useState(value ?? defaultValue);
+  const current = value !== undefined ? value : inner;
+  const change = (v: any) => { if (value === undefined) setInner(v); onChange?.(v); };
+  return <input value={current} onChange={(e) => change(e.target.value)} />;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== controlled2
+export function Field({ value, defaultValue, onChange }: any) {
+  const [inner, setInner] = useState(value);
+  const isControlled = value !== undefined;
+  const shown = isControlled ? value : inner;
+  return <input value={shown} onChange={(e) => { setInner(e.target.value); onChange?.(e.target.value); }} />;
+  return null;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== controlled3
+export function Field({ value, defaultValue, onChange }: any) {
+  const [inner, setInner] = useState(value);
+  return <input value={value ?? inner} onChange={(e) => { setInner(e.target.value); onChange(e.target.value); }} />;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== draft-editing
+export function Field({ value, defaultValue, onChange }: any) {
+  const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  const begin = () => { const next = value; setDraft(next); setEditing(true); };
+  return editing ? <input value={draft} onChange={(e) => setDraft(e.target.value)} /> : <span onClick={begin}>{value}</span>;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== draft-dirty
+export function Field({ value, defaultValue, onChange }: any) {
+  const [draft, setDraft] = useState(value);
+  const [dirty, setDirty] = useState(false);
+  return <input value={dirty ? draft : value} onChange={(e) => { setDraft(e.target.value); setDirty(true); }} onBlur={() => { onChange(draft); setDirty(false); }} />;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== compare
+export function Field({ value, defaultValue, onChange }: any) {
+  const [seen, setSeen] = useState(value);
+  const changed = seen !== value;
+  return <p>{value}{changed && <button onClick={() => setSeen(value)}>new</button>}</p>;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== compare2
+export function Field({ value, defaultValue, onChange }: any) {
+  const [baseline, setBaseline] = useState(value);
+  const changed = baseline !== value;
+  return <p>{value}{changed && <button onClick={(e) => { onChange(e); setBaseline(e); }}>changed</button>}</p>;
+}
+export function Page() {
+  const [text, setText] = useState('a');
+  return <div><button onClick={() => setText(pick())}>x</button><Field value={text} onChange={setText} /></div>;
+}
+=== reset-var
+export function Form({ user, value, onSave, disabled }: any) {
+  const [form, setForm] = useState({ name: user.name });
+  const clean = { name: user.name };
+  const undo = () => setForm(clean);
+  return <form><input value={form.name} onChange={(e) => setForm({ name: e.target.value })} /><button onClick={undo} /></form>;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== reducer
+export function Form({ user, value, onSave, disabled }: any) {
+  const [state, dispatch] = useReducer(r, user);
+  return <input value={state.name} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== imperative
+export function Form({ user, value, onSave, disabled }: any) {
+  const [name, setName] = useState(user.name);
+  useImperativeHandle(ref, () => ({ reset: () => setName('') }));
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== prevref
+export function Form({ user, value, onSave, disabled }: any) {
+  const [name, setName] = useState(user.name);
+  const last = useRef(user.id);
+  if (last.current !== user.id) { last.current = user.id; setName(user.name); }
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== inner-key
+export function Form({ user, value, onSave, disabled }: any) {
+  return <Inner key={user.id} user={user} />;
+}
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== memo
+const Inner = ({ user }: any) => { const [n, setN] = useState(user.name); return <input value={n} onChange={(e) => setN(e.target.value)} />; };
+export const Form = memo(({ user }: any) => <Inner key={user.id} user={user} />);
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== derived-shown
+export function Form({ user }: any) { const [n, setN] = useState(user.name); const drafts = user.locked ? user.name : n; return <input value={drafts} onChange={(e) => setN(e.target.value)} />; }
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== overrides
+export function Form({ user }: any) { const [edits, setEdits] = useState<any>({ id: user.id, name: user.name }); const value = edits.id === user.id ? edits.name : user.name; return <input value={value} onChange={(e) => setEdits({ id: user.id, name: e.target.value })} />; }
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== anim
+export function Form({ user }: any) { const [n, setN] = useState(user.name); const r = useRef(null); return <div onTransitionEnd={() => setN(user.name)}>{n}{user.name}</div>; }
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== log-only
+export function Form({ user }: any) { const [first, setFirst] = useState(user.id); return <p>{user.name}{first !== user.id && 'switched'}</p>; }
+export function List({ users }: any) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((u: any) => <button key={u.id} onClick={() => setPicked(u)}>{u.name}</button>)}<Form user={picked} /></div>;
+}
+=== same-entity-sibling
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><AvatarUpload user={user} onUploaded={setUser} /><Form user={user} /></div>;
+}
+=== same-entity-like
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const like = async () => setUser(await api.like(user.id));
+  return <div><button onClick={like}>Like</button><Form user={user} /></div>;
+}
+=== same-entity-next
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const follow = () => { const next = { ...user, followed: true }; setUser(next); };
+  return <div><button onClick={follow}>Follow</button><Form user={user} /></div>;
+}
+=== same-entity-assign
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button onClick={() => setUser(Object.assign({}, user, { followed: true }))}>F</button><Form user={user} /></div>;
+}
+=== same-entity-immer
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button onClick={() => setUser(produce(user, (d: any) => { d.followed = true; }))}>F</button><Form user={user} /></div>;
+}
+=== same-entity-inline-spread
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button onClick={() => setUser({ ...user, followed: true })}>F</button><Form user={user} /></div>;
+}
+=== same-entity-fullobj
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  return <div><button onClick={() => setUser({ id: user.id, name: user.name, followed: true })}>F</button><Form user={user} /></div>;
+}
+=== refresh-effect
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  useEffect(() => { const t = setInterval(async () => setUser(await api.me()), 5000); return () => clearInterval(t); }, []);
+  return <div><Form user={user} /></div>;
+}
+=== save-handler
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const save = async (name: string) => { const saved = await api.save(name); setUser(saved); };
+  return <div><Form user={user} onSave={save} /></div>;
+}
+=== save-and-button
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const save = async (name: string) => { const saved = await api.save({ ...user, name }); setUser(saved); };
+  return <div><button onClick={() => save(user.name)}>s</button><Form user={user} onSave={save} /></div>;
+}
+=== switch-view
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [view, setView] = useState('list');
+  switch (view) { case 'edit': return <Form user={user} />; default: return <ul>{users.map((u: any) => <li key={u.id} onClick={() => { setUser(u); setView('edit'); }} />)}</ul>; }
+}
+=== jsx-var
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [view, setView] = useState('list');
+  const edit = <Form user={user} />;
+  const list = <ul>{users.map((u: any) => <li key={u.id} onClick={() => { setUser(u); setView('edit'); }} />)}</ul>;
+  return view === 'edit' ? edit : list;
+}
+=== jsx-map
+export function Form({ user, onSave }: any) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => onSave(name)} />;
+}
+export function Page({ users, initial, api }: any) {
+  const [user, setUser] = useState(initial);
+  const [view, setView] = useState('list');
+  const views: any = { edit: <Form user={user} />, list: <ul>{users.map((u: any) => <li key={u.id} onClick={() => { setUser(u); setView('edit'); }} />)}</ul> };
+  return <main>{views[view]}</main>;
+}

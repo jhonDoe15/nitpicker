@@ -31,6 +31,16 @@ describeRules('pair-split-drops-rest', () => {
       'def value(self):\n    return self.header.split(":")[1]\n',
       ["pair-split-drops-rest:2 self.header.split(':')"],
     ],
+    [
+      'two parts of coordinates',
+      'def pair(coordinates):\n    group, name = coordinates.split(":")[:2]\n    return group, name\n',
+      ["pair-split-drops-rest:2 coordinates.split(':')"],
+    ],
+    [
+      'coordinates split on an equals sign',
+      'def value(coordinates):\n    return coordinates.split("=")[1]\n',
+      ["pair-split-drops-rest:2 coordinates.split('=')"],
+    ],
   ]);
 
   itOutcomes('leaves splits that keep the rest or reject it', [
@@ -56,6 +66,12 @@ describeRules('pair-split-drops-rest', () => {
       'def value(line):\n    parts = line.split(":")\n    return ":".join(parts[1:])\n',
       [],
     ],
+    [
+      'one part of coordinates',
+      'def artifact(library):\n    return library.coordinates.split(":")[1]\n',
+      [],
+    ],
+    ['one part of a gav', 'def artifact(gav):\n    return gav.split(":")[1]\n', []],
     ['another separator', 'def value(line):\n    return line.split(",")[1]\n', []],
     ['a constant receiver', 'def value():\n    return "a:b".split(":")[1]\n', []],
     ['a clock', 'def minutes(clock_time):\n    return clock_time.split(":")[1]\n', []],
