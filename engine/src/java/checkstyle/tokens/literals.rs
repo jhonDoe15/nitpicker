@@ -183,7 +183,9 @@ fn illegal_text(node: Node, text: &str, report: &mut Report) {
         )
         .expect("format")
     });
-    if !format.is_match(text) {
+    let starts_escape =
+        |at: usize| text[..at].bytes().rev().take_while(|byte| *byte == b'\\').count() % 2 == 0;
+    if !format.find_iter(text).any(|found| starts_escape(found.start())) {
         return;
     }
     let source = "com.puppycrawl.tools.checkstyle.checks.coding.IllegalTokenTextCheck";

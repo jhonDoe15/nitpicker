@@ -102,6 +102,9 @@ differs from the original tool's:
   takes `fall through`, `falls through`, `fallthru` or `fall-through` only as words of their own, so
   `// Waterfall through the pipe` still reports. So does a comment that denies it (`// NOT fall through`,
   `// must never fall through`, `// no fallthrough`) or that uses the idiom `fall through the cracks` (#4602).
+- **Escaped backslashes in IllegalTokenText.** Checkstyle searches its pattern anywhere in a literal, so it reports
+  `"\\u0009"` and `"\\011"`, which hold a backslash followed by plain text and have no shorter escape. Nitpicker takes a
+  match only when an even number of backslashes stands before it, in Checkstyle and on the engine (#5812).
 - **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a
