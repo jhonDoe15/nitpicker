@@ -65,10 +65,15 @@ export function removedOptions(options: CompilerOptions): string[] {
   ];
 }
 
+/** Whether TypeScript 7 refuses these options and no override can express them, so an older compiler has to run. */
+export function refusedByTypescript7(options: CompilerOptions): boolean {
+  return removedOptions(options).some((name) => UNMAPPED_OPTIONS.has(name));
+}
+
 export function optionOverrides(options: CompilerOptions): Typescript7Overrides | undefined {
   const removed = removedOptions(options);
   const hasBaseUrl = baseUrlOf(options) !== undefined;
-  if ((removed.length === 0 && !hasBaseUrl) || removed.some((name) => UNMAPPED_OPTIONS.has(name))) {
+  if ((removed.length === 0 && !hasBaseUrl) || refusedByTypescript7(options)) {
     return undefined;
   }
   return {
