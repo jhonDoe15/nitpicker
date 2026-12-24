@@ -16,7 +16,7 @@ export type ProjectCheckRequest = {
   readonly exceptions: readonly unknown[] | undefined;
 };
 
-export type ProjectCheckStep = {
+type ProjectCheckStep = {
   readonly step: string;
   readonly tool: string;
   readonly label: string;
@@ -41,7 +41,7 @@ function engineRows(
 ): readonly unknown[] {
   const output = engineFacts(command, { projectRoot, files, environment }, hooks);
   if (output === undefined) {
-    noteEngineFailure(step, `the engine failed: ${command[0]} did not finish`);
+    noteEngineFailure(step, `the engine failed: ${command.join(' ')} did not finish`);
     return [];
   }
   const unread = listOf(fieldOf(output, 'handBacks')).map((entry) =>

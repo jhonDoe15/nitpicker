@@ -38,6 +38,10 @@ function copyRuns(files: readonly string[]): ProjectCheckRun[] {
   });
 }
 
+function subjectOf(row: unknown): string {
+  return textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
+}
+
 export function statedValueFindings(
   request: StatedValuesRequest,
   hooks: EngineHooks = {},
@@ -45,6 +49,5 @@ export function statedValueFindings(
   const stated = { step: STEP, command: ['stated-values'], files: request.files };
   const runs = [stated, ...copyRuns(request.files)];
   const ids = Object.values(STATED_RULE_IDS);
-  const subjectOf = (row: unknown): string => textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
   return engineRuleFindings(request, { ids, subjectOf, runs }, hooks);
 }

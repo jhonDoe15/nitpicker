@@ -13,6 +13,10 @@ const STEP = {
 
 const RENDERING = /\.[jt]sx$/u;
 
+function subjectOf(row: unknown): string {
+  return textOf(fieldOf(row, 'message'));
+}
+
 export function listItemFetchFindings(
   request: ProjectCheckRequest,
   hooks: EngineHooks = {},
@@ -20,6 +24,5 @@ export function listItemFetchFindings(
   const files = request.files.filter((file) => RENDERING.test(file));
   const runs = [{ step: STEP, command: ['list-item-fetch'], files }];
   const ids = Object.values(LIST_FETCH_RULE_IDS);
-  const subjectOf = (row: unknown): string => textOf(fieldOf(row, 'message'));
   return engineRuleFindings({ ...request, files }, { ids, subjectOf, runs }, hooks);
 }
