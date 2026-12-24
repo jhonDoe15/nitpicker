@@ -7,7 +7,8 @@ use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children, parent, walk};
 use crate::engine::{FileRule, Project};
 use crate::java::helpers::annotation_names;
-use crate::java::types::model::ClassInfo;
+use crate::java::types::index::TypeIndex;
+use crate::java::types::model::{ClassInfo, flag};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver};
 use tree_sitter::Node;
@@ -21,7 +22,8 @@ const STEREOTYPES: &[&str] = &[
     "org.springframework.stereotype.Controller",
     "org.springframework.web.bind.annotation.RestController",
 ];
-const INJECTED_FIELDS: &[&str] = &["Autowired", "Inject", "Resource", "Value", "PersistenceContext"];
+/// `@Value` is not listed: whether the field has a default of its own is not known.
+const INJECTED_FIELDS: &[&str] = &["Autowired", "Inject", "Resource", "PersistenceContext"];
 const APPLIED_METHODS: &[&str] = &[
     "Autowired",
     "PostConstruct",
@@ -35,11 +37,11 @@ const APPLIED_METHODS: &[&str] = &[
     "PostAuthorize",
     "Secured",
     "Retryable",
-    "Scheduled",
-    "EventListener",
 ];
-const APPLIED_CLASS: &[&str] = &["Transactional", "Async", "PreAuthorize", "Secured"];
-const WIRES_BY_HAND: &[&str] = &["autowireBean", "initializeBean", "AutowireCapableBeanFactory"];
+const APPLIED_CLASS: &[&str] =
+    &["Transactional", "Async", "Cacheable", "PreAuthorize", "PostAuthorize", "Secured", "Retryable"];
+const WIRES_BY_HAND: &[&str] =
+    &["autowireBean", "initializeBean", "AutowireCapableBeanFactory", "registerBean", "genericBeanDefinition"];
 const BUILDING: &[&str] = &["Configuration", "AutoConfiguration", "TestConfiguration"];
 
 pub struct HandBuiltBean;
@@ -52,20 +54,61 @@ fn among(annotations: &[String], names: &[&str]) -> Option<String> {
     annotations.iter().map(|name| simple(name)).find(|name| names.contains(name)).map(str::to_string)
 }
 
+/// The class and its superclasses, as far as the index knows them.
+fn line<'i>(index: &'i TypeIndex, name: &str) -> Vec<&'i ClassInfo> {
+    std::iter::successors(index.get(name), |info| info.superclass.as_deref().and_then(|parent| index.get(parent))).take(8).collect()
+}
+
+/// Whether the class can get the value from whoever constructs it.
+fn passed(classes: &[&ClassInfo], kind: &str) -> bool {
+    classes.iter().flat_map(|info| &info.methods).any(|method| {
+        (method.name == "<init>" || method.name.starts_with("set")) && method.parameters.iter().any(|given| given.name() == kind)
+    })
+}
+
+/// Whether the file that builds the object also fills the member by hand.
+fn filled(file: &SourceFile, node: Node, member: &str) -> bool {
+    let holder = parent(node).and_then(|up| match up.kind() {
+        "variable_declarator" => up.child_by_field_name("name"),
+        "assignment_expression" => up.child_by_field_name("left"),
+        _ => None,
+    });
+    let Some(holder) = holder.map(|holder| file.text_of(holder)) else { return false };
+    let mut chars = member.chars();
+    let setter = chars.next().map(|first| format!("set{}{}", first.to_ascii_uppercase(), chars.as_str())).unwrap_or_default();
+    [format!("{holder}.{member}"), format!("{holder}.{setter}(")].iter().any(|used| file.text.contains(used.as_str()))
+}
+
 /// What the container would have done for the class and `new` does not.
-fn lost(info: &ClassInfo) -> Option<String> {
-    if !info.class_annotations.iter().any(|name| STEREOTYPES.contains(&name.as_str())) {
+fn lost(file: &SourceFile, node: Node, classes: &[&ClassInfo]) -> Option<String> {
+    let own = classes.first()?;
+    if !own.class_annotations.iter().any(|name| STEREOTYPES.contains(&name.as_str()))
+        || own.class_annotations.iter().any(|name| simple(name) == "Configurable")
+    {
         return None;
     }
-    let field = info.fields.iter().find_map(|field| among(&field.annotations, INJECTED_FIELDS).map(|found| (field, found)));
+    let field = classes.iter().flat_map(|info| &info.fields).find_map(|field| {
+        let found = among(&field.annotations, INJECTED_FIELDS)?;
+        let by_hand = field.flags & flag::STATIC != 0
+            || passed(classes, &field.kind.name())
+            || filled(file, node, &field.name);
+        (!by_hand).then_some((field, found))
+    });
     if let Some((field, found)) = field {
         return Some(format!("its `@{found}` field `{}` is never set", field.name));
     }
-    let method = info.methods.iter().filter(|method| method.name != "<init>").find_map(|method| among(&method.detail.annotations, APPLIED_METHODS).map(|found| (method, found)));
+    let method = classes.iter().flat_map(|info| &info.methods).filter(|method| method.name != "<init>").find_map(|method| {
+        let found = among(&method.detail.annotations, APPLIED_METHODS)?;
+        let constructed = found == "Autowired"
+            && method.parameters.iter().all(|given| {
+                own.methods.iter().any(|ctor| ctor.name == "<init>" && ctor.parameters.iter().any(|taken| taken.name() == given.name()))
+            });
+        (!constructed && !filled(file, node, &method.name)).then_some((method, found))
+    });
     if let Some((method, found)) = method {
         return Some(format!("`@{found}` on `{}` has no effect", method.name));
     }
-    among(&info.class_annotations, APPLIED_CLASS).map(|found| format!("its `@{found}` has no effect"))
+    among(&own.class_annotations, APPLIED_CLASS).map(|found| format!("its `@{found}` has no effect"))
 }
 
 /// Whether the code around the node builds beans on purpose.
@@ -78,7 +121,11 @@ fn builds_beans(file: &SourceFile, node: Node) -> bool {
                 return true;
             }
             let name = at.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
-            if at.kind() == "class_declaration" && name.ends_with("Factory") {
+            let factory_bean = ["interfaces", "superclass"]
+                .iter()
+                .filter_map(|part| at.child_by_field_name(part))
+                .any(|part| file.text_of(part).contains("FactoryBean"));
+            if at.kind() == "class_declaration" && (name.ends_with("Factory") || factory_bean) {
                 return true;
             }
         }
@@ -131,7 +178,7 @@ impl FileRule for HandBuiltBean {
             if !project.sources.contains_key(&name) || project.sources.get(&name) == Some(&file.path) {
                 return;
             }
-            let Some(lost) = project.index.get(&name).and_then(lost) else { return };
+            let Some(lost) = lost(file, node, &line(&project.index, &name)) else { return };
             if builds_beans(file, node) || default_of_accepted(file, node, simple(&name)) {
                 return;
             }

@@ -33,3 +33,16 @@ class InjectedFactory {
         return new Injected();
     }
 }
+
+class Filled {
+    void run(Object gateway) {
+        Handed handed = new Handed();
+        handed.gateway = gateway;
+    }
+}
+
+class Factoried implements org.springframework.beans.factory.FactoryBean<Injected> {
+    public Injected getObject() {
+        return new Injected();
+    }
+}
