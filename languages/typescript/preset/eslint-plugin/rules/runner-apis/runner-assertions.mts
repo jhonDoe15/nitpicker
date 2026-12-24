@@ -56,7 +56,10 @@ function alternativesOf({ pattern, flags }: TSESTree.RegExpLiteral['regex']): st
 }
 
 function isAnchoredPattern(node: TSESTree.RegExpLiteral): boolean {
-  return alternativesOf(node.regex).every((tokens) => tokens[0] === '^' && tokens.at(-1) === '$');
+  return (
+    !node.regex.flags.includes('m') &&
+    alternativesOf(node.regex).every((tokens) => tokens[0] === '^' && tokens.at(-1) === '$')
+  );
 }
 
 function isFragmentPattern(node: TSESTree.Node | undefined): boolean {

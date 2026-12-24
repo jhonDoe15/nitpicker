@@ -1,0 +1,34 @@
+diff --git a/redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java b/redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java
+index 8a3cb53..216c852 100644
+--- a/redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java
++++ b/redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java
+@@ -27,4 +27,12 @@ public class InMemoryRedisConfiguration {
+     public JedisCommands jedisCommands() {
+         return new InMemoryJedisCommands();
+     }
++
++    boolean tlsChecked(RedisProperties redisProperties) {
++        boolean checked = true;
++        if (redisProperties.isIgnoreSsl() && redisProperties.isSsl()) {
++            checked = false;
++        }
++        return checked;
++    }
+ }
+diff --git a/redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java b/redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java
+index 8654424..a57716b 100644
+--- a/redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java
++++ b/redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java
+@@ -74,6 +74,12 @@ public abstract class RedisConfiguration {
+         }
+     }
+ 
++    protected void warnUnverifiedTls(RedisProperties properties) {
++        if (properties.isSsl() && properties.isIgnoreSsl()) {
++            log.warn("Redis TLS certificates are not verified");
++        }
++    }
++
+     @PreDestroy
+     void shutdownMonitor() {
+         monitorExecutor.shutdownNow();
