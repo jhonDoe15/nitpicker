@@ -29,6 +29,7 @@ describe('scriptCheckFindings', () => {
     'stale-prop-copy',
     'lossy-json-type',
     'skipped-request-validation',
+    'payment-amount-from-request',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -41,14 +42,28 @@ describe('scriptCheckFindings', () => {
   });
 
   it.each([
-    [['src/env.js'], ['undefined-client-env', 'skipped-request-validation']],
+    [
+      ['src/env.js'],
+      ['undefined-client-env', 'skipped-request-validation', 'payment-amount-from-request'],
+    ],
     [
       ['src/api.ts', 'src/api.mts'],
-      ['undefined-client-env', 'lossy-json-type', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'lossy-json-type',
+        'skipped-request-validation',
+        'payment-amount-from-request',
+      ],
     ],
     [
       ['src/list.jsx'],
-      ['list-item-fetch', 'undefined-client-env', 'stale-prop-copy', 'skipped-request-validation'],
+      [
+        'list-item-fetch',
+        'undefined-client-env',
+        'stale-prop-copy',
+        'skipped-request-validation',
+        'payment-amount-from-request',
+      ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {
     const started: string[] = [];

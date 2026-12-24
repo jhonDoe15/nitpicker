@@ -538,6 +538,41 @@ that calls class-validator counts as `forbidUnknownValues`. Tests, `e2e` folders
 `example` folders and JavaScript files count only for what they say about pipes. It does not see `@Payload` and
 `@MessageBody` handlers, `Record`, `Map` and `Set` fields, and classes of installed packages.
 
+## Payment amounts from the request (`engine/src/typescript/payment_amounts/`)
+
+`nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>` reads the listed files that
+are not tests, and of those only the ones that name a payment call or import, also indirectly, a file that does. It
+starts at each server handler (Next.js route handlers, pages API routes and server actions, Express, Fastify, Hono,
+SvelteKit and Nitro handlers, NestJS methods with `@Body`, `@Query` or `@Param`, tRPC procedures), follows what the
+handler takes from the request through the project, and records each amount that reaches a payment of Stripe, PayPal,
+Razorpay or Mercado Pago.
+
+An amount is reported when the request shows that something is bought: the value is named like a price (`price`,
+`total`, `subtotal`, `cost`, `fare`, `fee`), it is an entry of a list, or the handler reads the id or name of a
+product, item, cart, order, booking, reservation, course, ticket, plan, package, room, service, SKU or variant.
+
+It stays silent when:
+
+- the buyer may choose the amount (donation, tip, gift card, wallet, top-up, deposit, contribution, pledge, sponsor);
+- the value is compared with something the server knows: a stored record, a literal it must equal, a list, a schema of
+  literals, a price used in a query's `where`;
+- a price the server knows replaces it (a stored or constant price times the requested quantity is fine);
+- only staff or a signed caller can reach the handler (a role check, a secret, a signature), also where the route is
+  registered;
+- the value passes through code the rule cannot read, such as an unknown function, schema or middleware. Functions that
+  only store or log it, and middleware that is not named after a price, an amount or an order, do not count.
+
+It does not see Mollie, Square, Braintree or Paystack, amounts in cookies or headers, or the page that calls the route.
+A finding sits on the amount property of the payment, or on the argument in the route when the route hands the value to
+a function of the project that pays.
+
+### Following values (`engine/src/typescript/value_flow/`)
+
+This is an interpreter over the syntax tree that other rules can use. It loads modules with their imports and exports,
+runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
+number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
+implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
 `nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of

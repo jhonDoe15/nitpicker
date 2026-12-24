@@ -564,7 +564,9 @@
                         "lossy-json-type",
                         "structure/lossy-json-type",
                         "skipped-request-validation",
-                        "structure/skipped-request-validation"
+                        "structure/skipped-request-validation",
+                        "payment-amount-from-request",
+                        "structure/payment-amount-from-request"
                       ]
                     }
                   }
@@ -1826,7 +1828,8 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "payment-amount-from-request"
                   ]
                 }
               }
@@ -2134,7 +2137,8 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "payment-amount-from-request"
                   ]
                 }
               }
@@ -2293,7 +2297,9 @@
                           "lossy-json-type",
                           "structure/lossy-json-type",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "payment-amount-from-request",
+                          "structure/payment-amount-from-request"
                         ]
                       },
                       "anyOf": [
@@ -2707,7 +2713,9 @@
                           "lossy-json-type",
                           "structure/lossy-json-type",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "payment-amount-from-request",
+                          "structure/payment-amount-from-request"
                         ]
                       },
                       "anyOf": [
@@ -4268,7 +4276,9 @@
         "lossy-json-type",
         "structure/lossy-json-type",
         "skipped-request-validation",
-        "structure/skipped-request-validation"
+        "structure/skipped-request-validation",
+        "payment-amount-from-request",
+        "structure/payment-amount-from-request"
       ]
     }
   }

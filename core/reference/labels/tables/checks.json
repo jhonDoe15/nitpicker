@@ -98,6 +98,7 @@
   "structure/list-item-fetch": ["performance", "react"],
   "structure/undefined-client-env": ["bug"],
   "structure/server-action-without-auth": ["security"],
+  "structure/payment-amount-from-request": ["security"],
   "structure/stale-prop-copy": ["bug", "react"],
   "structure/lossy-json-type": ["bug"],
   "structure/skipped-request-validation": ["bug", "security"],

@@ -1,0 +1,169 @@
+use crate::typescript::support::words::words;
+
+const BOUGHT: [&str; 14] = [
+    "product",
+    "item",
+    "cart",
+    "order",
+    "booking",
+    "reservation",
+    "course",
+    "ticket",
+    "plan",
+    "package",
+    "room",
+    "service",
+    "sku",
+    "variant",
+];
+const CHOSEN: [&str; 17] = [
+    "donation",
+    "donations",
+    "donate",
+    "tip",
+    "tips",
+    "wallet",
+    "topup",
+    "deposit",
+    "deposits",
+    "contribution",
+    "contributions",
+    "pledge",
+    "sponsor",
+    "sponsors",
+    "sponsorship",
+    "sponsorships",
+    "coffee",
+];
+const CHOSEN_PAIRS: [(&str, &str); 6] = [
+    ("gift", "card"),
+    ("gift", "cards"),
+    ("top", "up"),
+    ("add", "funds"),
+    ("recharge", ""),
+    ("giftcard", ""),
+];
+const COUNTS: [&str; 19] = [
+    "quantity", "qty", "seats", "nights", "count", "credits", "pieces", "units", "guests", "people", "persons", "days",
+    "hours", "months", "years", "members", "users", "licenses", "copies",
+];
+const ROLES: [&str; 6] = ["admin", "staff", "merchant", "superadmin", "role", "roles"];
+const ASKING: [&str; 13] = [
+    "require",
+    "is",
+    "ensure",
+    "assert",
+    "check",
+    "verify",
+    "with",
+    "only",
+    "has",
+    "authorize",
+    "must",
+    "guard",
+    "protect",
+];
+const GATE_ENDS: [&str; 5] = ["only", "procedure", "guard", "middleware", "required"];
+const PRICE_SUBJECTS: [&str; 3] = ["price", "amount", "order"];
+const HARMLESS: [&str; 37] = [
+    "log",
+    "info",
+    "warn",
+    "error",
+    "debug",
+    "trace",
+    "track",
+    "capture",
+    "record",
+    "print",
+    "create",
+    "insert",
+    "save",
+    "add",
+    "push",
+    "set",
+    "update",
+    "upsert",
+    "write",
+    "store",
+    "send",
+    "json",
+    "status",
+    "redirect",
+    "stringify",
+    "revalidate",
+    "emit",
+    "publish",
+    "enqueue",
+    "notify",
+    "sign",
+    "fetch",
+    "end",
+    "render",
+    "cookie",
+    "format",
+    "append",
+];
+
+fn singular(word: &str) -> &str {
+    word.strip_suffix('s').unwrap_or(word)
+}
+
+pub fn names_something_bought(name: &str) -> bool {
+    words(name)
+        .iter()
+        .any(|word| BOUGHT.contains(&word.as_str()) || BOUGHT.contains(&singular(word)))
+}
+
+pub fn lets_the_buyer_choose(text: &str) -> bool {
+    let found = words(text);
+    let single = |word: &String| CHOSEN.contains(&word.as_str());
+    found.iter().any(single)
+        || CHOSEN_PAIRS.iter().any(|(first, second)| match second.is_empty() {
+            true => found.iter().any(|word| word == first),
+            false => found.windows(2).any(|pair| pair[0] == *first && pair[1] == *second),
+        })
+}
+
+pub fn counts_pieces(name: &str) -> bool {
+    words(name).last().is_some_and(|word| COUNTS.contains(&word.as_str()))
+}
+
+pub fn is_role(name: &str) -> bool {
+    words(name).iter().any(|word| ROLES.contains(&word.as_str()))
+}
+
+pub fn names_a_permission(name: &str) -> bool {
+    words(name)
+        .iter()
+        .any(|word| matches!(word.as_str(), "permission" | "permissions" | "manage"))
+}
+
+pub fn asks_for_a_role(name: &str) -> bool {
+    let found = words(name);
+    let first = found.first().is_some_and(|word| ASKING.contains(&word.as_str()));
+    let last = found.last().is_some_and(|word| GATE_ENDS.contains(&word.as_str()));
+    (is_role(name) || names_a_permission(name)) && (first || last)
+}
+
+pub fn checks_a_signature(name: &str) -> bool {
+    let found = words(name);
+    let signed = found.iter().any(|word| word == "signature" || word == "hmac");
+    signed
+        || matches!(
+            name,
+            "constructEvent" | "constructEventAsync" | "timingSafeEqual" | "createHmac"
+        )
+}
+
+pub fn is_about_the_price(name: &str) -> bool {
+    words(name)
+        .iter()
+        .any(|word| PRICE_SUBJECTS.contains(&word.as_str()) || PRICE_SUBJECTS.contains(&singular(word)))
+}
+
+pub fn only_stores_or_answers(name: &str) -> bool {
+    words(name)
+        .first()
+        .is_some_and(|word| HARMLESS.contains(&word.as_str()))
+}

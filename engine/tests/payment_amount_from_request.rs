@@ -30,6 +30,9 @@ cases!(right_and_wrong_routes_of_one_file_are_told_apart, "mixed/shop-server");
 cases!(right_and_wrong_callers_of_one_module_are_told_apart, "mixed/next-app");
 cases!(right_and_wrong_handlers_of_one_service_are_told_apart, "mixed/nest-app");
 
+cases!(prices_are_followed_beyond_the_designed_cases, "beyond/reported");
+cases!(server_prices_are_known_beyond_the_designed_cases, "beyond/silent");
+
 fn expected(value: &str, provider: &str) -> String {
     format!(
         "`{value}` comes from the request and is charged through {provider} without being compared with a price the \

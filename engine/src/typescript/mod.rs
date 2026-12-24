@@ -24,6 +24,7 @@ pub mod structure;
 pub mod tree;
 pub mod typed;
 pub mod types;
+pub mod value_flow;
 pub mod unicode;
 
 use oxc_allocator::Allocator;
