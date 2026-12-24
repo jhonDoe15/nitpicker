@@ -29,7 +29,7 @@
     },
     {
       "id": "rule-proof",
-      "paths": ["evals/rule-proof/**"],
+      "paths": ["evals/rule-proof/**", "evals/java-classes/**"],
       "tests": ["scripts/rule-proof/**/*.test.*"],
       "reason": "Pinned cases that the rule proof tool runs by hand; its manifest test reads every proof.json and judgements.json."
     },
@@ -274,10 +274,16 @@
       "reason": "Loads knip's JSON reporter, resolved from the knip that runs (knip-run.mts)."
     },
     {
-      "file": "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/scope/hosted-run.test.mts",
+      "kind": "package",
+      "calls": ["import(file)"],
+      "reason": "Source text of the fake config loader the test writes; it loads the config files of the test's own scratch trees."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/scope/loaded-knip.mts",
       "kind": "package",
       "calls": ["import(pathToFileURL(path.join(dist, file)).href)"],
-      "reason": "Loads createOptions, run and runReporters from the installed knip's dist folder."
+      "reason": "Loads createOptions, run, the config loader and the resolver caches from the installed knip's dist folder."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",

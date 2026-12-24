@@ -1,0 +1,188 @@
+{
+  "issue": 5018,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["undefined-client-env"],
+  "runner": "command",
+  "command": ["undefined-client-env", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports environment variables that browser code reads and the bundler leaves undefined, also through shared modules. No wrong reports.",
+  "cases": [
+    {
+      "name": "faiceoff-supabase-client",
+      "kind": "fix",
+      "repo": "https://github.com/pranavchhipa/Faiceoff",
+      "commit": "cc13d48686a673ae6e457f3f5e9a1ea56991e408",
+      "fixed": "2dd388d7cdf1dd960bfe75910e447c93133ff783",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.ts",
+        "src/lib",
+        "src/components/chat"
+      ],
+      "at": [
+        {
+          "file": "src/lib/supabase/client.ts",
+          "lines": [21, 21]
+        }
+      ]
+    },
+    {
+      "name": "trainingmanager-shared-env",
+      "kind": "fix",
+      "repo": "https://github.com/joshuawheeler1523-cell/trainingmanager",
+      "commit": "9b3abbf038bed5c8bfd27dc3f972ce275e92c6c8",
+      "fixed": "bac3df3cee516d5dc2533beec401e85a0abdd481",
+      "files": [
+        "apps/web/package.json",
+        "apps/web/tsconfig.json",
+        "tsconfig.base.json",
+        "apps/web/src/lib",
+        "apps/web/src/app/(authenticated)/request-queue"
+      ],
+      "at": [
+        {
+          "file": "apps/web/src/lib/env.ts",
+          "lines": [8, 8]
+        },
+        {
+          "file": "apps/web/src/lib/env.ts",
+          "lines": [9, 9]
+        }
+      ]
+    },
+    {
+      "name": "sporthub-tiles-url",
+      "kind": "fix",
+      "repo": "https://github.com/thsshm/sporthub",
+      "commit": "a90c865ca66527392fe01187fea3f855f434c6f9",
+      "fixed": "cbf743129460123924fc03590bbb4c491df12340",
+      "files": ["package.json", "tsconfig.json", "next.config.js", "lib", "components", "app"],
+      "at": [
+        {
+          "file": "lib/env.ts",
+          "lines": [46, 46]
+        }
+      ]
+    },
+    {
+      "name": "studycat-login-mode",
+      "kind": "fix",
+      "repo": "https://github.com/StudyCAT-UofT/studycat",
+      "commit": "44776ac444ad4c94956ce656c057dcc66330d840",
+      "fixed": "1e77a5dc071c46797944ecfe92f313213fde80e7",
+      "files": ["package.json", "tsconfig.json", "next.config.ts", "app/login", "lib"],
+      "at": [
+        {
+          "file": "app/login/page.tsx",
+          "lines": [23, 23]
+        }
+      ]
+    },
+    {
+      "name": "studio-space-api-url",
+      "kind": "fix",
+      "repo": "https://github.com/shoayebmizi00/studio-space-client",
+      "commit": "d3629f9cdb534bce9883eaf92f2ebde70f3e4fab",
+      "fixed": "9017eb24748ab856ce32181565effe3f21c66f41",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.ts",
+        "src/components/edit-studio",
+        "src/components/saved-studios",
+        "src/components/studios"
+      ],
+      "at": [
+        {
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "lines": [76, 76]
+        },
+        {
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "lines": [253, 253]
+        },
+        {
+          "file": "src/components/studios/studios-view.tsx",
+          "lines": [54, 54]
+        }
+      ]
+    },
+    {
+      "name": "agentrade-crossmint-key",
+      "kind": "fix",
+      "repo": "https://github.com/gyc567/agentrade",
+      "commit": "8b47f8fe63eb23b15e3f54d8c005bec912f000c7",
+      "fixed": "30345205fdd49e746f16934f2a3172f5eea2b8a7",
+      "files": [
+        "web/package.json",
+        "web/tsconfig.json",
+        "web/vite.config.ts",
+        "web/src/features/payment"
+      ],
+      "at": [
+        {
+          "file": "web/src/features/payment/components/PaymentModal.tsx",
+          "lines": [79, 79]
+        },
+        {
+          "file": "web/src/features/payment/services/CrossmintService.ts",
+          "lines": [13, 13]
+        }
+      ]
+    },
+    {
+      "name": "rallly-web",
+      "kind": "sample",
+      "repo": "https://github.com/lukevella/rallly",
+      "commit": "969fc6ecdbf21f27697ca29260a8a8f0ebbfd07f",
+      "files": [
+        "apps/web/package.json",
+        "apps/web/tsconfig.json",
+        "apps/web/next.config.ts",
+        "apps/web/src"
+      ]
+    },
+    {
+      "name": "dokploy-app",
+      "kind": "sample",
+      "repo": "https://github.com/Dokploy/dokploy",
+      "commit": "c35930e24c560b12c583ab0d0e1bd375070325e9",
+      "files": [
+        "apps/dokploy/package.json",
+        "apps/dokploy/tsconfig.json",
+        "apps/dokploy/vite.config.ts",
+        "apps/dokploy/src"
+      ]
+    },
+    {
+      "name": "omniscient-chat",
+      "kind": "sample",
+      "repo": "https://github.com/RicardoGEsteves/omniscient",
+      "commit": "b6ffe3afeaf89f61b697832365eb98202b43ddbd",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.js",
+        "components",
+        "app",
+        "lib",
+        "hooks"
+      ]
+    },
+    {
+      "name": "feastqr-base-url",
+      "kind": "sample",
+      "repo": "https://github.com/charnowsky/FeastQR",
+      "commit": "02e7a7b7dd1e4ce0f866b55056a10bbb3983a828",
+      "files": ["package.json", "tsconfig.json", "next.config.mjs", "src"]
+    }
+  ]
+}

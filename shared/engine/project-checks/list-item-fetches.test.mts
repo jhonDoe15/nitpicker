@@ -1,26 +1,8 @@
-import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { EngineHooks } from '../engine-run.mts';
 import { listItemFetchFindings } from './list-item-fetches.mts';
+import { answering, requestFor } from './test-support/engine-answer.mts';
 
-const REQUEST = {
-  projectRoot: '/project',
-  files: ['src/list.tsx', 'src/api.ts'],
-  environment: { NITPICKER_ENGINE: process.execPath },
-  analyzerName: 'structure',
-  exceptions: undefined,
-};
-
-function answering(output: unknown): EngineHooks {
-  return {
-    run: (argumentList) => {
-      const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      writeFileSync(out, JSON.stringify(output));
-      return { status: 0, stdout: '', stderr: '' };
-    },
-  };
-}
-
+const REQUEST = requestFor(['src/list.tsx', 'src/api.ts']);
 const ROW = { rule: 'list-item-fetch', file: 'src/list.tsx', line: 6, message: 'rows fetch' };
 
 describe('listItemFetchFindings', () => {
