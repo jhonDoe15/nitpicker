@@ -60,19 +60,27 @@ function isFilterCall(node: TSESTree.Node): node is TSESTree.CallExpression {
     : property.type === AST_NODE_TYPES.Identifier && property.name === 'filter';
 }
 
+type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
+
+function returnsPureValue(callback: Callback, sourceCode: SourceText): boolean {
+  const returned = soleReturnedValue(callback);
+  return (
+    returned !== undefined &&
+    callback.params.every((param) => param.type === AST_NODE_TYPES.Identifier) &&
+    isSideEffectFree(toTerm(returned, sourceCode)) &&
+    readsNoAccessor(returned, sourceCode)
+  );
+}
+
 function isPurePredicate(argument: TSESTree.Node | undefined, sourceCode: SourceText): boolean {
   if (argument?.type === AST_NODE_TYPES.Identifier) {
     return argument.name === 'Boolean';
   }
-  if (argument === undefined || !isCallback(argument) || argument.async || argument.generator) {
-    return false;
-  }
-  const returned = soleReturnedValue(argument);
   return (
-    returned !== undefined &&
-    argument.params.every((param) => param.type === AST_NODE_TYPES.Identifier) &&
-    isSideEffectFree(toTerm(returned, sourceCode)) &&
-    readsNoAccessor(returned, sourceCode)
+    isCallback(argument) &&
+    !argument.async &&
+    !argument.generator &&
+    returnsPureValue(argument, sourceCode)
   );
 }
 

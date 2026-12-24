@@ -155,11 +155,13 @@ describe('mutating next to weaker tests', () => {
 
   it('reports a mutant the base tests caught and the new tests let live', () => {
     const [finding] = run([mutant(4)]).weakened;
+    const identity = fieldOf(finding, 'identity');
+    expect(identity).toBeTypeOf('string');
     expect(finding).toEqual({
       tool: 'mutation',
       rule: 'mutant-survived',
       path: 'shop/fee.go',
-      identity: expect.any(String) as unknown,
+      identity,
       message: weakening('(`>` replaced with `>=`), but it survives now'),
       allowedForm: ALLOWED_FORM,
       classification: 'enforceable',

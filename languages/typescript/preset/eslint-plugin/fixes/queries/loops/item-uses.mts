@@ -56,11 +56,13 @@ const SCALAR_FLAGS =
   ts.TypeFlags.BigIntLike |
   ts.TypeFlags.Null |
   ts.TypeFlags.Undefined;
-const PATTERNS = new Set<string>([
+const UNSAFE_PARENTS = new Set<string>([
   AST_NODE_TYPES.ArrayPattern,
   AST_NODE_TYPES.ObjectPattern,
   AST_NODE_TYPES.RestElement,
   AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.ForOfStatement,
+  AST_NODE_TYPES.UpdateExpression,
 ]);
 
 export type LoopScope = { readonly body: TSESTree.Node; readonly target: TSESTree.Node };
@@ -135,9 +137,6 @@ function isUnsafeOtherUse(context: Context, { top, parent }: Use): boolean {
   if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
     return parent.left === top || !isScalar(context, top);
   }
-  if (parent.type === AST_NODE_TYPES.UpdateExpression) {
-    return true;
-  }
   if (parent.type === AST_NODE_TYPES.UnaryExpression) {
     return parent.operator === DELETE;
   }
@@ -147,7 +146,7 @@ function isUnsafeOtherUse(context: Context, { top, parent }: Use): boolean {
   if (parent.type === AST_NODE_TYPES.Property) {
     return parent.parent.type === AST_NODE_TYPES.ObjectPattern;
   }
-  return PATTERNS.has(parent.type) || parent.type === AST_NODE_TYPES.ForOfStatement;
+  return UNSAFE_PARENTS.has(parent.type);
 }
 
 function isUnsafeUse(context: Context, identifier: TSESTree.Identifier): boolean {

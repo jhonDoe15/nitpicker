@@ -1,0 +1,54 @@
+{
+  "ae8da8508a03": {
+    "verdict": "true",
+    "reason": "Both files decide which formats are written as plain JSON, so one predicate on the format would own it."
+  },
+  "fedbe7635432": {
+    "verdict": "true",
+    "reason": "Both files decide which formats are written as JavaScript, so one predicate on the format would own it."
+  },
+  "1fe984efbd21": {
+    "verdict": "debatable",
+    "reason": "Two traversals visit the same two-child nodes; a shared children function would help, but it is a choice of design."
+  },
+  "e9f07db30051": {
+    "verdict": "true",
+    "reason": "Both files treat the two shells as reading prompt escapes the same way, a fact about the shell."
+  },
+  "d0909c1c7a90": {
+    "verdict": "true",
+    "reason": "Four places ask whether a pattern matched at all, which the enum could answer."
+  },
+  "d6f17885a62e": {
+    "verdict": "debatable",
+    "reason": "The two directions are grouped to reach the field name, but an exhaustive match has to name them."
+  },
+  "e4b0d3c1d7f0": {
+    "verdict": "true",
+    "reason": "Several places ask which ranking rules only rank by relevancy, a rule the enum could state once."
+  },
+  "aa1c3b5637af": {
+    "verdict": "true",
+    "reason": "Four places choose between ordering by name and ordering by count."
+  },
+  "caaa0e3c2c93": {
+    "verdict": "debatable",
+    "reason": "The two evaluations mirror each other; the repeated part is the evaluation more than this grouping."
+  },
+  "dc78b0999dc1": {
+    "verdict": "debatable",
+    "reason": "The two evaluations mirror each other; the repeated part is the evaluation more than this grouping."
+  },
+  "75209698b3c9": {
+    "verdict": "true",
+    "reason": "Three loops skip every node that is not a term, which the node data could answer."
+  },
+  "835ccde500c8": {
+    "verdict": "true",
+    "reason": "Two files know that string and number values carry a level byte, a hidden rule of the encoding."
+  },
+  "1a4934bb208a": {
+    "verdict": "debatable",
+    "reason": "Both treat the two states as no value, in unrelated operations."
+  }
+}

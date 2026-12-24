@@ -196,26 +196,31 @@ function isFlowParent(identifier: TSESTree.Node): boolean {
   );
 }
 
+function argumentTargets(
+  ctx: SchemaContext,
+  { call, expression }: { call: TSESTree.CallExpression; expression: TSESTree.Node },
+  libraries: readonly ValidationLibrary[],
+): true | TSESTree.Node[] {
+  if (isParseCall(ctx, call, libraries) || isPipeInto(ctx, { call, expression }, libraries)) {
+    return true;
+  }
+  return isTransformCall(ctx, call, libraries) ? [call] : [];
+}
+
 function flowTargets(
   ctx: SchemaContext,
   expression: TSESTree.Node,
   libraries: readonly ValidationLibrary[],
 ): true | TSESTree.Node[] {
   const parent = expression.parent;
-  if (parent === undefined) {
+  if (!parent) {
     return [];
   }
   if (PASS_THROUGH.has(parent.type)) {
     return [parent];
   }
   if (hasKind(parent, CALL_EXPRESSION) && isArgumentOf(parent, expression)) {
-    if (
-      isParseCall(ctx, parent, libraries) ||
-      isPipeInto(ctx, { call: parent, expression }, libraries)
-    ) {
-      return true;
-    }
-    return isTransformCall(ctx, parent, libraries) ? [parent] : [];
+    return argumentTargets(ctx, { call: parent, expression }, libraries);
   }
   if (
     hasKind(parent, 'VariableDeclarator') &&

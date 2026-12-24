@@ -1,7 +1,7 @@
 import { FIELD_LOCKING_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
-import type { ClassScope, FieldWrite } from './locking-types.mts';
+import type { ClassScope, FieldWrite, LockedCall } from './locking-types.mts';
 import type { ClassIndex, LockSite } from './locking-sites.mts';
 import { classView, enclosingClass, heldLocks, unitOf } from './lock-scopes.mts';
 
@@ -76,10 +76,51 @@ function writesOf(file: KotlinFile, view: ClassIndex): Entry[] {
   });
 }
 
+function callsIn(calls: readonly LockedCall[] | undefined, klass: string): LockedCall[] {
+  return (calls ?? []).filter((call) => enclosingClass(call)?.qualified === klass);
+}
+
+function within(call: LockedCall, klass: string): boolean {
+  return call.scopes.some(({ qualified }) => qualified === klass);
+}
+
+function onlyFrom(
+  sites: readonly LockedCall[],
+  name: string,
+  { locked, reached }: { locked: readonly LockedCall[]; reached: ReadonlySet<string> },
+): boolean {
+  const own = sites.filter((call) => call.name === name);
+  return (
+    own.length > 0 &&
+    own.every((call) => locked.includes(call) || reached.has(unitOf(call)?.name ?? ''))
+  );
+}
+
+function reachedOnlyLocked(file: KotlinFile, klass: string): Set<string> {
+  const locked = callsIn(file.lockedCalls, klass);
+  const open = (file.openCalls ?? []).filter((call) => within(call, klass));
+  const own = file.functions.filter(({ owner }) => owner === klass);
+  const candidates = own.filter(({ name }) =>
+    own.every((other) => other.name !== name || other.visibility === 'private'),
+  );
+  const sites = [...locked, ...open];
+  return candidates.reduce<Set<string>>(
+    (reached) =>
+      new Set([
+        ...reached,
+        ...candidates
+          .filter(({ name }) => onlyFrom(sites, name, { locked, reached }))
+          .map(({ name }) => name),
+      ]),
+    new Set(),
+  );
+}
+
 function calledLocked(entry: Entry, file: KotlinFile): boolean {
-  return (file.lockedCalls ?? []).some(
-    (call) =>
-      call.name === entry.member && enclosingClass(call)?.qualified === entry.klass.qualified,
+  const klass = entry.klass.qualified;
+  return (
+    callsIn(file.lockedCalls, klass).some((call) => call.name === entry.member) ||
+    reachedOnlyLocked(file, klass).has(entry.member)
   );
 }
 

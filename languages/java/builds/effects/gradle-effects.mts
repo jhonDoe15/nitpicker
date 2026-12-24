@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
 import { type EngineEnvironment, type EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import {
   fieldOf,
@@ -57,7 +58,7 @@ export function submitGradleEffects(reportRoot: string, needed: readonly string[
   if (module === undefined) {
     return false;
   }
-  const folder = effectsSession({ javaHome: module.javaHome, environment: process.env });
+  const folder = effectsSession({ javaHome: module.javaHome, environment: engineEnvironment() });
   if (folder === undefined) {
     return false;
   }
@@ -100,8 +101,9 @@ function byJdk(modules: readonly Deferred[]): JdkGroup[] {
 
 function startGroup({ javaHome, modules }: JdkGroup, finish: Finish): EffectsJoin {
   const hooks = { run: finish.run, launch: finish.launch };
-  const start = () =>
-    startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks);
+  function start(): EffectsJoin {
+    return startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks);
+  }
   const sent = modules.every((module) => module.session !== undefined);
   const folder = modules.find((module) => module.session !== undefined)?.session;
   if (!sent) {

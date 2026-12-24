@@ -78,10 +78,10 @@ export function detektEntries(): RuleEntry[] {
   const defaults = parseDefaults(readFileSync(DEFAULTS_FILE, 'utf8'));
   const texts = readToolText('detekt');
   const pinned = nitpickerDetektRules();
-  const pinnedIds = new Set(pinned.map(({ ruleset, rule }) => `${ruleset}.${rule}`));
+  const pinnedIds = new Set(pinned.map(({ ruleset, rule }) => JSON.stringify([ruleset, rule])));
   const byDefault = Object.entries(defaults.active)
     .flatMap(([ruleset, rules]) => rules.map((rule) => ({ ruleset, rule })))
-    .filter(({ ruleset, rule }) => !pinnedIds.has(`${ruleset}.${rule}`));
+    .filter(({ ruleset, rule }) => !pinnedIds.has(JSON.stringify([ruleset, rule])));
   return [
     ...byDefault.map((rule) => detektEntry(rule, false, texts)),
     ...pinned.map((rule) => detektEntry(rule, true, texts)),

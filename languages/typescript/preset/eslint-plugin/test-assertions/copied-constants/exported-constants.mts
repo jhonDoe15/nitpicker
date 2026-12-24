@@ -85,7 +85,7 @@ function renamedHead(name: string, rename: Rename): string | undefined {
 }
 
 function isConstantPath(name: string | undefined): name is string {
-  return name !== undefined && isConstantName(name.split('.').at(-1) ?? '');
+  return name !== undefined && isConstantName(name.slice(name.lastIndexOf('.') + 1));
 }
 
 function listedConstants(
@@ -104,6 +104,14 @@ function listedConstants(
   );
 }
 
+function ownName(statement: TypeScript.Statement): string | undefined {
+  const named =
+    ts.isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isEnumDeclaration(statement);
+  return named ? statement.name?.text : undefined;
+}
+
 function declaredNames(statement: TypeScript.Statement): string[] {
   if (ts.isVariableStatement(statement)) {
     return variableNames(statement);
@@ -112,7 +120,7 @@ function declaredNames(statement: TypeScript.Statement): string[] {
   if (named && hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) {
     return [DEFAULT_EXPORT];
   }
-  const own = named || ts.isEnumDeclaration(statement) ? statement.name?.text : undefined;
+  const own = ownName(statement);
   return own === undefined ? [] : [own];
 }
 

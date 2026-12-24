@@ -1,6 +1,7 @@
 import type { Rule } from 'eslint';
 import {
   type ReportFilter,
+  ruleNamed,
   withHint,
   withoutFixes,
   withReportFilter,
@@ -10,16 +11,6 @@ import { i18nRules } from './i18n-rules.mts';
 import { policyPlugin } from '../registry/policy-plugins.mts';
 
 const formatjs = policyPlugin('eslint-plugin-formatjs');
-
-const formatjsRules: Readonly<Record<string, Rule.RuleModule>> = formatjs.rules;
-
-function upstreamRule(name: string): Rule.RuleModule {
-  const rule = formatjsRules[name];
-  if (rule === undefined) {
-    throw new Error(`eslint-plugin-formatjs has no rule ${name}`);
-  }
-  return rule;
-}
 
 function withMessages(
   rule: Rule.RuleModule,
@@ -40,7 +31,7 @@ function i18nRule(name: string, { hint, messages, filters = [], ownsParseErrors 
     ...(ownsParseErrors === true ? [] : [dropParseErrors]),
     ...filters,
     reportOncePerNode,
-  ].reduce(withReportFilter, withMessages(upstreamRule(name), messages));
+  ].reduce(withReportFilter, withMessages(ruleNamed(formatjs.rules, name), messages));
   return withoutFixes(withHint(filtered, hint));
 }
 

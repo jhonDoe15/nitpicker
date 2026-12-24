@@ -37,9 +37,7 @@ function importBindings(sourceFile: TypeScript.SourceFile): Map<string, Binding>
 function statementNodes(statement: NamedStatement): TypeScript.Node[] {
   return ts.isVariableStatement(statement)
     ? [...statement.declarationList.declarations]
-    : [statement.name, ...declarationParts(statement)].flatMap((node) =>
-        node === undefined ? [] : [node],
-      );
+    : [statement.name, ...declarationParts(statement)].filter((node) => node !== undefined);
 }
 
 function statementNames(statement: NamedStatement): string[] {

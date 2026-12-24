@@ -9,6 +9,10 @@ import { isPresentValue } from './support/present-values.mts';
 const PROMISE = 'Promise';
 const COLLECTIONS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet']);
 const PROMISE_ARRAYS = new Set(['all', 'allSettled']);
+const ITERABLE_TAKERS = new Map([
+  ['Array', new Set(['from'])],
+  [PROMISE, new Set(['all', 'allSettled', 'any', 'race'])],
+]);
 const BARE_PARENTS = new Set<string>([
   AST_NODE_TYPES.ReturnStatement,
   AST_NODE_TYPES.ExpressionStatement,
@@ -37,30 +41,42 @@ function isFreshValue(context: Context, value: TSESTree.Node): boolean {
   return value.type === AST_NODE_TYPES.CallExpression && isFreshCall(context, value);
 }
 
+function isCollectionSeed(
+  context: Context,
+  array: TSESTree.ArrayExpression,
+  parent: TSESTree.NewExpression,
+): boolean {
+  const { callee } = parent;
+  return (
+    parent.arguments[0] === array &&
+    callee.type === AST_NODE_TYPES.Identifier &&
+    COLLECTIONS.has(callee.name) &&
+    isGlobalName(context, callee, callee.name)
+  );
+}
+
+function isIterableArgument(
+  context: Context,
+  array: TSESTree.ArrayExpression,
+  parent: TSESTree.CallExpression,
+): boolean {
+  const plain = plainMethod(parent);
+  return (
+    plain !== undefined &&
+    parent.arguments.length === 1 &&
+    parent.arguments[0] === array &&
+    ITERABLE_TAKERS.get(plain.owner)?.has(plain.name) === true &&
+    isGlobalName(context, parent, plain.owner)
+  );
+}
+
 function takesIterable(context: Context, array: TSESTree.ArrayExpression): boolean {
   const { parent } = array;
   if (parent.type === AST_NODE_TYPES.NewExpression) {
-    const { callee } = parent;
-    return (
-      parent.arguments[0] === array &&
-      callee.type === AST_NODE_TYPES.Identifier &&
-      COLLECTIONS.has(callee.name) &&
-      isGlobalName(context, callee, callee.name)
-    );
+    return isCollectionSeed(context, array, parent);
   }
-  const plain = parent.type === AST_NODE_TYPES.CallExpression ? plainMethod(parent) : undefined;
-  if (parent.type !== AST_NODE_TYPES.CallExpression || plain === undefined) {
-    return false;
-  }
-  const owners = new Map([
-    ['Array', new Set(['from'])],
-    [PROMISE, new Set(['all', 'allSettled', 'any', 'race'])],
-  ]);
   return (
-    parent.arguments.length === 1 &&
-    parent.arguments[0] === array &&
-    owners.get(plain.owner)?.has(plain.name) === true &&
-    isGlobalName(context, parent, plain.owner)
+    parent.type === AST_NODE_TYPES.CallExpression && isIterableArgument(context, array, parent)
   );
 }
 
@@ -110,28 +126,35 @@ function needsParentheses(array: TSESTree.ArrayExpression, value: TSESTree.Node)
   return value.type === AST_NODE_TYPES.AwaitExpression && !isBareSlot(array);
 }
 
+function mustStayACopy(
+  context: Context,
+  array: TSESTree.ArrayExpression,
+  value: TSESTree.Node,
+): boolean {
+  const isNewTarget =
+    array.parent.type === AST_NODE_TYPES.NewExpression && array.parent.callee === array;
+  return (
+    isNewTarget ||
+    isAsserted(array) ||
+    startsFromSizedArray(value) ||
+    hasCommentIn(context.sourceCode, array.range) ||
+    isTupleValue(context, value)
+  );
+}
+
 export function spreadCopyFix(
   context: Context,
   array: TSESTree.ArrayExpression,
   spread: TSESTree.SpreadElement,
 ): FixPlan | undefined {
-  const { sourceCode } = context;
   const value = spread.argument;
-  const isNewTarget =
-    array.parent.type === AST_NODE_TYPES.NewExpression && array.parent.callee === array;
-  if (
-    isNewTarget ||
-    isAsserted(array) ||
-    startsFromSizedArray(value) ||
-    hasCommentIn(sourceCode, array.range) ||
-    isTupleValue(context, value)
-  ) {
+  if (mustStayACopy(context, array, value)) {
     return undefined;
   }
   const fresh = isFreshValue(context, value);
   if (!(fresh || (takesIterable(context, array) && isPresentValue(context, value)))) {
     return undefined;
   }
-  const text = sourceCode.getText(value);
+  const text = context.sourceCode.getText(value);
   return replacing(array.range, needsParentheses(array, value) ? `(${text})` : text);
 }

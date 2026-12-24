@@ -45,3 +45,26 @@ describe('duplicate-definition on Java tuning knobs', () => {
     expect(reported(declaration)).toEqual(BOTH);
   });
 });
+
+describe('duplicate-definition on Kotlin tuning knobs', () => {
+  function kotlin(declaration: string): string[] {
+    const root = project({
+      'src/main/kotlin/shop/a/SourceA.kt': `package shop.a\n\nobject SourceA {\n  ${declaration}\n  fun read() = VALUE\n}\n`,
+      'src/main/kotlin/shop/b/SourceB.kt': `package shop.b\n\nobject SourceB {\n  ${declaration}\n  fun read() = VALUE\n}\n`,
+    });
+    return readJvmReuseFindings(root, { projects: SINGLE_PROJECT, kotlin: true })
+      .filter(({ rule }) => rule === 'duplicate-definition')
+      .map(({ identity = '' }) => identity);
+  }
+
+  it('leaves a small internal constant alone', () => {
+    expect(kotlin('internal const val VALUE = 1_000')).toEqual([]);
+  });
+
+  it.each(['const val VALUE = 1000', 'internal const val VALUE = 86_400_000L'])(
+    'still reports %s',
+    (declaration) => {
+      expect(kotlin(declaration)).toEqual(BOTH);
+    },
+  );
+});

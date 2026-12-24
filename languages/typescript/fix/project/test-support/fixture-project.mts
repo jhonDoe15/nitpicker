@@ -3,6 +3,8 @@ import path from 'node:path';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { runRecipes as untypedRunRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
 import type { FixInputs, ProjectRecipe } from '../typed/project-types.mts';
+import type { FixWriter } from '../../../../../core/fix/typed/fix-types.mts';
+import { directWriter } from '../../../../../core/fix/engine/writer.mts';
 
 type FixtureFiles = Readonly<Record<string, string | undefined>>;
 type FixRequest = {
@@ -27,6 +29,7 @@ type RunSettings = {
   preset: string;
   selectedRules: string[];
   accepts: () => boolean;
+  readonly writer: FixWriter;
 };
 
 const runRecipes: (settings: RunSettings) => RecipeRun = untypedRunRecipes;
@@ -87,6 +90,7 @@ export function useFixtureProjects(): FixtureProjects {
     const result = runRecipes({
       projectRoot,
       files: changed.map((name) => ({ path: name })),
+      writer: directWriter(projectRoot),
       recipes: [recipe],
       preset: 'typescript',
       selectedRules: rule === undefined ? [] : [rule],

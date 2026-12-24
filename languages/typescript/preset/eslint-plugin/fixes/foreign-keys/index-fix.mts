@@ -41,14 +41,22 @@ function isImported(sourceCode: SourceCode, identifier: TSESTree.Node): boolean 
   );
 }
 
-function indexText(sourceCode: SourceCode, member: Member, callee: string): string | undefined {
-  const first = member.decorators[0];
-  if (first === undefined) {
-    return undefined;
-  }
-  const lineStart = sourceCode.text.lastIndexOf('\n', first.range[0] - 1) + 1;
-  const before = sourceCode.text.slice(lineStart, first.range[0]);
-  return /^\s*$/u.test(before) ? `@${callee}()\n${before}` : `@${callee}() `;
+function indexing(sourceCode: SourceCode, member: Member, callee: string): FixPlan {
+  const start = member.range[0];
+  const lineStart = sourceCode.text.lastIndexOf('\n', start - 1) + 1;
+  const before = sourceCode.text.slice(lineStart, start);
+  const text = /^\s*$/u.test(before) ? `@${callee}()\n${before}` : `@${callee}() `;
+  return inserting(start, text);
+}
+
+function namespaceFix(
+  sourceCode: SourceCode,
+  member: Member,
+  object: TSESTree.Expression,
+): FixPlans | undefined {
+  return isImported(sourceCode, object) && object.type === AST_NODE_TYPES.Identifier
+    ? allOf([indexing(sourceCode, member, `${object.name}.${INDEX}`)])
+    : undefined;
 }
 
 function typeormFix(
@@ -56,18 +64,9 @@ function typeormFix(
   node: TSESTree.CallExpression,
   member: Member,
 ): FixPlans | undefined {
-  const first = member.decorators[0];
   const { callee } = node;
-  if (first === undefined) {
-    return undefined;
-  }
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
-    const { object } = callee;
-    const text =
-      isImported(sourceCode, object) && object.type === AST_NODE_TYPES.Identifier
-        ? indexText(sourceCode, member, `${object.name}.${INDEX}`)
-        : undefined;
-    return text === undefined ? undefined : allOf([inserting(first.range[0], text)]);
+    return namespaceFix(sourceCode, member, callee.object);
   }
   if (!isImported(sourceCode, callee)) {
     return undefined;
@@ -77,12 +76,20 @@ function typeormFix(
     name: INDEX,
     sites: [member],
   });
-  const text = indexText(sourceCode, member, INDEX);
-  if (edit === undefined || text === undefined) {
+  if (edit === undefined) {
     return undefined;
   }
-  return allOf(
-    edit.present ? [inserting(first.range[0], text)] : [inserting(first.range[0], text), edit.plan],
+  const decorated = indexing(sourceCode, member, INDEX);
+  return allOf(edit.present ? [decorated] : [decorated, edit.plan]);
+}
+
+function takesAddedOptions(
+  first: TSESTree.CallExpressionArgument,
+  second: TSESTree.CallExpressionArgument | undefined,
+): boolean {
+  return (
+    second === undefined &&
+    (first.type === AST_NODE_TYPES.ArrowFunctionExpression || first.type === AST_NODE_TYPES.Literal)
   );
 }
 
@@ -97,13 +104,11 @@ function optionsFix(sourceCode: SourceCode, call: TSESTree.CallExpression): FixP
   const target = second ?? first;
   if (isPlainObject(target)) {
     const blocked = target.properties.some((property) =>
-      BLOCKING_OPTIONS.has(keyName(property) ?? ''),
+      BLOCKING_OPTIONS.has(String(keyName(property))),
     );
     return blocked ? undefined : addingProperty(sourceCode, target, OPTION);
   }
-  const shape =
-    first.type === AST_NODE_TYPES.ArrowFunctionExpression || first.type === AST_NODE_TYPES.Literal;
-  return second === undefined && shape
+  return takesAddedOptions(first, second)
     ? appendingArgument(sourceCode, call, `{ ${OPTION} }`)
     : undefined;
 }

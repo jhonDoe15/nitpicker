@@ -8,28 +8,33 @@ type Checked = Pick<State, 'registry' | 'checker'>;
 type Arm = { subject: Node; constants: string[] };
 
 const EQUALITY = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken]);
+const KEYWORDS: ReadonlyMap<TypeScript.SyntaxKind, string> = new Map([
+  [ts.SyntaxKind.TrueKeyword, 'true'],
+  [ts.SyntaxKind.FalseKeyword, 'false'],
+  [ts.SyntaxKind.NullKeyword, 'null'],
+]);
+
+function negativeNumber(node: Node): string | undefined {
+  return ts.isPrefixUnaryExpression(node) &&
+    ts.isNumericLiteral(node.operand) &&
+    node.operator === ts.SyntaxKind.MinusToken
+    ? `-${node.operand.text}`
+    : undefined;
+}
 
 export function constantOf(scope: Checked, expression: Node): string | undefined {
   const node = unwrap(expression);
   if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)) {
     return node.text;
   }
-  if (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand)) {
-    return node.operator === ts.SyntaxKind.MinusToken ? `-${node.operand.text}` : undefined;
-  }
-  if (node.kind === ts.SyntaxKind.TrueKeyword) {
-    return 'true';
-  }
-  if (node.kind === ts.SyntaxKind.FalseKeyword) {
-    return 'false';
-  }
-  if (node.kind === ts.SyntaxKind.NullKeyword) {
-    return 'null';
+  const keyword = KEYWORDS.get(node.kind);
+  if (keyword !== undefined) {
+    return keyword;
   }
   if (ts.isIdentifier(node) && node.text === 'undefined') {
     return 'undefined';
   }
-  return enumMemberName(scope, node);
+  return negativeNumber(node) ?? enumMemberName(scope, node);
 }
 
 function enumOwnerName(node: Node): Node | undefined {
@@ -68,6 +73,14 @@ function equalityArm(scope: Checked, node: Node): Arm | undefined {
   return left === undefined ? undefined : { subject: unwrap(node.right), constants: [left] };
 }
 
+function listedConstants(scope: Checked, elements: readonly Node[]): string[] | undefined {
+  const constants = elements.flatMap((element) => {
+    const value = constantOf(scope, element);
+    return value === undefined ? [] : [value];
+  });
+  return constants.length > 0 && constants.length === elements.length ? constants : undefined;
+}
+
 function membershipArm(scope: Checked, node: Node): Arm | undefined {
   if (!ts.isCallExpression(node)) {
     return undefined;
@@ -78,19 +91,12 @@ function membershipArm(scope: Checked, node: Node): Arm | undefined {
   }
   const list = unwrap(callee.expression);
   const [argument] = node.arguments;
-  const isIncludes =
-    ts.isArrayLiteralExpression(list) &&
-    callee.name.text === 'includes' &&
-    node.arguments.length === 1;
-  if (!isIncludes || argument === undefined) {
+  const isIncludes = callee.name.text === 'includes' && node.arguments.length === 1;
+  if (!ts.isArrayLiteralExpression(list) || !isIncludes || argument === undefined) {
     return undefined;
   }
-  const constants = list.elements.flatMap((element) => {
-    const value = constantOf(scope, element);
-    return value === undefined ? [] : [value];
-  });
-  const valid = constants.length > 0 && constants.length === list.elements.length;
-  return valid ? { subject: unwrap(argument), constants } : undefined;
+  const constants = listedConstants(scope, list.elements);
+  return constants === undefined ? undefined : { subject: unwrap(argument), constants };
 }
 
 export function subjectKey(subject: Node): string {

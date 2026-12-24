@@ -14,6 +14,7 @@ import { collectFileLimitFindings as untypedCollectFileLimitFindings } from '../
 import { folderDepthFindings as untypedFolderDepthFindings } from '../../../../../shared/rules/size/folder-depth.mts';
 import { FOLDER_DEPTH_DEFAULTS as untypedFolderDepthDefaults } from '../../../../../shared/project-rules/size-rules.mts';
 import {
+  exceptionHint as untypedExceptionHint,
   exceptionMatcher as untypedExceptionMatcher,
   exceptionText as untypedExceptionText,
 } from '../../../../../shared/rules/exceptions.mts';
@@ -25,7 +26,6 @@ import {
 import { projectTsconfigs as untypedProjectTsconfigs } from '../../modules/tsconfig-files.mts';
 import { reuseFindings as untypedReuseFindings } from '../reuse/reuse-findings.mts';
 import { firstFileIn as untypedFirstFileIn } from '../../../../../shared/filesystem.mts';
-import { exceptionRoute as untypedExceptionRoute } from '../../../../../shared/exceptions/rule-names.mts';
 import { codeExtensionNames as untypedCodeExtensionNames } from '../../layout.mts';
 
 type Wording = {
@@ -83,6 +83,8 @@ export const exceptionMatcher: (
 
 export const exceptionText: (rule: string, path: string) => string = untypedExceptionText;
 
+export const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
+
 export const RULE_IDS: {
   readonly javascriptInTypescriptProject: string;
   readonly componentStoryMissing: string;
@@ -105,18 +107,7 @@ type ProjectTsconfigs = (
   isHidden: (file: string) => boolean,
 ) => string[];
 
-function isProjectTsconfigs(value: unknown): value is ProjectTsconfigs {
-  return typeof value === 'function';
-}
-
-function loadedProjectTsconfigs(candidate: unknown): ProjectTsconfigs {
-  if (!isProjectTsconfigs(candidate)) {
-    throw new TypeError('projectTsconfigs does not load as a function');
-  }
-  return candidate;
-}
-
-export const projectTsconfigs: ProjectTsconfigs = loadedProjectTsconfigs(untypedProjectTsconfigs);
+export const projectTsconfigs: ProjectTsconfigs = untypedProjectTsconfigs;
 
 export const codeExtensionNames: string[] = untypedCodeExtensionNames;
 
@@ -125,23 +116,12 @@ type ReuseFindings = (
     readonly projectRoot: string;
     readonly analyzerName: string;
     readonly baselineRoot?: string | undefined;
-    readonly baselinePaths?: unknown;
+    readonly baselinePaths?: ReadonlyMap<string, string> | undefined;
   },
   environment: NodeJS.ProcessEnv,
 ) => Finding[];
 
-function isReuseFindings(value: unknown): value is ReuseFindings {
-  return typeof value === 'function';
-}
-
-function loadedReuseFindings(candidate: unknown): ReuseFindings {
-  if (!isReuseFindings(candidate)) {
-    throw new TypeError('reuseFindings does not load as a function');
-  }
-  return candidate;
-}
-
-export const reuseFindings: ReuseFindings = loadedReuseFindings(untypedReuseFindings);
+export const reuseFindings: ReuseFindings = untypedReuseFindings;
 
 export const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
   untypedFirstFileIn;
@@ -150,11 +130,3 @@ export const projectFilePaths: (
   root: string,
   options: { readonly skipDirectory: (absolute: string) => boolean },
 ) => string[] = untypedProjectFilePaths;
-
-export const exceptionRoute: (route: {
-  readonly rule: string;
-  readonly path: string;
-  readonly function: string | undefined;
-  readonly name: string | undefined;
-  readonly key: string | undefined;
-}) => string | undefined = untypedExceptionRoute;

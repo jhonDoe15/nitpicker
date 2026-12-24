@@ -79,8 +79,7 @@ function laterSiblings(context: SourceContext, node: TSESTree.Node): TSESTree.No
 
 function climb(start: TSESTree.Node, test: TSESTree.Node): TSESTree.Node[] {
   const chain = [start, ...ancestorsOf(start)];
-  const stop = chain.indexOf(test);
-  return stop === -1 ? chain : chain.slice(0, stop);
+  return chain.slice(0, chain.indexOf(test));
 }
 
 function namedBinding(

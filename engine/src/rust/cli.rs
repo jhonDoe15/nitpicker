@@ -67,8 +67,8 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
 /// <tokens>] [--depth] [--imports]
 /// [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
 /// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
-/// `--depth` adds one row per module with its interface, implementation and shallow verdict; `--imports` one row per
-/// import from a listed file to a listed file.
+/// `--depth` adds one row per module with its interface, implementation and shallow verdict, and the design facts
+/// (`design`); `--imports` one row per import from a listed file to a listed file.
 pub fn run(rest: &[String]) {
     let started = Instant::now();
     let mut rest = rest.to_vec();
@@ -92,7 +92,9 @@ pub fn run(rest: &[String]) {
     }
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let only = (!named.is_empty()).then_some(named.as_slice());
-    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &engine::Options::default());
+    let mut options = engine::Options::default();
+    options.language_mut::<super::Settings>().tests = std::sync::Arc::new(super::test_modules::TestModules::of(&paths));
+    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &options);
     let shown = |path: &str| given.files.iter().find(|(read, _)| read == path).map_or(path.to_string(), |(_, shown)| shown.clone());
     let format = report::Format::given();
     if format == report::Format::Legacy {
@@ -115,7 +117,9 @@ pub fn run(rest: &[String]) {
         extra.insert("functions".into(), serde_json::to_value(functions).expect("json"));
         extra.insert("duplicates".into(), duplicates.into());
         if modelled {
-            extra.insert("depth".into(), serde_json::to_value(depth(&given.files)).expect("json"));
+            let listed = listed(&given.files);
+            extra.insert("depth".into(), serde_json::to_value(depth(&listed)).expect("json"));
+            extra.insert("design".into(), serde_json::to_value(super::design::facts(&listed)).expect("json"));
         }
         if graphed {
             extra.insert("imports".into(), imports(&given.files).into());
@@ -126,12 +130,12 @@ pub fn run(rest: &[String]) {
     eprintln!("{} files, {} lines, {} findings, {} functions, {} duplicates; {:.0} ms", result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-fn depth(files: &[(String, String)]) -> Vec<crate::context::depth::Depth> {
-    let listed: Vec<super::context::Listed> = files
-        .iter()
-        .map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() })
-        .collect();
-    let model = super::context::model(&listed);
+fn listed(files: &[(String, String)]) -> Vec<super::context::Listed> {
+    files.iter().map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() }).collect()
+}
+
+fn depth(listed: &[super::context::Listed]) -> Vec<crate::context::depth::Depth> {
+    let model = super::context::model(listed);
     crate::context::depth::depths(&model.units, &model.incomplete)
 }
 
@@ -179,9 +183,17 @@ fn each<T: Send>(files: &[(String, String)], command: &'static str, work: impl F
 /// function as `structure::Function` describes it.
 pub fn structure(rest: &[String]) {
     let started = Instant::now();
-    let given = given("rust-structure", rest, &[]);
+    let mut rest = rest.to_vec();
+    let only_tests = rest.iter().any(|argument| argument == "--test-files");
+    rest.retain(|argument| argument != "--test-files");
+    let given = given("rust-structure", &rest, &[]);
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let tests = super::test_modules::TestModules::of(&paths);
+    if only_tests {
+        let declared: Vec<&String> = given.files.iter().filter(|(path, _)| tests.holds(std::path::Path::new(path))).map(|(_, shown)| shown).collect();
+        args::emit(given.out.as_deref(), &serde_json::json!({ "testFiles": declared }).to_string());
+        return;
+    }
     let counted = each(&given.files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path))).into_iter().map(|function| super::structure::Function { source: shown.to_string(), ..function }).collect();
         (file.text.lines().count(), functions)

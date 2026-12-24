@@ -2,6 +2,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import type { Definition, LibraryBinding, SourceCode } from './typed/library-types.mts';
 import type { Variable } from '../eslint-plugin/rules/caches/scope-names.mts';
 import { hasDefinitionKind, hasKind, isVariableDefinition } from '../syntax/kinds/node-kinds.mts';
+type ImportDefinition = Extract<Definition, { readonly type: 'ImportBinding' }>;
+
 const LITERAL = 'Literal';
 const IDENTIFIER = 'Identifier';
 
@@ -63,26 +65,29 @@ function destructuredProperty(
     );
 }
 
+function importedBinding({ node, parent }: ImportDefinition): LibraryBinding {
+  if (hasKind(parent, 'TSImportEqualsDeclaration')) {
+    const reference = parent.moduleReference;
+    const expression = hasKind(reference, 'TSExternalModuleReference')
+      ? reference.expression
+      : undefined;
+    return {
+      source: hasKind(expression, LITERAL) ? expression.value : undefined,
+      name: undefined,
+    };
+  }
+  return {
+    source: parent.source.value,
+    name:
+      hasKind(node, 'ImportSpecifier') && hasKind(node.imported, IDENTIFIER)
+        ? node.imported.name
+        : undefined,
+  };
+}
+
 function bindingOfDefinition(definition: Definition): LibraryBinding | undefined {
   if (hasDefinitionKind(definition, 'ImportBinding')) {
-    const { node, parent } = definition;
-    if (hasKind(parent, 'TSImportEqualsDeclaration')) {
-      const reference = parent.moduleReference;
-      const expression = hasKind(reference, 'TSExternalModuleReference')
-        ? reference.expression
-        : undefined;
-      return {
-        source: hasKind(expression, LITERAL) ? expression.value : undefined,
-        name: undefined,
-      };
-    }
-    return {
-      source: parent.source.value,
-      name:
-        hasKind(node, 'ImportSpecifier') && hasKind(node.imported, IDENTIFIER)
-          ? node.imported.name
-          : undefined,
-    };
+    return importedBinding(definition);
   }
   if (!isVariableDefinition(definition)) {
     return undefined;

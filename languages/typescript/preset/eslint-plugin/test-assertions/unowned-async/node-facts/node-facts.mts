@@ -78,22 +78,34 @@ function isClockReceiver(object: TSESTree.Node): boolean {
   return inSet(CLOCK_RUNNERS, root) || names.some((name) => CLOCK_NAME.test(name));
 }
 
+function definingDeclarator(
+  context: SourceContext,
+  identifier: TSESTree.Identifier,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = findVariable(context, identifier, identifier.name)?.defs.at(0);
+  return definition?.type === DefinitionType.Variable ? definition.node : undefined;
+}
+
+function runnerPattern(
+  context: SourceContext,
+  callee: TSESTree.Identifier,
+): TSESTree.ObjectPattern | undefined {
+  const declarator = definingDeclarator(context, callee);
+  const pattern = declarator?.id;
+  return pattern?.type === AST_NODE_TYPES.ObjectPattern &&
+    inSet(CLOCK_RUNNERS, nameOf(declarator?.init))
+    ? pattern
+    : undefined;
+}
+
 function destructuredMethod(
   context: SourceContext,
   callee: TSESTree.Identifier,
 ): string | undefined {
-  const definition = findVariable(context, callee, callee.name)?.defs.at(0);
-  const declarator = definition?.type === DefinitionType.Variable ? definition.node : undefined;
-  const pattern = declarator?.id;
-  const isRunner =
-    pattern?.type === AST_NODE_TYPES.ObjectPattern &&
-    inSet(CLOCK_RUNNERS, nameOf(declarator?.init));
-  const property = isRunner
-    ? pattern.properties.find(
-        (candidate): candidate is TSESTree.Property =>
-          candidate.type === AST_NODE_TYPES.Property && nameOf(candidate.value) === callee.name,
-      )
-    : undefined;
+  const property = runnerPattern(context, callee)?.properties.find(
+    (candidate): candidate is TSESTree.Property =>
+      candidate.type === AST_NODE_TYPES.Property && nameOf(candidate.value) === callee.name,
+  );
   return nameOf(property?.key);
 }
 
@@ -154,7 +166,7 @@ function isWait(node: TSESTree.Node, owners: ReadonlySet<TSESTree.Node>): boolea
   );
 }
 
-function calledName(callee: TSESTree.Node): string | undefined {
+export function calledName(callee: TSESTree.Node): string | undefined {
   return callee.type === AST_NODE_TYPES.Identifier ? callee.name : propertyName(callee);
 }
 

@@ -23,15 +23,17 @@ type MessageId =
   'unrestored' | 'unrestoredWithUserEvent' | 'unrestoredGlobal' | 'unrestoredEnv' | WriteMessageId;
 type Options = readonly [Readonly<Record<string, unknown>>?];
 type Context = Readonly<TSESLint.RuleContext<MessageId, Options>>;
+type Stub = 'stubGlobal' | 'stubEnv';
 type TrackedCall = {
   readonly node: TSESTree.CallExpression;
-  readonly restoredBy: string | undefined;
-  readonly kind?: string;
-  readonly stub?: string;
-};
+  readonly restoredBy: string;
+} & (
+  | { readonly kind: string; readonly stub?: undefined }
+  | { readonly stub: Stub; readonly kind?: undefined }
+);
 type ClockRestore = { readonly restore: string; readonly advance: string };
 type Tracking = {
-  readonly checkedStubs: ReadonlySet<string>;
+  readonly checkedStubs: ReadonlySet<Stub>;
   readonly testModules: ReadonlySet<string>;
 };
 type ReportPlan = {
@@ -39,20 +41,20 @@ type ReportPlan = {
   readonly plan: ReturnType<typeof restoreHookFix>;
 };
 
-const STUB_GLOBAL = 'stubGlobal';
-const STUB_ENV = 'stubEnv';
+const STUB_GLOBAL: Stub = 'stubGlobal';
+const STUB_ENV: Stub = 'stubEnv';
 
 const USER_EVENT_PACKAGE = '@testing-library/user-event';
 const NODE_TEST_MODULE = 'node:test';
 const HOOK_FIXED_CLOCKS = new Set(['vitest']);
-const STUB_RESTORES = new Map([
-  [STUB_GLOBAL, 'unstubAllGlobals'],
-  [STUB_ENV, 'unstubAllEnvs'],
-]);
-const STUB_MESSAGES = new Map<string, MessageId>([
-  [STUB_GLOBAL, 'unrestoredGlobal'],
-  [STUB_ENV, 'unrestoredEnv'],
-]);
+const STUB_RESTORES: Readonly<Record<Stub, string>> = {
+  [STUB_GLOBAL]: 'unstubAllGlobals',
+  [STUB_ENV]: 'unstubAllEnvs',
+};
+const STUB_MESSAGES: Readonly<Record<Stub, MessageId>> = {
+  [STUB_GLOBAL]: 'unrestoredGlobal',
+  [STUB_ENV]: 'unrestoredEnv',
+};
 const CLOCK_RESTORES: Readonly<Record<string, ClockRestore>> = {
   vitest: {
     restore: '`afterEach(() => { vi.useRealTimers(); });`',
@@ -120,25 +122,18 @@ function trackedCall(
       ? undefined
       : { node, kind: change.kind, restoredBy: `clock:${change.kind}` };
   }
-  const stub = vitestMember(apis, node.callee);
-  return stub !== undefined && checkedStubs.has(stub)
-    ? { node, stub, restoredBy: STUB_RESTORES.get(stub) }
-    : undefined;
+  const member = vitestMember(apis, node.callee);
+  const stub = [...checkedStubs].find((checked) => checked === member);
+  return stub === undefined ? undefined : { node, stub, restoredBy: STUB_RESTORES[stub] };
 }
 
-function clockData(kind: string | undefined): { readonly data?: ClockRestore } {
-  const data = CLOCK_RESTORES[kind ?? ''];
-  return data === undefined ? {} : { data };
+function clockData(kind: string): { readonly data: Partial<ClockRestore> } {
+  return { data: { ...CLOCK_RESTORES[kind] } };
 }
 
 function report(context: Context, tracked: TrackedCall, { usesUserEvent, plan }: ReportPlan): void {
   if (tracked.stub !== undefined) {
-    context.report(
-      fixable(
-        { node: tracked.node, messageId: STUB_MESSAGES.get(tracked.stub) ?? 'unrestored' },
-        plan,
-      ),
-    );
+    context.report(fixable({ node: tracked.node, messageId: STUB_MESSAGES[tracked.stub] }, plan));
     return;
   }
   context.report(
@@ -160,7 +155,7 @@ function fixedMethod(tracked: TrackedCall): string | undefined {
   if (tracked.stub !== undefined) {
     return tracked.stub;
   }
-  return HOOK_FIXED_CLOCKS.has(tracked.kind ?? '') ? propertyName(tracked.node.callee) : undefined;
+  return HOOK_FIXED_CLOCKS.has(tracked.kind) ? propertyName(tracked.node.callee) : undefined;
 }
 
 function reportUnrestored(
@@ -182,8 +177,8 @@ function reportUnrestored(
   }
 }
 
-function checkedStubsFor(options: Readonly<Record<string, unknown>>): Set<string> {
-  return new Set([
+function checkedStubsFor(options: Readonly<Record<string, unknown>>): Set<Stub> {
+  return new Set<Stub>([
     ...(options['globals'] === true ? [STUB_GLOBAL] : []),
     ...(options['envs'] === true ? [STUB_ENV] : []),
   ]);

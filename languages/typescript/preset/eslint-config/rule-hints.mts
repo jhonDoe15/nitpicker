@@ -12,20 +12,10 @@ export type ReportFilter = (
 export const SYNTAX_EXCEPTION_HINT =
   ' An exception fits only when a framework or library requires it.';
 
-function isRuleContext(value: unknown): value is Rule.RuleContext {
-  return typeof value === 'object' && value !== null && 'report' in value;
-}
-
-function reportingContext(
+const deriveContext: (
   context: Rule.RuleContext,
-  report: (descriptor: Rule.ReportDescriptor) => void,
-): Rule.RuleContext {
-  const derived: unknown = Object.create(context, { report: { value: report } });
-  if (!isRuleContext(derived)) {
-    throw new TypeError('The rule context could not be wrapped.');
-  }
-  return derived;
-}
+  properties: PropertyDescriptorMap,
+) => Rule.RuleContext = Object.create;
 
 export function withReportFilter(rule: Rule.RuleModule, filterFor: ReportFilter): Rule.RuleModule {
   return {
@@ -33,11 +23,15 @@ export function withReportFilter(rule: Rule.RuleModule, filterFor: ReportFilter)
     create(context) {
       const filtered = filterFor(context);
       return rule.create(
-        reportingContext(context, (descriptor) => {
-          const kept = filtered(descriptor);
-          if (kept !== undefined) {
-            context.report(kept);
-          }
+        deriveContext(context, {
+          report: {
+            value(descriptor: Rule.ReportDescriptor): void {
+              const kept = filtered(descriptor);
+              if (kept !== undefined) {
+                context.report(kept);
+              }
+            },
+          },
         }),
       );
     },

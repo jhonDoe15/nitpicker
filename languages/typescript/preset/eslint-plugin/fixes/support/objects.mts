@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { hasCommentIn, inserting, replacing, type FixPlan } from './ranges.mts';
 
-const SPACES_AFTER = /^[ \t]*/u;
+const SPACES_END = /[^ \t]|$/u;
 
 export function keyName(property: TSESTree.ObjectLiteralElement): string | undefined {
   if (property.type !== AST_NODE_TYPES.Property || property.computed) {
@@ -49,20 +49,24 @@ export function addingProperty(
     : replacing(object.range, `{ ${text} }`);
 }
 
+function removedRange(
+  sourceCode: SourceCode,
+  property: TSESTree.ObjectLiteralElement,
+): TSESTree.Range {
+  const next = sourceCode.getTokenAfter(property);
+  const previous = sourceCode.getTokenBefore(property);
+  if (next?.value === ',') {
+    const spaces = sourceCode.text.slice(next.range[1]).search(SPACES_END);
+    return [property.range[0], next.range[1] + spaces];
+  }
+  const [start, end] = property.parent.range;
+  return previous?.value === ',' ? [previous.range[0], property.range[1]] : [start + 1, end - 1];
+}
+
 export function removingProperty(
   sourceCode: SourceCode,
   property: TSESTree.ObjectLiteralElement,
 ): FixPlan | undefined {
-  const next = sourceCode.getTokenAfter(property);
-  const previous = sourceCode.getTokenBefore(property);
-  let range: TSESTree.Range = property.range;
-  if (next?.value === ',') {
-    const spaces = (SPACES_AFTER.exec(sourceCode.text.slice(next.range[1]))?.[0] ?? '').length;
-    range = [property.range[0], next.range[1] + spaces];
-  } else if (previous?.value === ',') {
-    range = [previous.range[0], property.range[1]];
-  } else if (previous?.value === '{' && next?.value === '}') {
-    range = [previous.range[1], next.range[0]];
-  }
+  const range = removedRange(sourceCode, property);
   return hasCommentIn(sourceCode, range) ? undefined : replacing(range, '');
 }

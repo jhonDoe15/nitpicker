@@ -1,7 +1,8 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import type { TSESTree } from '@typescript-eslint/utils';
 import { calleeFamily, PRISMA } from '../../../rules/queries/receivers/orm-callee.mts';
 import { memberName, type Context } from '../../../rules/security/security-values.mts';
 import type { TextEdit } from '../../edits/text.mts';
+import { memberCallee } from '../../support/calls.mts';
 import { isPlainObject, keyName } from '../../support/objects.mts';
 import { projectMentions } from '../../support/project/program.mts';
 
@@ -28,19 +29,25 @@ function optionEdits(
   return [{ range: options.range, text }];
 }
 
+function isPlainFindMany(
+  context: Context,
+  call: TSESTree.CallExpression,
+  callee: TSESTree.MemberExpression,
+): boolean {
+  return (
+    memberName(callee) === 'findMany' &&
+    call.arguments.length <= 1 &&
+    calleeFamily(context, call) === PRISMA &&
+    !projectMentions(context, HOOKS)
+  );
+}
+
 export function prismaCountEdits(
   context: Context,
   call: TSESTree.CallExpression,
 ): TextEdit[] | undefined {
-  const { callee } = call;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.computed ||
-    memberName(callee) !== 'findMany' ||
-    call.arguments.length > 1 ||
-    calleeFamily(context, call) !== PRISMA ||
-    projectMentions(context, HOOKS)
-  ) {
+  const callee = memberCallee(call);
+  if (callee === undefined || !isPlainFindMany(context, call, callee)) {
     return undefined;
   }
   const [options] = call.arguments;

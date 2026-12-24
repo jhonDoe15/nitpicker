@@ -14,6 +14,7 @@ import { isUnderDeadline } from './facts/deadline-guard.mts';
 import { mapShape } from './facts/map-shape.mts';
 import { importingDependency, planWithImport } from './facts/package-facts.mts';
 import { FAN_OUT_LIMIT } from './p-map-fix.mts';
+import { largest, smallest } from '../../../../../../shared/lists/lists.mts';
 
 const DEPENDENCY = { module: 'p-limit', local: 'pLimit', esmOnlyFrom: 4 };
 
@@ -48,40 +49,46 @@ function wrappingBody(
   limiter: string,
 ): FixPlan | undefined {
   const { sourceCode } = context;
-  const arrow =
-    sourceCode.getTokenBefore(callback.body, { filter: (token) => token.value === '=>' }) ??
-    undefined;
-  const start = arrow === undefined ? undefined : (sourceCode.getTokenAfter(arrow) ?? undefined);
-  if (
-    arrow === undefined ||
-    start === undefined ||
-    hasCommentIn(sourceCode, [arrow.range[0], start.range[0]])
-  ) {
+  const tokens = sourceCode.getTokens(callback);
+  const arrows = tokens.filter(
+    (token) => token.value === '=>' && token.range[1] <= callback.body.range[0],
+  );
+  const arrowEnd = largest(arrows.map((token) => token.range[1]));
+  const after = tokens.filter((token) => token.range[0] >= arrowEnd);
+  const start = smallest(after.map((token) => token.range[0]));
+  if (hasCommentIn(sourceCode, [arrowEnd - '=>'.length, start])) {
     return undefined;
   }
-  const body = sourceCode.text.slice(start.range[0], callback.range[1]);
+  const body = sourceCode.text.slice(start, callback.range[1]);
   const inner = callback.async ? 'async ' : '';
-  return replacing([arrow.range[1], callback.range[1]], ` ${limiter}(${inner}() => ${body})`);
+  return replacing([arrowEnd, callback.range[1]], ` ${limiter}(${inner}() => ${body})`);
+}
+
+function wrappableStatement(
+  context: Context,
+  call: TSESTree.CallExpression,
+): TSESTree.Node | undefined {
+  const statement = statementOf(call);
+  return statement !== undefined && isInsideFunction(statement) && !isUnderDeadline(context, call)
+    ? statement
+    : undefined;
 }
 
 export function limitWrapFix(
   context: Context,
   call: TSESTree.CallExpression,
 ): ReportFix | undefined {
-  const { sourceCode } = context;
   const shape = mapShape(call);
-  const statement = statementOf(call);
+  const statement = wrappableStatement(context, call);
   if (
     shape === undefined ||
     shape.callback.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
-    statement === undefined ||
-    !isInsideFunction(statement) ||
-    isUnderDeadline(context, call)
+    statement === undefined
   ) {
     return undefined;
   }
   const edit = importingDependency(context, call, DEPENDENCY);
-  const limiter = freeName(sourceCode, { sites: [call], within: call, base: 'limit' });
+  const limiter = freeName(context.sourceCode, { sites: [call], within: call, base: 'limit' });
   if (edit === undefined || limiter === undefined) {
     return undefined;
   }

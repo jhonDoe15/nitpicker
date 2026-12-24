@@ -14,6 +14,8 @@ import { moduleCallee, type ModuleCallee } from './module-callee.mts';
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 type Site = { readonly call: TSESTree.CallExpression; readonly fn: FunctionNode };
+type MemberCallee = Extract<ModuleCallee, { kind: 'member' }>;
+type NamedCallee = Extract<ModuleCallee, { kind: 'named' }>;
 type Rewrite = { readonly expression: string; readonly imports: readonly FixPlan[] };
 export type SyncFsFix = {
   readonly messageId: 'awaitTwin' | 'awaitAccess';
@@ -73,11 +75,8 @@ function importedTwin(
 function memberRewrite(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
-  { callee, twin }: { readonly callee: ModuleCallee; readonly twin: FsTwin },
+  { callee, twin }: { readonly callee: MemberCallee; readonly twin: FsTwin },
 ): Rewrite | undefined {
-  if (callee.kind !== 'member') {
-    return undefined;
-  }
   const holder = NODE_FS.has(callee.module) ? `${callee.object}.promises` : callee.object;
   const known = NODE_FS.has(callee.module) || callee.module === 'fs-extra';
   if (!known) {
@@ -93,9 +92,9 @@ function memberRewrite(
 function namedRewrite(
   sourceCode: SourceCode,
   site: Site,
-  { callee, twin }: { readonly callee: ModuleCallee; readonly twin: FsTwin },
+  { callee, twin }: { readonly callee: NamedCallee; readonly twin: FsTwin },
 ): Rewrite | undefined {
-  if (callee.kind !== 'named' || !NODE_FS.has(callee.module)) {
+  if (!NODE_FS.has(callee.module)) {
     return undefined;
   }
   const found = importedTwin(sourceCode, site, { module: callee.module, twin });
@@ -125,28 +124,47 @@ function rewriteOf(
     : namedRewrite(sourceCode, site, { callee, twin });
 }
 
-export function syncFsFix(context: Context, site: Site): SyncFsFix | undefined {
+function isPlainCall(context: Context, call: TSESTree.CallExpression): boolean {
+  return (
+    !call.optional &&
+    call.typeArguments === undefined &&
+    !hasCommentIn(context.sourceCode, call.range)
+  );
+}
+
+function fixableTwin(context: Context, site: Site, callee: ModuleCallee): FsTwin | undefined {
   const { call, fn } = site;
-  const { sourceCode } = context;
-  const callee = moduleCallee(context, call);
-  const twin = callee === undefined ? undefined : twinOf(callee);
-  if (
-    callee === undefined ||
-    twin === undefined ||
-    call.optional ||
-    call.typeArguments !== undefined ||
-    hasCommentIn(sourceCode, call.range) ||
-    !argumentsFit(context, call, twin) ||
-    !isSafeAsyncSite(context, call, fn)
-  ) {
+  const twin = twinOf(callee);
+  return twin !== undefined &&
+    isPlainCall(context, call) &&
+    argumentsFit(context, call, twin) &&
+    isSafeAsyncSite(context, call, fn)
+    ? twin
+    : undefined;
+}
+
+function planOf(
+  sourceCode: SourceCode,
+  site: Site,
+  found: { readonly callee: ModuleCallee; readonly twin: FsTwin },
+): ReportFix | undefined {
+  const rewrite = rewriteOf(sourceCode, site, found);
+  if (rewrite === undefined) {
     return undefined;
   }
-  const rewrite = rewriteOf(sourceCode, site, { callee, twin });
-  const text = rewrite === undefined ? undefined : awaiting(sourceCode, call, rewrite.expression);
-  const plan =
-    rewrite === undefined || text === undefined
-      ? undefined
-      : allOf([...rewrite.imports, replacing(call.range, text)]);
+  const text = awaiting(sourceCode, site.call, rewrite.expression);
+  return text === undefined
+    ? undefined
+    : allOf([...rewrite.imports, replacing(site.call.range, text)]);
+}
+
+export function syncFsFix(context: Context, site: Site): SyncFsFix | undefined {
+  const callee = moduleCallee(context, site.call);
+  if (callee === undefined) {
+    return undefined;
+  }
+  const twin = fixableTwin(context, site, callee);
+  const plan = twin === undefined ? undefined : planOf(context.sourceCode, site, { callee, twin });
   return plan === undefined
     ? undefined
     : { messageId: twin === ACCESS_TWIN ? 'awaitAccess' : 'awaitTwin', plan };

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { readRustSources } from '../rust-sources.mts';
 import type { RustContext } from '../../rust-types.mts';
@@ -86,6 +87,129 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
 
     expect(found.map(({ rule, path: file }) => `${rule} ${file}`)).toEqual([
       'near-duplicate src/lib.rs',
+    ]);
+  });
+});
+
+describe.skipIf(!hasEngine)('copies that differ in types', () => {
+  const engine = findEngine({}) ?? '';
+  const load = (name: string, type: string, key: string) =>
+    [
+      `fn ${name}(source: &Source) -> Vec<${type}> {`,
+      '    let mut found = Vec::new();',
+      '    for line in source.lines() {',
+      `        let item: ${type} = line.decode("${key}").unwrap_or_default();`,
+      '        found.push(item);',
+      '    }',
+      '    found.sort();',
+      '    found',
+      '}',
+      '',
+    ].join('\n');
+
+  it.each([
+    ['only types', 'one', 'supertype, and call it from both places'],
+    ['types and values', 'two', 'takes the differing values as parameters'],
+  ])('advises a generic when they differ in %s', (_, key, advice) => {
+    const root = tree({
+      'src/lib.rs': `${load('alphas', 'Alpha', 'one')}${load('betas', 'Beta', key)}`,
+    });
+    const sources = readRustSources(root);
+    const given = context(root, engine);
+    const [found] = rustUnitFindings(given, sources, {
+      policy: {},
+      functions: engineFunctions(given, sources) ?? [],
+    });
+
+    expect(found?.message).toContain('generic or over a shared trait or supertype');
+    expect(found?.message).toContain(advice);
+  });
+});
+
+describe.skipIf(!hasEngine)('the receiver of a method', () => {
+  const engine = findEngine({}) ?? '';
+  const root = tree({
+    'src/lib.rs': [
+      'struct Sink;',
+      'impl Sink {',
+      '    fn borrowed(&mut self, a: u8, b: u8, c: u8) {}',
+      '    fn boxed(self: Box<Self>, a: u8, b: u8, c: u8) {}',
+      '    fn crowded(&self, a: u8, b: u8, c: u8, d: u8) {}',
+      '}',
+      '',
+    ].join('\n'),
+  });
+
+  it('does not count `self` as a parameter', () => {
+    const given = context(root, engine);
+    const found = rustFunctionFindings(given, engineFunctions(given, readRustSources(root)));
+
+    expect(found.map(({ rule, symbol }) => `${rule} ${String(symbol)}`)).toEqual([
+      'function-parameters-limit Sink::crowded',
+    ]);
+  });
+});
+
+describe.skipIf(!hasEngine)('copies that differ in patterns and macros', () => {
+  const engine = findEngine({}) ?? '';
+  const read = (name: string, pattern: string, line: string) =>
+    [
+      `fn ${name}(value: Input, log: &mut Log) -> usize {`,
+      `    let ${pattern}(item) = value;`,
+      '    let mut total = item.first() + item.last();',
+      '    for part in item.parts() {',
+      '        total += part.size() * item.scale();',
+      '    }',
+      `    log.push(${line});`,
+      '    total',
+      '}',
+      '',
+    ].join('\n');
+  const plain = 'format!("{total}")';
+  const messages = (...copies: readonly string[]) => {
+    const root = tree({ 'src/lib.rs': copies.join('') });
+    const given = context(root, engine);
+    const sources = readRustSources(root);
+    return rustUnitFindings(given, sources, {
+      policy: {},
+      functions: engineFunctions(given, sources) ?? [],
+    }).map(({ message }) => message);
+  };
+  const testing = (name: string, pattern: string) =>
+    read(name, 'Alpha', plain).replace(
+      '    total\n}',
+      `    if let ${pattern} = item.state() {\n        log.push(extra);\n    }\n    total\n}`,
+    );
+  const hint = exceptionHint('near-duplicate', 'src/lib.rs');
+
+  it('calls copies that match the same type the same, whatever they name its content', () => {
+    const renamed = read('others', 'Alpha', plain).replaceAll('item', 'found');
+
+    expect(messages(read('alphas', 'Alpha', plain), renamed)).toEqual([
+      `others is a copy of alphas (src/lib.rs:1) apart from renamed names. Keep one, and call it from both places. ${hint}`,
+    ]);
+  });
+
+  it.each([
+    ['let', '12-16', read('one', 'Alpha', plain), read('two', 'Beta', plain)],
+    ['if let', '15-19', testing('one', 'Beta(extra)'), testing('two', 'Gamma(extra)')],
+    [
+      'if let with fields',
+      '15-19',
+      testing('one', 'State::Open { extra }'),
+      testing('two', 'State::Closed { extra }'),
+    ],
+  ])('finds only the shared lines when a %s matches different types', (_, run, left, right) => {
+    expect(messages(left, right)).toEqual([
+      `two is a copy of one (src/lib.rs:1) in lines ${run} here and 3-7 there. Extract lines ${run} into one function, and call it from both places. ${hint}`,
+    ]);
+  });
+
+  it('shows the macro calls the copies differ in', () => {
+    const longer = read('others', 'Alpha', 'format!("{total} in all")');
+
+    expect(messages(read('alphas', 'Alpha', plain), longer)).toEqual([
+      `others is a copy of alphas (src/lib.rs:1) apart from 1 value (format!("{total} in all") / ${plain}). Extract one function that takes the differing values as parameters, and call it from both places. ${hint}`,
     ]);
   });
 });

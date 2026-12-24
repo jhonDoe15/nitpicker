@@ -29,13 +29,23 @@ function requiredSource(node: TSESTree.CallExpression): string | undefined {
   return isRequire ? literalSource(node.arguments[0]) : undefined;
 }
 
-export function moduleSourceOf(node: TSESTree.Node): string | undefined {
-  if (
+function hasSourceField(
+  node: TSESTree.Node,
+): node is
+  | TSESTree.ImportDeclaration
+  | TSESTree.ImportExpression
+  | TSESTree.ExportNamedDeclaration
+  | TSESTree.ExportAllDeclaration {
+  return (
     hasKind(node, 'ImportDeclaration') ||
     hasKind(node, 'ImportExpression') ||
     hasKind(node, 'ExportNamedDeclaration') ||
     hasKind(node, 'ExportAllDeclaration')
-  ) {
+  );
+}
+
+export function moduleSourceOf(node: TSESTree.Node): string | undefined {
+  if (hasSourceField(node)) {
     return literalSource(node.source ?? undefined);
   }
   if (hasKind(node, 'TSImportEqualsDeclaration')) {
@@ -74,11 +84,14 @@ function importsAtRuntime(clause: TypeScript.ImportClause | undefined): boolean 
   if (clause === undefined || named === undefined || clause.name !== undefined) {
     return clause === undefined || !isTypeOnlyClause(clause);
   }
+  return !isTypeOnlyClause(clause) && bindsAValue(named);
+}
+
+function bindsAValue(named: TypeScript.NamedImportBindings): boolean {
   return (
-    !isTypeOnlyClause(clause) &&
-    (ts.isNamespaceImport(named) ||
-      named.elements.length === 0 ||
-      named.elements.some((element) => !element.isTypeOnly))
+    ts.isNamespaceImport(named) ||
+    named.elements.length === 0 ||
+    named.elements.some((element) => !element.isTypeOnly)
   );
 }
 
@@ -102,6 +115,10 @@ function nodeReference(node: TypeScript.Node): NodeReference | undefined {
   if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
     return { source: node.moduleReference.expression, runtime: !node.isTypeOnly };
   }
+  return loadReference(node);
+}
+
+function loadReference(node: TypeScript.Node): NodeReference | undefined {
   const isLoad =
     ts.isCallExpression(node) &&
     (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
