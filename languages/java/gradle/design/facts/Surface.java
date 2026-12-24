@@ -122,6 +122,10 @@ public final class Surface {
         && Names.typeText(method.returnType).equals("void");
   }
 
+  boolean annotated(ModifiersTree modifiers, TypeInfo owner) {
+    return frameworkAnnotated(modifiers, owner);
+  }
+
   private boolean frameworkAnnotated(ModifiersTree modifiers, TypeInfo owner) {
     for (AnnotationTree annotation : modifiers.getAnnotations()) {
       if (framework(annotation, owner)) {

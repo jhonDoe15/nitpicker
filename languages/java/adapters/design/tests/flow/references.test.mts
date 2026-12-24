@@ -12,6 +12,7 @@ const TYPES_0 = [
   type({
     file: 'route/Router.java',
     symbol: 'Router',
+    adorned: true,
     line: 10,
     kind: 'class',
     fields: [{ name: 'prefix', private: true }],

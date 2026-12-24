@@ -30,6 +30,7 @@ describe('design facts: sources spread over several modules', () => {
       file: 'core/Ledger.java',
       root: CORE,
       symbol: 'Ledger',
+      adorned: true,
       line: 6,
       kind: 'data',
       fields: [{ name: 'entries', mutable: true, private: true }],

@@ -564,6 +564,11 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
   - `cases` (enums only): the member names, in declaration order (string literals without quotes).
   - `supertypes` (default `[]`): the ids of the project types this type directly extends or
     implements; library supertypes are left out.
+  - `adorned` (default false; `class` and `module` types, written by the Java and TypeScript
+    producers): the type does more than hold what it calls. A class has a supertype clause, a
+    framework annotation or decorator, a field built by `new` or a call, or a constructor that does
+    more than assign its parameters; a module has a top-level statement other than imports,
+    functions, types and local export lists. `pass-through-module` leaves such a type alone.
   - `published` (default false): the type is on the public surface of a published package, so
     projects outside this one may call it. For npm, a declaration the package's entry points export
     (the public surface `test-only-export` uses, under `published` in `packages`); for a published
@@ -678,6 +683,7 @@ defect, and their thresholds are explicit here.
 | `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                                                        |
 | `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                                                                |
 | `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen                          |
+| `pass-through-module`      | `modules`, `types`, `callables` | every one of 3 or more public functions of a class or module forwards to one collaborator, which it shows whole or which a caller already uses directly; types with `adorned` or `supertypes` are left out                           |
 | `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                             |
 | `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                                                     |
 | `needless-parameter`       | `modules`, `needless`           | TypeScript and JavaScript: the engine's `needlessParameters` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                                                |

@@ -8,6 +8,7 @@ import { heritageClausesOf, lineOf } from '../syntax/nodes.mts';
 import { scopedStatements } from '../syntax/scopes.mts';
 import { enumMemberNames, literalCases } from './enum-cases.mts';
 import { moduleFields, propertyFields } from './fields.mts';
+import { classAdds, moduleAdds } from './wiring.mts';
 import { entryOfSymbol } from './type-lookup.mts';
 
 type Described = { kind: TypeKind; cases?: string[] };
@@ -159,6 +160,13 @@ function fieldsOf(state: State, entry: TypeEntry) {
   return entry.kind === 'enum' ? [] : propertyFields(state, entry);
 }
 
+function isAdorned({ node }: TypeEntry): boolean {
+  if (ts.isSourceFile(node)) {
+    return moduleAdds(node);
+  }
+  return ts.isClassDeclaration(node) && classAdds(node);
+}
+
 export function typeFact(state: State, entry: TypeEntry): TypeFact {
   const fields = fieldsOf(state, entry);
   const supertypes = supertypeIds(state, entry);
@@ -172,5 +180,6 @@ export function typeFact(state: State, entry: TypeEntry): TypeFact {
     ...(fields.length === 0 ? {} : { fields }),
     ...(supertypes.length === 0 ? {} : { supertypes }),
     ...(entry.cases === undefined ? {} : { cases: entry.cases }),
+    ...(isAdorned(entry) ? { adorned: true } : {}),
   };
 }

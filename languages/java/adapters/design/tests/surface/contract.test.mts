@@ -13,6 +13,7 @@ const TYPES_0 = [
   type({
     file: 'zoo/Animal.java',
     symbol: 'Animal',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [{ name: 'noises', mutable: true, private: true }],

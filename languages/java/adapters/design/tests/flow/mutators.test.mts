@@ -12,6 +12,7 @@ const TYPES_0 = [
   type({
     file: 'store/Basket.java',
     symbol: 'Basket',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [
@@ -25,6 +26,7 @@ const TYPES_1 = [
   type({
     file: 'store/Shelf.java',
     symbol: 'Shelf',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [

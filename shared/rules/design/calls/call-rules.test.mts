@@ -309,3 +309,80 @@ describe('protocol-contract across a class hierarchy', () => {
     expect(run(calls)).toEqual(identities);
   });
 });
+
+const calculator = owner('src/price/calculator.ts', 'Calculator');
+const facade = owner('src/price/facade.ts', 'PriceFacade', {
+  fields: [{ name: 'calculator', private: true }],
+});
+const outsider = owner('src/orders/total.ts');
+const MEMBERS = ['net', 'gross', 'tax'];
+
+type Wrapper = {
+  readonly type?: Fields;
+  readonly member?: Fields;
+  readonly receiver?: string;
+  readonly extra?: readonly DesignCallable[];
+  readonly bypass?: true;
+};
+
+function wrapped({ type = {}, member = {}, receiver, extra = [], bypass }: Wrapper = {}) {
+  const targets = [...MEMBERS, 'audit'].map((name) =>
+    fn(calculator, name, { params, returns: 'number' }),
+  );
+  const forwards = MEMBERS.map((name, index) => {
+    const target = targets[index]?.id ?? '';
+    return fn(facade, name, {
+      params,
+      returns: 'number',
+      forward: { target, arguments: [0, 1], returned: true },
+      calls: [{ target, line: 3, ...(receiver === undefined ? {} : { receiver }) }],
+      ...member,
+    });
+  });
+  const around = fn(outsider, 'total', {
+    calls: [{ target: targets[0]?.id ?? '', line: 4 }],
+  });
+  return designFacts({
+    types: [calculator, { ...facade, ...type }, outsider],
+    callables: [...targets, ...forwards, ...extra, ...(bypass === true ? [around] : [])],
+  });
+}
+
+describe('pass-through-module', () => {
+  const RULE = 'pass-through-module';
+  const held = { receiver: 'this.calculator' };
+
+  it('reports a class that forwards everything while a caller goes around it', () => {
+    const findings = designRun(wrapped({ ...held, bypass: true }), RULE);
+    expect(findings.map(({ path, identity }) => [path, identity])).toEqual([
+      ['src/price/facade.ts', 'src/price/facade.ts#PriceFacade'],
+    ]);
+  });
+
+  it('counts a forward to a method that answers nothing', () => {
+    const facts = wrapped({ ...held, bypass: true });
+    const callables = facts.callables.map(({ forward, ...found }) => ({
+      ...found,
+      returns: 'void',
+      ...(forward === undefined ? {} : { forward: { ...forward, returned: false } }),
+    }));
+    expect(designRun({ ...facts, callables }, RULE)).toHaveLength(1);
+  });
+
+  it('passes a narrower surface that no caller goes around', () => {
+    expect(designRun(wrapped(held), RULE)).toEqual([]);
+  });
+
+  it.each([
+    ['it has wiring of its own', { type: { adorned: true } }],
+    ['it has a supertype', { type: { supertypes: [calculator.id] } }],
+    ['it is published', { type: { published: true } }],
+    ['it has a public field', { type: { fields: [{ name: 'rate' }] } }],
+    ['a member is a framework entry', { member: { entry: true } }],
+    ['a member changes the type', { member: { returns: 'Money' } }],
+    ['the collaborator is not held', { receiver: 'local' }],
+    ['it has another public member', { extra: [fn(facade, 'round', { params })] }],
+  ] satisfies readonly [string, Wrapper][])('passes when %s', (_, wrapper) => {
+    expect(designRun(wrapped({ ...held, bypass: true, ...wrapper }), RULE)).toEqual([]);
+  });
+});

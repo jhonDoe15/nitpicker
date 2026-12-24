@@ -272,6 +272,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Decisions over the state of a class made outside it spread its rules across the code base.',
     'Give the class a method that answers the question, and call that.',
   ],
+  'pass-through-module': [
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, and that shows the whole surface of the collaborator or is already gone around by a caller. A class with a supertype, an annotation or decorator, or wiring of its own is left alone.',
+    'A layer that adds nothing has to be read, followed and changed with what it wraps.',
+    'Call the collaborator directly, or give the layer something to own.',
+  ],
   'refused-member': [
     'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
     'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',

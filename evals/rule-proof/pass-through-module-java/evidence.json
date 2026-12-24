@@ -1,0 +1,96 @@
+{
+  "id": "pass-through-module-java",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "spring-petclinic-rest",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spring-petclinic",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dddsample-core",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jsoup",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dddsample-directory",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6d11465e1236",
+          "rule": "pass-through-module",
+          "file": "src/main/java/se/citerus/dddsample/application/CargoDirectory.java",
+          "line": 8,
+          "message": "CargoDirectory only forwards: each of its 3 public functions passes its parameters unchanged to CargoRepository (src/main/java/se/citerus/dddsample/domain/model/cargo/CargoRepository.java) and returns the result. Use CargoRepository where CargoDirectory is used, or give CargoDirectory something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/main/java/se/citerus/dddsample/application/CargoDirectory.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "445f2383e849",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/se/citerus/dddsample/application/CargoDirectory.java",
+          "line": 8,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

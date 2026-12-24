@@ -80,6 +80,7 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     fields: isList,
     supertypes: optional(isStrings),
     cases: optional(isStrings),
+    adorned: optional(isBoolean),
     published: optional(isBoolean),
     references: optional(isStrings),
   },

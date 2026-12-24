@@ -14,6 +14,7 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax',
+    adorned: true,
     line: 7,
     kind: 'class',
     fields: [
@@ -26,6 +27,7 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Leaf',
+    adorned: true,
     line: 18,
     kind: 'data',
     fields: [{ name: 'value', private: true }],
@@ -34,6 +36,7 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Branch',
+    adorned: true,
     line: 26,
     kind: 'data',
     fields: [
@@ -45,6 +48,7 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Mode',
+    adorned: true,
     line: 28,
     kind: 'enum',
     cases: ['FAST', 'SLOW'],

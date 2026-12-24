@@ -62,6 +62,7 @@ export type DesignType = {
   readonly fields?: readonly DesignField[];
   readonly supertypes?: readonly string[] | undefined;
   readonly cases?: readonly string[] | undefined;
+  readonly adorned?: true | false;
   readonly published?: true | false;
   readonly references?: readonly string[] | undefined;
 };

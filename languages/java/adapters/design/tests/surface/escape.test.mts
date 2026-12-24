@@ -18,6 +18,7 @@ const TYPES_0 = [
   type({
     file: 'shop/model/Cart.java',
     symbol: 'Cart',
+    adorned: true,
     line: 7,
     kind: 'class',
     fields: [

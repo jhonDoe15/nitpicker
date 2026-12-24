@@ -86,6 +86,7 @@
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],
+  "structure/pass-through-module": ["maintainability", "simplification"],
   "structure/refused-member": ["maintainability"],
   "structure/needless-parameter": ["simplification"],
   "structure/unused-result": ["simplification", "bug"],

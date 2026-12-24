@@ -7,8 +7,10 @@ import nitpicker.designfacts.resolve.*;
 public final class TypeFacts {
   private final Mutability mutability;
   private final Project project;
+  private final Surface surface;
 
-  public TypeFacts(Mutability mutability, Project project) {
+  public TypeFacts(Mutability mutability, Project project, Surface surface) {
+    this.surface = surface;
     this.mutability = mutability;
     this.project = project;
   }
@@ -23,6 +25,7 @@ public final class TypeFacts {
     map.put("exported", type.exported());
     map.put("fields", fields(type));
     map.put("supertypes", supertypes(type));
+    map.put("adorned", Wiring.adds(type, surface) ? Boolean.TRUE : null);
     map.put("cases", type.isEnum() ? type.cases : null);
     return map;
   }
