@@ -149,7 +149,10 @@ function getterKey(callee: FlowNode, scope: ModelScope): string | undefined {
   if (callee.kind === 'name') {
     return present(callee.value).replace(/\(\)$/u, '');
   }
-  const owner = present(callee.children[0]);
+  const owner = callee.kind === 'member' ? callee.children[0] : undefined;
+  if (owner === undefined) {
+    return undefined;
+  }
   const type = owner.kind === 'this' ? scope.owner : typeOfName(owner, scope);
   return type === undefined ? undefined : `${type.replace(/<.*$/u, '')}#${String(callee.value)}`;
 }
