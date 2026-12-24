@@ -91,7 +91,7 @@ type CollectOptions = Parameters<typeof collectJavaReport>[1];
 const PROJECT_FILTERS = [
   '<module name="Checker">',
   '  <module name="SuppressionFilter">',
-  '    <property name="file" value="${config_loc}/suppressions.xml"/>',
+  `    <property name="file" value="\${config_loc}/suppressions.xml"/>`,
   '  </module>',
 ];
 

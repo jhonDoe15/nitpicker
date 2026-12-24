@@ -1,0 +1,88 @@
+{
+  "issue": 4003,
+  "language": "rust",
+  "rules": ["no-formatted-sql-query"],
+  "expect": "Reports text put between the quotes of an SQL string with format!, + or push_str, where the other rules report nothing. Silent once it is bound or its quotes are doubled. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "vacuum-path",
+      "kind": "fix",
+      "repo": "https://github.com/sebadob/hiqlite",
+      "commit": "52122ae7163d051d6b488d751018f76596f7d8f7",
+      "fixed": "9824bcfcf186a10c747bba5960678f8b1589e9f8",
+      "files": [
+        "hiqlite/src/store/state_machine/sqlite/writer.rs",
+        "hiqlite/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "hiqlite/src/store/state_machine/sqlite/writer.rs",
+          "lines": [761, 761]
+        },
+        {
+          "file": "hiqlite/src/store/state_machine/sqlite/writer.rs",
+          "lines": [794, 794]
+        }
+      ]
+    },
+    {
+      "name": "export-file-name",
+      "kind": "fix",
+      "repo": "https://github.com/nushell/nushell",
+      "commit": "8010109ab3124a958e214dcc8b07f2d9203a5e85",
+      "fixed": "ff2047e43603436616af8641882eae30038ef2bc",
+      "files": [
+        "crates/nu-command/src/database/values/sqlite.rs",
+        "crates/nu-command/Cargo.toml",
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "at": [
+        {
+          "file": "crates/nu-command/src/database/values/sqlite.rs",
+          "lines": [310, 310]
+        }
+      ]
+    },
+    {
+      "name": "file-library",
+      "kind": "sample",
+      "repo": "https://github.com/thasos/eloran",
+      "commit": "576077b67837e74abddd3e688d65d896f7c088d9",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "migration-tool",
+      "kind": "sample",
+      "repo": "https://github.com/emilpriver/geni",
+      "commit": "754f6076d9a28651f0493356f34278d6749a8102",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "sql-catalog",
+      "kind": "sample",
+      "repo": "https://github.com/JanKaul/iceberg-rust",
+      "commit": "0e9247842c55db93ccfae4d0e7d0ab991892930e",
+      "files": [
+        "catalogs/iceberg-sql-catalog/src",
+        "catalogs/iceberg-sql-catalog/Cargo.toml",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "name": "rest-api",
+      "kind": "sample",
+      "repo": "https://github.com/jay-johnson/restapi",
+      "commit": "66f42a2c39e36c7b164486855681c4c482dba827",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "news-reader",
+      "kind": "sample",
+      "repo": "https://github.com/sandeep-sandhu/newslookout_rs",
+      "commit": "de79dbe7894c1eae998b4c51c7e9dd5a84fa159c",
+      "files": ["src", "Cargo.toml"]
+    }
+  ]
+}

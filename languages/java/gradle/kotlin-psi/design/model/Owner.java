@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import nitpicker.kotlinpsi.design.syntax.Modifiers;
 import nitpicker.kotlinpsi.syntax.Nullable;
+import org.jetbrains.kotlin.lexer.KtModifierKeywordToken;
 import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
@@ -47,6 +48,10 @@ public final class Owner {
 
   public boolean object() {
     return psi instanceof KtObjectDeclaration;
+  }
+
+  public boolean has(KtModifierKeywordToken modifier) {
+    return psi instanceof KtClass type && type.hasModifier(modifier);
   }
 
   public String qname() {

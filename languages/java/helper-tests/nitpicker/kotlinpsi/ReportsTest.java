@@ -27,6 +27,8 @@ class ReportsTest {
   private static final long LARGE_STACK = 1L << 28;
   private static final long SMALL_STACK = 1L << 18;
   private static final int DEPTH = 3000;
+  private static final Path EXPECTED =
+      Path.of("helper-tests", "nitpicker", "kotlinpsi", "expected", "too-deep.txt");
 
   private final ByteArrayOutputStream printed = new ByteArrayOutputStream();
   private final PrintStream problems = new PrintStream(printed, true, StandardCharsets.UTF_8);
@@ -42,8 +44,7 @@ class ReportsTest {
   @Test
   void skipsASourceThatIsTooDeeplyNested()
       throws ExecutionException, InterruptedException, IOException {
-    String deep = "(".repeat(DEPTH) + "size" + " + 1)".repeat(DEPTH);
-    Files.writeString(root.resolve("Deep.kt"), "fun deep(size: Int) = " + deep);
+    writeDeep();
     Options options = options();
     Reports reports = onStack(LARGE_STACK, () -> reports(options, this::design));
     Path written =
@@ -82,6 +83,40 @@ class ReportsTest {
     String error = "\"design\":{\"error\":\"java.lang.IllegalStateException: no design\"}}\n";
     assertTrue(facts.endsWith(error), facts);
     assertTrue(Files.readString(options.metricsOutput()).contains("\"name\":\"kept\""));
+  }
+
+  @Test
+  void leavesOutTheTargetsThatAreTooDeeplyNested()
+      throws ExecutionException, InterruptedException, IOException {
+    writeDeep();
+    Files.writeString(
+        root.resolve("Users.kt"),
+        """
+        interface Box { val open: Int }
+        val users = listOf(::deep)
+        val others = listOf(::deep, ::kept)
+        fun kept(box: Box) = 1
+        fun passes(box: Box) = deep(1, box)
+        fun gives(box: Box) = kept(box)
+        fun both(box: Box) { deep(1, box); kept(box) }
+        fun refers() = ::deep
+        """);
+    Options options = options();
+    Reports reports = onStack(LARGE_STACK, () -> reports(options, this::design));
+    String facts =
+        onStack(
+            SMALL_STACK,
+            () -> {
+              reports.write(options);
+              return Files.readString(options.factsOutput());
+            });
+    String design = facts.substring(facts.indexOf("\"design\""));
+    assertEquals(Files.readString(EXPECTED), design.replace("},{", "},\n{"));
+  }
+
+  private void writeDeep() throws IOException {
+    String deep = "(".repeat(DEPTH) + "size" + " + 1)".repeat(DEPTH);
+    Files.writeString(root.resolve("Deep.kt"), "fun deep(size: Int, box: Box? = null) = " + deep);
   }
 
   private Options options() {

@@ -1,26 +1,109 @@
 package nitpicker.kotlinpsi.load;
 
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
+import static nitpicker.kotlinpsi.syntax.Shapes.hostOf;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtAnnotationEntry;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClass;
+import org.jetbrains.kotlin.psi.KtClassInitializer;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.ValueArgument;
 
 final class LoadTime {
+  private record Member(@Nullable String name, @Nullable PsiElement element) {
+    private static final Member NONE = new Member(null, null);
+
+    private Member within(PsiElement parent, PsiElement child) {
+      if (isLiteral(parent)) {
+        return NONE;
+      }
+      return name == null ? new Member(memberName(parent, child), parent) : this;
+    }
+  }
+
   private static final Set<String> INLINE =
       Set.of(
-          "run", "let", "apply", "also", "with", "use", "takeIf", "takeUnless", "repeat", "synchronized",
-          "forEach", "forEachIndexed", "onEach", "map", "mapNotNull", "mapIndexed", "mapValues", "mapKeys",
-          "filter", "filterNot", "filterKeys", "filterValues", "flatMap", "associate", "associateBy",
-          "associateWith", "groupBy", "buildList", "buildMap", "buildSet", "buildString", "sumOf", "any",
-          "all", "none", "first", "firstOrNull", "single", "singleOrNull", "fold", "count", "sortedBy",
-          "maxOf", "minOf", "partition", "getOrElse", "ifEmpty", "ifBlank", "runCatching", "requireNotNull",
-          "checkNotNull", "require", "check");
+          "run",
+          "let",
+          "apply",
+          "also",
+          "with",
+          "use",
+          "takeIf",
+          "takeUnless",
+          "repeat",
+          "synchronized",
+          "forEach",
+          "forEachIndexed",
+          "onEach",
+          "map",
+          "mapNotNull",
+          "mapIndexed",
+          "mapValues",
+          "mapKeys",
+          "filter",
+          "filterNot",
+          "filterKeys",
+          "filterValues",
+          "flatMap",
+          "associate",
+          "associateBy",
+          "associateWith",
+          "groupBy",
+          "buildList",
+          "buildMap",
+          "buildSet",
+          "buildString",
+          "sumOf",
+          "any",
+          "all",
+          "none",
+          "first",
+          "firstOrNull",
+          "single",
+          "singleOrNull",
+          "fold",
+          "count",
+          "sortedBy",
+          "maxOf",
+          "minOf",
+          "partition",
+          "getOrElse",
+          "ifEmpty",
+          "ifBlank",
+          "runCatching",
+          "requireNotNull",
+          "checkNotNull",
+          "require",
+          "check");
 
-  private static final Pattern SEQUENCE = Pattern.compile("\\b(?:asSequence|sequenceOf|generateSequence|sequence)\\b");
+  private static final Pattern SEQUENCE =
+      Pattern.compile("\\b(?:asSequence|sequenceOf|generateSequence|sequence)\\b");
 
   private final Map<KtNamedFunction, Map<String, Object>> helpers = new HashMap<>();
   private final Map<KtClass, List<List<? extends ValueArgument>>> creations = new HashMap<>();
@@ -42,43 +125,32 @@ final class LoadTime {
     }
   }
 
+  @Nullable
   Map<String, Object> contextOf(PsiElement element) {
     return walk(element, true);
   }
 
-  static String qualified(KtClassOrObject declaration) {
-    List<String> names = new ArrayList<>();
-    for (PsiElement e = declaration; e != null; e = e.getParent()) {
-      if (e instanceof KtClassOrObject && !isLiteral(e)) {
-        String name = ((KtClassOrObject) e).getName();
-        names.add(0, name == null ? "Companion" : name);
+  static String qualified(PsiElement start) {
+    Deque<String> names = new ArrayDeque<>();
+    for (PsiElement element = start; element != null; element = element.getParent()) {
+      if (element instanceof KtClassOrObject declaration && !isLiteral(element)) {
+        names.push(declaration.getName());
       }
     }
     return String.join(".", names);
   }
 
-  static String ownerOf(PsiElement element) {
-    for (PsiElement e = element.getParent(); e != null; e = e.getParent()) {
-      if (e instanceof KtClassOrObject && !isLiteral(e)) {
-        return qualified((KtClassOrObject) e);
-      }
-    }
-    return "";
-  }
-
   static boolean hasReceiver(KtCallExpression call) {
-    PsiElement parent = call.getParent();
-    return parent instanceof KtQualifiedExpression
-        && ((KtQualifiedExpression) parent).getSelectorExpression() == call
-        && !(((KtQualifiedExpression) parent).getReceiverExpression() instanceof KtThisExpression);
+    KtExpression receiver = receiverOf(call);
+    return receiver != null && !(receiver instanceof KtThisExpression);
   }
 
-  static boolean isLiteral(PsiElement element) {
-    return element instanceof KtObjectDeclaration && ((KtObjectDeclaration) element).isObjectLiteral();
+  private static boolean isLiteral(PsiElement element) {
+    return element instanceof KtObjectDeclaration declaration && declaration.isObjectLiteral();
   }
 
   static boolean deferredBetween(PsiElement start, PsiElement stop) {
-    for (PsiElement parent = start.getParent(); parent != null && parent != stop; parent = parent.getParent()) {
+    for (PsiElement parent = start.getParent(); parent != stop; parent = parent.getParent()) {
       if (isDeferred(parent) || parent instanceof KtNamedFunction || isLiteral(parent)) {
         return true;
       }
@@ -86,64 +158,71 @@ final class LoadTime {
     return false;
   }
 
-  private Map<String, Object> walk(PsiElement start, boolean followHelpers) {
-    String member = null;
-    PsiElement memberElement = null;
+  private @Nullable Map<String, Object> walk(PsiElement start, boolean followHelpers) {
+    Member member = Member.NONE;
     PsiElement child = start;
-    for (PsiElement parent = start.getParent(); parent != null; child = parent, parent = parent.getParent()) {
-      if (parent instanceof KtNamedFunction) {
-        return followHelpers ? helperContext((KtNamedFunction) parent) : null;
-      } else if (isDeferred(parent)) {
-        return null;
-      } else if (isLiteral(parent)) {
-        member = null;
-      } else if (parent instanceof KtClassOrObject && !(parent instanceof KtEnumEntry)) {
-        return ownerContext((KtClassOrObject) parent, member, memberElement);
-      } else if (parent instanceof KtFile) {
-        return member == null ? null : m("kind", "file", "owner", "", "member", member);
-      } else if (member == null) {
-        member = memberName(parent, child);
-        memberElement = member == null ? null : parent;
-      }
+    PsiElement parent = start.getParent();
+    while (!endsMember(parent)) {
+      member = member.within(parent, child);
+      child = parent;
+      parent = parent.getParent();
     }
-    return null;
+    if (parent instanceof KtNamedFunction function) {
+      return followHelpers ? helperContext(function) : null;
+    }
+    if (member.name() == null) {
+      return null;
+    }
+    return parent instanceof KtClassOrObject owner
+        ? ownerContext(owner, member)
+        : m("kind", "file", "owner", "", "member", member.name());
   }
 
-  private Map<String, Object> helperContext(KtNamedFunction function) {
+  private static boolean endsMember(PsiElement element) {
+    boolean ownsMembers =
+        element instanceof KtClassOrObject
+            && !(element instanceof KtEnumEntry)
+            && !isLiteral(element);
+    return ownsMembers
+        || element instanceof KtNamedFunction
+        || element instanceof KtFile
+        || isDeferred(element);
+  }
+
+  private @Nullable Map<String, Object> helperContext(KtNamedFunction function) {
     Map<String, Object> site = helpers.get(function);
-    return site == null ? null
-        : m("kind", site.get("kind"), "owner", site.get("owner"), "member", function.getName() + "()",
-            "site", site.get("member"));
+    return site == null
+        ? null
+        : m(
+            "kind",
+            site.get("kind"),
+            "owner",
+            site.get("owner"),
+            "member",
+            function.getName() + "()",
+            "site",
+            site.get("member"));
   }
 
   private static boolean isDeferred(PsiElement element) {
     return element instanceof KtPropertyAccessor
         || element instanceof KtAnnotationEntry
-        || (element instanceof KtLambdaExpression && !isInline((KtLambdaExpression) element));
+        || (element instanceof KtLambdaExpression lambda && !isInline(lambda));
   }
 
   private static boolean isInline(KtLambdaExpression lambda) {
-    PsiElement parent = lambda.getParent();
-    while (parent instanceof KtLabeledExpression || parent instanceof KtAnnotatedExpression
-        || parent instanceof KtParenthesizedExpression) {
-      parent = parent.getParent();
-    }
-    PsiElement call = parent instanceof KtLambdaArgument ? parent.getParent()
-        : parent instanceof KtValueArgument ? parent.getParent().getParent() : null;
-    return call instanceof KtCallExpression && INLINE.contains(nameOf(((KtCallExpression) call).getCalleeExpression()))
-        && !onSequence((KtCallExpression) call);
+    KtCallExpression host = hostOf(lambda);
+    return host != null && isNamed(host.getCalleeExpression(), INLINE) && !onSequence(host);
   }
 
   private static boolean onSequence(KtCallExpression call) {
-    PsiElement parent = call.getParent();
-    return parent instanceof KtQualifiedExpression && ((KtQualifiedExpression) parent).getSelectorExpression() == call
-        && SEQUENCE.matcher(((KtQualifiedExpression) parent).getReceiverExpression().getText()).find();
+    KtExpression receiver = receiverOf(call);
+    return receiver != null && SEQUENCE.matcher(receiver.getText()).find();
   }
 
-  private static String memberName(PsiElement parent, PsiElement child) {
-    if (parent instanceof KtProperty && !((KtProperty) parent).isLocal()
-        && (child == ((KtProperty) parent).getInitializer() || child == ((KtProperty) parent).getDelegate())) {
-      return ((KtProperty) parent).getName();
+  private static @Nullable String memberName(PsiElement parent, PsiElement child) {
+    if (parent instanceof KtProperty property) {
+      return !property.isLocal() && runsAtOnce(property, child) ? property.getName() : null;
     }
     if (parent instanceof KtClassInitializer) {
       return "init";
@@ -151,25 +230,27 @@ final class LoadTime {
     if (parent instanceof KtSecondaryConstructor || parent instanceof KtPrimaryConstructor) {
       return "constructor";
     }
-    return parent instanceof KtEnumEntry ? ((KtEnumEntry) parent).getName() : null;
+    return parent instanceof KtEnumEntry entry ? entry.getName() : null;
   }
 
-  private Map<String, Object> ownerContext(KtClassOrObject declaration, String member, PsiElement memberElement) {
-    if (member == null) {
-      return null;
+  private static boolean runsAtOnce(KtProperty property, PsiElement part) {
+    return part == property.getInitializer() || part == property.getDelegate();
+  }
+
+  private @Nullable Map<String, Object> ownerContext(KtClassOrObject owner, Member member) {
+    if (owner instanceof KtObjectDeclaration declaration) {
+      return context(declaration.isCompanion() ? "companion" : "object", owner, member);
     }
-    if (declaration instanceof KtObjectDeclaration) {
-      boolean companion = ((KtObjectDeclaration) declaration).isCompanion();
-      return m("kind", companion ? "companion" : "object", "owner", qualified(declaration), "member", member);
-    }
-    if (!(declaration instanceof KtClass)) {
-      return null;
-    }
-    KtClass type = (KtClass) declaration;
+    KtClass type = (KtClass) owner;
     List<List<? extends ValueArgument>> created = creations.computeIfAbsent(type, Creations::of);
-    boolean runs = memberElement instanceof KtSecondaryConstructor
-        ? Creations.reaches(created, (KtSecondaryConstructor) memberElement)
-        : !created.isEmpty();
-    return runs ? m("kind", type.isEnum() ? "enum" : "singleton", "owner", qualified(type), "member", member) : null;
+    boolean runs =
+        member.element() instanceof KtSecondaryConstructor constructor
+            ? Creations.reaches(created, constructor)
+            : !created.isEmpty();
+    return runs ? context(type.isEnum() ? "enum" : "singleton", owner, member) : null;
+  }
+
+  private static Map<String, Object> context(String kind, KtClassOrObject owner, Member member) {
+    return m("kind", kind, "owner", qualified(owner), "member", member.name());
   }
 }
