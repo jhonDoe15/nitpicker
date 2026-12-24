@@ -1,0 +1,78 @@
+{
+  "issue": 5239,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["no-inherited-git-environment"],
+  "expect": "Reports git commands that write to a fixture repository while keeping the caller's GIT_ variables. No wrong reports.",
+  "cases": [
+    {
+      "name": "hook-run-wrote-the-real-repository",
+      "kind": "fix",
+      "repo": "https://github.com/jeffcovey/today",
+      "commit": "02ccc577f2fa129a2648f67c3040683399b6ee18",
+      "fixed": "9c84cc19a5345b862bf580fc396fe11867bac70e",
+      "files": ["test/update-safety.test.js"],
+      "at": [{ "file": "test/update-safety.test.js", "lines": [14, 150] }]
+    },
+    {
+      "name": "temporary-repo-under-hooks",
+      "kind": "fix",
+      "repo": "https://github.com/ferni-ai/voiceai",
+      "commit": "886cc7318c8598ed6138d5f57128c14aa6114512",
+      "fixed": "41fff8c9046b4ce2bfacad7e61a870b3c56e51ad",
+      "files": ["apps/cli/src/features/ai/__tests__/ai-review.test.ts"],
+      "at": [{ "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts", "lines": [10, 40] }]
+    },
+    {
+      "name": "release-script-test",
+      "kind": "fix",
+      "repo": "https://github.com/ericwilhite/minnow",
+      "commit": "8a8b84d3f57d6992af145d711d862f49c69a2279",
+      "fixed": "dd0ca4ed0890d55cabb94ef8ba73bce8638709d7",
+      "files": ["scripts/r6-release.test.ts"],
+      "at": [{ "file": "scripts/r6-release.test.ts", "lines": [10, 130] }]
+    },
+    {
+      "name": "semantic-release-helpers",
+      "kind": "sample",
+      "repo": "https://github.com/semantic-release/semantic-release",
+      "commit": "01b51b878730def2688c59405bf9946ed402c6b3",
+      "files": ["test/helpers/git-utils.js"]
+    },
+    {
+      "name": "netlify-build-helpers",
+      "kind": "sample",
+      "repo": "https://github.com/netlify/build",
+      "commit": "804b1b322d51066412b0ecfc9858cd35aa8b516e",
+      "files": ["packages/testing/src"]
+    },
+    {
+      "name": "lerna-integration-tests",
+      "kind": "sample",
+      "repo": "https://github.com/lerna/lerna",
+      "commit": "28d09c00e46d4a4f02f527e1ecaf241113c03886",
+      "files": ["libs/commands/create/__tests__", "libs/core/src/lib"]
+    },
+    {
+      "name": "tools-that-run-git-for-the-user",
+      "kind": "sample",
+      "repo": "https://github.com/changesets/action",
+      "commit": "d348dfa6b55e6682dbb0b6032f6eb5fda63ff73b",
+      "files": ["src"]
+    },
+    {
+      "name": "commitizen",
+      "kind": "sample",
+      "repo": "https://github.com/commitizen/cz-cli",
+      "commit": "a9ecf86c73a0ce3308e2eb6bfcbe927809c63f70",
+      "files": ["src/git", "test/tests"]
+    }
+  ]
+}
