@@ -343,7 +343,9 @@ counts code of another workspace package.
     `not.toBeUndefined` stay with `vitest/no-restricted-matchers`, and `assert.ok(x)` on a value
     that is not a `.length` or `.size` is not reported.
 - `nitpicker/no-shared-test-state`: no `let` with a value at module level or directly in a `describe`
-  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`.
+  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`. A `const` array, object, `Map` or `Set` declared there is reported too when one test changes it
+  (a mutating method, a property or element write, `delete`, also through a function of the file)
+  and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it.
 - `nitpicker/no-copy-pasted-tests`: three `it`/`test` calls in one block whose callbacks are the same
   once literals are ignored are reported from the third on. Write one `it.each` table (on
   `node:test` and Mocha, one `for...of` over the cases with an `it` per case).
