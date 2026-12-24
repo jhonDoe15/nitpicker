@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -368,6 +368,31 @@ describe('the project coverage config under tools.coverage', () => {
     );
   });
 });
+
+describe.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a coverage config that cannot be read',
+  () => {
+    it.each([
+      [
+        '.coveragerc',
+        undefined,
+        /^The coverage config could not be parsed \(\.coveragerc: EACCES/u,
+      ],
+      ['.coveragerc', ['project'], /^The coverage config \.coveragerc could not be parsed/u],
+      ['setup.cfg', ['project'], /^The coverage config setup\.cfg could not be parsed/u],
+    ])('is named: %s with precedence %j', (file, precedence, message) => {
+      const projectRoot = project({ [file]: '[coverage:run]\nbranch = true\n' });
+      chmodSync(path.join(projectRoot, file), 0);
+      const context = {
+        projectRoot,
+        reportRoot: project({}),
+        toolPrecedence: precedence === undefined ? undefined : { coverage: precedence },
+      };
+
+      expect(() => writeCoverageConfig(context, ['src'])).toThrow(message);
+    });
+  },
+);
 
 describe('the config of the report on files the tests did not measure', () => {
   it('omits in the report what the test run and the opted-in project omit', () => {
