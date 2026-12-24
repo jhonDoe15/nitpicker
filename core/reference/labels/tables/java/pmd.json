@@ -306,6 +306,7 @@
   "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
   "pmd/SelfBuiltClient": ["maintainability"],
   "pmd/HandBuiltBean": ["bug"],
+  "pmd/SpringSecurityShadowedMatcher": ["bug", "security"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
   "pmd/ThreadLocalNeverRemoved": ["bug", "reliability", "security"],
   "pmd/TimerNotStoppedOnClose": ["reliability", "async"],
