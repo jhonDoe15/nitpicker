@@ -12,6 +12,7 @@ pub mod state;
 pub mod support;
 pub mod temp;
 pub mod text;
+pub mod unsafety;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -38,6 +39,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(sql::UncommittedTransaction),
         Box::new(memory::UnboundedInputAllocation),
+        Box::new(unsafety::DanglingRawPointer),
     ]
 }
 
