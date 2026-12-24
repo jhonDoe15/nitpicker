@@ -123,7 +123,11 @@ function existingOwner(keys: readonly string[], index: DesignIndex): DesignType 
   const names = keys.map((key) => key.split(': ')[0] ?? '');
   return index.types.find(({ kind, fields = [] }) => {
     const fieldNames = new Set(fields.map((field) => field.name));
-    return (kind === 'data' || kind === 'class') && names.every((name) => fieldNames.has(name));
+    return (
+      (kind === 'data' || kind === 'class') &&
+      fieldNames.size === names.length &&
+      names.every((name) => fieldNames.has(name))
+    );
   });
 }
 

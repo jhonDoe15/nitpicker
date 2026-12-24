@@ -53,6 +53,23 @@ describe('data-clump', () => {
     );
   });
 
+  it('does not name a type that has further fields', () => {
+    const facts = shipping();
+    const parcel = owner('src/a/parcel.ts', 'Parcel', {
+      kind: 'data',
+      fields: ['street', 'city', 'zip', 'weight', 'sender'].map((name) => ({ name })),
+    });
+    const [finding] = designRun(
+      {
+        ...facts,
+        types: [...facts.types, parcel],
+        modules: [...facts.modules, { file: 'src/a/parcel.ts', role: 'production' }],
+      },
+      'data-clump',
+    );
+    expect(finding?.message).toContain('Give them one value type that owns their rules');
+  });
+
   it.each<[string, Fields]>([
     ['untyped parameters', { params: address.map(({ name }) => ({ name })) }],
     ['entries', { entry: true }],
