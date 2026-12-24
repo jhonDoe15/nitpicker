@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { messageOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const CONSTANT_SIZES = new Map([
   [3, 4],
@@ -128,15 +129,6 @@ function isJavaClass(file: string): boolean {
   }
 }
 
-function destinationOf(classDirectory: string, target: string, file: string): string {
-  const base = path.resolve(target);
-  const destination = path.resolve(base, path.relative(classDirectory, file));
-  if (!destination.startsWith(base + path.sep)) {
-    throw new Error(`nitpicker will not copy the class file ${file} outside ${target}`);
-  }
-  return destination;
-}
-
 export function copyJavaClasses(classDirectory: string, target: string): string[] {
   rmSync(target, { recursive: true, force: true });
   if (!existsSync(classDirectory)) {
@@ -144,7 +136,8 @@ export function copyJavaClasses(classDirectory: string, target: string): string[
   }
   const copied = classFilesIn(classDirectory).filter(isJavaClass);
   for (const file of copied) {
-    const destination = destinationOf(classDirectory, target, file);
+    const relative = path.relative(classDirectory, file);
+    const destination = insideFolder(target, relative, 'Copied class file');
     mkdirSync(path.dirname(destination), { recursive: true });
     copyFileSync(file, destination);
   }

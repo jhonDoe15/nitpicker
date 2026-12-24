@@ -1,0 +1,14 @@
+{
+  "0ad4ebadfd21": {
+    "verdict": "unrelated",
+    "reason": "Null marking says nothing about the stored property name."
+  },
+  "a144472eb00c": {
+    "verdict": "true",
+    "reason": "Stored segments hold slideNumber; the renamed record ignores it and reads slide as 0."
+  },
+  "f2324afc781e": {
+    "verdict": "true",
+    "reason": "Stored ranges hold from; the renamed record ignores it and reads start as null."
+  }
+}

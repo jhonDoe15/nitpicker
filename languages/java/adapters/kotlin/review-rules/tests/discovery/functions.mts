@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../typed/indexing.mts';
 import type {
   ClassInfo,
@@ -42,17 +43,26 @@ function expressionEnd(code: string, start: number, indent: number): number {
   return code.length;
 }
 
+function depthStep(code: string, index: number, char: string): number {
+  if ('([<'.includes(char)) {
+    return 1;
+  }
+  const arrowTail = char === '>' && code[index - 1] === '-';
+  return ')]>'.includes(char) && !arrowTail ? -1 : 0;
+}
+
+function signatureEnds(code: string, newline: number): boolean {
+  return !'{=:'.includes(nextSignificant(code, newline + 1) ?? ' ');
+}
+
 function bodyStart(code: string, from: number): number {
   const state = { depth: 0 };
   for (const { index, 0: char } of marksFrom(code, BODY_MARKS, from)) {
-    const arrowTail = char === '>' && code[index - 1] === '-';
     if (state.depth === 0 && (char === '{' || char === '=')) {
       return index;
     }
-    state.depth += '([<'.includes(char) ? 1 : 0;
-    state.depth -= ')]>'.includes(char) && !arrowTail ? 1 : 0;
-    const next = nextSignificant(code, index + 1) ?? ' ';
-    if (char === '\n' && state.depth <= 0 && !'{=:'.includes(next)) {
+    state.depth += depthStep(code, index, char);
+    if (char === '\n' && state.depth <= 0 && signatureEnds(code, index)) {
       return -1;
     }
   }
@@ -93,7 +103,7 @@ function functionAt(scanned: TestScanned, match: RegExpExecArray): FunctionInfo[
   const head = groupOf(match, 1).trimEnd();
   const found = FUNCTION_NAME.exec(head);
   const open = match.index + match[0].length - 1;
-  const indent = execAt(code, /[ \t]*/u, lineStartOf(code, match.index))?.[0].length ?? 0;
+  const indent = present(execAt(code, /[ \t]*/u, lineStartOf(code, match.index)))[0].length;
   const body = functionBody(scanned, closeOf(scanned, open) + 1, indent);
   if (found === null || body === undefined) {
     return [];

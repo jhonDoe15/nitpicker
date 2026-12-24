@@ -19,8 +19,7 @@ export function blankSuppressions(text: string): string {
 }
 
 function directoriesUpTo(root: string, directory: string): string[] {
-  const relative = path.relative(root, directory);
-  const parts = relative === '' ? [] : relative.split(path.sep);
+  const parts = path.relative(root, directory).split(path.sep).filter(Boolean);
   return parts.map((_, index) => path.join(root, ...parts.slice(0, index + 1)));
 }
 
@@ -94,7 +93,8 @@ export function stageSources({
   readonly staged: string;
 }): { files: string[]; root: string } {
   const inherited = inheritedLombokConfigs(root);
-  const top = inherited.length === 0 ? root : path.dirname(inherited.at(-1) ?? root);
+  const outermost = inherited.at(-1);
+  const top = outermost === undefined ? root : path.dirname(outermost);
   const tree = path.join(staged, STAGED_TREE);
   function at(directory: string): string {
     return path.join(tree, path.relative(top, directory));

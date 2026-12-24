@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, argumentOf, stringValue } from '../../spring-names.mts';
 import { report } from '../../spring-scopes.mts';
 import { FOREIGN_KEY_RULE } from '../../../../../jpa/foreign-keys/key-gate.mts';
@@ -54,7 +55,7 @@ function normalized(name: string) {
 }
 
 function firstColumn(list: string): string {
-  return normalized((list.split(',')[0] ?? '').trim().split(/\s+/u)[0] ?? '');
+  return normalized(list.split(',', 1).join('').trim().split(/\s+/u, 1).join(''));
 }
 
 function leadsOf(text: string | undefined, call: RegExp, values: RegExp): string[] | undefined {
@@ -64,7 +65,7 @@ function leadsOf(text: string | undefined, call: RegExp, values: RegExp): string
   if (text.includes(RAW_STRING)) {
     return undefined;
   }
-  const found = [...text.matchAll(values)].map(([, literal]) => stringValue(literal) ?? '');
+  const found = [...text.matchAll(values)].map(([, literal]) => present(stringValue(literal)));
   const calls = [...text.matchAll(call)].length;
   return ARRAY.test(text) && found.length === calls ? found : undefined;
 }
@@ -103,23 +104,22 @@ function argumentsIn(text: string): Record<string, string> {
       .split(',')
       .map((part) => NAMED_ARGUMENT.exec(part))
       .filter((match) => match !== null)
-      .map(([, name, value]): [string, string] => [name ?? '', (value ?? '').trim()]),
+      .map(([, name, value]): [string, string] => [present(name), present(value).trim()]),
   );
 }
 
 function joinColumnOf(view: SpringView, member: Declaration): JoinInfo {
   const single = annotatedWith(view, member, JOIN_COLUMN);
   if (single !== undefined) {
-    const named = single.arguments.filter(({ name }) => name !== undefined);
-    const raw = single.arguments.map(({ text }) => text).join(',');
-    return joinFrom(
-      Object.fromEntries(named.map(({ name, text }): [string, string] => [name ?? '', text])),
-      raw,
+    const named = single.arguments.flatMap(({ name, text }): [string, string][] =>
+      name === undefined ? [] : [[name, text]],
     );
+    const raw = single.arguments.map(({ text }) => text).join(',');
+    return joinFrom(Object.fromEntries(named), raw);
   }
   const raw = annotatedWith(view, member, JOIN_COLUMNS)?.arguments[0]?.text ?? '';
-  const first = raw.replace(CALL_START, '').replaceAll(NESTED_CALL, '').split(')')[0] ?? '';
-  return joinFrom(argumentsIn(first), raw.split(')')[0] ?? '');
+  const first = raw.replace(CALL_START, '').replaceAll(NESTED_CALL, '').split(')', 1).join('');
+  return joinFrom(argumentsIn(first), raw.split(')', 1).join(''));
 }
 
 function firstKey(view: SpringView, members: Member[]): string | undefined {

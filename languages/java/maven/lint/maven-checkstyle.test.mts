@@ -185,3 +185,35 @@ describe('runCheckstyle', () => {
     );
   });
 });
+
+describe('the Checkstyle report of a module without sources', () => {
+  it('is an empty report of the pinned version, without starting java', () => {
+    const basedir = projectWith({ 'pom.xml': '<project/>' });
+    const jarPath = path.join(basedir, `checkstyle-${VERSION}.jar`);
+    writeFileSync(jarPath, zipOf(BUNDLED));
+    const ran: Ran = { checked: [], configs: [], commands: [] };
+
+    runCheckstyle({
+      module: {
+        basedir,
+        outputDirectory: path.join(basedir, 'target/classes'),
+        testOutputDirectory: path.join(basedir, 'target/test-classes'),
+        sourceRoots: [path.join(basedir, 'src/main/java')],
+        testSourceRoots: [],
+        compiler: {},
+      },
+      reportDir: path.join(basedir, 'report'),
+      tools: { checkstyle: [jarPath] },
+      configs: {},
+      pinned: { checkstyle: VERSION },
+      style: {},
+      spawn: javaSpawn(ran),
+      environment: { NITPICKER_ENGINE: 'off', PATH: '' },
+    });
+
+    expect(readFileSync(path.join(basedir, 'report', 'checkstyle.xml'), 'utf8')).toBe(
+      `<checkstyle version="${VERSION}"></checkstyle>`,
+    );
+    expect(ran.commands).toEqual([]);
+  });
+});

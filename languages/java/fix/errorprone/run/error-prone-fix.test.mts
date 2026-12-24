@@ -290,6 +290,18 @@ describe('--fix with Error Prone on Gradle', () => {
     expect(result.fixedFiles).toEqual([`${JAVA}/Changed.java`, `${JAVA}/Untouched.java`]);
   });
 
+  it('gives the hunks of a compile that reports no diagnostics to the only check asked', async () => {
+    const repository = topic(LIVE);
+    const tools = fakeJvmTools({ patch: fakeErrorPronePatch({ patch: patchBoth([OVERRIDE]) }) });
+
+    const result = await fix(repository, tools, {
+      selectedRules: ['errorprone/MissingOverride'],
+    });
+
+    expect(read(repository, `${JAVA}/Changed.java`)).toBe(OVERRIDDEN);
+    expect(result.toolErrors).toEqual([]);
+  });
+
   it('keeps every hunk of a file that is new on this branch', async () => {
     const repository = topic({ [`${JAVA}/Fresh.java`]: CLASS('Fresh') });
     const tools = fakeJvmTools({

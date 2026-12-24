@@ -312,3 +312,91 @@ class FakedTest {
     ]);
   });
 });
+
+describe('Kotlin clock reads at the edges of a measurement', () => {
+  it.each([
+    { statement: 'val waited = start - System.currentTimeMillis()', reported: false },
+    { statement: 'val waited = clock.millis() - System.currentTimeMillis()', reported: false },
+    {
+      statement: 'val waited = Instant.now().toEpochMilli() - System.currentTimeMillis()',
+      reported: false,
+    },
+    { statement: 'val waited = 1000 - System.currentTimeMillis()', reported: true },
+    { statement: 'val waited = LIMIT - System.currentTimeMillis()', reported: true },
+    { statement: 'val waited = Instant.now().epochSecond', reported: true },
+    { statement: 'val order = build { Order(Instant.now()) }.copy()', reported: false },
+  ])('judges $statement', ({ statement, reported }) => {
+    const text = `${HEAD}class EdgeTest {
+    @Test
+    fun runs() {
+        ${statement}
+        assertEquals(1, waited)
+    }
+}
+`;
+
+    expect(reads(text).length === 0).toBe(!reported);
+  });
+
+  it('reads Date from a star import of java.util', () => {
+    const text = `package demo
+
+import java.util.*
+import org.junit.jupiter.api.Test
+
+class DateTest {
+    @Test
+    fun reads() {
+        assertEquals(1, Date())
+    }
+}
+`;
+
+    expect(reads(text)).toEqual(['DateTest.reads@9']);
+  });
+
+  it('follows a measured start that a class or the file declares', () => {
+    const text = `${HEAD}val loaded = Instant.now()
+
+class SinceTest {
+    private val started = Instant.now()
+
+    @Test
+    fun measures() {
+        check(Duration.between(started, later))
+        check(Duration.between(loaded, later))
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([]);
+  });
+
+  it('leaves a value that fills a fixture inside a test lambda', () => {
+    const text = `${HEAD}class OrderSpec : StringSpec({
+    "keeps the order" {
+        val order = Order(createdAt = Instant.now())
+        repository.save(order)
+    }
+})
+`;
+
+    expect(reads(text)).toEqual([]);
+  });
+});
+
+describe('a clock read in a fixture that a wrapper fills', () => {
+  it('judges a wrapper that is followed by another call', () => {
+    const text = `${HEAD}class FixtureTest {
+    private lateinit var order: Order
+
+    @BeforeEach
+    fun fill() {
+        transactionally { order = Order(Instant.now()) }.also { flush() }
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([]);
+  });
+});

@@ -11,6 +11,7 @@ import {
   rootReports,
 } from '../../reporting/__tests__/kotlin-report-project.mts';
 import { isJavaTouchedRule } from '../../../catalog/touched-rules.mts';
+import { withDetektCountRatchets } from './detekt-counts.mts';
 
 type DetektInput = {
   results: readonly unknown[];
@@ -310,6 +311,34 @@ describe('detekt count findings on a legacy function', () => {
     );
 
     expect(countOf(finding)).toBe(5);
+  });
+});
+
+describe('detekt findings that carry no line or no message', () => {
+  const found = (rule: string, extra: Record<string, unknown>) => ({
+    tool: 'detekt',
+    rule: `detekt.${rule}`,
+    path: FILE,
+    identity: rule,
+    classification: 'enforceable',
+    ...extra,
+  });
+  const measured = [{ file: FILE, rule: 'ThrowsCount', value: 3 }];
+  const ratchetsOf = (findings: Finding[]) =>
+    withDetektCountRatchets(findings, measured).map((finding) => countOf(finding));
+
+  it('takes no count for a finding without a location or a message to read it from', () => {
+    expect(
+      ratchetsOf([
+        found('style.ThrowsCount', { location: { line: 6 } }),
+        found('style.ReturnCount', {}),
+        found('style.ReturnCount', { message: 'Function pick returns too often.' }),
+      ]),
+    ).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('counts a measured finding that has no location and no message', () => {
+    expect(ratchetsOf([found('style.ThrowsCount', {})])).toEqual([3]);
   });
 });
 

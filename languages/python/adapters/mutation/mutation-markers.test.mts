@@ -75,4 +75,33 @@ describe('code hidden from mutmut', () => {
 
     expect(findings.map(({ path: file }) => file)).toEqual(['src/app/a.py']);
   });
+  it('numbers the identity of a pragma line that repeats', () => {
+    const findings = mutationMarkerFindings(
+      context({ 'src/app/a.py': 'x = 1  # pragma: no mutate\nx = 1  # pragma: no mutate\n' }),
+    );
+    const [first, second] = findings.map(({ identity }) => identity);
+
+    expect([findings.length, second]).toEqual([2, `${String(first)}#2`]);
+  });
+  it('matches ? as one character, in a do_not_mutate given as one string', () => {
+    const findings = mutationMarkerFindings(
+      context({
+        'src/app/a.py': 'X = 1\n',
+        'src/app/ab.py': 'X = 1\n',
+        'pyproject.toml': '[tool.mutmut]\ndo_not_mutate = "src/app/?.py"\n',
+      }),
+    );
+
+    expect(findings.map(({ path: file }) => file)).toEqual(['src/app/a.py']);
+  });
+  it('reports nothing for a mutmut config that hides no file', () => {
+    expect(
+      mutationMarkerFindings(
+        context({
+          'src/app/a.py': 'X = 1\n',
+          'pyproject.toml': '[tool.mutmut]\nsource_paths = ["src"]\n',
+        }),
+      ),
+    ).toEqual([]);
+  });
 });

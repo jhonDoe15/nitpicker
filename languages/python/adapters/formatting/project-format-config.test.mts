@@ -7,6 +7,7 @@ import {
   projectFormatConfigFiles,
   readBlackConfig as untypedReadBlack,
   readRuffConfig as untypedReadRuff,
+  readRuffLayers,
 } from './project-format-config.mts';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -139,6 +140,42 @@ describe('the ruff config the project has', () => {
       'a',
     ]);
     expect(scope?.['targetVersion']).toBe('py311');
+  });
+});
+
+describe('a ruff config that extends a pyproject.toml without a ruff table', () => {
+  const files = {
+    'ruff.toml': 'extend = "pyproject.toml"\nline-length = 90\n',
+    'pyproject.toml': '[project]\nname = "app"\n',
+  };
+
+  it('lists the extended file and takes its settings from the config alone', () => {
+    const root = project(files);
+    const listed = [path.join(root, 'ruff.toml'), path.join(root, 'pyproject.toml')];
+
+    expect(readRuffConfig(root)).toEqual({
+      file: listed[0],
+      files: listed,
+      set: { lineLength: 90 },
+      scope: { extendExclude: [] },
+    });
+  });
+
+  it('gives one layer for the only file with a ruff table', () => {
+    const root = project(files);
+    const file = path.join(root, 'ruff.toml');
+
+    expect(readRuffLayers(root)).toEqual({
+      file,
+      files: [file, path.join(root, 'pyproject.toml')],
+      set: { lineLength: 90 },
+      scope: { extendExclude: [] },
+      layers: [{ file, table: { extend: 'pyproject.toml', 'line-length': 90 } }],
+    });
+  });
+
+  it('has no layers without any ruff config', () => {
+    expect(readRuffLayers(project({ '.git/HEAD': '' }))).toBeUndefined();
   });
 });
 

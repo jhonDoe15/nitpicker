@@ -153,3 +153,26 @@ describe('failing tests', () => {
     expect(testFailureFindings({ testFailures: [] })).toEqual([]);
   });
 });
+
+describe('a traceback without a project root', () => {
+  it('names the test module by its file name', () => {
+    const stderr = [
+      'ERROR: test_total (test_cart.CartTest.test_total)',
+      '----------------------------------------------------------------------',
+      'Traceback (most recent call last):',
+      '  File "/work/app/test_cart.py", line 7, in test_total',
+      '    total()',
+      'NameError: total',
+      '',
+    ].join('\n');
+
+    expect(unittestFailures(stderr)).toEqual([
+      {
+        id: 'test_cart.CartTest.test_total',
+        file: undefined,
+        notRun: false,
+        failure: { path: 'test_cart.py', line: 7, message: 'NameError: total' },
+      },
+    ]);
+  });
+});

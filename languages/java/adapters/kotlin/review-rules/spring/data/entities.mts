@@ -1,6 +1,7 @@
 import { pluginOpener } from '../rules/proxies.mts';
 import { collectionFetches } from './fetches.mts';
-import { annotationIn, argumentOf, typeName } from '../spring-names.mts';
+import { annotationIn, argumentOf } from '../spring-names.mts';
+import { simpleName } from '../view/member-types.mts';
 import { entriesOf, report } from '../spring-scopes.mts';
 import {
   ENTITY,
@@ -100,13 +101,7 @@ function manyToManyLists(view: SpringView): Reported[] {
       return mapped !== undefined && argumentOf(mapped, 'mappedBy') === undefined;
     })
     .filter(({ member }) => annotatedWith(view, member, ORDER_COLUMN) === undefined)
-    .filter(({ member }) =>
-      LIST_TYPES.has(
-        typeName(member.type ?? member.initializer)
-          .split('.')
-          .at(-1) ?? '',
-      ),
-    )
+    .filter(({ member }) => LIST_TYPES.has(simpleName(member.type ?? member.initializer)))
     .map(({ member, owner }) => report('JpaManyToManySet', member, `${owner}.${member.name}`));
 }
 

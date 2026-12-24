@@ -6,6 +6,8 @@ import {
   pythonFolderDepthFindings,
   readClassesReport,
 } from './python-size.mts';
+import { classesReportOf } from './typed/classes-report-reader.mts';
+import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { ClassEntry, PythonModule } from '../analysis/typed/python-graph-types.mts';
 import type { DepthOptions } from './typed/size-types.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -317,6 +319,27 @@ describe('Python class limits', () => {
         .filter((message) => message?.startsWith('Class D40 ') === true),
     ).toEqual(['Class D40 extends 40 classes deep']);
   });
+  it('counts a class without a kind, and resolves no base of a class that names no file', () => {
+    const chain = ['A', 'B', 'C', 'D', 'E'];
+    const classesIn = (file: string | undefined) =>
+      chain.map((name, depth) => ({
+        name,
+        start: depth + 1,
+        methods: 0,
+        fields: 0,
+        bases: chain.slice(depth - 1, depth),
+        ...(file === undefined ? {} : { file }),
+      }));
+    const depthsOf = (classes: ClassEntry[]) =>
+      pythonClassLimitFindings({ 'src/app/base.py': { classes, imports: [] } }, modules, {
+        thresholds: {},
+      }).map(({ rule, location }) => [rule, location?.line]);
+
+    expect([depthsOf(classesIn('src/app/base.py')), depthsOf(classesIn(undefined))]).toEqual([
+      [['inheritance-depth-limit', 5]],
+      [],
+    ]);
+  });
   it('checks only production modules', () => {
     const report = {
       'tests/test_x.py': {
@@ -333,5 +356,26 @@ describe('Python class limits', () => {
     expect(() => readClassesReport(root)).toThrow(/classes\.json report is missing/);
     writeFileSync(path.join(root, 'classes.json'), '{}');
     expect(readClassesReport(root)).toEqual({});
+  });
+});
+
+describe('reading the classes report', () => {
+  it('keeps the text and number fields of an import and reads the others as none', () => {
+    const report = {
+      'a.py': {
+        classes: [{ name: 'A', bases: ['B'], start: 2 }],
+        imports: [{ level: 1, module: 'app', name: 'B', asname: 'C' }, { level: '1' }],
+      },
+    };
+
+    expect(classesReportOf(JSON.stringify(report))).toEqual({
+      'a.py': {
+        classes: [{ name: 'A', bases: ['B'], start: 2 }],
+        imports: [
+          { level: 1, module: 'app', name: 'B', asname: 'C' },
+          { module: JSON_NULL, asname: JSON_NULL },
+        ],
+      },
+    });
   });
 });

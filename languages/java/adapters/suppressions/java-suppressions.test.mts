@@ -394,6 +394,17 @@ describe('the Java skill', () => {
   });
 });
 
+describe('an annotation with nothing after it', () => {
+  it('is reported when the file ends right after it', () => {
+    const [finding] = fileFindings('@SuppressWarnings("PMD")', 'src/main/java/A.java');
+
+    expect([finding?.location?.line, finding?.message?.split(' Found: ')[1]?.slice(0, 6)]).toEqual([
+      1,
+      '"PMD".',
+    ]);
+  });
+});
+
 describe('readInlineSuppressionFindings in a Git checkout', () => {
   it('reads the files of the checkout, not ignored folders or nested checkouts', () => {
     const silenced = '@SuppressWarnings("PMD")\nclass A {}\n';

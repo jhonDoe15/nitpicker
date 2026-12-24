@@ -109,3 +109,30 @@ describe('unhandledRootCoroutines', () => {
     expect(lines(source, { runners: ['runDetached', 'appScope'] })).toEqual([11]);
   });
 });
+
+describe('unhandledRootCoroutines on unusual sites', () => {
+  it.each([
+    [
+      'a launch that passes its block as a value',
+      `${ROOT}    fun start() = scope.launch(block = work)\n}\n`,
+    ],
+    [
+      'an async handed straight to a call',
+      `${ROOT}    fun start() = consume(scope.async { work() })\n}\n`,
+    ],
+  ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+
+  it('keeps reporting when a runner is named without a lambda', () => {
+    const source = `${ROOT}    fun start(job: Job) {\n        runDetached(job)\n        scope.launch { work() }\n    }\n}\n`;
+
+    expect(lines(source, { runners: ['runDetached'] })).toEqual([8]);
+  });
+
+  it('reads a scope declared on the last line, which has no line break', () => {
+    const source = `${IMPORTS}fun a() { scope.launch { work() } }\nprivate val scope = CoroutineScope(Job()) + Dispatchers.IO`;
+
+    expect(lines(source)).toEqual([3]);
+  });
+});

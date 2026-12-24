@@ -103,6 +103,20 @@ describe('parseUnifiedDiff', () => {
     expect(deleted[0]?.newPath).toBeUndefined();
   });
 
+  it('unquotes a path and drops the time stamp after it', () => {
+    const [file] = parseUnifiedDiff(
+      '--- "a/My File.java"\t2024-01-01\n+++ "b/half.java\n@@ -1 +1 @@\n-x\n+y\n',
+    );
+
+    expect([file?.oldPath, file?.newPath]).toEqual(['a/My File.java', '"b/half.java']);
+  });
+
+  it('reads the last line of a patch that does not end in a newline', () => {
+    const hunks = hunksOf('--- a\n+++ a\n@@ -1 +1 @@\n-x\n+y');
+
+    expect(hunks[0]?.lines.map(({ text }) => text)).toEqual(['x', 'y']);
+  });
+
   it('keeps carriage returns in line text', () => {
     const hunks = hunksOf('--- a\n+++ a\n@@ -1 +1 @@\n-x\r\n+y\r\n');
 

@@ -407,3 +407,14 @@ describe('isProfileKey', () => {
     ).toEqual([true, true, true, true, false, false]);
   });
 });
+
+describe('parseYaml on broken or bare input', () => {
+  it('drops a flow map item without a value and reads past an unclosed quoted key', () => {
+    expect(flat(parseYaml('spring: {lazy, port: 1}\n"server: 2'))).toEqual([
+      [
+        ['spring.port', '1', 1],
+        ['"server', '2', 2],
+      ],
+    ]);
+  });
+});

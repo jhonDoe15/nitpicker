@@ -85,3 +85,16 @@ export function declaredReturnType(scope: Scope, node: SiteNode): string | undef
   const entry = entryOfNodeOrType(scope, { typeNode: annotation, type });
   return entry?.id ?? normalizedTypeText(checker, type);
 }
+
+export function genericSignature(node: TypeScript.Node): string | undefined {
+  const written = (type: TypeScript.TypeNode | undefined): string =>
+    type?.getText().replaceAll(/\s/g, '') ?? '';
+  const { parameters = [], type } = node as Partial<TypeScript.SignatureDeclaration>;
+  const joined = [
+    ...parameters
+      .filter((parameter) => parameter.name.getText() !== 'this')
+      .map((parameter) => written(parameter.type ?? ts.getJSDocType(parameter))),
+    written(type ?? ts.getJSDocReturnType(node)),
+  ].join(';');
+  return joined.includes('<') ? joined : undefined;
+}

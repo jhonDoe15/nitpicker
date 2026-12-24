@@ -87,3 +87,15 @@ describe('Go test console output', () => {
     ]);
   });
 });
+
+describe('Go console output without a known test list', () => {
+  const run = parseTestEvents(output('TestTotal', 'WARN pool not closed'));
+
+  it('falls back to the package folder', () => {
+    expect(goConsoleFacts(run, { report: {}, module: 'example.com/shop' })[0]?.file).toBe('cart');
+  });
+
+  it('names no folder without a module path', () => {
+    expect(goConsoleFacts(run, { report: REPORT, module: '' })[0]?.file).toBe('');
+  });
+});

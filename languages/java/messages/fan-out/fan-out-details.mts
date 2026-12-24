@@ -70,7 +70,7 @@ function loopCollection(window: string): string | undefined {
   const header = window.slice(open + 1, closingOf(window, open));
   const indexed = INDEXED.exec(`${header};`);
   if (indexed !== null) {
-    return sizeOwner(indexed[1] ?? '');
+    return sizeOwner(String(indexed[1]));
   }
   let depth = 0;
   for (const [index, character] of Array.from(header).entries()) {
@@ -106,7 +106,7 @@ function streamCollection(window: string): string | undefined {
   if (site === undefined || site.receiver === '') {
     return undefined;
   }
-  if (SUBMITTERS.has(site.match[1] ?? '')) {
+  if (SUBMITTERS.has(String(site.match[1]))) {
     const open = site.match.index + site.match[0].length - 1;
     return window.slice(open + 1, closingOf(window, open));
   }

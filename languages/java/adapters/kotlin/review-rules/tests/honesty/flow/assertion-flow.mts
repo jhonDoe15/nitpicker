@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Span, TestNode, TestScanned } from '../../typed/discovery-types.mts';
 import type { Construct, FlowHit, LoopScope, RangeScope } from '../../typed/rule-types.mts';
 import { assertsIn, endsBranch } from './assertion-calls.mts';
@@ -39,7 +40,7 @@ function earlyReturns(scanned: TestScanned, body: Span, constructs: Construct[])
         !entry.scans.some((range) => assertsIn(scanned, range.start, range.end)),
     )
     .filter((entry) =>
-      (entry.branches ?? []).some(({ start, end }) => RETURN.test(scanned.code.slice(start, end))),
+      present(entry.branches).some(({ start, end }) => RETURN.test(scanned.code.slice(start, end))),
     )
     .filter((entry) => assertsIn(scanned, entry.to, body.end))
     .map((entry) => ({ ...entry, construct: 'early-return' }));

@@ -36,9 +36,15 @@ export function jpaModules(modules: readonly unknown[]): JpaRoots | undefined {
 
 export function springFindings(
   projectRoot: string,
-  manifest: unknown,
-  options: Options,
-  modules: readonly unknown[] = [],
+  {
+    manifest,
+    options,
+    modules = [],
+  }: {
+    readonly manifest: unknown;
+    readonly options: Options;
+    readonly modules?: readonly unknown[];
+  },
 ): Findings {
   return fieldOf(manifest, 'spring') === true
     ? findingsFrom(readSpringConfigFindings, projectRoot, {

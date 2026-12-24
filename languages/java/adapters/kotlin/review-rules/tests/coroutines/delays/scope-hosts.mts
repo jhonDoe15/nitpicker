@@ -50,7 +50,7 @@ const CONTEXT_BUILDERS = new Set(['withContext', 'launch', 'async']);
 const NAMED_ARGUMENT = /^\s*\w+\s*=(?!=)/u;
 
 function firstArgument(args: string): string {
-  const first = args.split(',')[0] ?? '';
+  const first = args.split(',', 1).join('');
   return NAMED_ARGUMENT.test(first) ? '' : first;
 }
 
@@ -133,12 +133,15 @@ function hostState(host: BodyHost, state: SchedulerState, context: HostContext):
   if (name === 'runBlocking') {
     return 'blocking';
   }
-  const text = name === 'withContext' ? args : firstArgument(args);
-  const kind =
-    CONTEXT_BUILDERS.has(name) && text.trim() !== ''
-      ? classifyContext(text, declarations, project)
-      : INHERIT;
+  const kind = CONTEXT_BUILDERS.has(name) ? builtContext(host, context) : INHERIT;
   return kind === INHERIT ? state : kind;
+}
+
+function builtContext({ name, args }: BodyHost, context: HostContext): DispatchKind {
+  const text = name === 'withContext' ? args : firstArgument(args);
+  return text.trim() === ''
+    ? INHERIT
+    : classifyContext(text, context.declarations, context.project);
 }
 
 export function schedulerOf(

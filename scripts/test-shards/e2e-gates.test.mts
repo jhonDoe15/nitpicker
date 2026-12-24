@@ -254,3 +254,11 @@ describe('the gates of listed cases', () => {
     });
   });
 });
+
+describe('a listing without a suite', () => {
+  it('expects no case from that suite', () => {
+    const { expected } = classifyGates([], { baseline: [], listed: {} });
+
+    expect(Object.values(expected)).toEqual(SUITES.map(() => []));
+  });
+});

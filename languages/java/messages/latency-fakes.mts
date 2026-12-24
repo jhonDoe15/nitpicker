@@ -45,8 +45,8 @@ function anonymousTypes(text: string): Candidate[] {
   return [...text.matchAll(ANONYMOUS_TYPE)].flatMap((match) => {
     const argumentsStart = match.index + match[0].length - 1;
     const after = closingOf(text, argumentsStart) + 1;
-    const open = after + (/^\s*/u.exec(text.slice(after))?.[0].length ?? 0);
-    return text[open] === '{' ? [{ open, supertypes: [match[1] ?? ''] }] : [];
+    const open = after + String(/^\s*/u.exec(text.slice(after))?.[0]).length;
+    return text[open] === '{' ? [{ open, supertypes: [String(match[1])] }] : [];
   });
 }
 
@@ -100,7 +100,7 @@ function isInFake(
     return false;
   }
   const start = offsetOf(text, { line });
-  const call = WAIT_CALL.exec(text.slice(start).split('\n')[0] ?? '')?.index ?? 0;
+  const call = WAIT_CALL.exec(String(text.slice(start).split('\n')[0]))?.index ?? 0;
   const type = enclosingType(text, start + call);
   if (type === undefined || TEST_ANNOTATION.test(text.slice(type.open, type.close))) {
     return false;

@@ -218,3 +218,45 @@ describe('opening an environment', () => {
     );
   });
 });
+
+describe('opening an environment the project only declares', () => {
+  it('falls back to the .venv of the project when its manager is not installed', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+
+    const launcher = openEnvironment({ kind: 'pipenv', detected: true }, root, () => ({
+      status: null,
+      stdout: '',
+      stderr: '',
+      error: { code: 'ENOENT' },
+    }));
+
+    expect(launcher.launch('ruff', []).command).toBe(path.join(root, '.venv/bin/ruff'));
+  });
+
+  it('puts only the environment on a PATH that is not set', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+    scratch.setEnvironment('PATH', undefined);
+
+    const launcher = openEnvironment({ kind: 'venv', directory: path.join(root, '.venv') }, root);
+
+    expect(launcher.launch('ruff', []).env).toEqual({
+      VIRTUAL_ENV: path.join(root, '.venv'),
+      PATH: `${path.join(root, '.venv/bin')}${path.delimiter}`,
+    });
+  });
+
+  it('says why poetry could not run', () => {
+    const root = scratch.directory();
+
+    expect(() =>
+      openEnvironment({ kind: 'poetry' }, root, () => ({
+        status: null,
+        stdout: '',
+        stderr: '',
+        error: { code: 'EACCES', message: 'permission denied' },
+      })),
+    ).toThrow(`poetry could not run for ${root}: permission denied`);
+  });
+});

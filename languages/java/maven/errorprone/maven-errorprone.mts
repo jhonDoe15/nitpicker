@@ -87,7 +87,7 @@ function declaredProcessors(
   configured: { readonly name: string } | undefined,
   tools: ToolClasspaths,
 ): readonly string[] {
-  return configured === undefined ? [] : (tools[configured.name] ?? []);
+  return configured === undefined ? [] : resolvedTool(tools, configured.name);
 }
 
 export function processorPath(

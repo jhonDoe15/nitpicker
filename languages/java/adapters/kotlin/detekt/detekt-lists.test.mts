@@ -147,6 +147,20 @@ describe('forbiddenMethodsOf', () => {
   });
 });
 
+describe('listEntriesOf for a list of plain names', () => {
+  it('drops a mapping, which detekt cannot read there', () => {
+    const [, , , annotations] = MERGED_LISTS;
+    const config = `style:
+  UseDataClass:
+    excludeAnnotatedClasses:
+      - 'demo.Keep'
+      - value: 'demo.Mapped'
+`;
+
+    expect(listEntriesOf(config, annotations)).toEqual([{ value: 'demo.Keep' }]);
+  });
+});
+
 describe('writeDetektLists', () => {
   it('writes the preset entries and the project ones, the preset ones first', () => {
     const { target, root, methods } = written(`style:

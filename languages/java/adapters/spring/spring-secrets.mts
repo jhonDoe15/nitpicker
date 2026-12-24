@@ -32,6 +32,7 @@ const KEY_OWNER_WORDS = new Set([
   'private',
 ]);
 const PLACEHOLDER = /^\$\{[^}:]*(?::(.*))?\}$/;
+const DEFAULTED = /\$\{[^${}:]*:((?:[^{}]|\$\{[^${}:]*\})*)\}/g;
 const ENUM_WORD = /^[a-z]+(?:[-_][a-z]+)*$/;
 const NOT_LITERAL = [
   /^(?:null|~)$/i,
@@ -54,9 +55,9 @@ const ALGORITHM = /^(?:[A-Z]{2,6}\d{0,4}|[A-Z]+(?:_[A-Z]+)+)$/;
 
 function keyWords(key: string): string[] {
   const segments = key.split('.');
-  const words = segmentWords(segments.pop() ?? '');
+  const words = segmentWords(String(segments.pop()));
   if (words.length === 1 && words[0] === 'key' && segments.length > 0) {
-    const owner = segmentWords(segments.at(-1) ?? '').at(-1) ?? '';
+    const owner = segmentWords(String(segments.at(-1))).at(-1) ?? '';
     return KEY_OWNER_WORDS.has(owner) ? [owner, 'key'] : words;
   }
   return words;
@@ -92,7 +93,16 @@ export function placeholderDefault(value: string): string {
       pending.push(placeholder[1] ?? '');
     }
   }
-  return pending.at(-1) ?? value;
+  return String(pending.at(-1));
+}
+
+export function resolveDefaults(value: string): string {
+  let text = value;
+  for (let next = text.replaceAll(DEFAULTED, '$1'); next !== text;) {
+    text = next;
+    next = text.replaceAll(DEFAULTED, '$1');
+  }
+  return text;
 }
 
 function isLiteralValue(value: string, isLabel: boolean): boolean {
@@ -105,7 +115,7 @@ function isLiteralValue(value: string, isLabel: boolean): boolean {
 
 export function isLiteralSecret(key: string, value: string): boolean {
   const words = keyWords(key);
-  const ownerKey = segmentWords(key.split('.').at(-1) ?? '').join('-') === 'key';
+  const ownerKey = segmentWords(key.replace(/^.*\./su, '')).join('-') === 'key';
   return (
     endsWithSecretWord(words) && isLiteralValue(value.trim(), ownerKey || words.at(-1) === 'token')
   );

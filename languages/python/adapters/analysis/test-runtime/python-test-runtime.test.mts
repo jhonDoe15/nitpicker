@@ -440,3 +440,21 @@ describe('scanning the string literals', () => {
     );
   });
 });
+
+describe('a judged test that is gone from disk', () => {
+  it('is identified by the hash of its path', () => {
+    const { projectRoot, reportRoot } = reportRootWith({
+      imports: {
+        modules: [SERVICE],
+        others: [other('tests/test_gone.py')],
+        imports: { 'tests/test_gone.py': [] },
+      },
+    });
+
+    expect(
+      readTestRuntimeFindings({ projectRoot, reportRoot, runner: 'pytest' })
+        .filter(({ classification }) => classification === 'enforceable')
+        .map(({ identity }) => identity),
+    ).toEqual([`test:tests/test_gone.py:source:${hash('tests/test_gone.py')}`]);
+  });
+});

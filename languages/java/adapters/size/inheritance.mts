@@ -41,7 +41,7 @@ function resolve(
   entry: ClassEntry,
 ): ClassEntry | undefined {
   const file = fileOf(report, entry);
-  const written = entry.extends ?? '';
+  const written = String(entry.extends);
   const [first = '', ...rest] = written.split('.');
   const suffix = rest.length === 0 ? '' : `.${rest.join('.')}`;
   const candidates = [

@@ -74,6 +74,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   controller (`effects/HandlerWithoutAuth`).
 - An override that hands the work to another object keeps the base class's state right: it also calls `super`, or
   overrides the methods that read that state (`effects/OverrideDropsBaseState`).
+- Inject what does I/O into a component through its constructor, rather than reaching it through a static method,
+  a `getInstance()` singleton or a static instance (`effects/StaticIoAccess`).
 - A `CompletableFuture` that a listener completes is completed exceptionally on the failure path too
   (`client.onFailure(reply::completeExceptionally)`), or comes from an API that returns one itself, such as
   `CompletableFuture.supplyAsync(task, executor)` (`pmd/FutureWithoutException`).

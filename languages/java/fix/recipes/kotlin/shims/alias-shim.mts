@@ -35,25 +35,35 @@ type AliasInput = {
   readonly deprecated: number | undefined;
 };
 
+type DeclaredAlias = {
+  readonly alias: string;
+  readonly target: string;
+  readonly lineEnd: number;
+};
+
+function declaredAlias(code: string, offset: number): DeclaredAlias | undefined {
+  const lineStart = code.lastIndexOf('\n', offset) + 1;
+  const newline = code.indexOf('\n', offset);
+  const lineEnd = newline === -1 ? code.length : newline;
+  const [, alias, target] = ALIAS.exec(code.slice(offset, lineEnd)) ?? [];
+  return alias === undefined ||
+    target === undefined ||
+    !MODIFIERS.test(code.slice(lineStart, offset))
+    ? undefined
+    : { alias, target, lineEnd };
+}
+
 export function aliasPlan({
   sources,
   source,
   offset,
   deprecated,
 }: AliasInput): AliasPlan | undefined {
-  const { code } = source.scanned;
-  const lineStart = code.lastIndexOf('\n', offset) + 1;
-  const newline = code.indexOf('\n', offset);
-  const lineEnd = newline === -1 ? code.length : newline;
-  const match = ALIAS.exec(code.slice(offset, lineEnd));
-  const [, alias, target] = match ?? [];
-  if (
-    alias === undefined ||
-    target === undefined ||
-    !MODIFIERS.test(code.slice(lineStart, offset))
-  ) {
+  const declared = declaredAlias(source.scanned.code, offset);
+  if (declared === undefined) {
     return undefined;
   }
+  const { alias, target, lineEnd } = declared;
   const removal = declarationSpan(source, deprecated ?? offset, lineEnd);
   if (removal === undefined || !usable(sources, source, alias)) {
     return undefined;

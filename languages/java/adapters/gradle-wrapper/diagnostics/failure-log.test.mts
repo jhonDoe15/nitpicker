@@ -1,15 +1,28 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingLinkOf,
+  withTroubleshooting,
+  withoutTroubleshooting,
+} from '../../../../../shared/messages/troubleshooting.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { gradleLog, withGradleLog } from './failure-log.mts';
 
-vi.mock('node:fs', () => ({ mkdirSync: vi.fn(), writeFileSync: vi.fn() }));
+const FAILED = 'Gradle failed';
+
+vi.mock('node:fs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:fs')>()),
+  mkdirSync: vi.fn(),
+  writeFileSync: vi.fn(),
+}));
 
 const LOG = { file: '/out/logs/java-head-gradle.log', label: 'out/logs/java-head-gradle.log' };
 
 describe('withGradleLog', () => {
   it('saves the output under the report folder and names it after the message', () => {
-    const error = withGradleLog(new Error('Gradle failed'), { stdout: 'out', stderr: 'err' }, LOG);
+    const error = withGradleLog(new Error(FAILED), { stdout: 'out', stderr: 'err' }, LOG);
 
     expect(error.message).toBe('Gradle failed\nFull Gradle log: out/logs/java-head-gradle.log');
     expect(vi.mocked(mkdirSync)).toHaveBeenCalledWith('/out/logs', { recursive: true });
@@ -21,7 +34,7 @@ describe('withGradleLog', () => {
   });
 
   it('leaves the error alone and writes nothing without a report folder', () => {
-    const buildError = new Error('Gradle failed');
+    const buildError = new Error(FAILED);
     vi.mocked(writeFileSync).mockClear();
 
     expect(withGradleLog(buildError, { stdout: '', stderr: '' }, gradleLog({}))).toBe(buildError);
@@ -42,6 +55,28 @@ describe('withGradleLog', () => {
     );
     expect(error.cause).toBe(storageError);
     expect(fieldOf(error, 'errors')).toEqual([buildError, storageError]);
+  });
+});
+
+describe('a Gradle log beside an explained failure', () => {
+  it('goes before the troubleshooting link of the message', () => {
+    vi.mocked(writeFileSync).mockImplementation(() => undefined);
+    const explained = withTroubleshooting(FAILED, TROUBLESHOOTING_ANCHORS.gradleFails);
+    const link = troubleshootingLinkOf(explained);
+
+    const error = withGradleLog(new Error(explained), {}, LOG);
+
+    expect(error.message.split('\n')).toEqual([
+      withoutTroubleshooting(explained),
+      'Full Gradle log: out/logs/java-head-gradle.log',
+      link,
+    ]);
+  });
+
+  it('is shown by its path when no label names the report folder', () => {
+    const file = path.join('/p/logs', 'java-head-gradle.log');
+
+    expect(gradleLog({ logRoot: '/p/logs' })).toEqual({ file, label: file });
   });
 });
 

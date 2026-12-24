@@ -1,4 +1,5 @@
 import type { IndexedScan, Literal } from '../../typed/scan-shapes.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const COMPARE = 'compare';
 const LITERAL = 'literal';
@@ -31,7 +32,7 @@ type ValueState = {
 const ROOT_FRAME: Frame = { kind: 'root', valued: true, branches: false, lastArgument: false };
 
 function topOf(state: ValueState): Frame {
-  return state.frames.at(-1) ?? ROOT_FRAME;
+  return present(state.frames.at(-1));
 }
 const TOKEN = /\?:|\?\.|->|[=!]=|[<>]=?|&&|\|\||!in\b|[A-Za-z_]\w*|[()[\]{},;\n+.="]/g;
 const CONTINUED_LINE = /[ \t\r\n]*(?:\?:|\?\.|\.|\+|&&|\|\||else\b|->)/y;
@@ -83,9 +84,16 @@ function opensValue(state: ValueState): boolean {
 
 function settleChain(state: ValueState, kind: string, text: string): void {
   const { chain } = state;
-  if (chain === undefined || (kind === QUOTE && chain.after === '+')) {
-    return;
+  if (chain !== undefined && !(kind === QUOTE && chain.after === '+')) {
+    advanceChain(state, chain, { kind, text });
   }
+}
+
+function advanceChain(
+  state: ValueState,
+  chain: Chain,
+  { kind, text }: { kind: string; text: string },
+): void {
   const dropped = chain.after === '.' ? NOT_THE_VALUE.has(text) : kind === COMPARE;
   chain.value.dropped ||= dropped;
   chain.value.closed ||= chain.after === LITERAL && kind === ')';
@@ -116,6 +124,16 @@ function quote(state: ValueState, index: number): void {
   state.prev = LITERAL;
 }
 
+function callFrame(top: Frame, name: string): Frame {
+  return {
+    kind: 'call',
+    name,
+    valued: top.valued && ONLY_ARGUMENT_CALLS.has(name),
+    branches: false,
+    lastArgument: top.valued && LAST_ARGUMENT_CALLS.has(name),
+  };
+}
+
 function parenFrame(state: ValueState, top: Frame, bracket: string): Frame {
   if (bracket === '[') {
     return { kind: 'index', valued: false, branches: false, lastArgument: false };
@@ -130,15 +148,7 @@ function parenFrame(state: ValueState, top: Frame, bracket: string): Frame {
     };
   }
   if (state.prev === 'name') {
-    const { name } = state;
-    const lastArgument = top.valued && LAST_ARGUMENT_CALLS.has(name ?? '');
-    return {
-      kind: 'call',
-      name,
-      valued: top.valued && ONLY_ARGUMENT_CALLS.has(name ?? ''),
-      branches: false,
-      lastArgument,
-    };
+    return callFrame(top, present(state.name));
   }
   return {
     kind: 'group',
@@ -153,17 +163,22 @@ function blockFrame(state: ValueState, top: Frame): Frame {
   if (prev === 'when' || (prev === ')' && closed?.head === 'when')) {
     return { kind: 'when', branches: top.valued, valued: false, lastArgument: false };
   }
-  const lambda =
-    (prev === 'name' && LAMBDA_CALLS.has(state.name ?? '')) ||
-    (prev === ')' && closed?.kind === 'call' && LAMBDA_CALLS.has(closed.name ?? ''));
-  const branch = followsIf(state) || prev === 'else';
-  const arrow = prev === '->' && (top.kind === 'when' ? top.branches : top.valued);
-  return {
-    kind: 'block',
-    valued: arrow || ((lambda || branch) && top.valued),
-    branches: false,
-    lastArgument: false,
-  };
+  return { kind: 'block', valued: blockValued(state, top), branches: false, lastArgument: false };
+}
+
+function opensLambda({ closed, prev, name }: ValueState): boolean {
+  if (prev === 'name') {
+    return LAMBDA_CALLS.has(present(name));
+  }
+  return prev === ')' && closed?.kind === 'call' && LAMBDA_CALLS.has(present(closed.name));
+}
+
+function blockValued(state: ValueState, top: Frame): boolean {
+  const { prev } = state;
+  if (prev === '->') {
+    return top.kind === 'when' ? top.branches : top.valued;
+  }
+  return (opensLambda(state) || followsIf(state) || prev === 'else') && top.valued;
 }
 
 function open(state: ValueState, bracket: string): void {
@@ -193,12 +208,16 @@ function separate(state: ValueState, mark: string, index: number): void {
   state.done = atRoot && !continued;
 }
 
+function opening(kind: string): boolean {
+  return kind === '(' || kind === '[' || kind === '{';
+}
+
 function step(state: ValueState, { index, 0: text }: RegExpExecArray): void {
   const kind = kindOf(text);
   settleChain(state, kind, text);
   if (kind === QUOTE) {
     quote(state, index);
-  } else if (kind === '(' || kind === '[' || kind === '{') {
+  } else if (opening(kind)) {
     open(state, kind);
   } else if (CLOSERS.has(kind)) {
     close(state);
@@ -240,7 +259,5 @@ export function valueLiterals(
   }
   return state.found
     .filter((value) => !value.dropped && (!value.needsClose || value.closed))
-    .flatMap(({ parts }) =>
-      parts[0] === undefined ? [] : [{ start: parts[0].start, text: parts.map(textOf).join('') }],
-    );
+    .map(({ parts }) => ({ start: present(parts[0]).start, text: parts.map(textOf).join('') }));
 }

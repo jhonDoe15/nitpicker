@@ -445,3 +445,48 @@ describe('javac identities', () => {
     expect(newLines(base, head)).toEqual([['src/main/java/demo/A.java', 3]]);
   });
 });
+
+describe('javac lint reports with less than the usual detail', () => {
+  it('gives general advice for a lint category it has none for', () => {
+    const root = project([]);
+    writeFileSync(
+      path.join(root, 'build/nitpicker/javac-lint.txt'),
+      'src/main/java/demo/A.java:1: warning: [serial] no serialVersionUID\n',
+    );
+    mkdirSync(path.join(root, 'src/main/java/demo'), { recursive: true });
+    writeFileSync(path.join(root, 'src/main/java/demo/A.java'), 'class A {}\n');
+
+    const findings = readLintFindings(path.join(root, 'build/nitpicker'), {
+      projectRoot: root,
+      sourceRoots: ['src/main/java'],
+      testRoots: [],
+    });
+
+    expect(findings.map((finding) => finding.message)).toEqual([
+      'no serialVersionUID. Fix the warning.',
+    ]);
+  });
+});
+
+describe('a failed lint compile that reports no error line', () => {
+  it('says that javac exited with an error', () => {
+    const root = project([]);
+    const reports = path.join(root, 'failed');
+    mkdirSync(reports);
+    writeFileSync(path.join(reports, 'javac-lint-failed.txt'), 'compiler crashed\n');
+
+    const notRun = readLintFindings(reports, {
+      projectRoot: root,
+      sourceRoots: ['src/main/java'],
+    }).filter((finding) => finding.rule === 'lint-not-run');
+
+    expect(notRun).toHaveLength(1);
+    expect(notRun[0]?.message).toBe(
+      'No javac lint report from the lint compile (javac exited with an error), so raw types, ' +
+        'unchecked operations, deprecated calls and redundant casts were not checked. Fix what ' +
+        'that compile reports (the main sources, the compile class path and Lombok). If this is ' +
+        String.raw`intended, add {"rule":"javac/lint-not-run","paths":["\\*\\*"],"reason":"..."} ` +
+        'to "exceptions" in nitpicker.config.json.',
+    );
+  });
+});

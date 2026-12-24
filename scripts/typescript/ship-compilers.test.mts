@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { cleanCompilers, shipCompilers } from './ship-compilers.mjs';
+import { cleanCompilers, compilersCommand, shipCompilers } from './ship-compilers.mjs';
 
 const temporaryRoots: string[] = [];
 afterEach(() => {
@@ -33,5 +33,30 @@ it('copies each listed compiler into its folder and takes the copies away again'
   expect(existsSync(path.join(shipped, 'node_modules'))).toBe(false);
   expect(existsSync(path.join(root, 'compilers/stale'))).toBe(false);
   cleanCompilers(root);
+  expect(existsSync(path.join(root, 'compilers'))).toBe(false);
+});
+
+it('refuses to copy a compiler outside the shipped folder', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ship-compilers-'));
+  temporaryRoots.push(root);
+  written(root, 'package.json', '{"name":"host"}');
+  written(root, 'node_modules/tool/package.json', '{"name":"tool"}');
+  written(root, 'core/tooling/compilers/compiler-folders.json', '{"tool":"../escape"}');
+
+  expect(() => {
+    shipCompilers(root);
+  }).toThrow('../escape is outside compilers');
+});
+
+it('ships or removes the compilers as the command line asks', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ship-compilers-'));
+  temporaryRoots.push(root);
+  written(root, 'package.json', '{"name":"host"}');
+  written(root, 'core/tooling/compilers/compiler-folders.json', '{}');
+  written(root, 'compilers/old', '');
+
+  compilersCommand([], root);
+  compilersCommand(['--clean'], root);
+
   expect(existsSync(path.join(root, 'compilers'))).toBe(false);
 });

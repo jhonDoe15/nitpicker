@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { ImportStatement, PythonModule } from '../analysis/typed/python-graph-types.mts';
 import { cycleFindings, outsideRootsFindings } from './python-import-rules.mts';
+import { entryOf } from './typed/import-rule-types.mts';
 
 const module = (file: string, name: string, isPackage = false): PythonModule => ({
   file,
@@ -97,5 +98,50 @@ describe('imports from outside the source roots', () => {
         classification: 'enforceable',
       },
     ]);
+  });
+});
+
+describe('files and names outside what a rule follows', () => {
+  it('leaves a module without scanned imports and a relative import out of the outside-roots rule', () => {
+    const modules = [module('src/app/a.py', 'app.a'), module('src/app/b.py', 'app.b')];
+    const others = [{ file: 'tools/x.py', module: 'tools.x', kind: 'other', inRoots: false }];
+    const imports = {
+      'src/app/a.py': [
+        { level: 1, module: 'tools', names: ['x'] },
+        { level: 0, module: JSON_NULL, names: ['os'] },
+      ],
+    };
+
+    expect(outsideRootsFindings({ modules, others, imports })).toEqual([]);
+  });
+
+  it('refuses to look up a module it does not know', () => {
+    expect(() => entryOf(new Map(), 'app.gone')).toThrow(
+      new TypeError('Unknown Python module app.gone'),
+    );
+  });
+});
+
+describe('modules at the top level', () => {
+  it('reports the cycle between two of them as one in the root package', () => {
+    const modules = [module('a.py', 'a'), module('b.py', 'b')];
+    const imports = { 'a.py': [from('b', ['x'])], 'b.py': [from('a', ['y'])] };
+
+    expect(
+      cycleFindings({ modules, imports }).map(({ identity, path }) => [identity, path]),
+    ).toEqual([
+      ['module-cycle:a', 'a.py'],
+      ['module-cycle:b', 'b.py'],
+    ]);
+  });
+
+  it('reports a plain import of a module outside the source roots', () => {
+    const modules = [module('src/app/a.py', 'app.a')];
+    const others = [{ file: 'tools/x.py', module: 'tools.x', kind: 'other', inRoots: false }];
+    const imports = { 'src/app/a.py': [{ level: 0, module: JSON_NULL, names: ['tools.x', 'os'] }] };
+
+    expect(
+      outsideRootsFindings({ modules, others, imports }).map(({ identity }) => identity),
+    ).toEqual(['outside-roots:tools.x']);
   });
 });

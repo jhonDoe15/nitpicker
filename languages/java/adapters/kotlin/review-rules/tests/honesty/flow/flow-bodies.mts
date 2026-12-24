@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { TextSource } from '../../typed/discovery-types.mts';
 import type { BodyRange, IfParts, WhenParts } from '../../typed/rule-types.mts';
 import { closeOf, execAt, marksFrom, repeatUntil, skipSpace } from '../../discovery/text-scan.mts';
@@ -12,15 +13,25 @@ const MAX_ELSE_CHAIN = 50;
 const MAX_WHEN_BRANCHES = 500;
 
 function nextOf(branches: BodyRange[]): number {
-  return branches.at(-1)?.next ?? 0;
+  return present(branches.at(-1)).next;
+}
+
+function depthStep(mark: string): number {
+  if ('([{'.includes(mark)) {
+    return 1;
+  }
+  return ')]}'.includes(mark) ? -1 : 0;
+}
+
+function closesStatement(depth: number, char: string): boolean {
+  return depth < 0 || (depth === 0 && (char === ';' || char === 'else'));
 }
 
 export function statementEnd(code: string, from: number): number {
   const state = { depth: 0 };
   for (const { index, 0: char } of marksFrom(code, STATEMENT_MARKS, from)) {
-    state.depth += '({['.includes(char) ? 1 : 0;
-    state.depth -= ')}]'.includes(char) ? 1 : 0;
-    if (state.depth < 0 || (state.depth === 0 && (char === ';' || char === 'else'))) {
+    state.depth += depthStep(char);
+    if (closesStatement(state.depth, char)) {
       return index;
     }
     if (char === '\n' && state.depth <= 0 && execAt(code, CONTINUATION, index + 1) === undefined) {
@@ -65,8 +76,7 @@ function nextArrow(code: string, from: number, limit: number): number {
     if (index >= limit) {
       return -1;
     }
-    state.depth += '([{'.includes(mark) ? 1 : 0;
-    state.depth -= ')]}'.includes(mark) ? 1 : 0;
+    state.depth += depthStep(mark);
     if (mark === '->' && state.depth === 0) {
       return index;
     }

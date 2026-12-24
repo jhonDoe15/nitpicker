@@ -9,6 +9,8 @@ import {
 } from './failed-tool-tasks.mts';
 import type { FailedToolTasks } from './failed-tool-tasks.mts';
 
+const PMD_TASK = 'nitpickerPmd';
+
 const TOO_LONG =
   "> Process 'command '/jdk/bin/java'' could not be started because the command line exceed operating system limits.";
 
@@ -102,7 +104,7 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
         reason:
           "Process 'command '/jdk/bin/java'' could not be started because the command line exceed operating system limits.",
       },
-      { project: ':', task: 'nitpickerPmd', reason: 'PMD failed with exit code 5' },
+      { project: ':', task: PMD_TASK, reason: 'PMD failed with exit code 5' },
     ]);
   });
 
@@ -230,7 +232,7 @@ describe('a failed PMD or Jacoco task', () => {
     const noted: FailedToolTasks = { tasks: failedToolTasks(output) ?? [], error: undefined };
 
     expect([...failedTasksByProject(noted)]).toEqual([
-      [':', ['nitpickerPmd', 'nitpickerJacoco']],
+      [':', [PMD_TASK, 'nitpickerJacoco']],
       [':clients', ['nitpickerCpd']],
     ]);
   });
@@ -272,5 +274,45 @@ describe('a failed CPD task', () => {
       },
     ]);
     expect(keptModuleFindings([{ path: ':other', dir: 'other' }], noted)).toEqual([]);
+  });
+});
+
+describe('the reason and the projects a failed tool task names', () => {
+  const FIRST = "Execution failed for task ':nitpickerPmd'.";
+
+  it('is the first line when Gradle gave no detail', () => {
+    expect(failedToolTasks(`* What went wrong:\n${FIRST}\n`)).toEqual([
+      { project: ':', task: PMD_TASK, reason: FIRST },
+    ]);
+  });
+
+  it('is cut after 600 characters', () => {
+    const [found] = failedToolTasks(`* What went wrong:\n${FIRST}\n> ${'x'.repeat(601)}\n`) ?? [];
+
+    expect(found?.reason).toBe(`${'x'.repeat(600)}...`);
+  });
+
+  it('names a skipped root project by its folder', () => {
+    const tasks = [{ project: ':', task: PMD_TASK, reason: 'r' }];
+
+    expect(
+      skippedModuleFindings([{ path: ':', dir: '' }], { tasks, error: undefined }).map(
+        ({ path }) => path,
+      ),
+    ).toEqual(['.']);
+  });
+
+  it('counts no further projects when a stopped build named them all', () => {
+    const [finding] = skippedModuleFindings([{ path: ':lib', dir: 'lib' }], {
+      tasks: [],
+      error: undefined,
+      stoppedAfterMinutes: 3,
+    });
+
+    expect(finding?.message).toBe(
+      'Gradle was stopped at its 3-minute deadline before the checks of 1 Gradle projects finished ' +
+        '(:lib); the projects that finished were checked. ' +
+        'Set NITPICKER_GRADLE_TIMEOUT_MINUTES to give each Gradle command more time',
+    );
   });
 });

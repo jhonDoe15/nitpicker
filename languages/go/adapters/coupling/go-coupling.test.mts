@@ -57,9 +57,13 @@ describe('Go package coupling', () => {
         importing('two/b.go'),
       ],
     };
-    const findings = goCouplingFindings(report, 'shop').filter(
-      ({ classification }) => classification === 'enforceable',
-    );
+    const all = goCouplingFindings(report, 'shop');
+    expect(
+      all
+        .filter(({ rule }) => rule === 'stability-direction-metric')
+        .map(({ path: anchor, message }) => [anchor, message]),
+    ).toEqual([['.', 'core depends on less stable package helpers']]);
+    const findings = all.filter(({ classification }) => classification === 'enforceable');
     expect(
       findings.map(({ cause, ...finding }) => ({ ...finding, folders: fieldOf(cause, 'folders') })),
     ).toEqual([

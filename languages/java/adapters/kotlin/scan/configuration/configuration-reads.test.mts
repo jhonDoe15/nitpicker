@@ -148,3 +148,15 @@ describe('configurationReads', () => {
     ).toEqual([[RULE, 5]]);
   });
 });
+
+describe('reads that carry no key or an import that names no reader', () => {
+  it('flags a property read without an argument', () => {
+    expect(inService('val all = System.getProperty()')).toEqual([[RULE, 4]]);
+  });
+
+  it('reads calls as written when only the type is imported', () => {
+    expect(
+      found('import java.lang.System\nfun mode() = System.getProperty("shop.mode")\n'),
+    ).toEqual([[RULE, 2]]);
+  });
+});

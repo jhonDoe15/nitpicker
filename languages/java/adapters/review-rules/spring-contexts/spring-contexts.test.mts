@@ -290,3 +290,15 @@ describe('Spring test contexts that differ only in their mock beans', () => {
     expect(reported(testClass('PlainTest', { annotations: '' }))).toEqual([]);
   });
 });
+
+describe('a context without mock beans', () => {
+  it('says so when it is one of the extra contexts', () => {
+    const messages = found(
+      testClass('OrderTest', mocking('OrderClient')),
+      testClass('CartTest', mocking('OrderClient')),
+      testClass('PaymentTest', mocking('PaymentClient')),
+      testClass('PlainTest'),
+    ).map(({ message }) => message);
+    expect(messages.filter((message) => message.includes('(no mock beans)'))).toHaveLength(1);
+  });
+});

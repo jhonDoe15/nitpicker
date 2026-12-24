@@ -99,7 +99,7 @@ fn files(server: &mut Server, complete: Vec<String>, scoped: Option<&str>) -> Re
         return Ok(Value::Null);
     };
     let narrowed = server.open(scoped)?;
-    let names = server.source_file_names(&narrowed, scoped)?;
+    let names = server.source_file_names(&narrowed)?;
     Ok(json!({ "complete": complete, "scoped": names }))
 }
 
@@ -108,7 +108,7 @@ fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
     let config_errors = asked(server, &project, "getConfigFileParsingDiagnostics")?;
     let program = asked(server, &project, "getProgramDiagnostics")?;
     let declarations = emits_declarations(&project).then_some(("getDeclarationDiagnostics", true));
-    let complete = server.source_file_names(&project, &call.project)?;
+    let complete = server.source_file_names(&project)?;
     let reported = call.reported.as_deref().map(|folder| reported_files(&complete, folder));
     let globals = reported.is_none() || global_types::needed(&project.options, &complete);
     let mut diagnostics = Vec::new();

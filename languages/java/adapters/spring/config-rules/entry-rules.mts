@@ -74,5 +74,5 @@ function ddlProblem(entry: ConfigEntry, key: string): string | undefined {
 }
 
 function displayName(key: string, names: readonly string[]): string {
-  return names.find((name) => relaxKey(name) === key) ?? key;
+  return String(names.find((name) => relaxKey(name) === key));
 }

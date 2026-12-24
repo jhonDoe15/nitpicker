@@ -43,7 +43,7 @@ function iniConfig(text: string): Config | undefined {
     contracts: [...sections]
       .filter(([name]) => name.startsWith(CONTRACT_PREFIX))
       .map(([name, options]) => ({
-        id: name.split(':').at(-1) ?? name,
+        id: name.slice(name.lastIndexOf(':') + 1),
         options: iniOptions(options),
       })),
   };

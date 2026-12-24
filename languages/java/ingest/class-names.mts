@@ -1,5 +1,5 @@
 export function outerClass(className: string): string {
-  return className.split('$')[0] ?? className;
+  return String(className.split('$')[0]);
 }
 
 export function simpleName(className: string): string {

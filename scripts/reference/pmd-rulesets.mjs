@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { byCodePoint, registryFiles } from './registry-files.mjs';
+import { byCodePoint, readRegistryFile, registryFiles } from './registry-files.mjs';
 
 const GRADLE_DIRECTORY = 'languages/java/gradle';
 const FRAGMENTS = `${GRADLE_DIRECTORY}/rulesets`;
@@ -14,11 +14,7 @@ const RULE_ELEMENT = /<rule\s+name="([^"]+)"/gu;
 const OUTSIDE_RULE = /^\s*<rule\b[\s\S]*<\/rule>\s*$/u;
 
 function readRuleFile(directory, file) {
-  const full = path.resolve(directory, file);
-  if (!full.startsWith(directory + path.sep)) {
-    throw new Error(`The rule file ${file} is outside ${directory}`);
-  }
-  const text = readFileSync(full, 'utf8');
+  const text = readRegistryFile(directory, file);
   const names = [...text.matchAll(RULE_ELEMENT)].map((match) => match[1]);
   const expected = path.posix.basename(file, '.xml');
   if (names.length !== 1 || names[0] !== expected || !OUTSIDE_RULE.test(text)) {

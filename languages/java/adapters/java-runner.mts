@@ -32,6 +32,7 @@ import {
 import {
   fieldOf,
   fieldsOf,
+  messageOf,
   objectOf,
   optionalText,
   textOf,
@@ -239,11 +240,10 @@ function failureRule(error: unknown, projectRoot: string, buildTool: unknown): s
 
 function failureMessage(error: unknown, rule: string, preset: string): string {
   if (rule === INTERNAL_ERROR_RULE) {
-    const reason = error instanceof Error ? error.message : textOf(error);
     return withInternalFrames(
       textOf(
         withTroubleshooting(
-          `Internal error in the ${preset} analyzer: ${reason}`,
+          `Internal error in the ${preset} analyzer: ${messageOf(error)}`,
           TROUBLESHOOTING_ANCHORS.analyzerCrashed,
         ),
       ),

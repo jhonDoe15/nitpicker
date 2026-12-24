@@ -18,6 +18,64 @@ enum Containment {
     Outside,
 }
 
+fn matches_every_dot(method: &str, search: Node) -> bool {
+    if !search.is("Literal") {
+        return false;
+    }
+    if let Value::Node(at) = search.get("regex") {
+        let regex = search.view.at(at);
+        let global = regex.text("flags").is_some_and(|flags| flags.contains('g') && !flags.contains('y'));
+        return regex.text("pattern").as_deref() == Some(r"\.") && global;
+    }
+    method == "replaceAll" && string_value(Some(search)).is_some_and(|text| text == ".")
+}
+
+/// `removesEveryDot`: `replaceAll('.', ...)` or a global `/\./` replacement by constant text without a dot or `$`.
+pub fn removes_every_dot(node: Node) -> bool {
+    let Some(callee) = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed")) else {
+        return false;
+    };
+    let method = callee.node("property").and_then(|property| property.name()).map(|name| name.into_owned()).unwrap_or_default();
+    let arguments = node.nodes("arguments");
+    let (Some(search), Some(replacement)) = (arguments.first(), arguments.get(1)) else { return false };
+    matches!(method.as_str(), "replace" | "replaceAll")
+        && matches_every_dot(&method, *search)
+        && string_value(Some(*replacement)).is_some_and(|text| !text.contains(['.', '$']))
+}
+
+fn literal_texts(node: Node) -> Vec<String> {
+    if node.is("TemplateLiteral") {
+        return node.nodes("quasis").into_iter().filter_map(|quasi| cooked(quasi)).collect();
+    }
+    if !(node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+")) {
+        return Vec::new();
+    }
+    let mut texts = Vec::new();
+    let mut pending = vec![node];
+    while let Some(current) = pending.pop() {
+        if current.is("BinaryExpression") && current.text("operator").as_deref() == Some("+") {
+            pending.extend(current.node("right"));
+            pending.extend(current.node("left"));
+        } else {
+            texts.extend(string_value(Some(current)));
+        }
+    }
+    texts
+}
+
+fn cooked(quasi: Node) -> Option<String> {
+    match quasi.get("value") {
+        Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
+        _ => None,
+    }
+}
+
+/// `dotsSurround`: one literal ends with a dot and a later one starts with a dot, so an empty value forms `..`.
+pub fn dots_surround(node: Node) -> bool {
+    let texts = literal_texts(node);
+    texts.iter().position(|text| text.ends_with('.')).is_some_and(|first| texts[first + 1..].iter().any(|text| text.starts_with('.')))
+}
+
 struct Check<'c, 'a, 'b, 's> {
     scope: &'c Scope<'a, 'b, 's>,
     variable: SymbolId,

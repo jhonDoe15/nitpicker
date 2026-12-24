@@ -23,7 +23,7 @@ const MATCHED_ATTRIBUTES = new Set([
 ]);
 
 function lastName(text: string): string | undefined {
-  const name = text.split('.').at(-1) ?? '';
+  const name = text.slice(text.lastIndexOf('.') + 1);
   return QUALIFIED_NAME.test(text) && NAME.test(name) ? name : undefined;
 }
 

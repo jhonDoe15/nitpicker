@@ -1,0 +1,14 @@
+{
+  "6beb75438f45": {
+    "verdict": "true",
+    "reason": "The request type is validated on a controller parameter and the field has no @Valid; the fix commit adds it."
+  },
+  "75e71ca527ef": {
+    "verdict": "unrelated",
+    "reason": "A null-marking, comment or code-shape report, not about validation."
+  },
+  "ecd1ebc85f83": {
+    "verdict": "unrelated",
+    "reason": "A null-marking, comment or code-shape report, not about validation."
+  }
+}

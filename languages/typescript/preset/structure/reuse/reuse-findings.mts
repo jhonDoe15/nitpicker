@@ -8,6 +8,7 @@ import { projectPathOf } from './reuse-paths.mts';
 import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
+import { listItemFetchFindings } from '../../../../../shared/engine/project-checks/list-item-fetches.mts';
 import { statedValueFindings } from '../../../../../shared/engine/stated-values/stated-values.mts';
 import {
   exceptionMatcher,
@@ -176,15 +177,12 @@ export function reuseFindings(
   const neutral = neutralReuseFacts(facts, resolve);
   const featureLayout = typescriptFeatureLayout(configured, layout.sourceRoots);
   const policy = { exceptions, layout: featureLayout };
+  const files = facts.map((fact) => fact.path);
+  const sources = { projectRoot, files, environment, analyzerName, exceptions };
   return uniqueFindings([
     ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
-    ...statedValueFindings({
-      projectRoot,
-      files: facts.map((fact) => fact.path),
-      environment,
-      analyzerName,
-      exceptions,
-    }),
+    ...statedValueFindings(sources),
+    ...listItemFetchFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),

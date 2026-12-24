@@ -54,14 +54,14 @@ const OPEN_IN_VIEW_MESSAGE =
 export { ENTRY_RULES };
 
 function allowance(rule: string, path: string): string {
-  return (
+  return String(
     routeSentence({
       rule: `${SPRING_TOOL}/${rule}`,
       path,
       function: undefined,
       name: undefined,
       key: undefined,
-    }) ?? ''
+    }),
   );
 }
 

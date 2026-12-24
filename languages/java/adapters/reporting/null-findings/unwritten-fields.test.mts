@@ -1,7 +1,10 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { withoutBoundFields } from './unwritten-fields.mts';
+
+const REQUEST_FILE = 'OrderRequest.java';
 
 const { temporaryRoot } = useGitFixtures();
 const ROOTS = ['src/main/java'];
@@ -48,7 +51,7 @@ function remaining(files: Readonly<Record<string, string>>, ...found: object[]):
 }
 
 const DTOS = {
-  'OrderRequest.java':
+  [REQUEST_FILE]:
     'class OrderRequest {\n    Long customerId;\n    java.util.List<Item> items;\n}\n',
   'Item.java': 'class Item {\n    String sku;\n}\n',
   'Plain.java': 'class Plain {\n    String label;\n}\n',
@@ -105,7 +108,7 @@ describe('withoutBoundFields', () => {
 
   it('keeps unwritten fields of a service class reachable only through a bound field', () => {
     const files = {
-      'OrderRequest.java': 'class OrderRequest {\n    Mailer mailer;\n    Item item;\n}\n',
+      [REQUEST_FILE]: 'class OrderRequest {\n    Mailer mailer;\n    Item item;\n}\n',
       'Mailer.java': 'class Mailer {\n    String host;\n    void send() {}\n}\n',
       'Item.java': 'class Item {\n    String sku;\n    String getSku() { return sku; }\n}\n',
       'Use.java': use('mapper.readValue(json, OrderRequest.class);'),
@@ -113,5 +116,44 @@ describe('withoutBoundFields', () => {
 
     expect(remaining(files, unwritten({ owner: 'Mailer', field: 'host' }))).toBe(1);
     expect(remaining(files, unwritten({ owner: 'Item', field: 'sku' }))).toBe(0);
+  });
+});
+
+describe('unwritten field findings that name little', () => {
+  const sources = {
+    [REQUEST_FILE]: 'class OrderRequest extends Base {\n  Long id;\n  void a() {}\n}\n',
+    'Base.java': 'class Base {\n  String note;\n}\n',
+    'Use.java': use('mapper.readValue(json, OrderRequest.class);'),
+    'Token.java': 'class Token {\n  Object t = new TypeToken<?>() {};\n  ;\n}\n',
+  };
+  const spotbugs = (name: string) => ({
+    ruleId: 'UWF_UNWRITTEN_FIELD',
+    message: { arguments: [name] },
+  });
+
+  it('finds the classes that declare a field with no owner named', () => {
+    expect(remaining(sources, spotbugs('note'))).toBe(0);
+    expect(remaining(sources, spotbugs('gone'))).toBe(1);
+  });
+
+  it('keeps a finding whose class it cannot tell', () => {
+    const at = nullAway('Use.java', 'id');
+
+    expect(remaining(sources, { ...at, path: undefined })).toBe(1);
+    expect(remaining(sources, { ...at, location: {} })).toBe(1);
+    expect(remaining({ 'Use.java': 'int x;\n' }, nullAway('Use.java', 'x'))).toBe(1);
+  });
+
+  it('reads nothing from a source root outside the project', () => {
+    const root = temporaryRoot('bound-fields-outside-');
+    writeFiles(root, { 'app/keep.txt': '', 'other/Base.java': sources['Base.java'] });
+    const found = [spotbugs('Base.note')];
+
+    expect(
+      withoutBoundFields(found, {
+        projectRoot: path.join(root, 'app'),
+        sourceRoots: ['../other'],
+      }),
+    ).toEqual(found);
   });
 });

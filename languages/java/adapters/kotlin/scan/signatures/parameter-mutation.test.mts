@@ -111,6 +111,27 @@ describe('parameterMutations', () => {
     expect(found(source)).toEqual([]);
   });
 
+  it('flags an expression body that ends the file without a newline', () => {
+    expect(found('fun run(items: MutableList<String>) = items.add("x")')).toEqual([
+      [1, 'run(items)'],
+    ]);
+  });
+
+  it('passes a when subject that shadows the parameter in an expression body', () => {
+    expect(
+      found(
+        'fun run(items: MutableList<String>) = when (val items = load()) {\n    else -> items.add("x")\n}\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a function with no body', 'interface A {\n    fun fill(out: MutableList<String>)\n}\n'],
+    ['an annotated parameter', 'fun fill(@Out out: MutableList<String>) {\n    out.add("x")\n}\n'],
+  ])('passes %s', (_name, source) => {
+    expect(found(source)).toEqual([]);
+  });
+
   it('passes an override', () => {
     expect(
       found(

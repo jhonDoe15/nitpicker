@@ -1,4 +1,6 @@
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { lastSegment } from '../../kotlin/scan/typed/last-segment.mts';
 import type { EntityModel, ProjectSource } from './entity-model.mts';
 
 const SPRING_REPOSITORIES = new Set([
@@ -9,12 +11,12 @@ const SPRING_REPOSITORIES = new Set([
   'ListPagingAndSortingRepository',
   'JpaRepository',
 ]);
-const SUPERTYPES = /\binterface\s+(\w+)[^{;]*?\bextends\s+([^{]+)\{/gu;
+const SUPERTYPES = /\binterface\s+(\w+)\b[^{;]+?\bextends\s+([^\s{][^{]*)\{/gu;
 const SUPERTYPE = /([\w.]+)\s*(?:<((?:[^<>]|<[^<>]*>)*)>)?/gu;
 const ANNOTATIONS =
-  /(?:^|[;{}])((?:\s*@[\w.]+(?:\s*\((?:[^()"]|"(?:[^"\\]|\\.)*"|\([^()]*\))*\))?)*)/u.source;
-const SIGNATURE = /\s*([^;{}()=@]+?)\b(\w+)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)[^;{}]*;/u
-  .source;
+  /(?:^|[;{}])((?:\s*@[\w.]+(?![\w.])(?:\s*\((?:[^()"]|"(?:[^"\\]|\\.)*"|\([^()]*\))*\))?)*)/u
+    .source;
+const SIGNATURE = /[^;{}()=@]+?\b(\w+)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)[^;{}]*;/u.source;
 const METHOD = new RegExp(`${ANNOTATIONS}${SIGNATURE}`, 'gu');
 const BULK_CALL = /\bfindAll(?:ById(?:InBatch)?)?\s*\(|::\s*findAll\b|\bfindBy\s*\(/u;
 const LITERAL = /"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"/gu;
@@ -23,7 +25,7 @@ const UNFINISHED_ROOT = /\b(?:from|join)\s*"$/iu;
 
 type Target = { readonly entity: string; readonly field: string; readonly table: string };
 
-export type Repository = { readonly name: string; readonly source: ProjectSource };
+type Repository = { readonly name: string; readonly source: ProjectSource };
 
 function capitalized(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -36,15 +38,15 @@ function filtersDerived(method: string, field: string): boolean {
   const predicate = /^(?:find|read|get|query|search|stream|delete|remove)\w*?By(\w+)$/u.exec(
     method,
   );
-  const conditions = (predicate?.[1] ?? '').split('OrderBy')[0] ?? '';
+  const conditions = (predicate?.[1] ?? '').replace(/OrderBy[\s\S]*$/u, '');
   const filtered = new RegExp(
-    String.raw`(?:^|And)(?:Id|${capitalized(field)}(?:_?Id)?)(?:Equals|Is)?(?=$|And)`,
+    String.raw`(?:^|And)(?:Id|${escapeRegExp(capitalized(field))}(?:_?Id)?)(?:Equals|Is)?(?=$|And)`,
     'u',
   );
   return !/Or(?=[A-Z])/u.test(conditions) && filtered.test(conditions);
 }
 
-export function unfilteredQuery(query: string, { entity, field }: Target): boolean {
+function unfilteredQuery(query: string, { entity, field }: Target): boolean {
   const name = escapeRegExp(entity);
   if (new RegExp(String.raw`(?:\bjoin\s+|,\s*)(?:[\w.]*\.)?${name}\s+\w`, 'iu').test(query)) {
     return true;
@@ -57,7 +59,7 @@ export function unfilteredQuery(query: string, { entity, field }: Target): boole
     return false;
   }
   const where = /\bwhere\b([\s\S]*)/iu.exec(query)?.[1] ?? '';
-  const alias = root[1] === undefined ? '' : String.raw`${root[1]}\.`;
+  const alias = root[1] === undefined ? '' : String.raw`${escapeRegExp(root[1])}\.`;
   const bound = new RegExp(
     String.raw`(?<![\w.])${alias}${escapeRegExp(field)}(?:\.id)?\s*=\s*[:?]`,
     'iu',
@@ -75,8 +77,8 @@ function declaredQueryIsSafe(annotations: string, method: string, target: Target
 
 function supertypesOf(clause: string): { name: string; argument: string }[] {
   return [...clause.matchAll(SUPERTYPE)].map(([, name = '', argumentList = '']) => ({
-    name: name.split('.').at(-1) ?? '',
-    argument: argumentList.split(',')[0]?.trim().split('.').at(-1) ?? '',
+    name: lastSegment(name),
+    argument: lastSegment(argumentList.replace(/,[\s\S]*$/u, '').trim()),
   }));
 }
 
@@ -96,25 +98,28 @@ function repositoriesOf(source: ProjectSource, target: Target): Repository[] | u
 }
 
 function methodsAreFiltered({ name, source }: Repository, target: Target): boolean {
-  const header = new RegExp(String.raw`\binterface\s+${name}\b[^{]*\{`, 'u').exec(source.text);
+  const header = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b[^{]*\{`, 'u').exec(
+    source.text,
+  );
   if (header === null || /RepositoryRestResource/u.test(source.text)) {
     return false;
   }
   const body = source.text.slice(header.index + header[0].length - 1);
-  return [...body.matchAll(METHOD)].every(([, annotations = '', , method = '']) =>
+  return [...body.matchAll(METHOD)].every(([, annotations = '', method = '']) =>
     declaredQueryIsSafe(annotations, method, target),
   );
 }
 
 function namesEntity({ text }: ProjectSource, { entity, table }: Target): boolean {
   const name = escapeRegExp(entity);
+  const mapped = escapeRegExp(table);
   const literals = [...text.matchAll(LITERAL)].map(([literal]) => literal).join(' ');
   const classLiteral = new RegExp(
     String.raw`(?<!\b(?:find|getReference|getLogger)\s*\(\s*)\b${name}(?:\.class|::class)\b`,
     'u',
   );
   const native =
-    NATIVE.test(text) && new RegExp(String.raw`\b(?:${name}|${table})\b`, 'iu').test(literals);
+    NATIVE.test(text) && new RegExp(String.raw`\b(?:${name}|${mapped})\b`, 'iu').test(literals);
   return classLiteral.test(text) || new RegExp(String.raw`\bQ${name}\b`, 'u').test(text) || native;
 }
 
@@ -130,16 +135,18 @@ function usedDirectly({ text }: ProjectSource, { entity }: Target): boolean {
 }
 
 function readInBulk({ name }: Repository, sources: readonly ProjectSource[]): boolean {
-  const declared = new RegExp(String.raw`\b${name}\s+(\w+)`, 'gu');
+  const declared = new RegExp(String.raw`\b${escapeRegExp(name)}\s+(\w+)`, 'gu');
   const holders = sources.flatMap(({ text }) =>
     [...text.matchAll(declared)].map(([, holder = '']) => holder),
   );
-  const names = [...new Set(holders)].join('|') || name;
+  const names = [...new Set(holders.length > 0 ? holders : [name])]
+    .map((holder) => escapeRegExp(holder))
+    .join('|');
   const held = new RegExp(
     String.raw`\b(?:${names})\s*(?:\(\s*\))?\s*(?:\.\s*(?:findAll|findBy)\w*\s*\(|::\s*findAll)`,
     'u',
   );
-  const named = new RegExp(String.raw`\b${name}\b`, 'u');
+  const named = new RegExp(String.raw`\b${escapeRegExp(name)}\b`, 'u');
   return sources.some(({ text }) => (named.test(text) && BULK_CALL.test(text)) || held.test(text));
 }
 
@@ -158,7 +165,7 @@ export function readsOnlyFiltered({ sources }: EntityModel, target: Target): boo
     ) {
       return false;
     }
-    repositories.push(...declared);
+    appendAll(repositories, declared);
   }
   return repositories.every(
     (repository) => methodsAreFiltered(repository, target) && !readInBulk(repository, sources),

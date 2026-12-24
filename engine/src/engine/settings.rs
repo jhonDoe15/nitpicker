@@ -38,7 +38,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--spotbugs-audit-classes", "NP_SB_AUDIT_CLASSES", Some("<paths>"), "as --errorprone-audit-classes, for SpotBugs"),
     setting("--spotbugs-low-priority", "NP_SB_LOW", None, "report SpotBugs patterns at low priority too"),
     setting("--spotbugs-exact", "", None, "report what SpotBugs reports, without the engine's false-positive hardening (parity checks)"),
-    setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file), and BypassedCollaborator, HttpClientWithoutBootBuilder, SelfBuiltClient, HandBuiltBean, SpringSecurityShadowedMatcher and ConfigurationPropertiesNotValidated too (default: every file outside a test source folder), and ReflectionOnPrivateMemberInTest only the others"),
+    setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file), and BypassedCollaborator, HttpClientWithoutBootBuilder, SelfBuiltClient, HandBuiltBean, SpringSecurityShadowedMatcher, ConfigurationPropertiesNotValidated and NestedConstraintsNotCascaded too (default: every file outside a test source folder), and ReflectionOnPrivateMemberInTest only the others"),
     setting("--deeply-nested-max-depth", "NP_DEEPLY_NESTED_MAX_DEPTH", Some("<n>"), "Error Prone DeeplyNested's maxDepth"),
 ];
 
@@ -78,11 +78,12 @@ pub const DEBUG: &[Debug] = &[
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
     debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
     debug("typed-idle-release", "", "=<ms>: the typed server lets go of its last project after this long without a call (default 2000, 0: never)"),
+    debug("build-index", "", "=<file>: session writes every answer of the build index at finish"),
     debug("build-stats", "", "=<file>: session writes one JSON line per unit: memory, families' times, units in flight, store totals"),
 ];
 
 /// The switches that change what the process reports about itself, not what a request writes.
-const OWN: &[&str] = &["build-stats"];
+const OWN: &[&str] = &["build-stats", "build-index"];
 
 #[derive(Default)]
 struct Store {

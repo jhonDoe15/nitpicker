@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { createFakeProjects } from '../test-support/fake-project.mts';
 import { DEFAULT_NORECURSEDIRS } from '../configuration/pytest/pytest-config.mts';
-import { checkRules, contractFaces, pythonSources, RULES_REPORT } from './python-ast-rules.mts';
+import {
+  checkRules,
+  contractFaces,
+  pythonSources,
+  readAllowances,
+  readRegexSites,
+  readTestFiles,
+  RULES_REPORT,
+} from './python-ast-rules.mts';
 import { failureOf } from '../test-support/runs/failure-of.mts';
 
 const fakes = createFakeProjects();
@@ -196,5 +204,56 @@ describe('the public faces of the features the contract rule reads', () => {
       'app/billing/ledger.py': 'app/billing',
       'app/features/helpers.py': 'app/features',
     });
+  });
+});
+
+describe('what the analyzers read back from the rules step', () => {
+  function reportRootWith(files: Readonly<Record<string, string>>): string {
+    const reportRoot = fakes.temporaryRoot();
+    for (const [file, text] of Object.entries(files)) {
+      writeFileSync(path.join(reportRoot, file), text);
+    }
+    return reportRoot;
+  }
+
+  it('is empty before the step has run', () => {
+    const reportRoot = reportRootWith({});
+
+    expect(readTestFiles(reportRoot)).toEqual([]);
+    expect(readRegexSites(reportRoot)).toBe('[]');
+    expect(readAllowances(reportRoot)).toEqual({ supportFiles: [], allowed: [] });
+  });
+
+  it('is what the step wrote', () => {
+    const reportRoot = reportRootWith({
+      'rule-options.json': '{"testFiles":["tests/test_a.py"]}',
+      'rules-regexes.json': '[{"line":1}]',
+      'rules-allowances.json': '{"supportFiles":["tests/support.py"],"allowed":[{"rule":"r"}]}',
+    });
+
+    expect(readTestFiles(reportRoot)).toEqual(['tests/test_a.py']);
+    expect(readRegexSites(reportRoot)).toBe('[{"line":1}]');
+    expect(readAllowances(reportRoot)).toEqual({
+      supportFiles: ['tests/support.py'],
+      allowed: [{ rule: 'r' }],
+    });
+  });
+
+  it('asks for the Python version the project requires', () => {
+    const root = fakes.project({ 'pyproject.toml': '[project]\nrequires-python = ">=3.11"\n' });
+    const { context, reportRoot } = fakes.contextFor(root);
+
+    checkRules(context);
+
+    expect(fieldOf(optionsOf(reportRoot), 'minimumPython')).toEqual([3, 11]);
+  });
+
+  it('leaves no findings report when the script wrote none', () => {
+    const root = fakes.project({ '.venv/bin/python': '#!/bin/sh\nexit 0\n' });
+    const { context, reportRoot } = fakes.contextFor(root);
+
+    checkRules(context);
+
+    expect(existsSync(path.join(reportRoot, RULES_REPORT))).toBe(false);
   });
 });

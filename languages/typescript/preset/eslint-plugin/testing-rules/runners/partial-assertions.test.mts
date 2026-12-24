@@ -19,11 +19,12 @@ const OUTPUT_ASSERTIONS: Readonly<Record<RunnerName, string>> = {
   mocha: '`expect(...).to.deep.equal` or `assert.deepStrictEqual`',
 };
 const FRAGMENT_FORMS: Readonly<Record<RunnerName, string>> = {
-  vitest: '`toContain`, or `toMatch` with a pattern that is not anchored `^...$`',
-  jest: '`toContain`, or `toMatch` with a pattern that is not anchored `^...$`',
-  node: "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$`",
+  vitest:
+    '`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag',
+  jest: '`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag',
+  node: "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$` or has the `m` flag",
   mocha:
-    '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$`',
+    '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$` or has the `m` flag',
 };
 const VALUE_ASSERTIONS: Readonly<Partial<Record<RunnerName, readonly [string, string, string]>>> = {
   vitest: [
@@ -123,6 +124,28 @@ describe('partial output assertions with Chai under Mocha', () => {
     'expect(list).to.have.members([1, 2]);',
   ])('accepts %s', (code) => {
     expect(messagesFor(code, 'mocha')).toEqual([]);
+  });
+});
+
+describe('patterns that are anchored on some alternatives only', () => {
+  it.each(['/^a|b$/u', '/^a$|b/u', '/a|^b$/u', '/^a|[|]b$/u', '/^[(]|b$/u', '/^ok$/m'])(
+    'reports toMatch(%s)',
+    (pattern) => {
+      expect(messagesFor(`expect(output).toMatch(${pattern});`, DEFAULT_TEST_RUNNER)).toEqual([
+        outputMessage(DEFAULT_TEST_RUNNER),
+      ]);
+    },
+  );
+
+  it.each([
+    '/^a$|^b$/u',
+    '/^(?:a|b)$/u',
+    '/^[|]$/u',
+    String.raw`/^a\|b$/u`,
+    String.raw`/^C:\\$/u`,
+    String.raw`/^[[a-z]\q{ch|sh}]$/v`,
+  ])('accepts toMatch(%s)', (pattern) => {
+    expect(messagesFor(`expect(output).toMatch(${pattern});`, DEFAULT_TEST_RUNNER)).toEqual([]);
   });
 });
 

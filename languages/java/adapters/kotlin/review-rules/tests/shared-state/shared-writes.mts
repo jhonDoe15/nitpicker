@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { SharedHolder, SiteRange, WriteHit } from '../typed/report-types.mts';
 import type { Span, TestNode, TestScanned } from '../typed/discovery-types.mts';
 
@@ -100,7 +101,8 @@ function kindOf({
 
 function skipped(scanned: TestScanned, match: RefMatch, operator: string | undefined): boolean {
   const declared = scanned.code.slice(Math.max(0, match.index - DECLARATION_WINDOW), match.index);
-  const named = operator === '' && '(,'.includes(previousSignificant(scanned, match.index) ?? ' ');
+  const named =
+    operator === '' && '(,'.includes(present(previousSignificant(scanned, match.index)));
   return named || DECLARED_BEFORE.test(declared);
 }
 
