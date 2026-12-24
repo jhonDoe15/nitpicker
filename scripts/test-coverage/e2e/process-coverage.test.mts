@@ -19,7 +19,9 @@ function dump(name: string, contents: unknown): string {
   return file;
 }
 
-afterAll(() => rmSync(directory, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(directory, { recursive: true, force: true });
+});
 
 describe('the scripts kept from a process coverage', () => {
   it('keeps only tracked sources that ran as the file is written', () => {
@@ -53,8 +55,9 @@ describe('folding the dumps of the processes', () => {
       },
     );
 
-    expect(total.result).toHaveLength(1);
-    expect(total.result[0]?.functions[0]?.ranges[0]).toMatchObject({ count: 5 });
+    expect(total.result.map(({ functions }) => functions[0]?.ranges)).toEqual([
+      [{ startOffset: 0, endOffset: 10, count: 5 }],
+    ]);
     expect([existsSync(first), existsSync(second), warnings]).toEqual([false, false, []]);
   });
 
@@ -84,7 +87,9 @@ describe('folding the dumps of the processes', () => {
       },
     );
 
-    expect(warnings).toEqual([expect.stringContaining('broken.json')]);
+    expect(warnings.map((message) => message.split(':')[0])).toEqual([
+      'skipped the coverage in broken.json',
+    ]);
     expect(existsSync(broken)).toBe(false);
   });
 

@@ -20,6 +20,9 @@ export type Fold = {
 
 type Merge = (coverages: readonly ProcessCoverage[]) => ProcessCoverage;
 
+const require = createRequire(import.meta.url);
+const library: unknown = require('@bcoe/v8-coverage');
+
 function isMerge(value: unknown): value is Merge {
   return typeof value === 'function';
 }
@@ -29,7 +32,6 @@ function isScript(value: unknown): value is Script {
 }
 
 function merged(coverages: readonly ProcessCoverage[]): ProcessCoverage {
-  const library: unknown = createRequire(import.meta.url)('@bcoe/v8-coverage');
   const merge = fieldOf(library, 'mergeProcessCovs');
   if (!isMerge(merge)) {
     throw new TypeError('@bcoe/v8-coverage has no mergeProcessCovs');

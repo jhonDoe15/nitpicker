@@ -10,5 +10,7 @@ process.exitCode = await recordChildCoverage({
   command,
   sources: trackedSources(root),
   environment: process.env,
-  warn: (message) => console.warn(`child coverage: ${message}`),
+  warn: (message) => {
+    process.stderr.write(`child coverage: ${message}\n`);
+  },
 });

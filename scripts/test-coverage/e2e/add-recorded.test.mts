@@ -32,9 +32,13 @@ function written(name: string, contents: unknown): string {
   return file;
 }
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('adding the coverage the end-to-end suites recorded', () => {
   it('adds counts to the entries the test shards know', () => {
@@ -69,24 +73,24 @@ describe('adding the coverage the end-to-end suites recorded', () => {
 
   it('runs as a script', async () => {
     const results = written('script.json', {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    vi.stubGlobal('process', { ...process, argv: ['node', ENTRY, results, 'absent'] });
+    const lines: string[] = [];
+    const stdout = { write: (text: string) => lines.push(text) };
+    vi.stubGlobal('process', { ...process, argv: ['node', ENTRY, results, 'absent'], stdout });
     vi.resetModules();
 
     await import('./add-recorded.mts');
 
-    expect(log).toHaveBeenCalledWith('added the coverage of 0 end-to-end shards');
-    log.mockRestore();
+    expect(lines).toEqual(['added the coverage of 0 end-to-end shards\n']);
   });
 
   it('does nothing without an entry point', async () => {
-    const log = vi.spyOn(console, 'log');
-    vi.stubGlobal('process', { ...process, argv: ['node'] });
+    const lines: string[] = [];
+    const stdout = { write: (text: string) => lines.push(text) };
+    vi.stubGlobal('process', { ...process, argv: ['node'], stdout });
     vi.resetModules();
 
     await import('./add-recorded.mts');
 
-    expect(log).not.toHaveBeenCalled();
-    log.mockRestore();
+    expect(lines).toEqual([]);
   });
 });

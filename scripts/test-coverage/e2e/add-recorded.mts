@@ -30,5 +30,5 @@ export function addRecordedCoverage(resultsFile: string, recordings: string): nu
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [resultsFile = '', recordings = ''] = process.argv.slice(2);
   const count = addRecordedCoverage(resultsFile, recordings);
-  console.log(`added the coverage of ${String(count)} end-to-end shards`);
+  process.stdout.write(`added the coverage of ${String(count)} end-to-end shards\n`);
 }

@@ -9,9 +9,13 @@ const root = path.resolve(import.meta.dirname, '../../..');
 const ENTRY = fileURLToPath(new URL('./run-recorded.mts', import.meta.url));
 const output = path.join(root, 'reports', 'recorded-entry-test');
 
-afterAll(() => rmSync(output, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(output, { recursive: true, force: true });
+});
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('running a command with its coverage recorded', () => {
   it('runs the command it is given and writes the recording', async () => {

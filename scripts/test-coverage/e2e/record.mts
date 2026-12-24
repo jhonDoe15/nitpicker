@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +10,7 @@ import {
   mergedCoverage,
 } from '../../../languages/typescript/adapters/test-runners/v8-coverage/merge-coverage.mts';
 import { writeV8Coverage } from '../../../languages/typescript/adapters/test-runners/v8-coverage/v8-coverage.mts';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { jsonFile } from '../../../shared/values/json/json-file.mts';
 import { fieldsOf } from '../../../shared/values/readers.mts';
 import { type ProcessCoverage, folded, ranLength, sourceUrlComment } from './process-coverage.mts';
@@ -21,6 +23,7 @@ const NOT_SOURCE = /\.test\.|\/fixtures\/|\.d\.[cm]?ts$/u;
 const FOLD_INTERVAL_MS = 10_000;
 const SETTLE_MS = 15_000;
 const LISTING_TIMEOUT_MS = 60_000;
+const COMMAND_TIMEOUT_MS = 7_200_000;
 
 export type Recording = {
   readonly root: string;
@@ -41,34 +44,36 @@ export function trackedSources(root: string): string[] {
   })
     .split('\0')
     .filter((file) => SOURCE_FILE.test(file) && !NOT_SOURCE.test(file))
-    .map((file) => path.join(root, file));
+    .map((file) => insideFolder(root, file, 'The source'));
 }
 
 function coveredFiles(file: string): [string, Coverage][] {
   return Object.entries(fieldsOf(jsonFile(file))).map(([name, data]) => [name, fieldsOf(data)]);
 }
 
-function writeStrippedCopies(taken: ProcessCoverage, directory: string): void {
-  mkdirSync(directory, { recursive: true });
-  for (const [index, script] of taken.result.entries()) {
-    const source = readFileSync(fileURLToPath(script.url), 'utf8');
-    if (ranLength(script) === source.length) {
-      continue;
-    }
-    const ran = `${stripTypeScriptTypes(source, { mode: 'strip' })}${sourceUrlComment(script.url)}`;
-    writeFileSync(
-      path.join(directory, `${String(index)}.json`),
-      JSON.stringify({ url: script.url, source: ran }),
-    );
-  }
+async function writeStrippedCopies(taken: ProcessCoverage, directory: string): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  await Promise.all(
+    taken.result.map(async (script, index) => {
+      const source = await readFile(fileURLToPath(script.url), 'utf8');
+      if (ranLength(script) === source.length) {
+        return;
+      }
+      const ran = `${stripTypeScriptTypes(source, { mode: 'strip' })}${sourceUrlComment(script.url)}`;
+      await writeFile(
+        path.join(directory, `${String(index)}.json`),
+        JSON.stringify({ url: script.url, source: ran }),
+      );
+    }),
+  );
 }
 
 async function writeRecording(taken: ProcessCoverage, output: string): Promise<void> {
   const compact = path.join(output, 'compact');
   const childFile = path.join(compact, 'converted', 'coverage.json');
   const copies = path.join(compact, 'sources');
-  writeStrippedCopies(taken, copies);
-  writeFileSync(path.join(compact, 'merged.json'), JSON.stringify(taken));
+  await writeStrippedCopies(taken, copies);
+  await writeFile(path.join(compact, 'merged.json'), JSON.stringify(taken));
   await writeV8Coverage({
     coverageDirectory: compact,
     sourcesDirectory: copies,
@@ -80,35 +85,41 @@ async function writeRecording(taken: ProcessCoverage, output: string): Promise<v
   for (const [file, data] of existsSync(inProcess) ? coveredFiles(inProcess) : []) {
     total.set(file, mergedCoverage(total.get(file), data));
   }
-  writeFileSync(path.join(output, RECORDED_FILE), JSON.stringify(Object.fromEntries(total)));
-  rmSync(compact, { recursive: true, force: true });
+  await writeFile(path.join(output, RECORDED_FILE), JSON.stringify(Object.fromEntries(total)));
+  await rm(compact, { recursive: true, force: true });
 }
 
 export async function recordChildCoverage(recording: Recording): Promise<number> {
   const { root, command, sources, environment, warn } = recording;
-  const output = path.resolve(root, recording.output);
+  const output = insideFolder(root, recording.output, 'The output folder');
   const directory = path.join(output, 'raw');
   const sourceLengths = new Map(
-    sources.map((file) => [pathToFileURL(file).href, readFileSync(file, 'utf8').length]),
+    await Promise.all(
+      sources.map(async (file): Promise<[string, number]> => {
+        const source = await readFile(file, 'utf8');
+        return [pathToFileURL(file).href, source.length];
+      }),
+    ),
   );
   let taken: ProcessCoverage = { result: [] };
-  const fold = (settledBefore: number): void => {
+  function fold(settledBefore: number): void {
     taken = folded(taken, { directory, sourceLengths, settledBefore, warn });
-  };
-  mkdirSync(directory, { recursive: true });
+  }
+  await mkdir(directory, { recursive: true });
   const [executable = '', ...args] = command;
   const child = spawn(executable, args, {
     cwd: root,
     stdio: 'inherit',
     env: { ...environment, NODE_V8_COVERAGE: directory },
+    timeout: COMMAND_TIMEOUT_MS,
   });
   const settleMs = recording.settleMs ?? SETTLE_MS;
-  const timer = setInterval(
-    () => fold(Date.now() - settleMs),
-    recording.foldIntervalMs ?? FOLD_INTERVAL_MS,
-  );
+  const timer = setInterval(() => {
+    fold(Date.now() - settleMs);
+  }, recording.foldIntervalMs ?? FOLD_INTERVAL_MS);
   try {
-    const [code] = await once(child, 'close');
+    const closed: unknown[] = await once(child, 'close');
+    const code = closed[0];
     try {
       fold(Number.POSITIVE_INFINITY);
       await writeRecording(taken, output);
@@ -118,6 +129,6 @@ export async function recordChildCoverage(recording: Recording): Promise<number>
     return typeof code === 'number' ? code : 1;
   } finally {
     clearInterval(timer);
-    rmSync(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }

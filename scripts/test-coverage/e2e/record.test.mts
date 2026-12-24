@@ -37,7 +37,9 @@ writeFileSync(
   "const sign = (value: number): string => (value < 0 ? 'minus' : 'plus');\nsign(-1);\n",
 );
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
 describe('recording what a command runs in its processes', () => {
   it('counts the branches the processes took', async () => {
