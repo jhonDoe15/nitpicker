@@ -238,13 +238,14 @@ export type NearDuplicateSearch = {
   readonly search?: typeof findNearDuplicates;
   readonly proveLogic?: ProveLogic | undefined;
   readonly withoutEngine?: 'notice' | 'javascript';
+  readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
 };
 
 export function nearDuplicateMatches(
   units: readonly FactUnit[],
   options: Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch,
 ): NearMatch[] {
-  const { isExcepted } = options;
+  const { isExcepted, exactCopies } = options;
   const byId = new Map(units.map((unit) => [unitIdOf(unit), unit]));
   const rule = RULE_IDS.nearDuplicate;
   const failed: SkippedPair[] = [];
@@ -260,7 +261,9 @@ export function nearDuplicateMatches(
   warnOfSkipped(failed);
   return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
-    .filter(({ finding, pair }) => !isLeftToCloneAnalyzer(finding, pair))
+    .filter(
+      ({ finding, pair }) => exactCopies === 'reported' || !isLeftToCloneAnalyzer(finding, pair),
+    )
     .filter(({ finding, pair }) => !isTypeSpecialized(finding, pair))
     .filter(({ finding, pair }) => !isObjectContractBoilerplate(finding, pair))
     .filter(({ pair }) => !isPlatformVariant(pair))
@@ -271,10 +274,9 @@ export function nearDuplicateMatches(
 export function nearDuplicateFindings(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
-  { proveLogic, search, withoutEngine = 'javascript' }: NearDuplicateSearch = {},
+  search: NearDuplicateSearch = {},
 ): Finding[] {
-  const options = { isExcepted, proveLogic, withoutEngine, ...(search && { search }) };
-  return nearDuplicateMatches(units, options).map(({ finding, pair }) =>
+  return nearDuplicateMatches(units, { ...search, isExcepted }).map(({ finding, pair }) =>
     nearDuplicateFinding(finding, { pair, analyzerName }),
   );
 }

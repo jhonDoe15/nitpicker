@@ -303,7 +303,8 @@ and the preset applies the limits of the other presets: more than 50 lines, 15 s
 nesting deeper than 2, more than 3 parameters (`self` does not count, like the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
 (`structure/function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
 `function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
-functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with
+functions are found with the shared proofs (`structure/near-duplicate`), exact copies included, since
+no other Rust check reports those. Both need the engine: with
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
 
@@ -317,6 +318,9 @@ compared by its spelling. These pairs are not reported:
 - Queries on two tables, or on two columns of one table, of a `table!` schema module.
 - `From`, `TryFrom` and `Into` methods that convert different types. Two conversions from one type
   into types of the project are still compared.
+- Functions that only hand their arguments on to another function, or only copy or convert the
+  fields of one value.
+- Functions in `examples/` and in `build.rs`, which cannot share code with the crate.
 
 ## Conditions
 
