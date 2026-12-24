@@ -10,8 +10,14 @@ function sideOf(side: number, file: string, name: string, tree: TreeNode = make(
   return { side, file, name, start: 1, end: 2, tokens: 10, final: true, tree } satisfies NearSide;
 }
 
-function finding(parameters: NearHole[] | undefined, verdict = 'parameterizable'): NearFinding {
-  const holes = parameters === undefined ? {} : { parameters };
+function finding(
+  parameters: Pick<NearHole, 'a' | 'b'>[] | undefined,
+  verdict = 'parameterizable',
+): NearFinding {
+  const holes =
+    parameters === undefined
+      ? {}
+      : { parameters: parameters.map((hole) => ({ ...hole, passable: true })) };
   return { verdict, units: [], rewritten: false, ...holes };
 }
 

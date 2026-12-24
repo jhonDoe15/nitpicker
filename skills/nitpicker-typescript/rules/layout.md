@@ -28,7 +28,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   extract a function, also when the copy has other names and literals. A smaller production
   function proved to copy another (`near-duplicate`: the same tree apart from renamed locals, up to
   4 changed values, a shared run of 3 or more statements, or the same logic written another way, such as a loop and the call that replaces it) fails too: extract one function that
-  takes the changed values as parameters. Two arms of an `if` chain, a ternary or a `switch` with
+  takes the changed values as parameters, and is generic where type annotations changed. Two arms of an `if` chain, a ternary or a `switch` with
   the same body (`duplicate-branch`, renamed locals count as equal) fail: merge them, or change the
   arm that was meant to differ. `localeCompare(x) === 1` compares a sign-only result with a value
   other than 0, and `indexOf(x) > 0` misses a match at position 0 (`result-slip`): compare with 0,

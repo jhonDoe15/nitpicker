@@ -298,9 +298,14 @@ const EXPRESSIONS: Converters = {
     node('call', source, [get(source.callee), ...source.arguments.map(get)]),
   NewExpression: (source, { get }) =>
     node('new', source, [
-      node('type', source.callee, [], {
-        value: source.callee.type === 'Identifier' ? source.callee.name : undefined,
-      }),
+      node(
+        'type',
+        source.callee,
+        [],
+        source.callee.type === 'Identifier'
+          ? { value: source.callee.name, text: source.callee.name }
+          : {},
+      ),
       ...source.arguments.map(get),
     ]),
   MemberExpression: memberOf,
