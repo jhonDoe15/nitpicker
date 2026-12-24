@@ -147,3 +147,19 @@ describe('the install lines for peers that are installed but too old', () => {
     expect(peerSection({ blockers: [advice] })).toBe(advice);
   });
 });
+
+describe('the install lines of peers that are only outdated or come with advice', () => {
+  it('names the outdated ones alone and ends with the advice', () => {
+    expect(
+      peerSection({
+        missing: ['vitest'],
+        absent: [],
+        outdated: ['vitest too old'],
+        command: 'npm i vitest',
+        advice: 'Then commit the lockfile.',
+      }),
+    ).toBe(
+      'Install what nitpicker needs from your project (vitest too old):\n  npm i vitest\nThen commit the lockfile.',
+    );
+  });
+});
