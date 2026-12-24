@@ -64,6 +64,9 @@ class JobRunnerTest {
     "exit-reference, 3||",
     "runtime-references, '9|true\n|'",
     "runtime-reference-unbound, 2||",
+    "exit-stops-thread, 6||",
+    "exit-twice, 3||",
+    "print-after-exit, 6||",
     "hook, '0|true\nhook ran\n|'",
     "halt, 9||",
     "thread, '0|late\n|'",
@@ -83,12 +86,24 @@ class JobRunnerTest {
     assertTrue(lines.get(1).contains("Probe.main"), lines.get(1));
   }
 
+  @Test
+  void showsTheUncaughtExceptionOfAnotherThread() {
+    String answer = run("fresh", "thread-throws");
+
+    assertTrue(
+        answer.startsWith(
+            "0||Exception in thread \"worker\" java.lang.IllegalStateException: boom\n"),
+        answer);
+  }
+
   @ParameterizedTest
   @CsvSource({
     "exit-elsewhere, 7||",
     "halt-elsewhere, 8||",
+    "exit-beside-thread, 6||",
+    "halt-in-hook, 5||",
   })
-  void answersAnExitFromAnotherThreadAtOnce(String argument, String reply) {
+  void leavesTheHostWhenAnExitCannotEndEveryThread(String argument, String reply) {
     assertEquals(reply, run("fresh", argument));
     assertEquals(List.of(reply), replies);
   }

@@ -34,6 +34,47 @@ class ExitTest {
   }
 
   @Test
+  void leavesALaterExitFromAnotherThreadWithoutEffect() throws InterruptedException {
+    JobExit job = jobOf(Thread.currentThread());
+    Exit.begin(job);
+    Exit.addShutdownHook(RUNTIME, hook);
+    assertThrows(JobExit.ToolExit.class, () -> Exit.exit(3));
+
+    Thread later = new Thread(() -> assertThrows(JobExit.ToolExit.class, () -> Exit.exit(4)));
+    later.start();
+    later.join();
+
+    assertEquals(3, job.finish(RETURNED));
+    assertEquals(List.of("hook"), events);
+  }
+
+  @Test
+  void ignoresAHaltFromAnotherThreadOnceTheJobHasItsCode() throws InterruptedException {
+    JobExit job = jobOf(Thread.currentThread());
+    Exit.begin(job);
+    assertEquals(RETURNED, job.finish(RETURNED));
+
+    Thread later =
+        new Thread(() -> assertThrows(JobExit.ToolExit.class, () -> Exit.halt(RUNTIME, 4)));
+    later.start();
+    later.join();
+
+    assertEquals(List.of(), events);
+  }
+
+  @Test
+  void runsTheHooksOnceWhenMainReturnsAfterAnExitFromAnotherThread() {
+    JobExit job = jobOf(new Thread(() -> {}));
+    Exit.begin(job);
+    Exit.addShutdownHook(RUNTIME, hook);
+    assertThrows(JobExit.ToolExit.class, () -> Exit.exit(6));
+
+    assertEquals(6, job.finish(RETURNED));
+
+    assertEquals(List.of("hook", "left with 6"), events);
+  }
+
+  @Test
   void runsTheHooksWhenTheJobReturns() {
     JobExit job = jobOf(Thread.currentThread());
     Exit.begin(job);

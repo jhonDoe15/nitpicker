@@ -44,6 +44,45 @@ public final class Probe {
         BiConsumer<Runtime, Integer> leave = Runtime::exit;
         leave.accept(Runtime.getRuntime(), 2);
       }
+      case "exit-beside-thread" -> {
+        startPlainThread(Probe::waitForever);
+        System.exit(6);
+      }
+      case "exit-stops-thread" -> {
+        Thread worker = new Thread(Probe::waitForever);
+        worker.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(worker::interrupt));
+        System.exit(6);
+      }
+      case "exit-twice" -> {
+        Thread worker =
+            new Thread(
+                () -> {
+                  waitForever();
+                  System.exit(1);
+                });
+        worker.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(worker::interrupt));
+        System.exit(3);
+      }
+      case "halt-in-hook" -> {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> Runtime.getRuntime().halt(5)));
+        System.exit(3);
+      }
+      case "thread-throws" -> {
+        Thread worker =
+            new Thread(
+                () -> {
+                  throw new IllegalStateException("boom");
+                },
+                "worker");
+        worker.start();
+      }
+      case "print-after-exit" -> {
+        Thread main = Thread.currentThread();
+        startPlainThread(() -> printAfter(main));
+        System.exit(6);
+      }
       case "throw" -> throw new IllegalStateException("boom");
       case "hook" -> {
         Thread removed = new Thread(() -> print("removed hook ran"));
@@ -57,7 +96,7 @@ public final class Probe {
       }
       case "thread" -> {
         Thread main = Thread.currentThread();
-        new Thread(() -> printAfter(main)).start();
+        startPlainThread(() -> printAfter(main));
       }
       case "daemon" -> {
         Thread daemon = new Thread(Probe::waitForever);
@@ -71,6 +110,10 @@ public final class Probe {
       }
       default -> throw new IllegalArgumentException(args[0]);
     }
+  }
+
+  private static void startPlainThread(Runnable task) {
+    new Thread(task).start();
   }
 
   private static void leaveByReference(Runtime runtime) {
