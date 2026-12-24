@@ -100,6 +100,7 @@
   "structure/server-action-without-auth": ["security"],
   "structure/stale-prop-copy": ["bug", "react"],
   "structure/lossy-json-type": ["bug"],
+  "structure/mixed-condition": ["maintainability"],
   "structure/skipped-request-validation": ["bug", "security"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],

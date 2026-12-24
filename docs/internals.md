@@ -475,6 +475,12 @@ It does not see a prop that is handed on through a component in between, state h
 an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
 `user.name.trim()`, and class components.
 
+## Conditions that mix too many checks (`engine/src/typescript/mixed_condition/`)
+
+`nitpicker-engine mixed-condition --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports one logical expression of five or more operands that uses both `&&` and `||`, at its start. The same
+check answers `typescript-lint --rules mixed-condition`.
+
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a

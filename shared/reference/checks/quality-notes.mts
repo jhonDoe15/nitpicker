@@ -26,6 +26,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'mixed-condition': [
+    'One condition of five or more checks that uses both `&&` and `||`.',
+    'A reader has to work out which checks belong together, and a wrong grouping still compiles.',
+    'Give each group a name: a `const` or a small function.',
+  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',

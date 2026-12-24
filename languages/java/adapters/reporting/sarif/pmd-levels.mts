@@ -1,7 +1,7 @@
 import type { SarifLog, SarifResult, SarifRun } from '../../jpa/jpa-types.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 
-const HINT_RULES: ReadonlySet<unknown> = new Set(['ConfiguredRegexDelimiter']);
+const HINT_RULES: ReadonlySet<unknown> = new Set(['ConfiguredRegexDelimiter', 'MixedCondition']);
 
 function withoutLevel(entry: SarifResult): SarifResult {
   const { level, ...rest } = entry;

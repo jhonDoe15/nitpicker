@@ -9,6 +9,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   one expression or a strict `!== null` check. Narrow with checks, and don't add `??`, `?.` or
   checks the types already rule out. Indexing (`list[0]`, `record[key]`) may be `undefined`: check
   the value you got.
+- A condition that mixes `&&` and `||` over five or more checks names its groups first: a `const` or a small
+  function (`structure/mixed-condition`, report-only).
 - `===` only. Early returns, no `else` after a branch that always leaves, no nested ternaries, exhaustive `switch`
   over unions, with no `default`.
 - A branch that handles a null or `undefined` value either leaves or is the whole story

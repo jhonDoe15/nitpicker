@@ -33,6 +33,12 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.mixedCondition,
+    label: 'the check for conditions that mix too many checks',
+    unchecked: 'Conditions that mix && and || over many checks',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
     label: 'the check for validation rules that never run',
     unchecked: 'Validation rules on request classes that never run',
