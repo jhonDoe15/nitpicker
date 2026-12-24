@@ -35,7 +35,7 @@ type PmdOptions = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly module: SourceModule & { readonly buildDirectory?: string };
-  readonly classpaths: Pick<Classpaths, 'mainCompile' | 'testCompile'>;
+  readonly classpaths: Pick<Classpaths, 'mainCompile' | 'mainRuntime' | 'testCompile'>;
   readonly configs: unknown;
   readonly spring: unknown;
   readonly springRules?: unknown;
@@ -142,6 +142,7 @@ function enginePlans(options: PmdOptions, written: Written, files: Files) {
       javaHome,
       suppressMarker: SUPPRESS_MARKER,
       mainSources: main.filter((root) => existsSync(root)),
+      mainClasspath: options.classpaths.mainRuntime,
     },
     custom: { reportDir, sources: files.dirs, auxClasspath: files.aux, javaHome },
     environment,

@@ -1,0 +1,82 @@
+{
+  "628dd3bd219c": {
+    "verdict": "true",
+    "reason": "The controller marks its request bodies @Valid and the records carry @NotBlank, and the resolved class path has only the annotations. The fix adds the validation starter because blank content was accepted."
+  },
+  "cfc0cd91661b": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "6d1ce2890ae0": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "ba993a426793": {
+    "verdict": "true",
+    "reason": "Request bodies are @Valid with constraints on the DTOs and the resolved class path has no provider. The fix adds only the validation starter."
+  },
+  "12a5157d1450": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "cb45e1939221": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "a69c3d876fe5": {
+    "verdict": "true",
+    "reason": "createEvent takes a @Valid body whose fields have constraints and no provider is resolved; the fix says that @Valid was silently a no-op."
+  },
+  "445e0073aa16": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "db26944b7c68": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "1c529bad9d49": {
+    "verdict": "true",
+    "reason": "The build declares jakarta.validation-api alone, so ten @Valid parameters are never checked. The fix replaces it with the starter, and 14 controller tests pass again."
+  },
+  "818afef7fb2f": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "7e4a49ce1721": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "a866d7ca094b": {
+    "verdict": "true",
+    "reason": "Nineteen @Valid parameters and no provider in the resolved class path; the fix adds the starter and nothing else in the build."
+  },
+  "5d280a2f9ec8": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "a5477726bc96": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "ce7f5f0a7fb4": {
+    "verdict": "true",
+    "reason": "Spring Boot 3.2 looks for a jakarta provider and the build pins Hibernate Validator 6, which registers only the javax one. The fix moves to version 8."
+  },
+  "72a3e33b0202": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "655e0c3a3447": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "14a22bb5ce03": {
+    "verdict": "unrelated",
+    "reason": "It is about the shape, name or annotations of the application class, not about validation."
+  },
+  "0feebb4a2b25": {
+    "verdict": "true",
+    "reason": "submitQuiz takes a @Valid list whose elements have @NotNull and @NotBlank, and the build declares jakarta.validation-api alone, so blank answers are accepted."
+  }
+}

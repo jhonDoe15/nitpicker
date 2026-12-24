@@ -19,7 +19,7 @@ function optionsFor(basedir: string, reportDir: string) {
       testSourceRoots: [],
       compiler: {},
     },
-    classpaths: { mainCompile: [], testCompile: [] },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
     configs: {},
     spring: undefined,
   };

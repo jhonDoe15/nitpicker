@@ -1003,6 +1003,16 @@ allprojects {
                 []
             }
         }
+        // Empty when it does not resolve: the engine then reports nothing that depends on it.
+        def validationClasspath = {
+            try {
+                (sourceSets.main.compileClasspath.files + sourceSets.main.runtimeClasspath.files)
+                    .collect { it.absolutePath }.unique()
+            } catch (Exception failure) {
+                logger.warn("nitpicker: could not resolve the runtime classpath of ${project.path} for pmd/ValidationProviderMissing: ${failure.message}")
+                []
+            }
+        }
         def hasGuava = { sourceSet -> sourceSet.compileClasspath.files.any { it.name ==~ /guava-\d.*\.jar/ } }
         def hasAwaitility = { sourceSets.test.compileClasspath.files.any { it.name ==~ /awaitility-\d.*\.jar/ } }
 
@@ -1053,6 +1063,7 @@ allprojects {
                     sources: lintedSources().collect { it.toString() },
                     // The engine-only rules read the main sources only, all of them in one run.
                     mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
+                    mainClasspath: usesSpring() ? validationClasspath() : [],
                     auxClasspath: auxClasspath.absolutePath,
                     pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
                     javaHome: projectJava.absolutePath,

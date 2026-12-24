@@ -6,13 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import {
-  ENGINE_LOG,
-  ENGINE_SARIF,
-  PRIVATE_REFLECTION_RULE,
-  enginePlanOf,
-  pmdRulesetsWithEngine,
-} from './pmd-engine.mts';
+import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { PRIVATE_REFLECTION_RULE } from './arguments/rule-arguments.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   engineProjectSetup,
@@ -436,6 +431,7 @@ describe('enginePlanOf', () => {
           javaHome: '/jdk',
           suppressMarker: 'X',
           mainSources: ['/src/main'],
+          mainClasspath: ['/m2/spring-boot-3.5.5.jar'],
         },
         '/report',
         ['/guards.xml'],
@@ -452,6 +448,7 @@ describe('enginePlanOf', () => {
       javaHome: '/jdk',
       suppressMarker: 'X',
       mainSources: ['/src/main'],
+      mainClasspath: ['/m2/spring-boot-3.5.5.jar'],
     });
   });
 });
