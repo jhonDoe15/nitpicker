@@ -56,8 +56,7 @@ export function engineFacts(
 }
 
 export function notedFacts(
-  step: NoticeStep,
-  command: readonly string[],
+  { step, command }: { readonly step: NoticeStep; readonly command: readonly string[] },
   request: EngineFactsRequest,
   hooks: EngineHooks = {},
 ): unknown {

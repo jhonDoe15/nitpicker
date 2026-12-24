@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   openBuildSessions,
   stopSessions,
@@ -63,6 +63,8 @@ function recordingRun(started: number[]) {
 function answered(reportRoot: string, output = '{"session":true}\n'): void {
   writeFileSync(path.join(reportRoot, 'effects.json'), output);
 }
+
+const NOW = 1_700_000_000_000;
 
 describe('effectsSession', () => {
   const opened: string[] = [];
@@ -147,10 +149,15 @@ describe('awaitSessionEffects', () => {
 });
 
 describe('awaitSessionEffects when a finished build gives up', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('removes the folder of a session that never answers, which ends it', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     const { root, session } = setup();
     writeFileSync(path.join(session, 'session.json'), JSON.stringify({ pid: process.pid }));
-    writeFileSync(path.join(session, 'alive'), String(Date.now()));
+    writeFileSync(path.join(session, 'alive'), String(NOW));
     const output = path.join(root, 'a', 'effects.json');
     const modules = [{ id: output, lines: [], output }];
 

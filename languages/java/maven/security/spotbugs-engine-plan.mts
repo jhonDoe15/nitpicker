@@ -103,7 +103,7 @@ function declinedReason(
   lookup: ClassLookup,
 ): string | undefined {
   const uncompiled = sources.find(
-    (source) => !compiledFrom(source, lookup) && !declaresNothing(source.file),
+    (source) => !(compiledFrom(source, lookup) || declaresNothing(source.file)),
   );
   if (uncompiled !== undefined) {
     return `it found no class file for ${uncompiled.file}`;

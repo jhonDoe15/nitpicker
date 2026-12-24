@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFindings } from './build-findings.mts';
 import { createReuseProjects } from '../reuse/test-support/reuse-projects.mts';
 import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import {
   noteMissingEngine,
   noteFailedEngine,
@@ -23,8 +24,8 @@ const FINISHED_MAVEN_RUN = {
   buildIndexReport: 'absent.json',
 };
 
-function noticeStep(step: string) {
-  return { step, tool: 'design', label: `The ${step} check`, unchecked: 'finds nothing' };
+function noticeStep(step: string, unchecked: string) {
+  return { step, tool: 'design', label: 'Design', unchecked };
 }
 
 describe('buildFindings project listing of a Maven build', () => {
@@ -63,19 +64,33 @@ describe('buildFindings engine notices of a Maven build', () => {
         runMavenPreset: () => FINISHED_MAVEN_RUN,
         runDuplicates: () => undefined,
         readModuleReport: () => {
-          noteMissingEngine(noticeStep('left-out'));
-          noteFailedEngine(noticeStep('broken'), 'nitpicker-engine', { status: 2, stderr: 'boom' });
+          noteMissingEngine(noticeStep('left-out', 'Left-out rows'));
+          noteFailedEngine(noticeStep('broken', 'Broken rows'), 'nitpicker-engine', {
+            status: 2,
+            stderr: 'boom',
+          });
           return { findings: [], imports: undefined };
         },
       },
     );
 
-    expect(JSON.stringify(report.runNotes)).toContain('The left-out check');
+    const instead =
+      'nitpicker does not start Design in their place; install or fix the engine to check them.';
+    expect(report.runNotes).toEqual([
+      {
+        tool: 'design',
+        message: `Left-out rows did not run: ${NO_ENGINE_REASON}. ${instead}`,
+      },
+    ]);
     expect(report.findings).toEqual([
-      expect.objectContaining({
+      {
+        tool: 'design',
         rule: 'engine-unavailable',
-        message: expect.stringContaining('boom'),
-      }),
+        path: '.',
+        identity: 'engine-unavailable:broken',
+        message: `Broken rows did not run: the engine failed: nitpicker-engine ended with status 2: boom. ${instead}`,
+        classification: 'tool-error',
+      },
     ]);
   });
 });

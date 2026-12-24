@@ -41,7 +41,9 @@ export function modelDepth(
       writeFileSync(listed, JSON.stringify(packages));
       command.push('--packages', listed);
     }
-    return listOf(fieldOf(notedFacts(DEPTH_STEP, command, { ...request, files }, hooks), 'depth'));
+    return listOf(
+      fieldOf(notedFacts({ step: DEPTH_STEP, command }, { ...request, files }, hooks), 'depth'),
+    );
   } finally {
     removeQuietly(work);
   }

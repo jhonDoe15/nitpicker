@@ -46,7 +46,7 @@ export function callRows(
       writeFileSync(listed, text);
       command.push(flag, listed);
     }
-    const facts = notedFacts(CALL_STEP, command, request, hooks);
+    const facts = notedFacts({ step: CALL_STEP, command }, request, hooks);
     return {
       unused: listOf(fieldOf(facts, 'unusedResults')),
       needless: listOf(fieldOf(facts, 'needlessParameters')),
