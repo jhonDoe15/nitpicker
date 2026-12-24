@@ -39,6 +39,19 @@ describe('the Mocha test files', () => {
   ])('are read from %s', (_name, tokens, include) => {
     expect(mochaFacts({ 'checks/a.js': '' }, tokens).testFiles.include).toEqual(include);
   });
+
+  it('take the default extensions when Mocha names none', () => {
+    const projectRoot = tree({
+      'checks/a.js': '',
+      'node_modules/mocha/package.json': '{ "name": "mocha", "version": "11.0.0" }',
+      'node_modules/mocha/lib/cli/options.cjs':
+        "module.exports = { loadOptions: () => ({ _: ['checks'] }) };\n",
+    });
+    const command = { environment: {}, nodeArguments: [], arguments_: [] };
+    const request = { projectRoot, liveProjectRoot: projectRoot, command, timeoutMs: 30_000 };
+
+    expect(mochaTestFiles(request).testFiles.include).toEqual(['checks/*.{js,cjs,mjs}']);
+  });
 });
 
 describe('the runner of the tests', () => {

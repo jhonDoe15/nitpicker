@@ -25,6 +25,8 @@ export class Held {
   this.later = [];
   this.plain += 1;
   } }
+export class Overloaded { constructor(); constructor(a?: number) {} }
+export class Marked { /** @deprecated */ a = 1; }
 export const frozen = [1] as const;
 export const cast = [1] as number[];
 export const [one, , two] = [1, 2, 3];
@@ -86,6 +88,12 @@ describe('types declared in unusual ways', () => {
       fields('src/shapes.ts#Merged'),
       byId(facts.types, 'src/shapes.ts#default').name,
     ]).toEqual([[{ name: 'a' }, { name: 'b' }], 'default']);
+  });
+
+  it('calls a class adorned for a deprecated member, not for an overloaded constructor', () => {
+    expect(
+      ['Marked', 'Overloaded'].map((name) => byId(facts.types, `src/shapes.ts#${name}`).adorned),
+    ).toEqual([true, undefined]);
   });
 
   it('leaves out fields that no project declaration backs', () => {
