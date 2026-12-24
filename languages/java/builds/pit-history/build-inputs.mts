@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, type Dirent } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 const SKIPPED_DIRECTORIES = new Set([
   '.git',
@@ -23,7 +24,7 @@ const BUILD_FILE_SUFFIXES = ['.gradle', '.gradle.kts', '.versions.toml'];
 
 function isBuildInput(relativePath: string): boolean {
   const segments = relativePath.split(path.sep);
-  const name = segments.at(-1) ?? '';
+  const name = textOf(segments.at(-1));
   return (
     BUILD_FILE_NAMES.has(name) ||
     BUILD_FILE_SUFFIXES.some((suffix) => name.endsWith(suffix)) ||
@@ -40,20 +41,15 @@ function isAnalyzed(entry: Dirent, root: string): boolean {
   );
 }
 
-function readInside(root: string, entry: Dirent): [string, Buffer][] {
-  const file = path.resolve(entry.parentPath, entry.name);
-  if (!file.startsWith(`${root}${path.sep}`)) {
-    return [];
-  }
-  return [[path.relative(root, file), readFileSync(file)]];
-}
-
 function buildInputs(directory: string): Map<string, Buffer> {
   const root = path.resolve(directory);
   return new Map(
     readdirSync(root, { recursive: true, withFileTypes: true })
       .filter((entry) => isAnalyzed(entry, root))
-      .flatMap((entry) => readInside(root, entry)),
+      .map((entry) => {
+        const file = path.join(entry.parentPath, entry.name);
+        return [path.relative(root, file), readFileSync(file)];
+      }),
   );
 }
 
