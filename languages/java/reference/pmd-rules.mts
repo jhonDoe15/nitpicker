@@ -76,6 +76,14 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
   },
   {
+    rule: 'LiveScheduledJobInTest',
+    scope:
+      'Test sources only: `@SpringBootTest` classes, read against the main sources and the `application*` files.',
+    spring: true,
+    message:
+      'Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false, or give the job a long interval and initial delay there. The test runs a @Scheduled job by hand while the timer of the same context runs it too: the timer can take the rows first, or hold them while this run passes them over, so the test fails by timing.',
+  },
+  {
     rule: 'UnawaitedAsyncVerificationInTest',
     scope:
       'Test sources only: `@SpringBootTest` classes, read against the main sources of the module.',

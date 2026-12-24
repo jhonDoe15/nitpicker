@@ -82,7 +82,7 @@ function pmdArguments({ plan, root }: Setup): string[] {
     path.join(root, 'src', 'test'),
     ...[
       '--rules',
-      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest',
+      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest,LiveScheduledJobInTest',
     ],
     ...['--classpath', path.join(plan.reportDir, 'aux.txt')],
     ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
