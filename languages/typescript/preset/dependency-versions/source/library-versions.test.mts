@@ -5,7 +5,6 @@ import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { useProjects } from '../../../../../core/init/test-support/projects.mts';
 import CASES from '../../../../../shared/library-behaviours/fixtures/rule-cases.json' with { type: 'json' };
-import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { rule as sharedMock } from '../../eslint-plugin/test-quality/shared-mocks/no-uncleared-shared-mock.mts';
 import { rule as clientTimeout } from '../../eslint-plugin/rules/clients/require-client-timeout.mts';
 import { ruleModule } from '../../eslint-plugin/test-support/rule-tester.mts';
@@ -45,9 +44,8 @@ describe('a rule that depends on the version of a library', () => {
         ],
         { filename },
       );
-      expect(messages.map(({ message }) => message)).toEqual(
-        reports.map((start) => expect.stringMatching(new RegExp(`^${escapeRegExp(start)}`, 'u'))),
-      );
+      const starts = messages.map(({ message }, index) => message.slice(0, reports[index]?.length));
+      expect(starts).toEqual(reports);
     },
   );
 });

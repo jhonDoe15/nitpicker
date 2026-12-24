@@ -162,11 +162,12 @@ function mockClearingBlock(
   const folders = scopes
     .filter((each) => each.clearing === clearing)
     .map(({ scope }) => path.posix.join(scope === '.' ? '' : scope, `**/*.${codeExtensions}`));
-  return folders.length === 0
+  const files = areas.flatMap((area) => folders.map((folder) => [area, folder]));
+  return files.length === 0
     ? []
     : [
         {
-          files: areas.flatMap((area) => folders.map((folder) => [area, folder])),
+          files,
           plugins: { nitpicker: nitpickerRules },
           rules: { 'nitpicker/no-uncleared-shared-mock': entry },
         },

@@ -2,13 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import type { ModuleScope, OrmBinding } from '../database/orm/orm-modules.mts';
 import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
 import { nameOf } from '../typed/node-views.mts';
-import {
-  memberName,
-  resolvedValue,
-  staticKey,
-  unwrapped,
-  type Context,
-} from '../security/security-values.mts';
+import { memberName, staticKey, unwrapped, type Context } from '../security/security-values.mts';
 import { awsState } from './aws-handlers.mts';
 import {
   either,

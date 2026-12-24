@@ -16,6 +16,7 @@ import {
   declaredMocks,
   isSharedLevel,
   type Context,
+  type Options,
   type Shared,
 } from './declared-mocks.mts';
 import {
@@ -204,8 +205,7 @@ function reportUncleared(state: State): void {
   }
 }
 
-export const rule: TSESLint.RuleModule<'sharedMock', [{ readonly restoresAll?: boolean }?]> = {
-  defaultOptions: [],
+export const rule: TSESLint.RuleModule<'sharedMock', Options> = {
   meta: {
     type: 'problem',
     docs: {
@@ -238,7 +238,7 @@ export const rule: TSESLint.RuleModule<'sharedMock', [{ readonly restoresAll?: b
       mockedSources: new Map(),
       imports: [],
       clearsAll: false,
-      restoresAll: context.options[0]?.restoresAll === true,
+      restoresAll: context.options[0]?.['restoresAll'] === true,
     };
     return {
       ...visitors,

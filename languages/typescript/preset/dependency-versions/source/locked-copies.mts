@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readOptional } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { depthFirst } from '../../../../../shared/traversal.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
@@ -148,15 +147,7 @@ function bunLock(text: string, { library, project }: Asked): string[] {
         .map((key) => bunRelease(packages[key], library));
 }
 
-export const LOCKFILES = [
-  'package-lock.json',
-  'npm-shrinkwrap.json',
-  'pnpm-lock.yaml',
-  'yarn.lock',
-  'bun.lock',
-] as const;
-
-const READERS: Readonly<Record<(typeof LOCKFILES)[number], Reader>> = {
+const READERS: Readonly<Record<string, Reader>> = {
   'package-lock.json': packageLock,
   'npm-shrinkwrap.json': packageLock,
   'pnpm-lock.yaml': pnpmLock,
@@ -164,8 +155,13 @@ const READERS: Readonly<Record<(typeof LOCKFILES)[number], Reader>> = {
   'bun.lock': bunLock,
 };
 
+export const LOCKFILES = Object.keys(READERS);
+
 export function lockedVersions(folder: string, asked: Asked): string[] {
-  return LOCKFILES.flatMap((file) =>
-    valueOr(() => READERS[file](readFileSync(path.join(folder, file), 'utf8'), asked), []),
+  return Object.entries(READERS).flatMap(([file, read]) =>
+    valueOr(() => {
+      const text = readOptional(folder, file);
+      return text === undefined ? [] : read(text, asked);
+    }, []),
   );
 }
