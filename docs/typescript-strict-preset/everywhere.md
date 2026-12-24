@@ -1843,7 +1843,9 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
 await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
-  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`).
+  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
+  value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
+  `..`, in `path.join`, a template or `+`; in `path.resolve` it is still reported, as it can be an absolute path.
 - `nitpicker/no-prefix-without-boundary` (production code): a text prefix, suffix or substring check on a
   path, route, package or host, where a sibling that only shares the text passes. It reports
   `a.startsWith(b)` when `b` is named like a path (`base`, `rootDir`, `basePath`, `packageName`, `route`,
