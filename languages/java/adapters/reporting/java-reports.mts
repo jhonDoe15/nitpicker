@@ -181,6 +181,7 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...run,
     kotlin: preset === KOTLIN && fieldOf(moduleManifest, KOTLIN) === true,
     quick: options['quick'] === true,
+    buildIndex: options['buildIndex'],
     mutationOff: options['mutationOff'] === true,
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),

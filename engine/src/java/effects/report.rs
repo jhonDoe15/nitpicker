@@ -123,17 +123,33 @@ impl Report {
 
     /// A call a rule looked at: `owned` when the rule reports such calls, exempt otherwise.
     pub fn cover(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, kind: &str, form: &str, owned: bool) {
+        self.fact(rule, flow, index, vec![
+            ("kind", kind.into()),
+            ("form", form.into()),
+            ("verdict", if owned { "owned" } else { "exempt" }.into()),
+        ]);
+    }
+
+    pub fn cover_quiet(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, form: &str, open: &[String]) {
+        if open.is_empty() {
+            return self.cover(rule, flow, index, "none", form, false);
+        }
+        self.fact(rule, flow, index, vec![
+            ("kind", "none".into()),
+            ("form", form.into()),
+            ("verdict", "unsettled".into()),
+            ("bodies", open.into()),
+        ]);
+    }
+
+    fn fact(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, answer: Row) {
         let line = flow.line(index);
         if flow.external || line <= 0 {
             return;
         }
         let mut fact: Row = vec![("rule", rule.into())];
         fact.extend(Report::place(flow, index, line));
-        fact.extend([
-            ("kind", kind.into()),
-            ("form", form.into()),
-            ("verdict", if owned { "owned" } else { "exempt" }.into()),
-        ]);
+        fact.extend(answer);
         let mut key = String::from("covered\0");
         row(&mut key, &fact);
         if self.seen.insert(key) {

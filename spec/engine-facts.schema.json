@@ -2263,7 +2263,8 @@
         "findings",
         "modules",
         "nameBytes",
-        "boundedThreadLocals"
+        "boundedThreadLocals",
+        "openBodies"
       ],
       "properties": {
         "schemaVersion": {
@@ -2313,6 +2314,11 @@
               "line": { "type": "integer" }
             }
           }
+        },
+        "openBodies": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Class methods with a body that a class of the build other than a test overrides, as `owner#name` and descriptor, and types declared twice or extended by such a type."
         }
       },
       "additionalProperties": false,
