@@ -1,49 +1,64 @@
 package nitpicker.kotlinpsi.design.model;
 
+import nitpicker.kotlinpsi.design.syntax.Modifiers;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtNamedDeclaration;
+import org.jetbrains.kotlin.psi.KtParameter;
+import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 
 public final class Prop {
   public final String name;
   public final Owner owner;
   public final KtNamedDeclaration psi;
-  public final KtTypeReference type;
-  public final KtExpression init;
+  public final @Nullable KtTypeReference type;
+  public final @Nullable KtExpression init;
+  public final Modifiers modifiers;
   public final boolean isVar;
-  public final boolean isPrivate;
-  public final boolean isProtected;
   public final boolean field;
-  public final boolean delegated;
-  public final boolean constructorParameter;
-  public Fun getter;
+  private @Nullable Fun getter;
 
-  public Prop(Owner owner, KtNamedDeclaration psi, Shape shape) {
+  public Prop(Owner owner, KtParameter psi) {
     this.name = psi.getName();
     this.owner = owner;
     this.psi = psi;
-    this.type = shape.type;
-    this.init = shape.init;
-    this.isVar = shape.isVar;
-    this.isPrivate = shape.isPrivate;
-    this.isProtected = shape.isProtected;
-    this.field = shape.field;
-    this.delegated = shape.delegated;
-    this.constructorParameter = shape.constructorParameter;
+    this.type = psi.getTypeReference();
+    this.init = psi.getDefaultValue();
+    this.modifiers = Modifiers.of(psi);
+    this.isVar = psi.isMutable();
+    this.field = true;
   }
 
-  public boolean hidden() {
-    return isPrivate || isProtected;
+  public Prop(Owner owner, KtProperty psi, boolean field) {
+    this.name = psi.getName();
+    this.owner = owner;
+    this.psi = psi;
+    this.type = psi.getTypeReference();
+    this.init = psi.getInitializer();
+    this.modifiers = Modifiers.of(psi);
+    this.isVar = psi.isVar();
+    this.field = field;
   }
 
-  public static final class Shape {
-    public KtTypeReference type;
-    public KtExpression init;
-    public boolean isVar;
-    public boolean isPrivate;
-    public boolean isProtected;
-    public boolean field;
-    public boolean delegated;
-    public boolean constructorParameter;
+  public boolean constructorParameter() {
+    return psi instanceof KtParameter;
+  }
+
+  public @Nullable KtExpression delegate() {
+    return psi instanceof KtProperty property ? property.getDelegateExpression() : null;
+  }
+
+  public @Nullable KtExpression source() {
+    return init != null ? init : delegate();
+  }
+
+  public @Nullable Fun getter() {
+    return getter;
+  }
+
+  public void expose(Fun accessor) {
+    this.getter = accessor;
+    owner.funs.add(accessor);
   }
 }

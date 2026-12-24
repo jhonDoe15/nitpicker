@@ -62,19 +62,22 @@ function usersOf({ clean, type }: Migration, member: Member): (Member | undefine
     .map((offset) => type.members.find((candidate) => holds(candidate, offset)));
 }
 
+function reachedFrom(migration: Migration, member: Member): (Member | undefined)[] {
+  if (isEntry(migration, member)) {
+    return [];
+  }
+  const isPrivate = /\bprivate\b/u.test(memberHeader(migration.clean, member));
+  return isPrivate ? usersOf(migration, member) : [undefined];
+}
+
 function runsOnlyInMigration(migration: Migration, holder: Member): boolean {
   const pending = new Set<Member | undefined>([holder]);
   for (const member of pending) {
     if (member === undefined) {
       return false;
     }
-    if (!isEntry(migration, member)) {
-      if (!/\bprivate\b/u.test(memberHeader(migration.clean, member))) {
-        return false;
-      }
-      for (const user of usersOf(migration, member)) {
-        pending.add(user);
-      }
+    for (const user of reachedFrom(migration, member)) {
+      pending.add(user);
     }
   }
   return true;

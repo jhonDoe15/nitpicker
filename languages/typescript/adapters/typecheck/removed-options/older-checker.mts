@@ -55,7 +55,7 @@ function olderOptions(tsconfigPath: string, config: object): Readonly<Record<str
   return {
     ...Object.fromEntries(unset.map((name) => [name, UNSET_IN_EXTENDING_CONFIG])),
     ...Object.fromEntries(defaulted),
-    ...defaultsBeforeTypescript6(options),
+    ...defaultsBeforeTypescript6(options, path.dirname(tsconfigPath)),
     ignoreDeprecations: EVERY_DEPRECATION,
   };
 }

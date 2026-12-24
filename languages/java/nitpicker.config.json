@@ -72,6 +72,11 @@
       "reason": "This program and the Kotlin one are compiled apart, each from its own folder, so each needs its own JSON writer."
     },
     {
+      "rule": "duplicates/duplicate-clone",
+      "paths": ["gradle/kotlin-psi/catches/Coroutines.java"],
+      "reason": "Two lists of different function names for different questions, which only look alike once the names are left out."
+    },
+    {
       "rule": "pmd/CloseResource",
       "paths": ["gradle/host/ToolHost.java"],
       "reason": "The thread that answers a connection closes it, not the loop that accepts it."
@@ -155,6 +160,7 @@
       "paths": [
         "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
         "gradle/kotlin-psi/catches/Handler.java",
+        "gradle/kotlin-psi/design/resolve/Typer.java",
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",

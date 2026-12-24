@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import * as parser from '@typescript-eslint/parser';
+import { Linter } from 'eslint';
+import { expect, it } from 'vitest';
+import { ruleModule } from '../../../test-support/rule-tester.mts';
+import { rule as errorCheck } from '../../tree-sitter/require-tree-sitter-error-check.mts';
+import { rule as partialOutput } from '../../test-runtime/assertions/no-partial-output-assertion.mts';
+
+const FIXTURES = path.resolve(
+  import.meta.dirname,
+  '../../../../../../../engine/tests/fixtures/typescript-misfires/declared',
+);
+
+function reportedLines(rule: unknown, file: string): string[] {
+  const filename = path.join(FIXTURES, file);
+  const text = readFileSync(filename, 'utf8');
+  const lines = text.split('\n');
+  return new Linter({ cwd: FIXTURES })
+    .verify(
+      text,
+      {
+        files: ['**/*.ts'],
+        languageOptions: { parser },
+        plugins: { own: { rules: { checked: ruleModule(rule) } } },
+        rules: { 'own/checked': 'error' },
+      },
+      filename,
+    )
+    .map(({ line }) => String(lines[line - 1]).trim());
+}
+
+function linesBetween(file: string, first: string, last: string): string[] {
+  const text = readFileSync(path.join(FIXTURES, file), 'utf8');
+  const lines = text.slice(text.indexOf(first), text.indexOf(last)).split('\n');
+  return lines.map((line) => line.trim()).filter((line) => line.startsWith('expect('));
+}
+
+it('knows lists from types, constants and functions of other files, and reports the rest', () => {
+  const file = 'lists/membership.test.ts';
+
+  expect(reportedLines(partialOutput, file)).toEqual([
+    ...linesBetween(file, 'export function reported', 'export function shadowed'),
+    "expect(ids).toContain('a');",
+    "expect(NAMES).toContain('a');",
+  ]);
+});
+
+it('still reports a list from a file that does not parse or does not exist', () => {
+  expect(reportedLines(partialOutput, 'lists/broken.test.ts')).toEqual([
+    "expect(BROKEN).toContain('a');",
+    "expect(GONE).toContain('a');",
+  ]);
+});
+
+it('leaves out walks over a converted tree and reports every walk that may read parser nodes', () => {
+  expect(reportedLines(errorCheck, 'trees/walks.ts')).toEqual([
+    'export const node = (value: Node) => value.children[0];',
+    'export const renamed = (value: ParserNode) => value.children[0];',
+    'export const extended = (value: Extended) => value.children[0];',
+    'export const view = (value: View) => value.children[0];',
+    'export const parsed = (value: Parsed) => value.children[0];',
+    'export const mixed = (value: Mixed) => value.children[0];',
+    'export const grammar = (value: Tree) => value.children[0];',
+    'export const untyped = (value) => value.children[0];',
+    'export const either = (value: Shape | Node) => value.children[0];',
+    'export const held = (holder: Holder) => holder.node.children[0];',
+    'export const absent = (holder: Holder) => holder.other.children[0];',
+    'export const generic = <Shape>(value: Shape) => value.children[0];',
+    'return current.children[0];',
+    'return current.children[0];',
+    'export const structural = (value: { children: readonly Shape[]; text: string }) => value.children[0];',
+    'export const named = (holder: Holder, name: string) => holder[name].children[0];',
+    "export const spelled = (holder: Holder) => holder['shape'].children[0];",
+    'export const whole = (shapes: Shape[]) => shapes.children[0];',
+    'export const keys = (value: keyof Shape) => value.children[0];',
+    'export const qualified = (value: Parser.Shape) => value.children[0];',
+    'export const indexed = (value: { [name: string]: unknown }) => value.children[0];',
+    'export const inferred = () => unannotated().children[0];',
+    'return current.children[0];',
+    'return current.children[0];',
+    'return shape.children[0];',
+  ]);
+});
