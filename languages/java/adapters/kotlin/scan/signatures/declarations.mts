@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 const MODIFIER_WORDS =
   'public|private|protected|internal|override|open|abstract|final|data|sealed|enum|inner|value|suspend|inline|operator|infix|tailrec|external|const|lateinit|actual|expect|annotation|companion';
@@ -49,7 +50,7 @@ export function hasModifier(code: string, index: number, word: string): boolean 
 }
 
 function annotationNames(text: string): string[] {
-  return [...text.matchAll(ANNOTATION)].map((match) => match[1] ?? '');
+  return [...text.matchAll(ANNOTATION)].map((match) => textOf(match[1]));
 }
 
 export function isMappedText(text: string): boolean {

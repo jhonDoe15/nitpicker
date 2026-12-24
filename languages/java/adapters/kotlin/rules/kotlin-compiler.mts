@@ -32,15 +32,15 @@ const advice: Readonly<Record<string, string>> = KOTLINC_ADVICE;
 export function parseCompilerWarnings(text: string): Warning[] {
   return text.split(/\r?\n/).flatMap((line) => {
     const match = WARNING.exec(line);
-    const rule = match === null ? undefined : compilerWarningRule(match[3] ?? '');
+    const rule = match === null ? undefined : compilerWarningRule(textOf(match[3]));
     return match === null || rule === undefined
       ? []
       : [
           {
-            file: match[1] ?? '',
+            file: textOf(match[1]),
             line: Number(match[2]),
             rule: rule.slice(TOOL.length + 1),
-            text: match[4] ?? '',
+            text: textOf(match[4]),
           },
         ];
   });

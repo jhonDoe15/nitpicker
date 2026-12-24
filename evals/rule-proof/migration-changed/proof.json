@@ -1,6 +1,7 @@
 {
   "issue": 5025,
   "language": "java",
+  "gate": ["repository-hygiene"],
   "rules": ["migration-changed"],
   "expect": "Reports an edit to a migration the base already has, which no other check does. No wrong reports.",
   "runner": "command",

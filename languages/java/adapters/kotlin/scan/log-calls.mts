@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { isFailureCall, logCalls as loggerCalls } from '../../../source/loggers.mts';
 import { splitArguments } from './kotlin-source.mts';
 import type { Block, Span } from './typed/rule-shapes.mts';
@@ -18,7 +19,7 @@ function plainCalls(code: string, pattern: RegExp): ReportedCall[] {
   return [...code.matchAll(pattern)].map((match) => {
     const open = match.index + match[0].length - 1;
     const { close, parts } = splitArguments(code, open);
-    return { start: match.index, end: close + 1, method: match[1] ?? '', arguments: parts };
+    return { start: match.index, end: close + 1, method: textOf(match[1]), arguments: parts };
   });
 }
 

@@ -18,5 +18,5 @@ export function documentedChecks(heading: string): string[] {
   }
   const section = doc.slice(start);
   const table = section.slice(0, section.indexOf('\n\n', section.indexOf('| ---')));
-  return [...table.matchAll(/^\| `(\w+)` +\| .+\|$/gmu)].flatMap(([, name]) => name ?? []);
+  return [...table.matchAll(/^\| `(\w+)` +\| .+\|$/gmu)].map(([, name]) => String(name));
 }

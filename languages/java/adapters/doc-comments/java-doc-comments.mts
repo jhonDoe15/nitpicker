@@ -99,7 +99,7 @@ function maskedToken(token: string): string {
   if (token.startsWith('/')) {
     return blank(token);
   }
-  const quote = token.startsWith('"""') ? '"""' : (token[0] ?? '');
+  const quote = token.startsWith('"""') ? '"""' : token.charAt(0);
   return `${quote}${blank(token.slice(quote.length, -quote.length))}${quote}`;
 }
 
@@ -156,7 +156,7 @@ function bodyOpen(code: string, from: number): number {
 function isTypeName(code: string, match: RegExpExecArray): boolean {
   const after = skipSpace(code, match.index + match[0].length);
   const parameters = code[after] === '<' ? skipSpace(code, closingAngle(code, after) + 1) : after;
-  return !RESERVED.has(match[3] ?? '') && (match[2] !== 'record' || code[parameters] === '(');
+  return !RESERVED.has(String(match[3])) && (match[2] !== 'record' || code[parameters] === '(');
 }
 
 function typeBodies(code: string): Map<number, TypeInfo> {
@@ -164,7 +164,7 @@ function typeBodies(code: string): Map<number, TypeInfo> {
   for (const match of code.matchAll(TYPE)) {
     const open = isTypeName(code, match) ? bodyOpen(code, match.index + match[0].length) : -1;
     if (open >= 0) {
-      types.set(open, { name: match[3] ?? '', kind: match[1] ?? match[2] });
+      types.set(open, { name: String(match[3]), kind: match[1] ?? match[2] });
     }
   }
   return types;
@@ -172,7 +172,7 @@ function typeBodies(code: string): Map<number, TypeInfo> {
 
 function afterAnnotation(code: string, at: number): number {
   ANNOTATION.lastIndex = at;
-  const end = at + (ANNOTATION.exec(code)?.[0].length ?? 0);
+  const end = at + Number(ANNOTATION.exec(code)?.[0].length);
   const next = skipSpace(code, end);
   return code[next] === '(' ? closingIndex(code, next) + 1 : end;
 }
@@ -208,7 +208,7 @@ function parameterTypes(code: string, open: number): string {
     .map((part) => {
       const plain = withoutAnnotations(part).replaceAll(/\bfinal\b/gu, ' ');
       const match = PARAMETER.exec(plain);
-      const type = match === null ? plain : `${match[1] ?? ''}${match[3] ?? ''}`;
+      const type = match === null ? plain : `${String(match[1])}${String(match[3])}`;
       return type.replaceAll(/\s+/gu, '');
     })
     .join(',');
@@ -222,24 +222,34 @@ function typeDeclaration(code: string, at: number): Declared | undefined {
   return name === undefined || RESERVED.has(name) ? undefined : { name, kind: 'type' };
 }
 
+function lonelyNameKind(
+  name: string,
+  stop: string,
+  type: TypeInfo | undefined,
+): string | undefined {
+  if (type?.kind === 'enum' && name !== type.name) {
+    return '(,;{}'.includes(stop) ? 'constant' : undefined;
+  }
+  return name === type?.name && '({'.includes(stop) ? 'constructor' : undefined;
+}
+
+function typedNameKind(stop: string): string | undefined {
+  if (stop === '(') {
+    return 'method';
+  }
+  return ',;=}'.includes(stop) ? 'field' : undefined;
+}
+
 function memberKind(header: Header, scope: Scope): string | undefined {
   const text = withoutAnnotations(header.text);
   const words = withoutGenerics(text).trim().split(/\s+/u);
   const name = nameAtEnd(text);
-  if (name === undefined || !HEADER.test(text) || NOT_DECLARATIONS.has(words[0] ?? '')) {
+  if (name === undefined || !HEADER.test(text) || NOT_DECLARATIONS.has(String(words[0]))) {
     return undefined;
   }
-  const single = words.length === 1;
-  if (single && scope.type?.kind === 'enum' && name !== scope.type.name) {
-    return '(,;{}'.includes(header.stop) ? 'constant' : undefined;
-  }
-  if (single) {
-    return name === scope.type?.name && '({'.includes(header.stop) ? 'constructor' : undefined;
-  }
-  if (header.stop === '(') {
-    return 'method';
-  }
-  return ',;=}'.includes(header.stop) ? 'field' : undefined;
+  return words.length === 1
+    ? lonelyNameKind(name, header.stop, scope.type)
+    : typedNameKind(header.stop);
 }
 
 function memberDeclaration(code: string, at: number, scope: Scope): Declared | undefined {

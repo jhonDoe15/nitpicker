@@ -52,11 +52,8 @@ function memberSuspend(files: KotlinFile[], type: string, name: string): boolean
       .filter((klass) => klass.name === simple || klass.qualified === type)
       .map((klass) => ({ candidate, klass })),
   );
-  if (owners.length !== 1) {
-    return false;
-  }
-  const [only] = owners;
-  if (only === undefined) {
+  const [only, ...others] = owners;
+  if (only === undefined || others.length > 0) {
     return false;
   }
   const { candidate, klass } = only;
@@ -92,11 +89,16 @@ function isSuspendCall(
   if (call.receiver === 'other' || call.receiverType === undefined) {
     return false;
   }
-  const type = coroutineType(resolves, call.receiverType);
-  if (type !== undefined) {
-    return hasMember(type, call.name);
-  }
-  return memberSuspend(files, call.receiverType, call.name);
+  return typedSuspend({ files, resolves }, call.receiverType, call.name);
+}
+
+function typedSuspend(
+  { files, resolves }: { files: KotlinFile[]; resolves: ImportResolver },
+  receiverType: string,
+  name: string,
+): boolean {
+  const type = coroutineType(resolves, receiverType);
+  return type === undefined ? memberSuspend(files, receiverType, name) : hasMember(type, name);
 }
 
 function unqualifiedSuspend(

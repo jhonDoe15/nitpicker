@@ -45,7 +45,7 @@ export function unquote(raw: string): string {
 }
 
 export function simpleName(qualified: string): string {
-  return lastSegment(unquote(qualified)) ?? '';
+  return lastSegment(unquote(qualified));
 }
 
 function argumentsBefore(

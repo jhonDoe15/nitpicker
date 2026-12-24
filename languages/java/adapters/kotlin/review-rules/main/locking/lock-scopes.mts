@@ -39,6 +39,15 @@ function memberNames(klass: { qualified: string }, { file, view }: LockSite): Se
   return new Set([...declared, ...parameters]);
 }
 
+function qualifiedKey(text: string, klass: ClassScope, names: Set<string>): string | undefined {
+  const qualified = QUALIFIED.exec(text);
+  if (qualified === null) {
+    return undefined;
+  }
+  const member = qualified[2];
+  return qualified[1] === klass.name && member !== undefined && names.has(member) ? member : text;
+}
+
 export function lockKey(
   text: string,
   { klass, locals, site }: { klass: ClassScope; locals: string[]; site: LockSite },
@@ -54,12 +63,20 @@ export function lockKey(
   if (NAME.test(text)) {
     return names.has(text) && !locals.includes(text) ? text : undefined;
   }
-  const qualified = QUALIFIED.exec(text);
-  if (qualified === null) {
-    return undefined;
-  }
-  const member = qualified[2];
-  return qualified[1] === klass.name && member !== undefined && names.has(member) ? member : text;
+  return qualifiedKey(text, klass, names);
+}
+
+function lockSource(
+  scope: ItemScope,
+  hosts: Record<string, string>,
+): 'argument' | 'qualifier' | undefined {
+  return scope.host !== undefined && Object.hasOwn(hosts, scope.host)
+    ? LOCK_SOURCES[String(hosts[scope.host])]
+    : undefined;
+}
+
+function heldKey(text: string | undefined, context: Parameters<typeof lockKey>[1]): string {
+  return lockKey(text ?? '', context) ?? '?';
 }
 
 export function heldLocks(
@@ -69,19 +86,17 @@ export function heldLocks(
   const held: string[] = [];
   const hosts = site.file.lockHosts ?? DEFAULT_HOSTS;
   for (const scope of item.scopes) {
-    const host = scope.host === undefined ? undefined : hosts[scope.host];
-    const source =
-      scope.host !== undefined && Object.hasOwn(hosts, scope.host) && host !== undefined
-        ? LOCK_SOURCES[host]
-        : undefined;
-    if (scope.k === 'lambda' && source === undefined) {
-      return { held, opaque: true };
+    if (scope.k === 'loop' || scope.k === 'foreach') {
+      continue;
     }
-    if (scope.k === 'lambda' && source !== undefined) {
-      held.push(lockKey(scope[source] ?? '', { klass, locals: item.locals, site }) ?? '?');
-    } else if (scope.k !== 'loop' && scope.k !== 'foreach') {
+    if (scope.k !== 'lambda') {
       break;
     }
+    const source = lockSource(scope, hosts);
+    if (source === undefined) {
+      return { held, opaque: true };
+    }
+    held.push(heldKey(scope[source], { klass, locals: item.locals, site }));
   }
   if (item.synchronizedFunction) {
     held.push('this');

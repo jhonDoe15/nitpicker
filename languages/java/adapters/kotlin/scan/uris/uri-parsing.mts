@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
@@ -71,7 +72,7 @@ function innermostOpens(code: string): Int32Array {
   const stack = [-1];
   let cursor = 0;
   for (const { index, 0: brace } of code.matchAll(BRACES)) {
-    opens.fill(stack.at(-1) ?? -1, cursor, index + 1);
+    opens.fill(Number(stack.at(-1)), cursor, index + 1);
     cursor = index + 1;
     if (brace === '{') {
       stack.push(index);
@@ -79,7 +80,7 @@ function innermostOpens(code: string): Int32Array {
       stack.pop();
     }
   }
-  opens.fill(stack.at(-1) ?? -1, cursor);
+  opens.fill(Number(stack.at(-1)), cursor);
   return opens;
 }
 
@@ -91,7 +92,7 @@ function plusOperands(file: UriFile, part: Span): Span[] {
     .filter((index) => file.depths[index] === level);
   const starts = [part.start, ...pluses.map((index) => index + 1)];
   const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: ends[index] ?? start }));
+  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
 }
 
 function isLiteralLine(scanned: Scanned, at: number): boolean {
@@ -153,7 +154,7 @@ function isConstantOperand(file: UriFile, part: Span): boolean {
   const qualified = QUALIFIED.exec(text);
   return (
     isPlainLiteral(file.scanned, part) ||
-    (qualified !== null && isConstantName(file, qualified[1] ?? '')) ||
+    (qualified !== null && isConstantName(file, textOf(qualified[1]))) ||
     (NAME.test(text) && isConstantName(file, text))
   );
 }
@@ -164,7 +165,7 @@ function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
   for (const cursor of cursors) {
     const clause = CATCH_AFTER.exec(code.slice(cursor));
     if (clause !== null) {
-      types.push((clause[1] ?? '').split('.').at(-1));
+      types.push(textOf(clause[1]).split('.').at(-1));
       cursors.push(closingIndex(code, cursor + clause[0].length - 1) + 1);
     }
   }
@@ -173,12 +174,12 @@ function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
 
 function isHandled(file: UriFile, offset: number, caught: Set<string>): boolean {
   const { code } = file.scanned;
-  const opens = [file.opens[offset] ?? -1];
+  const opens = [Number(file.opens[offset])];
   for (const open of opens) {
     if (open === -1) {
       return false;
     }
-    opens.push(file.opens[open] ?? -1);
+    opens.push(Number(file.opens[open]));
     const before = code.slice(Math.max(0, open - HEADER_WINDOW), open);
     if (RESULT_BEFORE.test(before)) {
       return true;

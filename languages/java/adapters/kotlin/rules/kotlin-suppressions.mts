@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
@@ -41,7 +42,7 @@ function typeBody(code: string, keywordIndex: number): string {
   const lines = code.slice(keywordIndex).split('\n');
   const header: string[] = [];
   for (const line of lines) {
-    const indented = (/^\s*/.exec(line)?.[0] ?? '').length > indent;
+    const indented = line.length - line.trimStart().length > indent;
     if (header.length > 0 && !indented && !STATEMENT_START.test(line)) {
       break;
     }
@@ -71,7 +72,7 @@ function hidesUnusedParameter({ code, start, end }: Annotation): boolean {
     return DECLARES_PARAMETERS.test(code);
   }
   const rest = code.slice(end);
-  const afterAnnotations = end + (LEADING.exec(rest)?.[0] ?? '').length;
+  const afterAnnotations = end + textOf(LEADING.exec(rest)?.[0]).length;
   const tail = code.slice(afterAnnotations);
   const keyword = DECLARATION.exec(tail)?.[1];
   if (keyword === undefined) {
@@ -89,7 +90,7 @@ function suppressionUses(source: string): Use[] {
     const [text = '', argumentText = ''] = match;
     const annotation = { code, start: match.index, end: match.index + text.length };
     return [...argumentText.matchAll(LITERAL_MARK)].map(([, index]) => ({
-      token: literals[Number(index)] ?? '',
+      token: textOf(literals[Number(index)]),
       annotation,
     }));
   });

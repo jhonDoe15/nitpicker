@@ -27,7 +27,7 @@ function parseFailure(text: string): number | undefined {
 }
 
 function closedAfterFirstLine(written: string, started: number): string {
-  const line = FIRST_LINE.exec(written.slice(started))?.[0] ?? '';
+  const line = String(FIRST_LINE.exec(written.slice(started))?.[0]);
   return `${written.slice(0, started)}${line}${CLOSE_MESSAGE}${CLOSE_NOTIFICATIONS}${CLOSE_INVOCATION}`;
 }
 
@@ -52,12 +52,12 @@ function repaired(written: string, listed: number): string {
   let reached = listed;
   for (const message of written.slice(listed).matchAll(MESSAGE_TEXT)) {
     const started = listed + message.index + message[0].length;
-    const whole = started < reached ? undefined : wholeUntil(written, started);
-    if (started >= reached && whole === undefined) {
+    const whole = wholeUntil(written, started);
+    if (whole === undefined) {
       return closedAfterFirstLine(written, started);
     }
-    reached = whole?.end ?? reached;
-    if (whole?.isLast === true) {
+    reached = whole.end;
+    if (whole.isLast) {
       break;
     }
   }

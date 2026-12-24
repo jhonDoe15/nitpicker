@@ -82,7 +82,7 @@ function attributeValue(attributes: string, pattern: RegExp): string | undefined
 function parseGeneratorTargets(strippedXml: string): GeneratorTarget[] {
   const targets: GeneratorTarget[] = [];
   for (const match of strippedXml.matchAll(GENERATOR_TAG)) {
-    const attributes = match[1] ?? '';
+    const attributes = String(match[1]);
     const rawProject = attributeValue(attributes, TARGET_PROJECT_ATTR);
     const rawPackage = attributeValue(attributes, TARGET_PACKAGE_ATTR);
     const targetProject = rawProject === undefined ? undefined : cleanTargetProject(rawProject);
@@ -103,7 +103,7 @@ function moduleMarkers(directory: string): string[] {
 }
 
 function ancestorsWithin(startDir: string, resolvedRoot: string): string[] {
-  const ancestors = isWithinOrEqual(resolvedRoot, startDir) ? [startDir] : [];
+  const ancestors = [startDir];
   for (const current of ancestors) {
     const parent = path.dirname(current);
     if (current !== resolvedRoot && parent !== current && isWithinOrEqual(resolvedRoot, parent)) {
@@ -127,7 +127,7 @@ function pluginConfigSources(block: string, pomDir: string, resolvedRoot: string
   }
   const sources: ConfigSource[] = [];
   for (const configMatch of block.matchAll(CONFIGURATION_FILE_TAG)) {
-    const cleaned = cleanTargetProject(configMatch[1] ?? '');
+    const cleaned = cleanTargetProject(String(configMatch[1]));
     const resolved =
       cleaned === undefined || cleaned === '.'
         ? undefined
@@ -146,7 +146,7 @@ function pomConfigSources(pomFile: string, resolvedRoot: string): ConfigSource[]
   }
   const pomDir = path.dirname(pomFile);
   return [...stripped.matchAll(PLUGIN_BLOCK)].flatMap((match) =>
-    pluginConfigSources(match[1] ?? '', pomDir, resolvedRoot),
+    pluginConfigSources(String(match[1]), pomDir, resolvedRoot),
   );
 }
 
@@ -195,12 +195,9 @@ function candidateFor(
   if (!isWithinOrEqual(resolvedRoot, projectDir)) {
     return undefined;
   }
-  const fullDir = resolveWithin(resolvedRoot, projectDir, target.packagePath);
-  if (fullDir === undefined) {
-    return undefined;
-  }
+  const fullDir = path.join(projectDir, target.packagePath);
   const relative = path.relative(resolvedRoot, fullDir).replaceAll('\\', '/');
-  return { base, projectDir, fullDir, prefix: relative.endsWith('/') ? relative : `${relative}/` };
+  return { base, projectDir, fullDir, prefix: `${relative}/` };
 }
 
 type TargetContext = {
@@ -266,8 +263,7 @@ function memoizedDirectories(): (projectRoot: string) => readonly string[] {
     }
     const discovered = discoverGeneratedDirectories(resolvedRoot);
     if (cache.size >= MAX_CACHE_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) {
+      for (const oldest of [...cache.keys()].slice(0, 1)) {
         cache.delete(oldest);
       }
     }
