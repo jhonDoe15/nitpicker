@@ -14,3 +14,8 @@ class Importer {
 }
 
 record Batch(String name) {}
+
+@Service
+class Ordered {
+    void label(@NotNull @Size(max = 3) String code) {}
+}

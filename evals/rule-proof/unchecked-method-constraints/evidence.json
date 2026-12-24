@@ -24,7 +24,7 @@
           "rule": "ServiceConstraintsNotValidated",
           "file": "src/main/java/com/aca/acacourierservice/service/StoreService.java",
           "line": 45,
-          "message": "`@Min` on `storeId` of `getStoreById` is never checked: Spring validates method arguments only for a bean that is `Validated`. Add `@Validated` to `StoreService`.",
+          "message": "`@Min` on `storeId` of `getStoreById` is never checked: Spring validates method arguments only for a bean that is `@Validated`. Add `@Validated` to `StoreService`.",
           "verdict": "true"
         },
         {
@@ -32,7 +32,7 @@
           "rule": "ServiceConstraintsNotValidated",
           "file": "src/main/java/com/aca/acacourierservice/service/UserService.java",
           "line": 32,
-          "message": "`@Min` on `id` of `getUserById` is never checked: Spring validates method arguments only for a bean that is `Validated`. Add `@Validated` to `UserService`.",
+          "message": "`@Min` on `id` of `getUserById` is never checked: Spring validates method arguments only for a bean that is `@Validated`. Add `@Validated` to `UserService`.",
           "verdict": "true"
         }
       ],

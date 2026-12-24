@@ -63,3 +63,13 @@ class ByHand {
         Objects.requireNonNull(steps);
     }
 }
+
+@Service
+class Overriding implements Plain {
+    @Override
+    public void place(@NotBlank String customer) {}
+}
+
+interface Plain {
+    void place(String customer);
+}

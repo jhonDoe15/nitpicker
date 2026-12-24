@@ -40,9 +40,10 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
 
 #[test]
 fn only_a_constraint_nothing_validates_is_reported() {
-    let expected: Vec<(String, u64)> = [8, 13]
+    let expected: Vec<(String, u64)> = [8, 13, 20]
         .iter()
         .map(|line| ("Reported.java".to_string(), *line))
         .collect();
-    assert_eq!(lines(&["Reported.java", "Kept.java"]), expected);
+    assert_eq!(lines(&["Reported.java", "Kept.java", "Shell.java"]), expected);
+    assert_eq!(lines(&["Reported.java", "Setup.java"]), Vec::new());
 }

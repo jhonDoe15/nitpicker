@@ -1,6 +1,6 @@
 //! `ServiceConstraintsNotValidated` (#5012): Spring validates the arguments of a bean's methods only when the bean is
 //! `@Validated`, so constraints on a service's parameters without it are never checked.
-use super::{VALIDATED, constraint, names, validated};
+use super::{constraint, names, validated};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::engine::{FileRule, Project};
@@ -14,11 +14,17 @@ use tree_sitter::Node;
 
 pub const ID: &str = "ServiceConstraintsNotValidated";
 
-/// Calls and receivers by which a method checks a value itself.
-const CHECKING: [&str; 9] = [
-    "require", "check", "assert", "valid", "verify", "notnull", "notempty", "notblank", "hastext",
+/// How the name of a call that checks a value starts, and the receivers whose calls do.
+const CHECKING: [&str; 5] = ["require", "assert", "validate", "verify", "check"];
+const CHECKERS: [&str; 3] = ["Validator", "Assert", "Preconditions"];
+/// Entry points that a framework validates without `@Validated`: JAX-RS, Spring Shell and Vaadin Hilla.
+const OWN_ENTRY_POINTS: [&str; 5] = [
+    ".ws.rs.",
+    "org.springframework.shell",
+    "BrowserCallable",
+    "hilla",
+    "DubboService",
 ];
-const CHECKERS: [&str; 4] = ["Validator", "Assert", "Preconditions", "Objects"];
 const VALID: [&str; 2] = ["jakarta.validation.Valid", "javax.validation.Valid"];
 const BEANS: [&str; 3] = [
     "org.springframework.stereotype.Service",
@@ -27,11 +33,11 @@ const BEANS: [&str; 3] = [
 ];
 /// What a build that validates method arguments its own way writes.
 const OWN_VALIDATION: [&str; 5] = [
-    "MethodValidationPostProcessor",
     "MethodValidationInterceptor",
+    "setValidatedAnnotationType",
+    "extends MethodValidationPostProcessor",
     "ExecutableValidator",
     "forExecutables",
-    "validateParameters",
 ];
 
 #[derive(Default)]
@@ -45,7 +51,8 @@ pub struct ServiceConstraintsNotValidated {
 fn constrained<'t>(file: &SourceFile, scope: &FileScope, class: Node<'t>) -> Option<(Node<'t>, String, String)> {
     let body = class.child_by_field_name("body")?;
     let methods = named_children(body).into_iter().filter(|member| {
-        member.kind() == "method_declaration" && !has_modifier(*member, "private") && !has_modifier(*member, "static")
+        let callable = !has_modifier(*member, "private") && !has_modifier(*member, "static");
+        member.kind() == "method_declaration" && callable && !annotation_names(file, *member).contains(&"Override")
     });
     for method in methods {
         let parameters = method
@@ -59,8 +66,8 @@ fn constrained<'t>(file: &SourceFile, scope: &FileScope, class: Node<'t>) -> Opt
                 .any(|name| VALID.iter().any(|full| names(scope, name, full)));
             let found = written
                 .into_iter()
-                .find_map(|written| constraint(scope, written).map(|(simple, _)| simple.to_string()))
-                .filter(|found| cascaded || found != "NotNull");
+                .filter_map(|written| constraint(scope, written).map(|(simple, _)| simple.to_string()))
+                .find(|found| cascaded || found != "NotNull");
             let name = parameter.child_by_field_name("name");
             let name = name.filter(|name| !checked_by_hand(file, method, file.text_of(*name)));
             if let (Some(found), Some(name)) = (found, name) {
@@ -84,7 +91,8 @@ fn checked_by_hand(file: &SourceFile, method: Node, parameter: &str) -> bool {
         }
         let mut current = node;
         while let Some(parent) = current.parent().filter(|_| current != body) {
-            let condition = parent.child_by_field_name("condition") == Some(current);
+            let tested = matches!(parent.kind(), "if_statement" | "ternary_expression");
+            let condition = tested && parent.child_by_field_name("condition") == Some(current);
             let call = parent.kind() == "method_invocation" && checking(file, parent);
             checked |= condition || call;
             current = parent;
@@ -94,14 +102,15 @@ fn checked_by_hand(file: &SourceFile, method: Node, parameter: &str) -> bool {
 }
 
 fn checking(file: &SourceFile, call: Node) -> bool {
-    let name = call
-        .child_by_field_name("name")
-        .map_or("", |name| file.text_of(name))
-        .to_lowercase();
+    let name = call.child_by_field_name("name").map_or("", |name| file.text_of(name));
     let receiver = call
         .child_by_field_name("object")
         .map_or("", |object| file.text_of(object));
-    CHECKING.iter().any(|word| name.starts_with(word)) || CHECKERS.iter().any(|checker| receiver.ends_with(checker))
+    let receiver = receiver.rsplit('.').next().unwrap_or(receiver);
+    let starts = CHECKING
+        .iter()
+        .any(|word| name.starts_with(word) && !name.starts_with("checkout"));
+    starts || CHECKERS.iter().any(|checker| receiver.ends_with(checker))
 }
 
 impl FileRule for ServiceConstraintsNotValidated {
@@ -122,8 +131,9 @@ impl FileRule for ServiceConstraintsNotValidated {
         if OWN_VALIDATION.iter().any(|name| file.text.contains(name)) {
             self.own_validation.store(true, Ordering::Relaxed);
         }
-        let own_call = file.text.contains(".validate(") || file.text.contains("DubboService");
-        if !file.text.contains("org.springframework.stereotype") || own_call {
+        let own_entry =
+            file.text.contains(".validate(") || OWN_ENTRY_POINTS.iter().any(|name| file.text.contains(name));
+        if !file.text.contains("org.springframework.stereotype") || own_entry {
             return;
         }
         let scope = FileScope::of(file);
@@ -149,9 +159,8 @@ impl FileRule for ServiceConstraintsNotValidated {
             };
             let message = format!(
                 "`@{constraint}` on `{}` of `{method}` is never checked: Spring validates method arguments only for a \
-                 bean that is `{}`. Add `@Validated` to `{}`.",
+                 bean that is `@Validated`. Add `@Validated` to `{}`.",
                 file.text_of(parameter),
-                VALIDATED.rsplit('.').next().unwrap_or(VALIDATED),
                 file.text_of(class)
             );
             report(&mut found, file, parameter, ID, message);
