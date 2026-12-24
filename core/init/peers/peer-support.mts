@@ -10,7 +10,7 @@ const FIRST_VERSION = /(?<major>\d+)(?:\.(?<minor>\d+))?(?:\.(?<patch>\d+))?/u;
 const PEER_RANGES = fieldOf(typescriptRuntime.readManifest(PACKAGE_ROOT), 'peerDependencies');
 const redirects: (versions: NodeJS.ProcessVersions) => boolean = typescriptRuntime.supportsRedirect;
 
-export function versionParts(text: unknown): number[] {
+function versionParts(text: unknown): number[] {
   const found = FIRST_VERSION.exec(String(text))?.groups;
   return [found?.['major'], found?.['minor'], found?.['patch']]
     .filter((part) => part !== undefined)

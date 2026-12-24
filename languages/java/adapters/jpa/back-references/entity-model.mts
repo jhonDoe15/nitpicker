@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { lineAt } from '../../../../../shared/conventions/lines.mts';
 import { blankComments, pathInside, sourceFilesUnder } from '../../review-rules/java-sources.mts';
 import { declarationsIn } from '../fetches/java/java-entities.mts';
 import type { Declaration } from '../fetches/fetch-types.mts';
@@ -36,10 +37,6 @@ export type EntityModel = {
   readonly sources: readonly ProjectSource[];
   readonly relations: readonly EntityRelation[];
 };
-
-function lineAt(text: string, index: number): number {
-  return text.slice(0, index).split('\n').length;
-}
 
 function relationsIn({ file, text, declarations }: ProjectSource): EntityRelation[] {
   return [...text.matchAll(RELATION)].map((match) => {

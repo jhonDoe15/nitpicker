@@ -3,7 +3,11 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
-import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
+import {
+  parseArguments,
+  POLICY_ROOT_OPTION,
+  PROJECT_ROOT_OPTION,
+} from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
 import { runPrettier } from '../../../../../languages/typescript/adapters/static-checks/prettier.mts';
 import {
   toolRoot,
@@ -228,11 +232,11 @@ describe('static differential adapters: Prettier', () => {
         'prettier-format',
         '--kind',
         'prettier',
-        '--project-root',
+        PROJECT_ROOT_OPTION,
         projectRoot,
         '--live-project-root',
         liveProjectRoot,
-        '--policy-root',
+        POLICY_ROOT_OPTION,
         toolRoot,
         '--config',
         'languages/typescript/preset/defaults/.prettierrc.json',

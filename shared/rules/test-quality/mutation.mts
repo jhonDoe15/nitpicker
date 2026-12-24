@@ -1,3 +1,4 @@
+import { excerpt } from '../../values/text/cut.mts';
 import { ENFORCED_MUTATION_STATUSES, mutantRuleId } from '../../policy.mts';
 import { exceptionHint } from '../exceptions.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -65,10 +66,7 @@ function mutantLocation({ line, column }: Mutant): ReturnType<typeof locationFro
 const EMPTY_STRING_FORMS = new Set(['', "''", '""', '``']);
 
 function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const points = Array.from(text);
-  const shown =
-    points.length > REPLACEMENT_LIMIT ? `${points.slice(0, REPLACEMENT_LIMIT).join('')}…` : text;
+  const shown = excerpt(value, REPLACEMENT_LIMIT);
   if (EMPTY_STRING_FORMS.has(shown)) {
     return "`''` (an empty string)";
   }

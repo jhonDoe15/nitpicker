@@ -7,3 +7,8 @@ export function splitAtFirst(text: string, separator: string): [string, string |
   const at = text.indexOf(separator);
   return at < 0 ? [text, undefined] : [text.slice(0, at), text.slice(at + separator.length)];
 }
+
+export function excerpt(value: unknown, limit: number): string {
+  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
+  return shortened(text, limit, '…');
+}

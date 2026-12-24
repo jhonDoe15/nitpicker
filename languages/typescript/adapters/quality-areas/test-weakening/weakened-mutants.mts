@@ -1,3 +1,4 @@
+import { excerpt } from '../../../../../shared/values/text/cut.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import { hash } from '../typed/repository.mts';
 import {
@@ -162,11 +163,7 @@ function caughtKeys(baseFile: MutationFile | undefined): Set<string> {
 }
 
 function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const characters = Array.from(text);
-  const shown =
-    characters.length > CODE_LIMIT ? `${characters.slice(0, CODE_LIMIT).join('')}…` : text;
-  return `\`${shown}\``;
+  return `\`${excerpt(value, CODE_LIMIT)}\``;
 }
 
 function weakenedMessage(
