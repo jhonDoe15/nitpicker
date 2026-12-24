@@ -33,12 +33,7 @@ const extraPolicyModule: unknown =
     ? undefined
     : await import(configModuleUrl(checkoutModulePath(extraPolicyPath), process.env));
 
-if (!(
-  Array.isArray(fieldOf(policyModule, DEFAULT_EXPORT)) &&
-  Array.isArray(fieldOf(extraPolicyModule, DEFAULT_EXPORT) ?? [])
-)) {
-  throw new TypeError(`ESLint policy ${policyConfigPath} must export a flat configuration array`);
-}
+assertFlatConfigurations(policyModule, extraPolicyModule);
 
 const selectedRules = selectedRuleIds(process.env['NITPICKER_DIFF_ESLINT_ONLY_RULES']);
 
@@ -56,6 +51,15 @@ const wrappedEntries = guardedEntries(
 await preloadUnlessMetadataOnly(wrappedEntries, import.meta.url);
 
 export default wrappedEntries;
+
+function assertFlatConfigurations(policy: unknown, extra: unknown): void {
+  if (!(
+    Array.isArray(fieldOf(policy, DEFAULT_EXPORT)) &&
+    Array.isArray(fieldOf(extra, DEFAULT_EXPORT) ?? [])
+  )) {
+    throw new TypeError(`ESLint policy ${policyConfigPath} must export a flat configuration array`);
+  }
+}
 
 function entriesOf(module: unknown): PolicyEntry[] {
   return listOf(fieldOf(module, DEFAULT_EXPORT)).map(fieldsOf);

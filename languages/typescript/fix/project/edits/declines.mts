@@ -57,6 +57,16 @@ function referenceProblem({
   return undefined;
 }
 
+function nodesOf(root: TypeScript.Node | undefined): TypeScript.Node[] {
+  const nodes = [root].filter((node) => node !== undefined);
+  for (const node of nodes) {
+    ts.forEachChild(node, (child) => {
+      nodes.push(child);
+    });
+  }
+  return nodes;
+}
+
 function stringPathProblem(
   project: Project,
   {
@@ -65,17 +75,11 @@ function stringPathProblem(
     covered,
   }: { readonly name: string; readonly target: string; readonly covered: Set<unknown> },
 ): string | undefined {
-  const found: string[] = [];
-  function visit(node: TypeScript.Node | undefined): void {
-    if (node === undefined) {
-      return;
-    }
-    if (ts.isStringLiteral(node) && !covered.has(node) && /^\.{1,2}\//u.test(node.text)) {
-      found.push(node.text);
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(project.sourceFile(name));
+  const found = nodesOf(project.sourceFile(name)).flatMap((node) =>
+    ts.isStringLiteral(node) && !covered.has(node) && /^\.{1,2}\//u.test(node.text)
+      ? [node.text]
+      : [],
+  );
   return found.some((text) => project.resolve(text, name) === target)
     ? `${name} names the module in a string`
     : undefined;
@@ -114,23 +118,15 @@ function namespaceProblem(
     namespaces,
   }: { readonly name: string; readonly exportName: string; readonly namespaces: Set<string> },
 ): string | undefined {
-  const found: boolean[] = [];
-  function visit(node: TypeScript.Node | undefined): void {
-    if (node === undefined) {
-      return;
-    }
-    const isKeyed =
+  const byKey = nodesOf(project.sourceFile(name)).some(
+    (node) =>
       ts.isElementAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      namespaces.has(node.expression.text);
-    if (isKeyed) {
-      const key = node.argumentExpression;
-      found.push(!ts.isStringLiteralLike(key) || key.text === exportName);
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(project.sourceFile(name));
-  return found.includes(true) ? `${name} reads the export by a string key` : undefined;
+      namespaces.has(node.expression.text) &&
+      (!ts.isStringLiteralLike(node.argumentExpression) ||
+        node.argumentExpression.text === exportName),
+  );
+  return byKey ? `${name} reads the export by a string key` : undefined;
 }
 
 function namespaceNameOf(
@@ -142,7 +138,7 @@ function namespaceNameOf(
   return kind === 'import' &&
     bindings !== undefined &&
     ts.isNamespaceImport(bindings) &&
-    project.resolve(specifier ?? '', name) === target
+    project.resolve(String(specifier), name) === target
     ? bindings.name.text
     : undefined;
 }

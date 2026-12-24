@@ -59,15 +59,13 @@ function accessChain(expression: TypeScript.Expression): TypeScript.Expression[]
   return chain;
 }
 
+function accessSegment(node: TypeScript.Expression): string | undefined {
+  return ts.isPropertyAccessExpression(node) ? node.name.text : dottedAccessRoot(node);
+}
+
 function dottedAccessName(expression: TypeScript.Expression): string | undefined {
-  const chain = accessChain(expression);
-  const last = chain.at(-1);
-  const root = last === undefined ? undefined : dottedAccessRoot(last);
-  const parts = chain
-    .slice(0, -1)
-    .flatMap((node) => (ts.isPropertyAccessExpression(node) ? [node.name.text] : []))
-    .reverse();
-  return root === undefined ? undefined : [root, ...parts].join('.');
+  const segments = accessChain(expression).map(accessSegment).reverse();
+  return segments.includes(undefined) ? undefined : segments.join('.');
 }
 
 function identifierTarget(node: TypeScript.Node): Naming | undefined {

@@ -52,6 +52,12 @@ const PRIMITIVE_FLAGS =
   ts.TypeFlags.Null |
   ts.TypeFlags.Undefined |
   ts.TypeFlags.Void;
+const SAFE_PARENTS = new Set<string>([
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.TemplateLiteral,
+  AST_NODE_TYPES.BinaryExpression,
+  AST_NODE_TYPES.SpreadElement,
+]);
 const READ_OPERATORS = new Set(['!', 'typeof', 'void']);
 
 type Chain = {
@@ -100,8 +106,9 @@ function isWrite({ top, parent }: Chain): boolean {
     (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.left === top) ||
     parent.type === AST_NODE_TYPES.UpdateExpression ||
     (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === DELETE) ||
-    (parent.type === AST_NODE_TYPES.ForOfStatement && parent.left === top) ||
-    (parent.type === AST_NODE_TYPES.ForInStatement && parent.left === top)
+    ((parent.type === AST_NODE_TYPES.ForOfStatement ||
+      parent.type === AST_NODE_TYPES.ForInStatement) &&
+      parent.left === top)
   );
 }
 
@@ -131,12 +138,7 @@ function isSafeFlow(start: Chain): boolean {
   ) {
     return parent.test === top;
   }
-  return (
-    parent.type === AST_NODE_TYPES.ReturnStatement ||
-    parent.type === AST_NODE_TYPES.TemplateLiteral ||
-    parent.type === AST_NODE_TYPES.BinaryExpression ||
-    parent.type === AST_NODE_TYPES.SpreadElement
-  );
+  return SAFE_PARENTS.has(parent.type);
 }
 
 function isPrimitive(context: Context, node: TSESTree.Node): boolean {
@@ -178,6 +180,17 @@ function isCallRead(names: readonly string[], kind: ResultKind): boolean {
   return !MUTATING_METHODS.has(method);
 }
 
+function isCalledRead(
+  context: Context,
+  call: TSESTree.CallExpression,
+  { names, kind }: { readonly names: readonly string[]; readonly kind: ResultKind },
+): boolean {
+  return (
+    isCallRead(names, kind) &&
+    call.arguments.every((argument) => isPlainArgument(context, argument))
+  );
+}
+
 function isAllowedUse(
   context: Context,
   identifier: TSESTree.Identifier,
@@ -189,25 +202,12 @@ function isAllowedUse(
   }
   const { top, parent, names } = chain;
   if (parent.type === AST_NODE_TYPES.CallExpression && parent.callee === top) {
-    return (
-      isCallRead(names, kind) &&
-      parent.arguments.every((argument) => isPlainArgument(context, argument))
-    );
+    return isCalledRead(context, parent, { names, kind });
   }
   return (
-    (names.length > 0 && isPrimitive(context, top)) ||
     isSafeFlow(chain) ||
-    (names.length > 0 && isCondition(chain))
-  );
-}
-
-function isCondition({ top, parent }: Chain): boolean {
-  return (
-    ((parent.type === AST_NODE_TYPES.IfStatement ||
-      parent.type === AST_NODE_TYPES.ConditionalExpression) &&
-      parent.test === top) ||
-    parent.type === AST_NODE_TYPES.LogicalExpression ||
-    parent.type === AST_NODE_TYPES.BinaryExpression
+    (names.length > 0 &&
+      (isPrimitive(context, top) || parent.type === AST_NODE_TYPES.LogicalExpression))
   );
 }
 

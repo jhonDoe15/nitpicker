@@ -103,6 +103,12 @@ describe('rules from the React plugins', () => {
     expect(await ruleIdsFor(code)).toEqual(['react-x/purity']);
   });
 
+  it('lets a random key through, which purity would otherwise report', async () => {
+    const code = `export function Panel() { return <ul><li key={Math.random()}>x</li></ul>; }`;
+
+    expect((await ruleIdsFor(code)).filter((id) => id === 'react-x/purity')).toEqual([]);
+  });
+
   it('reports a ref read during render after the lazy init', async () => {
     const code = `import { useRef } from 'react'; export function Panel() { const seen = useRef<Set<number> | null>(null); if (seen.current === null) { seen.current = new Set(); } return <p>{seen.current.size}</p>; }`;
 

@@ -200,3 +200,42 @@ describe('collapseAnyChains', () => {
     expect(collapseAnyChains(messages, sourceFile)).toEqual(messages.map(project));
   });
 });
+
+describe('chains without a plain owner or root', () => {
+  const file = ts.createSourceFile(
+    'b.ts',
+    [
+      'export function make([, second]: any) {',
+      '  return (new Date() as any).x + second.y;',
+      '}',
+      'use(function () { return value.z; });',
+      '',
+    ].join('\n'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+
+  function unsafe(line: number, column: number) {
+    return {
+      ruleId: '@typescript-eslint/no-unsafe-member-access',
+      message: 'Unsafe member access on an `any` value.',
+      line,
+      column,
+    };
+  }
+
+  it('names the value of a skipped binding and an unnamed value', () => {
+    const messages = collapse([unsafe(2, 11), unsafe(2, 34)], file);
+
+    expect(messages.map((message) => fieldOf(message, 'message'))).toEqual([
+      'Unsafe use of an `any` value in make: it affects 1 place.',
+      'Unsafe use of the `any` value `second` in make: it affects 1 place.',
+    ]);
+  });
+
+  it('keeps a report in a function without a name as it is', () => {
+    const report = unsafe(4, 26);
+
+    expect(collapse([report], file)).toEqual([report]);
+  });
+});

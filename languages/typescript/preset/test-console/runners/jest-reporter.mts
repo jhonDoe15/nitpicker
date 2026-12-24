@@ -29,9 +29,10 @@ function nodeAssertText(message: string): string {
     return message;
   }
   const text = message.slice(match[0].length);
+  const indent = String(match[1]);
   return text === NO_ASSERTION_MESSAGE
-    ? `${match[1] ?? ''}Assertion failed`
-    : `${match[1] ?? ''}Assertion failed: ${text}`;
+    ? `${indent}Assertion failed`
+    : `${indent}Assertion failed: ${text}`;
 }
 
 export function createJestReporter({

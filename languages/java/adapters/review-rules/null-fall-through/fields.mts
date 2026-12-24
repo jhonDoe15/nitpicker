@@ -1,6 +1,7 @@
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
+import { enclosingOpeners } from '../nullable-returns/declarations.mts';
 import { newBefore } from '../nullable-returns/returns.mts';
 
 const WRITERS = new Set([
@@ -65,14 +66,9 @@ function opensTypeBody(source: SourceFile, open: number): boolean {
 
 function declaredInInitializer(source: SourceFile, use: { name: string; at: number }): boolean {
   const { tokens, opener } = source;
-  const blocks = new Set<number>();
-  for (
-    let open = opener[use.at] ?? -1;
-    open >= 0 && !opensTypeBody(source, open);
-    open = opener[open] ?? -1
-  ) {
-    blocks.add(open);
-  }
+  const chain = enclosingOpeners(opener, use.at);
+  const typeBody = chain.findIndex((open) => opensTypeBody(source, open));
+  const blocks = new Set(typeBody < 0 ? chain : chain.slice(0, typeBody));
   return tokens
     .slice(0, Math.max(use.at - 1, 0))
     .some(

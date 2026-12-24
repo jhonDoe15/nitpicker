@@ -75,7 +75,7 @@ it('resolves installed tool versions and binaries outside snapshots', () => {
   expect(tool.binPath?.startsWith(tool.root + path.sep)).toBe(true);
   const prettier = resolveTool('prettier', { bin: 'bin/prettier.cjs' });
   expect(prettier.binPath?.startsWith(prettier.root + path.sep)).toBe(true);
-  expect(resolveTool('vitest', { projectRoot: PACKAGE_ROOT }).version).toBe('4.1.11');
+  expect(resolveTool('vitest', { projectRoot: PACKAGE_ROOT }).version).toBe('4.1.12');
 });
 
 it('tells whether a project has a peer tool installed', () => {

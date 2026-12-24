@@ -56,6 +56,43 @@ function mochaReport({
   );
 }
 
+export function mochaArguments(
+  options: TestOptions,
+  command: RunnerCommand,
+  {
+    testFiles,
+    mochaReportPath,
+    consoleEnabled,
+    retries,
+  }: {
+    readonly testFiles: readonly string[];
+    readonly mochaReportPath: string;
+    readonly consoleEnabled: boolean;
+    readonly retries: unknown;
+  },
+): string[] {
+  return [
+    ...withoutOptions(command.arguments_, MOCHA_OPTIONS_NITPICKER_SETS),
+    REQUIRE_OPTION,
+    RESTORE_SINON_PLUGIN,
+    REQUIRE_OPTION,
+    UNIQUE_FILES,
+    ...(consoleEnabled ? [REQUIRE_OPTION, consoleProducerPath(options, 'mocha')] : []),
+    '--reporter',
+    'json',
+    '--reporter-option',
+    `output=${mochaReportPath}`,
+    '--timeout',
+    String(testTimeoutMs(options, testFiles)),
+    '--retries',
+    textOf(retries),
+    '--no-bail',
+    '--no-forbid-only',
+    ...(options.rerun?.namePattern === undefined ? [] : ['--grep', options.rerun.namePattern]),
+    ...testFiles,
+  ];
+}
+
 export async function runMocha(options: TestOptions, command: RunnerCommand): Promise<TestRun> {
   const retries = projectTestRetry('mocha', options.environment) ?? 0;
   const testFiles = options.rerun?.files ?? runnableTestFiles(options);
@@ -69,26 +106,12 @@ export async function runMocha(options: TestOptions, command: RunnerCommand): Pr
       relativeToolPath: 'mocha/bin/mocha.js',
       nodeArguments: [...coverage.nodeArguments, ...command.nodeArguments],
       environment: { ...coverage.environment, ...testConsole.environment },
-      arguments_: [
-        ...withoutOptions(command.arguments_, MOCHA_OPTIONS_NITPICKER_SETS),
-        REQUIRE_OPTION,
-        RESTORE_SINON_PLUGIN,
-        REQUIRE_OPTION,
-        UNIQUE_FILES,
-        ...(testConsole.enabled ? [REQUIRE_OPTION, consoleProducerPath(options, 'mocha')] : []),
-        '--reporter',
-        'json',
-        '--reporter-option',
-        `output=${mochaReportPath}`,
-        '--timeout',
-        String(testTimeoutMs(options, testFiles)),
-        '--retries',
-        textOf(retries),
-        '--no-bail',
-        '--no-forbid-only',
-        ...(options.rerun?.namePattern === undefined ? [] : ['--grep', options.rerun.namePattern]),
-        ...testFiles,
-      ],
+      arguments_: mochaArguments(options, command, {
+        testFiles,
+        mochaReportPath,
+        consoleEnabled: testConsole.enabled,
+        retries,
+      }),
     });
     testConsole.finish();
     const run = finishedRun({

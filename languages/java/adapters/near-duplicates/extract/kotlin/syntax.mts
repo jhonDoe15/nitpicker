@@ -100,7 +100,8 @@ function declarationRole(parent: Node, node: Node): Role {
 }
 
 function argumentRole(parent: Node, node: Node): Role {
-  return parent.child(1)?.type === '=' && parent.child(0)?.id === node.id ? OTHER : REFERENCE;
+  const [name, equals] = codeParts(parent);
+  return equals?.type === '=' && name?.id === node.id ? OTHER : REFERENCE;
 }
 
 function navigationRole(parent: Node, node: Node): Role {

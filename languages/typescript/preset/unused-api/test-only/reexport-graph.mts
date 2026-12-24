@@ -58,14 +58,14 @@ function usedNames({
 }
 
 function rootOf(name: string, aliases: readonly Alias[]): string {
-  const chain = [name];
+  const chain = new Set([name]);
   for (const current of chain) {
     const alias = aliases.find(({ exported }) => exported === current);
-    if (alias !== undefined && !chain.includes(alias.local)) {
-      chain.push(alias.local);
+    if (alias !== undefined) {
+      chain.add(alias.local);
     }
   }
-  return chain.at(-1) ?? name;
+  return [...chain].reduce((_first, current) => current, name);
 }
 
 function onwardEdges({

@@ -6,6 +6,7 @@ import {
   type SourceContext,
 } from '../../rules/analysis/constant-resolution.mts';
 import { importedCalleeName, moduleBindings } from '../../rules/analysis/subprocess-calls.mts';
+import { calledName } from './node-facts/node-facts.mts';
 import { nodesIn, propertyName, type FileBindings, type FunctionNode } from './nodes.mts';
 
 type HostKind = 'microtask' | 'timer' | 'listener' | 'callback';
@@ -130,7 +131,7 @@ export function fileBindings(
 
 function unwrappedCallee(callee: TSESTree.Node): TSESTree.Node {
   if (callee.type === AST_NODE_TYPES.SequenceExpression) {
-    return callee.expressions.at(-1) ?? callee;
+    return callee.expressions.reduce((_, expression) => expression);
   }
   return callee.type === AST_NODE_TYPES.TSAsExpression ||
     callee.type === AST_NODE_TYPES.TSNonNullExpression
@@ -251,6 +252,23 @@ function isHostNode(node: TSESTree.Node): node is Host['node'] {
   );
 }
 
+function observerShape(node: TSESTree.NewExpression): HostShape | undefined {
+  const name = calledName(node.callee);
+  return name !== undefined && OBSERVERS.has(name)
+    ? { kind: 'listener', name, candidates: node.arguments }
+    : undefined;
+}
+
+function handlerShape(node: TSESTree.Node): HostShape | undefined {
+  if (node.type !== AST_NODE_TYPES.AssignmentExpression) {
+    return undefined;
+  }
+  const name = propertyName(node.left);
+  return name !== undefined && HANDLER_PROPERTY.test(name)
+    ? { kind: 'listener', name, candidates: [node.right] }
+    : undefined;
+}
+
 export function hostShape(
   context: SourceContext,
   node: TSESTree.Node,
@@ -260,20 +278,7 @@ export function hostShape(
     const shape = callKind(context, unwrappedCallee(node.callee), bindings);
     return shape === undefined ? undefined : { ...shape, candidates: node.arguments };
   }
-  if (node.type === AST_NODE_TYPES.NewExpression) {
-    const name =
-      node.callee.type === AST_NODE_TYPES.Identifier ? node.callee.name : propertyName(node.callee);
-    return name !== undefined && OBSERVERS.has(name)
-      ? { kind: 'listener', name, candidates: node.arguments }
-      : undefined;
-  }
-  if (node.type !== AST_NODE_TYPES.AssignmentExpression) {
-    return undefined;
-  }
-  const name = propertyName(node.left);
-  return name !== undefined && HANDLER_PROPERTY.test(name)
-    ? { kind: 'listener', name, candidates: [node.right] }
-    : undefined;
+  return node.type === AST_NODE_TYPES.NewExpression ? observerShape(node) : handlerShape(node);
 }
 
 export function hostOf(
@@ -289,8 +294,7 @@ export function hostOf(
     const callback = callbackFunction(context, candidate);
     return callback !== undefined && asserts(callback) ? [callback] : [];
   });
-  if (callbacks.length === 0) {
-    return undefined;
-  }
-  return { kind: shape.kind, name: shape.name, node, callbacks };
+  return callbacks.length === 0
+    ? undefined
+    : { kind: shape.kind, name: shape.name, node, callbacks };
 }

@@ -161,7 +161,9 @@ describe('Spring properties recipes', () => {
 
     expect(read(PROPS)).toBe(text);
     expect(result.fixedFindings).toEqual([]);
-    expect(result.notes.join('\n')).toContain('mixes text and placeholders');
+    expect(result.notes).toEqual([
+      `${PROPS}:1 spring/literal-secret: left as is, the value mixes text and placeholders; change it by hand`,
+    ]);
   });
   it.each([
     [` ${env('A:hunter2')}`, ` ${env('A')}`],

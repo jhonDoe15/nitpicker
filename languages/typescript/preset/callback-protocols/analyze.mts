@@ -79,6 +79,25 @@ function callbackChildren(frame: Frame): Frame[] {
   return [...nested, ...children.map((node) => ({ ...frame, node }))];
 }
 
+function readsSnapshot(
+  call: TypeScript.CallExpression,
+  bindings: Bindings,
+  { target, contract }: { readonly target: string; readonly contract: Contract },
+): boolean {
+  const invoked = unwrap(call.expression);
+  const readName = invokedReadName(invoked);
+  return (
+    readName !== undefined &&
+    contract.snapshotReadMethods.includes(readName) &&
+    (ts.isPropertyAccessExpression(invoked) || ts.isElementAccessExpression(invoked)) &&
+    accessPath(invoked.expression, bindings) === target
+  );
+}
+
+function isListed(names: readonly string[], name: string | undefined): boolean {
+  return name !== undefined && names.includes(name);
+}
+
 function inspectSource(
   callback: FunctionLike,
   { target, contract }: { readonly target: string; readonly contract: Contract },
@@ -92,14 +111,7 @@ function inspectSource(
     if (!ts.isCallExpression(node)) {
       continue;
     }
-    const invoked = unwrap(node.expression);
-    const readName = invokedReadName(invoked);
-    if (
-      readName &&
-      contract.snapshotReadMethods.includes(readName) &&
-      (ts.isPropertyAccessExpression(invoked) || ts.isElementAccessExpression(invoked)) &&
-      accessPath(invoked.expression, bindings) === target
-    ) {
+    if (readsSnapshot(node, bindings, { target, contract })) {
       report('source-loader-does-not-merge-published-state', node, contract.callee);
     }
   }
@@ -110,10 +122,7 @@ function inspectProperty(
   { contract, target }: { readonly contract: Contract; readonly target: string | undefined },
   report: Report,
 ): void {
-  if (
-    property.name !== undefined &&
-    contract.externalPublicationCallbacks.includes(property.name)
-  ) {
+  if (isListed(contract.externalPublicationCallbacks, property.name)) {
     report('publication-owner-does-not-commit-external-state', property.node, contract.callee);
   }
   const correlated = contract.correlatedCallbacks.find((item) => item.name === property.name);
@@ -121,12 +130,7 @@ function inspectProperty(
   if (correlated && callback && callback.parameters.length <= correlated.inputIndex) {
     report('correlated-callback-declares-correlation-input', property.node, contract.callee);
   }
-  if (
-    callback &&
-    target &&
-    property.name !== undefined &&
-    contract.sourceCallbacks.includes(property.name)
-  ) {
+  if (callback && target && isListed(contract.sourceCallbacks, property.name)) {
     inspectSource(callback, { target, contract }, report);
   }
 }

@@ -22,6 +22,7 @@ const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const KOTLIN_FILE = /kotlin/iu;
 const PYTHON_FILE = /\.py$/u;
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+const STATED_TABLE = 'STATED_RULE_IDS';
 const LINE_COMMENT = /(^|[^:])\/\/[^\n]*/gmu;
 const HASH_COMMENT = /#[^\n]*/gu;
 const CATALOG_FILES: readonly string[] = [
@@ -60,13 +61,14 @@ const RULES_BUILT_FROM = new Map<string, string>([
   ]),
   [RULE_IDS.shorterCondition, 'shorter-boolean-logic'],
   [PACKAGE_RULE_IDS.unusedDependency, 'unused-declared-dependency'],
-  [STATED_RULE_IDS.repeatedFormat, 'STATED_RULE_IDS'],
-  [STATED_RULE_IDS.restatedList, 'STATED_RULE_IDS'],
-  [STATED_RULE_IDS.secondLibrary, 'STATED_RULE_IDS'],
-  [STATED_RULE_IDS.helperCopy, 'STATED_RULE_IDS'],
-  [STATED_RULE_IDS.restatedSchema, 'STATED_RULE_IDS'],
-  [STATED_RULE_IDS.repeatedCondition, 'STATED_RULE_IDS'],
+  [STATED_RULE_IDS.repeatedFormat, STATED_TABLE],
+  [STATED_RULE_IDS.restatedList, STATED_TABLE],
+  [STATED_RULE_IDS.secondLibrary, STATED_TABLE],
+  [STATED_RULE_IDS.helperCopy, STATED_TABLE],
+  [STATED_RULE_IDS.restatedSchema, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedCondition, STATED_TABLE],
   [LIST_FETCH_RULE_IDS.listItemFetch, 'LIST_FETCH_RULE_IDS'],
+  [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],
   [RULE_IDS.sharedImportsFeature, 'shared-does-not-import-features'],
   [RULE_IDS.featureCycle, 'no-production-cycles'],

@@ -180,11 +180,12 @@ function planFunction(
     : { helper, inputs: inputs.inputs };
 }
 
-function editsIn(
-  text: string,
+function claimedEdits(
+  { claimed, text }: KotlinRequest,
   sides: Pair2,
   { helper, inputs }: { helper: ExtractedFunction; inputs: Input[] },
 ): Edit[] {
+  claimed.add(helper.name);
   return partialEdits(sides, { helper, inputs }, text).map((edit) => ({
     ...edit,
     text: withLineEndingOf(text, edit.text),
@@ -209,7 +210,5 @@ export function partialExtraction(request: KotlinRequest): Attempt<{ edits: Edit
   if (planned.declined !== undefined) {
     return planned;
   }
-  const { claimed, text } = request;
-  claimed.add(planned.helper.name);
-  return { edits: editsIn(text, sides, planned) };
+  return { edits: claimedEdits(request, sides, planned) };
 }

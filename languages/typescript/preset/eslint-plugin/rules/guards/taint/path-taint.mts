@@ -3,7 +3,8 @@ import type { SourceContext } from '../../analysis/constant-resolution.mts';
 import { importedCalleeName, type ModuleBindings } from '../../analysis/subprocess-calls.mts';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapOf } from '../../typed/syntax-views.mts';
-import { CONTAINMENT_WRAPPERS, dotsSurround, removesEveryDot } from '../path-containment.mts';
+import { CONTAINMENT_WRAPPERS } from '../path-containment.mts';
+import { dotsSurround, removesEveryDot } from '../containment/dot-segments.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;

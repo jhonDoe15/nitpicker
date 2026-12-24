@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import type { TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { isReference } from '../../../../rules/typed/typescript-views.mts';
@@ -10,6 +10,7 @@ import {
   optionsAllowed,
   resolvedLookup,
   selectIncludes,
+  soleObjectArgument,
   valueOf,
   type Lookup,
   type Site,
@@ -32,9 +33,11 @@ function elementOf(
   checker: TypeScript.TypeChecker,
   type: TypeScript.Type,
 ): TypeScript.Type | undefined {
-  return checker.isArrayType(type) && isReference(type)
-    ? checker.getTypeArguments(type)[0]
-    : undefined;
+  const [element] = [type]
+    .filter(isReference)
+    .filter((reference) => checker.isArrayType(reference))
+    .flatMap((reference) => checker.getTypeArguments(reference).slice(0, 1));
+  return element;
 }
 
 function valueTypeOf(site: Site, kind: Lookup['kind']): string | undefined {
@@ -44,43 +47,44 @@ function valueTypeOf(site: Site, kind: Lookup['kind']): string | undefined {
   }
   const checker = services.program.getTypeChecker();
   const awaited = checker.getAwaitedType(services.getTypeAtLocation(site.call));
-  if (awaited === undefined) {
-    return undefined;
-  }
-  const type = kind === 'row' ? checker.getNonNullableType(awaited) : elementOf(checker, awaited);
-  const text =
-    type === undefined
-      ? undefined
-      : printedType(checker, type, services.esTreeNodeToTSNodeMap.get(site.call));
-  return text === undefined || kind === 'row' ? text : `Array<${text}>`;
+  const type =
+    awaited && (kind === 'row' ? checker.getNonNullableType(awaited) : elementOf(checker, awaited));
+  const text = type && printedType(checker, type, services.esTreeNodeToTSNodeMap.get(site.call));
+  return text && (kind === 'row' ? text : `Array<${text}>`);
+}
+
+function fitsOptions(
+  site: Site,
+  argument: TSESTree.ObjectExpression,
+  { kind, keyName }: { readonly kind: Lookup['kind']; readonly keyName: string | undefined },
+): boolean {
+  return (
+    keyName !== undefined &&
+    optionsAllowed(site, argument, kind === 'row' ? ROW_OPTIONS : LIST_OPTIONS) &&
+    selectIncludes(valueOf(argument, SELECT), keyName)
+  );
 }
 
 export function prismaLookup(site: Site): Lookup | undefined {
   const { call, orm, context } = site;
-  const [argument] = call.arguments;
-  const { callee } = call;
   const kind = ROW_METHODS.has(orm.method) ? 'row' : 'list';
+  const found = soleObjectArgument(call);
   if (
     (kind === 'list' && orm.method !== 'findMany') ||
-    call.arguments.length !== 1 ||
-    argument?.type !== AST_NODE_TYPES.ObjectExpression ||
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    found === undefined ||
     !hasNoMiddleware(orm) ||
     EXTENSIONS.test(context.sourceCode.text)
   ) {
     return undefined;
   }
+  const { argument, callee } = found;
   const keyed = keyedWhere(site, valueOf(argument, WHERE));
-  const allowed = kind === 'row' ? ROW_OPTIONS : LIST_OPTIONS;
   return resolvedLookup(site, {
     callee,
     keyed,
     kind,
     rename: 'findMany',
-    optionsFit:
-      keyed !== undefined &&
-      optionsAllowed(site, argument, allowed) &&
-      selectIncludes(valueOf(argument, SELECT), keyed.keyName),
+    optionsFit: fitsOptions(site, argument, { kind, keyName: keyed?.keyName }),
     keyText: (name, part) => `${name}: { in: ${part} }`,
     valueTypeOf,
   });

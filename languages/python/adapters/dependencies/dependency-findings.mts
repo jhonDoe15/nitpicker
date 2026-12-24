@@ -8,7 +8,7 @@ import { readImportsReport } from '../analysis/python-coupling.mts';
 import { snapshotScope } from '../test-runs/test-failures.mts';
 import { impliedDistributions, topLevelImports } from './python-frameworks.mts';
 import { probedTops, unresolvedImportFindings } from '../imports/unresolved-imports.mts';
-import { topPackage } from '../imports/import-names.mts';
+import { topPackage } from '../../libraries/import-names.mts';
 import {
   normalizeRequirementName,
   readPythonDependencies,

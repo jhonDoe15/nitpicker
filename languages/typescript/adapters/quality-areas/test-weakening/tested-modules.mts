@@ -41,7 +41,7 @@ function changedTestPaths(
       .map(({ to }) => to),
     base: entries
       .filter(
-        ({ status, from }) => !['A', 'C'].includes(status[0] ?? '') && layout.isTestFile(from),
+        ({ status, from }) => !['A', 'C'].includes(status.slice(0, 1)) && layout.isTestFile(from),
       )
       .map(({ from }) => from),
   };

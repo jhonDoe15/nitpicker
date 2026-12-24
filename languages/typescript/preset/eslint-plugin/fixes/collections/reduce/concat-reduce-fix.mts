@@ -7,23 +7,26 @@ import { asExpressionBody, expressionText, reduceSite, rewrittenCall } from './r
 import { hasProperty } from '../../../rules/support/checked-types.mts';
 import { isPlainConcatArgument } from './type-proofs.mts';
 
-function isOnlyConcat(
-  node: TSESTree.Node,
-  accumulator: TSESTree.Node | undefined,
-): node is TSESTree.CallExpression {
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const { callee } = node;
+function isConcatOf(callee: TSESTree.Expression, accumulator: TSESTree.Node | undefined): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
     !callee.optional &&
-    !node.optional &&
-    node.typeArguments === undefined &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
     callee.property.name === 'concat' &&
-    callee.object === accumulator &&
+    callee.object === accumulator
+  );
+}
+
+function isOnlyConcat(
+  node: TSESTree.Node,
+  accumulator: TSESTree.Node | undefined,
+): node is TSESTree.CallExpression {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    !node.optional &&
+    node.typeArguments === undefined &&
+    isConcatOf(node.callee, accumulator) &&
     node.arguments.length === 1 &&
     node.arguments[0]?.type !== AST_NODE_TYPES.SpreadElement
   );

@@ -95,7 +95,7 @@ function dependencyMap(
               isDynamicDependency(dependency) ||
               evidence.dynamicImports.has(dependency.module ?? '');
             return {
-              target: normalizePath(dependency.resolved ?? ''),
+              target: normalizePath(String(dependency.resolved)),
               kind: !dynamic && isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime',
               dynamic,
             };
@@ -122,12 +122,16 @@ function referencedBridges(
   });
 }
 
+function isModuleList(value: unknown): value is readonly GraphModule[] {
+  return Array.isArray(value);
+}
+
 function modulesOf(graph: Graph | undefined): readonly GraphModule[] {
   const modules = graph?.modules;
-  if (!Array.isArray(modules)) {
+  if (!isModuleList(modules)) {
     throw new TypeError('Expected a dependency-cruiser graph with a modules array');
   }
-  return graph?.modules ?? [];
+  return modules;
 }
 
 export async function loadModuleSources(

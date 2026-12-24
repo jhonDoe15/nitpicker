@@ -138,11 +138,9 @@ describe('a stack frame whose URL has a stray percent sign', () => {
     });
     const location = `file://${file}`;
 
-    expect(incompatiblePackageMessage(stackAt(location), { cwd: root, major: 10 })).toBe(
-      incompatiblePackageMessage(stackAt(file), { cwd: root, major: 10 }),
-    );
-    expect(incompatiblePackageMessage(stackAt(location), { cwd: root, major: 10 })).not.toBe(
-      undefined,
-    );
+    const expected = MESSAGE.replace('@typescript-eslint/utils', '@typescript-eslint/100%-utils');
+
+    expect(incompatiblePackageMessage(stackAt(location), { cwd: root, major: 10 })).toBe(expected);
+    expect(incompatiblePackageMessage(stackAt(file), { cwd: root, major: 10 })).toBe(expected);
   });
 });

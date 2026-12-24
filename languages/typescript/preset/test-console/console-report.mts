@@ -84,7 +84,7 @@ function isMessageLine(line: string): boolean {
 }
 
 function withoutGroupIndent(lines: string[]): string[] {
-  const indent = /^\s*/u.exec(lines[0] ?? '')?.[0] ?? '';
+  const indent = String(/^\s*/u.exec(String(lines[0]))?.[0]);
   return lines.map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line));
 }
 

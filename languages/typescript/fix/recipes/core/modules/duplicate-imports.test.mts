@@ -30,6 +30,8 @@ describe('duplicateImportsRecipe', () => {
       "import { a } from './x';\nimport { z } from './z';\nimport { b } from './x';\n",
       "import { a, b } from './x';\nimport { z } from './z';\n",
     ],
+    ["import './x';\nimport './x';\n", "import './x';\n"],
+    ["import { a } from './x'\nimport { b } from './x'\n", "import { a, b } from './x'\n"],
   ])('merges %j', (text, expected) => {
     expect(applied(duplicateImportsRecipe, text)).toEqual({ text: expected, notes: [] });
   });
@@ -54,6 +56,11 @@ describe('duplicateImportsRecipe', () => {
     ],
     ["import { a } from './x';\nimport { /* why */ b } from './x';\n", 2, COMMENT],
     ["import { a } from './x';\n// @ts-expect-error\nimport { b } from './x';\n", 3, COMMENT],
+    [
+      "declare module 'm' {\n  import { a } from './x';\n  import { b } from './x';\n}\n",
+      3,
+      'the earlier import of the module was not found',
+    ],
   ])('leaves %j with a note', (text, line, reason) => {
     const fixed = applied(duplicateImportsRecipe, text);
 

@@ -7,7 +7,7 @@ import {
   isDeclared,
   isGeneratedModule,
   topPackage,
-} from './import-names.mts';
+} from '../../libraries/import-names.mts';
 import { createModuleFiles } from './module-files.mts';
 import type {
   ImportsByFile,

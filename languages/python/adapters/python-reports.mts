@@ -11,7 +11,7 @@ import { applyPythonExceptions } from './configuration/python-exceptions.mts';
 import type { ExceptionEntry } from './configuration/python-exceptions.mts';
 import { RULES_REPORT, readRegexSites } from './analysis/python-ast-rules.mts';
 import { FORMAT_REPORT, MANIFEST_REPORT, RUFF_REPORT } from './python-tools.mts';
-import { COVERAGE_REPORT } from './test-runs/test-step.mts';
+import { COVERAGE_REPORT } from './execution/test-step.mts';
 import { TYPES_REPORT } from './python-types.mts';
 import { isGeneratedPython } from '../libraries/generated-files.mts';
 import { readFactImports } from './facts/python-facts.mts';

@@ -45,6 +45,37 @@ describe('rustDepthFindings', () => {
     });
   });
 
+  it('reports enum variants grouped the same way in two files', () => {
+    const lib: RustSource = { path: 'src/lib.rs', text: '', test: false, testLines: [] };
+    const type = {
+      id: 'shop::Method',
+      file: lib.path,
+      name: 'Method',
+      line: 1,
+      kind: 'enum',
+      exported: true,
+      cases: ['Card', 'Cash', 'Paypal'],
+    };
+    const decision = { subject: type.id, groups: [['Card', 'Paypal']], line: 4 };
+    const callables = [SERVICE, lib].map(({ path }) => ({
+      id: path,
+      file: path,
+      name: 'online',
+      line: 3,
+      kind: 'function',
+      exported: false,
+      decisions: [decision],
+    }));
+    const report = { design: { types: [type], callables } };
+    const [finding, ...rest] = rustDepthFindings(report, [SERVICE, lib], {});
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({
+      rule: 'repeated-policy-decision',
+      path: lib.path,
+      classification: 'descriptive',
+    });
+  });
+
   it('leaves out a module the project lists as an exception, and a report without rows', () => {
     const exceptions = [{ rule: 'shallow-module', paths: [SERVICE.path], reason: 'facade' }];
     expect(rustDepthFindings({ depth: [ROW] }, [SERVICE], { exceptions })).toEqual([]);

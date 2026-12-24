@@ -11,15 +11,27 @@ function unwrapChain(node: MaybeNode): MaybeNode {
   return node?.type === AST_NODE_TYPES.ChainExpression ? node.expression : node;
 }
 
+function isNullLiteral(node: MaybeNode): boolean {
+  return node?.type === AST_NODE_TYPES.Literal && node.value === null && node.raw === 'null';
+}
+
+function isUndefinedName(node: MaybeNode): boolean {
+  return node?.type === AST_NODE_TYPES.Identifier && node.name === UNDEFINED;
+}
+
+function isVoidLiteral(node: MaybeNode): boolean {
+  return (
+    node?.type === AST_NODE_TYPES.UnaryExpression &&
+    node.operator === 'void' &&
+    node.argument.type === AST_NODE_TYPES.Literal
+  );
+}
+
 export function nullishName(node: MaybeNode): 'null' | typeof UNDEFINED | undefined {
-  if (node?.type === AST_NODE_TYPES.Literal && node.value === null && node.raw === 'null') {
+  if (isNullLiteral(node)) {
     return 'null';
   }
-  if (node?.type === AST_NODE_TYPES.Identifier && node.name === UNDEFINED) {
-    return UNDEFINED;
-  }
-  const isVoid = node?.type === AST_NODE_TYPES.UnaryExpression && node.operator === 'void';
-  return isVoid && node.argument.type === AST_NODE_TYPES.Literal ? UNDEFINED : undefined;
+  return isUndefinedName(node) || isVoidLiteral(node) ? UNDEFINED : undefined;
 }
 
 export function isNumber(node: MaybeNode, expected: number): boolean {
@@ -36,18 +48,19 @@ export function lengthName(node: MaybeNode): string | undefined {
   return name !== undefined && LENGTH_NAMES.has(name) ? name : undefined;
 }
 
-export function isEmptyLiteral(node: MaybeNode): boolean {
-  if (node?.type === AST_NODE_TYPES.ArrayExpression) {
-    return node.elements.length === 0;
-  }
-  if (node?.type === AST_NODE_TYPES.Literal) {
-    return node.value === '';
-  }
+function isEmptyTemplate(node: MaybeNode): boolean {
   return (
     node?.type === AST_NODE_TYPES.TemplateLiteral &&
     node.expressions.length === 0 &&
     node.quasis[0]?.value.cooked === ''
   );
+}
+
+export function isEmptyLiteral(node: MaybeNode): boolean {
+  if (node?.type === AST_NODE_TYPES.ArrayExpression) {
+    return node.elements.length === 0;
+  }
+  return node?.type === AST_NODE_TYPES.Literal ? node.value === '' : isEmptyTemplate(node);
 }
 
 const ORDERED = new Map<string, { lengthOnLeft: boolean; bound: number }>([
@@ -59,25 +72,35 @@ const ORDERED = new Map<string, { lengthOnLeft: boolean; bound: number }>([
 
 const UNEQUAL = new Set(['!==', '!=']);
 
+function sized({ subject, bound }: Comparison, expected: number): Comparison | undefined {
+  return lengthName(subject) !== undefined && isNumber(bound, expected)
+    ? { subject, bound }
+    : undefined;
+}
+
+function unequalToZero(node: TSESTree.BinaryExpression): Comparison | undefined {
+  if (!UNEQUAL.has(node.operator)) {
+    return undefined;
+  }
+  const comparison =
+    lengthName(node.left) === undefined
+      ? { subject: node.right, bound: node.left }
+      : { subject: node.left, bound: node.right };
+  return sized(comparison, 0);
+}
+
 export function nonEmptyComparison(node: MaybeNode): Comparison | undefined {
   if (node?.type !== AST_NODE_TYPES.BinaryExpression) {
     return undefined;
   }
   const ordered = ORDERED.get(node.operator);
-  if (ordered) {
-    const [subject, bound]: readonly [TSESTree.Node, TSESTree.Node] = ordered.lengthOnLeft
-      ? [node.left, node.right]
-      : [node.right, node.left];
-    return lengthName(subject) !== undefined && isNumber(bound, ordered.bound)
-      ? { subject, bound }
-      : undefined;
+  if (ordered === undefined) {
+    return unequalToZero(node);
   }
-  if (!UNEQUAL.has(node.operator)) {
-    return undefined;
-  }
-  const [subject, bound]: readonly [TSESTree.Node, TSESTree.Node] =
-    lengthName(node.left) === undefined ? [node.right, node.left] : [node.left, node.right];
-  return lengthName(subject) !== undefined && isNumber(bound, 0) ? { subject, bound } : undefined;
+  const comparison = ordered.lengthOnLeft
+    ? { subject: node.left, bound: node.right }
+    : { subject: node.right, bound: node.left };
+  return sized(comparison, ordered.bound);
 }
 
 export function presenceComparison(

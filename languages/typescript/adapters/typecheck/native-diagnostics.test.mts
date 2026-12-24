@@ -4,6 +4,8 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveTool } from '../../../../core/tooling/tool-resolution.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
+import { apiConstructorOf } from './native-api.mts';
 import { apiEntry, nativeDiagnostics, ownNativeDiagnostics } from './native-diagnostics.mts';
 import { formatDiagnostic, loadTypeScript } from './typescript-program.mts';
 
@@ -257,5 +259,38 @@ describe('the entry of a project own TypeScript 7 API', () => {
       'code',
       'MODULE_NOT_FOUND',
     );
+  });
+});
+
+describe('the native API and its diagnostics', () => {
+  it('refuses a module without an API class', () => {
+    expect(() => apiConstructorOf({})).toThrow(
+      new TypeError('The TypeScript 7 API module has no API class'),
+    );
+  });
+
+  it('lowers the path of a file on a file system that ignores case', async () => {
+    const configPath = writeConfig('tsconfig.case.json', STRICT);
+    const sys = { ...ts.sys, useCaseSensitiveFileNames: false };
+
+    const found = await nativeDiagnostics({
+      ts: { ...ts, sys },
+      configPath,
+      projectRoot: root,
+      engineHint: true,
+    });
+
+    const lowered = path.join(root, 'src/assign.ts').toLowerCase();
+    const paths = (found.diagnostics ?? []).map(({ file }) => fieldOf(file, 'path'));
+    expect(paths.filter((each) => each === lowered)).toEqual([lowered]);
+  });
+
+  it('stops on a diagnostic in a file that cannot be read', async () => {
+    const configPath = writeConfig('tsconfig.unread.json', STRICT);
+    const sys = { ...ts.sys, readFile: () => undefined };
+
+    await expect(
+      nativeDiagnostics({ ts: { ...ts, sys }, configPath, projectRoot: root, engineHint: true }),
+    ).rejects.toThrow(/^TypeScript 7 reported a diagnostic in .*, which cannot be read$/u);
   });
 });

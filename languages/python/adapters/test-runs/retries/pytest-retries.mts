@@ -3,7 +3,7 @@ import {
   missingProjectConfig as untypedMissing,
   precedenceLayers as untypedLayers,
 } from '../../../../../shared/conventions/tool-precedence.mts';
-import { toolLayers } from '../../project-tools/project-tool-layers.mts';
+import { toolLayers } from '../../project-tools/layers/project-tool-layers.mts';
 import { readPytestOptions, shellWords } from '../pytest-pins.mts';
 import { textOf, hasField } from '../../../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../../../shared/values/config-types.mts';

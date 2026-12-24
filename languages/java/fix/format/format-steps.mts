@@ -1,8 +1,12 @@
 import { fixerError, fixSpawn } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
-import { rewriteFormatted } from '../../../../core/fix/tool-steps/format-rewrite.mts';
+import {
+  rewriteFormatted,
+  type RewriteOptions,
+} from '../../../../core/fix/tool-steps/format-rewrite.mts';
 import { toolPrecedenceOf } from '../../../../core/fix/tool-steps/tool-precedence.mts';
 import type { FixFile, FixStep, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
+import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import {
   javaFormatterFlags,
@@ -27,6 +31,7 @@ export type FormatSettings = {
   readonly config: unknown;
   readonly writer: FixWriter;
   readonly allFiles: boolean;
+  readonly selectedRules: readonly string[];
   readonly environment?: Environment | undefined;
   readonly executeFixCommand: unknown;
 };
@@ -34,15 +39,20 @@ type FormatStep = {
   readonly files: readonly FixFile[];
   readonly plan: FormatterPlan;
   readonly touchedLinesOnly: boolean;
-  readonly formatWith: (classpaths: Classpaths) => unknown;
+  readonly formatWith: (classpaths: Classpaths) => RewriteOptions['format'];
   readonly refuted?: () => readonly string[];
 };
+type RewriteScope = Pick<
+  RewriteOptions,
+  'projectRoot' | 'repositoryRoot' | 'mergeBaseSha' | 'writer' | 'allFiles'
+>;
 type Planned = FixStep & { readonly step: FormatStep | undefined };
 
 const JAVA_FILE = /\.java$/u;
 const KOTLIN_FILE = /\.kt$/u;
 const CONVENTIONS = 'conventions';
 const FORMATTER = 'formatter';
+const KTFMT_RULE = 'ktfmt/format';
 const NO_JAVA_FORMATTER =
   'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them';
 const BUILD_JAVA_FORMATTER =
@@ -104,6 +114,39 @@ function kotlinTools(settings: FormatSettings): unknown {
   });
 }
 
+function namesJavaFormatter({ headPolicy, selectedRules }: FormatSettings): boolean {
+  const style = textOf(javaStyle(fieldOf(headPolicy, CONVENTIONS)));
+  const tool = textOf(fieldOf(fieldOf(JAVA_FORMATTERS, style), 'tool'));
+  return selectedRules.includes(`${tool}/format`);
+}
+
+function runsKtfmtOrFails(settings: FormatSettings): boolean {
+  try {
+    return fieldOf(kotlinTools(settings), FORMATTER) === 'ktfmt';
+  } catch {
+    return true;
+  }
+}
+
+function namesKotlinFormatter(settings: FormatSettings, files: readonly FixFile[]): boolean {
+  return (
+    settings.selectedRules.includes(KTFMT_RULE) &&
+    files.some(({ path: name }) => KOTLIN_FILE.test(name)) &&
+    runsKtfmtOrFails(settings)
+  );
+}
+
+export function namedFormatterFiles(
+  settings: FormatSettings,
+  files: readonly FixFile[],
+): readonly FixFile[] {
+  const patterns = [
+    ...(namesJavaFormatter(settings) ? [JAVA_FILE] : []),
+    ...(namesKotlinFormatter(settings, files) ? [KOTLIN_FILE] : []),
+  ];
+  return files.filter(({ path: name }) => patterns.some((pattern) => pattern.test(name)));
+}
+
 function kotlinStep(
   settings: FormatSettings,
   files: readonly FixFile[],
@@ -161,24 +204,24 @@ function plannedSteps(settings: FormatSettings, files: readonly FixFile[]): Plan
   ];
 }
 
-function applyStep(step: FormatStep, classpaths: Classpaths, scope: object): FixStep {
+function applyStep(step: FormatStep, classpaths: Classpaths, scope: RewriteScope): FixStep {
   try {
-    const rewritten = callUntyped(rewriteFormatted, {
+    const rewritten = rewriteFormatted({
       ...scope,
       files: step.files,
       format: step.formatWith(classpaths),
-      touchedLinesOnly: step.touchedLinesOnly,
+      ...(step.touchedLinesOnly ? { touchedLinesOnly: true } : {}),
       keepLineEndings: true,
       tool: step.plan.label,
     });
-    const notes = textsOf(callUntyped(formatNotes, step.plan.label, rewritten));
+    const notes = formatNotes(step.plan.label, rewritten);
     return { toolErrors: [], notes: [...notes, ...(step.refuted?.() ?? [])] };
   } catch (error) {
     return fixerErrors(step.plan.operation, error);
   }
 }
 
-function rewriteScope(settings: FormatSettings, mergeBaseSha: string | undefined): object {
+function rewriteScope(settings: FormatSettings, mergeBaseSha: string | undefined): RewriteScope {
   const { projectRoot, repositoryRoot, writer, allFiles } = settings;
   return { projectRoot, repositoryRoot, mergeBaseSha, writer, allFiles };
 }

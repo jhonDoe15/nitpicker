@@ -71,7 +71,9 @@ function rootsOf(manifest: ProjectManifest, kind: CodeKind, kotlin: boolean): st
   return [
     ...(manifest[SOURCE_ROOT_KEYS[kind]] ?? []),
     ...(kotlin ? (manifest[KOTLIN_ROOT_KEYS[kind]] ?? []) : []),
-  ].filter((root) => !OUTSIDE_SOURCES.test(root));
+  ]
+    .map((root) => (root === '' ? root : path.posix.normalize(root)))
+    .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
 
 function projectCodeFiles(

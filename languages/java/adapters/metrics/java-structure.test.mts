@@ -485,7 +485,7 @@ describe('source roots outside the project', () => {
 
     expect(
       readJavaFileLimitFindings(path.join(outer, 'app'), {
-        manifest: { sourceRoots: ['../other'] },
+        manifest: { sourceRoots: ['../other', 'src/../../other', './../other'] },
         kotlin: false,
       }),
     ).toEqual([]);

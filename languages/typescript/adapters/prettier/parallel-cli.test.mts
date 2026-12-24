@@ -1,28 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { toolBinaryPath } from '../typed/tooling.mts';
 import { exclusionIgnoreLines, listUnformattedInParallel } from './parallel-cli.mts';
-import { writeFileTree } from '../test-support/file-tree.mts';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 
 const toolPath = toolBinaryPath('prettier', { bin: 'bin/prettier.cjs' });
-const temporaryRoots: string[] = [];
+const project = scratchTrees('nitpicker-prettier-parallel-');
 const UNFORMATTED = 'export const value = {a:1}\n';
 const patterns = ['src/**/*.{ts,mjs,json}', 'tests/**/*.ts', '*.{ts,json}'];
-
-afterAll(() => {
-  for (const root of temporaryRoots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function project(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-prettier-parallel-'));
-  temporaryRoots.push(root);
-  writeFileTree(root, files);
-  return root;
-}
 
 function policyProject(files: Readonly<Record<string, string>>): string {
   return project({
@@ -179,4 +165,18 @@ describe('exclusionIgnoreLines', () => {
       expect(linesFor([glob])).toBeUndefined();
     },
   );
+});
+
+describe('an exclusion next to a pattern without a glob', () => {
+  it('becomes an ignore line', () => {
+    const projectRoot = project({ 'src/a.ts': '', 'gen/b.ts': '' });
+
+    expect(exclusionIgnoreLines(['gen/**'], { projectRoot, patterns: ['src/a.ts'] })).toEqual([
+      '/gen/**',
+    ]);
+  });
+
+  it('is not translated under a project root that is not absolute', () => {
+    expect(exclusionIgnoreLines(['gen/**'], { projectRoot: '.', patterns: [] })).toBeUndefined();
+  });
 });

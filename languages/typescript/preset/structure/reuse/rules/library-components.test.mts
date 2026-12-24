@@ -261,4 +261,19 @@ describe('redefined-library-component', () => {
 
     expect(redefined(files, { exceptions: [exception] })).toEqual([]);
   });
+
+  it('names the first package by name when two are used by as many files', () => {
+    const from = (library: string, name: string) =>
+      `import { Card } from '${library}';\nexport const ${name} = () => <Card />;\n`;
+    const files = {
+      'src/a.tsx': from('@other/kit', 'A'),
+      'src/b.tsx': from('@acme/ui', 'B'),
+      'src/card.tsx': ownCard,
+    };
+
+    expect(redefined(files, {}, { '@acme/ui': '1', '@other/kit': '1' })[0]?.message).toBe(
+      `Card is already rendered from @acme/ui in 1 file. Use that one. ` +
+        exceptionHint('redefined-library-component', 'src/card.tsx'),
+    );
+  });
 });

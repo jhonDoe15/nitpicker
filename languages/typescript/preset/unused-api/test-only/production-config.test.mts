@@ -125,4 +125,14 @@ describe('the entries that are test files', () => {
     expect(withoutRunnable[0]).toBe('src/**/__tests__/**');
     expect(withRunnable.length).toBe(withoutRunnable.length + 1);
   });
+
+  it('keeps a workspace config that names no entry as it is', () => {
+    const layout = resolveLayoutFor({ layout: {} });
+    const config = layoutKnipProductionConfig(
+      { entry: [], project: [], workspaces: { 'packages/lib': { ignore: ['x'] } } },
+      layout,
+    );
+
+    expect(config['workspaces']).toEqual({ 'packages/lib': { ignore: ['x'] } });
+  });
 });

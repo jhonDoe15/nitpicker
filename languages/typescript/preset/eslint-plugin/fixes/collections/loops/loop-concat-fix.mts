@@ -29,12 +29,12 @@ function isSingleValue(context: Context, argument: TSESTree.Node): boolean {
   return argument.type === AST_NODE_TYPES.Literal || isAppendedAsOne(context, argument);
 }
 
-function concatStatement(context: Context, write: Write, name: string): string | undefined {
+function appendStatement(
+  context: Context,
+  write: Write,
+  { argument, name }: { readonly argument: TSESTree.Node; readonly name: string },
+): string | undefined {
   const { sourceCode } = context;
-  const [argument] = write.tail;
-  if (argument === undefined) {
-    return undefined;
-  }
   const items =
     argument.type === AST_NODE_TYPES.ArrayExpression ? literalItems(argument) : undefined;
   if (argument.type === AST_NODE_TYPES.ArrayExpression) {
@@ -53,6 +53,13 @@ function concatStatement(context: Context, write: Write, name: string): string |
   return item !== undefined && hasDenseDefiniteArrayType(context, argument)
     ? `for (const ${item} of ${expressionText(sourceCode, argument)}) ${name}.push(${item});`
     : undefined;
+}
+
+function concatStatement(context: Context, write: Write, name: string): string | undefined {
+  const [statement] = write.tail.map((argument) =>
+    appendStatement(context, write, { argument, name }),
+  );
+  return statement;
 }
 
 export function loopConcatFix(context: Context, variable: Variable): FixPlans | undefined {

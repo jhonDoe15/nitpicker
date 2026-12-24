@@ -18,7 +18,8 @@ export function isTypeScriptFile(filename: string): boolean {
 export function indentOf(sourceCode: SourceCode, node: TSESTree.Node): string {
   const start = node.range[0];
   const lineStart = sourceCode.text.lastIndexOf('\n', start - 1) + 1;
-  return /^[ \t]*/u.exec(sourceCode.text.slice(lineStart, start))?.[0] ?? '';
+  const lead = sourceCode.text.slice(lineStart, start);
+  return lead.slice(0, lead.length - lead.replace(/^[ \t]*/u, '').length);
 }
 
 export function spliced(

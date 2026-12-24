@@ -515,6 +515,64 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="MovingImageInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.">
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $unpinned := function($s) {
+      exists($s/self::StringLiteral[not(contains(@ConstValue, '@'))][not(starts-with(@ConstValue, 'localhost/'))]
+               [matches(@ConstValue, ':latest$')
+                or matches(@ConstValue,
+                     '^([a-zA-Z0-9.-]+(:[0-9]+)?/)?([a-z0-9._-]+/)*[a-z][a-z0-9._-]*$')])
+    },
+    $isName := function($e) {
+      exists($e/self::MethodCall[@MethodName = 'parse'][*[1][pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+      or exists($e/self::ConstructorCall[ClassType[pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+    },
+    $direct := function($e) {
+      let $base := $e/descendant-or-self::*
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]]
+      return $base/self::StringLiteral
+        | $base[$isName(.)]/ArgumentList[@Size = 1]/StringLiteral
+        | $base/self::MethodCall[@MethodName = 'withTag']/ArgumentList/StringLiteral[@ConstValue = 'latest']
+    },
+    $declared := function($v) {
+      let $n := $v/@Name,
+          $ids := $v/ancestor::CompilationUnit//VariableId[@Name = $n],
+          $assigned := $v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n]
+      return $ids[count($ids) = 1 and empty($assigned)]/parent::VariableDeclarator
+        [parent::LocalVariableDeclaration or parent::FieldDeclaration[pmd-java:modifiers() = 'final']]
+    },
+    $held := function($e) {
+      for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[$isName(.) or self::ArgumentList
+                             or self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]],
+          $d in $declared($v)
+      return $direct($d/*[not(self::VariableId)][1])
+    },
+    $isLibrary := function($type) {
+      let $n := $type/@SimpleName,
+          $imports := $type/ancestor::CompilationUnit/ImportDeclaration[contains(@ImportedName, 'testcontainers')]
+      return exists($type/self::ClassType[pmd-java:typeIs('org.testcontainers.containers.GenericContainer')])
+        and (contains(string($type/@PackageQualifier), 'testcontainers')
+             or exists($imports[@ImportOnDemand = false()][ends-with(@ImportedName, concat('.', $n))])
+             or (exists($imports[@ImportOnDemand = true()])
+                 and empty($type/ancestor::CompilationUnit//ClassDeclaration[@SimpleName = $n])))
+    },
+    $started := //ConstructorCall[ClassType[$isLibrary(.)]][empty(AnonymousClassDeclaration)]/ArgumentList[@Size = 1]/*[1]
+      | //ClassDeclaration[ExtendsList/ClassType[$isLibrary(.)]]/ClassBody/ConstructorDeclaration
+          //ExplicitConstructorInvocation[@Super = true()]/ArgumentList[@Size = 1]/*[1]
+return
+  for $image in $started
+  return ($direct($image) | $held($image))[$unpinned(.)]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="NegativeWaitInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Do not prove that something does not happen by waiting out a delay: after(ms).never() and during(...) pass only after the full wait, so the test is slow and depends on the timing. Give the code a Clock or a scheduler the test controls, move it past the delay and assert at once.">
     <priority>2</priority>

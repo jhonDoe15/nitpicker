@@ -22,7 +22,8 @@ const TIMEOUT_MS = 30_000;
 
 function extensionGlob(extensions: readonly string[]): string {
   const names = extensions.map((extension) => extension.replace(/^\./u, ''));
-  return names.length === 1 ? (names[0] ?? '') : `{${names.join(',')}}`;
+  const list = names.join(',');
+  return names.length === 1 ? list : `{${list}}`;
 }
 
 function folderGlob(folder: string, { extensions, recursive }: FolderShape): string {

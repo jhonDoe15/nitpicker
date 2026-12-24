@@ -1,6 +1,7 @@
 //! `no-unsafe-path-join`: an `fs` call or `res.sendFile` on a path built from a parameter with no containment
 //! check on the variable that holds it.
 mod containment;
+mod guard_calls;
 mod listed;
 mod references;
 mod sources;

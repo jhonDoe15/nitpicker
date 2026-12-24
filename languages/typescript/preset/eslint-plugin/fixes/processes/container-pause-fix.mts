@@ -3,6 +3,7 @@ import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { containsNode } from '../support/nodes.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../support/ranges.mts';
 import { isDeclared } from '../support/scope.mts';
+import { largest, smallest } from '../../../../../../shared/lists/lists.mts';
 
 type PausedWork = {
   readonly subject: string;
@@ -54,35 +55,55 @@ function movesOut(sourceCode: SourceCode, statement: TSESTree.Node): boolean {
   );
 }
 
-function pausedWork(sourceCode: SourceCode, call: TSESTree.CallExpression): PausedWork | undefined {
+type Awaited = {
+  readonly statement: TSESTree.ExpressionStatement;
+  readonly body: readonly TSESTree.Node[];
+};
+
+function isStatementList(
+  node: TSESTree.Node | undefined,
+): node is TSESTree.BlockStatement | TSESTree.Program {
+  return node?.type === AST_NODE_TYPES.BlockStatement || node?.type === AST_NODE_TYPES.Program;
+}
+
+function awaitedStatement(call: TSESTree.CallExpression): Awaited | undefined {
   const statement = call.parent.parent;
   const block = statement?.parent;
-  const isAwaited =
-    call.parent.type === AST_NODE_TYPES.AwaitExpression &&
+  return call.parent.type === AST_NODE_TYPES.AwaitExpression &&
     statement?.type === AST_NODE_TYPES.ExpressionStatement &&
-    (block?.type === AST_NODE_TYPES.BlockStatement || block?.type === AST_NODE_TYPES.Program);
-  if (!isAwaited || call.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    isStatementList(block)
+    ? { statement, body: block.body }
+    : undefined;
+}
+
+function isMovable(sourceCode: SourceCode, between: readonly TSESTree.Node[]): boolean {
+  return between.length > 0 && !between.some((item) => movesOut(sourceCode, item));
+}
+
+function pausedWork(sourceCode: SourceCode, call: TSESTree.CallExpression): PausedWork | undefined {
+  const site = awaitedStatement(call);
+  if (site === undefined || call.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
+  const { statement, body } = site;
   const subject = sourceCode.getText(call.callee.object);
-  const body: readonly TSESTree.Node[] = block.body;
   const index = body.indexOf(statement);
   const last = body.findIndex(
     (candidate, position) => position > index && unpausedSubject(sourceCode, candidate) === subject,
   );
   const closing = body[last];
   const between = closing === undefined ? [] : body.slice(index + 1, last);
-  const isMovable = between.length > 0 && !between.some((item) => movesOut(sourceCode, item));
-  return isMovable && closing !== undefined
+  return closing !== undefined && isMovable(sourceCode, between)
     ? { subject, between, range: [statement.range[0], closing.range[1]] }
     : undefined;
 }
 
 function workText(sourceCode: SourceCode, between: readonly TSESTree.Node[]): string {
-  const start = between[0]?.range[0] ?? 0;
+  const start = smallest(between.map((item) => item.range[0]));
+  const end = largest(between.map((item) => item.range[1]));
   const lineStart = sourceCode.text.lastIndexOf('\n', start - 1) + 1;
   const isIndented = /^[ \t]*$/u.test(sourceCode.text.slice(lineStart, start));
-  return sourceCode.text.slice(isIndented ? lineStart : start, between.at(-1)?.range[1]);
+  return sourceCode.text.slice(isIndented ? lineStart : start, end);
 }
 
 export function pauseFix(
