@@ -1,3 +1,5 @@
+import { textOf } from '../../../../shared/values/readers.mts';
+
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu;
 const IMPORT_PATH = String.raw`(?:[\w.]+\s+)?"[^"\n]*"`;
 const DECLARATION_LINE = new RegExp(
@@ -13,7 +15,7 @@ export function goImportsOnly(fragment: string): boolean {
   const [first, ...rest] = text.split('\n');
   return (
     IMPORT_WORD.test(text) &&
-    LINE_TAIL.test(first ?? '') &&
+    LINE_TAIL.test(textOf(first)) &&
     rest.every((line) => DECLARATION_LINE.test(line.trim()))
   );
 }

@@ -52,22 +52,18 @@ export function validateLayout(
   for (const [key, value] of Object.entries(layout)) {
     if (LAYOUT_KEYS.includes(key) && !allowed.includes(key)) {
       throw configError(
-        `"layout.${key}" is not supported with "preset": "${String(preset)}": it describes TypeScript source folders. Layout keys with ${String(preset)}: ${keyList(allowed)}`,
+        `"layout.${key}" is not supported with "preset": "${String(preset)}": it describes TypeScript source folders. Layout keys with ${String(preset)}: ${allowed.join(', ')}`,
       );
     }
     validateLayoutEntry(key, value, allowed);
   }
 }
 
-function keyList(keys: readonly string[]): string {
-  return keys.length === 0 ? 'none yet' : keys.join(', ');
-}
-
 function validateLayoutEntry(key: string, value: unknown, allowed: readonly string[]): void {
   if (!allowed.includes(key)) {
     const suggestion = didYouMean(key, allowed);
     throw configError(
-      `unknown layout key "${key}"${suggestion === '' ? `. Allowed layout keys: ${keyList(allowed)}` : suggestion}`,
+      `unknown layout key "${key}"${suggestion === '' ? `. Allowed layout keys: ${allowed.join(', ')}` : suggestion}`,
     );
   }
   validateStringArray(value, `layout.${key}`);

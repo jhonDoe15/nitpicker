@@ -162,6 +162,21 @@ describe('rewriteFormatted', () => {
 
     expect(outcome.rewritten).toEqual(['renamed.txt']);
   });
+  it('reads the base under the same name when a file names no old path', () => {
+    const repository = topic({ 'a.txt': 'a\n' }, { 'a.txt': 'a  \n' });
+
+    const outcome = rewriteFormatted({
+      projectRoot: repository.root,
+      repositoryRoot: repository.root,
+      mergeBaseSha: repository.baseSha,
+      files: [{ path: 'a.txt' }],
+      format: trimmer(),
+      allFiles: false,
+      keepLineEndings: true,
+    });
+
+    expect(outcome.rewritten).toEqual(['a.txt']);
+  });
   it('writes nothing when no file is given', () => {
     const repository = topic({}, {});
 

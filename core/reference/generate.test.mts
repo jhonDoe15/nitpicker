@@ -6,7 +6,7 @@ import { fieldAt, listOf } from '../../scripts/json/fields.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
-import { entryProblems } from './build.mts';
+import { buildReference, entryProblems, withGuidePage } from './build.mts';
 import type { ReferenceEntry } from './build.mts';
 import { formattedText, referenceFiles, staleReferenceFiles } from './generate.mts';
 
@@ -120,6 +120,9 @@ describe('entryProblems', () => {
     expect(entryProblems([link('docs/gone.md')], root)).toEqual([
       'demo/one: docs/gone.md does not exist',
     ]);
+    expect(entryProblems([link('../gone.md')], root)).toEqual([
+      'demo/one: ../gone.md is outside the repository',
+    ]);
   });
 
   it('checks a link to a rule page against the entries, since the pages are not on disk', () => {
@@ -133,5 +136,21 @@ describe('entryProblems', () => {
     expect(entryProblems([link('demo-gone')], root)).toEqual([
       `demo/one: the reference has no ${page}#demo-gone`,
     ]);
+  });
+});
+
+describe('the reference of a repository without the linked guides', () => {
+  it('is refused with each broken link', () => {
+    expect(() => buildReference(temporaryRoot('nitpicker-reference-'))).toThrow(
+      'The rule reference has problems:',
+    );
+  });
+});
+
+describe('the guide link of a rule', () => {
+  it('keeps a link that names no repository file, without its anchor', () => {
+    const url = 'https://example.org/rule';
+
+    expect(withGuidePage({ label: 'docs', anchor: 'a', url })).toEqual({ label: 'docs', url });
   });
 });

@@ -56,12 +56,12 @@ function baseCheck({ projectRoot, config, environment }: DoctorProject): DoctorC
   });
 }
 
-function engineCheck({ environment }: DoctorProject): DoctorCheck {
+function engineCheck({ environment, engineHost }: DoctorProject): DoctorCheck {
   return checked('engine', ENGINE_VARIABLE, () => {
-    const engine = findEngine(environment);
+    const engine = findEngine(environment, engineHost);
     if (engine === undefined) {
-      const chosen = environment[ENGINE_VARIABLE] ?? '';
-      if (chosen !== '' && chosen !== 'off') {
+      const chosen = environment[ENGINE_VARIABLE];
+      if (chosen && chosen !== 'off') {
         return { status: 'problem', found: `${chosen} is not a file` };
       }
       const why =

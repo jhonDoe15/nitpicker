@@ -141,7 +141,7 @@ export function agentsLines(
     appended: `appended the nitpicker section to ${agents.relative}`,
     unchanged: `${agents.relative} already has the nitpicker section`,
   };
-  return [outcomes[agents.status] ?? ''];
+  return [textOf(outcomes[agents.status])];
 }
 
 export function ciLines(

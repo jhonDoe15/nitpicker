@@ -3,11 +3,9 @@ import path from 'node:path';
 import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { errorCode } from '../../typed/error-text.mts';
 
-function nearestExisting(full: string): string | undefined {
-  const parts = full.split(path.sep);
-  return parts
-    .map((_, index) => parts.slice(0, parts.length - index).join(path.sep) || path.sep)
-    .find((candidate) => existsSync(candidate));
+function nearestExisting(full: string): string {
+  const above = path.dirname(full);
+  return existsSync(full) || above === full ? full : nearestExisting(above);
 }
 
 function isLink(full: string): boolean {
@@ -30,7 +28,7 @@ export function checkRealPath(projectRoot: string, name: string): string {
   if (isLink(full)) {
     throw new Error(`${name} is a symbolic link`);
   }
-  const parent = nearestExisting(path.dirname(full)) ?? path.sep;
+  const parent = nearestExisting(path.dirname(full));
   if (!lstatSync(realpathSync(parent)).isDirectory()) {
     throw new Error(
       `${name} is inside ${path.relative(projectRoot, parent)}, which is not a folder`,

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { textOf } from '../../shared/values/readers.mts';
 import { packageVersion } from '../help/package-version.mts';
 import type { FileMap } from '../diff/git/test-support/fixture-files.mts';
@@ -277,6 +277,17 @@ describe('nitpicker init stops before it writes', () => {
       stdoutText: '',
       stderrText: `nitpicker failed: ${root} is not in a Git repository. nitpicker compares your changes with their merge base, so it needs one: run git init in the project folder or one above it, and run nitpicker init again.\n`,
     });
+    expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
+  });
+
+  it('when the current folder, used when none is given, is not in a Git repository', async () => {
+    const root = createProject(TYPESCRIPT);
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+
+    const result = await initWith({});
+    cwd.mockRestore();
+
+    expect(result.exitCode).toBe(2);
     expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
   });
 

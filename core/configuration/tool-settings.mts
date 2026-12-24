@@ -131,13 +131,15 @@ function validateToolSettings(
     throw configError(`"tools.${name}" must be an object`);
   }
   const unknown = Object.keys(settings).filter((key) => !allowedKeys.includes(key));
-  if (unknown.length > 0) {
+  const [first] = unknown;
+  if (first !== undefined) {
     throw configError(
-      `"tools.${name}" has unknown key "${unknown[0] ?? ''}"${suggestionOrAllowed(unknown[0] ?? '', allowedKeys)}`,
+      `"tools.${name}" has unknown key "${first}"${suggestionOrAllowed(first, allowedKeys)}`,
     );
   }
-  if (ENGINES.has(name)) {
-    validateEngineSettings(name, settings);
+  const engine = ENGINES.get(name);
+  if (engine !== undefined) {
+    validateEngineSettings(name, settings, engine);
     if (!Object.hasOwn(settings, PRECEDENCE)) {
       return;
     }
@@ -154,8 +156,12 @@ export function nitpickerFirstReason(tool: string): string | undefined {
   return NITPICKER_FIRST_REJECTED.get(tool);
 }
 
-function validateEngineSettings(name: string, settings: Record<string, unknown>): void {
-  validateEngine(name, settings[ENGINES.get(name)?.key ?? '']);
+function validateEngineSettings(
+  name: string,
+  settings: Record<string, unknown>,
+  engine: EngineSetting,
+): void {
+  validateEngine(name, settings[engine.key], engine);
   if (name === TESTS && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
@@ -171,15 +177,17 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
 
 function validatePrecedenceOrder(precedence: unknown, name: string): void {
   const layers = textsOf(precedence);
-  if (NITPICKER_FIRST_REJECTED.has(name) && layers[0] === NITPICKER_LAYER && layers.length > 1) {
-    throw configError(
-      `"tools.${name}.precedence" must list "project" first: ${NITPICKER_FIRST_REJECTED.get(name) ?? ''}`,
-    );
+  const reason = NITPICKER_FIRST_REJECTED.get(name);
+  if (reason !== undefined && layers[0] === NITPICKER_LAYER && layers.length > 1) {
+    throw configError(`"tools.${name}.precedence" must list "project" first: ${reason}`);
   }
 }
 
-function validateEngine(name: string, engine: unknown): void {
-  const { key, values, meaning } = ENGINES.get(name) ?? { key: '', values: [], meaning: '' };
+function validateEngine(
+  name: string,
+  engine: unknown,
+  { key, values, meaning }: EngineSetting,
+): void {
   if (engine !== undefined && !values.includes(textOf(engine))) {
     throw configError(`"tools.${name}.${key}" must be ${choiceList(values)}. ${meaning}`);
   }
@@ -187,7 +195,7 @@ function validateEngine(name: string, engine: unknown): void {
 
 function choiceList(values: readonly string[]): string {
   const quoted = values.map((value) => `"${value}"`);
-  return `${quoted.slice(0, -1).join(', ')} or ${quoted.at(-1) ?? ''}`;
+  return `${quoted.slice(0, -1).join(', ')} or ${quoted.slice(-1).join('')}`;
 }
 
 function validatePrecedence(precedence: unknown, name: string): void {

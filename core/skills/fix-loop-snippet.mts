@@ -31,14 +31,15 @@ const EXIT_ROWS: readonly (readonly [string, string])[] = [
 ];
 
 function table(): string {
-  const rows: (readonly [string, string])[] = [['Code', 'Meaning'], ...EXIT_ROWS];
+  const header: readonly [string, string] = ['Code', 'Meaning'];
+  const rows = [header, ...EXIT_ROWS];
   const first = largest(rows.map((row) => row[0].length));
   const second = largest(rows.map((row) => row[1].length));
   function line(row: readonly [string, string]): string {
     return `| ${row[0].padEnd(first)} | ${row[1].padEnd(second)} |`;
   }
   const rule = `| ${'-'.repeat(first)} | ${'-'.repeat(second)} |`;
-  return [line(rows[0] ?? ['', '']), rule, ...rows.slice(1).map(line)].join('\n');
+  return [line(header), rule, ...EXIT_ROWS.map(line)].join('\n');
 }
 
 function bullets(items: readonly string[]): string {
