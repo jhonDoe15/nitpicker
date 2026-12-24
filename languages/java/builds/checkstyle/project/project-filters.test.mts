@@ -77,6 +77,7 @@ describe('filteredByAny', () => {
   it('leaves out the files a file filter excludes before the run', () => {
     const name = 'BeforeExecutionExclusionFileFilter';
     expect(filtered([filter(name, { fileNamePattern: 'Legacy\\.java$' })])?.(ROW)).toBe(true);
+    expect(filtered([filter(name, {})])).toBeUndefined();
     expect(filtered([filter(name, { fileNamePattern: 'module\\-info' })])).toBeUndefined();
   });
 

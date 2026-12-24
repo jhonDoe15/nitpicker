@@ -104,7 +104,7 @@ const SUPPRESSIONS = [
 export function withProjectConfig(
   fixture: CheckstyleFixture,
   suppressed: string,
-  modules: readonly string[] = [],
+  modules: readonly string[],
 ): CheckstyleFixture {
   const added = modules.map((name) => `    <module name="${name}"/>`);
   const config = [...PROJECT_FILTERS, '  <module name="TreeWalker">', ...added, '  </module>'];

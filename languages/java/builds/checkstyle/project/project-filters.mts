@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseXml, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import type { CheckstyleRow } from '../checkstyle-xml.mts';
 import { simpleName } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { propertyOf } from './config-modules.mts';
@@ -11,8 +12,7 @@ type Values = Readonly<Record<string, string | undefined>>;
 type LineRange = { readonly from: number; readonly to: number };
 
 const CONFIG_FOLDER = `\${config_loc}`;
-const PATTERNS = ['files', 'checks', 'message'] as const;
-const SUPPRESS_VALUES: ReadonlySet<string> = new Set([...PATTERNS, 'id', 'lines']);
+const NAMED_BY: ReadonlySet<string> = new Set(['checks', 'message', 'id']);
 const LINES = /^\s*\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*\s*$/u;
 
 function lineRanges(lines: string): LineRange[] {
@@ -22,32 +22,35 @@ function lineRanges(lines: string): LineRange[] {
   });
 }
 
-function suppression(values: Values): RowTest | undefined {
-  const given = Object.entries(values).filter(([, value]) => value !== undefined);
-  const { files, checks, message, id, lines } = values;
-  const patterns = PATTERNS.map((name) => javaPattern(values[name] ?? ''));
-  const [inFiles, ofChecks, withMessage] = patterns;
-  if (
-    given.some(([name]) => !SUPPRESS_VALUES.has(name)) ||
-    [checks, message, id].every((value) => value === undefined) ||
-    inFiles === undefined ||
-    ofChecks === undefined ||
-    withMessage === undefined ||
-    (lines !== undefined && !LINES.test(lines))
-  ) {
+function lineTest(lines: string): RowTest | undefined {
+  if (!LINES.test(lines)) {
     return undefined;
   }
-  const ranges = lines === undefined ? undefined : lineRanges(lines);
-  return (row) => {
-    const [check = '', module] = row.source.split('#');
-    return (
-      (files === undefined || inFiles.test(row.file)) &&
-      (checks === undefined || ofChecks.test(check)) &&
-      (message === undefined || withMessage.test(row.message)) &&
-      (id === undefined || id === module) &&
-      (ranges === undefined || ranges.some(({ from, to }) => row.line >= from && row.line <= to))
-    );
-  };
+  const ranges = lineRanges(lines);
+  return ({ line }) => ranges.some(({ from, to }) => line >= from && line <= to);
+}
+
+function patternTest(text: string, read: (row: CheckstyleRow) => string): RowTest | undefined {
+  const pattern = javaPattern(text);
+  return pattern === undefined ? undefined : (row) => pattern.test(read(row));
+}
+
+const VALUE_TESTS: Readonly<Record<string, (value: string) => RowTest | undefined>> = {
+  files: (value) => patternTest(value, ({ file }) => file),
+  checks: (value) => patternTest(value, ({ source }) => source.replace(/#.*$/su, '')),
+  message: (value) => patternTest(value, ({ message }) => message),
+  id: (value) => (row) => row.source.includes('#') && row.source.replace(/^[^#]*#/u, '') === value,
+  lines: lineTest,
+};
+
+function suppression(values: Values): RowTest | undefined {
+  const given = Object.entries(values);
+  if (!given.some(([name]) => NAMED_BY.has(name))) {
+    return undefined;
+  }
+  const tests = given.map(([name, value]) => VALUE_TESTS[name]?.(textOf(value)));
+  const known = tests.filter((test) => test !== undefined);
+  return known.length === tests.length ? (row) => known.every((test) => test(row)) : undefined;
 }
 
 function anyOf(tests: readonly (RowTest | undefined)[]): RowTest | undefined {
@@ -56,7 +59,7 @@ function anyOf(tests: readonly (RowTest | undefined)[]): RowTest | undefined {
 }
 
 function suppressionFile(module: XmlElement, configFolder: string): RowTest | undefined {
-  const file = (propertyOf(module, 'file') ?? '').replaceAll(CONFIG_FOLDER, configFolder);
+  const file = textOf(propertyOf(module, 'file')).replaceAll(CONFIG_FOLDER, configFolder);
   if (file.includes(`\${`) || !path.isAbsolute(file)) {
     return undefined;
   }
@@ -72,13 +75,13 @@ function suppressionFile(module: XmlElement, configFolder: string): RowTest | un
 
 function propertiesOf(module: XmlElement): Values {
   return Object.fromEntries(
-    module.children.map(({ attrs }) => [attrs['name'] ?? '', attrs['value']]),
+    module.children.map(({ attrs }) => [textOf(attrs['name']), attrs['value']]),
   );
 }
 
 function excludedFiles(module: XmlElement): RowTest | undefined {
-  const pattern = javaPattern(propertyOf(module, 'fileNamePattern') ?? '');
-  return pattern === undefined ? undefined : ({ file }) => pattern.test(file);
+  const pattern = propertyOf(module, 'fileNamePattern');
+  return pattern === undefined ? undefined : patternTest(pattern, ({ file }) => file);
 }
 
 function rowsFilteredBy(module: XmlElement, configFolder: string): RowTest | undefined {

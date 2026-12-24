@@ -9,6 +9,7 @@ import {
   checkstyleConfigText,
   simpleName,
 } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { withoutSuppressedChecks } from '../checkstyle-config.mts';
 import {
   containersIn,
@@ -64,7 +65,8 @@ function hasKnownSettings(project: XmlElement, answered: XmlElement): boolean {
   return settingsOf(project).every(
     (setting) =>
       known.has(settingText(setting)) ||
-      HARMLESS_SETTINGS[setting.attrs['name'] ?? '']?.test(setting.attrs['value'] ?? '') === true,
+      HARMLESS_SETTINGS[textOf(setting.attrs['name'])]?.test(textOf(setting.attrs['value'])) ===
+        true,
   );
 }
 

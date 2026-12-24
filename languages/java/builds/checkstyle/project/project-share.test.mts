@@ -51,6 +51,24 @@ describe('projectShare', () => {
     });
   });
 
+  it('compares a changed message whatever the order of its attributes', () => {
+    const module = (message: string): string =>
+      `<module name="EmptyBlock"><message ${message}/></module>`;
+    const answered = config([module('key="a" value="b"')]);
+    const request = { answered, suppressions: '<suppressions/>', configFolder: '/work' };
+    const left = (message: string): string | undefined =>
+      projectShare({ ...request, config: config([module(message)]) })?.checkstyle;
+    expect(left('value="b" key="a"')).toBeUndefined();
+    expect(left('value="c" key="a"')).toContain('value="c"');
+  });
+
+  it('counts a module class of the project as one that may read Javadoc', () => {
+    expect(split([PARAGRAPH, '<module name="org.demo.MyCheck"/>']).checkstyle).toEqual([
+      'JavadocParagraph',
+      'My',
+    ]);
+  });
+
   it('leaves both modules of one name to Checkstyle when one of them differs', () => {
     const changed = METHOD_NAME.replace('[a-z]+', '[a-z_]+');
     expect(split([METHOD_NAME, changed]).checkstyle).toEqual(['MethodName', 'MethodName']);

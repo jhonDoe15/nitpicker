@@ -3,6 +3,7 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../../../shared/ingest/report-records.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { simpleName } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 
 const CONTAINERS: ReadonlySet<string> = new Set(['Checker', 'TreeWalker']);
@@ -11,7 +12,7 @@ const SEVERITY = 'severity';
 const CHECKSTYLE_PACKAGE = 'com.puppycrawl.tools.checkstyle.';
 
 export function isShippedModule({ attrs }: XmlElement): boolean {
-  const name = attrs['name'] ?? '';
+  const name = textOf(attrs['name']);
   return !name.includes('.') || name.startsWith(CHECKSTYLE_PACKAGE);
 }
 
@@ -28,7 +29,9 @@ export function moduleKey(module: XmlElement): string {
 
 function isEnforcedSeverity({ name, attrs }: XmlElement): boolean {
   return (
-    name === 'property' && attrs['name'] === SEVERITY && ENFORCED_SEVERITY.has(attrs['value'] ?? '')
+    name === 'property' &&
+    attrs['name'] === SEVERITY &&
+    ENFORCED_SEVERITY.has(textOf(attrs['value']))
   );
 }
 
