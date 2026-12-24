@@ -19,7 +19,7 @@ const CALLBACK_METHOD_NAMES = new Set(SYNCHRONOUS_CALLBACK_METHODS);
 const KEEPING_OPERATORS = new Set(['??=', '||=']);
 const NO_NESTED = new Set<string>();
 
-function isKeptInPlace(node: TSESTree.Node): boolean {
+export function isKeptInPlace(node: TSESTree.Node): boolean {
   return ancestorsOf(node).some(
     (ancestor) =>
       ancestor.type === AST_NODE_TYPES.AssignmentExpression &&

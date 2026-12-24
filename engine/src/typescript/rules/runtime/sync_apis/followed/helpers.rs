@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 const KEEPING_OPERATORS: [&str; 2] = ["??=", "||="];
 
-fn is_kept_in_place(node: Node) -> bool {
+pub fn is_kept_in_place(node: Node) -> bool {
     node.ancestors().any(|ancestor| {
         ancestor.is("AssignmentExpression") && ancestor.text("operator").is_some_and(|operator| KEEPING_OPERATORS.contains(&operator.as_ref()))
     })

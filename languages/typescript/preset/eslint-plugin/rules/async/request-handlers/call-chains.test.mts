@@ -19,6 +19,16 @@ const PLAIN_TEMPLATE = TEMPLATE.replace('«', '');
 tester.run('no-sync-node-api-in-async: a handler that calls through functions of the file', rule, {
   valid: [
     silent(
+      'the handler keeps what it read',
+      `${FS}
+${EXPRESS}
+let page: string | undefined;
+export function preview(request: Request, response: Response) {
+  page ??= readFileSync('mail.html', 'utf8');
+  response.send(page);
+}`,
+    ),
+    silent(
       'the chain starts in an async function that is no handler',
       `${FS}
 ${PLAIN_TEMPLATE}

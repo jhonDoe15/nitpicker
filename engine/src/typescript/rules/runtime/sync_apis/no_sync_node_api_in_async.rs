@@ -1,7 +1,7 @@
 //! `no-sync-node-api-in-async`: a synchronous Node API called inside an async function or a request handler.
 //! Ported from `no-sync-node-api-in-async.mts`; the suggestions of the rule are not carried.
-use super::contexts::{HandlerFacts, enclosing_context, is_directly_in, is_startup_function, is_worker_branch};
-use super::followed::helpers::reached_from_handler;
+use super::contexts::{HandlerFacts, enclosing_context, is_request_handler, is_directly_in, is_startup_function, is_worker_branch};
+use super::followed::helpers::{is_kept_in_place, reached_from_handler};
 use super::followed::typed::framework_types;
 use super::families::{FamilyBindings, FAMILIES, FRAMEWORK_MODULES, NEST_MODULES, WORKER_MODULES};
 use super::handlers::{framework_names, route_handlers};
@@ -98,7 +98,8 @@ pub fn check(context: &mut Context) {
     let facts = HandlerFacts { handlers: &handlers, nest_bindings: &nest_bindings, types: &types };
     let blocked = |node| {
         let enclosing = enclosing_context(node, &facts)?;
-        let skipped = is_worker_branch(node, &worker_bindings) || (enclosing.is_async && is_startup_function(env, enclosing.function));
+        let kept = is_kept_in_place(node) && node.ancestors().any(|ancestor| crate::typescript::rules::react::is_function(ancestor) && is_request_handler(ancestor, &facts));
+        let skipped = kept || is_worker_branch(node, &worker_bindings) || (enclosing.is_async && is_startup_function(env, enclosing.function));
         (!skipped).then_some(enclosing)
     };
     for (node, name, entry) in candidates {

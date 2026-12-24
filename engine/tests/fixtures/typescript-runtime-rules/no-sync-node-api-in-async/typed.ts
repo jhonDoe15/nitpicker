@@ -63,3 +63,7 @@ function square(n: number): unknown { return round(n); }
 const app = express();
 app.get('/', async (request, response) => { response.send(fromRoute()); });
 export async function chain(request: Req, response: Response) { response.send([shallow(), await awaited(), cache()]); }
+let kept: string | undefined;
+export function keeps(request: Req, response: Response) { kept ??= readFileSync('gg', 'utf8'); response.send(kept); }
+export async function asyncKeeps(request: Req, response: Response) { kept ||= readFileSync('hh', 'utf8'); response.send(kept); }
+export async function elsewhere() { kept ??= readFileSync('ii', 'utf8'); return kept; }

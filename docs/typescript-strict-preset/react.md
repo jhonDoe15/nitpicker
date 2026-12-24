@@ -230,7 +230,7 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   there (`Object.keys`/`values`/`entries`/`fromEntries(...)`, `.filter`, `.map`, `.flatMap`,
   `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`) or a branch of `??`, `||` or
   `? :` that is one of those, or with a `const` or function declared in that body to one of them,
-  never skips. `slice` and `concat` are not read, because text has them too. For an empty list in a
+  cannot skip a render while that value is new. `slice` and `concat` are not read, because text has them too. For an empty list in a
   branch, such as `tags ?? []`, the advice is to keep the empty one at module level. A fallback
   on a value that comes from a `use*` call, such as `data?.items ?? []` after
   `const { data } = useQuery()`, is missing only while loading and is not read, unless it follows a
