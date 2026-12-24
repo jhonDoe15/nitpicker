@@ -182,21 +182,26 @@ function declaredStyle(facts: unknown, buildFacts: unknown): string | undefined 
   return isMaven(buildFacts) ? mavenKtfmtStyle(buildFacts) : declaredStyleOf(facts);
 }
 
-function projectChoices(
-  { tools, configured, formatter, facts, buildFacts }: Detected,
-  configRoot: () => ConfigRoot,
-): Choices {
+type Reader = (root: ConfigRoot) => Choices;
+
+function listedReaders({ tools, configured, formatter }: Detected): Reader[] {
   const detektListed =
     projectWins(tools, 'detekt') || (configured !== undefined && tools['detekt'] === undefined);
   const ktfmtListed = formatter === KTFMT && projectWins(tools, 'ktfmt');
   const ktlintListed = formatter === KTLINT && projectWins(tools, 'ktlint');
-  const root = detektListed || ktfmtListed || ktlintListed ? configRoot() : undefined;
-  return {
-    ...(formatter === KTFMT ? ktfmtBuildChoices(declaredStyle(facts, buildFacts)) : {}),
-    ...(detektListed && root !== undefined ? detektChoices(root, configured) : {}),
-    ...(ktfmtListed && root !== undefined ? ktfmtChoices(root.path) : {}),
-    ...(ktlintListed && root !== undefined ? ktlintChoices(root.path) : {}),
-  };
+  return [
+    ...(detektListed ? [(root: ConfigRoot) => detektChoices(root, configured)] : []),
+    ...(ktfmtListed ? [(root: ConfigRoot) => ktfmtChoices(root.path)] : []),
+    ...(ktlintListed ? [(root: ConfigRoot) => ktlintChoices(root.path)] : []),
+  ];
+}
+
+function projectChoices(detected: Detected, configRoot: () => ConfigRoot): Choices {
+  const { formatter, facts, buildFacts } = detected;
+  const readers = listedReaders(detected);
+  const roots = readers.length === 0 ? [] : [configRoot()];
+  const built = formatter === KTFMT ? ktfmtBuildChoices(declaredStyle(facts, buildFacts)) : {};
+  return Object.assign(built, ...roots.flatMap((root) => readers.map((read) => read(root))));
 }
 
 function formatters({

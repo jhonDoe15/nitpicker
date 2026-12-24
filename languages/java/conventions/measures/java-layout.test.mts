@@ -96,3 +96,9 @@ describe('formatterProfile', () => {
     expect(formatterProfile(tabs)).toBe('none');
   });
 });
+
+describe('formatterProfile on a layout neither formatter writes', () => {
+  it('names no formatter for a three-space indent', () => {
+    expect(formatterProfile(wrappedCall({ step: 3, last: 85 }))).toBeUndefined();
+  });
+});
