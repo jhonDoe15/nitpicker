@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../../../shared/test-support/scratch-trees.mts';
+import type { FindingRow } from '../../../../rust-types.mts';
 import { readRustSources } from '../../../rust-sources.mts';
 import { engineFunctions, rustUnitFindings } from '../../engine-findings.mts';
 
@@ -9,7 +10,7 @@ const PAIR = /^(?<name>.+?) is a copy of (?<other>.+?) \((?<place>[^)]+)\)/u;
 
 export const engine = findEngine({});
 
-export function copyFindings(files: Readonly<Record<string, string>>) {
+export function copyFindings(files: Readonly<Record<string, string>>): FindingRow[] {
   const root = tree(files);
   const context = {
     projectRoot: root,
@@ -28,7 +29,7 @@ export function copyFindings(files: Readonly<Record<string, string>>) {
 
 export function copiedPairs(files: Readonly<Record<string, string>>): string[] {
   return copyFindings(files).map(({ path: file, message }) => {
-    const found = PAIR.exec(String(message))?.groups;
+    const found = PAIR.exec(message)?.groups;
     return `${file} ${String(found?.['name'])} = ${String(found?.['place'])} ${String(found?.['other'])}`;
   });
 }

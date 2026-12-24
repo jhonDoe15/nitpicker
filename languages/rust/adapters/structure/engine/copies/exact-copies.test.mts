@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { exceptionHint } from '../../../../../../shared/rules/exceptions.mts';
 import { copiedPairs, copyFindings, engine } from './test-support/copy-report.mts';
 
 const ROOT = 'pub mod one;\npub mod two;\n';
+const HINT = exceptionHint('near-duplicate', 'src/two.rs');
 
 function summary(name: string, { upper = 'to_uppercase', limit = '0' } = {}): string {
   return `pub fn ${name}(rows: &[(String, i64)]) -> String {
@@ -74,11 +76,15 @@ describe.skipIf(engine === undefined)('large copies that no other Rust check rep
     };
 
     expect(copiedPairs(files)).toEqual(['src/two.rs summary = src/one.rs:1 summary']);
-    expect(copyFindings(files)[0]).toMatchObject({
-      symbol: 'summary',
-      location: { line: 3 },
-      message: expect.stringContaining('Keep one, and call it from both places.'),
-    });
+    expect(
+      copyFindings(files).map(({ symbol, location, message }) => ({ symbol, location, message })),
+    ).toEqual([
+      {
+        symbol: 'summary',
+        location: { line: 3 },
+        message: `summary is a copy of summary (src/one.rs:1) apart from renamed names. Keep one, and call it from both places. ${HINT}`,
+      },
+    ]);
   });
 
   it('reports the same function under another name in one file', () => {
@@ -105,7 +111,9 @@ describe.skipIf(engine === undefined)('large copies that no other Rust check rep
     };
 
     expect(copiedPairs(files)).toEqual(['src/two.rs large = src/one.rs:1 paid']);
-    expect(copyFindings(files)[0]?.message).toContain('apart from 1 value (500 / 0)');
+    expect(copyFindings(files).map(({ message }) => message)).toEqual([
+      `large is a copy of paid (src/one.rs:1) apart from 1 value (500 / 0). Extract one function that takes the differing values as parameters, and call it from both places. ${HINT}`,
+    ]);
   });
 
   it('reports the same method of two types', () => {
