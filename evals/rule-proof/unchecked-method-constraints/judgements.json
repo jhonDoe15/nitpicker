@@ -1,0 +1,10 @@
+{
+  "7284a8fb00d4": {
+    "verdict": "true",
+    "reason": "The bean has no @Validated, so Spring never checks this constraint; the fix commit adds it."
+  },
+  "de23a20c59a7": {
+    "verdict": "true",
+    "reason": "The bean has no @Validated, so Spring never checks this constraint; the fix commit adds it."
+  }
+}
