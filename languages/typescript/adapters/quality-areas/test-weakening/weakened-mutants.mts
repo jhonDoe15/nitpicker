@@ -189,7 +189,6 @@ function weakenedFinding(
   filePath: string,
   { mutant, key }: KeyedMutant,
 ): Finding & { readonly allowedForm: string } {
-  const line = startLine(mutant);
   const column = mutant.location?.start?.column;
   return {
     tool: analyzerName,
@@ -198,9 +197,10 @@ function weakenedFinding(
     identity: `weakened|${hash(key)}`,
     ...weakenedMessage(filePath, mutant),
     classification: 'enforceable',
-    ...(typeof line === 'number'
-      ? { location: { line, ...(typeof column === 'number' ? { column } : {}) } }
-      : {}),
+    location: {
+      line: Number(startLine(mutant)),
+      ...(typeof column === 'number' ? { column } : {}),
+    },
   };
 }
 

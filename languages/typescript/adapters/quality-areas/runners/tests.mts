@@ -90,13 +90,10 @@ export async function runCoverage(
 function keepCoverageReport(options: QualityAreaOptions): void {
   const directory = options.keepCoverageReport;
   const source = path.join(options.projectRoot, COVERAGE_REPORT_PATH);
-  if (directory === undefined || directory === '' || !existsSync(source)) {
+  if (directory === undefined || directory === '') {
     return;
   }
   const target = path.resolve(directory, `${options.snapshot}-coverage-final.json`);
-  if (path.relative(directory, target).startsWith('..')) {
-    return;
-  }
   mkdirSync(directory, { recursive: true });
   copyFileSync(source, target);
 }

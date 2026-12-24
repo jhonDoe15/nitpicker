@@ -17,7 +17,7 @@ const GLOB_CHARACTERS = /[()*?[\]{}]/gu;
 export const MUTATION_REPORT_PATH = 'reports/quality/mutation/mutation.json';
 
 export function diffAgainstBase({ baselineRoot, projectRoot }: DiffRoots, format: string): string {
-  return gitDiffFromBase(baselineRoot ?? '', projectRoot, [
+  return gitDiffFromBase(String(baselineRoot), projectRoot, [
     format,
     DIFF_ALGORITHM,
     '--find-renames',
