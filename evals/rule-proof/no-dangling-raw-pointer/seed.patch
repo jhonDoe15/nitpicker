@@ -1,0 +1,21 @@
+diff --git a/pageant/src/namedpipes.rs b/pageant/src/namedpipes.rs
+index f6fa71a..439fe2d 100644
+--- a/pageant/src/namedpipes.rs
++++ b/pageant/src/namedpipes.rs
+@@ -61,6 +61,7 @@ impl PageantStream {
+             GetUserNameExA(NameUserPrincipal, None, &mut name_length);
+ 
+             let mut name_buf = vec![0u8; name_length as usize];
++            let name_ptr = name_buf.as_ptr();
+ 
+             if !GetUserNameExA(
+                 NameUserPrincipal,
+@@ -83,6 +84,8 @@ impl PageantStream {
+                 GetUserNameA(Some(PSTR(name_buf.as_mut_ptr())), &mut name_length)?;
+             }
+ 
++            let _first = std::slice::from_raw_parts(name_ptr, 1);
++
+             // match putty behavior: parse as C string (trim at first NULL) and split UPNs at @
+             let name = CStr::from_bytes_until_nul(&name_buf)
+                 .ok()
