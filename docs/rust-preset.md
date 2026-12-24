@@ -114,7 +114,7 @@ diagnostics for workspace members.
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
-| Conditions and branches             | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`, `duplicate-branch`  |
+| Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
@@ -245,23 +245,26 @@ functions are found with the shared proofs (`structure/near-duplicate`). Both ne
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
 
-## Conditions and branches
+## Conditions
 
 The same proofs as for the other languages read each production function:
 
 - `structure/decided-condition`: a condition that the guards above it already decide, always true or
   always false.
 - `structure/shorter-condition`: a condition with an equivalent form that has fewer operands.
-- `structure/duplicate-branch`: two arms of one `if` chain with the same body. `match` arms and
-  `if let` chains are left to clippy's `match_same_arms` and `if_same_then_else`, and so are equal
-  arms next to each other.
 
 A value is carried from one read to the next only when it cannot change. A name is left out when the
 function binds it more than once (shadowing), declares it `mut`, writes or borrows it `mut`, or
-gives it a raw pointer, `Cell`, atomic or lock type. Calls, method calls, macros and `match` are
-opaque: two equal calls can return two values. These rules need the engine too.
+gives it a raw pointer, `Cell`, atomic or lock type. Every function and method call is opaque, so two
+equal calls can return two values, and so are macros, `if let` patterns and ranges. Match arms and
+`for` ranges add no facts yet. These rules need the engine too.
 
-`clippy::nonminimal_bool`, when a project turns it on, overlaps `shorter-condition`.
+Clippy's `nonminimal_bool`, `overly_complex_bool_expr`, `redundant_comparisons` and `ifs_same_cond`,
+which the preset turns on, report some of the same lines. What these rules add is what the guards
+earlier in a function already decide.
+
+`structure/duplicate-branch` does not run on Rust: clippy's `if_same_then_else` and
+`match_same_arms` cover equal arms.
 
 ## Tests and coverage
 

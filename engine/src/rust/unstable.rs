@@ -39,6 +39,7 @@ fn mutable(node: Node) -> bool {
 fn bind(file: &SourceFile, node: Node, found: &mut Found) {
     let pattern = if node.kind() == "closure_parameters" { Some(node) } else { node.child_by_field_name("pattern") };
     let Some(pattern) = pattern else { return };
+    let guard = pattern.child_by_field_name("condition").map(|condition| condition.id());
     let typed = node.child_by_field_name("type").map(|written| file.text_of(written));
     let borrowed = node.child_by_field_name("value").is_some_and(|value| {
         let text = file.text_of(value);
@@ -48,6 +49,7 @@ fn bind(file: &SourceFile, node: Node, found: &mut Found) {
     let mut changes = mutable(node) || borrowed || shared;
     let mut bound = Vec::new();
     walk(pattern, |leaf| match leaf.kind() {
+        _ if within(leaf, guard) => {}
         "identifier" | "shorthand_field_identifier" => bound.push(file.text_of(leaf).to_string()),
         "mutable_specifier" => changes = true,
         _ => {}
@@ -58,6 +60,17 @@ fn bind(file: &SourceFile, node: Node, found: &mut Found) {
         }
         *found.bound.entry(name).or_default() += 1;
     }
+}
+
+fn within(node: Node, ancestor: Option<usize>) -> bool {
+    let mut at = Some(node);
+    while let Some(here) = at {
+        if Some(here.id()) == ancestor {
+            return true;
+        }
+        at = crate::engine::source::parent(here);
+    }
+    false
 }
 
 fn write(file: &SourceFile, target: Option<Node>, found: &mut Found) {

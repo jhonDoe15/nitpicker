@@ -96,6 +96,8 @@ To learn why a rule is on and what form it allows before you write or change cod
   characters a line, 6 `.rs` files directly in a folder. Split a long file into a module folder.
 - A folder under `features/` is one feature: use it only through its root module or a module
   directly under it, never make two features use each other, and keep `shared/` free of features.
+- A condition that an earlier guard already decides, or that has a shorter form, is reported
+  (`structure/decided-condition`, `structure/shorter-condition`). Fix the condition.
 - `structure/shallow-module` (report-only) names a module whose `pub` items mostly hand their
   arguments on to another layer. Do not add such a forwarding module.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.

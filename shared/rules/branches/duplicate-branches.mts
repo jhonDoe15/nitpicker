@@ -56,16 +56,9 @@ function consecutive(group: BranchGroup, arms: readonly Arm[]): boolean {
   return arms.every((arm, offset) => group.arms[start + offset] === arm);
 }
 
-function bindsPattern(arm: Arm): boolean {
-  return arm.condition?.text?.startsWith('let ') === true;
-}
-
 function isLeftToTool(file: string, group: BranchGroup, arms: readonly Arm[]): boolean {
   if (isJava(file)) {
     return group.kind === 'ternary' || (group.kind === 'if' && group.arms.length === 2);
-  }
-  if (file.endsWith('.rs')) {
-    return consecutive(group, arms) || arms.some(bindsPattern);
   }
   if (file.endsWith('.go')) {
     return group.node.value !== 'select';
@@ -122,7 +115,7 @@ function duplicateText(
   return {
     subject: `The arms for ${listNames(arms.map(armName))} have the same body`,
     fix:
-      (isJava(file) || file.endsWith('.rs')) && !consecutive(group, arms)
+      isJava(file) && !consecutive(group, arms)
         ? 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.'
         : 'Merge them into one arm, or change the arm that was meant to differ.',
   };
@@ -160,7 +153,7 @@ function groupFindings(
     const duplicates = equal
       .filter(([, arms]) => !isLeftToTool(unit.file, group, arms))
       .flatMap(([key, arms]) =>
-        (isJava(unit.file) || unit.file.endsWith('.rs')) && group.kind === 'if'
+        isJava(unit.file) && group.kind === 'if'
           ? unguardedRuns(group.arms, arms).map((run): ArmClass => [key, run])
           : [[key, arms] satisfies ArmClass],
       );

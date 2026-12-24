@@ -2,16 +2,12 @@ import { structureFindings } from '../../../../../shared/ingest/structure-report
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
-import { withChangingNames } from './changing-names.mts';
+import { withFreshReads } from './fresh-reads.mts';
 import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';
-const CONDITION_RULES = [
-  RULE_IDS.decidedCondition,
-  RULE_IDS.duplicateBranch,
-  RULE_IDS.shorterCondition,
-];
+const CONDITION_RULES = [RULE_IDS.decidedCondition, RULE_IDS.shorterCondition];
 const STRUCTURE_HINTS = {
   maxControlNesting:
     'An `else if` chain counts as one level; return early, use `?` or `let ... else`, or move what nests inside a branch into a helper function.',
@@ -45,7 +41,7 @@ export function rustFunctionFindings(
 export { engineFunctions };
 
 /**
- * `near-duplicate`, `decided-condition`, `duplicate-branch` and `shorter-condition` for the Rust
+ * `near-duplicate`, `decided-condition` and `shorter-condition` for the Rust
  * production sources, from the engine's `rust-reuse` command and the shared proofs.
  */
 export function rustUnitFindings(
@@ -68,7 +64,7 @@ export function rustUnitFindings(
       { ...options, rules: [RULE_IDS.nearDuplicate] },
     ),
     ...sharedFactFindings(
-      { nearDuplicateUnits: units.map(withChangingNames) },
+      { nearDuplicateUnits: units.map(withFreshReads) },
       { ...options, rules: CONDITION_RULES },
     ),
   ];

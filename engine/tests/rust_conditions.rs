@@ -1,8 +1,11 @@
 use serde_json::Value;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn changing(source: &str) -> Vec<String> {
-    let project = std::env::temp_dir().join(format!("nitpicker-engine-rust-changing-{}-{}", std::process::id(), source.len()));
+    let project = std::env::temp_dir().join(format!("nitpicker-engine-rust-changing-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(project.join("src")).expect("folder");
     std::fs::write(project.join("src/lib.rs"), source).expect("source");
     let out = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["rust-reuse"]).arg(&project).output().expect("engine runs");
@@ -35,4 +38,10 @@ fn a_mutable_or_borrowed_value_can_change() {
 fn shared_values_with_interior_writes_can_change() {
     let source = "fn f(a: &Cell<u32>, b: &AtomicBool, c: *const u32, d: u32) -> u32 { d }";
     assert_eq!(changing(source), ["a", "b", "c"]);
+}
+
+#[test]
+fn a_name_in_a_match_guard_is_not_bound_again() {
+    let source = "fn f(n: u32, e: u32) -> u32 { match e { 1 if n > 2 => 1, _ => 0 } }";
+    assert!(changing(source).is_empty());
 }
