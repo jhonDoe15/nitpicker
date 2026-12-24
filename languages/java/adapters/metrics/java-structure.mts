@@ -25,6 +25,7 @@ import type {
   ProjectManifest,
 } from './java-structure-types.mts';
 import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { isGeneratedSourcePath } from '../generated/generated-sources.mts';
 
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
@@ -158,7 +159,10 @@ function javaFiles(
 ): (CodeEntry & { readonly text: string })[] {
   return entries
     .filter((entry) => entry.path.endsWith(JAVA_EXTENSION))
-    .map((entry) => ({ ...entry, text: readFileSync(path.join(projectRoot, entry.path), 'utf8') }));
+    .map((entry) => ({
+      ...entry,
+      text: readFileSync(pathInside(projectRoot, entry.path), 'utf8'),
+    }));
 }
 
 function codeFiles(

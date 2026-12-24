@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { boundNames } from '../../kotlin/names.mts';
+import { boundNames, declaredName } from '../../kotlin/names.mts';
 import {
   codeParts,
   descendants,
@@ -96,7 +96,7 @@ const DECLARING_PARENTS = new Set([
 const NAMING_PARENTS = new Set(['function_declaration', 'class_declaration', 'object_declaration']);
 
 function declarationRole(parent: Node, node: Node): Role {
-  return parent.namedChildren[0]?.id === node.id ? 'declaration' : OTHER;
+  return declaredName(parent)?.id === node.id ? 'declaration' : REFERENCE;
 }
 
 function argumentRole(parent: Node, node: Node): Role {

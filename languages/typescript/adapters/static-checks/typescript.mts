@@ -71,6 +71,7 @@ const SCOPED_CONFIG = '.nitpicker-diff-typecheck-scoped.json';
 type TypeScriptDiagnostics = {
   readonly diagnostics: readonly TypeScript.Diagnostic[];
   readonly projectRoot: string;
+  readonly liveProjectRoot?: string | undefined;
   readonly analyzerName: string;
   readonly configRelativePath: string;
   readonly ts: typeof TypeScript;
@@ -175,6 +176,7 @@ export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]
       ts,
       diagnostics,
       projectRoot: options.projectRoot,
+      liveProjectRoot: options.liveProjectRoot,
       analyzerName: options.analyzerName,
       configRelativePath,
     });
@@ -190,13 +192,15 @@ export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]
 export function normalizeTypeScriptDiagnostics({
   diagnostics,
   projectRoot,
+  liveProjectRoot = projectRoot,
   analyzerName,
   configRelativePath,
   ts,
 }: TypeScriptDiagnostics): Finding[] {
+  const roots = { projectRoot, liveProjectRoot };
   const occurrences = new Map<string, number>();
   return diagnostics.map((diagnostic) => {
-    const { message, display } = diagnosticMessages(ts, diagnostic, projectRoot);
+    const { message, display } = diagnosticMessages(ts, diagnostic, roots);
     const relativePath =
       diagnostic.file === undefined
         ? configRelativePath

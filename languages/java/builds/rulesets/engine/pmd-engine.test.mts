@@ -10,6 +10,7 @@ import {
   ENGINE_LOG,
   ENGINE_SARIF,
   PRIVATE_REFLECTION_RULE,
+  UNAWAITED_ASYNC_RULE,
   enginePlanOf,
   pmdRulesetsWithEngine,
 } from './pmd-engine.mts';
@@ -97,7 +98,7 @@ describe('pmdRulesetsWithEngine', () => {
       'java',
       ...plan.sources,
       '--rules',
-      '_XPath,ReflectionOnPrivateMemberInTest',
+      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest',
       '--classpath',
       plan.auxClasspath,
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
@@ -168,7 +169,10 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
-      ...['--rules', ['_XPath', PRIVATE_REFLECTION_RULE, ...MAIN_SOURCE_RULES].join(',')],
+      ...[
+        '--rules',
+        ['_XPath', PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE, ...MAIN_SOURCE_RULES].join(','),
+      ],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
