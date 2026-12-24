@@ -1,7 +1,8 @@
 import type * as Fs from 'node:fs';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { openGradleHosts } from './gradle-hosts.mts';
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -16,15 +17,18 @@ vi.mock('node:fs', async (importOriginal) => {
 
 describe('openGradleHosts on a full disk', () => {
   it('removes the directory it made and runs the build without hosts', () => {
-    const before = readdirSync(tmpdir()).filter((name) => name.startsWith('nitpicker-hosts-'));
+    const temporary = mkdtempSync(path.join(tmpdir(), 'gradle-hosts-write-'));
+    vi.stubEnv('TMPDIR', temporary);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      rmSync(temporary, { recursive: true, force: true });
+    });
     const write = vi.fn();
 
     const hosts = openGradleHosts({ timeoutMs: 0, warn: { write } });
 
     expect(hosts.arguments).toEqual([]);
     expect(write).toHaveBeenCalledWith(expect.stringContaining('no space left on device'));
-    expect(readdirSync(tmpdir()).filter((name) => name.startsWith('nitpicker-hosts-'))).toEqual(
-      before,
-    );
+    expect(readdirSync(temporary)).toEqual([]);
   });
 });
