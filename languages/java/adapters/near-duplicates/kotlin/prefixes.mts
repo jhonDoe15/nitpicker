@@ -21,17 +21,18 @@ function isChain(node: Node): boolean {
   );
 }
 
-function prefixOf(node: Node): Node | undefined {
+function prefixOperand(node: Node): Node | undefined {
   const pending = [node];
   for (const current of pending) {
     if (current.hasError) {
       return undefined;
     }
     if (isPrefix(current)) {
-      return current;
+      return required(current, 'argument');
     }
-    if (isChain(current)) {
-      pending.push(...codeChildren(current).slice(0, 1));
+    const [receiver] = isChain(current) ? codeChildren(current) : [];
+    if (receiver !== undefined) {
+      pending.push(receiver);
     }
   }
   return undefined;
@@ -48,11 +49,11 @@ export function liftingPrefix(
   const layers: Layer[] = [];
   const pending = [receiver];
   for (const { child, shape } of pending) {
-    const prefix = shape.kind === 'unary' ? prefixOf(child) : undefined;
-    if (prefix !== undefined) {
-      const operand = required(prefix, 'argument');
+    const operand = shape.kind === 'unary' ? prefixOperand(child) : undefined;
+    if (operand !== undefined) {
       layers.push({ value: shape.value, operand });
-      pending.push({ child: operand, shape: present(shape.children[0]) });
+      const [inner] = shape.children;
+      pending.push({ child: operand, shape: present(inner) });
     }
   }
   const built = build(present(pending.at(-1)).shape);

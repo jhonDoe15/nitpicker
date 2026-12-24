@@ -16,6 +16,13 @@ const PARSE_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> .+\.rs:\d+/mu;
  * that does not parse is left to the build, which reports it as a compile error.
  */
 export function unformattedFiles(context: RustContext, workspace: CargoWorkspace): string[] {
+  return checkFormat(context, workspace).files;
+}
+
+export function checkFormat(
+  context: RustContext,
+  workspace: CargoWorkspace,
+): { readonly files: string[]; readonly parseError: boolean } {
   const command = [
     'cargo',
     'fmt',
@@ -36,7 +43,7 @@ export function unformattedFiles(context: RustContext, workspace: CargoWorkspace
   ) {
     throw failure(context, { command, result, rule: RUSTFMT_RULE });
   }
-  return [
+  const files = [
     ...new Set(
       listed.flatMap(
         (file) =>
@@ -44,6 +51,7 @@ export function unformattedFiles(context: RustContext, workspace: CargoWorkspace
       ),
     ),
   ].toSorted();
+  return { files, parseError };
 }
 
 const FORMAT_MESSAGE = [

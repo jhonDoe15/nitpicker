@@ -368,6 +368,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Declare the auth requirement on every new route the way the project's other routes do (`@Authenticated({ permission })`,
   the guard decorator, the auth middleware), or mark it public with the project's marker
   (`nitpicker/no-route-without-auth`).
+- Register an Express body parser before the routes that read `req.body`, and error handlers, with all four
+  parameters, after the routes (`nitpicker/no-misplaced-middleware`).
 - Take one collection step where one does: `find(p)` not `filter(p)[0]`, `some(p)` not a tested
   `find(p)`, `flatMap(f)` not `map(f).flat()`, no spread copy of an array that is already new or
   into `new Set`/`Promise.all`, `{ ...options }` not `{ ...(options || {}) }`, no length check

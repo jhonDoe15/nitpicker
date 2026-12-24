@@ -369,6 +369,35 @@ def kotlinCallerGaps = { Project root ->
 
 gradle.rootProject { root -> root.ext.nitpickerKotlinCallerGaps = { kotlinCallerGaps(root) } }
 
+def indexPlan = { Project root ->
+    def withCode = root.allprojects.findAll { it.plugins.hasPlugin('java') || it.file('src').isDirectory() }
+    def builtBy = { File file ->
+        root.allprojects.findAll { file.toPath().startsWith(it.layout.buildDirectory.get().asFile.toPath()) }
+            .max { it.layout.buildDirectory.get().asFile.absolutePath.length() }?.path
+    }
+    def needs = { Project project ->
+        def declared = project.configurations.findAll { !it.name.startsWith('nitpicker') }
+            .collectMany { it.dependencies }
+        def named = declared.findAll { it instanceof ProjectDependency }.collect { projectPathOf(it) }
+        def files = declared.findAll { it instanceof FileCollectionDependency }.collectMany { dependency ->
+            try {
+                dependency.files.files.collect { builtBy(it) }
+            } catch (Exception unreadable) {
+                withCode*.path
+            }
+        }
+        (named + files).findAll { it != null && it != project.path }.unique()
+    }
+    def planned = withCode.collect { project ->
+        [id: project.path, needs: needs(project),
+         report: new File(reportBase.toString(), moduleKeyOf(project)).absolutePath]
+    }
+    def dependencies = projectDependencyClosure(root).closure
+    planned + root.gradle.includedBuilds.collect { build ->
+        [id: "included:${build.name}".toString(), needs: includedBuildReach(root, build, dependencies)]
+    }.findAll { !it.needs.isEmpty() }
+}
+
 def testRetrySettings = {
     def file = gradle.startParameter.projectProperties['nitpicker.tests.settings']
     file == null ? [:] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
@@ -417,6 +446,9 @@ gradle.projectsEvaluated {
             }]
         }
         new File(reportBase.toString(), 'test-results.json').text = groovy.json.JsonOutput.toJson(testResults)
+        new File(reportBase.toString(), 'index-plan.json').text = groovy.json.JsonOutput.toJson([
+            modules: indexPlan(gradle.rootProject),
+        ])
     }
 }
 
@@ -596,6 +628,7 @@ allprojects {
         project.ext.nitpickerReportDir = reportDir
         project.ext.nitpickerAnalyzeGenerated = analyzeGenerated
         project.ext.nitpickerHandWrittenDirs = { dirs -> handWrittenDirs(project, dirs) }
+        project.ext.nitpickerIsGeneratedDirectory = { File directory -> isGeneratedRoot(project, directory) }
         project.ext.nitpickerGeneratedSourceSet = { sourceSet -> generatedSourceSet(project, sourceSet) }
         project.ext.nitpickerRelativeToRoot = relativeToRoot
         project.ext.nitpickerAnalysisRoot = analysisRoot
@@ -991,6 +1024,7 @@ allprojects {
             project.extensions.findByName('publishing')?.publications?.isEmpty() == false ||
                 publishPlugins.any { project.pluginManager.hasPlugin(it) }
         }
+        project.ext.nitpickerPublishes = publishesLibrary
         def springClasspath = {
             try {
                 def test = sourceSets.findByName('test') ?: sourceSets.main
@@ -1990,7 +2024,8 @@ allprojects {
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
         ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
-         'analysis/effects-task.gradle', 'engine/engine-families.gradle'].each {
+         'analysis/effects-task.gradle', 'analysis/index-task.gradle',
+         'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }
         // --- end coupling ---

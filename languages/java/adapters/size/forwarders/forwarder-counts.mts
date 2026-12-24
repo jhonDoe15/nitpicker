@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isForwarder } from '../../guards/clones/forwarders.mts';
-import { javaOutline, type JavaOutline } from '../../guards/clones/members.mts';
-import { projectFile } from '../../../../shared/ingest/report-records.mts';
-import { fieldOf, numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { isForwarder } from '../../../guards/clones/forwarders.mts';
+import { javaOutline, type JavaOutline } from '../../../guards/clones/members.mts';
+import { projectFile } from '../../../../../shared/ingest/report-records.mts';
+import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 
 const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
 
@@ -30,4 +30,17 @@ export function forwarderCounts(): (entry: unknown, projectRoot: unknown) => obj
     const line = numberOr(fieldOf(entry, 'start'), Number.NaN);
     return { methods: methods - forwardersAt(outline, line) };
   };
+}
+
+export function withoutForwarderLines(text: string): string {
+  const forwarders = javaOutline(text).members.filter(
+    (member) => member.kind === 'method' && isForwarder(member),
+  );
+  return text
+    .split('\n')
+    .filter(
+      (_line, index) =>
+        !forwarders.some(({ start, end }) => index + 1 >= start && index + 1 <= end),
+    )
+    .join('\n');
 }

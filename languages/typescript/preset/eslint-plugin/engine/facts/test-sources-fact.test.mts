@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
 
 const top = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-test-sources-fact-')));
@@ -17,6 +18,10 @@ for (const [file, text] of Object.entries(FILES)) {
   mkdirSync(path.dirname(path.join(top, file)), { recursive: true });
   writeFileSync(path.join(top, file), text);
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 afterAll(() => {
   rmSync(top, { recursive: true, force: true });
@@ -48,5 +53,19 @@ describe('the test sources fact', () => {
   it('writes each listing once', () => {
     const root = path.join(top, 'loose');
     expect(testSourcesFact(root)).toEqual(testSourcesFact(root));
+  });
+
+  it('writes a listing into the folder of each run, since a process can outlive the run', () => {
+    const root = path.join(top, 'loose');
+    const listed = ['first', 'second'].map((run) => {
+      const folder = path.join(top, run);
+      mkdirSync(folder);
+      vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, folder);
+      const file = String(testSourcesFact(root)['test-sources']);
+      rmSync(folder, { recursive: true });
+      return path.relative(top, file).split(path.sep)[0];
+    });
+
+    expect(listed).toEqual(['first', 'second']);
   });
 });

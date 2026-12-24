@@ -136,7 +136,27 @@ function wrapped(source: Node, context: GoContext): ShapeNode {
   return context.get(codeChildren(source)[0]);
 }
 
+const TYPE_SYNTAX = [
+  'type_identifier',
+  'qualified_type',
+  'generic_type',
+  'pointer_type',
+  'array_type',
+  'slice_type',
+  'map_type',
+  'channel_type',
+  'function_type',
+  'struct_type',
+  'interface_type',
+  'parenthesized_type',
+];
+
+const TYPE_ARGUMENTS: GoConverters = Object.fromEntries(
+  TYPE_SYNTAX.map((kind) => [kind, (source: Node) => typeNode(source)]),
+);
+
 export const EXPRESSIONS: GoConverters = {
+  ...TYPE_ARGUMENTS,
   identifier: (source, context) => context.name(source),
   true: literal('boolean'),
   false: literal('boolean'),

@@ -153,7 +153,11 @@ function snapshotFindings(
 
 function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {
   const failures: ToolFailure[] = [];
-  const steps = { sources: readRustSources(context.projectRoot), policy, failures };
+  const steps = {
+    sources: readRustSources(context.projectRoot, context.environment),
+    policy,
+    failures,
+  };
   const findings = part === RUST_ANALYZER_NAME ? sourceFindings(context, steps) : [];
   return { findings: [buildSkipped(part), ...findings], failures };
 }
@@ -180,7 +184,11 @@ export function runRustSteps(
   const loaded = attempt(() => readWorkspace(context), failures);
   const workspace = loaded !== undefined && hasPackages(context, loaded) ? loaded : undefined;
   if (run === undefined) {
-    const steps = { sources: readRustSources(context.projectRoot), policy, failures };
+    const steps = {
+      sources: readRustSources(context.projectRoot, context.environment),
+      policy,
+      failures,
+    };
     return { findings: snapshotFindings(context, workspace, steps), failures };
   }
   if (workspace === undefined) {

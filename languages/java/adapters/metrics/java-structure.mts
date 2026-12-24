@@ -6,8 +6,12 @@ import {
   readStructureFindings,
   STRUCTURE_TOOL,
 } from '../../../../shared/ingest/structure-report.mts';
-import { collectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
+import {
+  collectFileLimitFindings,
+  evaluateFileLimits,
+} from '../../../../shared/rules/file-limits.mts';
 import { javaFolderDepthFindings } from '../size/folder-depth.mts';
+import { withoutForwarderLines } from '../size/forwarders/forwarder-counts.mts';
 import { javaLineLengthFindings } from '../size/line-length.mts';
 import { javaLineLength } from '../style/java-style.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
@@ -21,6 +25,7 @@ import type {
   ProjectManifest,
 } from './java-structure-types.mts';
 import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { isGeneratedSourcePath } from '../generated/generated-sources.mts';
 
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
@@ -112,10 +117,11 @@ export function readJavaFileLimitFindings(
     exceptions: policy.exceptions,
   };
   return [
+    ...fileLineFindings(projectRoot, entries, options),
     ...findingsOf(
       callUntyped(collectFileLimitFindings, projectRoot, entries, {
         ...options,
-        checks: ['fileLines', 'folderFiles'],
+        checks: ['folderFiles'],
       }),
     ),
     ...javaLineLengthFindings(javaFiles(projectRoot, entries), {
@@ -126,13 +132,37 @@ export function readJavaFileLimitFindings(
   ];
 }
 
+function fileLineFindings(
+  projectRoot: string,
+  entries: readonly CodeEntry[],
+  options: object,
+): JavaFinding[] {
+  const lineOptions = { ...options, checks: ['fileLines'] };
+  const counted = findingsOf(
+    callUntyped(collectFileLimitFindings, projectRoot, entries, lineOptions),
+  );
+  const over = new Set(counted.map((finding) => finding.path));
+  const recounted = javaFiles(
+    projectRoot,
+    entries.filter((entry) => over.has(entry.path)),
+  ).map((file) => ({ ...file, text: withoutForwarderLines(file.text) }));
+  const java = new Set(recounted.map((file) => file.path));
+  return [
+    ...counted.filter((finding) => !java.has(finding.path)),
+    ...findingsOf(callUntyped(evaluateFileLimits, recounted, lineOptions)),
+  ];
+}
+
 function javaFiles(
   projectRoot: string,
   entries: readonly CodeEntry[],
 ): (CodeEntry & { readonly text: string })[] {
   return entries
     .filter((entry) => entry.path.endsWith(JAVA_EXTENSION))
-    .map((entry) => ({ ...entry, text: readFileSync(path.join(projectRoot, entry.path), 'utf8') }));
+    .map((entry) => ({
+      ...entry,
+      text: readFileSync(pathInside(projectRoot, entry.path), 'utf8'),
+    }));
 }
 
 function codeFiles(

@@ -49,7 +49,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'near-duplicate': [
     'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values or types, sharing a run of statements, or the same logic written another way.',
     'A copy keeps a second place to fix every bug and grows apart from the first; agents copy a function and change one literal more often than they extract one.',
-    'Extract one function, with the differing values as parameters, and call it from both places. Where a type cannot be passed as a value (Rust, Java, Kotlin, Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
+    'Extract one function, with the differing values as parameters, and call it from both places. Where the copies differ in a type that cannot be passed as a value (a TypeScript or Python annotation, or any type in Rust, Java, Kotlin or Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
   ],
   'decided-condition': [
     'A condition that the guards before it in the same function already decide: always true (a redundant check) or always false (dead code).',
@@ -261,6 +261,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java files.',
     'It is a decision about the type; when the decision changes, a copy is missed.',
     'Give the type one method that answers it and call that.',
+  ],
+  'repeated-conversion': [
+    'A Java type built from another field by field where a method already converts one to the other the same way.',
+    'A field added later reaches one of the two and is missing from the other.',
+    'Call the converter.',
   ],
   'restated-schema': [
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',

@@ -50,6 +50,77 @@ function countsAsMethod(
   );
 }
 
+function forwardedCall(member: TypeScript.MethodDeclaration): TypeScript.Expression | undefined {
+  const [statement, ...rest] = member.body?.statements ?? [];
+  if (statement === undefined || rest.length > 0) {
+    return undefined;
+  }
+  return ts.isReturnStatement(statement) || ts.isExpressionStatement(statement)
+    ? statement.expression
+    : undefined;
+}
+
+function declaredType(node: ClassNode, field: string): string | undefined {
+  const declared = node.members.flatMap(
+    (member): (TypeScript.ParameterDeclaration | TypeScript.PropertyDeclaration)[] => {
+      if (ts.isConstructorDeclaration(member)) {
+        return [...member.parameters];
+      }
+      return ts.isPropertyDeclaration(member) ? [member] : [];
+    },
+  );
+  const type = declared.find(({ name }) => name.getText() === field)?.type;
+  return type !== undefined && ts.isTypeReferenceNode(type) ? type.typeName.getText() : undefined;
+}
+
+function forwardsTo(member: TypeScript.ClassElement): string | undefined {
+  if (
+    !ts.isMethodDeclaration(member) ||
+    hasKeyword(member, ts.SyntaxKind.StaticKeyword) ||
+    !member.parameters.every(({ name }) => ts.isIdentifier(name))
+  ) {
+    return undefined;
+  }
+  const call = forwardedCall(member);
+  if (call === undefined || !ts.isCallExpression(call)) {
+    return undefined;
+  }
+  const called = call.expression;
+  if (!(
+    ts.isPropertyAccessExpression(called) && ts.isPropertyAccessExpression(called.expression)
+  )) {
+    return undefined;
+  }
+  const passed = call.arguments.map((argument) => argument.getText()).join();
+  const same =
+    called.name.text === member.name.getText() &&
+    called.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    passed === member.parameters.map(({ name }) => name.getText()).join();
+  return same ? called.expression.name.text : undefined;
+}
+
+function contracts(node: ClassNode): ReadonlySet<string> {
+  const clauses = (node.heritageClauses ?? []).filter(
+    (clause) => clause.token === ts.SyntaxKind.ImplementsKeyword,
+  );
+  return new Set(
+    clauses.flatMap((clause) => clause.types.map((type) => type.expression.getText())),
+  );
+}
+
+function methodCount(node: ClassNode): number {
+  const members = [...node.members];
+  const implemented = contracts(node);
+  function decorates(member: TypeScript.ClassElement): boolean {
+    const field = forwardsTo(member);
+    const type = field === undefined ? undefined : declaredType(node, field);
+    return type !== undefined && implemented.has(type);
+  }
+  return members.filter(
+    (member, index) => countsAsMethod(member, members[index + 1]) && !decorates(member),
+  ).length;
+}
+
 function isParameterProperty(parameter: TypeScript.ParameterDeclaration): boolean {
   return (ts.getModifiers(parameter) ?? []).some(
     (modifier) =>
@@ -109,7 +180,7 @@ function measure(
     local,
     start: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
     kind: 'class',
-    methods: members.filter((member, index) => countsAsMethod(member, members[index + 1])).length,
+    methods: methodCount(node),
     fields: instanceFields(members),
     extends: base?.getText(sourceFile),
     base:
