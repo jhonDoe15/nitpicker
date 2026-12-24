@@ -126,7 +126,7 @@ impl Visitor for LoopIo<'_> {
 
 impl LoopIo<'_> {
     /// Whether the call runs a body of a project class named like an I/O client (the names PMD's rule matches its
-    /// receivers by) that is not an interface, that this build compiled and that, with the project bodies it calls
+    /// receivers by) that is not an interface, that this view reads and that, with the project bodies it calls
     /// (three deep), calls nothing but the JDK and Kotlin's in-memory packages: it does no I/O, so a call PMD's rule
     /// matched by its receiver's name is dropped. A body that calls any other library (or JDK I/O, reflection,
     /// threads) keeps it, and so does one that a project subclass overrides.
@@ -160,8 +160,7 @@ impl LoopIo<'_> {
             let reference = lambda.reference.as_ref().is_none_or(|target| fine(target));
             reference && lambda.bodies.iter().all(|body| calls_fine(body))
         });
-        let compiled = !flow.external || self.program.index.imported(&declaring.class.name).is_some();
-        compiled && made && calls_fine(&flow)
+        !flow.external && made && calls_fine(&flow)
     }
 
     fn only_handled(&mut self, flow: &MethodFlow, index: usize) -> bool {
