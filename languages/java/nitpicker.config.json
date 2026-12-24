@@ -73,8 +73,13 @@
     },
     {
       "rule": "duplicates/duplicate-clone",
-      "paths": ["gradle/kotlin-psi/catches/Coroutines.java"],
-      "reason": "Two lists of different function names for different questions, which only look alike once the names are left out."
+      "paths": [
+        "gradle/kotlin-psi/catches/Coroutines.java",
+        "gradle/kotlin-psi/coroutines/InlineScopes.java",
+        "gradle/kotlin-psi/design/resolve/Lambdas.java",
+        "gradle/kotlin-psi/mutation/Branching.java"
+      ],
+      "reason": "Lists of different function names for different questions, which only look alike once the names are left out."
     },
     {
       "rule": "pmd/CloseResource",
@@ -157,6 +162,11 @@
     },
     {
       "rule": "pmd/SelfRecursion",
+      "paths": ["gradle/kotlin-psi/coroutines/ReceiverTypes.java"],
+      "reason": "Each step from a value to its receiver or its initializer adds one to the depth, and the search stops at depth 4."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
       "paths": [
         "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
         "gradle/kotlin-psi/catches/Handler.java",
@@ -164,7 +174,9 @@
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
-        "gradle/kotlin-psi/facts/updates/ValueScan.java"
+        "gradle/kotlin-psi/facts/updates/ValueScan.java",
+        "gradle/kotlin-psi/metrics/MetricsCollector.java",
+        "gradle/kotlin-psi/mutation/MutationFacts.java"
       ],
       "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
     },

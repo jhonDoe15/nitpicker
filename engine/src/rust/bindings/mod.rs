@@ -13,7 +13,7 @@ mod tests;
 
 pub use context::{Body, BodyKind, LoopContext};
 pub use hints::{Guard, Hint, Typer};
-pub use paths::base;
+pub use paths::{base, head};
 pub use temporaries::Temporary;
 
 use crate::rust::rules::crates::model_of;

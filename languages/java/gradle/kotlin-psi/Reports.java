@@ -7,10 +7,9 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.PatternSyntaxException;
 import nitpicker.kotlinpsi.bodies.Throwing;
 import nitpicker.kotlinpsi.design.model.Source;
@@ -23,7 +22,6 @@ import nitpicker.kotlinpsi.metrics.FileClasses;
 import nitpicker.kotlinpsi.metrics.MetricsCollector;
 import nitpicker.kotlinpsi.metrics.Types;
 import nitpicker.kotlinpsi.mutation.MutationFacts;
-import org.jetbrains.kotlin.psi.KtFile;
 
 /**
  * The metrics report (functions, class names and types, see {@link MetricsCollector} and {@link
@@ -63,55 +61,39 @@ final class Reports {
   }
 
   private Object metrics() {
-    List<String> functions = new ArrayList<>();
-    List<String> classes = new ArrayList<>();
-    List<String> types = new ArrayList<>();
-    Set<String> claimedFacades = new HashSet<>();
+    List<Object> functions = new ArrayList<>();
+    List<Object> classes = new ArrayList<>();
+    List<Object> types = new ArrayList<>();
+    FileClasses fileClasses = new FileClasses();
     for (ParsedSource source : mainSources) {
-      KtFile file = source.file();
-      String name = source.relative();
       measure(
-          name + ": too deeply nested to measure the functions; the file is skipped",
+          source.relative() + ": too deeply nested to measure the functions; the file is skipped",
           functions,
-          entries -> new MetricsCollector(file, source.text(), name, entries).collect());
-      classes.add(FileClasses.describe(file, name, claimedFacades));
-      Types.collect(file, source.text(), name, types);
+          () -> MetricsCollector.of(source));
+      classes.add(fileClasses.describe(source));
+      types.addAll(Types.of(source));
     }
     return m(
-        "functions",
-        raw(functions),
-        "files",
-        raw(classes),
-        "types",
-        raw(types),
-        "detektCounts",
-        raw(detektCounts()));
+        "functions", functions, "files", classes, "types", types, "detektCounts", detektCounts());
   }
 
-  private List<String> detektCounts() {
-    List<String> counts = new ArrayList<>();
+  private List<Object> detektCounts() {
+    List<Object> counts = new ArrayList<>();
     for (ParsedSource source : sources) {
-      String name = source.relative();
       measure(
-          name + ": too deeply nested to count the detekt rules; the file is skipped",
+          source.relative() + ": too deeply nested to count the detekt rules; the file is skipped",
           counts,
-          entries -> DetektCounts.collect(source.file(), source.text(), name, entries));
+          () -> DetektCounts.of(source));
     }
     return counts;
   }
 
-  private void measure(String tooDeep, List<String> all, Consumer<List<String>> collector) {
-    List<String> entries = new ArrayList<>();
+  private void measure(String tooDeep, List<Object> all, Supplier<List<Object>> measured) {
     try {
-      collector.accept(entries);
-      all.addAll(entries);
+      all.addAll(measured.get());
     } catch (StackOverflowError overflow) {
       problems.println(tooDeep);
     }
-  }
-
-  private static List<Json.Raw> raw(List<String> entries) {
-    return entries.stream().map(Json.Raw::new).toList();
   }
 
   private List<Object> facts() {

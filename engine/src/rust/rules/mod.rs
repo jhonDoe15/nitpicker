@@ -3,7 +3,9 @@
 pub mod crates;
 pub mod flags;
 pub mod honesty;
+pub mod http;
 pub mod images;
+pub mod locks;
 pub mod loops;
 pub mod memory;
 pub mod order;
@@ -52,6 +54,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(sql::formatted::FormattedQuery),
+        Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
@@ -59,6 +63,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
+        Box::new(locks::LockTakenTwice::default()),
     ]
 }
 
