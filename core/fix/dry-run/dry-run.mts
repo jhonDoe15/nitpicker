@@ -1,5 +1,4 @@
 import { realpathSync, writeSync } from 'node:fs';
-import path from 'node:path';
 import { dropJournal, journalPath, recoverInterruptedRun, saveJournal } from './journal-file.mts';
 import { unifiedPatch } from './patch.mts';
 import { currentOf, restoreJournal, savedOf } from './restore.mts';

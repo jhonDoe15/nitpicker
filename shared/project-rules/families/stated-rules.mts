@@ -1,3 +1,4 @@
+import { PRESET_IDS, type PresetId } from '../../languages/presets.mts';
 import type { LanguageColumns, RuleEntry, RuleKeys } from '../typed/rule-types.mts';
 
 export const STATED_RULE_IDS = {
@@ -12,12 +13,12 @@ export const STATED_RULE_IDS = {
   repeatedHookLogic: 'repeated-hook-logic',
 };
 
-type StatedRule = { readonly limit: string; readonly languages: readonly string[] };
+type StatedRule = { readonly limit: string; readonly languages: readonly PresetId[] };
 
-const SCRIPT_JAVA_AND_RUST = ['typescript', 'javascript', 'java', 'rust'];
-const TYPESCRIPT_ONLY = ['typescript'];
-const SCRIPTS = ['typescript', 'javascript'];
-const JAVA = ['java'];
+const SCRIPTS: readonly PresetId[] = ['typescript', 'javascript'];
+const SCRIPT_JAVA_AND_RUST: readonly PresetId[] = [...SCRIPTS, 'java', 'rust'];
+const TYPESCRIPT_ONLY: readonly PresetId[] = ['typescript'];
+const JAVA: readonly PresetId[] = ['java'];
 
 const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   repeatedFormat: {
@@ -28,7 +29,7 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   restatedList: {
     limit:
       'report-only: a TypeScript union of 3 or more strings that equals a constant array, `Set` or string enum, or a Java `List.of`, `Set.of`, `Arrays.asList` or array of 3 or more strings that equals the constants of an enum, when both are in one file or one file imports the other (Java: or both are in one folder)',
-    languages: ['typescript', 'java'],
+    languages: [...TYPESCRIPT_ONLY, ...JAVA],
   },
   secondLibrary: {
     limit:
@@ -67,16 +68,8 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   },
 };
 
-function columnsOf(languages: readonly string[]): LanguageColumns {
-  return {
-    typescript: languages.includes('typescript'),
-    javascript: languages.includes('javascript'),
-    java: languages.includes('java'),
-    kotlin: languages.includes('kotlin'),
-    python: languages.includes('python'),
-    go: languages.includes('go'),
-    rust: languages.includes('rust'),
-  };
+function columnsOf(languages: readonly PresetId[]): LanguageColumns {
+  return Object.fromEntries(PRESET_IDS.map((id) => [id, languages.includes(id)]));
 }
 
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {

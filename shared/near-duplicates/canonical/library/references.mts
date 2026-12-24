@@ -19,7 +19,7 @@ function returnedValue(body: TreeNode): TreeNode | undefined {
   return body.children.length === 1 && only?.kind === 'return' ? only.children[0] : undefined;
 }
 
-export function implicitParameter(): TreeNode {
+function implicitParameter(): TreeNode {
   return make('name', [], {
     binding: 'bound',
     value: IMPLICIT_PARAMETER,
