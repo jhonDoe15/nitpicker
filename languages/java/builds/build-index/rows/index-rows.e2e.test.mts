@@ -73,8 +73,8 @@ describe.skipIf(!enabled)('the findings of the build index', () => {
       const whole = findings.filter(({ rule }) => RULES.has(rule));
 
       expect(whole.map(({ symbol, path, location }) => [symbol, path, location])).toEqual([
-        ['demo.Rates#reducedVat()', RATES, { line: 4 }],
         ['demo.Shop#retryLimit', SHOP, { line: 6 }],
+        ['demo.Rates#reducedVat()', RATES, { line: 4 }],
       ]);
     },
     180_000,
