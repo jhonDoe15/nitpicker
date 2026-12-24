@@ -63,6 +63,8 @@ Two styles are equally valid in each of these, so the preset follows the project
 | `kotlin.wildcardImports` | disables `no-wildcard-imports`   | -                                    | -            | `WildcardImport: active: false` |
 | `kotlin.lineLength`      | `max_line_length`                | `--max-width`                        | not offered  | `MaxLineLength: maxLineLength`  |
 
+`kotlin.wildcardImports` is `explicit` only when at least 75% of the files with imports name them all; a project that
+mixes both forms is read as `wildcard`, so neither form is reported (#5841).
 `kotlin.lineLength` is any number of columns (`100`, `120` and `140` are the measured ones; an `.editorconfig` or detekt width such as 110 is followed as it is) and has no default. It is measured like `python.lineLength`: the
 longest line that could have been wrapped, against the shortest join of a wrapped argument list, and
 else the lines that run past 100 or 120. With no clear answer each tool keeps its own width.

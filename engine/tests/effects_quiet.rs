@@ -319,3 +319,32 @@ fn a_method_every_subclass_replaces_with_a_query_is_io_when_nothing_makes_the_cl
 fn a_lambda_without_io_is_not_blamed_for_a_class_of_its_interface() {
     check("IoCallInLoop", "Callbacks", &["printEach", "printEachByReference", "drainPages"], &["askEach"]);
 }
+
+const LEAVING: [&str; 12] = [
+    "found", "thrown", "broken", "eitherWay", "innerSwitch", "innerLoop", "rethrown", "caughtThenReturned", "inCase",
+    "nestedReturn", "nestedLabel", "finallyBeforeReturn",
+];
+const GOING_ON: [&str; 14] = [
+    "everyNote", "continued", "sometimesContinued", "sometimesReturned", "asked", "caughtAndGoesOn",
+    "caughtAndContinued", "fallsThrough", "brokenSwitch", "inFinally", "nestedBreak", "nestedContinue", "perGroup",
+    "finallyAfterContinue",
+];
+
+/// A query in a branch that always returns, throws or breaks out of every loop runs once, however many items there
+/// are (#5831). Still reported: a `continue` on the way, a `catch` that goes on, a `break` out of the inner loop only,
+/// and a loop in a callback that runs per item.
+#[test]
+fn io_in_a_branch_that_leaves_the_loop_is_not_per_item() {
+    for method in LEAVING {
+        assert!(!reported("IoCallInLoop", &format!("Leaving.{method}")), "{method}: {:?}", rows());
+    }
+    for method in GOING_ON {
+        assert!(reported("IoCallInLoop", &format!("Leaving.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A lazy relation read only for the item a loop looks for is one query, not one per item (#5831).
+#[test]
+fn a_relation_read_in_a_branch_that_leaves_the_loop_is_not_per_item() {
+    check("LazyRelationInLoop", "Shelves", &["notesOfOne"], &["notesOfAll"]);
+}

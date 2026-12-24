@@ -110,7 +110,7 @@ function conventionalFile(
 
 export function readCouplingFindings(
   reportRoot: string,
-  { projectRoot, sourceRoots, kotlin, files, layout, features }: CouplingProject,
+  { projectRoot, sourceRoots, kotlin, files, otherLanguages, layout, features }: CouplingProject,
 ): JavaFinding[] {
   const jdeps = path.join(reportRoot, JDEPS_REPORT);
   const classList = path.join(reportRoot, JDEPS_CLASSES);
@@ -119,11 +119,16 @@ export function readCouplingFindings(
   }
   const classes = readFileSync(classList, 'utf8').split(/\r?\n/).filter(Boolean);
   function fileOf(className: string): string {
-    const known =
-      kotlin?.fileOf.get(className) ??
-      features?.classFiles?.get(className) ??
-      files?.get(className);
+    const known = [kotlin?.fileOf, features?.classFiles, otherLanguages, files]
+      .map((fileOfClass) => fileOfClass?.get(className))
+      .find((file) => file !== undefined);
     return known ?? conventionalFile(className, { projectRoot, sourceRoots });
+  }
+  function hasFile(className: string): boolean {
+    return (
+      otherLanguages?.has(className) !== true ||
+      existsSync(path.join(projectRoot, fileOf(className)))
+    );
   }
   const fileModules = fileRepresentatives(
     classes.map(outerClass).filter((outer) => kotlin?.moduleOf.get(outer) === undefined),
@@ -135,10 +140,16 @@ export function readCouplingFindings(
   }
   const edges = parseJdeps(readFileSync(jdeps, 'utf8'));
   const report = analyzeJavaCoupling({ classes, edges, fileOf, moduleOf, layout });
+  const withoutFile = new Set(
+    classes
+      .map(moduleOf)
+      .filter((module) => !hasFile(module))
+      .map(fileOf),
+  );
   return [
     ...evaluateCoupling(report, COUPLING_TOOL),
-    ...packageCycles({ reportRoot, classes, edges, moduleOf, fileOf }, features),
-  ];
+    ...packageCycles({ reportRoot, classes, edges, moduleOf, fileOf, hasFile }, features),
+  ].filter((finding) => !withoutFile.has(finding.path));
 }
 
 function fileRepresentatives(
@@ -190,12 +201,14 @@ function packageCycles(
     edges,
     moduleOf,
     fileOf,
+    hasFile,
   }: {
     readonly reportRoot: string;
     readonly classes: readonly string[];
     readonly edges: readonly CouplingEdge[];
     readonly moduleOf: (className: string) => string;
     readonly fileOf: (className: string) => string;
+    readonly hasFile: (className: string) => boolean;
   },
   features: CouplingFeatures | undefined,
 ): JavaFinding[] {
@@ -209,6 +222,7 @@ function packageCycles(
         .map((edge) => ({ source: moduleOf(edge.source), target: moduleOf(edge.target) })),
       packageOf,
       fileOf,
+      hasFile,
     },
     COUPLING_TOOL,
     features,

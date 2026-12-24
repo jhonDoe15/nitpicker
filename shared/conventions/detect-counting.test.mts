@@ -125,3 +125,32 @@ describe('a choice of a convention that declares no option', () => {
     );
   });
 });
+
+it('takes the mixed choice below the minimum share, whichever form leads by a little', () => {
+  const forms: Convention = {
+    ...choice,
+    minShare: 0.75,
+    mixed: 'b',
+    measure: (_text, file) => file.slice(0, 1),
+  };
+  const ruling = (first: number, second: number) => {
+    const files = Array.from({ length: first + second }, (_, index): [string, string] => [
+      `${index < first ? 'a' : 'b'}${String(index)}.demo`,
+      'text',
+    ]);
+    const entry = detectConventions({
+      definitions: [forms],
+      source: sourceOf(Object.fromEntries(files)),
+    })['demo.choice'];
+    return `${String(entry?.choice)} by ${String(entry?.source)}`;
+  };
+
+  expect([ruling(9, 11), ruling(10, 10), ruling(11, 9), ruling(14, 6), ruling(15, 5)]).toEqual([
+    'b by majority',
+    'b by mixed',
+    'b by mixed',
+    'b by mixed',
+    'a by majority',
+  ]);
+  expect(ruling(0, 0)).toBe('a by default');
+});

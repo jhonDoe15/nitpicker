@@ -27,6 +27,7 @@ fn min/1
 fn name/1
 fn nitpicker:declaresBean/0
 fn nitpicker:injected/0
+fn nitpicker:leavesLoops/0
 fn nitpicker:polling/0
 fn nitpicker:reflectedInTests/0
 fn nitpicker:runsAsync/0

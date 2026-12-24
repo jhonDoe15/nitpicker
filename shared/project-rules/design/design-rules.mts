@@ -148,7 +148,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   dataClump:
     'report-only: the same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules',
   repeatedPolicyDecision:
-    'report-only: two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants',
+    'report-only: two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants, at least two of them asking a yes or no question',
   foreignStateDecision:
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
   shallowModule:
