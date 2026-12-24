@@ -11,7 +11,8 @@ export type ParseOperands = {
   readonly schema: TypeScript.Node | undefined;
   readonly input: TypeScript.Expression | undefined;
 };
-type Kind = 'environment' | 'vite environment' | 'params' | 'query';
+const VITE_ENVIRONMENT = 'vite environment';
+type Kind = typeof ENVIRONMENT | typeof VITE_ENVIRONMENT | 'params' | 'query';
 type Text = {
   readonly kind: Kind;
   readonly name?: string | undefined;
@@ -22,6 +23,12 @@ const MAX_SOURCE_DEPTH = 6;
 const SEARCH_PARAMS = 'URL search parameters';
 const PROCESS_MODULES = new Set<string | undefined>(['process', 'node:process']);
 const ENV_OWNERS = new Set(['process', 'Bun']);
+const IS_ENVIRONMENT: Record<Kind, boolean> = {
+  [ENVIRONMENT]: true,
+  [VITE_ENVIRONMENT]: true,
+  params: false,
+  query: false,
+};
 const VITE_FLAGS = new Set<string | undefined>(['DEV', 'PROD', 'SSR']);
 
 type Access = TypeScript.PropertyAccessExpression | TypeScript.ElementAccessExpression;
@@ -48,10 +55,10 @@ function environmentMember(node: Access): Kind | undefined {
   }
   const owner = node.expression;
   if (ts.isMetaProperty(owner)) {
-    return 'vite environment';
+    return VITE_ENVIRONMENT;
   }
   return ts.isIdentifier(owner) && ENV_OWNERS.has(owner.text) && isGlobal(owner)
-    ? 'environment'
+    ? ENVIRONMENT
     : undefined;
 }
 
@@ -69,22 +76,18 @@ function identifierText(
   const binding = importOf(node);
   if (binding !== undefined) {
     return PROCESS_MODULES.has(binding.source) && binding.imported === 'env'
-      ? { kind: 'environment' }
+      ? { kind: ENVIRONMENT }
       : undefined;
   }
   return textOf(resolvedExpression(node, checker), checker, depth + 1);
 }
 
 function isBuiltIn(kind: Kind, name: string | undefined): boolean {
-  return kind === 'vite environment' && VITE_FLAGS.has(name);
+  return kind === VITE_ENVIRONMENT && VITE_FLAGS.has(name);
 }
 
 function isWholeEnvironment({ kind, name, keys }: Text): boolean {
-  return (
-    (kind === 'environment' || kind === 'vite environment') &&
-    name === undefined &&
-    keys === undefined
-  );
+  return IS_ENVIRONMENT[kind] && name === undefined && keys === undefined;
 }
 
 function memberText(node: Access, checker: Checker, depth: number): Text | undefined {
