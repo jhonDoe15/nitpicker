@@ -46,7 +46,7 @@ const READING: &[&str] = &[
 const HARMLESS: &[&str] = &["includes", "indexOf", "has", "trim", "startsWith", "endsWith", "slice", "join"];
 
 impl Lower<'_> {
-    fn escapes(&self, node: Node) -> bool {
+    pub(super) fn escapes(&self, node: Node) -> bool {
         let Some(holder) = node.parent() else { return false };
         match holder.kind() {
             "CallExpression" | "NewExpression" => holder.node("callee") != Some(node),

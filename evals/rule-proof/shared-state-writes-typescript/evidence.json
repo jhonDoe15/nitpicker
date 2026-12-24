@@ -1,0 +1,380 @@
+{
+  "id": "shared-state-writes-typescript",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 41,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "query-core",
+      "kind": "sample",
+      "total": 152,
+      "findings": [
+        {
+          "key": "2d7d88a069b7",
+          "rule": "state/write",
+          "file": "packages/query-core/src/__tests__/mutationCache.test-d.tsx",
+          "line": 15,
+          "message": "CustomError.name is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1487a0930ca2",
+          "rule": "state/write",
+          "file": "packages/query-core/src/__tests__/query.test-d.tsx",
+          "line": 24,
+          "message": "CustomError.name is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1b46d20f78fe",
+          "rule": "state/write",
+          "file": "packages/query-core/src/__tests__/queryCache.test-d.tsx",
+          "line": 20,
+          "message": "CustomError.name is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1cd8eecc313a",
+          "rule": "state/write",
+          "file": "packages/query-core/src/__tests__/removable.test.tsx",
+          "line": 8,
+          "message": "RemovableTest.optionalRemoveSpy is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "2ddf93724a65",
+          "rule": "state/write",
+          "file": "packages/query-core/src/focusManager.ts",
+          "line": 79,
+          "message": "FocusManager.#setup is written in setEventListener",
+          "verdict": "true"
+        },
+        {
+          "key": "02fadca4a9b1",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 160,
+          "message": "Mutation.#client is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "2eaf1dfd3773",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutationCache.ts",
+          "line": 128,
+          "message": "MutationCache.config is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1477a6c0d34a",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutationObserver.ts",
+          "line": 48,
+          "message": "MutationObserver.#currentResult is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "28d8a462f223",
+          "rule": "state/write",
+          "file": "packages/query-core/src/onlineManager.ts",
+          "line": 77,
+          "message": "OnlineManager.#setup is written in setEventListener",
+          "verdict": "true"
+        },
+        {
+          "key": "2050fd9e21bb",
+          "rule": "state/write",
+          "file": "packages/query-core/src/onlineManager.ts",
+          "line": 100,
+          "message": "OnlineManager.#online is written in setOnline",
+          "verdict": "true"
+        },
+        {
+          "key": "0e002630325a",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 89,
+          "message": "QueriesObserver.#client is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "342853594495",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 92,
+          "message": "QueriesObserver.#observers is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "248746cdff88",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 140,
+          "message": "QueriesObserver.#queries is written in setQueries",
+          "verdict": "true"
+        },
+        {
+          "key": "0c66b20d1ee0",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 141,
+          "message": "QueriesObserver.#options is written in setQueries",
+          "verdict": "true"
+        },
+        {
+          "key": "249de92de668",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 337,
+          "message": "QueriesObserver.#lastQueryHashes is written in #combineResult",
+          "verdict": "true"
+        },
+        {
+          "key": "2c80937d9c05",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queriesObserver.ts",
+          "line": 415,
+          "message": "QueriesObserver.#result is written in #onUpdate",
+          "verdict": "true"
+        },
+        {
+          "key": "08aea608906e",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 313,
+          "message": "Query.#client is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "1df5acca0f6d",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 316,
+          "message": "Query.queryHash is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "2a5bd0cd434f",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 356,
+          "message": "Query.options is written in setOptions",
+          "verdict": "true"
+        },
+        {
+          "key": "305d8819f487",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 848,
+          "message": "Query.#retryer is written in fetch",
+          "verdict": "true"
+        },
+        {
+          "key": "2a7d64546eb4",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 946,
+          "message": "Query.#fetchPromise is written in fetch",
+          "verdict": "true"
+        },
+        {
+          "key": "319416858d4b",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryCache.ts",
+          "line": 143,
+          "message": "QueryCache.config is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "01d9f6a0bb09",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryClient.ts",
+          "line": 93,
+          "message": "QueryClient.#mutationCache is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "235ed30e2a59",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryClient.ts",
+          "line": 94,
+          "message": "QueryClient.#defaultOptions is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "244a43f6380d",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryClient.ts",
+          "line": 97,
+          "message": "QueryClient.#mountCount is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "24663f39f5e4",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryClient.ts",
+          "line": 110,
+          "message": "QueryClient.#unsubscribeFocus is written in mount",
+          "verdict": "true"
+        },
+        {
+          "key": "32b9f89697d9",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryClient.ts",
+          "line": 134,
+          "message": "QueryClient.#unsubscribeFocus is written in unmount",
+          "verdict": "true"
+        },
+        {
+          "key": "244f3c3922a6",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryObserver.ts",
+          "line": 65,
+          "message": "QueryObserver.#currentQueryInitialState is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "1bda2cb5c0df",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryObserver.ts",
+          "line": 84,
+          "message": "QueryObserver.#trackedProps is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "2b2dafa60d4c",
+          "rule": "state/write",
+          "file": "packages/query-core/src/queryObserver.ts",
+          "line": 88,
+          "message": "QueryObserver.options is written in <fields>",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "query-write-from-another-file",
+      "kind": "seeded",
+      "total": 12,
+      "findings": [
+        {
+          "key": "e78eefdef363",
+          "rule": "state/write",
+          "file": "packages/query-core/src/hydration.ts",
+          "line": 121,
+          "message": "Mutation.options is written in dehydrateMutation",
+          "verdict": "true"
+        },
+        {
+          "key": "02fadca4a9b1",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 160,
+          "message": "Mutation.#client is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "8c4925e6c9cc",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 161,
+          "message": "Mutation.mutationId is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "fc11591a9fa7",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 162,
+          "message": "Mutation.#mutationCache is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "6a9910bd7dd3",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 163,
+          "message": "Mutation.#observers is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "4fc61f376058",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 164,
+          "message": "Mutation.state is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "561d8312e7e2",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 178,
+          "message": "Mutation.options is written in setOptions",
+          "verdict": "true"
+        },
+        {
+          "key": "65b624212aff",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 199,
+          "message": "Mutation.#observers is written in addObserver",
+          "verdict": "true"
+        },
+        {
+          "key": "6927518ad6a4",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 219,
+          "message": "Mutation.#observers is written in removeObserver",
+          "verdict": "true"
+        },
+        {
+          "key": "58ddf0154441",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 315,
+          "message": "Mutation.#retryer is written in execute",
+          "verdict": "true"
+        },
+        {
+          "key": "3b5b5a069ccb",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 465,
+          "message": "Mutation.#retryer is written in execute",
+          "verdict": "true"
+        },
+        {
+          "key": "e0bf9a00d2e3",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 527,
+          "message": "Mutation.state is written in #dispatch",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

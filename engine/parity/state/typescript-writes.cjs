@@ -1,6 +1,7 @@
 /*
 Compares the listed TypeScript writes with a second walk over the TypeScript compiler's tree.
 usage: typescript-writes.cjs <engine> <project> <source folder>, with NODE_PATH holding typescript
+Writes of class fields from other files are found with the type checker.
 */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +18,7 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'state-'));
 const listed = path.join(work, 'files.txt');
 const out = path.join(work, 'state.json');
 fs.writeFileSync(listed, names.join('\n'));
-const flags = ['--language', 'typescript', '--project', project, '--files', listed, '--out', out];
+const flags = ['--whole-project', '--language', 'typescript', '--project', project, '--files', listed, '--out', out];
 execFileSync(engine, ['state', ...flags], { maxBuffer: 1 << 28 });
 const state = JSON.parse(fs.readFileSync(out, 'utf8'));
 fs.rmSync(work, { recursive: true });
@@ -85,6 +86,44 @@ function expected(file) {
   return found;
 }
 
+const program = ts.createProgram(
+  names.map((name) => path.resolve(project, name)),
+  { allowJs: false, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.Latest, moduleResolution: 100, module: 99 },
+);
+const checker = program.getTypeChecker();
+const listedName = new Map(names.map((name) => [path.resolve(project, name), name]));
+
+function declaring(target) {
+  const symbol = checker.getSymbolAtLocation(target.name);
+  return (symbol?.declarations ?? []).flatMap((it) => {
+    const property = ts.isPropertyDeclaration(it) || (ts.isParameter(it) && it.modifiers?.length > 0);
+    const holder = property && (ts.isParameter(it) ? it.parent.parent : it.parent);
+    const file = holder && listedName.get(path.resolve(it.getSourceFile().fileName));
+    return file && holder.name ? [{ file, owner: holder.name.text, field: it.name.getText() }] : [];
+  });
+}
+
+function crossWrites(file) {
+  const source = program.getSourceFile(path.resolve(project, file));
+  const found = [];
+  const visit = (node) => {
+    for (const target of targets(node).flatMap((it) => accessed(it, []))) {
+      const line = source.getLineAndCharacterOfPosition(target.getStart()).line + 1;
+      for (const owner of declaring(target)) found.push({ ...owner, written: file, line });
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (source) visit(source);
+  return found;
+}
+
+function accessed(node, out) {
+  if (ts.isPropertyAccessExpression(node)) out.push(node);
+  else if (ts.isElementAccessExpression(node)) accessed(node.expression, out);
+  else ts.forEachChild(node, (child) => accessed(child, out));
+  return out;
+}
+
 const isOpen = (owner, name) =>
   owner.fields.some((it) => it.name === name && it.open && it.open !== 'never-written');
 const counted = { listed: 0, open: 0, missed: 0 };
@@ -110,8 +149,22 @@ for (const file of names.filter((name) => read.has(name))) {
     }
   }
 }
+const across = { listed: 0, open: 0, missed: 0 };
+for (const write of names.filter((name) => read.has(name)).flatMap(crossWrites)) {
+  if (write.written === write.file) continue;
+  const owners = (read.get(write.file) ?? []).filter((it) => it.name === write.owner);
+  const at = (owner, it) => it.field === write.field && it.line === write.line;
+  if (owners.some((owner) => owner.writes.some((it) => at(owner, it) && owner.methods[it.method].file === write.written))) {
+    across.listed += 1;
+  } else if (owners.some((owner) => isOpen(owner, write.field))) {
+    across.open += 1;
+  } else if (owners.some((owner) => owner.fields.some((it) => it.name === write.field))) {
+    across.missed += 1;
+    console.error('MISSED', write.written, write.line, write.owner, write.field);
+  }
+}
 const unread = names.length - read.size;
-console.log(JSON.stringify({ files: names.length, unread, writes: counted, fields: reasons }));
-const failed = counted.missed > 0 || unread > 0 || counted.listed === 0;
+console.log(JSON.stringify({ files: names.length, unread, writes: counted, across, fields: reasons }));
+const failed = counted.missed > 0 || across.missed > 0 || unread > 0 || counted.listed === 0;
 if (failed) console.error('failed: a missed write, an unread file or nothing compared', counted, unread);
 process.exit(failed ? 1 : 0);

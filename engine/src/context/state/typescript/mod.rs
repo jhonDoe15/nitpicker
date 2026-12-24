@@ -1,6 +1,7 @@
 mod checks;
 mod expressions;
 mod owners;
+pub mod project;
 mod statements;
 mod values;
 
@@ -27,6 +28,9 @@ struct Lower<'a> {
     passed: HashSet<String>,
     reflective: bool,
     accounted: HashSet<u32>,
+    whole: bool,
+    foreign: bool,
+    known: HashMap<u32, bool>,
     lines: Option<&'a LineTable>,
 }
 
@@ -75,7 +79,7 @@ fn written(node: Node) -> bool {
 impl Lower<'_> {
     fn unaccounted(&self, owner: Node) -> HashSet<String> {
         let mut found = HashSet::new();
-        for node in owner.descendants() {
+        for node in owner.descendants().into_iter().filter(|_| !self.whole) {
             let name = match node.kind() {
                 "Identifier" if self.component => node.text("name").map(|name| name.into_owned()),
                 "MemberExpression" if !self.component && !node.flag("computed") => {

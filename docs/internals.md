@@ -965,6 +965,22 @@ Java settings resolve types as in `call-sites`.
 
 Not seen: a library that writes a field by reflection from a name it builds at run time.
 
+### The whole project (`--whole-project`, TypeScript)
+
+The same flag reads the public and protected class fields across `--files`. Components keep their own state: a setter
+handed to another file is already `passed-on`.
+
+- A write is listed when the receiver is the class or a subclass: `this` in a subclass, a `const` made with `new`, a
+  declared type, an injected `this.member`, or the class name. Imports resolve through relative paths only.
+- Types are structural, so any other receiver may hold the class and opens the field of that name
+  (`unknown-receiver`), or marks it `shared` when it is not a write and the value leaves. A receiver is excluded only
+  when it is an object or array literal, `this` of an unrelated class, `new` of an unrelated class, or a declared class
+  that has private members.
+- A computed write through a receiver of the class, or `Object.assign` onto it, is `reflective`. A class handed to a
+  call as a value is `serialized`. A file that was not read and names the field, or `--published`, keeps it `visible`.
+
+Not seen: a computed write through a receiver that is not known to be the class.
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.

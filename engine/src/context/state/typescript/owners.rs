@@ -53,8 +53,8 @@ fn properties(class: Node) -> Vec<Property> {
     found
 }
 
-fn open(class: Node, property: &Property, reflective: bool) -> Option<Open> {
-    if !property.private {
+fn open(class: Node, property: &Property, reflective: bool, whole: bool) -> Option<Open> {
+    if !property.private && !whole {
         Some(Open::Visible)
     } else if !property.node.nodes("decorators").is_empty() || !class.nodes("decorators").is_empty() {
         Some(Open::Annotated)
@@ -63,7 +63,13 @@ fn open(class: Node, property: &Property, reflective: bool) -> Option<Open> {
     }
 }
 
-pub fn class(mut lower: Lower, class: Node) -> Declared {
+pub fn class(lower: Lower, class: Node) -> Declared {
+    class_parts(lower, class).0
+}
+
+type Parts = (Declared, HashSet<String>, HashSet<String>, HashSet<u32>);
+
+pub fn class_parts(mut lower: Lower, class: Node) -> Parts {
     let name = class.node("id").and_then(name_of).unwrap_or_else(|| "<anonymous>".to_string());
     lower.owner = name.clone();
     let properties = properties(class);
@@ -109,7 +115,9 @@ pub fn class(mut lower: Lower, class: Node) -> Declared {
         .map(|(property, start)| {
             let silent = !lower.written.contains(&property.name);
             let unknown = unlisted.contains(&property.name).then_some(Open::Unrecognised);
-            let found = open(class, property, lower.reflective).or(unknown).or(silent.then_some(Open::NeverWritten));
+            let found = open(class, property, lower.reflective, lower.whole)
+                .or(unknown)
+                .or(silent.then_some(Open::NeverWritten));
             Field {
                 name: property.name.clone(),
                 line: lower.line(property.node),
@@ -121,7 +129,8 @@ pub fn class(mut lower: Lower, class: Node) -> Declared {
         })
         .collect();
     let extends = class.node("superClass").map(|it| lower.source(it).to_string());
-    Declared { name, kind: OwnerKind::Class, line, extends, fields, bodies }
+    let declared = Declared { name, kind: OwnerKind::Class, line, extends, fields, bodies };
+    (declared, lower.written, lower.shared, lower.accounted)
 }
 
 struct State<'v> {
