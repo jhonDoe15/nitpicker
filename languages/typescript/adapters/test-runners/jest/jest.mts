@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { readTestReport, spawnNodeTool } from '../typed/runner-tools.mts';
 import type {
   RunnerCommand,
@@ -24,15 +25,32 @@ const LATE_LOG = 'Cannot log after tests are done';
 
 const SERIAL_OPTIONS = new Set(['--runInBand', '-i']);
 
-function rerunPaths(options: TestOptions, command: RunnerCommand): string[] {
+export function modeArguments(
+  options: TestOptions,
+  command: RunnerCommand,
+  rootDir: string,
+): string[] {
+  const { rerun, projectRoot } = options;
+  if (rerun === undefined) {
+    return coverageArguments(options, rootDir);
+  }
   const named = new Set(
-    jestScriptArguments(command).map((token) => path.resolve(options.projectRoot, token)),
+    jestScriptArguments(command).map((token) => path.resolve(projectRoot, token)),
   );
-  return (options.rerun?.files ?? []).filter((file) => !named.has(file));
+  return [
+    '--coverage=false',
+    ...(rerun.namePattern === undefined ? [] : ['--testNamePattern', rerun.namePattern]),
+    '--runTestsByPath',
+    ...rerun.files.filter((file) => !named.has(file)),
+  ];
+}
+
+export function mustCoverSources(options: TestOptions, run: TestRun): boolean {
+  return !run.failed && (run.report.numTotalTests ?? 0) > 0 && options.rerun === undefined;
 }
 
 function workerArguments(options: TestOptions, tokens: readonly string[]): string[] {
-  const serial = tokens.some((token) => SERIAL_OPTIONS.has(token.split('=')[0] ?? token));
+  const serial = tokens.some((token) => SERIAL_OPTIONS.has(textOf(token.split('=')[0])));
   return serial ? [] : [`--maxWorkers=${String(workerCount(options))}`];
 }
 
@@ -117,16 +135,7 @@ export function runJest(options: TestOptions, command: RunnerCommand): TestRun {
       '--ci',
       '--no-watchman',
       '--passWithNoTests',
-      ...(options.rerun === undefined
-        ? coverageArguments(options, rootDir)
-        : [
-            '--coverage=false',
-            ...(options.rerun.namePattern === undefined
-              ? []
-              : ['--testNamePattern', options.rerun.namePattern]),
-            '--runTestsByPath',
-            ...rerunPaths(options, command),
-          ]),
+      ...modeArguments(options, command, rootDir),
       '--json',
       `--outputFile=${reportPath}`,
       '--testLocationInResults',
@@ -144,7 +153,7 @@ export function runJest(options: TestOptions, command: RunnerCommand): TestRun {
       result: withoutForcedLateLogExit(result, { report, printsDirectly, testConsole }),
       runnerName: RUNNER_NAMES.jest,
     });
-    if (!run.failed && (run.report.numTotalTests ?? 0) > 0 && options.rerun === undefined) {
+    if (mustCoverSources(options, run)) {
       assertSourcesCovered(options, rootDir);
     }
     return run;

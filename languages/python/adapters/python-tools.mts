@@ -9,7 +9,7 @@ import { openSnapshotEnvironment } from './execution/python-environment.mts';
 import { checkRules } from './analysis/python-ast-rules.mts';
 import { pytestStyle, pytestStyleFlags } from '../rules/libraries/pytest-style.mts';
 import { runImportLinter } from './analysis/python-import-linter.mts';
-import { execute, failure, run } from './execution/python-process.mts';
+import { execute, failure, run } from './execution/processes/python-process.mts';
 import {
   detectFormatter,
   detectSourceRoots,
@@ -21,7 +21,7 @@ import { formatCommand, ruffExclusions } from './formatting/format-command.mts';
 import { ruffLintConfig } from './project-tools/ruff/ruff-lint-config.mts';
 import { lintPreviewRules } from './project-tools/ruff/preview/ruff-preview.mts';
 import { detectTestRunner } from './execution/python-test-runner.mts';
-import { test, TestRunError } from './test-runs/test-step.mts';
+import { test, TestRunError } from './execution/test-step.mts';
 import { retimeSlowTests } from './test-runs/timing/slow-retime.mts';
 
 import { typeCheck } from './python-types.mts';

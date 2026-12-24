@@ -22,8 +22,8 @@ function renamedPath(name: string, casing: string): string | undefined {
     : path.posix.join(path.posix.dirname(name), newBase + file.slice(base.length));
 }
 
-function planMessage({ context, project, name, message }: PlanRequest): Planned {
-  const [, casing] = CASING.exec(message.message) ?? [];
+export function planMessage({ context, project, name, message }: PlanRequest): Planned {
+  const casing = CASING.exec(message.message)?.[1];
   const to = casing === undefined ? undefined : renamedPath(name, casing);
   if (to === undefined || !fileNameComplies(to, casing, project.read(name))) {
     return declined('the name has no form in the expected casing');

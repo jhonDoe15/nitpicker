@@ -4,7 +4,10 @@ import {
   codeLines as untypedCodeLines,
   winner as untypedWinner,
 } from '../layout-measures.mts';
-import { parsedSource as untypedParsedSource } from '../measures/typescript-syntax.mts';
+import {
+  descendants as untypedDescendants,
+  parsedSource as untypedParsedSource,
+} from '../measures/typescript-syntax.mts';
 
 export const indentationStyle: (text: string) => string | undefined = untypedIndentationStyle;
 
@@ -12,6 +15,9 @@ export const codeLines: (text: string) => string[] = untypedCodeLines;
 
 export const winner: (counts: Readonly<Record<string, number>>) => string | undefined =
   untypedWinner;
+
+export const descendants: (ts: typeof TypeScript, root: TypeScript.Node) => TypeScript.Node[] =
+  untypedDescendants;
 
 export const parsedSource: (
   text: string,

@@ -1,0 +1,70 @@
+import type { Node } from 'web-tree-sitter';
+import type { PlacedNode, ShapeNode } from '../jvm-types.mts';
+import { at, codeChildren, field, present, required } from '../tree/nodes.mts';
+import { placedWithSnippet } from '../jvm-views.mts';
+
+const PREFIX_OPERATORS = new Set(['!', '-', '+']);
+const POSTFIX_CHAINS = new Set(['navigation_expression', 'call_expression', 'index_expression']);
+
+export function operatorText(source: Node): string {
+  return present(field(source, 'operator')).type;
+}
+
+export function isPrefix(node: Node): boolean {
+  return node.type === 'unary_expression' && PREFIX_OPERATORS.has(operatorText(node));
+}
+
+function isChain(node: Node): boolean {
+  return (
+    POSTFIX_CHAINS.has(node.type) ||
+    (node.type === 'unary_expression' && operatorText(node) === '!!')
+  );
+}
+
+function prefixOf(node: Node): Node | undefined {
+  const pending = [node];
+  for (const current of pending) {
+    if (current.hasError) {
+      return undefined;
+    }
+    if (isPrefix(current)) {
+      return current;
+    }
+    if (isChain(current)) {
+      pending.push(...codeChildren(current).slice(0, 1));
+    }
+  }
+  return undefined;
+}
+
+type Receiver = { readonly child: Node; readonly shape: ShapeNode };
+type Layer = { readonly value: string | undefined; readonly operand: Node };
+
+export function liftingPrefix(
+  source: Node,
+  receiver: Receiver,
+  build: (receiver: ShapeNode) => PlacedNode,
+): PlacedNode {
+  const layers: Layer[] = [];
+  const pending = [receiver];
+  for (const { child, shape } of pending) {
+    const prefix = shape.kind === 'unary' ? prefixOf(child) : undefined;
+    if (prefix !== undefined) {
+      const operand = required(prefix, 'argument');
+      layers.push({ value: shape.value, operand });
+      pending.push({ child: operand, shape: present(shape.children[0]) });
+    }
+  }
+  const built = build(present(pending.at(-1)).shape);
+  const innermost = layers.at(-1);
+  if (innermost === undefined) {
+    return built;
+  }
+  const text = source.text.slice(innermost.operand.startIndex - source.startIndex);
+  return layers
+    .toReversed()
+    .reduce<PlacedNode>(
+      (lifted, { value }) => at({ kind: 'unary', value }, source, [lifted]),
+      placedWithSnippet(built, text),
+    );
+}

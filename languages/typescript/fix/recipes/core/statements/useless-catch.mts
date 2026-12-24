@@ -19,20 +19,20 @@ function blockNames(sourceCode: SourceCode, block: TSESTree.BlockStatement): str
 }
 
 function usedOutside(sourceCode: SourceCode, name: string, block: Range): boolean {
-  const scopes: readonly TSESLint.Scope.Scope[] = sourceCode.scopeManager?.scopes ?? [];
-  return scopes.some(
-    (scope) =>
-      (!within(scope.block.range, block) &&
-        scope.variables.some((variable) => variable.name === name)) ||
-      scope.references.some(
-        ({ identifier }) => identifier.name === name && !within(identifier.range, block),
-      ),
+  return (
+    sourceCode.scopeManager?.scopes.some(
+      (scope) =>
+        (!within(scope.block.range, block) &&
+          scope.variables.some((variable) => variable.name === name)) ||
+        scope.references.some(
+          ({ identifier }) => identifier.name === name && !within(identifier.range, block),
+        ),
+    ) === true
   );
 }
 
-function catchless(statement: TSESTree.TryStatement): CorePlan {
-  const end = statement.handler?.range[1] ?? statement.block.range[1];
-  return { edits: [{ start: statement.block.range[1], end, text: '' }] };
+function catchless({ block }: TSESTree.TryStatement, handler: TSESTree.CatchClause): CorePlan {
+  return { edits: [{ start: block.range[1], end: handler.range[1], text: '' }] };
 }
 
 function joinsNeighbours(text: string, inner: string, [start, end]: Range): boolean {
@@ -68,7 +68,7 @@ function tryStatementOf(node: TSESTree.Node): TSESTree.TryStatement | undefined 
   return node.type === AST_NODE_TYPES.TryStatement ? node : undefined;
 }
 
-function withoutCatch(request: CoreRequest): CorePlan {
+export function withoutCatch(request: CoreRequest): CorePlan {
   const { node, sourceCode } = request;
   const statement = tryStatementOf(node);
   const handler = statement?.handler;
@@ -81,7 +81,9 @@ function withoutCatch(request: CoreRequest): CorePlan {
   ) {
     return { declined: 'the catch clause holds a comment' };
   }
-  return statement.finalizer === null ? unwrapped(request, statement) : catchless(statement);
+  return statement.finalizer === null
+    ? unwrapped(request, statement)
+    : catchless(statement, handler);
 }
 
 export const uselessCatchRecipe = coreRuleRecipe(CORE_RECIPES.uselessCatch, withoutCatch);

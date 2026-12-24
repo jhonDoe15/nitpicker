@@ -74,6 +74,8 @@ export function noteEngineFailure(step: NoticeStep, reason: string): void {
   noteEngineNotice(noticeFor(step, reason, true));
 }
 
+const SAID_LIMIT = 2000;
+
 type EngineEnd = { readonly status: number | undefined; readonly stderr: string };
 
 export function noteFailedEngine(
@@ -81,8 +83,10 @@ export function noteFailedEngine(
   command: string,
   { status, stderr }: EngineEnd,
 ): void {
-  const detail = stderr.trim();
-  const ended = `the engine failed: ${command} ended with status ${String(status)}`;
+  const detail = stderr.trim().slice(-SAID_LIMIT);
+  const how =
+    status === undefined ? 'ended without a status' : `ended with status ${String(status)}`;
+  const ended = `the engine failed: ${command} ${how}`;
   noteEngineNotice(noticeFor(step, detail === '' ? ended : `${ended}: ${detail}`, true));
 }
 

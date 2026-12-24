@@ -22,7 +22,7 @@ import {
   testsFailHeadline,
   testsFailOnBase,
 } from '../typed/reporting.mts';
-import { listOf, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export const TEST_CONSOLE_REPORT_PATH = 'reports/quality/test-console/report.json';
 
@@ -102,7 +102,7 @@ export function readTestReport(
     const report: unknown = JSON.parse(readFileSync(reportPath, 'utf8'));
     return report;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = textOf(fieldOf(error, 'message'));
     throw troubleshootingError(
       `${runnerName} exited ${String(result.status)} without a readable test report: ${reason}${formatProcessOutput(result)}`,
       testsFailAnchor(snapshot),
@@ -130,38 +130,45 @@ function isFailedAssertion(assertion: AssertionResult | undefined): assertion is
 }
 
 function testFailures(report: TestReport | undefined, projectRoot: string): Failure[] {
-  const failures: Failure[] = [];
   const testResults: readonly (TestFileResult | undefined)[] = Array.isArray(report?.testResults)
     ? report.testResults
     : [];
-  for (const testResult of testResults) {
-    const file = projectFile(projectRoot, testResult?.name);
-    const assertions: readonly (AssertionResult | undefined)[] = Array.isArray(
-      testResult?.assertionResults,
-    )
-      ? testResult.assertionResults
-      : [];
-    const failedAssertions = assertions.filter(isFailedAssertion);
-    for (const assertion of failedAssertions) {
-      failures.push({
-        file,
-        ...assertionDetails(reportedAssertion(assertion), {
-          testFile: absoluteFile(projectRoot, testResult?.name),
-          projectRoot,
-        }),
-        name: assertionName(assertion),
-        assertion:
-          timeoutText(reportedAssertion(assertion)) ??
-          withSnapshotAdvice(
-            firstLine(assertion.failureMessages?.find((message) => typeof message === 'string')),
-          ),
-      });
-    }
-    if (failedAssertions.length === 0 && testResult?.status === 'failed') {
-      failures.push({ file, name: COULD_NOT_RUN, assertion: firstLine(testResult.message) });
-    }
+  return testResults.flatMap((testResult) => fileFailures(testResult, projectRoot));
+}
+
+function fileFailures(testResult: TestFileResult | undefined, projectRoot: string): Failure[] {
+  const file = projectFile(projectRoot, testResult?.name);
+  const failed = assertionsOf(testResult).filter(isFailedAssertion);
+  if (failed.length === 0 && testResult?.status === 'failed') {
+    return [{ file, name: COULD_NOT_RUN, assertion: firstLine(testResult.message) }];
   }
-  return failures;
+  const testFile = absoluteFile(projectRoot, testResult?.name);
+  return failed.map((assertion) => ({
+    file,
+    ...assertionDetails(reportedAssertion(assertion), { testFile, projectRoot }),
+    name: assertionName(assertion),
+    assertion: assertionSummary(assertion),
+  }));
+}
+
+function assertionsOf(
+  testResult: TestFileResult | undefined,
+): readonly (AssertionResult | undefined)[] {
+  const assertions: readonly (AssertionResult | undefined)[] = Array.isArray(
+    testResult?.assertionResults,
+  )
+    ? testResult.assertionResults
+    : [];
+  return assertions;
+}
+
+function assertionSummary(assertion: AssertionResult): string {
+  return (
+    timeoutText(reportedAssertion(assertion)) ??
+    withSnapshotAdvice(
+      firstLine(assertion.failureMessages?.find((message) => typeof message === 'string')),
+    )
+  );
 }
 
 function reportedAssertion(assertion: AssertionResult): ReportedAssertion {

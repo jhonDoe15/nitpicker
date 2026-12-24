@@ -83,6 +83,18 @@ function hasModifier(
   );
 }
 
+function defaultSpecifierIn(
+  statement: TypeScript.Statement,
+): TypeScript.ExportSpecifier | undefined {
+  const elements =
+    ts.isExportDeclaration(statement) &&
+    statement.exportClause !== undefined &&
+    ts.isNamedExports(statement.exportClause)
+      ? statement.exportClause.elements
+      : [];
+  return elements.find(({ name }) => name.text === 'default');
+}
+
 function defaultExportOf(sourceFile: TypeScript.SourceFile): DefaultExport | undefined {
   for (const statement of sourceFile.statements) {
     if (ts.isExportAssignment(statement) && statement.isExportEquals !== true) {
@@ -92,13 +104,7 @@ function defaultExportOf(sourceFile: TypeScript.SourceFile): DefaultExport | und
     if (modifier !== undefined && isNamedDefault(statement)) {
       return { kind: 'declaration', node: statement, modifier };
     }
-    const elements =
-      ts.isExportDeclaration(statement) &&
-      statement.exportClause !== undefined &&
-      ts.isNamedExports(statement.exportClause)
-        ? statement.exportClause.elements
-        : [];
-    const specifier = elements.find(({ name }) => name.text === 'default');
+    const specifier = defaultSpecifierIn(statement);
     if (specifier !== undefined) {
       return { kind: 'specifier', node: specifier, statement };
     }
@@ -123,6 +129,16 @@ function derivedName(
   return usable ? derived : undefined;
 }
 
+function nameOffset(sourceFile: TypeScript.SourceFile, node: NamedDefault): number {
+  const [keyword = node] = node
+    .getChildren(sourceFile)
+    .filter(
+      ({ kind }) => kind === ts.SyntaxKind.FunctionKeyword || kind === ts.SyntaxKind.ClassKeyword,
+    );
+  const asterisk = ts.isFunctionDeclaration(node) ? node.asteriskToken : undefined;
+  return asterisk === undefined ? keyword.end : asterisk.end;
+}
+
 function namedDeclaration(
   name: string,
   sourceFile: TypeScript.SourceFile,
@@ -134,13 +150,7 @@ function namedDeclaration(
   }
   const isClass = ts.isClassDeclaration(node);
   const exportName = derivedName(name, sourceFile, isClass ? 'PascalCase' : 'camelCase');
-  const keyword = node
-    .getChildren(sourceFile)
-    .find(
-      ({ kind }) => kind === ts.SyntaxKind.FunctionKeyword || kind === ts.SyntaxKind.ClassKeyword,
-    );
-  const asterisk = ts.isFunctionDeclaration(node) ? node.asteriskToken : undefined;
-  const at = asterisk === undefined ? (keyword ?? node).end : asterisk.end;
+  const at = nameOffset(sourceFile, node);
   const spaced = sourceFile.text[at] === ' ' && !isClass ? 1 : 0;
   return exportName === undefined
     ? undefined

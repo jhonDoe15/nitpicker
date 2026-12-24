@@ -26,6 +26,16 @@ describe('unreachableRecipe', () => {
       'export function run(items: number[]): void {\n  for (const item of items) {\n    continue;\n    if (item) {\n      throw new Error();\n    }\n  }\n}\n',
       'export function run(items: number[]): void {\n  for (const item of items) {\n    continue;\n  }\n}\n',
     ],
+    [
+      'deletes the statements after a break in a switch case',
+      'switch (mode) {\n  case 1:\n    break;\n    go();\n    go();\n}\n',
+      'switch (mode) {\n  case 1:\n    break;\n}\n',
+    ],
+    [
+      'deletes an unindented statement after a throw with its line',
+      'throw new Error();\ngo();\n',
+      'throw new Error();\n',
+    ],
   ])('%s', (_name, text, output) => {
     expect(applied(unreachableRecipe, text)).toEqual({ text: output, notes: [] });
   });
@@ -42,6 +52,11 @@ describe('unreachableRecipe', () => {
       'the unreachable code holds a comment',
     ],
     ['export function run(): number {\n  return 1;\n  var { a } = { a: 1 };\n}\n', 3, DECLARATION],
+    [
+      'throw new Error();\nexport const a = 1;\n',
+      2,
+      'the unreachable code holds an import, an export or a class field',
+    ],
   ])('leaves %j with a note', (text, line, reason) => {
     const fixed = applied(unreachableRecipe, text);
 

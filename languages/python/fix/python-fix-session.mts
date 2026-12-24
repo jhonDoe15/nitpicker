@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { failure } from '../adapters/execution/python-process.mts';
+import { failure } from '../adapters/execution/processes/python-process.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { SpawnResult } from '../adapters/execution/typed/process-types.mts';

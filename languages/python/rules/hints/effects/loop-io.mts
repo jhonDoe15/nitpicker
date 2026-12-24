@@ -3,7 +3,7 @@ import {
   EARLY_WAIT_ON_STARTED_WORK,
 } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect, pathPhrase } from './subject.mts';
+import { parseEffect, pathPhrase } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const DATABASE_ADVICE =

@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
+import { descendants } from '../../../../../conventions/measures/typescript-syntax.mts';
 import { functionInScope, type ImportedFunction } from '../../analysis/imported/declarations.mts';
 import { ts } from '../../typed/typescript-views.mts';
-import { descendants } from '../../../../../typescript-api/syntax/descendants.mts';
 
 const MAX_WRAPPERS = 3;
 

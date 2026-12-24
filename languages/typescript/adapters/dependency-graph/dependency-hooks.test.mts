@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -310,6 +310,26 @@ describe('dependency hook install', () => {
         "Failed to install merge-base dependencies: installing the base dependencies is not supported on native Windows (Node refuses to start the package managers' .cmd shims without a shell). Run nitpicker in WSL. " +
           linkSentence('windowsAndWsl'),
       ),
+    );
+  });
+
+  it('refuses dependencies that the install left as a link', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'pnpm-lock.yaml': '' });
+    const binaries = temporaryRoot('linking-package-binaries-');
+    writeFiles(binaries, { pnpm: '#!/bin/sh\nln -s . node_modules\n' });
+    chmodSync(path.join(binaries, 'pnpm'), 0o755);
+    vi.stubEnv('PATH', `${binaries}${path.delimiter}${process.env['PATH'] ?? ''}`);
+
+    expect(() => resolveDependencyHook().install(projectRoot)).toThrow(
+      new Error('Installed merge-base dependencies are not a regular directory'),
+    );
+    expect(existsSync(path.join(projectRoot, 'node_modules'))).toBe(false);
+  });
+
+  it('knows no hook for another language', () => {
+    expect(() => resolveDependencyHook('cobol')).toThrow(
+      new Error('No dependency preparation hook for language: cobol'),
     );
   });
 

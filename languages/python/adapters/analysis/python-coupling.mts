@@ -31,7 +31,7 @@ import type {
   PythonModule,
 } from './typed/python-graph-types.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
-import { keptName } from '../imports/import-names.mts';
+import { keptName } from '../../libraries/import-names.mts';
 import { parseNamedJson } from '../../../../shared/values/readers.mts';
 
 const IMPORTS_REPORT = 'imports.json';

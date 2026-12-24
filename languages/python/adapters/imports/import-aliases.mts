@@ -1,5 +1,5 @@
 import type { AliasEntry, JsonNull, PythonModule } from '../analysis/typed/python-graph-types.mts';
-import { topPackage } from './import-names.mts';
+import { topPackage } from '../../libraries/import-names.mts';
 
 function importedBase(
   entry: AliasEntry & { readonly name: string },

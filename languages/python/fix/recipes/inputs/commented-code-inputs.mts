@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { ToolContext } from '../../../adapters/typed/context/tool-context-types.mts';
 import type { CommentedCode, NamedFile } from '../../typed/fix-types.mts';
 import { lintOptions } from '../../../adapters/python-tools.mts';
-import { run } from '../../../adapters/execution/python-process.mts';
+import { run } from '../../../adapters/execution/processes/python-process.mts';
 import { createSnapshot } from '../../typed/core-views.mts';
 
 type RuffDiagnostic = {

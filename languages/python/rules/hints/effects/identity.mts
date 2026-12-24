@@ -1,5 +1,5 @@
 import { EFFECT_HINTS } from './index.mts';
-import { FIELD_SEPARATOR, PATH_SEPARATOR } from './subject.mts';
+import { FIELD_SEPARATOR, PATH_SEPARATOR } from '../subject/subject.mts';
 import { WRITE_HINTS } from '../writes/index.mts';
 
 const STRUCTURED_RULES = new Set([...EFFECT_HINTS, ...WRITE_HINTS].flatMap(({ rules }) => rules));

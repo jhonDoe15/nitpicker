@@ -106,7 +106,7 @@ function assertJ(scanned: TestScanned, call: ArgCall): boolean {
   );
 }
 
-function kotestCall(scanned: TestScanned, call: ArgCall): boolean {
+function kotestCall(scanned: TestScanned, call: ArgCall, body: Span): boolean {
   const receiver = dotReceiver(scanned, call.offset);
   if (receiver === undefined) {
     return false;
@@ -114,7 +114,7 @@ function kotestCall(scanned: TestScanned, call: ArgCall): boolean {
   const listed =
     (KOTEST_NOT_EMPTY.has(call.name) && call.args.length === 0) ||
     (call.name === 'shouldHaveAtLeastSize' && call.args.map(squeezed)[0] === '1');
-  return listed && resultUnused(scanned, receiver.start, call.close);
+  return listed && resultUnused(scanned, { from: receiver.start, close: call.close, body });
 }
 
 type InfixForm = Form & { operand: string; end: number };
@@ -175,8 +175,8 @@ function subjectOf(scanned: TestScanned, call: ArgCall): string | undefined {
   return receiver !== undefined && assertJ(scanned, call) ? assertedSubject(receiver) : receiver;
 }
 
-function weakCall(scanned: TestScanned, call: ArgCall): boolean {
-  return assertionCall(call) || assertJ(scanned, call) || kotestCall(scanned, call);
+function weakCall(scanned: TestScanned, call: ArgCall, body: Span): boolean {
+  return assertionCall(call) || assertJ(scanned, call) || kotestCall(scanned, call, body);
 }
 
 export function nonEmptyChecks(scanned: TestScanned, body: Span): Form[] {
@@ -185,7 +185,7 @@ export function nonEmptyChecks(scanned: TestScanned, body: Span): Form[] {
     function confirmed(): boolean {
       return exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
     }
-    return weakCall(scanned, call) && !confirmed()
+    return weakCall(scanned, call, body) && !confirmed()
       ? [{ offset: reportOffset(scanned, call.offset), form: call.name }]
       : [];
   });

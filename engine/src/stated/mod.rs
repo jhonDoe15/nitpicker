@@ -1,3 +1,4 @@
+mod defaults;
 pub mod facts;
 mod formats;
 mod libraries;
@@ -14,7 +15,7 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
-const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE];
+const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
     Finding {
@@ -69,6 +70,9 @@ fn read_tree(
         return Err("syntax error or too deep".to_string());
     }
     trees::read(&file, rust, stated);
+    if !rust {
+        defaults::java::read(&file, stated);
+    }
     Ok(())
 }
 
@@ -123,6 +127,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == shapes::RULE) {
         found.extend(shapes::findings(&stated));
+    }
+    if rules.iter().any(|rule| rule == defaults::RULE) {
+        found.extend(defaults::findings(&stated));
     }
     found.sort();
     let findings: Vec<Value> = found

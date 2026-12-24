@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../../preset/layout.mts';
-import { useFixtureProjects, withProjectDefaults } from '../test-support/fixture-project.mts';
+import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import { testOnlyExportRecipe as recipe } from './test-only-export.mts';
 
 const projects = useFixtureProjects();
 const RULE = 'dead-code/test-only-export';
 const CHANGED = ['src/kit.ts'];
+
+const SCAFFOLD = { 'package.json': expect.any(String), 'tsconfig.json': expect.any(String) };
 
 describe('testOnlyExportRecipe on each kind of declaration', () => {
   it('moves classes, types, interfaces and constants with the imports they use', () => {
@@ -100,7 +102,7 @@ describe('testOnlyExportRecipe on each kind of declaration', () => {
     };
     const result = projects.fix(files, { recipe, rule: RULE, changed: CHANGED });
 
-    expect(result.tree).toStrictEqual(withProjectDefaults(files));
+    expect(result.tree).toStrictEqual({ ...SCAFFOLD, ...files });
     expect(result.notes).toStrictEqual([
       '--fix left src/kit.ts:1 test-only-export: test/test-support/kit.ts is taken or outside the files --fix covers',
     ]);
@@ -121,7 +123,7 @@ describe('testOnlyExportRecipe on each kind of declaration', () => {
     };
     const result = projects.fix(files, { recipe, rule: RULE, changed: CHANGED, inputs });
 
-    expect(result.tree).toStrictEqual(withProjectDefaults(files));
+    expect(result.tree).toStrictEqual({ ...SCAFFOLD, ...files });
     expect(result.notes).toStrictEqual([]);
   });
 });

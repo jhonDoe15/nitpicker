@@ -5,8 +5,7 @@ import type {
   ChosenOptions,
 } from '../typed/prettier-convention-types.mts';
 import { winner } from '../layout-measures.mts';
-import { parsedSource } from './typescript-syntax.mts';
-import { descendants } from '../../typescript-api/syntax/descendants.mts';
+import { descendants, parsedSource } from './typescript-syntax.mts';
 
 const DOUBLE = 'double';
 const SINGLE = 'single';
