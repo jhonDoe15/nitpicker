@@ -3,6 +3,7 @@ package nitpicker.kotlinpsi.coroutines;
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.*;
 import nitpicker.kotlinpsi.syntax.Lines;
@@ -92,7 +93,7 @@ public final class CoroutineFacts {
   }
 
   private Map<String, Object> record(KtCallExpression call, @Nullable String name, Scope scope) {
-    KtExpression receiver = CoroutineScopes.receiverOf(call);
+    KtExpression receiver = receiverOf(call);
     return m(
         "line", lines.index(call.getTextOffset()) + 1, "name", name, "owner", scope.owner(),
         "function", scope.function(),
@@ -100,7 +101,7 @@ public final class CoroutineFacts {
         "receiverType", ReceiverTypes.of(receiver), "arguments", call.getValueArguments().size());
   }
 
-  private static String staticOwner(KtExpression receiver) {
+  private static @Nullable String staticOwner(@Nullable KtExpression receiver) {
     if (receiver instanceof KtNameReferenceExpression name) {
       return name.getReferencedName();
     }

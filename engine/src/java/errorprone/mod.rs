@@ -6,7 +6,7 @@ mod collection_types;
 mod incompatible_argument;
 mod compiled;
 mod doc;
-mod javac_print;
+pub(in crate::java) mod javac_print;
 mod formatter;
 mod regex;
 mod temporal_fields;

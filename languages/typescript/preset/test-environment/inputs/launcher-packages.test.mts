@@ -16,6 +16,12 @@ describe('the package of a Jest launcher', () => {
     expect(() => launch(files)).toThrow('but @craco/craco is not installed');
   });
 
+  it('is asked for when the lookup finds no package file', () => {
+    expect(() => jestTool({ liveProjectRoot: tree({}) }, 'craco', () => undefined)).toThrow(
+      'but @craco/craco is not installed',
+    );
+  });
+
   it('does not hide another lookup failure', () => {
     expect(() => launch({ 'package.json': '{' })).toThrow('Invalid package config');
   });

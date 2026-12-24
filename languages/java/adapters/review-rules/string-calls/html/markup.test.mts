@@ -17,6 +17,18 @@ const { java, kotlin } = ruleLineRunners({
   javaImports: '',
 });
 
+describe('a format call that has no format string to read', () => {
+  it('reads an interpolated Kotlin pattern as a template only', () => {
+    expect(
+      kotlin('fun row(name: String, value: String) = String.format("<td>$name %s", value)'),
+    ).toEqual([3]);
+  });
+
+  it('skips a format call without arguments', () => {
+    expect(java('String row(java.text.Format layout) {\n  return layout.format();\n}')).toEqual([]);
+  });
+});
+
 describe('Java HTML strings', () => {
   it('reports a value concatenated or formatted into markup without escaping', () => {
     expect(

@@ -11,21 +11,24 @@ import {
 } from '../syntax.mts';
 
 const STRING = 'String';
-const DATE_LIKE = { getTime: 'long' };
-const RETURNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'java.util.Date': DATE_LIKE,
-  'java.sql.Date': DATE_LIKE,
-  'java.sql.Time': DATE_LIKE,
-  'java.sql.Timestamp': DATE_LIKE,
-  'java.lang.String': {
-    length: 'int',
-    isEmpty: 'boolean',
-    trim: STRING,
-    strip: STRING,
-    toLowerCase: STRING,
-    toUpperCase: STRING,
-  },
-};
+const DATE_LIKE: ReadonlyMap<string, string> = new Map([['getTime', 'long']]);
+const RETURNS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
+  ['java.util.Date', DATE_LIKE],
+  ['java.sql.Date', DATE_LIKE],
+  ['java.sql.Time', DATE_LIKE],
+  ['java.sql.Timestamp', DATE_LIKE],
+  [
+    'java.lang.String',
+    new Map([
+      ['length', 'int'],
+      ['isEmpty', 'boolean'],
+      ['trim', STRING],
+      ['strip', STRING],
+      ['toLowerCase', STRING],
+      ['toUpperCase', STRING],
+    ]),
+  ],
+]);
 const IMPORT = /^import\s+([\w.]+)\s*;/u;
 
 export function importsOf(root: Node): Map<string, string> {
@@ -78,7 +81,7 @@ function resultType(call: Node, env: ArgEnv): string | undefined {
   const owner = declared === undefined ? undefined : qualified(declared, env.imports);
   const noArguments = namedChildren(required(call, 'arguments')).length === 0;
   return noArguments && owner !== undefined
-    ? RETURNS[owner]?.[required(call, 'name').text]
+    ? RETURNS.get(owner)?.get(required(call, 'name').text)
     : undefined;
 }
 

@@ -32,13 +32,14 @@ pub struct Walker<'f> {
     bound: HashSet<String>,
 }
 
-/// The names a pattern declares: every plain name outside the types it matches.
+/// The names a pattern declares: every plain name outside what it reads.
 fn declared_in(file: &SourceFile, grammar: &Grammar, pattern: Node, found: &mut HashSet<String>) {
-    if pattern.kind() == grammar.identifier {
-        found.insert(file.text_of(pattern).to_string());
+    let name = file.text_of(pattern);
+    if pattern.kind() == grammar.identifier && !(grammar.upper_case_constants && name.starts_with(char::is_uppercase)) {
+        found.insert(name.to_string());
     }
-    let matched = grammar.pattern_type.and_then(|field| pattern.child_by_field_name(field));
-    for child in children(pattern).into_iter().filter(|child| Some(*child) != matched) {
+    let read: Vec<Node> = grammar.pattern_reads.iter().filter_map(|field| pattern.child_by_field_name(field)).collect();
+    for child in children(pattern).into_iter().filter(|child| !read.contains(child)) {
         declared_in(file, grammar, child, found);
     }
 }

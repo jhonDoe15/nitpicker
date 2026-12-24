@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import type { DesignFinding } from './design-support.mts';
 import { callText, callsOf, designFindings, recordedFacts } from './design-support.mts';
 
@@ -208,6 +209,15 @@ describe('the mutable state in the recorded facts', () => {
       'scopeChange>src/shop/Stores.kt#Stores.builtList:clear',
       'scopeChange>src/shop/Stores.kt#Stores.copiedList:removeAt',
       'scopeChange>src/shop/Stores.kt#Stores.reuse:add',
+    ]);
+  });
+
+  it('places a try and its finally as part of the steps around them', () => {
+    const calls = callsOf(callable('Hierarchy.kt', 'readFile'));
+
+    expect(calls.map((call) => String(fieldOf(call, 'statement')).split(':')[1])).toEqual([
+      '0',
+      '2',
     ]);
   });
 });

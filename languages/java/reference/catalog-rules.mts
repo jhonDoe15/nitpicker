@@ -138,13 +138,10 @@ function checkstyleCheck(
     return { name: rule, category: synthetic };
   }
   const module = CHECKSTYLE_ID_MODULES[rule] ?? rule;
+  const checks = Object.entries(texts.rules).filter(([check]) => module.startsWith(check));
+  const longest = checks.reduce((length, [check]) => Math.max(length, check.length), 0);
   const [name, { category }] = required(
-    Object.entries(texts.rules)
-      .filter(([check]) => module.startsWith(check))
-      .reduce<[string, CheckstyleText] | undefined>(
-        (best, entry) => (best === undefined || entry[0].length > best[0].length ? entry : best),
-        undefined,
-      ),
+    checks.find(([check]) => check.length === longest),
     `check for ${rule} in the Checkstyle ${texts.version} snapshot`,
   );
   return { name, category };
