@@ -1,6 +1,8 @@
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { failure, run } from '../adapters/execution/cargo-process.mts';
 import { readWorkspace } from '../adapters/execution/cargo-metadata.mts';
+import { checkFormat } from '../adapters/format/rustfmt-check.mts';
 import { createRustContext } from '../adapters/rust-steps.mts';
 import {
   attemptFixStep,
@@ -24,10 +26,14 @@ type RustFixSettings = FixSettings & { readonly spawnEnvironment?: Environment |
 const RUST_FILE = /\.rs$/u;
 const FIX_TOOL = 'rust-format-fix';
 const FORMATTER = 'rustfmt';
+const FORMAT_FINDING = 'rustfmt/format';
 const FORMAT_RULE = 'rustfmt-failed';
 const SYNTAX_STATUS = 1;
 const SYNTAX_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> /mu;
 const DEFAULT_EDITION = '2015';
+const MANIFEST = 'Cargo.toml';
+const INCOMPLETE_NOTE =
+  'cargo fmt lists no file of a crate with a syntax error, so --fix --all left such a crate as it is: fix the error and run it again';
 
 function rustSpawn(executeFixCommand: FixSettings['executeFixCommand']): Spawn {
   return fixSpawn({ operation: FIX_TOOL, executeFixCommand });
@@ -64,7 +70,22 @@ function formatted(
   throw failure(context, { command, result, rule: FORMAT_RULE });
 }
 
-function rustFormatter(context: RustContext, workspace: CargoWorkspace) {
+function inMemberPackage(context: RustContext, workspace: CargoWorkspace, file: string): boolean {
+  const root = path.resolve(context.projectRoot);
+  const members = new Set(workspace.packages.map(({ manifestPath }) => path.resolve(manifestPath)));
+  let folder = path.dirname(containedPath(root, file));
+  while (folder !== root && !existsSync(path.join(folder, MANIFEST))) {
+    folder = path.dirname(folder);
+  }
+  const manifest = path.join(folder, MANIFEST);
+  return existsSync(manifest) && (members.has(manifest) || members.has(realpathSync(manifest)));
+}
+
+function rustFormatter(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  covers: (file: string) => boolean,
+) {
   return function format(sources: Iterable<readonly [string, string]>) {
     const done = new Map<string, string>();
     const unformattable: string[] = [];
@@ -73,7 +94,7 @@ function rustFormatter(context: RustContext, workspace: CargoWorkspace) {
       if (text === undefined) {
         unformattable.push(file);
       } else {
-        done.set(file, text);
+        done.set(file, covers(file) ? text : source);
       }
     }
     return { formatted: done, unformattable };
@@ -90,32 +111,43 @@ function formatChanged(
     environment: settings.spawnEnvironment,
     spawn: rustSpawn(settings.executeFixCommand),
   });
+  const workspace = readWorkspace(context);
+  const { files: listed, parseError } = checkFormat(context, workspace);
+  const reported = new Set(listed);
+  function covers(file: string): boolean {
+    return reported.has(file) || (parseError && inMemberPackage(context, workspace, file));
+  }
   const outcome = rewriteFormatted({
     projectRoot: settings.projectRoot,
     repositoryRoot: settings.repositoryRoot,
     mergeBaseSha,
-    files,
+    files: settings.allFiles ? files.filter(({ path: name }) => reported.has(name)) : files,
     keepLineEndings: false,
-    allFiles: false,
-    format: rustFormatter(context, readWorkspace(context)),
+    allFiles: settings.allFiles,
+    format: rustFormatter(context, workspace, covers),
     writer: settings.writer,
     tool: FORMATTER,
   });
-  return formatNotes(FORMATTER, outcome);
+  return [
+    ...formatNotes(FORMATTER, outcome),
+    ...(settings.allFiles && parseError ? [INCOMPLETE_NOTE] : []),
+  ];
 }
 
 function changedRustFiles(settings: RustFixSettings) {
   const excluded = excludedBy(textsOf(fieldOf(settings.headPolicy, 'exclude')));
   return collectFixFiles({
     ...settings,
-    allFiles: false,
     accepts: (name: string) => RUST_FILE.test(name) && !excluded(name),
   });
 }
 
 /** Formats the changed Rust files with rustfmt, the project's rustfmt.toml and each package's edition. */
 export function fixRust(settings: RustFixSettings): FixOutcome {
-  const { projectRoot } = settings;
+  const { projectRoot, selectedRules } = settings;
+  if (selectedRules.length > 0 && !selectedRules.includes(FORMAT_FINDING)) {
+    return { fixedFiles: [], toolErrors: [], notes: [] };
+  }
   const { comparison, files, links } = changedRustFiles(settings);
   if (files.length === 0) {
     return { fixedFiles: [], toolErrors: [], notes: linkNote(links) };

@@ -17,7 +17,7 @@ fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String)> {
     let names: Vec<&str> = files.iter().map(|(file, _)| *file).collect();
     std::fs::write(&list, names.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["java-conditions", "--lombok", "--project"])
+        .args(["java-repeats", "--lombok", "--project"])
         .arg(&root)
         .arg("--files")
         .arg(&list)

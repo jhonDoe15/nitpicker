@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
+import { withSnippet } from '../../../../../../shared/near-duplicates/unit-parts.mts';
 import type {
   Converted,
   Converter,
@@ -44,7 +45,8 @@ export function textOf(source: TypeScript.Node, context: TextContext): string {
 }
 
 export function opaque(kind: string, source: TypeScript.Node, context: TextContext): TreeNode {
-  return at({ kind, value: `${ts.SyntaxKind[source.kind]}:${textOf(source, context)}` }, source);
+  const text = textOf(source, context);
+  return withSnippet(at({ kind, value: `${ts.SyntaxKind[source.kind]}:${text}` }, source), text);
 }
 
 export function optional(source: TypeScript.Node | undefined, context: TreeContext): Converted {

@@ -1,4 +1,5 @@
 import { alignTrees, type Alignment } from './align/align.mts';
+import { parameterOf } from './align/state.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import type { Environment } from '../processes/environment.mts';
 import { searchedSets, sortedUnits } from './engine-search.mts';
@@ -26,12 +27,7 @@ export type NearFinding = {
   readonly templateHash: string;
   readonly units: [string, string];
   readonly template: TreeNode;
-  readonly parameters: {
-    readonly kind: string;
-    readonly deferred: boolean;
-    readonly a: TreeNode;
-    readonly b: TreeNode;
-  }[];
+  readonly parameters: ReturnType<typeof parameterOf>[];
   readonly renames: { readonly a: TreeNode; readonly b: TreeNode }[];
   readonly sharedNodes: number;
   readonly rewritten: boolean;
@@ -112,7 +108,7 @@ function describe(
     templateHash,
     units: [first.unit.id, second.unit.id],
     template,
-    parameters: state.holes.map(({ kind, deferred, a, b }) => ({ kind, deferred, a, b })),
+    parameters: state.holes.map(parameterOf),
     renames: state.renames.map(({ a, b }) => ({ a, b })),
     sharedNodes: state.shared,
     rewritten: (first.rewritten || second.rewritten) && first.plainKey !== second.plainKey,

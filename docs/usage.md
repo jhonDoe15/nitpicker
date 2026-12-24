@@ -2202,6 +2202,7 @@ remove it. The same rules run on every preset whose column in the
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
 - `repeated-condition` (Java): one condition on a type of the project written in several files.
+- `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
   infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under
@@ -2720,8 +2721,13 @@ own, so it never rewrites findings you did not name:
   named, it does not run.
   A named code that ruff marks unsafe and that the Python preset reviewed (see
   `skills/nitpicker-python/SOURCES.md`) also gets a second pass with `--unsafe-fixes`.
-- Prettier, the Python formatter and the Java and Kotlin formatters run only on the files the
-  selected fixes changed, so a file nothing fixed is not reformatted.
+- Formatters run only on the files the selected fixes changed, so a file nothing fixed is not
+  reformatted, unless you name the rule of the formatter the project uses. Then it formats the
+  changed files. The rules are `prettier-format/prettier/prettier`, `ruff-format/format`,
+  `black/format`, `google-java-format/format`, `palantir-java-format/format`, `ktfmt/format`,
+  `gofmt/format`, `gofumpt/format`, `goimports/format` and `rustfmt/format`. ktlint reports each of
+  its rules by its own name and cannot be narrowed to one, so naming a `ktlint` rule alone does not
+  run it.
 
 Combine both to preview one rule: `nitpicker --fix --dry-run --rule checkstyle/UpperEll`.
 
@@ -2736,7 +2742,9 @@ on stderr.
 - The fixers take every project file they cover. Recipes see all of them, and a recipe that works
   on one file may edit any of them.
 - Formatters do not skip files that were unformatted on the base. They still run only on the files
-  the selected fixes changed.
+  the selected fixes changed, unless you name the rule of the formatter the project uses: then they
+  run on every file the format check reports. For Java and Kotlin that is every file under a
+  `src/<name>/java` or `src/<name>/kotlin` folder or a declared source root.
 - Only the fixes of the named rules apply, as with `--fix --rule`.
 - Findings that the legacy inventory (`nitpicker.legacy.json`) allows are fixed too. After the fix
   and the verification, the allowance of the fixed rule is lowered by the number of findings fixed
@@ -3114,7 +3122,7 @@ and `nitpicker/no-comments` removes the comment (with `--fix --rule` and no `no-
 | `nitpicker/container-pause-requires-finally-unpause` | safe   | wraps the work between `pause()` and `unpause()` in `withPausedContainer` when that function is in scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `nitpicker/fake-timers-require-restore`              | safe   | adds an `afterEach` that restores the timers, stubbed globals or stubbed environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `nitpicker/test-tsconfig-pins-lib-and-types`         | safe   | adds `types: []` and `lib: ['ES2022']` to a literal `compilerOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `nitpicker/hermetic-git-in-tests`                    | safe   | adds `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` to the `env` of the git call                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `nitpicker/hermetic-git-in-tests`                    | safe   | adds `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` to the `env` of the git call and unsets `GIT_` variables inherited through `process.env`                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `nitpicker/no-mutating-method-in-domain`             | safe   | writes `toSorted` or `toReversed` for a `sort` or `reverse` through a computed key on a fresh array whose result is used                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `nitpicker/no-wasted-collection-step`                | safe   | safe: spread fallbacks and copies, length tests, `flatMap`, `some`; review: `await` in `Promise.all`, `Promise.all([p])`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `nitpicker/no-accumulating-spread`                   | safe   | safe: `Object.fromEntries`, `map` or `flatMap` for a `reduce` that spreads its accumulator; review: `push` in a loop                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

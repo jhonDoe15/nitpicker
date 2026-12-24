@@ -136,6 +136,6 @@ describe('fixPython for unused ignores alone', () => {
 
 describe('formatterOf', () => {
   it('has no operation for a formatter it does not know', () => {
-    expect(formatterOf('yapf')).toEqual({ operation: '', label: '' });
+    expect(formatterOf('yapf')).toEqual({ operation: '', label: '', rule: '' });
   });
 });

@@ -9,6 +9,7 @@ import {
   type RunResult,
 } from '../../../../../../core/fix/test-support/engine-views.mts';
 import { JVM_RECIPES } from '../../jvm-recipes.mts';
+import { directWriter } from '../../../../../../core/fix/engine/writer.mts';
 
 type Options = {
   readonly files: Readonly<Record<string, string>>;
@@ -34,6 +35,7 @@ export function recipeProject({
   writeFiles(root, files);
   const result = runRecipes({
     projectRoot: root,
+    writer: directWriter(root),
     files: changed.map((name) => ({ path: name })),
     recipes: recipeSpecs(JVM_RECIPES),
     preset: 'java',
