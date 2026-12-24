@@ -1,14 +1,18 @@
 import { byText } from '../text-order/by-text.mts';
 type Edge = { readonly source: string; readonly target: string };
 
-type Visit = { readonly node: string; readonly targets: Iterator<string> };
+type Visit = {
+  readonly node: string;
+  readonly order: number;
+  readonly targets: Iterator<string>;
+  low: number;
+  open: boolean;
+};
 
 type Search = {
   readonly next: ReadonlyMap<string, ReadonlySet<string>>;
-  readonly order: Map<string, number>;
-  readonly low: Map<string, number>;
-  readonly open: Set<string>;
-  readonly stack: string[];
+  readonly seen: Map<string, Visit>;
+  readonly stack: Visit[];
   readonly components: string[][];
 };
 
@@ -21,30 +25,27 @@ function adjacency(nodes: readonly string[], edges: readonly Edge[]): Map<string
 }
 
 function enter(search: Search, node: string): Visit {
-  search.order.set(node, search.order.size);
-  search.low.set(node, search.order.size - 1);
-  search.open.add(node);
-  search.stack.push(node);
-  return { node, targets: (search.next.get(node) ?? new Set<string>()).values() };
+  const order = search.seen.size;
+  const targets = new Set(search.next.get(node)).values();
+  const visit = { node, order, targets, low: order, open: true };
+  search.seen.set(node, visit);
+  search.stack.push(visit);
+  return visit;
 }
 
-function lower(search: Search, node: string, reached: number | undefined): void {
-  search.low.set(node, Math.min(search.low.get(node) ?? 0, reached ?? 0));
-}
-
-function leave(search: Search, node: string, parent: string | undefined): void {
-  if (parent !== undefined) {
-    lower(search, parent, search.low.get(node));
+function leave(search: Search, visit: Visit, parents: readonly Visit[]): void {
+  for (const parent of parents) {
+    parent.low = Math.min(parent.low, visit.low);
   }
-  if (search.low.get(node) !== search.order.get(node)) {
+  if (visit.low !== visit.order) {
     return;
   }
-  const component = search.stack.splice(search.stack.lastIndexOf(node));
-  for (const member of component) {
-    search.open.delete(member);
+  const members = search.stack.splice(search.stack.lastIndexOf(visit));
+  for (const member of members) {
+    member.open = false;
   }
-  if (component.length > 1) {
-    search.components.push(component.sort(byText));
+  if (members.length > 1) {
+    search.components.push(members.map(({ node }) => node).sort(byText));
   }
 }
 
@@ -52,11 +53,14 @@ function step(search: Search, trail: Visit[], visit: Visit): void {
   const next = visit.targets.next();
   if (next.done === true) {
     trail.pop();
-    leave(search, visit.node, trail.at(-1)?.node);
-  } else if (!search.order.has(next.value)) {
+    leave(search, visit, trail.slice(-1));
+    return;
+  }
+  const known = search.seen.get(next.value);
+  if (known === undefined) {
     trail.push(enter(search, next.value));
-  } else if (search.open.has(next.value)) {
-    lower(search, visit.node, search.order.get(next.value));
+  } else if (known.open) {
+    visit.low = Math.min(visit.low, known.order);
   }
 }
 
@@ -72,16 +76,14 @@ function walk(search: Search, start: string): void {
 export function stronglyConnected(nodes: readonly string[], edges: readonly Edge[]): string[][] {
   const search: Search = {
     next: adjacency(nodes, edges),
-    order: new Map(),
-    low: new Map(),
-    open: new Set(),
+    seen: new Map(),
     stack: [],
     components: [],
   };
   for (const node of nodes) {
-    if (!search.order.has(node)) {
+    if (!search.seen.has(node)) {
       walk(search, node);
     }
   }
-  return search.components.sort((left, right) => byText(left[0] ?? '', right[0] ?? ''));
+  return search.components.sort((left, right) => byText(String(left[0]), String(right[0])));
 }
