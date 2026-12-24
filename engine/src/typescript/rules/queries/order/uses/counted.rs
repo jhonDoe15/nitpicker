@@ -12,9 +12,11 @@ use std::sync::LazyLock;
 
 const COUNTS: [&str; 2] = ["length", "rowCount"];
 const SINGLE_ROW_STEPS: [&str; 7] = ["executeTakeFirst", "executeTakeFirstOrThrow", "getOne", "getOneOrFail", "getRawOne", "first", "get"];
-const RUNNERS: [&str; 3] = ["execute", "query", "run"];
 const SYNCHRONOUS_STEPS: [&str; 2] = ["all", "get"];
 
+static RUNNER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)").expect("pattern")
+});
 static SELECT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:select|SELECT)(?-u:\b)").expect("pattern"));
 static OFFSET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:offset|OFFSET)(?-u:\b)").expect("pattern"));
 
@@ -113,12 +115,17 @@ fn parallel_pattern(site: Node) -> Option<Node> {
     pattern.list("elements").get(index).copied().flatten()
 }
 
-/// `runnerCall`: the function or `execute` method that a query is passed to.
+/// `runnerCall`: the function or method that runs the query it gets, by its name.
 fn runner_call(site: Node) -> Option<Node> {
     let call = site.parent().filter(|call| call.is("CallExpression"))?;
-    let callee = call.node("callee").filter(|callee| *callee != site)?;
-    let runs = unwrapped(callee).is("Identifier") || call_name(call).is_some_and(|name| RUNNERS.iter().any(|start| name.starts_with(start)));
-    runs.then_some(call)
+    call.node("callee").filter(|callee| *callee != site)?;
+    call_name(call).is_some_and(|name| RUNNER.is_match(&name)).then_some(call)
+}
+
+/// `isLengthAssertion`: the list in `expect(rows).toHaveLength(1)`.
+fn is_length_assertion(site: Node) -> bool {
+    let Some(call) = site.parent().filter(|call| call.is("CallExpression") && first_argument(*call) == Some(site)) else { return false };
+    call_name(call).as_deref() == Some("expect") && next_step(call).and_then(call_name).as_deref() == Some("toHaveLength")
 }
 
 fn pending_uses<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> Uses<'s> {
@@ -197,7 +204,7 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
     if parent.is("AwaitExpression") {
         return Some(vec![Held { node: parent, mode: held.result, ..held }]);
     }
-    if held.mode != Mode::Query && is_presence_test(site) {
+    if held.mode != Mode::Query && (is_presence_test(site) || (held.mode == Mode::Rows && is_length_assertion(site))) {
         return Some(Vec::new());
     }
     if let Some(passed) = passed_on(site, held) {

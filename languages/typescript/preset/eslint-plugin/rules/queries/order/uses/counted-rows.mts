@@ -15,6 +15,7 @@ import { chainSteps, nextStep, outermostCall } from '../../query-chains.mts';
 import { outerOf } from '../../result-uses.mts';
 import {
   choiceOf,
+  isLengthAssertion,
   isPresenceTest,
   parallelPattern,
   runnerCall,
@@ -182,7 +183,8 @@ function rowsUses(site: TSESTree.Node, held: Held): Uses {
 }
 
 function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
-  if (held.mode !== QUERY && isPresenceTest(site)) {
+  const isRead = isPresenceTest(site) || (held.mode === ROWS && isLengthAssertion(site));
+  if (held.mode !== QUERY && isRead) {
     return [];
   }
   const passed = passedOn(site, held);

@@ -12,10 +12,12 @@ import {
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
+import { ancestorsOf } from '../../../typed/node-views.mts';
 import { enclosingFunction } from '../../../typed/syntax-views.mts';
 import { chainSteps, nextStep, outermostCall, type Step } from '../../query-chains.mts';
 import { outerOf } from '../../result-uses.mts';
 import { isReturned, mapsToId } from './sites/returned-rows.mts';
+import { changesFilter, type Filtered, type Write } from './sites/changed-columns.mts';
 import { repositoryOf, tableName } from './table-names.mts';
 
 const ROWS = 'rows';
@@ -28,12 +30,25 @@ type Held = { readonly node: TSESTree.Node; readonly mode: Mode };
 type MaybeNode = TSESTree.Node | undefined;
 type Bound = { readonly pattern: MaybeNode; readonly mode: Mode };
 type Batch = {
+  readonly context: Context;
   readonly table: string;
+  readonly query: Filtered;
   readonly home: TSESTree.Node | undefined;
 };
 
 const ELEMENT_OF: Record<Mode, Mode> = { [ROWS]: ROW, [IDS]: ID, [ROW]: ROW, [ID]: ID };
 const UPDATE = 'update';
+const LOOPS = new Set<string>([
+  AST_NODE_TYPES.DoWhileStatement,
+  AST_NODE_TYPES.ForStatement,
+  AST_NODE_TYPES.WhileStatement,
+]);
+const UPDATES = new Set<string | undefined>([
+  UPDATE,
+  'updateMany',
+  'updateManyAndReturn',
+  'updateTable',
+]);
 const TABLE_WRITES = new Set<string | undefined>(['deleteFrom', 'updateTable']);
 const NAMED_WRITES = new Set<string | undefined>(['delete', UPDATE]);
 const MODEL_WRITES = new Set<string | undefined>([
@@ -71,11 +86,16 @@ function writtenTables(step: Step, steps: readonly Step[], mode: Mode): MaybeNod
   ];
 }
 
-function isWriteOf(call: TSESTree.CallExpression, table: string, mode: Mode): boolean {
+function writeOf(call: TSESTree.CallExpression, table: string, mode: Mode): Write | undefined {
   const { steps } = chainSteps(outermostCall(call));
-  return steps.some((step) =>
-    writtenTables(step, steps, mode).some((written) => tableName(written ?? undefined) === table),
+  const step = steps.find((candidate) =>
+    writtenTables(candidate, steps, mode).some((written) => tableName(written) === table),
   );
+  return step && { step, steps };
+}
+
+function usesUp({ context, query }: Batch, write: Write): boolean {
+  return !UPDATES.has(write.step.name) || changesFilter(context, query, write);
 }
 
 function takesOtherRows(call: TSESTree.CallExpression): boolean {
@@ -107,7 +127,7 @@ function isExcluded(node: TSESTree.Node): boolean {
   );
 }
 
-function isConsumed({ table }: Batch, { node, mode }: Held): boolean {
+function isConsumed(batch: Batch, { node, mode }: Held): boolean {
   const path = [node];
   for (const child of path) {
     const { parent } = child;
@@ -115,8 +135,9 @@ function isConsumed({ table }: Batch, { node, mode }: Held): boolean {
       return false;
     }
     const isArgument = parent.type === AST_NODE_TYPES.CallExpression && parent.callee !== child;
-    if (isArgument && isWriteOf(parent, table, mode)) {
-      return !isNewData(parent);
+    const write = isArgument ? writeOf(parent, batch.table, mode) : undefined;
+    if (isArgument && write !== undefined) {
+      return !isNewData(parent) && usesUp(batch, write);
     }
     path.push(parent);
   }
@@ -224,15 +245,34 @@ function startsOf(
   return isIdList ? [rows, { node: query, mode: IDS }] : [rows];
 }
 
-export function isUsedUpBatch(
-  context: Context,
-  query: TSESTree.CallExpression,
-  table: string | undefined,
-): boolean {
-  if (table === undefined) {
+function homeOf(query: TSESTree.CallExpression, table: string): TSESTree.Node | undefined {
+  const home = enclosingFunction(query);
+  const { parent } = home ?? {};
+  const isCondition =
+    parent?.type === AST_NODE_TYPES.CallExpression && writeOf(parent, table, IDS) !== undefined;
+  return isCondition ? enclosingFunction(parent) : home;
+}
+
+function isRepeated(query: TSESTree.CallExpression): boolean {
+  const ancestors = ancestorsOf(query);
+  const end = ancestors.findIndex((ancestor) => isFunctionNode(ancestor));
+  return ancestors.slice(0, end).some((ancestor) => LOOPS.has(ancestor.type));
+}
+
+type Page = {
+  readonly query: TSESTree.CallExpression;
+  readonly filtered: Filtered;
+  readonly table: string | undefined;
+  readonly isSingle: boolean;
+};
+
+/** Whether the rows of the page are only read to delete or change them, so the next page has other rows. */
+export function isUsedUpBatch(context: Context, page: Page): boolean {
+  const { query, filtered, table, isSingle } = page;
+  if (table === undefined || (isSingle && !isRepeated(query))) {
     return false;
   }
-  const batch = { table, home: enclosingFunction(query) };
+  const batch = { context, table, query: filtered, home: homeOf(query, table) };
   const pending = startsOf(context, query, chainSteps(query).steps);
   let isConsumedLater = false;
   for (const held of pending) {

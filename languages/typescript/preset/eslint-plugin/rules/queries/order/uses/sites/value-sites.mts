@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { isFunctionNode } from '../../../../analysis/constant-resolution.mts';
 import { matches } from '../../../../lifecycles/shared/scopes.mts';
-import { callName, namespaceMember, unwrapped } from '../../../../security/security-values.mts';
+import { callName, namespaceMember } from '../../../../security/security-values.mts';
 import { enclosingFunction } from '../../../../typed/syntax-views.mts';
 import { isBooleanUse } from '../../../columns/boolean-uses.mts';
 import { nextStep } from '../../../query-chains.mts';
@@ -10,7 +10,8 @@ import { outerOf } from '../../../result-uses.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
-const RUNNER = /^(?:execute|query|run)/u;
+const RUNNER =
+  /^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)/u;
 
 function isAwaitedAll(call: MaybeNode): call is TSESTree.CallExpression {
   return (
@@ -42,8 +43,18 @@ export function runnerCall(site: TSESTree.Node): TSESTree.CallExpression | undef
   if (parent?.type !== AST_NODE_TYPES.CallExpression || parent.callee === site) {
     return undefined;
   }
-  const isFunction = unwrapped(parent.callee).type === AST_NODE_TYPES.Identifier;
-  return isFunction || matches(RUNNER, callName(parent)) ? parent : undefined;
+  return matches(RUNNER, callName(parent)) ? parent : undefined;
+}
+
+/** Whether `site` is the list in `expect(rows).toHaveLength(1)`. */
+export function isLengthAssertion(site: TSESTree.Node): boolean {
+  const { parent } = site;
+  return (
+    parent?.type === AST_NODE_TYPES.CallExpression &&
+    parent.arguments[0] === site &&
+    callName(parent) === 'expect' &&
+    callName(nextStep(parent) ?? parent) === 'toHaveLength'
+  );
 }
 
 export function isPresenceTest(node: TSESTree.Node): boolean {

@@ -1,5 +1,6 @@
 //! Which unordered pages need no order: the rows are only counted, there is one row, or the batch is used up.
 mod counted;
+mod filters;
 mod named_options;
 mod one_id;
 mod tables;
@@ -8,11 +9,13 @@ mod used_up;
 pub use counted::only_counted_text;
 pub use named_options::named_options;
 
-use crate::typescript::rules::queries::chains::{QueryChain, Step};
+use crate::typescript::rules::queries::chains::{QueryChain, Step, chain_steps};
 use crate::typescript::rules::queries::libraries::QueryScope;
 use crate::typescript::rules::security_values::{static_key, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use filters::Filtered;
+use used_up::Page;
 
 const PAGE_STEPS: [&str; 4] = ["limit", "offset", "take", "skip"];
 const POSITIONS: [&str; 3] = ["offset", "skip", "cursor"];
@@ -53,9 +56,15 @@ pub fn is_order_free_chain<'s>(scope: &QueryScope<'_, '_, 's>, chain: &QueryChai
     if chain.names.iter().any(|name| name.as_deref().is_some_and(|name| POSITIONS.contains(&name))) {
         return false;
     }
-    (is_single_row(&chain.steps) && one_id::chain_fixes_id(&scope.module, chain))
+    let page = Page {
+        query,
+        filtered: Filtered { steps: chain.steps.clone(), names: chain.names.clone() },
+        table: tables::queried_table(&chain.steps, chain.root),
+        single: is_single_row(&chain.steps),
+    };
+    (page.single && one_id::chain_fixes_id(&scope.module, chain))
         || counted::only_counted(scope.module.scopes, query)
-        || used_up::is_used_up_batch(&scope.module, query, tables::queried_table(&chain.steps, chain.root))
+        || used_up::is_used_up_batch(&scope.module, page)
 }
 
 fn option_named<'s>(object: Node<'s>, wanted: &[&str]) -> Option<Node<'s>> {
@@ -69,11 +78,12 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, op
         return false;
     }
     let single = is_one(option_named(options, &SIZES));
-    let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
-    let table = callee.and_then(|callee| tables::table_name(callee.node("object")));
+    let steps: Vec<Step> = chain_steps(call).steps.pop().into_iter().collect();
+    let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
+    let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
     (single && one_id::options_fix_id(&scope.module, option_named(options, &["where"])))
         || counted::only_counted(scope.module.scopes, call)
-        || used_up::is_used_up_batch(&scope.module, call, table)
+        || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
 }
 
 fn is_text_in(node: Option<Node>, texts: &[&str]) -> bool {

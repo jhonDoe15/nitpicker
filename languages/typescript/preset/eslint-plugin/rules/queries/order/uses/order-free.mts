@@ -34,10 +34,12 @@ export function isOrderFreeChain(
   if ([...POSITIONS].some((name) => chain.names.has(name))) {
     return false;
   }
+  const isSingle = isSingleRow(chain.steps);
+  const table = queriedTable(chain.steps, chain.root);
   return (
-    (isSingleRow(chain.steps) && chainFixesId(context, chain)) ||
+    (isSingle && chainFixesId(context, chain)) ||
     onlyCounted(context, query) ||
-    isUsedUpBatch(context, query, queriedTable(chain.steps, chain.root))
+    isUsedUpBatch(context, { query, filtered: chain, table, isSingle })
   );
 }
 
@@ -59,10 +61,12 @@ export function isOrderFreeFind(
   }
   const isSingle = isOne(optionNamed(options, (key) => SIZES.has(key)));
   const where = optionNamed(options, (key) => key === 'where');
-  const table = tableName(chainSteps(call).steps.at(-1)?.object);
+  const steps = chainSteps(call).steps.slice(-1);
+  const filtered = { steps, names: new Set(steps.map(({ name }) => name)) };
+  const table = tableName(steps[0]?.object);
   return (
     (isSingle && optionsFixId(context, where)) ||
     onlyCounted(context, call) ||
-    isUsedUpBatch(context, call, table)
+    isUsedUpBatch(context, { query: call, filtered, table, isSingle })
   );
 }

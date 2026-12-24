@@ -1,4 +1,5 @@
 //! `used-up-batch.mts`: the ids of the rows go to a delete or an update of the same table, and the rows go nowhere.
+use super::filters::{Filtered, changes_filter};
 use super::{first_argument, is_text_in, later_references, named, tables};
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::queries::chains::{Step, chain_steps, next_step, outermost_call};
@@ -25,11 +26,23 @@ struct Held<'s> {
     mode: Mode,
 }
 
-struct Batch<'s> {
+/// The query, whether it takes one row, and the table it reads.
+pub struct Page<'s> {
+    pub query: Node<'s>,
+    pub filtered: Filtered<'s>,
+    pub table: Option<String>,
+    pub single: bool,
+}
+
+struct Batch<'b, 'c, 'a, 's> {
+    module: &'b ModuleScope<'c, 'a, 's>,
+    filtered: &'b Filtered<'s>,
     table: String,
     home: Option<Node<'s>>,
 }
 
+const UPDATES: [&str; 4] = ["update", "updateMany", "updateManyAndReturn", "updateTable"];
+const LOOPS: [&str; 3] = ["DoWhileStatement", "ForStatement", "WhileStatement"];
 const TABLE_WRITES: [&str; 2] = ["deleteFrom", "updateTable"];
 const NAMED_WRITES: [&str; 2] = ["delete", "update"];
 const MODEL_WRITES: [&str; 8] = ["delete", "deleteMany", "del", "destroy", "softDelete", "update", "updateMany", "updateManyAndReturn"];
@@ -59,9 +72,12 @@ fn written_tables<'s>(step: &Step<'s>, steps: &[Step<'s>], mode: Mode) -> Vec<No
     table.into_iter().chain(Some(root).filter(|_| named(step, &MODEL_WRITES))).collect()
 }
 
-fn is_write_of(call: Node, table: &str, mode: Mode) -> bool {
+/// `writeOf`: the steps of the write to the table that `call` belongs to, and the place of the writing step.
+fn write_of<'s>(call: Node<'s>, table: &str, mode: Mode) -> Option<(usize, Vec<Step<'s>>)> {
     let steps = chain_steps(outermost_call(call)).steps;
-    steps.iter().any(|step| written_tables(step, &steps, mode).into_iter().any(|written| tables::table_name(Some(written)).as_deref() == Some(table)))
+    let writes = |step: &Step<'s>| written_tables(step, &steps, mode).into_iter().any(|written| tables::table_name(Some(written)).as_deref() == Some(table));
+    let at = steps.iter().position(writes)?;
+    Some((at, steps))
 }
 
 fn takes_other_rows(call: Node) -> bool {
@@ -82,12 +98,13 @@ fn is_excluded(node: Node) -> bool {
         || (node.is("CallExpression") && takes_other_rows(node))
 }
 
-fn is_consumed(batch: &Batch, held: Held) -> bool {
+fn is_consumed<'s>(batch: &Batch<'_, '_, '_, 's>, held: Held<'s>) -> bool {
     let mut child = held.node;
     while let Some(parent) = child.parent().filter(|parent| !is_excluded(*parent)) {
         let argument = parent.is("CallExpression") && parent.node("callee") != Some(child);
-        if argument && is_write_of(parent, &batch.table, held.mode) {
-            return !is_new_data(parent);
+        if let Some((at, steps)) = if argument { write_of(parent, &batch.table, held.mode) } else { None } {
+            let uses_up = || !named(&steps[at], &UPDATES) || changes_filter(batch.module, batch.filtered, &steps[at], &steps);
+            return !is_new_data(parent) && uses_up();
         }
         child = parent;
     }
@@ -193,10 +210,26 @@ fn starts_of<'s>(module: &ModuleScope<'_, '_, 's>, query: Node<'s>) -> Vec<Held<
     starts
 }
 
+fn function_around(node: Node) -> Option<Node> {
+    node.ancestors().find(|ancestor| is_function_node(*ancestor))
+}
+
+/// `homeOf`: the function around the query, or around the write when the query stands in a condition callback of it.
+fn home_of<'s>(query: Node<'s>, table: &str) -> Option<Node<'s>> {
+    let home = function_around(query);
+    let condition = home.and_then(|home| home.parent()).filter(|call| call.is("CallExpression") && write_of(*call, table, Mode::Ids).is_some());
+    condition.map_or(home, function_around)
+}
+
+fn is_repeated(query: Node) -> bool {
+    query.ancestors().take_while(|ancestor| !is_function_node(*ancestor)).any(|ancestor| LOOPS.contains(&ancestor.kind()))
+}
+
 /// `isUsedUpBatch`.
-pub fn is_used_up_batch<'s>(module: &ModuleScope<'_, '_, 's>, query: Node<'s>, table: Option<String>) -> bool {
-    let Some(table) = table else { return false };
-    let batch = Batch { table, home: query.ancestors().find(|ancestor| is_function_node(*ancestor)) };
+pub fn is_used_up_batch<'s>(module: &ModuleScope<'_, '_, 's>, page: Page<'s>) -> bool {
+    let Page { query, filtered, table, single } = page;
+    let Some(table) = table.filter(|_| !single || is_repeated(query)) else { return false };
+    let batch = Batch { module, filtered: &filtered, home: home_of(query, &table), table };
     let mut pending = starts_of(module, query);
     let mut consumed = false;
     while let Some(held) = pending.pop() {

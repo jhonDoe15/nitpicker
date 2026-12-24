@@ -10,7 +10,7 @@ use crate::typescript::rules::queries::chains::{Step, chain_steps, is_opaque, is
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::queries::mongoose_models::unsorted_model_page;
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
