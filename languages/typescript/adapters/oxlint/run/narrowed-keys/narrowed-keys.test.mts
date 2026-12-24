@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineFinding } from '../../../../../../shared/engine/engine-rows.mts';
 import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
 import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
+import { engineReplay } from '../engine-pass.mts';
 import type { LintResult, OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import {
   answersFor,
@@ -74,6 +75,21 @@ describe('the deprecated keys of other union members', () => {
       ]),
       linted('src/b.ts', [[DEPRECATED, 3, 5]]),
     ]);
+  });
+
+  it('are not asked for in a pass that oxlint does not follow', async () => {
+    const root = projectWith({ 'tsconfig.json': '{}' });
+
+    const engine = await engineReplay({
+      plan: planWith({ [DEPRECATED]: 'error' }),
+      projectRoot: root,
+      projectConfigPath: path.join(root, 'tsconfig.json'),
+      environment: {},
+      timeoutMs: undefined,
+      directory: root,
+    });
+
+    expect([engine.narrowedKeys, engine.unfilteredKeys]).toEqual([[], false]);
   });
 
   it('are answered for when the engine had the types of every file', () => {

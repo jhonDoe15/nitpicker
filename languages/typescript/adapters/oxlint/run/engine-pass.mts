@@ -222,10 +222,7 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const rules = engineRulesOf(pass);
   const { environment } = pass;
   const { unfilteredKeys, narrowedFiles } = rules;
-  if (
-    pass.parityOracle === 'javascript-rules' ||
-    (rules.ids.length === 0 && narrowedFiles.size === 0)
-  ) {
+  if (pass.parityOracle === 'javascript-rules' || rules.ids.length + narrowedFiles.size === 0) {
     return { environment, coverage: NO_COVERAGE, narrowedKeys: [], unfilteredKeys };
   }
   const binary = findEngine(environment);
