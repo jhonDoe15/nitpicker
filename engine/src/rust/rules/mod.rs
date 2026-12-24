@@ -18,6 +18,7 @@ pub mod support;
 pub mod temp;
 pub mod text;
 pub mod timeouts;
+pub mod tokio;
 pub mod unsafety;
 pub mod wiring;
 
@@ -53,6 +54,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
+        Box::new(tokio::unflushed::UnflushedAsyncWriter),
     ]
 }
 

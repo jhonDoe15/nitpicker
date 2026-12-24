@@ -216,6 +216,14 @@ const RULES: readonly RuleText[] = [
     heldBack:
       'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
   },
+  {
+    rule: 'no-unflushed-async-writer',
+    summary:
+      'A `tokio::fs::File`, or a Tokio `BufWriter` or `BufStream`, that is written and then dropped without `flush`.',
+    why: 'The last write to a Tokio file still runs in the background when `write_all` returns, and a buffered writer keeps its bytes until it is flushed. Dropping either loses the error or the bytes, and a reader may see a short file.',
+    allowed:
+      '`flush`, `shutdown`, `sync_all`, `sync_data` or `into_std` after the last write, `tokio::io::copy` into the writer, or handing the writer on. A `flush` on only some of the paths is accepted.',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
