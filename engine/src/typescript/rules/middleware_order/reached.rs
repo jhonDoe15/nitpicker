@@ -32,6 +32,23 @@ static PARSES: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .expect("pattern")
 });
+/// A body read or set by hand.
+static STREAMED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"raw-body|getRawBody|co-body|busboy|formidable|multiparty|for\s+await\s*\([^)]*\breq\b",
+        r#"|\breq(?:uest)?\s*\.\s*on\(\s*['"]data|\breq(?:uest)?\s*\.\s*body\s*=[^=]"#
+    ))
+    .expect("pattern")
+});
+static QUOTED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"//[^\n]*|(?s:/\*.*?\*/)|'[^'\n]*'|"[^"\n]*""#).expect("pattern"));
+static SELECTS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"SyntaxError|entity\.|\binstanceof\b|\.(?:type|name|code)\s*[!=]==|EBADCSRFTOKEN").expect("pattern")
+});
+static RAISES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bthrow\b|\bnext\s*\(\s*[^)\s]|\bcallback\s*\(\s*new\b|\bpassport\b|\bcors\s*\(\s*\{")
+        .expect("pattern")
+});
 static CATCHES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\(\s*_?e(?:rr|rror)?\b[^()]*,[^(),]*,[^(),]*,[^(),]*\)|[eE]rror[hH]andler").expect("pattern")
 });
@@ -156,7 +173,9 @@ impl<'v, 'f> Sources<'v, 'f> {
 
     /// Inline handlers that neither throw, wait nor pass an error on, such as a health check.
     pub fn cannot_fail(&self, handlers: &[Node]) -> bool {
-        handlers.iter().all(|handler| FUNCTIONS.contains(&handler.kind()) && !FAILS.is_match(self.slice(*handler)))
+        handlers
+            .iter()
+            .all(|handler| FUNCTIONS.contains(&handler.kind()) && !FAILS.is_match(self.slice(*handler)))
     }
 
     /// A handler that cannot be seen may parse the body itself.
@@ -168,6 +187,24 @@ impl<'v, 'f> Sources<'v, 'f> {
         else {
             return false;
         };
-        texts.iter().any(|text| READS.is_match(text)) && !texts.iter().any(|text| PARSES.is_match(text))
+        let reads = texts.iter().any(|text| READS.is_match(&QUOTED.replace_all(text, "")));
+        reads
+            && !texts
+                .iter()
+                .any(|text| PARSES.is_match(text) || STREAMED.is_match(text))
+    }
+
+    pub fn passes_no_error(&self, argument: Node) -> bool {
+        let written = self.slice(argument);
+        self.text_of(argument)
+            .is_some_and(|text| !RAISES.is_match(written) && !RAISES.is_match(&text))
+    }
+
+    pub fn reads_the_stream(&self) -> bool {
+        STREAMED.is_match(self.file.text)
+    }
+
+    pub fn picks_errors(&self, handler: Node) -> bool {
+        self.text_of(handler).is_none_or(|text| SELECTS.is_match(&text))
     }
 }

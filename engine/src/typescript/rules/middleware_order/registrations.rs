@@ -12,11 +12,16 @@ pub enum Step<'v> {
     Route(Node<'v>, Vec<Node<'v>>),
     /// Any other `app.use`.
     Use(Vec<Node<'v>>),
+    /// A parser for some paths only.
+    Scoped,
     /// The app handed to a function, which may register anything.
     Passed(Node<'v>),
 }
 
 pub struct App<'v> {
+    pub router: bool,
+    /// A parser is made somewhere it is not registered at once, so where it runs is not known.
+    pub parser_elsewhere: bool,
     pub steps: Vec<Step<'v>>,
 }
 
@@ -70,6 +75,9 @@ fn step_of<'v>(call: Node<'v>, method: &str, parsers: &[String]) -> Step<'v> {
     if pathed {
         arguments.remove(0);
     }
+    if method == "use" && pathed && arguments.iter().any(|argument| parses(*argument, parsers)) {
+        return Step::Scoped;
+    }
     let router = arguments
         .iter()
         .any(|argument| argument.name().is_some_and(|name| name.to_lowercase().contains("rout")));
@@ -99,6 +107,7 @@ fn block_of(call: Node<'_>) -> Option<Node<'_>> {
 fn registration<'v>(call: Node<'v>, app: &str, parsers: &[String]) -> Option<Step<'v>> {
     let callee = call.node("callee")?;
     let on_app = callee.is("MemberExpression")
+        && !callee.flag("computed")
         && callee
             .node("object")
             .and_then(|object| object.name())
@@ -120,6 +129,34 @@ fn registration<'v>(call: Node<'v>, app: &str, parsers: &[String]) -> Option<Ste
     (handed && !serves).then_some(Step::Passed(callee))
 }
 
+/// Whether every use of the name is one whose effect on the registrations is read.
+fn only_followed(view: &View, name: &str) -> bool {
+    let named = view
+        .nodes()
+        .filter(|node| node.is("Identifier") && node.name().is_some_and(|found| found == name));
+    let mut declared = 0;
+    let followed = named.into_iter().all(|node| {
+        let Some(parent) = node.parent() else { return false };
+        match parent.kind() {
+            "VariableDeclarator" if parent.node("id") == Some(node) => {
+                declared += 1;
+                true
+            }
+            "MemberExpression" => true,
+            "CallExpression" | "ReturnStatement" | "ExportDefaultDeclaration" | "ExportSpecifier" => true,
+            "AssignmentExpression" => {
+                let target = parent.node("left").filter(|left| left.is("MemberExpression"));
+                let object = target
+                    .and_then(|left| left.node("object"))
+                    .and_then(|object| object.name());
+                object.is_some_and(|object| object == "module" || object == "exports")
+            }
+            _ => false,
+        }
+    });
+    followed && declared == 1
+}
+
 pub fn apps<'v>(view: &'v View) -> Vec<App<'v>> {
     let bindings = imported_bindings(view.program());
     let bound_to = |module: &str| -> Vec<String> {
@@ -139,9 +176,19 @@ pub fn apps<'v>(view: &'v View) -> Vec<App<'v>> {
             continue;
         };
         let Some(name) = id.name() else { continue };
-        if !declarator.node("init").is_some_and(|init| creates_app(init, &express)) {
+        let Some(init) = declarator.node("init").filter(|init| creates_app(*init, &express)) else {
+            continue;
+        };
+        if !only_followed(view, &name) {
             continue;
         }
+        let router = init.node("callee").is_some_and(|callee| {
+            let property = callee.node("property").and_then(|property| property.name());
+            property.or_else(|| callee.name()).is_some_and(|name| name == "Router")
+        });
+        let parser_elsewhere = calls
+            .iter()
+            .any(|call| parses(*call, &parsers) && !call.parent().is_some_and(|parent| parent.is("CallExpression")));
         let Some(home) = declarator.parent().and_then(|declaration| declaration.parent()) else {
             continue;
         };
@@ -165,12 +212,16 @@ pub fn apps<'v>(view: &'v View) -> Vec<App<'v>> {
                     && !call.ancestors().take_while(|up| Some(*up) != home).any(|up| {
                         up.kind().ends_with("Statement")
                             && !matches!(up.kind(), "ExpressionStatement" | "BlockStatement")
-                            || up.kind().contains("Function") && !up.parent().is_some_and(|by| by.is("CallExpression"))
+                            || up.kind().contains("Function")
+                                && !up.parent().is_some_and(|by| by.node("callee") == Some(up))
                     })
             });
         if ordered {
+            let steps = steps.into_iter().map(|(_, _, step)| step).collect();
             found.push(App {
-                steps: steps.into_iter().map(|(_, _, step)| step).collect(),
+                router,
+                parser_elsewhere,
+                steps,
             });
         }
     }

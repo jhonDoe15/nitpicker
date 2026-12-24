@@ -26,14 +26,17 @@ fn late<'v>(app: &App<'v>, sources: &Sources<'v, '_>) -> Vec<(Node<'v>, usize)> 
     let mut found = Vec::new();
     for (at, step) in app.steps.iter().enumerate() {
         let Step::Parser(call) = step else { continue };
+        if app.router || app.parser_elsewhere {
+            break;
+        }
         let before = &app.steps[..at];
         let unsure = before.iter().any(|earlier| match earlier {
-            Step::Parser(_) => true,
+            Step::Parser(_) | Step::Scoped => true,
             Step::Passed(register) => !sources.cannot_parse(*register),
             Step::Use(arguments) => !arguments.iter().all(|argument| sources.cannot_parse(*argument)),
             Step::Route(..) => false,
         });
-        if unsure {
+        if unsure || sources.reads_the_stream() {
             continue;
         }
         let reader = before.iter().find_map(|earlier| match earlier {
@@ -64,6 +67,7 @@ fn early_handlers<'v>(app: &App<'v>, sources: &Sources<'v, '_>) -> Vec<Node<'v>>
             Step::Passed(_) => true,
             _ => false,
         });
+        let selective = sources.picks_errors(*handler);
         let later = after[1..]
             .iter()
             .any(|next| matches!(next, Step::Route(..) | Step::Passed(_)));
@@ -72,7 +76,13 @@ fn early_handlers<'v>(app: &App<'v>, sources: &Sources<'v, '_>) -> Vec<Node<'v>>
             Step::Passed(argument) => !sources.cannot_catch(*argument),
             _ => false,
         });
-        if !routed && later && !caught {
+        // A handler right after what can fail is that middleware's own.
+        let own = match before.last() {
+            Some(Step::Parser(_) | Step::Scoped) => true,
+            Some(Step::Use(arguments)) => !arguments.iter().all(|argument| sources.passes_no_error(*argument)),
+            _ => false,
+        };
+        if !routed && !selective && !own && later && !caught {
             found.push(*handler);
         }
     }

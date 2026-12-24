@@ -109,7 +109,7 @@ no-falsy-error-check	eslint/nitpicker/no-falsy-error-check	Report a caught error
 no-filtered-positional-pairing	eslint/nitpicker/no-filtered-positional-pairing	Disallow pairing a filtered list by position with a list that was not filtered the same way.
 no-first-test-charged-setup	eslint/nitpicker/no-first-test-charged-setup	"{{name}}" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter.
 no-fixed-port-in-tests	eslint/nitpicker/no-fixed-port-in-tests	Start test servers on port 0 instead of a fixed port.
-no-misplaced-middleware	eslint/nitpicker/no-misplaced-middleware	Report Express middleware registered where it cannot take effect.
+no-misplaced-middleware	eslint/nitpicker/no-misplaced-middleware	Register Express middleware where it takes effect.
 no-unhandled-request-passthrough	eslint/nitpicker/no-unhandled-request-passthrough	Make a mock server fail on a request that no handler matches.
 no-fixed-sleep-synchronization	eslint/nitpicker/no-fixed-sleep-synchronization	Fixed sleeps are non-deterministic; wait on a condition with {{waitOnCondition}}.
 no-float-equality-in-tests	eslint/nitpicker/no-float-equality-in-tests	Ban exact equality assertions against a non-integral float literal.

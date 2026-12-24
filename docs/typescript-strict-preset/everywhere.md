@@ -1526,11 +1526,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   as often as it finds a real miss, so a project below it is not followed. A flag below the threshold is never followed, an iteration with a function reference
   instead of an inline callback is not judged, a loop that assigns the flag is skipped, and undo, trash, restore and sync code takes the exception. Without a type
   program (no `tsconfig`) the rule is silent, so JavaScript projects without type information are not covered.
-- Express middleware that never takes effect (`nitpicker/no-misplaced-middleware`, syntactic): a JSON or form parser
-  registered after a route that reads `req.body` and parses nothing itself, an error handler registered before the
-  routes with none after them, and an `(error, req, res)` function passed to `use`. Silent when the order cannot be
-  read: registrations in a condition or loop, an app handed to a function that may parse, or middleware from a
-  package whose behaviour is not known.
+- `nitpicker/no-misplaced-middleware`: Express middleware that never takes effect. A JSON or form parser registered
+  on an app after a route that reads `req.body` and parses nothing itself, an error handler registered before the
+  routes with none after them, and an `(error, req, res)` function passed to `use`. Silent when the order is not
+  known: registrations in a condition, loop or callback, an app used in a way that is not followed, a parser made
+  away from its registration, a body read by hand, or middleware from a package that is not known. An error handler
+  is left alone right after middleware that can fail, and when it picks out one kind of error.
 - Route handlers without the project's auth requirement (`nitpicker/no-route-without-auth`, syntactic): the followed
   convention `typescript.routeAuth` records how routes declare auth, measured from non-test source at the merge base.
   A NestJS handler is a method with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Options` or `@Head` (from

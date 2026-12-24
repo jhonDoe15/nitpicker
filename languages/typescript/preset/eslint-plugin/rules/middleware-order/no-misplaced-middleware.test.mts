@@ -1,11 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { rule } from './no-misplaced-middleware.mts';
 
-const fixtures = path.resolve(import.meta.dirname, '../../../../../../engine/tests/fixtures/middlewareorder');
+const fixtures = path.resolve(
+  import.meta.dirname,
+  '../../../../../../engine/tests/fixtures/middlewareorder',
+);
 
 function reported(file: string): number[] {
   const filename = path.join(fixtures, file);
@@ -27,5 +30,7 @@ describe('no-misplaced-middleware', () => {
     expect(reported('late.ts')).toEqual([8]);
     expect(reported('handlers.js')).toEqual([4, 5, 7]);
     expect(reported('fine.js')).toEqual([]);
+    const kept = readdirSync(fixtures).filter((file) => file.startsWith('kept-'));
+    expect(kept.filter((file) => reported(file).length > 0)).toEqual([]);
   });
 });

@@ -6,7 +6,11 @@ use std::process::Command;
 fn only_middleware_that_cannot_take_effect_is_reported() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/middlewareorder");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-middleware-{}.tsv", std::process::id()));
-    let files = ["late.ts", "handlers.js", "fine.js"];
+    let kept = std::fs::read_dir(&fixtures).expect("fixtures").filter_map(|entry| {
+        let name = entry.expect("entry").file_name().to_string_lossy().into_owned();
+        name.starts_with("kept-").then_some(name)
+    });
+    let files: Vec<String> = ["late.ts", "handlers.js", "fine.js"].iter().map(|file| (*file).to_string()).chain(kept).collect();
     let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}", fixtures.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))

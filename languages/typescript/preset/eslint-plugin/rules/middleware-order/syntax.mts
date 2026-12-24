@@ -39,11 +39,15 @@ function requiredModule(init: TSESTree.Node | null): string | undefined {
     return undefined;
   }
   const [given] = call.arguments;
-  return call.callee.name === 'require' && given?.type === AST.Literal ? String(given.value) : undefined;
+  return call.callee.name === 'require' && given?.type === AST.Literal
+    ? String(given.value)
+    : undefined;
 }
 
 function declaredNames(pattern: TSESTree.Node, keys: Keys): string[] {
-  return [...childNodes(pattern, keys)].flatMap((node) => (node.type === AST.Identifier ? [node.name] : []));
+  return [...childNodes(pattern, keys)].flatMap((node) =>
+    node.type === AST.Identifier ? [node.name] : [],
+  );
 }
 
 export function importedBindings(program: TSESTree.Program, keys: Keys): Bindings {
@@ -54,10 +58,20 @@ export function importedBindings(program: TSESTree.Program, keys: Keys): Binding
         found.set(specifier.local.name, statement.source.value);
       }
     }
+    if (
+      statement.type === AST.TSImportEqualsDeclaration &&
+      statement.moduleReference.type === AST.TSExternalModuleReference
+    ) {
+      const { value } = statement.moduleReference.expression;
+      found.set(statement.id.name, String(value));
+    }
     if (statement.type === AST.VariableDeclaration) {
       for (const { id, init } of statement.declarations) {
         const module = requiredModule(init);
-        for (const name of module === undefined ? [] : declaredNames(id, keys)) {
+        if (module === undefined) {
+          continue;
+        }
+        for (const name of declaredNames(id, keys)) {
           found.set(name, module);
         }
       }

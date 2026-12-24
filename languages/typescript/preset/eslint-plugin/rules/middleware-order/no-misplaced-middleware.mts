@@ -4,10 +4,13 @@ import {
   cannotFail,
   cannotParse,
   parameters,
+  passesNoError,
+  picksErrors,
+  readsTheStream,
   readsUnparsedBody,
   type Sources,
 } from './reached.mts';
-import { apps, type Step } from './registrations.mts';
+import { apps, type App, type Step } from './registrations.mts';
 import { importedBindings } from './syntax.mts';
 
 type Messages = 'lateParser' | 'earlyHandler' | 'threeParameters';
@@ -32,7 +35,11 @@ function mayParse(sources: Sources, step: Step): boolean {
   if (step.kind === 'passed') {
     return !cannotParse(sources, step.callee);
   }
-  return step.kind === 'parser' || !step.handlers.every((handler) => cannotParse(sources, handler));
+  return (
+    step.kind === 'parser' ||
+    step.kind === 'scoped' ||
+    !step.handlers.every((handler) => cannotParse(sources, handler))
+  );
 }
 
 function mayCatch(sources: Sources, step: Step): boolean {
@@ -46,7 +53,11 @@ function isRouted(sources: Sources, step: Step): boolean {
   return step.kind === 'passed' || (step.kind === 'route' && !cannotFail(sources, step.handlers));
 }
 
-function checkParsers(context: Context, sources: Sources, steps: readonly Step[]): void {
+function checkParsers(context: Context, sources: Sources, app: App): void {
+  const { steps } = app;
+  if (app.router || app.parserElsewhere || readsTheStream(sources)) {
+    return;
+  }
   for (const [at, step] of steps.entries()) {
     const before = steps.slice(0, at);
     if (step.kind !== 'parser' || before.some((earlier) => mayParse(sources, earlier))) {
@@ -73,6 +84,13 @@ function namedLikeAnErrorHandler(names: readonly string[]): boolean {
   );
 }
 
+function ownsTheFailure(sources: Sources, previous: Step | undefined): boolean {
+  if (previous?.kind === 'use') {
+    return !previous.handlers.every((handler) => passesNoError(sources, handler));
+  }
+  return previous?.kind === 'parser' || previous?.kind === 'scoped';
+}
+
 function checkHandlers(context: Context, sources: Sources, steps: readonly Step[]): void {
   for (const [at, step] of steps.entries()) {
     if (step.kind !== 'use') {
@@ -88,6 +106,8 @@ function checkHandlers(context: Context, sources: Sources, steps: readonly Step[
     if (
       handler !== undefined &&
       !steps.slice(0, at).some((earlier) => isRouted(sources, earlier)) &&
+      !picksErrors(sources, handler) &&
+      !ownsTheFailure(sources, steps[at - 1]) &&
       later.some((next) => next.kind === 'route' || next.kind === 'passed') &&
       !later.some((next) => mayCatch(sources, next))
     ) {
@@ -119,9 +139,9 @@ export const rule: TSESLint.RuleModule<Messages> = {
       const keys = context.sourceCode.visitorKeys;
       const bindings = importedBindings(program, keys);
       const sources = { source: context.sourceCode, filename: context.filename, bindings };
-      for (const steps of apps(program, bindings, keys)) {
-        checkParsers(context, sources, steps);
-        checkHandlers(context, sources, steps);
+      for (const app of apps(program, bindings, keys)) {
+        checkParsers(context, sources, app);
+        checkHandlers(context, sources, app.steps);
       }
     },
   }),
