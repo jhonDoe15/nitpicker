@@ -176,6 +176,7 @@ export function entryFacts(entry: RuleEntry): FactLine[] {
     ['Analyzers', analyzersText(entry)],
     ['Builds', buildsText(entry)],
     ['Scope', entry.scope],
+    ['Library versions', entry.versions],
     ['Why it is on', entry.why],
     ['Allowed form', allowedText(entry)],
     ['Fix', entry.fix === undefined ? undefined : fixText(entry, presetsOf(entry))],

@@ -8,6 +8,7 @@ import {
 } from '../../shared/reference/checks/other-entries.mts';
 import { PAGE_IDS } from '../../shared/reference/pages.mts';
 import { entryLabeler } from './labels/entry-labels.mts';
+import { unknownRuleProblems, withLibraryVersions } from './versions/library-versions.mts';
 import { withFixStatus, DEFAULT_FIX_SOURCES } from '../fix/status/fix-status.mts';
 import { guideLink, headingAnchors } from '../../shared/reference/build/guide-pages.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../shared/values/readers.mts';
@@ -124,9 +125,10 @@ export function buildReference(
   ]
     .map(withGuidePages)
     .map(entryLabeler())
+    .map(withLibraryVersions)
     .map((entry) => withStatus(entry, fixSources))
     .toSorted((a, b) => textOf(a['id']).localeCompare(textOf(b['id'])));
-  const problems = entryProblems(entries, repositoryRoot);
+  const problems = [...entryProblems(entries, repositoryRoot), ...unknownRuleProblems(entries)];
   if (problems.length > 0) {
     throw new Error(`The rule reference has problems:\n${problems.join('\n')}`);
   }
