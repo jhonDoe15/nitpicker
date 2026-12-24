@@ -24,9 +24,11 @@
   [not(ModifierList/Annotation[
     pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
     or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.StepScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
     or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
-        and not(AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]/StringLiteral[@ConstValue =
-          'singleton']))])]
+        and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
+          /*[not(@ConstValue = ('singleton', '') or @Name = 'SCOPE_SINGLETON')])])]
   /ClassBody ! (
   let $body := .,
       $collections := $body/FieldDeclaration[pmd-java:modifiers() = 'final']
@@ -474,6 +476,14 @@ return
     or pmd-java:typeIs('org.springframework.web.bind.annotation.ControllerAdvice')
     or pmd-java:typeIs('org.springframework.web.bind.annotation.RestControllerAdvice')]]
   /ClassBody/FieldDeclaration[not(pmd-java:modifiers() = 'final')]
+  [pmd-java:modifiers() = 'static' or not(../../ModifierList/Annotation[
+    pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
+    or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.StepScope')
+    or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
+    or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
+        and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
+          /*[not(@ConstValue = ('singleton', '') or @Name = 'SCOPE_SINGLETON')])])]
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
   [not(nitpicker:writtenOnlyAt('setup') and (nitpicker:injected() or not(nitpicker:writtenOnlyAt('construction'))))]

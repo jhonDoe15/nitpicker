@@ -177,6 +177,13 @@ fn spring_immutable_beans_leaves_beans_that_are_not_shared_alone() {
     assert_eq!(lines("bean-scopes", "SpringImmutableBeans"), shared);
 }
 
+/// Both rules about state in beans share one reading of the scope: naming only the proxy mode or the singleton
+/// constant still means one shared bean.
+#[test]
+fn spring_bean_collection_state_reads_the_scope_like_immutable_beans() {
+    assert_eq!(lines("bean-scope-collections", "SpringBeanCollectionState"), ["Scoped.java:14", "Scoped.java:22"]);
+}
+
 /// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
 /// set-up method runs at once, a private helper only `@PostConstruct` calls, an `ApplicationReadyEvent` listener.
 /// Still reported: a collection a public method can change after start-up, and one a lambda set-up code hands to an
