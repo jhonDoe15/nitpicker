@@ -69,6 +69,21 @@ typescriptRuleTester().run('ormSite for query builders', rule, {
     reads('this.userRepo.createQueryBuilder("u").getMany()', 'typeorm:user'),
     reads('userRepo.createQueryBuilder("u").delete().execute()', 'none'),
     writes('userRepo.createQueryBuilder("u").getMany()', 'none'),
+    writes('userRepo.createQueryBuilder().delete().execute()', 'typeorm:user'),
+    reads('userRepo.createQueryBuilder("u").getMany()', 'typeorm:user'),
+    writes('userRepo.createQueryBuilder().update({ name }).execute()', 'typeorm:user'),
+    writes('userRepo.createQueryBuilder().delete().from(tables[key]).execute()', 'typeorm:?'),
+    writes('userRepo.createQueryBuilder().delete().from(Order).execute()', 'typeorm:order'),
+    writes('userRepo.createQueryBuilder().update(tables[key]).execute()', 'typeorm:?'),
+    writes('userRepo.createQueryBuilder().update(makeValues()).execute()', 'typeorm:user'),
+    reads('db.select().from(tables[key])', 'drizzle:?'),
+    writes(
+      'source.createQueryBuilder().insert().into("users").values(row).execute()',
+      'typeorm:user',
+    ),
+    writes('source.createQueryBuilder().update("orders").set(row).execute()', 'typeorm:order'),
+    reads('source.createQueryBuilder().from("users", "u").getMany()', 'typeorm:user'),
+    writes('knex("users").insert(row)', 'knex:user'),
   ],
 });
 
