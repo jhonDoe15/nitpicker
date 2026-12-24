@@ -115,7 +115,9 @@ export function isStreamOrigin(env: PipeEnv, start: TSESTree.Node): boolean {
   return false;
 }
 
-export function isPipe(node: TSESTree.Node): node is TSESTree.CallExpression {
+export type PipeCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
+
+export function isPipe(node: TSESTree.Node): node is PipeCall {
   return (
     node.type === AST_NODE_TYPES.CallExpression &&
     node.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -125,17 +127,13 @@ export function isPipe(node: TSESTree.Node): node is TSESTree.CallExpression {
   );
 }
 
-export function pipeReceiver(call: TSESTree.CallExpression): TSESTree.Node {
-  return call.callee.type === AST_NODE_TYPES.MemberExpression ? call.callee.object : call.callee;
-}
-
-export function chainOfPipes(outer: TSESTree.CallExpression): TSESTree.CallExpression[] {
+export function chainOfPipes(outer: PipeCall): PipeCall[] {
   const pipes = [outer];
-  const receivers = [unwrapped(pipeReceiver(outer))];
+  const receivers = [unwrapped(outer.callee.object)];
   for (const receiver of receivers) {
     if (isPipe(receiver)) {
       pipes.unshift(receiver);
-      receivers.push(unwrapped(pipeReceiver(receiver)));
+      receivers.push(unwrapped(receiver.callee.object));
     }
   }
   return pipes;

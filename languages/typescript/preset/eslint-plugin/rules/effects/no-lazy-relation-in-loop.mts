@@ -114,13 +114,12 @@ function destructuredRelation(
   identifier: TSESTree.Identifier,
 ): Found | undefined {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  const found =
-    definition === undefined ? undefined : destructuredName(definition.node, definition.name);
+  const found = definition && destructuredName(definition.node, definition.name);
   if (found === undefined) {
     return undefined;
   }
   const item = iteratedItem(context, found.source);
-  const relation = item === undefined ? undefined : lazyBinding(services, found.source, found.name);
+  const relation = item && lazyBinding(services, found.source, found.name);
   return item === undefined || relation === undefined ? undefined : { item, relation };
 }
 

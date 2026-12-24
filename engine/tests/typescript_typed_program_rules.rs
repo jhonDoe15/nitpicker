@@ -1,6 +1,7 @@
 //! Runs the rules that learn a convention from the whole program on fixture projects, one compiler program per
 //! subproject (its own `tsconfig.json`), and compares with what the ESLint-plugin rules reported for the same files
 //! with the JavaScript compiler. Every file of a subproject feeds the rule's index; the files named `case-` are linted.
+//! A `libraries` folder of a subproject becomes its `node_modules`.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -83,6 +84,12 @@ fn compare(name: &str, rule: &str) {
     let root = if cfg!(windows) { root } else { root.canonicalize().expect("root") };
     let mut subprojects: Vec<String> = std::fs::read_dir(&root).expect("read folder").flatten().filter(|entry| entry.path().is_dir()).map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
     subprojects.sort();
+    for subproject in &subprojects {
+        let libraries = root.join(subproject).join("libraries");
+        if libraries.is_dir() {
+            std::fs::rename(&libraries, root.join(subproject).join("node_modules")).expect("libraries");
+        }
+    }
     let mut rows: Vec<Row> = subprojects.iter().flat_map(|subproject| lint(rule, &root, subproject, &compiler)).collect();
     let _ = std::fs::remove_dir_all(&root);
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
@@ -100,4 +107,9 @@ fn unscoped_record_access_matches_the_plugin_on_the_fixture_project() {
 #[test]
 fn unguarded_deleted_items_matches_the_plugin_on_the_fixture_projects() {
     compare("typescript-typed-deleted-items", "no-unguarded-deleted-items");
+}
+
+#[test]
+fn optional_orm_filter_matches_the_plugin_on_the_fixture_projects() {
+    compare("typescript-typed-optional-filters", "no-optional-orm-filter");
 }

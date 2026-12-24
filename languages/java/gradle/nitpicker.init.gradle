@@ -675,10 +675,10 @@ allprojects {
         project.ext.nitpickerToolCommandInputs = [toolCommandsFile, toolCommandsScript]
         project.ext.nitpickerToolLauncher = toolLauncher
         project.ext.nitpickerRunNode = runNode
-        // Runs a single-file helper program of this directory: from its cached classes in a warm tool
-        // JVM when it can, and from the source file on a runtime without javac.
-        def runHelper = { String name, File source, String launcher, List<String> arguments, List<File> libraries = [] ->
-            def classes = toolHost.compiled(name, [source], libraries, launcher)
+        // Runs a helper program of this directory: from its cached classes in a warm tool JVM when it can,
+        // and from its main source file on a runtime without javac, which a program with parts cannot do.
+        def runHelper = { String name, File source, String launcher, List<String> arguments, List<File> libraries = [], List<File> parts = [] ->
+            def classes = toolHost.compiled(name, [source] + parts, libraries, launcher)
             toolHost.java(project, [
                 java     : launcher,
                 jvmArgs  : [],
@@ -1752,7 +1752,7 @@ allprojects {
         // Per-method lines, statements, control nesting, parameters and cyclomatic complexity for the
         // shared structure rule and the CRAP check. The engine measures them first when its binary is
         // there; otherwise languages/java/gradle/StructureMetrics.java parses the main sources with the
-        // JDK's own compiler tree API in single-file source mode, run by the newest JDK that runs Gradle
+        // JDK's own compiler tree API, run by the newest JDK that runs Gradle
         // or compiles the sources: no extra dependency and no version to pin.
         def structureReady = {
             if (hasJavaFilesIn(lintedMainDirs())) {
@@ -1817,7 +1817,8 @@ allprojects {
                         return
                     }
                     def result = runHelper('structure-metrics', metricsSource, java,
-                        [output.absolutePath, classesOutput.absolutePath, analysisRoot.absolutePath] + roots)
+                        [output.absolutePath, classesOutput.absolutePath, analysisRoot.absolutePath] + roots,
+                        [], project.fileTree(new File(initScriptDir, 'structure')) { include '**/*.java' }.files.toList())
                     if (result.status != 0) {
                         throw new GradleException(
                             processFailure('StructureMetrics', result.status, result.stdout + result.stderr))

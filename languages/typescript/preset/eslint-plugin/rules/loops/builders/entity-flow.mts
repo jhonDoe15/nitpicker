@@ -35,7 +35,7 @@ const MAX_STEPS = 200;
 function methodOf(call: TSESTree.CallExpression): string | undefined {
   const { callee } = call;
   return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-    ? nameOf(callee.property)
+    ? callee.property.name
     : undefined;
 }
 

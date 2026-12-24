@@ -587,6 +587,10 @@
               "description": "\"oxlint\" runs the lint rules on oxlint (the default); \"eslint\" runs them on ESLint",
               "enum": ["oxlint", "eslint"]
             },
+            "typedLinter": {
+              "description": "\"tsgolint\" runs the type-aware lint rules of oxlint (the default); \"tsrs\" runs them in the linter inside tsrs, which is faster and still a release candidate",
+              "enum": ["tsgolint", "tsrs"]
+            },
             "precedence": {
               "description": "Which config eslint uses: \"project\" is your own config file, \"nitpicker\" is the preset's. List each at most once, highest first.",
               "type": "array",
@@ -1704,7 +1708,8 @@
                     "library-copy",
                     "unread-setting",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -1984,7 +1989,8 @@
                     "library-copy",
                     "unread-setting",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -2253,6 +2259,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2588,6 +2596,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3306,6 +3316,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3583,6 +3595,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3981,7 +3995,9 @@
         "list-item-fetch",
         "structure/list-item-fetch",
         "undefined-client-env",
-        "structure/undefined-client-env"
+        "structure/undefined-client-env",
+        "skipped-request-validation",
+        "structure/skipped-request-validation"
       ]
     }
   }

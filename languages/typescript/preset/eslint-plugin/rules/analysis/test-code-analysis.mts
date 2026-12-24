@@ -69,7 +69,7 @@ export function propertyKeyName(property: TSESTree.Property): string | undefined
   return key.type === AST_NODE_TYPES.Literal ? String(key.value) : undefined;
 }
 
-export function isExpectCall(node: TSESTree.Node | undefined): boolean {
+export function isExpectCall(node: TSESTree.Node | undefined): node is TSESTree.CallExpression {
   if (node?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }

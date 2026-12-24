@@ -174,6 +174,8 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("undefined-client-env", "environment variables that are undefined in browser code", "\
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
+    internal("skipped-request-validation", "validation rules on request classes that never run", "\
+nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

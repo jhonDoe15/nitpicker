@@ -182,3 +182,13 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
     },
   ],
 });
+
+tester.run('no-recursive-walk-per-visited-node: visitor classes', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: `${TYPES}\n${SIZE}\nexport class Sizes implements TreeVisitor { visitNode(node: Tree): void { use(size(node)); } }`,
+      errors: [WALK],
+    },
+  ],
+});

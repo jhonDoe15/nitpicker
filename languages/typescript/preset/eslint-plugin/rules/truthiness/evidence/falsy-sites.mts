@@ -6,10 +6,14 @@ type Sites = Set<TypeScript.Node>;
 type Scan = { readonly checker: TypeScript.TypeChecker; readonly sites: Sites };
 type Call = TypeScript.CallExpression | TypeScript.NewExpression;
 type Named = TypeScript.PropertyAssignment | TypeScript.PropertyAccessExpression;
+type CandidateCall = {
+  readonly call: Call;
+  readonly given: readonly TypeScript.Expression[];
+};
 type Candidates = {
   readonly named: Map<string, Named[]>;
   readonly unnamed: Named[];
-  readonly calls: Call[];
+  readonly calls: CandidateCall[];
 };
 type Index = Scan & {
   readonly candidates: Candidates;
@@ -53,9 +57,9 @@ function recordProperty(scan: Scan, node: TypeScript.PropertyAssignment): void {
   }
 }
 
-function recordArguments(scan: Scan, node: Call): void {
-  const signature = scan.checker.getResolvedSignature(node);
-  for (const [index, argument] of (node.arguments ?? []).entries()) {
+function recordArguments(scan: Scan, { call, given }: CandidateCall): void {
+  const signature = scan.checker.getResolvedSignature(call);
+  for (const [index, argument] of given.entries()) {
     if (isFalsyLiteral(argument)) {
       record(scan, signature?.parameters[index]);
     }
@@ -101,7 +105,7 @@ function collect(candidates: Candidates, node: TypeScript.Node): void {
     (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
     node.arguments?.some((argument) => isFalsyLiteral(argument)) === true
   ) {
-    candidates.calls.push(node);
+    candidates.calls.push({ call: node, given: node.arguments });
   }
 }
 

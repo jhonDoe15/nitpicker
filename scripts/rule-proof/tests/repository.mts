@@ -27,7 +27,14 @@ if (args.includes('effects')) {
   process.exit(0);
 }
 if (args.includes('--rules') && after('--rules').split(',').includes('typed-only')) {
-  process.exit(2);
+  if (!args.includes('--project')) process.exit(2);
+  const project = JSON.parse(fs.readFileSync(after('--project'), 'utf8'));
+  const { paths, types } = project.compilerOptions;
+  const declared = fs.readFileSync('node_modules/@types/lib/index.d.ts', 'utf8').trim();
+  const message = JSON.stringify({ compiler: after('--compiler'), files: project.files, paths, types, declared });
+  const finding = { file: project.files[0], rule: 'typed-only', line: 1, column: 1, message };
+  fs.writeFileSync(after('--out'), JSON.stringify({ findings: [finding], handBacks: [] }));
+  process.exit(0);
 }
 const provided = args.includes('--main-classpath') && after('--main-classpath').split(path.delimiter)
   .some((jar) => fs.readFileSync(jar, 'utf8') === 'PROVIDER');
@@ -96,7 +103,8 @@ function writeFiles(repo: string, files: Readonly<Record<string, string | undefi
 
 function setupIn(root: string, printed: string[]): Setup {
   const found = setupOf(root, path.join(root, ENGINE_NAME), path.join(root, 'cache'));
-  return { ...found, print: (text) => printed.push(text) };
+  const engine = { ...found.engine, compiler: 'tsc' };
+  return { ...found, engine, print: (text) => printed.push(text) };
 }
 
 export function repository(): Repository {

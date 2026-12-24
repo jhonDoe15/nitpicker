@@ -162,3 +162,38 @@ tester.run('no-wasted-collection-step', rule, {
     },
   ].map((test) => ({ filename, ...test })),
 });
+
+tester.run('no-wasted-collection-step: a list with a hole', rule, {
+  valid: ['async function f() { return Promise.all([,]); }'],
+  invalid: [],
+});
+
+tester.run('no-wasted-collection-step: an awaited element of a combined list', rule, {
+  valid: [],
+  invalid: [
+    {
+      filename,
+      code: 'async function f(a, b) { return Promise.all([await a, await b]); }',
+      errors: [
+        {
+          ...error('awaitInPromiseMethod', { method: 'all' }),
+          suggestions: [
+            {
+              messageId: 'dropAwait',
+              output: 'async function f(a, b) { return Promise.all([a, await b]); }',
+            },
+          ],
+        },
+        {
+          ...error('awaitInPromiseMethod', { method: 'all' }),
+          suggestions: [
+            {
+              messageId: 'dropAwait',
+              output: 'async function f(a, b) { return Promise.all([await a, b]); }',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});

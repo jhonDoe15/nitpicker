@@ -5,6 +5,7 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.Trees;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -19,18 +20,23 @@ public final class DesignFacts {
   private DesignFacts() {}
 
   public static void main(String[] args) throws IOException {
+    System.exit(run(System.err, args));
+  }
+
+  public static int run(PrintStream problems, String... args) throws IOException {
     Path output = Path.of(args[0]);
     Path root = Path.of(args[1]).toAbsolutePath().normalize();
     List<Path> files = sourceFiles(root, Path.of(args[2]));
-    List<String> errors = new ArrayList<>();
+    ParseErrors errors = new ParseErrors(root);
     List<Unit> units = files.isEmpty() ? List.of() : parse(root, files, errors);
     if (!errors.isEmpty()) {
-      System.err.println("DesignFacts could not parse the sources:");
-      errors.stream().limit(MAX_REPORTED_ERRORS).forEach(System.err::println);
-      System.exit(1);
+      problems.println("DesignFacts could not parse the sources:");
+      errors.first(MAX_REPORTED_ERRORS).forEach(problems::println);
+      return 1;
     }
     String json = JsonOut.of(facts(root, units)) + "\n";
     Files.writeString(output, json, StandardCharsets.UTF_8);
+    return 0;
   }
 
   private static List<Path> sourceFiles(Path root, Path list) throws IOException {
@@ -43,46 +49,25 @@ public final class DesignFacts {
     return files;
   }
 
-  private static JavaCompiler compiler() {
-    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-    if (compiler == null) {
-      throw new IllegalStateException("Running on a JRE without jdk.compiler; a JDK is required");
-    }
-    return compiler;
-  }
-
-  private static List<Unit> parse(Path root, List<Path> files, List<String> errors)
+  private static List<Unit> parse(Path root, List<Path> files, ParseErrors errors)
       throws IOException {
-    JavaCompiler compiler = compiler();
-    DiagnosticListener<JavaFileObject> listener =
-        diagnostic -> {
-          if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
-            errors.add(describe(root, diagnostic));
-          }
-        };
+    JavaCompiler compiler =
+        Objects.requireNonNull(
+            ToolProvider.getSystemJavaCompiler(),
+            "Running on a JRE without jdk.compiler; a JDK is required");
     try (StandardJavaFileManager manager =
         compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
       Iterable<? extends JavaFileObject> sources = manager.getJavaFileObjectsFromPaths(files);
       List<String> options = List.of("-proc:none");
-      JavacTask task =
-          (JavacTask) compiler.getTask(null, manager, listener, options, null, sources);
+      JavacTask task = (JavacTask) compiler.getTask(null, manager, errors, options, null, sources);
       SourcePositions positions = Trees.instance(task).getSourcePositions();
       List<Unit> units = new ArrayList<>();
       for (CompilationUnitTree tree : task.parse()) {
-        units.add(new Unit(relative(root, Path.of(tree.getSourceFile().toUri())), tree, positions));
+        String file = ParseErrors.relative(root, tree.getSourceFile());
+        units.add(new Unit(file, tree, positions));
       }
       return units;
     }
-  }
-
-  private static String relative(Path root, Path file) {
-    return root.relativize(file).toString().replace('\\', '/');
-  }
-
-  private static String describe(Path root, Diagnostic<? extends JavaFileObject> diagnostic) {
-    JavaFileObject source = diagnostic.getSource();
-    String where = source == null ? "" : relative(root, Path.of(source.toUri()));
-    return where + ":" + diagnostic.getLineNumber() + ": " + diagnostic.getMessage(Locale.ROOT);
   }
 
   private static Map<String, Object> facts(Path root, List<Unit> units) {

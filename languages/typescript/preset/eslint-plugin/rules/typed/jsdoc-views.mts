@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import type { JSONSchema, TSESLint, TSESTree } from '@typescript-eslint/utils';
 import {
   castTags as untypedCastTags,
@@ -26,9 +27,7 @@ function isSchemaList(value: unknown): value is JSONSchema.JSONSchema4[] {
 }
 
 function schemaList(value: unknown): JSONSchema.JSONSchema4[] {
-  if (!isSchemaList(value)) {
-    throw new TypeError('The JSDoc option schema is not a schema list.');
-  }
+  ok(isSchemaList(value), 'The JSDoc option schema is not a schema list.');
   return value;
 }
 

@@ -1,7 +1,13 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { effectNoManualErrorTagRule } from './effect-no-manual-error-tag.mts';
-import { effectNoManualTagComparisonRule } from './effect-no-manual-tag-comparison.mts';
-import { effectNoManualTaggedConstructionRule } from './effect-no-manual-tagged-construction.mts';
+import { effectNoManualErrorTagRule, rule as errorTag } from './effect-no-manual-error-tag.mts';
+import {
+  effectNoManualTagComparisonRule,
+  rule as tagComparison,
+} from './effect-no-manual-tag-comparison.mts';
+import {
+  effectNoManualTaggedConstructionRule,
+  rule as taggedConstruction,
+} from './effect-no-manual-tagged-construction.mts';
 
 const ruleTester = typescriptRuleTester();
 const EFFECT = { validation: ['effect'], logger: [] };
@@ -103,3 +109,20 @@ ruleTester.run(
     invalid: [],
   },
 );
+
+const LIBRARIES_OF_THE_RUN = 'with the libraries of the run';
+
+ruleTester.run(`effect-no-manual-error-tag ${LIBRARIES_OF_THE_RUN}`, errorTag, {
+  valid: ['program.pipe(Effect.catchAll((error) => error._tag === "NotFound"));'],
+  invalid: [],
+});
+
+ruleTester.run(`effect-no-manual-tag-comparison ${LIBRARIES_OF_THE_RUN}`, tagComparison, {
+  valid: ['const missing = value._tag === "None";'],
+  invalid: [],
+});
+
+ruleTester.run(`effect-no-manual-tagged-construction ${LIBRARIES_OF_THE_RUN}`, taggedConstruction, {
+  valid: ['const missing = { _tag: "None" };'],
+  invalid: [],
+});

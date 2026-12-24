@@ -62,3 +62,15 @@ tester.run('promise-wait-deadline (typed)', deadlineRule, {
     ),
   ],
 });
+
+tester.run('require-promise-reject: callbacks without parameters', rule, {
+  valid: [
+    typed(
+      'export const ask = (q: string) => new Promise<void>((resolve, reject) => { server.close(reject); rl.question(q, () => resolve()); });',
+    ),
+    typed(
+      'declare const loose: any; export const ask = () => new Promise<void>((resolve, reject) => { server.close(reject); loose.ask(() => resolve()); });',
+    ),
+  ],
+  invalid: [],
+});
