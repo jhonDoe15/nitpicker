@@ -1,5 +1,6 @@
 import { escapeRegExp } from '../shared/kotlin-scan.mts';
 import { projectLines } from '../../../project/project-lines.mts';
+import { captured } from '../shared/captured.mts';
 
 const SOURCES = ['*.kt', '*.java'];
 const HEADER_LINES = 4;
@@ -38,7 +39,7 @@ function supertypesOf(header: string): string[] {
   );
   return (heritage?.[1] ?? '')
     .split(/,|\bextends\b|\bimplements\b|\bwhere\b|\s+/u)
-    .map((name) => name.trim().split('.').at(-1) ?? '')
+    .flatMap((name) => name.trim().split('.').slice(-1))
     .filter((name) => /^[A-Z]\w*$/u.test(name));
 }
 
@@ -51,7 +52,7 @@ function supertypesIn(chunk: string, type: string): string[][] {
     .split(/(?=\b(?:interface|class|object|fun|val|var)\s)/u)
     .flatMap((part) => {
       const match = declaration.exec(part);
-      return match === null ? [] : [supertypesOf(match[1] ?? '')];
+      return match === null ? [] : [supertypesOf(captured(match, 1))];
     });
 }
 

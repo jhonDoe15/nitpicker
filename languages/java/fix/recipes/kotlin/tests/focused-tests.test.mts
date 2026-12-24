@@ -48,3 +48,9 @@ describe('focusedTestRecipe', () => {
     expect(applyRecipe(focusedTestRecipe, text)).toBe(text);
   });
 });
+
+describe('focusedTestRecipe without a lambda', () => {
+  it('unfocuses a call that takes no block', () => {
+    expect(fix('fdescribe("a")')).toBe('describe("a")');
+  });
+});

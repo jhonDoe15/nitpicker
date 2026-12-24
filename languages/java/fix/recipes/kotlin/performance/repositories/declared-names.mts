@@ -1,6 +1,7 @@
 import type { RepositoryTypes } from '../../project/repository-types.mts';
 import { escapeRegExp } from '../../shared/kotlin-scan.mts';
 import { memoized } from '../../../../../../../shared/values/caching/memoized.mts';
+import { captured } from '../../shared/captured.mts';
 
 type Binding =
   | { readonly kind: 'typed'; readonly type: string }
@@ -57,10 +58,10 @@ export function bindingsOf(code: string, name: string): readonly Binding[] {
   return bindingPatterns(name).flatMap(({ kind, pattern }) =>
     [...code.matchAll(pattern)].map((match): Binding => {
       if (kind === 'typed') {
-        return { kind, type: match[1] ?? '' };
+        return { kind, type: captured(match, 1) };
       }
       return kind === 'inferred'
-        ? { kind, initializer: (match[1] ?? '').trim() }
+        ? { kind, initializer: captured(match, 1).trim() }
         : { kind: 'other' };
     }),
   );

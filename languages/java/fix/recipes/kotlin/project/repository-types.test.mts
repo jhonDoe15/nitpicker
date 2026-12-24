@@ -79,3 +79,21 @@ describe('repositoryTypes', () => {
     expect(repositoryTypes(undefined).hasBatchCalls('OrderRepository')).toBe(false);
   });
 });
+
+describe('repositoryTypes declarations', () => {
+  const far = (name: string): string => `interface ${name} : JpaRepository<A, Long>\n`;
+  it('reads two declarations of one name that the search returns apart', () => {
+    const hasBatchCalls = known({
+      'a/R.kt': `${far('R')}\n\n\n\n\n\n\n\n// end\n`,
+      'b/R.kt': far('R'),
+    });
+    expect(hasBatchCalls('R')).toBe(true);
+  });
+  it('stops following supertypes after four levels', () => {
+    const chain = [1, 2, 3, 4, 5].map((level) => `interface R${level} : R${level - 1}\n`);
+    const hasBatchCalls = known({
+      'R.kt': `interface R0 : JpaRepository<A, Long>\n\n\n\n\n\n${chain.join('\n\n\n\n\n\n')}`,
+    });
+    expect([hasBatchCalls('R3'), hasBatchCalls('R5')]).toEqual([true, false]);
+  });
+});

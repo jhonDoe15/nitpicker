@@ -83,3 +83,19 @@ describe('kotlinHttpTimeoutRecipe', () => {
     expect(applyRecipe(kotlinHttpTimeoutRecipe, text)).toBe(text);
   });
 });
+
+describe('kotlinHttpTimeoutRecipe on builders that are not built', () => {
+  it.each([
+    'val b = HttpRequest.newBuilder(uri)',
+    'val b = HttpRequest.newBuilder(uri).GET()',
+    'val b = ClientBuilder.newBuilder()',
+  ])('leaves %s', (line) => {
+    expect(fix([line])).toBe(wrap([line]));
+  });
+  it('adds timeouts after a connection on the last line of a file', () => {
+    const text = 'fun f(url: URL) {\n    val c = url.openConnection() as HttpURLConnection';
+    expect(applyRecipe(kotlinHttpTimeoutRecipe, text)).toBe(
+      `${text}\n    c.connectTimeout = 10_000\n    c.readTimeout = 10_000`,
+    );
+  });
+});
