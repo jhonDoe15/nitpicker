@@ -118,3 +118,9 @@ describe('unused variables', () => {
     },
   );
 });
+
+describe('a message without a form', () => {
+  it('states none', () => {
+    expect(statedAllowedForm('Something is wrong. It stays wrong.')).toBeUndefined();
+  });
+});

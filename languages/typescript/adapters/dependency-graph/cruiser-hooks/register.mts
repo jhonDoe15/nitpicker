@@ -84,8 +84,17 @@ export function resolve(
     : resolved;
 }
 
-if (typeof nodeModule.registerHooks === 'function') {
-  nodeModule.registerHooks({ resolve });
-} else if (isMainThread) {
-  nodeModule.register(import.meta.url);
+type HookRegistry = {
+  readonly registerHooks?: typeof nodeModule.registerHooks | undefined;
+  readonly register: (url: string) => void;
+};
+
+export function installResolveHook(registry: HookRegistry, mainThread: boolean): void {
+  if (typeof registry.registerHooks === 'function') {
+    registry.registerHooks({ resolve });
+  } else if (mainThread) {
+    registry.register(import.meta.url);
+  }
 }
+
+installResolveHook(nodeModule, isMainThread);

@@ -54,11 +54,8 @@ function writtenReport(out: string): unknown {
   const text = readTextIfExists(out);
   try {
     return text === '' ? undefined : parseJson(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
+  } catch {
+    return undefined;
   }
 }
 

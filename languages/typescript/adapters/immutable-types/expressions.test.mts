@@ -23,6 +23,10 @@ describe('kindOfExpression for calls', () => {
     expect(kindOf(code)).toBe(expected);
   });
 
+  it('looks through the wrappers around a value', () => {
+    expect(kindOf('(([] as string[]) satisfies unknown)!')).toBe('array');
+  });
+
   it.each([
     'value',
     'render()',

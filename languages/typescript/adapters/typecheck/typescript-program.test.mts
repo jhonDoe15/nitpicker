@@ -420,3 +420,21 @@ describe('the tsrs compiler', () => {
     ]);
   });
 });
+
+describe('a config with project references', () => {
+  it('is checked together with the referenced project', async () => {
+    mkdirSync(path.join(root, 'lib'), { recursive: true });
+    writeFileSync(path.join(root, 'lib/a.ts'), 'export const a = 1;\n');
+    writeFileSync(path.join(root, 'lib/tsconfig.json'), '{"compilerOptions":{"composite":true}}');
+    const configPath = path.join(root, 'tsconfig.references.json');
+    const references = [{ path: './lib' }];
+    writeFileSync(
+      configPath,
+      JSON.stringify({ compilerOptions: STRICT, files: ['src/syntax.ts'], references }),
+    );
+
+    const found = await described('project', configPath);
+
+    expect(found.map(({ code }) => code)).toEqual([1109]);
+  });
+});

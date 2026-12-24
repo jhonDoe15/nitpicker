@@ -162,3 +162,11 @@ it.runIf(process.platform !== 'win32' && nativeCompilerPath() !== undefined)(
     ]);
   },
 );
+
+it('refuses a check input whose name is not a file name', () => {
+  const request = { ...REQUEST, inputs: { '../outside': {} }, environment: process.env };
+
+  expect(() => runTypedChecks(request)).toThrow(
+    new Error('The check name ../outside is not a file name'),
+  );
+});

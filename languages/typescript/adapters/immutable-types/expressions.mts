@@ -31,19 +31,16 @@ const ARRAY_PRODUCING_STATICS = new Set([
 ]);
 
 export function unwrapExpression(expression: Expression): Expression {
-  const chain = [expression];
-  for (const current of chain) {
-    if (
-      ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isNonNullExpression(current) ||
-      ts.isAwaitExpression(current)
-    ) {
-      chain.push(current.expression);
-    }
+  if (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression) ||
+    ts.isAwaitExpression(expression)
+  ) {
+    return unwrapExpression(expression.expression);
   }
-  return chain.at(-1) ?? expression;
+  return expression;
 }
 
 export function kindOfExpression(expression: Expression): Kind | undefined {

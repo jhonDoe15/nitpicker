@@ -2,7 +2,7 @@ import { indentationStyle, winner } from '../typed/measure-views.mts';
 
 const TWO = 2;
 const FOUR = 4;
-const SECTION_OPENER = /^(?<indent>\s*)(?![-#\s])[^#]*:\s*$/;
+const SECTION_OPENER = /^\s*(?![-#\s])[^#]*:\s*$/;
 
 export const DATA_CONVENTIONS = [
   {
@@ -57,14 +57,15 @@ export function dataConventionOptions(
   return value === 'tab' ? { useTabs: true } : { useTabs: false, tabWidth: Number(value) };
 }
 
+function indentOf(line: string): number {
+  return line.length - line.trimStart().length;
+}
+
 function yamlIndentation(text: string): string | undefined {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '' && !/^\s*#/.test(line));
-  const steps = lines.slice(0, -1).flatMap((line, index) => {
-    const opener = SECTION_OPENER.exec(line);
-    const next = lines[index + 1] ?? '';
-    return opener === null
-      ? []
-      : [next.length - next.trimStart().length - (opener.groups?.['indent']?.length ?? 0)];
+  const steps = lines.slice(1).flatMap((next, index) => {
+    const line = String(lines[index]);
+    return SECTION_OPENER.test(line) ? [indentOf(next) - indentOf(line)] : [];
   });
   return winner({
     2: steps.filter((step) => step === TWO).length,

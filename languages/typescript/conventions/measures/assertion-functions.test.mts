@@ -184,3 +184,16 @@ describe('assertion helper detection', () => {
     });
   });
 });
+
+describe('assertion helpers in code that has no plain names', () => {
+  it('skips calls on values that are not names', () => {
+    const text = [
+      'const = () => expect(1);',
+      'function check() { this.done(); (() => 1)(); }',
+      "it('a', () => { this.assertAll(); });",
+      "it.each(rows)('b', () => verify.all(1));",
+    ].join('\n');
+
+    expect(ASSERTION_HELPERS_CONVENTION.measure(text, 'a.test.ts')).toEqual(['use:verify']);
+  });
+});

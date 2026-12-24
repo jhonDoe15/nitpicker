@@ -118,14 +118,9 @@ export function prepareSnapshotDependencies(
     }
     return undefined;
   }
-  switch (mode) {
-    case 'install':
-      return dependencyHook.install(options.projectRoot, liveProjectRoot);
-    case 'link':
-      return linkDependencies(options, dependencyHook);
-    default:
-      throw new Error('Unsupported dependency preparation mode');
-  }
+  return mode === 'install'
+    ? dependencyHook.install(options.projectRoot, liveProjectRoot)
+    : linkDependencies(options, dependencyHook);
 }
 
 function validatePreparedDependencies({
@@ -165,13 +160,6 @@ function linkDependencies(
   const dependencyRoot = liveDependencyRoot(liveProjectRoot, dependencyHook);
   const snapshotRoot = dependencyHook.dependencyRoot(options.projectRoot);
   const linkPath = containedPath(snapshotRoot, dependencyHook.directory);
-  if (existsSync(linkPath)) {
-    const entry = lstatSync(linkPath);
-    if (entry.isSymbolicLink() && realpathSync(linkPath) === dependencyRoot) {
-      return undefined;
-    }
-    throw new Error(`Refusing to replace existing dependencies at ${linkPath}`);
-  }
   symlinkSync(dependencyRoot, linkPath, 'dir');
   const memberPaths = linkMembersOrUnlink({
     snapshotRoot,

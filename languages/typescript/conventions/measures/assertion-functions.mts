@@ -43,18 +43,14 @@ export function assertionFunctionNames(conventions: object = {}): string[] {
 }
 
 function rootName(ts: Ts, expression: Node): string | undefined {
-  const chain = [expression];
-  for (const node of chain) {
-    const isChain =
-      ts.isCallExpression(node) ||
-      ts.isPropertyAccessExpression(node) ||
-      ts.isElementAccessExpression(node);
-    if (isChain) {
-      chain.push(node.expression);
-    }
+  if (
+    ts.isCallExpression(expression) ||
+    ts.isPropertyAccessExpression(expression) ||
+    ts.isElementAccessExpression(expression)
+  ) {
+    return rootName(ts, expression.expression);
   }
-  const root = chain.at(-1) ?? expression;
-  return ts.isIdentifier(root) ? root.text : undefined;
+  return ts.isIdentifier(expression) ? expression.text : undefined;
 }
 
 function headLink(ts: Ts, node: Node): Node | undefined {
@@ -64,25 +60,17 @@ function headLink(ts: Ts, node: Node): Node | undefined {
   if (ts.isTaggedTemplateExpression(node)) {
     return node.tag;
   }
-  if (ts.isPropertyAccessExpression(node) && TEST_MODIFIERS.has(node.name.text)) {
-    return node.expression;
-  }
-  return ts.isIdentifier(node) ? node : undefined;
+  return ts.isPropertyAccessExpression(node) && TEST_MODIFIERS.has(node.name.text)
+    ? node.expression
+    : undefined;
 }
 
 function isTestHead(ts: Ts, expression: Node): boolean {
-  const chain = [expression];
-  for (const node of chain) {
-    const next = headLink(ts, node);
-    if (next === undefined) {
-      return false;
-    }
-    if (next !== node) {
-      chain.push(next);
-    }
+  if (ts.isIdentifier(expression)) {
+    return TEST_ROOTS.has(expression.text);
   }
-  const root = chain.at(-1) ?? expression;
-  return ts.isIdentifier(root) && TEST_ROOTS.has(root.text);
+  const next = headLink(ts, expression);
+  return next !== undefined && isTestHead(ts, next);
 }
 
 function isFunction(ts: Ts, node: Node | undefined): node is Callback {
@@ -106,20 +94,22 @@ function assertsInside(ts: Ts, root: Node, { throwing }: { readonly throwing: bo
   );
 }
 
-function declaration(ts: Ts, node: Node): { name: string; body: Node } | undefined {
+type Declared = { name: string; body: Node };
+
+function named(name: string, body: Node | undefined): Declared | undefined {
+  return body === undefined || name === '' ? undefined : { name, body };
+}
+
+function declaration(ts: Ts, node: Node): Declared | undefined {
   if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
-    return node.body === undefined || node.name.text === ''
-      ? undefined
-      : { name: node.name.text, body: node.body };
+    return named(node.name.text, node.body);
   }
   if (
     ts.isVariableDeclaration(node) &&
     ts.isIdentifier(node.name) &&
     isFunction(ts, node.initializer)
   ) {
-    return node.name.text === ''
-      ? undefined
-      : { name: node.name.text, body: node.initializer.body };
+    return named(node.name.text, node.initializer.body);
   }
   return undefined;
 }
@@ -134,17 +124,14 @@ function definedAssertions(ts: Ts, nodes: Node[]): string[] {
 }
 
 function unwrapped(ts: Ts, expression: Node): Node {
-  const chain = [expression];
-  for (const node of chain) {
-    const isWrapper =
-      ts.isAwaitExpression(node) ||
-      ts.isParenthesizedExpression(node) ||
-      ts.isNonNullExpression(node);
-    if (isWrapper) {
-      chain.push(node.expression);
-    }
+  if (
+    ts.isAwaitExpression(expression) ||
+    ts.isParenthesizedExpression(expression) ||
+    ts.isNonNullExpression(expression)
+  ) {
+    return unwrapped(ts, expression.expression);
   }
-  return chain.at(-1) ?? expression;
+  return expression;
 }
 
 function terminalExpression(ts: Ts, callback: Callback): Node | undefined {
