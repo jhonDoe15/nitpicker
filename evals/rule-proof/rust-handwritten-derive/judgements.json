@@ -1,0 +1,18 @@
+{
+  "05d17ec52194": {
+    "verdict": "true",
+    "reason": "Clones the only field, as the derive does."
+  },
+  "4c9bdd251896": {
+    "verdict": "true",
+    "reason": "Compares the only field, as the derive does."
+  },
+  "4d97e7531cab": {
+    "verdict": "true",
+    "reason": "Clones the only field, as the derive does."
+  },
+  "b95aa01af21f": {
+    "verdict": "true",
+    "reason": "Compares the only field, as the derive does."
+  }
+}
