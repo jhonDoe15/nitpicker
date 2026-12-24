@@ -257,29 +257,29 @@ describe('mutant files and their runners', () => {
     ).toThrow(`../fee.go is outside ${project.projectRoot}`);
   });
 
-  it('counts a run that printed nothing as a compile error', () => {
+  it.each([
+    { run: 'a run that printed nothing', result: { status: 1 }, counted: 'CompileError' },
+    {
+      run: 'a failed test of a package that built',
+      result: {
+        status: 1,
+        stdout: JSON.stringify({
+          Action: 'fail',
+          Package: 'example.com/shop/shop',
+          Test: 'TestFee',
+        }),
+      },
+      counted: 'Killed',
+    },
+  ])('counts $run as $counted', ({ result, counted }) => {
     const project = snapshot([]);
-    const spawn = () => ({ status: 1 });
 
     const status = runMutant(
-      { ...project, spawn, environment: {}, settings: {} },
+      { ...project, spawn: () => result, environment: {}, settings: {} },
       { mutant: mutant({}), directory: '0', packages: [], seconds: new Map() },
     );
 
-    expect(status).toBe('CompileError');
-  });
-
-  it('counts a mutant as killed when a test of a package that built fails', () => {
-    const project = snapshot([]);
-    const failure = { Action: 'fail', Package: 'example.com/shop/shop', Test: 'TestFee' };
-    const spawn = () => ({ status: 1, stdout: JSON.stringify(failure) });
-
-    const status = runMutant(
-      { ...project, spawn, environment: {}, settings: {} },
-      { mutant: mutant({}), directory: '0', packages: [], seconds: new Map() },
-    );
-
-    expect(status).toBe('Killed');
+    expect(status).toBe(counted);
   });
 
   it('finds no runner for a file of no package', () => {

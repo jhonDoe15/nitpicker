@@ -9,6 +9,7 @@ import {
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import {
   installPolicyFiles,
@@ -41,8 +42,9 @@ describe('the TypeScript config typescript-eslint reads', () => {
     const text = installed.map(({ targetPath }) => readFileSync(targetPath, 'utf8')).join('');
     restorePolicyFiles(installed);
 
-    expect(text).toContain('"jsxImportSource": "kept"');
-    expect(text).not.toContain('checkers');
+    const compilerOptions = fieldsOf(fieldOf(parseJson(text), 'compilerOptions'));
+    expect(compilerOptions['jsxImportSource']).toBe('kept');
+    expect(Object.keys(compilerOptions)).not.toContain('checkers');
   });
 });
 

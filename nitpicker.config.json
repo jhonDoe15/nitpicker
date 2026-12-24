@@ -400,6 +400,16 @@
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
     },
     {
+      "rule": "no-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
+    },
+    {
       "rule": "@typescript-eslint/no-unsafe-assignment",
       "paths": ["languages/typescript/typescript-api/typescript-api.mts"],
       "reason": "The lazy TypeScript API is a proxy whose target is an empty object that is never read: every access goes through the handler to the loaded module, so the target has no members to type."
