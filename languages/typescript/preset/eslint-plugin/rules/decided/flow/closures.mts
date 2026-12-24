@@ -12,7 +12,7 @@ function declaredNames(node: TSESTree.Node): string[] {
     node.type === AST_NODE_TYPES.FunctionDeclaration ||
     node.type === AST_NODE_TYPES.ClassDeclaration
   ) {
-    return node.id === null ? [] : [node.id.name];
+    return [node.id?.name].filter((name) => name !== undefined);
   }
   return node.type === AST_NODE_TYPES.CatchClause && node.param !== null
     ? patternNames(node.param)

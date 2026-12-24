@@ -35,14 +35,19 @@ function aliasOf(text: string | undefined): string | undefined {
   return match?.[1];
 }
 
+function textJoin(text: string, alias: TSESTree.Node | undefined): Joined | undefined {
+  const dotted = text
+    .split(/\s+/u)
+    .slice(0, 1)
+    .some((word) => word.includes('.'));
+  return dotted ? undefined : { table: tableKey(text), alias: aliasOf(text) ?? stringValue(alias) };
+}
+
 function joinedTable(step: ChainStep): Joined | undefined {
-  const [first, second] = step.args ?? [];
+  const [first, second] = [step.args].flat();
   const text = firstString(step.args);
   if (text !== undefined) {
-    const dotted = (text.split(/\s+/u)[0] ?? '').includes('.');
-    return dotted
-      ? undefined
-      : { table: tableKey(text), alias: aliasOf(text) ?? stringValue(second) };
+    return textJoin(text, second);
   }
   const named = first?.type === AST_NODE_TYPES.Identifier ? first.name : undefined;
   return named === undefined ? undefined : { table: tableKey(named), alias: named };

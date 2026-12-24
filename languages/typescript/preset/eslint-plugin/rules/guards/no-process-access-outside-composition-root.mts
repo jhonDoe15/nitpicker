@@ -163,8 +163,9 @@ function readsOf(
 ): (TSESTree.Identifier | TSESTree.JSXIdentifier)[] {
   const variable = context.sourceCode
     .getDeclaredVariables(declaration)
-    .find((candidate) => candidate.name === name);
-  return (variable?.references ?? [])
+    .filter((candidate) => candidate.name === name);
+  return variable
+    .flatMap((found) => found.references)
     .filter((reference) => reference.isRead())
     .map(({ identifier }) => identifier);
 }
@@ -192,12 +193,17 @@ function checkRestRead(state: State, read: Node): void {
 function restNames(pattern: TSESTree.ObjectPattern): string[] {
   return pattern.properties
     .filter((property) => property.type === AST_NODE_TYPES.RestElement)
-    .flatMap((property) => bindingName(property.argument) ?? []);
+    .map((property) => property.argument)
+    .filter((argument) => argument.type === AST_NODE_TYPES.Identifier)
+    .map((argument) => argument.name);
 }
 
-function checkRestReads(state: State, declarator: TSESTree.VariableDeclarator): void {
-  const { id } = declarator;
-  const names = id.type === AST_NODE_TYPES.ObjectPattern ? restNames(id) : [];
+function checkRestReads(
+  state: State,
+  declarator: TSESTree.VariableDeclarator,
+  pattern: TSESTree.ObjectPattern,
+): void {
+  const names = restNames(pattern);
   for (const read of names.flatMap((name) => readsOf(state.context, declarator, name))) {
     checkRestRead(state, read);
   }
@@ -209,16 +215,12 @@ function checkDeclarator(state: State, declarator: TSESTree.VariableDeclarator):
   }
   if (declarator.id.type === AST_NODE_TYPES.ObjectPattern) {
     checkMemberBindings(state, declarator, destructuredMembers(declarator.id));
-    checkRestReads(state, declarator);
+    checkRestReads(state, declarator, declarator.id);
   }
 }
 
 function checkReexport(state: State, declaration: TSESTree.ExportNamedDeclaration): void {
-  if (
-    declaration.source === null ||
-    !isProcessModule(declaration.source.value) ||
-    declaration.exportKind === 'type'
-  ) {
+  if (!reexportsProcess(declaration)) {
     return;
   }
   for (const specifier of declaration.specifiers) {
@@ -229,6 +231,10 @@ function checkReexport(state: State, declaration: TSESTree.ExportNamedDeclaratio
       state.context.report({ node: specifier, messageId });
     }
   }
+}
+
+function reexportsProcess({ source, exportKind }: TSESTree.ExportNamedDeclaration): boolean {
+  return source !== null && isProcessModule(source.value) && exportKind !== 'type';
 }
 
 function ownsProcess(state: State, node: TSESTree.MemberExpression): boolean {

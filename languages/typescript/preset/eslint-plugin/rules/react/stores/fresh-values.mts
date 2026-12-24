@@ -23,10 +23,13 @@ function freshCall(call: TSESTree.CallExpression): string | undefined {
   ) {
     return undefined;
   }
-  const method = callee.property.name;
+  return freshResult(callee.object, callee.property.name);
+}
+
+function freshResult(object: TSESTree.Node, method: string): string | undefined {
   const isObjectListing =
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    callee.object.name === 'Object' &&
+    object.type === AST_NODE_TYPES.Identifier &&
+    object.name === 'Object' &&
     objectListings.has(method);
   if (isObjectListing) {
     const shape = method === 'fromEntries' ? 'object' : 'array';

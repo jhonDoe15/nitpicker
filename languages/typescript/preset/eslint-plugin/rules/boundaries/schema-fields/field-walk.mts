@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { constantInitializer, nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf, constantInitializer, nameOf, type SourceCode } from '../../typed/node-views.mts';
 import {
   calledExport,
   chainLibrary,
@@ -8,12 +8,14 @@ import {
   type SchemaLibrary,
 } from './library-nodes.mts';
 import { isNonValidatingMethod, type LooseForm } from './schema-forms.mts';
-import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 const MAX_ALIAS_DEPTH = 3;
 
 type MethodCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
-type Leaf = { readonly library: SchemaLibrary; readonly display: string; readonly cast?: true };
+export type Leaf =
+  | { readonly library: SchemaLibrary; readonly display: string; readonly cast?: false }
+  | { readonly library: SchemaLibrary; readonly cast: true };
 type LooseMatch = { readonly form: LooseForm; readonly library: SchemaLibrary };
 type Walk = { readonly depth: number; readonly owner: SchemaLibrary | undefined };
 
@@ -33,13 +35,12 @@ function withoutNonValidatingCalls(
   sourceCode: SourceCode,
   expression: TSESTree.Node,
 ): TSESTree.Node {
-  const pending = [expression];
-  for (const current of pending) {
-    if (isMethodCall(sourceCode, current) && isNonValidatingMethod(propertyName(current.callee))) {
-      pending.push(current.callee.object);
-    }
-  }
-  return pending.at(-1) ?? expression;
+  const chain = chainOf(expression, (current) =>
+    isMethodCall(sourceCode, current) && isNonValidatingMethod(propertyName(current.callee))
+      ? current.callee.object
+      : undefined,
+  );
+  return lastOf(chain, expression);
 }
 
 function callLeaf(sourceCode: SourceCode, node: TSESTree.CallExpression): Leaf | undefined {
@@ -53,11 +54,7 @@ function callLeaf(sourceCode: SourceCode, node: TSESTree.CallExpression): Leaf |
     return { library: called.library, display: leaf.display };
   }
   return forms.casts.includes(called.name) && node.arguments.length === 0
-    ? {
-        library: called.library,
-        display: `${forms.namespaces[0] ?? ''}.${called.name}()`,
-        cast: true,
-      }
+    ? { library: called.library, cast: true }
     : undefined;
 }
 

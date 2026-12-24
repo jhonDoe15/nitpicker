@@ -62,20 +62,24 @@ function namespaceName(sourceCode: SourceCode, identifier: TSESTree.Identifier):
 
 export function hookName(sourceCode: SourceCode, callee: TSESTree.Node): string | undefined {
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    const variable = variableNamed(sourceCode, callee);
-    if (variable === undefined || variable.defs.length === 0) {
-      return callee.name;
-    }
-    const definition = importDefinition(variable);
-    return definition?.node.type === AST_NODE_TYPES.ImportSpecifier
-      ? nameOf(definition.node.imported)
-      : undefined;
+    return directHookName(sourceCode, callee);
   }
   const isNamespaceMember =
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     namespaceName(sourceCode, callee.object);
   return isNamespaceMember ? memberName(callee) : undefined;
+}
+
+function directHookName(sourceCode: SourceCode, callee: TSESTree.Identifier): string | undefined {
+  const variable = variableNamed(sourceCode, callee);
+  if (variable === undefined || variable.defs.length === 0) {
+    return callee.name;
+  }
+  const definition = importDefinition(variable);
+  return definition?.node.type === AST_NODE_TYPES.ImportSpecifier
+    ? nameOf(definition.node.imported)
+    : undefined;
 }
 
 export function isEffectCallback(
@@ -99,15 +103,13 @@ export function constFunctionOf(definition: TSESLint.Scope.Definition): Function
   }
   const isConst =
     definition.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.parent.kind === 'const';
-  const init = isConst ? definition.node.init : undefined;
-  return isConst &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier &&
-    init !== null &&
-    init !== undefined &&
-    isFunctionNode(init)
-    ? init
-    : undefined;
+    definition.parent.kind === 'const' &&
+    definition.node.id.type === AST_NODE_TYPES.Identifier;
+  return isConst ? functionValue(definition.node.init) : undefined;
+}
+
+function functionValue(init: TSESTree.VariableDeclarator['init']): FunctionNode | undefined {
+  return init !== null && isFunctionNode(init) ? init : undefined;
 }
 
 const measures = new Set<string | undefined>([

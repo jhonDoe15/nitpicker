@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
 import { chainOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
@@ -46,7 +47,7 @@ function innerOf(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 export function unwrapped(node: TSESTree.Node): TSESTree.Node {
-  return chainOf(node, innerOf).at(-1) ?? node;
+  return lastOf(chainOf(node, innerOf), node);
 }
 
 function isArrayCall(call: TSESTree.CallExpression): boolean {
@@ -57,9 +58,9 @@ function isArrayCall(call: TSESTree.CallExpression): boolean {
   const name = memberName(callee);
   const owner = unwrapped(callee.object);
   if (owner.type === AST_NODE_TYPES.Identifier && ARRAY_STATICS.has(owner.name)) {
-    return ARRAY_STATICS.get(owner.name)?.has(name ?? '') === true;
+    return ARRAY_STATICS.get(owner.name)?.has(String(name)) === true;
   }
-  return ARRAY_METHODS.has(name ?? '');
+  return ARRAY_METHODS.has(String(name));
 }
 
 function initializerOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {

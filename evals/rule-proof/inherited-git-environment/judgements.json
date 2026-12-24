@@ -1,0 +1,614 @@
+{
+  "736c496b657b": {
+    "verdict": "true",
+    "reason": "A fixture git write in a temporary folder with the inherited environment; the fix commit records that it wrote to the real repository under a hook."
+  },
+  "057954ccc046": {
+    "verdict": "true",
+    "reason": "A fixture git write in a temporary folder with the inherited environment; the fix commit records that it wrote to the real repository under a hook."
+  },
+  "5d709cc25c38": {
+    "verdict": "true",
+    "reason": "A fixture git write in a temporary folder with the inherited environment; the fix commit records that it wrote to the real repository under a hook."
+  },
+  "e4cc6dde1bf4": {
+    "verdict": "true",
+    "reason": "A fixture git write in a temporary folder with the inherited environment; the fix commit records that it wrote to the real repository under a hook."
+  },
+  "52c9e7bd736d": {
+    "verdict": "true",
+    "reason": "A fixture git write in a temporary folder with the inherited environment; the fix commit records that it wrote to the real repository under a hook."
+  },
+  "1f8e3a068aec": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "12d938a403e8": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "056bc94220e2": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-git-repository-per-test is about something else than the repository git writes to."
+  },
+  "02a56eb802d6": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "1c6e4067e055": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "7de6c39975f3": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "efc598bbf870": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "7bcde7461ad7": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "84218b4d113f": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "add9078c9990": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "5b32cad91cff": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "644f0690b08e": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "9ec0fd06e450": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "926ec6be73ca": {
+    "verdict": "unrelated",
+    "reason": "functional/no-classes is about something else than the repository git writes to."
+  },
+  "1e0cc73d479e": {
+    "verdict": "unrelated",
+    "reason": "functional/no-let is about something else than the repository git writes to."
+  },
+  "5f0af67d9bd3": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "34dd4667fa27": {
+    "verdict": "unrelated",
+    "reason": "functional/no-classes is about something else than the repository git writes to."
+  },
+  "ba7762c6295e": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "7aa98f398842": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/jest/no-conditional-in-test is about something else than the repository git writes to."
+  },
+  "f3f940eef035": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-throw is about something else than the repository git writes to."
+  },
+  "4636168b9dad": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-console is about something else than the repository git writes to."
+  },
+  "84025b2f2bf0": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/@typescript-eslint/no-extraneous-class is about something else than the repository git writes to."
+  },
+  "76f8c388a7a9": {
+    "verdict": "unrelated",
+    "reason": "functional/no-classes is about something else than the repository git writes to."
+  },
+  "d8e22da6e966": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-throw is about something else than the repository git writes to."
+  },
+  "8c8b4545d997": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "9b1bff296fee": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "de7df8aa196a": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-throw is about something else than the repository git writes to."
+  },
+  "a95c8428c2ee": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "e0830a85332a": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "964f9d6f705d": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "7dda85b24005": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "0fbef56c0417": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "b9f1c6b406de": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "160a12d61c8c": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "2603483c8c50": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "95a9eb3f04c1": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "82ff4b12051f": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "4dcabe18d642": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "9d41ff884803": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "092bdf9ea9f6": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "3c43776cf779": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "089a5c9c52f8": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "537001b1ba1e": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "58aaa5004d40": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "5a47d7441fb0": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "c03d37d0712b": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "76cf3470f731": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "6f8dbd04ded5": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "b7673f19ee6b": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "f7979bba6c5c": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "0d22c96d6183": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "5644ba5800a2": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "8ba117a87c0d": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "56329d5f663c": {
+    "verdict": "true",
+    "reason": "A helper that runs any git command in a temporary repository with the inherited environment; the fix commit removes git variables from it."
+  },
+  "a5fa0bb99811": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "24627bc18e69": {
+    "verdict": "unrelated",
+    "reason": "functional/no-let is about something else than the repository git writes to."
+  },
+  "113629cd5b94": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-module-level-let is about something else than the repository git writes to."
+  },
+  "a760a4fec982": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-shared-test-state is about something else than the repository git writes to."
+  },
+  "98bceaf5de9d": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "9f84067a7e64": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "8eff54c281b6": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "540ad0017c6b": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "ed186f98aa94": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-comments is about something else than the repository git writes to."
+  },
+  "be32f1e757db": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "8e243739de2c": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "e75c45e88f3d": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "11ab29123b21": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "823d13afec8a": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "0480881a4ae1": {
+    "verdict": "true",
+    "reason": "A helper that runs git fixture commands in a temporary folder with the inherited environment; the fix commit strips the variables."
+  },
+  "7d74f014a228": {
+    "verdict": "unrelated",
+    "reason": "typescript-typecheck/TS2591 is about something else than the repository git writes to."
+  },
+  "a566e290d124": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "d574a84cbae0": {
+    "verdict": "unrelated",
+    "reason": "typescript-typecheck/TS2591 is about something else than the repository git writes to."
+  },
+  "2c85e490ae72": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "7a2cd3f898ab": {
+    "verdict": "unrelated",
+    "reason": "typescript-typecheck/TS2591 is about something else than the repository git writes to."
+  },
+  "dbf6c3e571db": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "fa3d6fa5d4c0": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-module-level-mutable-state is about something else than the repository git writes to."
+  },
+  "50b0dcc79ba8": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "bb8886ce8224": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "b9cdd28f52dd": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "cf570dd66ef3": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "10ce9b34c666": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "2444e59219e5": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "415aa5922527": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "94f58c235c5c": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/@typescript-eslint/restrict-template-expressions is about something else than the repository git writes to."
+  },
+  "f5a9d25ed37e": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "9143f0c5d691": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "edb2b497a776": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "ba4243c5ce45": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "a01ccdc95290": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-node-process-per-test is about something else than the repository git writes to."
+  },
+  "60136749bdde": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "8cf7c0ba37b5": {
+    "verdict": "unrelated",
+    "reason": "typescript-typecheck/TS2591 is about something else than the repository git writes to."
+  },
+  "fcee21d0bd90": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-uncollected-tests is about something else than the repository git writes to."
+  },
+  "f40278a5f89d": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "156b835529d3": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "10a46aa98c91": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "36e215b58dfb": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "bd68ad748772": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-assertion-in-loop is about something else than the repository git writes to."
+  },
+  "6925aea30e1a": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "e169ae326a3f": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-partial-output-assertion is about something else than the repository git writes to."
+  },
+  "83931430ce88": {
+    "verdict": "unrelated",
+    "reason": "eslint-lint/nitpicker/require-test-process-timeout is about something else than the repository git writes to."
+  },
+  "7c259cca044a": {
+    "verdict": "unrelated",
+    "reason": "It asks for a config-isolating env; its own autofix spreads process.env, which keeps GIT_DIR, so the write still reaches the caller's repository."
+  },
+  "9204519f6726": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-process-timeout is about something else than the repository git writes to."
+  },
+  "5b3eb1f50565": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "f50b6a7fa1b4": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "488e7dbee405": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "884d71d3d43c": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "aed4bd9ce7cf": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "e9eb3b60d6c8": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "349fd2b02476": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "cb959be11f4f": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/report-module-load-effects is about something else than the repository git writes to."
+  },
+  "a29f3230edd9": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/require-readable-spacing is about something else than the repository git writes to."
+  },
+  "97bc43092cd4": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-git-repository-per-test is about something else than the repository git writes to."
+  },
+  "520404bae0be": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-partial-output-assertion is about something else than the repository git writes to."
+  },
+  "713279bf1339": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-partial-output-assertion is about something else than the repository git writes to."
+  },
+  "c974bd9ee94d": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "59f602e7fe29": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-partial-output-assertion is about something else than the repository git writes to."
+  },
+  "43db6d0b6507": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-magic-numbers is about something else than the repository git writes to."
+  },
+  "d169cac2c89b": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-repeated-string-literal is about something else than the repository git writes to."
+  },
+  "31b918e41a71": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-partial-output-assertion is about something else than the repository git writes to."
+  },
+  "125a7680a66d": {
+    "verdict": "unrelated",
+    "reason": "dead-code/unlisted-dependency is about something else than the repository git writes to."
+  },
+  "43f004358a34": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "48f9ee0949b3": {
+    "verdict": "unrelated",
+    "reason": "typescript-typecheck/TS2307 is about something else than the repository git writes to."
+  },
+  "ec96bf8f9547": {
+    "verdict": "unrelated",
+    "reason": "nitpicker/no-production-imports-in-setup-files is about something else than the repository git writes to."
+  },
+  "05ab51348524": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "bdde3246d162": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "c5a1588b65e8": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "8c4f89c02905": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "0352a9c6d33f": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "b6cbdf7adfd1": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "1cef63e3989d": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "50b3208e457d": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "3cc3fd2fb8e7": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "d185eb620002": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "acd58c403ba4": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "707c3bc9a769": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "3f0ba47eb0a0": {
+    "verdict": "true",
+    "reason": "Writes to a temporary repository with the inherited environment; run with GIT_DIR set, these helpers committed into the repository it named."
+  },
+  "36f725eba651": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "4cf3e2af1189": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "3a4d003bb421": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "77cd7e890cce": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "200f54da472c": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "3fa42a0cd501": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "34695f2454e7": {
+    "verdict": "true",
+    "reason": "A test package creates and changes a temporary repository with the inherited environment."
+  },
+  "3bab9dec9c32": {
+    "verdict": "true",
+    "reason": "A test adds a remote or sets the commit identity in a fixture repository with the inherited environment."
+  },
+  "1fdcebfd02f9": {
+    "verdict": "true",
+    "reason": "A test adds a remote or sets the commit identity in a fixture repository with the inherited environment."
+  },
+  "64e782b9f5ad": {
+    "verdict": "true",
+    "reason": "A test adds a remote or sets the commit identity in a fixture repository with the inherited environment."
+  },
+  "1f8138c6cb06": {
+    "verdict": "true",
+    "reason": "A test initialises or stages a temporary repository with the inherited environment."
+  },
+  "4d44aa6fa145": {
+    "verdict": "true",
+    "reason": "A test initialises or stages a temporary repository with the inherited environment."
+  }
+}

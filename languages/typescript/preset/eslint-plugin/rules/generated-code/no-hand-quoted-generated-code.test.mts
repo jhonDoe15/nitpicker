@@ -1,4 +1,6 @@
+import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { typedCases } from '../../test-support/typed-cases.mts';
 import { rule } from './no-hand-quoted-generated-code.mts';
 
 const tester = typescriptRuleTester();
@@ -52,5 +54,31 @@ tester.run('no-hand-quoted-generated-code', rule, {
     flagged(`export const a = \`import "\${a}"; import "\${b}";\`;`, 2),
     flagged(`export const a = \`export const a = "\${s}"\`;`),
     flagged(`export const a = \`const name = '\${v}'\`;`),
+  ],
+});
+
+const quoted = (value: string) => `export const a = \`const x = "\${${value}}"\`;`;
+const WRAP = 'const wrap = (s) => JSON.stringify(s);';
+const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-generated-code-');
+afterAll(cleanup);
+
+typedTester.run('no-hand-quoted-generated-code numbers by type', rule, {
+  valid: [typed(`export function f(total: number) { return \`const x = "\${total}"\`; }`)],
+  invalid: [],
+});
+
+tester.run('no-hand-quoted-generated-code values the rule can or cannot prove safe', rule, {
+  valid: [
+    { code: quoted('Number(raw)') },
+    { code: quoted('parseInt(raw, 10)') },
+    { code: `${WRAP} ${quoted('wrap(raw)')}` },
+    { code: `throw \`import x from "\${rawId}";\`;` },
+  ],
+  invalid: [
+    flagged(`const v = 'a"b'; ${quoted('v')}`),
+    flagged(quoted('factories[0]()')),
+    flagged(`const wrap = (s) => s; ${quoted('wrap(raw)')}`),
+    flagged(quoted('items[key]')),
+    flagged(`handlers[0](\`import x from "\${rawId}";\`);`),
   ],
 });

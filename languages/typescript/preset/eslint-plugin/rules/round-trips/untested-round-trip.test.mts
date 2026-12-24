@@ -164,3 +164,29 @@ describe('untested-round-trip', () => {
     ]);
   });
 });
+
+describe('untested-round-trip with helpers and links', () => {
+  const found = (root: string) => reported(root, CODEC).map((line) => line.split(' turn ')[0]);
+  const none = ['2 encodeToken and decodeToken', '6 Order.toJson and Order.fromJson'];
+
+  it('follows a helper written as a function expression', () => {
+    const root = project({
+      'test/codec.test.ts': [
+        "import { decodeToken, encodeToken, Order } from '../src/codec';",
+        "const token = function () { return decodeToken(encodeToken('a')); };",
+        'const order = function () { return Order.fromJson(new Order(1).toJson()); };',
+        "it('round-trips', () => { expect(token()).toBe('a'); expect(order().total).toBe(1); });",
+      ].join('\n'),
+    });
+
+    expect(found(root)).toEqual([]);
+  });
+
+  it('ignores a link that leads to nothing or to a file', () => {
+    const root = project({ 'src/.keep': '', 'notes.txt': '' });
+    symlinkSync(path.join(root, 'gone'), path.join(root, 'broken'));
+    symlinkSync(path.join(root, 'notes.txt'), path.join(root, 'linked.txt'));
+
+    expect(found(root)).toEqual(none);
+  });
+});

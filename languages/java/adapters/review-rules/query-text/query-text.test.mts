@@ -90,3 +90,12 @@ describe('MalformedQueryText in Kotlin', () => {
     expect(kotlin('return """SELECT * FROM t""" + "WHERE a = ?"')).toEqual(['joined']);
   });
 });
+
+describe('MalformedQueryText in Kotlin assignments', () => {
+  it('reads an assigned fragment as complete when the next line leaves it unused', () => {
+    expect(kotlin('val where = " AND group_id LIKE "\nparams.add(group)\nreturn where')).toEqual([
+      'operand',
+    ]);
+    expect(kotlin('var where = " WHERE a = "\nwhere += "?"\nreturn where')).toEqual([]);
+  });
+});

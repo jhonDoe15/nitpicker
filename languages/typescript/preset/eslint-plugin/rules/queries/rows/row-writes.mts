@@ -48,12 +48,15 @@ function receiverPath(call: TSESTree.CallExpression): string {
   return receiver === undefined ? '' : receiverNames(receiver).join('.');
 }
 
-function sinkOf(read: TSESTree.Node): TSESTree.CallExpression | undefined {
+type Sink = { readonly call: TSESTree.CallExpression; readonly names: string[] };
+
+function sinkOf(read: TSESTree.Node): Sink | undefined {
   const call = read.parent;
   if (call?.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== read) {
     return undefined;
   }
-  return receiverOf(call) === undefined ? undefined : call;
+  const receiver = receiverOf(call);
+  return receiver === undefined ? undefined : { call, names: receiverNames(receiver) };
 }
 
 function hasUpdateOption(call: TSESTree.CallExpression): boolean {
@@ -66,11 +69,10 @@ function hasUpdateOption(call: TSESTree.CallExpression): boolean {
 }
 
 function isSinkOn(
-  call: TSESTree.CallExpression,
+  { call, names: sinkNames }: Sink,
   query: TSESTree.CallExpression,
   names: ReadonlySet<string>,
 ): boolean {
-  const sinkNames = receiverNames(receiverOf(call) ?? call);
   const sameReceiver = receiverPath(call) === receiverPath(query);
   const method = calleeName(call);
   return (
@@ -81,17 +83,20 @@ function isSinkOn(
   );
 }
 
+type Looped = NonNullable<ReturnType<typeof loopOf>>;
+
 function flushAfter(
   context: Context,
   query: TSESTree.CallExpression,
   { loop, home }: { readonly loop: TSESTree.Node; readonly home: TSESTree.Node | undefined },
 ): TSESTree.CallExpression | undefined {
-  const receiver = receiverOf(query);
-  if (home === undefined || receiver === undefined) {
-    return undefined;
-  }
-  const text = context.sourceCode.getText(receiver);
-  return callsWithin(home, context.sourceCode.visitorKeys)
+  const owners = new Set(
+    [receiverOf(query)].flat().map((owner) => owner && context.sourceCode.getText(owner)),
+  );
+  return [home]
+    .flat()
+    .filter((scope) => scope !== undefined)
+    .flatMap((scope) => callsWithin(scope, context.sourceCode.visitorKeys))
     .filter((call) => call.type === AST_NODE_TYPES.CallExpression)
     .find((call) => {
       const callee = unwrapped(call.callee);
@@ -99,9 +104,19 @@ function flushAfter(
         call.range[0] >= loop.range[1] &&
         callee.type === AST_NODE_TYPES.MemberExpression &&
         memberName(callee) === 'flush' &&
-        context.sourceCode.getText(callee.object) === text
+        owners.has(context.sourceCode.getText(callee.object))
       );
     });
+}
+
+function loopedRead(
+  reads: TSESTree.Node[],
+): { readonly read: TSESTree.Node; readonly loop: Looped } | undefined {
+  const [found] = reads.flatMap((read) => {
+    const loop = loopOf(read);
+    return loop === undefined ? [] : [{ read, loop }];
+  });
+  return found;
 }
 
 function updateShape(
@@ -109,20 +124,26 @@ function updateShape(
   rows: LoadedRows,
   query: TSESTree.CallExpression,
 ): WriteShape | undefined {
-  const [first, second, ...rest] = rows.reads;
-  const looped = first === undefined ? undefined : loopOf(first);
-  const loop = looped ?? (second === undefined ? undefined : loopOf(second));
-  const other = looped === undefined ? first : second;
-  if (loop === undefined || rest.length > 0 || !assignsOnly(loop.body, loop.element)) {
+  const picked = loopedRead(rows.reads);
+  if (picked === undefined || rows.reads.length > 2) {
     return undefined;
   }
+  const { loop, element, body } = picked.loop;
+  if (!assignsOnly(body, element)) {
+    return undefined;
+  }
+  const [other] = rows.reads.filter((read) => read !== picked.read);
   if (other === undefined) {
-    const flush = flushAfter(context, query, { loop: loop.loop, home: rows.home });
+    const flush = flushAfter(context, query, { loop, home: rows.home });
     return flush === undefined ? undefined : { node: flush, shape: UPDATE };
   }
-  const sink = sinkOf(other);
+  return savedShape(other, query);
+}
+
+function savedShape(read: TSESTree.Node, query: TSESTree.CallExpression): WriteShape | undefined {
+  const sink = sinkOf(read);
   return sink !== undefined && isSinkOn(sink, query, SAVES)
-    ? { node: sink, shape: UPDATE }
+    ? { node: sink.call, shape: UPDATE }
     : undefined;
 }
 
@@ -130,7 +151,7 @@ function removeShape(rows: LoadedRows, query: TSESTree.CallExpression): WriteSha
   const [read] = rows.reads;
   const sink = rows.reads.length === 1 && read !== undefined ? sinkOf(read) : undefined;
   return sink !== undefined && isSinkOn(sink, query, REMOVES)
-    ? { node: sink, shape: DELETE }
+    ? { node: sink.call, shape: DELETE }
     : undefined;
 }
 
@@ -159,25 +180,33 @@ const PASS_THROUGH = new Set<string>([
   AST_NODE_TYPES.ArrayExpression,
 ]);
 
-type Hop = { readonly next?: TSESTree.Node; readonly found?: TSESTree.CallExpression };
+type Hop = {
+  readonly next?: TSESTree.Node | undefined;
+  readonly found?: TSESTree.CallExpression;
+};
+
+function argumentHop(call: TSESTree.CallExpression): Hop {
+  return ID_HELPERS.has(String(calleeName(call))) ? { next: call } : { found: call };
+}
 
 function nextHop(context: Context, current: TSESTree.Node): Hop {
   const { parent } = current;
-  if (parent === undefined) {
-    return {};
-  }
-  if (PASS_THROUGH.has(parent.type)) {
+  if (PASS_THROUGH.has(String(parent?.type))) {
     return { next: parent };
   }
   if (
-    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments.some((argument) => argument === current)
   ) {
-    return ID_HELPERS.has(calleeName(parent) ?? '') ? { next: parent } : { found: parent };
+    return argumentHop(parent);
   }
-  const declared = parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === current;
-  const read = declared ? singleRead(context, current) : undefined;
-  return read === undefined ? {} : { next: read };
+  return { next: declaredRead(context, current) };
+}
+
+function declaredRead(context: Context, current: TSESTree.Node): TSESTree.Node | undefined {
+  const { parent } = current;
+  const declared = parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === current;
+  return declared ? singleRead(context, current) : undefined;
 }
 
 function consumerOf(context: Context, node: TSESTree.Node): TSESTree.CallExpression | undefined {

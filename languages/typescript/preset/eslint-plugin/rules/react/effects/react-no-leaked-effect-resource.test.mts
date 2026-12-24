@@ -166,3 +166,18 @@ tester.run('react-no-leaked-effect-resource', rule, {
     ),
   ],
 });
+
+tester.run('react-no-leaked-effect-resource with dropped and unusual loops', rule, {
+  valid: [
+    'useEffect(() => { const start = () => requestAnimationFrame(draw); start(); }, []);',
+    'useEffect(() => { let tick = () => { requestAnimationFrame(tick); }; tick(); }, []);',
+    'useEffect(() => { declare function tick(): void; tick(); }, []);',
+  ].map((body) => ({ filename, code: inPanel(body) })),
+  invalid: [
+    closed(
+      'useEffect(() => { new WebSocket(url); }, [url]);',
+      'new WebSocket(...)',
+      'handle.close()',
+    ),
+  ],
+});

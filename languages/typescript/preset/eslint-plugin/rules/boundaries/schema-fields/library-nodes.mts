@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { chainOf, type SourceCode } from '../../typed/node-views.mts';
 import { callChainLink } from '../../typed/syntax-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { libraryBinding, variableOf, VALIDATION_LIBRARIES } from './library-bindings.mts';
 import { SCHEMA_FORMS, type SchemaForms, type SchemaId } from './schema-forms.mts';
 
@@ -51,10 +52,17 @@ function isNamespaceBinding(binding: Binding): boolean {
   return binding.name === undefined || binding.library.forms.namespaces.includes(binding.name);
 }
 
+function identifierNamespace(
+  sourceCode: SourceCode,
+  node: TSESTree.Identifier,
+): SchemaLibrary | undefined {
+  const binding = bindingOf(sourceCode, node);
+  return binding !== undefined && isNamespaceBinding(binding) ? binding.library : undefined;
+}
+
 function namespaceOf(sourceCode: SourceCode, node: TSESTree.Node): SchemaLibrary | undefined {
   if (node.type === AST_NODE_TYPES.Identifier) {
-    const binding = bindingOf(sourceCode, node);
-    return binding !== undefined && isNamespaceBinding(binding) ? binding.library : undefined;
+    return identifierNamespace(sourceCode, node);
   }
   const name = propertyName(node);
   if (
@@ -97,7 +105,7 @@ export function calledExport(sourceCode: SourceCode, node: TSESTree.Node): Named
 }
 
 export function chainBase(node: TSESTree.Node): TSESTree.Node {
-  return chainOf(node, callChainLink).at(-1) ?? node;
+  return lastOf(chainOf(node, callChainLink), node);
 }
 
 export function chainLibrary(

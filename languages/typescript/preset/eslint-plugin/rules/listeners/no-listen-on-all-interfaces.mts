@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { isFunctionNode } from '../caches/scope-names.mts';
 import { isProbeOrOptions, mentionsLocalHelper } from './local-auth-listeners.mts';
 import { isServer, serverBindings } from './server-origins.mts';
+import { staticMethod } from '../typed/node-views.mts';
 
 const LOCAL_HOSTS = new Set(['electron', 'vscode']);
 const LOCAL_PATH = /(?:^|\/)(?:cli|electron|desktop|extension)(?:\/|\.)/u;
@@ -22,6 +23,10 @@ function hasHost(argument: TSESTree.CallExpressionArgument | undefined): boolean
   return false;
 }
 
+function isTextLiteral(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
+}
+
 function listensWithoutHost(call: TSESTree.CallExpression): boolean {
   const [first, second, third] = call.arguments;
   if (first === undefined || first.type === AST_NODE_TYPES.SpreadElement) {
@@ -30,11 +35,11 @@ function listensWithoutHost(call: TSESTree.CallExpression): boolean {
   if (first.type === AST_NODE_TYPES.ObjectExpression) {
     return !hasHost(first);
   }
-  if (first.type === AST_NODE_TYPES.Literal && typeof first.value === 'string') {
-    return false;
-  }
   return (
-    third === undefined && (second === undefined || isFunctionNode(second)) && !hasHost(second)
+    !isTextLiteral(first) &&
+    third === undefined &&
+    (second === undefined || isFunctionNode(second)) &&
+    !hasHost(second)
   );
 }
 
@@ -60,31 +65,20 @@ export const rule: TSESLint.RuleModule<'allInterfaces'> = {
     const localPath = LOCAL_PATH.test(context.filename.replaceAll('\\', '/'));
     return {
       CallExpression(node) {
-        const { callee } = node;
-        const listens =
-          callee.type === AST_NODE_TYPES.MemberExpression &&
-          !callee.computed &&
-          callee.property.type === AST_NODE_TYPES.Identifier &&
-          callee.property.name === 'listen';
+        const method = staticMethod(node);
+        const receiver = method?.name === 'listen' ? method.receiver : undefined;
         if (
-          !listens ||
+          receiver === undefined ||
           !listensWithoutHost(node) ||
           isProbeOrOptions(node, sourceCode) ||
-          !isServer(sourceCode, callee.object, names) ||
-          !(
-            localHost ||
-            localPath ||
-            mentionsLocalHelper({
-              sourceCode,
-              call: node,
-              receiver: callee.object,
-              filename: context.filename,
-            })
-          )
+          !isServer(sourceCode, receiver, names)
         ) {
           return;
         }
-        context.report({ node, messageId: 'allInterfaces' });
+        const listen = { sourceCode, call: node, receiver, filename: context.filename };
+        if (localHost || localPath || mentionsLocalHelper(listen)) {
+          context.report({ node, messageId: 'allInterfaces' });
+        }
       },
     };
   },

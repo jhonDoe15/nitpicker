@@ -73,3 +73,30 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
     },
   ].map(({ code, messageId }) => ({ code, errors: [{ messageId }] })),
 });
+
+const loader = (body: string) => `${head}new DataLoader(async (keys) => { ${body} });`;
+
+typescriptRuleTester().run('no-dataloader-batch-mismatch with other shapes', rule, {
+  valid: cases([
+    `${head}new DataLoader();`,
+    `${head}new DataLoader(unknownBatch);`,
+    `${head}new DataLoader(async ({ ids }) => []);`,
+    loader('return Promise[method](keys);'),
+    loader('return Promise[pick()](keys);'),
+    loader('return cache.find((entry) => entry.fresh);'),
+    loader('return keys.map((key) => compute(key)!);'),
+    loader('return keys.map(toRow);'),
+  ]),
+  invalid: [
+    { code: loader('return (await db.user.findMany()) as User[];'), messageId: 'unmapped' },
+    { code: loader('return db.user.findMany() satisfies Promise<User[]>;'), messageId: 'unmapped' },
+    { code: loader('if (disabled) { return []; } return load(keys);'), messageId: 'empty' },
+    { code: loader('return keys.map((key) => this.cache.get(key)!);'), messageId: 'lookup' },
+    {
+      code: loader(
+        "const byId = await load(keys); return keys.map((key) => { const row = byId.get(key); if (!row || !row.id) { throw new Error('missing'); } return row; });",
+      ),
+      messageId: 'lookup',
+    },
+  ].map(({ code, messageId }) => ({ code, errors: [{ messageId }] })),
+});

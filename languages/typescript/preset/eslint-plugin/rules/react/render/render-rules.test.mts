@@ -393,3 +393,34 @@ tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
     ),
   ],
 });
+
+tester.run(
+  'react-no-effect-event-handling with owners it cannot name',
+  reactNoEffectEventHandling,
+  {
+    valid: [
+      "import { handler } from './handlers'; export default ({ done }) => { const forward = handler; useEffect(() => { if (done) { forward(); } }, [done]); };",
+      'function useThing(done) { const held = useRef(...parts); useEffect(() => { if (done) { held.current(); } }, [done]); }',
+      'function useThing(done) { const forward = make(); useEffect(() => { if (done) { forward(); } }, [done]); }',
+    ].map((code) => valid(code)),
+    invalid: [],
+  },
+);
+
+tester.run('react-no-effect-event-handling in custom hooks', reactNoEffectEventHandling, {
+  valid: [
+    'function useThing(done, notify) { useEffect(() => { if (done) { notify(); } }, [done]); }',
+    'const useThing = (done, notify) => { useEffect(() => { if (done) { notify(); } }, [done]); };',
+    'function useThing(props) { const { done, notify } = props; useEffect(() => { if (done) { notify(); } }, [done]); }',
+    'function useThing(done) { const { notify } = useContext(Actions); useEffect(() => { if (done) { notify(); } }, [done]); }',
+  ].map((code) => valid(code)),
+  invalid: [
+    'export default (done, notify) => { useEffect(() => { if (done) { notify(); } }, [done]); };',
+    'function Thing(props) { const { done, notify } = props; useEffect(() => { if (done) { notify(); } }, [done]); }',
+  ].map((code) => invalid(code, { messageId: 'effectEvent' })),
+});
+
+tester.run('react-no-direct-dom with a local document', reactNoDirectDom, {
+  valid: [valid('const document = makeDocument(); document.getElementById("a");')],
+  invalid: [],
+});

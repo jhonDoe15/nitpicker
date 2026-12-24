@@ -53,5 +53,5 @@ function asyncExports(file: string): Set<string> {
 const exportCache: StampedCache<Set<string>> = new Map();
 
 export function exportIsAsyncFunction(file: string, name: string): boolean {
-  return readStamped(exportCache, file, asyncExports)?.has(name) ?? false;
+  return readStamped(exportCache, file, asyncExports)?.has(name) === true;
 }

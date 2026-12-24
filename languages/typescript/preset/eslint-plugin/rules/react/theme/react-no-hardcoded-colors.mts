@@ -107,19 +107,23 @@ function ownerVerdict(
   ) {
     return isStyleType(sourceCode, parent.typeAnnotation) ? 'yes' : 'pass';
   }
+  return isStyleOwner(sourceCode, parent, child) ? 'yes' : 'no';
+}
+
+function isStyleOwner(sourceCode: SourceCode, parent: TSESTree.Node, child: TSESTree.Node) {
   if (parent.type === AST_NODE_TYPES.JSXAttribute) {
-    return STYLE_ATTRIBUTES.has(nameOf(parent.name)) ? 'yes' : 'no';
+    return STYLE_ATTRIBUTES.has(nameOf(parent.name));
   }
   if (parent.type === AST_NODE_TYPES.CallExpression) {
-    return parent.arguments.some((argument) => argument === child) &&
+    return (
+      parent.arguments.some((argument) => argument === child) &&
       STYLE_CALL_ROOTS.has(chainRootName(parent.callee))
-      ? 'yes'
-      : 'no';
+    );
   }
-  if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-    return isStyleType(sourceCode, parent.id.typeAnnotation) ? 'yes' : 'no';
-  }
-  return 'no';
+  return (
+    parent.type === AST_NODE_TYPES.VariableDeclarator &&
+    isStyleType(sourceCode, parent.id.typeAnnotation)
+  );
 }
 
 function isStyleObject(sourceCode: SourceCode, object: TSESTree.Node): boolean {

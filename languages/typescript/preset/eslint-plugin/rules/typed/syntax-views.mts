@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
@@ -107,7 +108,7 @@ export function outermostOf(node: TSESTree.Node, kinds: readonly AST_NODE_TYPES[
       ? parent
       : undefined;
   });
-  return outer.at(-1) ?? node;
+  return lastOf(outer, node);
 }
 
 export function isLiteral(node: TSESTree.Node): boolean {
@@ -243,11 +244,10 @@ export function calleeNameOf(callee: TSESTree.Node): string | undefined {
 }
 
 function declaredName(statement: TSESTree.Node): string | undefined {
-  const declaration = isExport(statement) ? statement.declaration : statement;
-  if (declaration?.type === AST_NODE_TYPES.VariableDeclaration) {
-    return nameOf(declaration.declarations[0].id);
+  if (statement.type === AST_NODE_TYPES.VariableDeclaration) {
+    return nameOf(statement.declarations[0].id);
   }
-  return declaration !== null && 'id' in declaration ? nameOf(declaration.id) : undefined;
+  return 'id' in statement ? nameOf(statement.id) : undefined;
 }
 
 export function isExportedStatement(

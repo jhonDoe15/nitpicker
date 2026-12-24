@@ -22,14 +22,15 @@ export function isServerFile(filename: string): boolean {
 
 export function functionLabel(fn: TSESTree.Node): string | undefined {
   const named = 'id' in fn ? nameOf(fn.id) : undefined;
-  if (named !== undefined) {
-    return named;
-  }
-  const owners: (TSESTree.Node | undefined)[] = [fn.parent];
+  return named ?? declaredThrough(fn.parent);
+}
+
+function declaredThrough(first: TSESTree.Node | undefined): string | undefined {
+  const owners: (TSESTree.Node | undefined)[] = [first];
   for (const owner of owners) {
     if (
       owner?.type === AST_NODE_TYPES.CallExpression &&
-      componentWrappers.has(nameOf(unwrapped(owner.callee)) ?? '')
+      componentWrappers.has(String(nameOf(unwrapped(owner.callee))))
     ) {
       owners.push(owner.parent);
     } else {

@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { isEntryOfListedBase, isListedConstant } from '../analysis/node/listed-entries.mts';
 import { isPathBuilder } from '../analysis/node/listed-entry-sources.mts';
@@ -7,7 +7,7 @@ import {
   moduleBindings,
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
-import { depthFirst, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst } from '../typed/node-views.mts';
 import { CONTAINMENT_WRAPPERS, dotsSurround, isContained } from './path-containment.mts';
 import { boundValues, isTainted, MAX_TAINT_STEPS, type Scope } from './taint/path-taint.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
@@ -20,8 +20,6 @@ type Segment = {
   readonly segment: Node | undefined;
   readonly dotFreeIsSafe: boolean;
 };
-
-const { DefinitionType } = TSESLint.Scope;
 
 const JOINED_TEMPLATE_PARTS = 3;
 const FS_MODULES = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']);
@@ -94,31 +92,31 @@ function isTaintedSegment(scope: Scope, { base, segment, dotFreeIsSafe }: Segmen
   );
 }
 
+function isDirectoryJoin(scope: Scope, node: Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression || !isPathBuilder(scope, node)) {
+    return false;
+  }
+  const callee = importedCalleeName(node.callee, scope.pathModule);
+  return callee !== undefined && ['join', 'resolve'].includes(callee);
+}
+
+function isSimpleTemplate(node: Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TemplateLiteral &&
+    node.quasis.length === JOINED_TEMPLATE_PARTS &&
+    node.quasis[0]?.value.cooked === '' &&
+    node.quasis[1]?.value.cooked === '/' &&
+    node.quasis[2]?.value.cooked === ''
+  );
+}
+
 function listedEntryBase(
   scope: Scope,
   node: Node,
   parts: readonly (Node | undefined)[] | undefined,
 ): Node | undefined {
-  const callee =
-    node.type === AST_NODE_TYPES.CallExpression
-      ? importedCalleeName(node.callee, scope.pathModule)
-      : undefined;
-  if (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    parts?.length === 2 &&
-    isPathBuilder(scope, node) &&
-    callee !== undefined &&
-    ['join', 'resolve'].includes(callee)
-  ) {
-    return parts[0];
-  }
-  const simpleTemplate =
-    node.type === AST_NODE_TYPES.TemplateLiteral &&
-    node.quasis.length === JOINED_TEMPLATE_PARTS &&
-    node.quasis[0]?.value.cooked === '' &&
-    node.quasis[1]?.value.cooked === '/' &&
-    node.quasis[2]?.value.cooked === '';
-  return simpleTemplate ? parts?.[0] : undefined;
+  const joins = parts?.length === 2 && isDirectoryJoin(scope, node);
+  return joins || isSimpleTemplate(node) ? parts?.[0] : undefined;
 }
 
 function isUnsafeBuild(scope: Scope, expression: Node): boolean {
@@ -166,7 +164,7 @@ function sinkPaths(call: TSESTree.CallExpression, fs: ModuleBindings): Node[] {
   const isResponseSink =
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
     !call.callee.computed &&
-    RESPONSE_SINKS.has(nameOf(call.callee.property) ?? '');
+    RESPONSE_SINKS.has(call.callee.property.name);
   return isResponseSink ? call.arguments.slice(0, 1) : [];
 }
 

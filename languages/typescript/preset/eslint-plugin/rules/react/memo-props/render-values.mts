@@ -38,11 +38,19 @@ function isListCallback(fn: FunctionNode): boolean {
   ) {
     return false;
   }
-  const method = callee.property.name;
+  return receivesEachItem(call, callee, fn);
+}
+
+function receivesEachItem(
+  call: TSESTree.CallExpression,
+  { object, property }: TSESTree.MemberExpressionNonComputedName,
+  fn: FunctionNode,
+): boolean {
+  const method = property.name;
   const isArrayFrom =
     method === 'from' &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    callee.object.name === 'Array' &&
+    object.type === AST_NODE_TYPES.Identifier &&
+    object.name === 'Array' &&
     call.arguments[1] === fn;
   return isArrayFrom || (listMethods.has(method) && call.arguments[0] === fn);
 }
@@ -87,9 +95,10 @@ function definedKind(
   ) {
     return undefined;
   }
-  if (definition.type === DefinitionType.FunctionName) {
-    return FUNCTION;
-  }
+  return definition.type === DefinitionType.FunctionName ? FUNCTION : constKind(definition);
+}
+
+function constKind(definition: TSESLint.Scope.Definition): UnstableKind | undefined {
   const isPlainConst =
     definition.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&

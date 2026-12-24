@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -74,7 +75,17 @@ function tsOuter(fn: TypeScript.Node): TypeScript.Node {
       chain.push(node.parent);
     }
   }
-  return chain.at(-1) ?? fn;
+  return lastOf(chain, fn);
+}
+
+function receivingCall(
+  argument: TypeScript.Node,
+): TypeScript.CallExpression | TypeScript.NewExpression | undefined {
+  const { parent } = argument;
+  const receives =
+    (ts.isCallExpression(parent) || ts.isNewExpression(parent)) &&
+    parent.arguments?.some((each) => each === argument) === true;
+  return receives ? parent : undefined;
 }
 
 export function tsRunsWithCaller(fn: TypeScript.Node): boolean {
@@ -83,14 +94,10 @@ export function tsRunsWithCaller(fn: TypeScript.Node): boolean {
   if (ts.isCallExpression(parent) && parent.expression === outer) {
     return true;
   }
-  const isArgument =
-    (ts.isCallExpression(parent) || ts.isNewExpression(parent)) &&
-    (parent.arguments ?? []).some((argument) => argument === outer);
-  if (!isArgument) {
+  const call = receivingCall(outer);
+  if (call === undefined) {
     return false;
   }
-  const name = tsCalleeName(parent.expression);
-  return ts.isNewExpression(parent)
-    ? name === PROMISE
-    : name !== undefined && SYNC_CALLEES.has(name);
+  const name = tsCalleeName(call.expression);
+  return ts.isNewExpression(call) ? name === PROMISE : name !== undefined && SYNC_CALLEES.has(name);
 }

@@ -62,13 +62,10 @@ export function frameworkReachedThroughShared(
     return isSharedModule(file) ? moduleSourcesOf(file) : [];
   }
   for (const step of reachableModules(filename, specifiersOf, LIMITS)) {
-    if (step.truncated === true) {
+    if (step.file === undefined) {
       return undefined;
     }
-    const framework =
-      step.file === undefined
-        ? undefined
-        : specifiersOf(step.file).find((next) => UI_FRAMEWORK.test(next));
+    const framework = specifiersOf(step.file).find((next) => UI_FRAMEWORK.test(next));
     if (framework !== undefined) {
       return framework;
     }

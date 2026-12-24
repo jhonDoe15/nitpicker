@@ -7,6 +7,7 @@ import { compareText } from '../../../../../shared/paths/path-order.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { runDeadCode } from '../runners/repository.mts';
 import { nestedPackageFolders, publishedSourceEntries } from './package-entries.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 let directories: string[];
@@ -315,7 +316,11 @@ const SUBPATH_WORKSPACE = {
 };
 
 describe('a workspace package that siblings import by subpath', () => {
-  const HERMETIC = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const HERMETIC = {
+    ...environmentWithoutGit(),
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+  };
   const GIT_TIMEOUT_MS = 30_000;
   const EXPECTED_UNUSED = ['testOnly.ts', 'unused.ts'];
   const tracked = mkdtempSync(path.join(tmpdir(), 'nitpicker-package-entries-tracked-'));

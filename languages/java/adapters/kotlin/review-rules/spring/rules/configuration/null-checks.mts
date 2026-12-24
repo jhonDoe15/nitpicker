@@ -164,15 +164,11 @@ function nullTestFindings(view: SpringView): Reported[] {
 function guardFindings(view: SpringView): Reported[] {
   return view.file.invocations
     .filter(({ name, safe, statement }) => GUARDS.has(name) && safe === true && statement === true)
-    .filter(
-      ({ receiver, scope }) =>
-        receiver !== undefined && configString(view, scope, receiver) !== undefined,
-    )
-    .map(({ line, scope, receiver }) => ({
-      rule: RULE,
-      line,
-      symbol: symbolOf(view, scope, receiver ?? ''),
-    }));
+    .flatMap(({ line, scope, receiver }) =>
+      receiver !== undefined && configString(view, scope, receiver) !== undefined
+        ? [{ rule: RULE, line, symbol: symbolOf(view, scope, receiver) }]
+        : [],
+    );
 }
 
 function containsFindings(view: SpringView): Reported[] {

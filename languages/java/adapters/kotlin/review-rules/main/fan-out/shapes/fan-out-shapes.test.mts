@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { file, fn, importOf, property, type Loose } from '../../../spring/spring-test-facts.mts';
 import { fanOutFindings, fanOutMessage } from '../fan-out.mts';
 import { fixtureProject } from '../fan-out-support.mts';
+import { isFixed } from '../sites.mts';
+import { ruleViews } from '../../../spring/view/spring-view.mts';
 import type { SourceFile } from '../../../spring/typed/spring-shapes.mts';
 
 const HTTP = 'java.net.http.HttpClient';
@@ -295,5 +297,25 @@ describe('the recorded fixture project', () => {
     expect(() => lineOf('../outside.kt', 'fun')).toThrow(
       '../outside.kt is outside the fixture project',
     );
+  });
+});
+
+describe('fan-out on facts without recorded locals', () => {
+  it('reads a name with no local declaration as of unknown size', () => {
+    const facts = source({});
+    const [view] = ruleViews([{ ...facts, locals: undefined }], [facts]);
+    if (view === undefined) {
+      throw new Error('expected a view');
+    }
+
+    expect(isFixed(view, { parent: 1, host: 'repeat', argument: 'count' })).toBe(true);
+    expect(isFixed(view, { parent: 1, collection: { root: URLS, links: [] } })).toBe(false);
+  });
+});
+
+describe('fan-out on calls a client does not send with', () => {
+  it('ignores a method that sends nothing', () => {
+    expect(findings({ invocations: [send({ name: 'version' })] })).toEqual([]);
+    expect(findings({ invocations: [send()] })).toEqual([reported(URLS)]);
   });
 });
