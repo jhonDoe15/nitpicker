@@ -153,6 +153,8 @@
     {
       "rule": "pmd/SelfRecursion",
       "paths": [
+        "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
+        "gradle/kotlin-psi/catches/Handler.java",
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
