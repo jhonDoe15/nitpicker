@@ -63,3 +63,14 @@ fn comma(text: &str) -> Option<usize> {
     }
     None
 }
+
+/// Whether the value of an arm is just `true` or `false`, however it is wrapped.
+pub fn is_yes_or_no(value: Node) -> bool {
+    let mut inside = value;
+    while matches!(inside.kind(), "block" | "expression_statement" | "parenthesized_expression" | "return_expression") {
+        let held: Vec<Node> = named_children(inside).into_iter().filter(|child| !child.kind().ends_with("comment")).collect();
+        let [only] = held[..] else { return false };
+        inside = only;
+    }
+    inside.kind() == "boolean_literal"
+}

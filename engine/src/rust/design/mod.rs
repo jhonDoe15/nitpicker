@@ -54,6 +54,9 @@ struct Decision {
     subject: String,
     groups: Vec<Vec<String>>,
     line: usize,
+    /// Whether it is a `match` that does more than answer yes or no.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    selects: bool,
 }
 
 #[derive(Serialize, Default)]
@@ -179,15 +182,15 @@ impl<'f> Reader<'_, 'f> {
     fn matched(&self, node: Node<'f>, decisions: &mut Vec<Decision>) {
         let Some(body) = node.child_by_field_name("body") else { return };
         let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+        let mut selects = false;
         for arm in named_children(body).into_iter().filter(|arm| arm.kind() == "match_arm") {
-            if self.test_only(arm) || arm.child_by_field_name("value").is_none_or(|value| self.idle(value)) {
-                continue;
-            }
+            let Some(value) = arm.child_by_field_name("value").filter(|value| !self.test_only(arm) && !self.idle(*value)) else { continue };
+            selects |= !patterns::is_yes_or_no(value);
             let Some(pattern) = arm.child_by_field_name("pattern").filter(|pattern| pattern.child_by_field_name("condition").is_none()) else { continue };
             let Some(pattern) = named_children(pattern).into_iter().next() else { continue };
             groups.extend(patterns::alternatives(&self.file.text, pattern).and_then(|found| self.group(node, found)));
         }
-        record(node, groups, decisions);
+        record(node, groups, selects, decisions);
     }
 
     /// Whether an attribute on the node, or on anything around it inside its function, keeps it to test builds.
@@ -230,7 +233,7 @@ impl<'f> Reader<'_, 'f> {
         }
         let Some(tokens) = named_children(node).into_iter().find(|child| child.kind() == "token_tree") else { return };
         let found = patterns::of_matches(self.file.text_of(tokens)).and_then(|found| self.group(node, found));
-        record(node, found.into_iter().collect(), decisions);
+        record(node, found.into_iter().collect(), false, decisions);
     }
 
     /// The enum every alternative names, with the variants.
@@ -278,13 +281,13 @@ fn callable(file: &SourceFile, shown: &str, item: Node) -> Option<Callable> {
     })
 }
 
-fn record(node: Node, groups: Vec<(String, Vec<String>)>, decisions: &mut Vec<Decision>) {
+fn record(node: Node, groups: Vec<(String, Vec<String>)>, selects: bool, decisions: &mut Vec<Decision>) {
     let line = node.start_position().row + 1;
     let first = decisions.len();
     for (subject, group) in groups {
         match decisions[first..].iter_mut().find(|decision| decision.subject == subject) {
             Some(decision) => decision.groups.push(group),
-            None => decisions.push(Decision { subject, groups: vec![group], line }),
+            None => decisions.push(Decision { subject, groups: vec![group], line, selects }),
         }
     }
 }

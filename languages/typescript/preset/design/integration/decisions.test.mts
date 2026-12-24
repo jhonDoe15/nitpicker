@@ -54,16 +54,32 @@ describe('the decisions of a fixture project', () => {
           groups: [['fast']],
           line: 20,
           otherwise: true,
+          selects: true,
         },
       ],
     ],
     [
       'src/decisions.ts#bySwitch',
-      [{ subject: 'src/decisions.ts#Mode', groups: [['fast', 'slow'], ['off']], line: 30 }],
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow'], ['off']],
+          line: 30,
+          selects: true,
+        },
+      ],
     ],
     [
       'src/decisions.ts#withDefault',
-      [{ subject: 'src/decisions.ts#Mode', groups: [['fast']], line: 41, otherwise: true }],
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast']],
+          line: 41,
+          otherwise: true,
+          selects: true,
+        },
+      ],
     ],
     [
       'src/decisions.ts#chain',
@@ -93,7 +109,14 @@ describe('the decisions of a fixture project', () => {
     ],
     [
       'src/decisions.ts#fieldSwitch',
-      [{ subject: 'src/decisions.ts#Order.status', groups: [['fast'], ['off']], line: 71 }],
+      [
+        {
+          subject: 'src/decisions.ts#Order.status',
+          groups: [['fast'], ['off']],
+          line: 71,
+          selects: true,
+        },
+      ],
     ],
     [
       'src/decisions.ts#enumChain',
@@ -104,6 +127,62 @@ describe('the decisions of a fixture project', () => {
       [
         { subject: 'src/decisions.ts#Mode', groups: [['fast']], line: 90, otherwise: true },
         { subject: 'src/decisions.ts#Mode', groups: [['slow']], line: 92 },
+      ],
+    ],
+    [
+      'src/decisions.ts#answers',
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow']],
+          line: 146,
+          otherwise: true,
+        },
+      ],
+    ],
+    [
+      'src/decisions.ts#answersOrThrows',
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow'], ['off']],
+          line: 171,
+          otherwise: true,
+        },
+      ],
+    ],
+    [
+      'src/decisions.ts#answersOrFails',
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow']],
+          line: 184,
+          otherwise: true,
+        },
+      ],
+    ],
+    [
+      'src/decisions.ts#answersByCall',
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow']],
+          line: 195,
+          otherwise: true,
+          selects: true,
+        },
+      ],
+    ],
+    [
+      'src/decisions.ts#answersPartly',
+      [
+        {
+          subject: 'src/decisions.ts#Mode',
+          groups: [['fast', 'slow'], ['off']],
+          line: 157,
+          selects: true,
+        },
       ],
     ],
     ['src/decisions.ts#plainText', undefined],

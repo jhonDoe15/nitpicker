@@ -229,7 +229,7 @@
 {"name":"word","type":"String"},
 {"name":"size","type":"int"}],"returns":"int","calls":[],"paramUses":[],"decisions":[{"subject":"src/main/java/corner/Shapes.java#Shade","groups":[["DARK"],["LIGHT","MIDDLE"]],"line":186},
 {"subject":"src/main/java/corner/Shapes.java#Shade","groups":[["DARK","LIGHT"]],"line":205},
-{"subject":"src/main/java/corner/Shapes.java#Shade","groups":[["DARK","LIGHT"],["MIDDLE"]],"line":207,"otherwise":true}],"reads":[]},
+{"subject":"src/main/java/corner/Shapes.java#Shade","groups":[["DARK","LIGHT"],["MIDDLE"]],"line":207,"otherwise":true,"selects":true}],"reads":[]},
 {"id":"src/main/java/corner/Leaf.java#Leaf.patterns","file":"src/main/java/corner/Leaf.java","name":"patterns","line":214,"kind":"method","owner":"src/main/java/corner/Leaf.java#Leaf","exported":true,"params":[{"name":"given","type":"Object"}],"returns":"String","calls":[{"target":"src/main/java/corner/Base.java#Base.held","line":219,"receiver":"leaf"},
 {"target":"src/main/java/corner/Leaf.java#Leaf.<init>","line":234},
 {"target":"src/main/java/corner/Leaf.java#Leaf.member","line":236,"receiver":"opened","statement":"1:4"},

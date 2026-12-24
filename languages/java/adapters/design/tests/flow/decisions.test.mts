@@ -74,6 +74,7 @@ const CALLABLES_0 = [
         groups: [['BASIC', 'TRIAL'], ['PLUS']],
         line: 24,
         otherwise: true,
+        selects: true,
       },
     ],
   }),
@@ -118,6 +119,7 @@ const CALLABLES_1 = [
         subject: ref('rules/Kind.java', 'Kind'),
         groups: [['BASIC', 'TRIAL'], ['PLUS'], ['PRO']],
         line: 5,
+        selects: true,
       },
     ],
     reads: [
@@ -151,6 +153,7 @@ const CALLABLES_1 = [
         subject: ref('rules/Account.java', 'Account.region'),
         groups: [['eu', 'uk'], ['us']],
         line: 22,
+        selects: true,
       },
     ],
     reads: [
@@ -177,6 +180,7 @@ const CALLABLES_1 = [
         groups: [['1', '2']],
         line: 33,
         otherwise: true,
+        selects: true,
       },
     ],
     reads: [
@@ -341,5 +345,25 @@ describe('design facts: what counts as state a condition decides on', () => {
     const read = { type: held, fields: ['index'], decided: ['index'], line: 37 };
 
     expect(both?.['reads']).toEqual([read, read]);
+  });
+});
+
+describe('design facts: a switch that answers yes or no', () => {
+  const answers = fixtureFacts('questions').callables;
+  const TIERS = ['BASIC', 'TRIAL'];
+  it.each([
+    ['arrows', { groups: [TIERS, ['PLUS', 'PRO']], line: 5 }],
+    ['labels', { groups: [TIERS], line: 14, otherwise: true }],
+    ['partly', { groups: [TIERS], line: 25, otherwise: true, selects: true }],
+    ['refuses', { groups: [TIERS], line: 32, otherwise: true, selects: true }],
+    ['throwing', { groups: [TIERS, ['PLUS']], line: 42, otherwise: true }],
+    ['idle', { groups: [TIERS, ['PLUS'], ['PRO']], line: 50, otherwise: true }],
+    ['works', { groups: [TIERS], line: 64, otherwise: true, selects: true }],
+  ])('tells whether the switch in %s does more than answer yes or no', (member, decision) => {
+    const id = ref('rules/Answers.java', `Answers.${member}`);
+
+    expect(answers.find((found) => found.id === id)?.['decisions']).toEqual([
+      { subject: ref('rules/Kind.java', 'Kind'), ...decision },
+    ]);
   });
 });

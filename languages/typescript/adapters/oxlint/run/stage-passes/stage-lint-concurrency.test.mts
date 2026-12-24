@@ -56,6 +56,7 @@ async function lintWithMemory(memory: number, typedFails: boolean) {
       naming,
       environment: {},
       timeoutMs: undefined,
+      unfilteredKeys: true,
       configs,
       memory,
       spawnReport,
@@ -101,6 +102,7 @@ describe('the passes of one stage', () => {
         naming,
         environment: {},
         timeoutMs: undefined,
+        unfilteredKeys: true,
         configs,
         memory: 64 * GIB,
         spawnReport: async (command) => {
@@ -149,6 +151,7 @@ describe('the argument chunks of a plain pass', () => {
       naming,
       environment: {},
       timeoutMs: undefined,
+      unfilteredKeys: true,
       configs: [config],
       spawnReport: (command) => {
         commands.push(command.filter((argument) => argument.endsWith('.ts')));

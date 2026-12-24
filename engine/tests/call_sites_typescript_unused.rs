@@ -27,6 +27,14 @@ function read() { return 1; }
 function lazy() { return undefined; }
 const typed: () => number = () => 1;
 function* steps() { return 1; }
+function stop() {}
+function subscribed(): () => void { return register(); }
+async function connected(): Promise<(() => void) | undefined> { return register(); }
+function named() { return stop; }
+function chosen(items: string[]) { const off = () => items.pop(); return items.length ? off : stop; }
+function mixed(items: string[]) { return items.length ? stop : 'none'; }
+function reassigned() { let off: unknown = () => 1; off = 2; return off; }
+function either(): string | (() => void) { return register(); }
 export async function main(items: string[]) {
   written('a');
   written('b');
@@ -54,6 +62,13 @@ export async function main(items: string[]) {
   lazy();
   typed();
   steps();
+  subscribed();
+  await connected();
+  named();
+  chosen(items);
+  mixed(items);
+  reassigned();
+  either();
   return total;
 }
 ";
@@ -89,6 +104,15 @@ fn lists_the_results_that_every_caller_drops() {
         .collect();
     assert_eq!(
         found,
-        vec![("written", "error"), ("counted", ""), ("listed", ""), ("awaited", ""), ("kept", "")]
+        vec![
+            ("written", "error"),
+            ("counted", ""),
+            ("listed", ""),
+            ("awaited", ""),
+            ("kept", ""),
+            ("mixed", ""),
+            ("reassigned", ""),
+            ("either", ""),
+        ]
     );
 }

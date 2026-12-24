@@ -41,7 +41,7 @@ impl LoopIo<'_> {
     ) -> Option<Repeat<'f>> {
         let loops: Vec<Loop> = self.program.loops(flow).iter().cloned().collect();
         let repeats =
-            |found: &&Loop| found.contains(index) && !found.paging && !found.fixed && !found.attempt(index);
+            |found: &&Loop| found.repeats(index) && !found.paging && !found.fixed && !found.attempt(index);
         let mut around = loops.iter().filter(repeats);
         let found = around.next()?.clone();
         let entered = self.entered.get(&flow.id).copied().unwrap_or(false);
@@ -60,7 +60,7 @@ impl LoopIo<'_> {
         value: Option<Sources<'_>>,
     ) -> bool {
         let loops = self.program.loops(flow);
-        let repeated = loops.iter().any(|found| found.contains(index) && !found.paging && !found.fixed);
+        let repeated = loops.iter().any(|found| found.repeats(index) && !found.paging && !found.fixed);
         let (entered, outer) = (self.entered.get(&flow.id).copied(), self.outer.get(&flow.id).copied());
         let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
         let parameters = descriptor::argument_count(&flow.def().desc);

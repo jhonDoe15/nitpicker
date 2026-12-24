@@ -3033,7 +3033,7 @@ let $iterated := function($call) {
     or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')])
 },
     $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')][$iterated(.)]])
@@ -3059,7 +3059,7 @@ return
   [*[1][pmd-java:typeIs('org.springframework.data.repository.Repository') or (pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]] else ()),
     $springRowWrites := (if ($springData) then (
 let $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')]
@@ -3168,7 +3168,7 @@ return
             or pmd-java:typeIs('java.net.http.HttpClient')]]
     or self::MethodCall[not(@MethodName = $batches)][matches(@MethodName, '^(find|load|read|query|select|insert|update|delete|exists|count|execute|fetch|list|write)([A-Z0-9_]|$)|^(get|send|post|put|patch|exchange|retrieve|save)$')]
          [*[1][matches(@Name, '^(repo|repository|dao|jdbc|jdbcTemplate|restTemplate|client|webClient|httpClient|connection|statement|entityManager|gateway|api)$|(Repo|Repository|Dao|DAO|Client|Connection|Statement|EntityManager|Gateway|Api|API|Template)$')]]
-  ][not(nitpicker:callKind() = 'none')]
+  ][not(nitpicker:callKind() = 'none')][not(nitpicker:leavesLoops())]
   |
   //MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek')]
     [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]
@@ -3292,6 +3292,7 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
       else $call[ArgumentList/*[1][self::LambdaExpression][$keyed(.)]]/*[1]
     }
 return //MethodCall[@MethodName = ('findFirst', 'findAny', 'anyMatch', 'noneMatch')]
+  [not(nitpicker:leavesLoops())]
   [let $call := .,
        $stream := $lookup(.)[self::MethodCall[@MethodName = 'stream'][ArgumentList/@Size = 0]],
        $source := $stream/*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression[not(*)]]]],
@@ -4605,6 +4606,7 @@ return
 //MethodCall[pmd-java:matchesSig('java.lang.String#matches(_)') or pmd-java:matchesSig('java.lang.String#replaceAll(_,_)')
      or pmd-java:matchesSig('java.lang.String#replaceFirst(_,_)') or pmd-java:matchesSig('java.util.regex.Pattern#matches(_,_)')]
   [$constant(ArgumentList/*[1])]
+  [not(nitpicker:leavesLoops())]
   [let $m := .
    return exists(ancestor::ForeachStatement[*[last()]//MethodCall[. is $m]])
    or exists(ancestor::ForStatement[not(ForInit//MethodCall[. is $m])]) or exists(ancestor::WhileStatement) or exists(ancestor::DoStatement)
@@ -7742,6 +7744,7 @@ let $bodies := (//ForeachStatement/*[last()] | //ForStatement/*[last()] | //Whil
           or self::LambdaExpression][1]
         [not(self::LambdaExpression) or exists(*[last()] intersect $bodies)]
         [not(self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])]]
+      [not(nitpicker:leavesLoops())]
 return
 $calls[@MethodName = ('getMethod', 'getDeclaredMethod', 'getField', 'getDeclaredField', 'getConstructor',
     'getDeclaredConstructor')]

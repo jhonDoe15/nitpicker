@@ -1,18 +1,24 @@
 package nitpicker.kotlinpsi.design.collect;
 
+import java.util.Set;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
-import nitpicker.kotlinpsi.design.model.Ty;
 import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Conditions;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
+import org.jetbrains.kotlin.psi.KtPostfixExpression;
 
 public final class Collaborators {
+  private static final Set<String> WITH_IDENTITY = Set.of("class", "interface");
+
   private final Ctx ctx;
 
   public Collaborators(Ctx ctx) {
@@ -28,33 +34,27 @@ public final class Collaborators {
     while (value.getParent() instanceof KtParenthesizedExpression || asserted(value.getParent())) {
       value = value.getParent();
     }
-    if (!(value.getParent() instanceof KtDotQualifiedExpression)) {
-      return false;
-    }
-    KtDotQualifiedExpression question = (KtDotQualifiedExpression) value.getParent();
-    return question.getReceiverExpression() == value
-        && question.getSelectorExpression() instanceof KtCallExpression
-        && !"equals".equals(Ps.name((KtCallExpression) question.getSelectorExpression()));
+    return value.getParent() instanceof KtDotQualifiedExpression question
+        && question.getSelectorExpression() instanceof KtCallExpression call
+        && !"equals".equals(Ps.name(call));
   }
 
   private static boolean asserted(PsiElement e) {
-    return e instanceof KtPostfixExpression
-        && ((KtPostfixExpression) e).getOperationToken() == KtTokens.EXCLEXCL;
+    return e instanceof KtPostfixExpression postfix
+        && postfix.getOperationToken() == KtTokens.EXCLEXCL;
   }
 
   private boolean collaborator(Prop prop) {
-    boolean kept = !prop.isVar && prop.delegate() == null && prop.getter() == null;
-    Ty type = kept ? ctx.typer.propType(prop) : Ty.UNKNOWN;
-    if (!type.project() || type.owner.module() || inlined(type.owner)) {
-      return false;
-    }
-    String kind = Kinds.of(type.owner);
-    return (kind.equals("class") || kind.equals("interface"))
-        && ctx.members.funs(type.owner, "equals").stream().noneMatch(Collaborators::equality);
+    boolean replaced = prop.isVar || prop.delegate() != null || prop.getter() != null;
+    Owner type = replaced ? null : ctx.typer.propType(prop).owner;
+    return type != null
+        && WITH_IDENTITY.contains(Kinds.of(type))
+        && !inlined(type)
+        && ctx.members.funs(type, "equals").stream().noneMatch(Collaborators::equality);
   }
 
-  private static boolean inlined(Owner owner) {
-    return owner.psi.hasModifier(KtTokens.VALUE_KEYWORD) || owner.psi.hasModifier(KtTokens.INLINE_KEYWORD);
+  private static boolean inlined(Owner type) {
+    return type.has(KtTokens.VALUE_KEYWORD) || type.has(KtTokens.INLINE_KEYWORD);
   }
 
   private static boolean equality(Fun function) {
