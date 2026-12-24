@@ -33,21 +33,48 @@ describe('the compilers the engine puts on the typed rules', () => {
   ])('are $count for $fileCount files when memory is free', async ({ fileCount, count }) => {
     const memory = createWeightedSemaphore(100_000);
 
-    expect((await leasedSessions({ fileCount, memory, atMost: 4 })).count).toBe(count);
+    expect((await leasedSessions({ fileCount, memory, atMost: 4, admitted: 0 })).count).toBe(count);
   });
 
   it('are as many as the free memory holds, which comes back when the engine ends', async () => {
     const memory = createWeightedSemaphore(2 * 1536);
-    const first = await leasedSessions({ fileCount: 90_000, memory, atMost: 4 });
-    const beside = await leasedSessions({ fileCount: 90_000, memory, atMost: 4 });
+    const first = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
+    const beside = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
     first.release();
-    const after = await leasedSessions({ fileCount: 90_000, memory, atMost: 4 });
+    const after = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
 
     expect([first.count, beside.count, after.count]).toEqual([3, 1, 3]);
   });
 
+  it.each([
+    { admitted: 12_306, fileCount: 9_000, count: 4 },
+    { admitted: 6_800, fileCount: 9_000, count: 2 },
+    { admitted: 3_350, fileCount: 2_000, count: 1 },
+    { admitted: 100_000, fileCount: 1_000, count: 2 },
+  ])(
+    'are $count on the $admitted MB that the step holds for $fileCount files',
+    async ({ admitted, fileCount, count }) => {
+      const full = createWeightedSemaphore(0);
+      const sessions = await leasedSessions({ fileCount, memory: full, atMost: 4, admitted });
+
+      expect(sessions.count).toBe(count);
+    },
+  );
+
+  it('add leased memory to what the step holds', async () => {
+    const memory = createWeightedSemaphore(1536);
+    const asked = { fileCount: 9_000, memory, atMost: 4, admitted: 6_800 };
+
+    expect((await leasedSessions(asked)).count).toBe(3);
+  });
+
   it('are one without a memory ledger', async () => {
-    const sessions = await leasedSessions({ fileCount: 90_000, memory: undefined, atMost: 4 });
+    const sessions = await leasedSessions({
+      fileCount: 90_000,
+      memory: undefined,
+      atMost: 4,
+      admitted: 0,
+    });
 
     expect(sessions.count).toBe(1);
   });
@@ -69,6 +96,15 @@ describe('the engine arguments for the typed rules', () => {
     expect(await withTypedSessions(lint, (compilers) => compilers)).toEqual([
       '--typed-sessions',
       '2',
+    ]);
+  });
+
+  it('count the memory the scheduler admitted the step with', async () => {
+    const environment = { NITPICKER_TASK_MEMORY_MB: '12306', NITPICKER_MAX_PARALLEL: '3' };
+
+    expect(await withTypedSessions({ environment, fileCount: 9_000 }, (given) => given)).toEqual([
+      '--typed-sessions',
+      '3',
     ]);
   });
 

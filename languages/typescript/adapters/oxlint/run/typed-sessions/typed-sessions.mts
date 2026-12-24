@@ -4,11 +4,13 @@ import {
   type Release,
   sharedMemoryOf,
 } from '../../../../../../shared/processes/memory/memory-lease.mts';
+import { taskMemoryMegabytes } from '../../../../../../shared/processes/memory/available-memory.mts';
 import { sharedTypedServer } from '../../../../../../shared/engine/typed-server/typed-server.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 
 const FILES_PER_SESSION = 500;
 const MEGABYTES_PER_SESSION = 1536;
+const LINT_MEGABYTES_PER_FILE = 0.4;
 
 type Sessions = { readonly count: number; readonly release: Release };
 
@@ -16,17 +18,26 @@ type Asked = {
   readonly fileCount: number;
   readonly memory: KeptLease | undefined;
   readonly atMost: number;
+  readonly admitted: number;
 };
 
 /**
- * How many compilers the engine may put on the typed rules of one project. The first runs on the memory the
- * step was admitted with; each further one takes memory that is free right now, and none waits for it. Without
- * a ledger nothing says what is free, so there is one.
+ * How many compilers the engine may put on the typed rules of one project. The memory the step was
+ * admitted with covers what the runner and the engine do not need of it, since the step's other tools do not run
+ * meanwhile, and at least one compiler. Each further one takes memory that is free in the ledger right now, and
+ * none waits for it.
  */
-export async function leasedSessions({ fileCount, memory, atMost }: Asked): Promise<Sessions> {
+export async function leasedSessions({
+  fileCount,
+  memory,
+  atMost,
+  admitted,
+}: Asked): Promise<Sessions> {
   const wanted = Math.min(atMost, Math.floor(fileCount / FILES_PER_SESSION));
+  const spare = admitted - fileCount * LINT_MEGABYTES_PER_FILE;
+  const covered = Math.max(1, Math.min(wanted, Math.floor(spare / MEGABYTES_PER_SESSION)));
   const leases: Release[] = [];
-  while (memory !== undefined && leases.length + 1 < wanted) {
+  while (memory !== undefined && covered + leases.length < wanted) {
     const lease = await memory.tryAcquireKept(MEGABYTES_PER_SESSION);
     if (lease === undefined) {
       break;
@@ -34,7 +45,7 @@ export async function leasedSessions({ fileCount, memory, atMost }: Asked): Prom
     leases.push(lease);
   }
   return {
-    count: leases.length + 1,
+    count: covered + leases.length,
     release: () => {
       for (const lease of leases) {
         lease();
@@ -61,6 +72,7 @@ export async function withTypedSessions<Result>(
     fileCount,
     memory: sharedMemoryOf(environment),
     atMost: resolveMaxParallel(environment),
+    admitted: taskMemoryMegabytes(environment),
   });
   try {
     return run(count === 1 ? [] : ['--typed-sessions', String(count)]);

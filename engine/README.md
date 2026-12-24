@@ -1282,8 +1282,8 @@ A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-
 cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
 the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
 was on and the rest of its 32 get a `!types` row; the other compilers lint what is left, and when there is none, those
-files get the row too. nitpicker asks for one per 500 files, at
-most `NITPICKER_MAX_PARALLEL`, and only while the run's memory ledger has 1,536 MB free for each one after the first
+files get the row too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
+in the memory the lint step was admitted with, at 1,536 MB each, plus what is free in the run's memory ledger
 (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's

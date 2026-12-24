@@ -93,7 +93,11 @@ export async function runTaskGraph(
       memory: { ...memory, semaphore: chainedSemaphore(memory.semaphore, sharedMemory) },
       groupSemaphores: new Map<string, Semaphore>(),
       maxParallel,
-      execute: memoryLeases === undefined ? execute : (task) => execute({ ...task, memoryLeases }),
+      execute:
+        memoryLeases === undefined
+          ? execute
+          : (task) =>
+              execute({ ...task, memoryLeases, admittedMegabytes: admittedOf(task, memory) }),
       signal,
     },
     onSettled,
@@ -173,12 +177,15 @@ async function runTask(
   }
 }
 
+function admittedOf(task: AnalyzerTask, { capacity }: { readonly capacity: number }): number {
+  return Math.min(task.memoryMegabytes ?? 0, capacity);
+}
+
 async function acquireSlots(
   task: AnalyzerTask,
   { semaphore, memory, maxParallel }: Pick<TaskRun, 'semaphore' | 'memory' | 'maxParallel'>,
 ): Promise<Release> {
-  const megabytes = Math.min(task.memoryMegabytes ?? 0, memory.capacity);
-  const releaseMemory = await memory.semaphore.acquire(megabytes);
+  const releaseMemory = await memory.semaphore.acquire(admittedOf(task, memory));
   const releaseCapacity = await semaphore.acquire(Math.min(task.concurrencyWeight, maxParallel));
   return () => {
     releaseCapacity();
