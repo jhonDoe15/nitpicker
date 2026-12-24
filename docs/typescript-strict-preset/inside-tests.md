@@ -110,7 +110,15 @@ counts code of another workspace package.
 - `nitpicker/no-fixed-sleep-synchronization` (existing, extended): besides `await sleep()` and
   `await new Promise((resolve) => setTimeout(resolve, n))`, it also flags
   `setTimeout(() => resolve(), n)`, `await setTimeout(n)` from `node:timers/promises` and
-  `scheduler.wait(n)`. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
+  `scheduler.wait(n)`, and a call named `sleep`, `delay` or `pause` (also as the start of the name,
+  `sleepMs`) with one positive number, alone, on an imported object or on `Bun`. A timer the test
+  joins in `Promise.all`, keeps and awaits, or returns is a sleep too, and so is a `setTimeout` whose
+  callback asserts while the test waits for `done`. A helper of the file that returns the timer is
+  reported once, at its timer, when a test waits for it. A sleep in a function handed to other code
+  (an argument, an object property, a local function passed by name, also inside `vi.fn`) plays slow
+  work and is silent, unless that function holds assertions; callbacks of the runner and of `act`
+  still count as the test. The forms without `await new Promise` or `await sleep()` are silent in a
+  file that uses fake timers. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
   pointed at Testing Library's `waitFor` or `jest.advanceTimersByTimeAsync`, a `node:test` project
   at an awaited event or `mock.timers.tick`, a Mocha project at a fake clock). It also flags waits
   on wall-clock time. A timeout-based negative assertion, `expect(waitFor(...)).rejects`,

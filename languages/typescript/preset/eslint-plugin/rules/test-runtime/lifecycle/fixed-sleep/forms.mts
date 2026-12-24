@@ -1,0 +1,214 @@
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import {
+  constantNumber,
+  findVariable,
+  isFunctionNode,
+  resolveFunction,
+  type SourceContext,
+} from '../../../analysis/constant-resolution.mts';
+import { memberName } from '../../../analysis/test-code-analysis.mts';
+import type { ModuleBindings } from '../../../analysis/subprocess-calls.mts';
+import { nameOf } from '../../../typed/node-views.mts';
+import {
+  enclosingFunction,
+  isTestFunctionChain,
+} from '../../../../test-quality/test-calls.mts';
+import {
+  ancestorsOf,
+  chained,
+  declaredId,
+  descendantsOf,
+  handedOver,
+  polled,
+  referencesTo,
+  rootName,
+  waited,
+} from './flow.mts';
+import { isPromiseExecutorSleep, isSetTimeout, isTickFlush } from './waits.mts';
+
+const LIBRARY_SLEEP = /^(?:sleep|delay|pause)(?:$|[A-Z0-9_])/u;
+
+interface Sleeps {
+  readonly context: SourceContext;
+  readonly timerPromises: ModuleBindings;
+}
+
+function ofLibrary(context: SourceContext, callee: TSESTree.Node): boolean {
+  let root = callee;
+  while (root.type === AST_NODE_TYPES.MemberExpression) {
+    root = root.object;
+  }
+  if (root.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return (
+    root.name === 'Bun' ||
+    (findVariable(context, root, root.name)?.defs ?? []).some(
+      (definition) => definition.type === TSESLint.Scope.DefinitionType.ImportBinding,
+    )
+  );
+}
+
+export function isLibrarySleep(context: SourceContext, node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression || node.arguments.length !== 1) {
+    return false;
+  }
+  const { callee } = node;
+  const method = callee.type !== AST_NODE_TYPES.Identifier;
+  const name = method ? memberName(callee) : callee.name;
+  return (
+    name !== undefined &&
+    LIBRARY_SLEEP.test(name) &&
+    (!method || ofLibrary(context, callee)) &&
+    (constantNumber(context, node.arguments[0]) ?? 0) > 0 &&
+    resolveFunction(context, callee) === undefined
+  );
+}
+
+function isArrowBody(parent: TSESTree.Node, value: TSESTree.Node): boolean {
+  return parent.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === value;
+}
+
+function helperOf(timer: TSESTree.Node): TSESTree.Node | undefined {
+  const value = chained(timer);
+  const { parent } = value;
+  if (parent === undefined) {
+    return undefined;
+  }
+  const body = isArrowBody(parent, value);
+  if (!body && parent.type !== AST_NODE_TYPES.ReturnStatement) {
+    return undefined;
+  }
+  const fn = body ? parent : enclosingFunction(value);
+  return fn !== undefined && declaredId(fn) !== undefined ? fn : undefined;
+}
+
+function delayParameter(helper: TSESTree.Node, timer: TSESTree.Node): number | undefined {
+  const delay = descendantsOf(timer)
+    .map((node) =>
+      node.type === AST_NODE_TYPES.CallExpression && isSetTimeout(node.callee)
+        ? node.arguments[1]
+        : undefined,
+    )
+    .find((argument) => argument !== undefined);
+  if (delay?.type !== AST_NODE_TYPES.Identifier || !isFunctionNode(helper)) {
+    return undefined;
+  }
+  const index = helper.params.findIndex((param) => nameOf(param) === delay.name);
+  return index === -1 ? undefined : index;
+}
+
+function waitsForCall(context: SourceContext, reference: TSESTree.Node, delay?: number): boolean {
+  const call = reference.parent;
+  if (call?.type !== AST_NODE_TYPES.CallExpression || call.callee !== reference) {
+    return false;
+  }
+  const value = delay === undefined ? undefined : call.arguments[delay];
+  const flush = value !== undefined && isTickFlush(value);
+  return !flush && waited(context, call) && !polled(call) && !handedOver(context, call);
+}
+
+function helperAwaited(
+  context: SourceContext,
+  helper: TSESTree.Node,
+  timer: TSESTree.Node,
+): boolean {
+  const id = declaredId(helper);
+  const delay = delayParameter(helper, timer);
+  return (
+    id !== undefined &&
+    referencesTo(context, id).some((reference) => waitsForCall(context, reference, delay))
+  );
+}
+
+export function callsTimerHelper(sleeps: Sleeps, node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const helper = resolveFunction(sleeps.context, node.callee);
+  return (
+    helper !== undefined &&
+    descendantsOf(helper).some(
+      (inner) =>
+        inner.type === AST_NODE_TYPES.NewExpression &&
+        isPromiseExecutorSleep(inner, sleeps.timerPromises) &&
+        helperOf(inner) === helper,
+    )
+  );
+}
+
+function testCallbackAround(node: TSESTree.Node): TSESTree.Node | undefined {
+  return ancestorsOf(node).find(
+    (ancestor) =>
+      isFunctionNode(ancestor) &&
+      ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
+      isTestFunctionChain(ancestor.parent.callee),
+  );
+}
+
+function doneParameter(node: TSESTree.Node): string | undefined {
+  const callback = testCallbackAround(node);
+  const first = isFunctionNode(callback) ? callback.params[0] : undefined;
+  return first === undefined ? undefined : nameOf(first);
+}
+
+function checksInATimer(node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression || !isSetTimeout(node.callee)) {
+    return false;
+  }
+  const [callback, delay] = node.arguments;
+  const done = doneParameter(node);
+  const inPromise = ancestorsOf(node).some(
+    (ancestor) => ancestor.type === AST_NODE_TYPES.NewExpression,
+  );
+  if (isTickFlush(delay) || inPromise || done === undefined || !isFunctionNode(callback)) {
+    return false;
+  }
+  return descendantsOf(callback).some(
+    (inner) =>
+      inner.type === AST_NODE_TYPES.CallExpression &&
+      ['expect', 'assert', done].includes(rootName(inner.callee) ?? ''),
+  );
+}
+
+export function fakesTimers(program: TSESTree.Program): boolean {
+  return descendantsOf(program).some(
+    (node) =>
+      node.type === AST_NODE_TYPES.MemberExpression && memberName(node) === 'useFakeTimers',
+  );
+}
+
+function isSleeping(sleeps: Sleeps, node: TSESTree.Node): boolean {
+  const call =
+    node.type === AST_NODE_TYPES.NewExpression || node.type === AST_NODE_TYPES.CallExpression;
+  return (
+    call &&
+    (isLibrarySleep(sleeps.context, node) || isPromiseExecutorSleep(node, sleeps.timerPromises))
+  );
+}
+
+function isUnawaitedForm(sleeps: Sleeps, node: TSESTree.Node): boolean {
+  const { context } = sleeps;
+  if (checksInATimer(node)) {
+    return !handedOver(context, node);
+  }
+  if (!isSleeping(sleeps, node)) {
+    return false;
+  }
+  const helper = helperOf(node);
+  if (helper !== undefined) {
+    return helperAwaited(context, helper, node);
+  }
+  return (
+    node.parent?.type !== AST_NODE_TYPES.AwaitExpression &&
+    waited(context, node) &&
+    !handedOver(context, node) &&
+    !callsTimerHelper(sleeps, node)
+  );
+}
+
+export function otherForms(sleeps: Sleeps, program: TSESTree.Program): TSESTree.Node[] {
+  return fakesTimers(program)
+    ? []
+    : descendantsOf(program).filter((node) => isUnawaitedForm(sleeps, node));
+}

@@ -1,5 +1,7 @@
 //! `no-fixed-sleep-synchronization`: a test that sleeps for a fixed time, or asserts absence by letting a wait time
 //! out. The test fixtures (the `fixture` setting) are left alone.
+mod flow;
+mod forms;
 pub mod numbers;
 mod waits;
 
@@ -10,6 +12,8 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{module_bindings, property_name};
 use crate::typescript::rules::test_checks::is_expect_call;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
+use flow::handed_over;
+use forms::{calls_timer_helper, fakes_timers, is_library_sleep, other_forms};
 use numbers::constant_number;
 use waits::{is_promise_executor_sleep, is_ui_wait};
 
@@ -45,11 +49,18 @@ fn is_playwright_timeout(call: Node) -> bool {
 
 fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes: &Scopes<'_, 'v>) -> Vec<(Found, Node<'v>)> {
     let timer_promises = module_bindings(view.program(), &TIMER_PROMISE_MODULES);
+    let real_timers = !fakes_timers(view);
     let mut found = Vec::new();
     for node in view.nodes() {
         match node.kind() {
-            "AwaitExpression" if node.node("argument").is_some_and(|argument| is_promise_executor_sleep(argument, &timer_promises)) => {
-                found.push((Found::FixedSleep, node));
+            "AwaitExpression" => {
+                let slept = node.node("argument").filter(|argument| {
+                    is_promise_executor_sleep(*argument, &timer_promises) || real_timers && is_library_sleep(scopes, *argument)
+                });
+                let counted = |argument| !handed_over(scopes, node) && !calls_timer_helper(scopes, argument, &timer_promises);
+                if slept.is_some_and(counted) {
+                    found.push((Found::FixedSleep, node));
+                }
             }
             "CallExpression" => {
                 if is_playwright_timeout(node) {
@@ -68,6 +79,7 @@ fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes:
             _ => {}
         }
     }
+    found.extend(other_forms(view, scopes, &timer_promises).into_iter().map(|node| (Found::FixedSleep, node)));
     found
 }
 

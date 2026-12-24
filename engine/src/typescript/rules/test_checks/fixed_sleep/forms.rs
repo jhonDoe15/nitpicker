@@ -1,0 +1,142 @@
+//! The blind waits written without `await new Promise`: a helper that returns the timer, a timer joined, kept or
+//! returned, a timer that asserts, and the sleep of a library.
+use super::flow::{chained, declared_id, handed_over, polled, references_of, waited};
+use super::numbers::constant_number;
+use super::waits::{is_promise_executor_sleep, is_set_timeout, is_tick_flush};
+use crate::typescript::rules::security_values::{defs, is_function_node};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::view::{Node, View};
+use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, property_name};
+use crate::typescript::rules::test_quality::test_calls::{enclosing_function, is_test_function_chain, resolve_function};
+use regex::Regex;
+use std::sync::LazyLock;
+
+static LIBRARY_SLEEP: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:sleep|delay|pause)(?:$|[A-Z0-9_])").expect("sleep name"));
+
+fn argument(call: Node, index: usize) -> Option<Node> {
+    call.list("arguments").get(index).copied().flatten()
+}
+
+/// A method of an imported module or of `Bun`. The sleep of an object the file makes itself may run on its own clock.
+fn of_library(scopes: &Scopes, callee: Node) -> bool {
+    let root = std::iter::successors(callee.node("object"), |link| link.node("object")).last();
+    let Some(root) = root.filter(|root| root.is("Identifier")) else { return false };
+    root.name().as_deref() == Some("Bun") || defs(scopes, root).iter().any(|found| found.kind == DefKind::ImportBinding)
+}
+
+pub fn is_library_sleep(scopes: &Scopes, call: Node) -> bool {
+    let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else { return false };
+    let method = !callee.is("Identifier");
+    let name = if method { property_name(Some(callee)) } else { callee.name().map(|name| name.into_owned()) };
+    name.is_some_and(|name| LIBRARY_SLEEP.is_match(&name))
+        && (!method || of_library(scopes, callee))
+        && call.list("arguments").len() == 1
+        && constant_number(scopes, argument(call, 0)).is_some_and(|delay| delay > 0.0)
+        && resolve_function(scopes, Some(callee)).is_none()
+}
+
+/// The function whose value is this timer, when the file names it.
+fn helper_of(timer: Node) -> Option<Node> {
+    let value = chained(timer);
+    let parent = value.parent()?;
+    let returned = parent.is("ReturnStatement");
+    let body = parent.is("ArrowFunctionExpression") && parent.node("body") == Some(value);
+    if !(returned || body) {
+        return None;
+    }
+    let function = if body { parent } else { enclosing_function(value)? };
+    declared_id(function).map(|_| function)
+}
+
+/// The index of the parameter the helper takes its delay from.
+fn delay_parameter(helper: Node, timer: Node) -> Option<usize> {
+    let delay = timer.descendants().into_iter().find_map(|node| {
+        let scheduled = node.is("CallExpression") && node.node("callee").is_some_and(is_set_timeout);
+        if scheduled { argument(node, 1) } else { None }
+    })?;
+    let name = delay.name()?.into_owned();
+    helper.list("params").iter().position(|param| param.and_then(|param| param.name()).is_some_and(|found| found == name.as_str()))
+}
+
+fn helper_awaited<'s>(scopes: &Scopes<'_, 's>, helper: Node<'s>, timer: Node<'s>) -> bool {
+    let Some(id) = declared_id(helper) else { return false };
+    let delay = delay_parameter(helper, timer);
+    references_of(scopes, id).into_iter().any(|reference| {
+        let call = reference.parent().filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(reference));
+        call.is_some_and(|call| {
+            let flush = delay.and_then(|index| argument(call, index)).is_some_and(|value| is_tick_flush(Some(value)));
+            !flush && waited(scopes, call) && !polled(call) && !handed_over(scopes, call)
+        })
+    })
+}
+
+/// A call of a helper that is reported at its own timer.
+pub fn calls_timer_helper(scopes: &Scopes, call: Node, timer_promises: &ModuleBindings) -> bool {
+    let callee = call.node("callee").filter(|_| call.is("CallExpression"));
+    let Some(helper) = resolve_function(scopes, callee) else { return false };
+    helper.descendants().into_iter().any(|node| {
+        node.is("NewExpression") && is_promise_executor_sleep(node, timer_promises) && helper_of(node) == Some(helper)
+    })
+}
+
+fn done_parameter(node: Node) -> Option<String> {
+    let function = node.ancestors().filter(|ancestor| is_function_node(*ancestor)).find(|function| {
+        let owner = function.parent().filter(|parent| parent.is("CallExpression"));
+        owner.and_then(|owner| owner.node("callee")).is_some_and(is_test_function_chain)
+    })?;
+    function.list("params").first().copied().flatten()?.name().map(|name| name.into_owned())
+}
+
+fn in_test(node: Node) -> bool {
+    node.ancestors().any(|ancestor| {
+        let callee = ancestor.node("callee").filter(|_| ancestor.is("CallExpression"));
+        callee.is_some_and(is_test_function_chain)
+    })
+}
+
+fn checks_in_a_timer(call: Node) -> bool {
+    if !(call.node("callee").is_some_and(is_set_timeout) && !is_tick_flush(argument(call, 1)) && in_test(call)) {
+        return false;
+    }
+    if call.ancestors().any(|ancestor| ancestor.is("NewExpression")) {
+        return false;
+    }
+    let Some(callback) = argument(call, 0).filter(|callback| is_function_node(*callback)) else { return false };
+    let Some(done) = done_parameter(call) else { return false };
+    callback.descendants().into_iter().any(|node| {
+        let callee = node.node("callee").filter(|_| node.is("CallExpression"));
+        let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
+        let name = root.and_then(|root| root.name()).map(|name| name.into_owned());
+        name.is_some_and(|name| name == "expect" || name == "assert" || name == done)
+    })
+}
+
+pub fn fakes_timers(view: &View) -> bool {
+    view.nodes().any(|node| node.is("MemberExpression") && property_name(Some(node)).as_deref() == Some("useFakeTimers"))
+}
+
+fn unawaited_form<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, timer_promises: &ModuleBindings) -> bool {
+    if node.is("CallExpression") && checks_in_a_timer(node) {
+        return !handed_over(scopes, node);
+    }
+    let sleeps = (node.is("NewExpression") || node.is("CallExpression"))
+        && (is_library_sleep(scopes, node) || is_promise_executor_sleep(node, timer_promises));
+    if !sleeps {
+        return false;
+    }
+    if let Some(helper) = helper_of(node) {
+        return helper_awaited(scopes, helper, node);
+    }
+    !node.parent().is_some_and(|parent| parent.is("AwaitExpression"))
+        && waited(scopes, node)
+        && !handed_over(scopes, node)
+        && !calls_timer_helper(scopes, node, timer_promises)
+}
+
+pub fn other_forms<'v>(view: &'v View, scopes: &Scopes<'_, 'v>, timer_promises: &ModuleBindings) -> Vec<Node<'v>> {
+    if fakes_timers(view) {
+        return Vec::new();
+    }
+    view.nodes().filter(|node| unawaited_form(scopes, *node, timer_promises)).collect()
+}
