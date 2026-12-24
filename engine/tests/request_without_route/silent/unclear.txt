@@ -1,0 +1,250 @@
+=== another_server_or_one_that_cannot_be_told
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+export const all = (host: string) => [
+  fetch('https://api.example.com/api/teams'),
+  fetch('//api.example.com/api/teams'),
+  fetch('http://localhost:4000/api/teams'),
+  fetch(`${base}/api/teams`),
+  fetch(`${host}/api/teams`),
+  fetch(base + '/api/teams'),
+  fetch(new URL('/api/teams', host)),
+  fetch('api/teams'),
+  fetch('./api/teams'),
+];
+=== an_address_that_starts_with_a_value
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const all = (locale: string, address: string) => [
+  fetch(address),
+  fetch(`/${locale}/api/teams`),
+  fetch(`/${address}`),
+  fetch(`/api${address}`),
+  fetch(`/api/${address}`),
+];
+=== a_value_that_may_name_a_fixed_route
+--- app/api/tasks/[id]/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/tasks/archive/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/jobs/start/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/tasks.ts
+export const run = (action: string) => fetch(`/api/tasks/${action}`, { method: 'POST' });
+export const job = (action: 'start') => fetch(`/api/jobs/${action}`, { method: 'POST' });
+export const either = (id?: string) => fetch(`/api/jobs/${id ?? 'start'}`, { method: 'POST' });
+=== a_value_that_may_hold_several_segments
+--- app/api/files/[folder]/[name]/route.ts
+export async function GET() { return new Response(); }
+--- lib/files.ts
+export const file = (path: string) => fetch(`/api/files/${path}`);
+export const glued = (rest: string) => fetch(`/api/files${rest}`);
+=== a_method_that_is_worked_out
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/tasks.ts
+export const given = (method: string) => fetch('/api/tasks', { method });
+export const options = (options: RequestInit) => fetch('/api/tasks', options);
+export const later = (options: RequestInit) => fetch('/api/tasks', { method: 'POST', ...options });
+export const fallback = (options: RequestInit) => fetch('/api/tasks', { method: options.method ?? 'POST' });
+export function changed(isNew: boolean) {
+  let method = 'GET';
+  if (isNew) method = 'POST';
+  const init: RequestInit = {};
+  init.method = isNew ? 'POST' : 'GET';
+  return [fetch('/api/tasks', { method }), fetch('/api/tasks', init)];
+}
+=== an_address_that_changes_on_the_way
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/tasks/[id]/route.ts
+export async function PATCH() { return Response.json({}); }
+--- lib/tasks.ts
+export function save(id?: string) {
+  let address = '/api/tasks';
+  if (id) address += `/${id}`;
+  return fetch(address, { method: 'PATCH' });
+}
+export function moved(id: string) {
+  const url = new URL('/api/missing', window.location.origin);
+  url.pathname = `/api/tasks/${id}`;
+  return fetch(url, { method: 'PATCH' });
+}
+=== method_and_address_that_belong_together
+--- app/api/users/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/users/[id]/route.ts
+export async function PUT() { return Response.json({}); }
+--- lib/users.ts
+export const save = (id?: string) =>
+  fetch(id ? `/api/users/${id}` : '/api/users', { method: id ? 'PUT' : 'POST' });
+export const turned = (id?: string) =>
+  fetch(!id ? '/api/users' : `/api/users/${id}`, { method: id ? 'PUT' : 'POST' });
+export const flagged = (id: string | undefined, isNew: boolean) =>
+  fetch(id ? `/api/users/${id}` : '/api/users', { method: isNew ? 'POST' : 'PUT' });
+=== a_fetch_that_is_not_the_one_of_the_browser
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+import { fetch } from '@tauri-apps/plugin-http';
+export const teams = () => fetch('/api/teams');
+--- lib/b.ts
+export const teams = (fetch: typeof globalThis.fetch) => fetch('/api/teams');
+--- lib/c.ts
+import { fetch as send } from './client';
+export const teams = (client: { fetch: typeof fetch }) => [send('/api/teams'), client.fetch('/api/teams')];
+--- lib/client.ts
+export function fetch(path: string) { return globalThis.fetch(`https://api.example.com${path}`); }
+=== a_fetch_that_the_app_replaces
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/patch.ts
+const original = window.fetch;
+window.fetch = (address, options) => original(`https://api.example.com${address}`, options);
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams');
+=== an_axios_that_sends_its_requests_elsewhere
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+import axios from 'axios';
+axios.defaults.baseURL = process.env.NEXT_PUBLIC_API_URL;
+export const http = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL });
+export const local = axios.create();
+local.interceptors.request.use((config) => ({ ...config, baseURL: 'https://api.example.com' }));
+--- lib/teams.ts
+import axios from 'axios';
+import { http, local } from './http';
+export const all = () => [axios.get('/api/teams'), http.get('/api/teams'), local.get('/api/teams')];
+export const own = () => axios.get('/api/teams', { baseURL: 'https://api.example.com' });
+=== a_helper_that_changes_what_it_is_given
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+export const remote = (path: string) => fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`);
+export const either = (path: string) => (path.startsWith('/api') ? fetch(`/backend${path}`) : fetch(path));
+export const versioned = (path: string) => fetch(path.replace('/api', '/api/v1'));
+export function moved(path: string) {
+  path = `/v1${path}`;
+  return fetch(path);
+}
+export const log = (path: string) => console.log(path);
+--- lib/teams.ts
+import { either, log, moved, remote, versioned } from './http';
+import { request } from '@acme/http';
+export const all = () => [remote, either, versioned, moved, log].length;
+export const teams = () => [
+  remote('/api/teams'), either('/api/teams'), versioned('/api/teams'), moved('/api/teams'), log('/api/teams'),
+  request('/api/teams'),
+];
+=== a_key_of_swr_without_a_fetcher_that_can_be_read
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- hooks/use-teams.ts
+import useSWR from 'swr';
+import { load } from '@acme/http';
+export const useTeams = () => [
+  useSWR('/api/teams'),
+  useSWR('/api/teams', load),
+  useSWR('/api/teams', () => ['a']),
+  useSWR('/api/teams', () => fetch('/api/users').then((answer) => answer.json())),
+  useSWR(['/api/teams', 1], ([url]) => fetch(url)),
+];
+=== text_that_is_no_request
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/text.tsx
+// fetch('/api/teams')
+const queryKey = ['/api/teams'];
+const example = `await fetch('/api/teams', { method: 'POST' })`;
+export const View = () => <code title="/api/teams">{example}{queryKey}</code>;
+export const sent = new Map([['/api/teams', 1]]).get('/api/teams');
+=== code_that_only_tests_or_stories_run
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.test.ts
+test('calls', () => fetch('/api/teams'));
+--- __tests__/teams.ts
+export const teams = () => fetch('/api/teams');
+--- components/teams.stories.tsx
+export const Teams = () => <button onClick={() => fetch('/api/teams')}>teams</button>;
+--- e2e/teams.ts
+export const teams = () => fetch('/api/teams');
+--- lib/users.spec.ts
+test('calls', () => fetch('/api/teams'));
+--- tests/helpers.ts
+export const teams = () => fetch('/api/teams');
+--- cypress/support/teams.ts
+export const teams = () => fetch('/api/teams');
+=== files_of_the_app_that_are_no_api
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/about/page.tsx
+export default function Page() { return <p>about</p>; }
+--- lib/all.ts
+export const all = (name: string) => [
+  fetch('/sounds/copy.mp3'),
+  fetch(`/fonts/${name}`),
+  fetch('/search-index'),
+  fetch('/about'),
+  fetch('/.netlify/functions/subscribe', { method: 'POST' }),
+];
+=== a_name_that_ends_in_id_may_still_name_one_of_the_fixed_routes
+--- app/api/connect/google/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/connect/github/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/connect.ts
+export const connect = (providerId: string) => fetch(`/api/connect/${providerId}`, { method: 'POST' });
+export const status = (providerId: string) => fetch(`/api/connect/${providerId}`);
+=== a_value_glued_to_another_value_or_to_a_name
+--- app/api/tasks/[id]/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/tasks/[id]/archive/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/journal/bulk-post/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/teams/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/all.ts
+export const act = (taskId: string, rest: string) => fetch(`/api/tasks/${taskId}${rest}`, { method: 'POST' });
+export const bulk = (action: string) => fetch(`/api/journal/bulk-${action}`, { method: 'POST' });
+export const some = (kind: string) => fetch(`/api/${kind}s`);
+=== a_condition_inside_the_address_that_the_method_shares
+--- app/api/users/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/users/[id]/route.ts
+export async function PUT() { return Response.json({}); }
+--- lib/users.ts
+export const save = (id?: string) =>
+  fetch(`/api/users${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST' });
+export function named(id: string | null) {
+  const isEdit = id !== null;
+  const address = isEdit ? `/api/users/${id}` : '/api/users';
+  return fetch(address, { method: isEdit ? 'PUT' : 'POST' });
+}
+export function early(id?: string) {
+  if (id) return fetch(`/api/users/${id}`, { method: 'PUT' });
+  return fetch('/api/users', { method: 'POST' });
+}
+=== a_helper_that_chooses_the_method_by_what_it_gets
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+export const send = (path: string, body?: unknown) =>
+  fetch(path, { method: body ? 'POST' : 'GET', body: JSON.stringify(body) });
+--- lib/users.ts
+import { send } from './http';
+export const users = () => send('/api/users');
+=== a_client_of_the_project_that_is_called_axios
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/axios.ts
+import axios from 'axios';
+export default axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL || '' });
+--- lib/teams.ts
+import axios from './axios';
+export const teams = () => axios.get('/api/teams');

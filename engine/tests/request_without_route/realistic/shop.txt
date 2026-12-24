@@ -1,0 +1,75 @@
+=== an_older_shop_on_the_pages_router
+--- next.config.js
+const withBundleAnalyzer = require('@next/bundle-analyzer')({ enabled: process.env.ANALYZE === 'true' });
+module.exports = withBundleAnalyzer({ reactStrictMode: true, i18n: { locales: ['en', 'nl'], defaultLocale: 'en' } });
+--- lib/db.js
+export const query = async (text) => [text];
+--- pages/api/products/index.js
+import { query } from '../../../lib/db';
+export default async function handler(req, res) {
+  const { method, body } = req;
+  switch (method) {
+    case 'GET':
+      return res.status(200).json(await query('select'));
+    case 'POST':
+      return res.status(201).json(await query(body.name));
+    default:
+      res.setHeader('Allow', ['GET', 'POST']);
+      return res.status(405).end(`Method ${method} Not Allowed`);
+  }
+}
+--- pages/api/products/[id].js
+import { query } from '../../../lib/db';
+export default async function handler(req, res) {
+  if (req.method === 'DELETE') {
+    await query('delete');
+    return res.status(204).end();
+  }
+  res.json(await query('select'));
+}
+--- pages/api/checkout.js
+import { query } from '../../lib/db';
+export default async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ message: 'Method not allowed' });
+    return;
+  }
+  res.json(await query(req.body.cart));
+};
+--- pages/api/auth/[...nextauth].js
+import NextAuth from 'next-auth';
+export default NextAuth({ providers: [] });
+--- components/cart.js
+import axios from 'axios';
+import useSWR from 'swr';
+const fetcher = (url) => axios.get(url).then((answer) => answer.data);
+export function Cart({ cart, coupon }) {
+  const { data: products } = useSWR('/api/products', fetcher);
+  const { data: shipping } = useSWR('/api/shipping', fetcher); //~ /api/shipping
+  const pay = () => axios.post('/api/checkout', { cart });
+  const status = () => axios.get(`/api/checkout?cart=${cart.id}`); //~ GET /api/checkout
+  const apply = () => axios.post(`/api/coupons/${coupon}`); //~ /api/coupons/*
+  return <button onClick={() => pay().then(status).then(apply)}>{products?.length}{shipping}</button>;
+}
+--- components/product-form.js
+export function ProductForm({ product }) {
+  const save = async (values) => {
+    const url = product ? `/api/products/${product.id}` : '/api/products';
+    const method = product ? 'PUT' : 'POST';
+    await fetch(url, { method, body: JSON.stringify(values) });
+  };
+  const publish = () =>
+    fetch('/api/products', { method: 'PUT', body: JSON.stringify({ id: product.id }) }); //~ PUT /api/products
+  const remove = () => fetch(`/api/products/${product.id}`, { method: 'DELETE' });
+  return (
+    <form onSubmit={save}>
+      <button onClick={publish}>publish</button>
+      <button onClick={remove}>delete</button>
+    </form>
+  );
+}
+--- pages/account.js
+import { signOut } from 'next-auth/react';
+export default function Account() {
+  return <button onClick={() => fetch('/api/auth/signout', { method: 'POST' }).then(() => signOut())}>leave</button>;
+}

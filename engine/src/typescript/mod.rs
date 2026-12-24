@@ -10,6 +10,7 @@ pub mod js_regex;
 pub mod knip;
 pub mod lines;
 pub mod lossy_json;
+pub mod missing_routes;
 pub mod request_rules;
 pub mod resolve;
 pub mod row_fetches;
