@@ -182,6 +182,8 @@ nitpicker-engine undefined-client-env --out <file> --project <folder> --files <l
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("overwritten-merge", "merged values that the options spread after them replace", "\
+nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
 nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
