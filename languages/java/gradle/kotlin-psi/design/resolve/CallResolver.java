@@ -1,67 +1,54 @@
 package nitpicker.kotlinpsi.design.resolve;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import nitpicker.kotlinpsi.design.Ctx;
+import nitpicker.kotlinpsi.design.lookup.Arity;
 import nitpicker.kotlinpsi.design.lookup.Functions;
 import nitpicker.kotlinpsi.design.lookup.Functions.Site;
+import nitpicker.kotlinpsi.design.lookup.Overloads;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Source;
 import nitpicker.kotlinpsi.design.model.Ty;
+import nitpicker.kotlinpsi.design.resolve.Bindings.ExtensionLevel;
+import nitpicker.kotlinpsi.design.resolve.Bindings.TypeLevel;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
 
 public final class CallResolver {
-  public static final class Resolved {
-    public final Fun target;
-    public final Owner constructed;
-    public final boolean viaThis;
-    public final Implicit implicit;
-
-    public Resolved(Fun target, Owner constructed, boolean viaThis) {
-      this.target = target;
-      this.constructed = constructed;
-      this.viaThis = viaThis;
-      this.implicit = null;
-    }
-
-    private Resolved(Fun target, Implicit implicit) {
-      this.target = target;
-      this.constructed = null;
-      this.viaThis = false;
-      this.implicit = implicit;
-    }
-
-    public static Resolved through(Fun target, KtExpression receiver) {
-      return new Resolved(target, new Implicit(receiver, false));
-    }
-
-    public static Resolved hidden(KtExpression receiver) {
-      return new Resolved(null, new Implicit(receiver, true));
-    }
-  }
-
   public record Implicit(KtExpression receiver, boolean opaque) {}
 
-  private static final Resolved NONE = new Resolved(null, null, false);
+  public record Resolved(
+      @Nullable Fun target,
+      @Nullable Owner constructed,
+      boolean viaThis,
+      @Nullable Implicit implicit) {
+    private static final Resolved NONE = new Resolved(null, null, false, null);
+
+    private static Resolved to(@Nullable Fun target) {
+      return target == null ? NONE : new Resolved(target, null, false, null);
+    }
+  }
 
   private final Ctx ctx;
   private final Overloads overloads;
   private final Functions functions;
-  private final Map<KtCallExpression, Resolved> memo = new IdentityHashMap<>();
+  private final Map<KtCallExpression, Resolved> memo = new HashMap<>();
 
-  public CallResolver(Ctx ctx) {
+  CallResolver(Ctx ctx) {
     this.ctx = ctx;
-    this.overloads = new Overloads(ctx);
-    this.functions = new Functions(ctx);
+    this.overloads = new Overloads(ctx.names, ctx.hierarchy, ctx.typer::typeOf);
+    this.functions = new Functions(ctx.index, ctx.names, ctx.hierarchy);
   }
 
-  public Fun target(KtCallExpression call) {
-    return resolve(call).target;
+  public @Nullable Fun target(KtCallExpression call) {
+    return resolve(call).target();
   }
 
   public Resolved resolve(KtCallExpression call) {
@@ -69,7 +56,7 @@ public final class CallResolver {
     if (known != null) {
       return known;
     }
-    memo.put(call, NONE);
+    memo.put(call, Resolved.NONE);
     Resolved result = compute(call);
     memo.put(call, result);
     return result;
@@ -78,177 +65,149 @@ public final class CallResolver {
   private Resolved compute(KtCallExpression call) {
     String name = Ps.name(call);
     if (name == null) {
-      return NONE;
+      return Resolved.NONE;
     }
-    Site site = new Site(name, Arity.args(call), ctx.sourceOf(call));
+    Site site = new Site(name, Arity.args(call.getValueArguments()), ctx.sourceOf(call));
     KtExpression receiver = Ps.receiverOf(call);
     return receiver == null ? bare(call, site) : qualified(site, receiver);
   }
 
   private Resolved qualified(Site site, KtExpression receiver) {
-    Owner staticOwner = ctx.typer.staticOwner(receiver);
+    Owner staticOwner = ctx.bindings.staticOwner(receiver);
     if (staticOwner != null) {
       return staticCall(staticOwner, site);
     }
     Ty type = ctx.typer.typeOf(receiver);
-    if (type.project()) {
-      return memberCall(type, site);
-    }
-    return type.known() ? extension(type, site) : NONE;
+    return type.owner == null ? extension(type, site) : memberCall(type, type.owner, site);
   }
 
   private Resolved staticCall(Owner staticOwner, Site site) {
-    Owner holder = ctx.typer.objectOwner(staticOwner);
-    Fun found = holder == null ? null : overloads.pick(ctx.members.funs(holder, site.name()), site.args());
-    if (found != null) {
-      return new Resolved(found, null, false);
-    }
+    Owner holder = staticOwner.instance();
+    List<Fun> members = holder == null ? List.of() : ctx.members.funs(holder, site.name());
+    Fun found = overloads.pick(members, site.args());
     Owner nested = staticOwner.nested.get(site.name());
-    boolean shadowed = holder != null && !ctx.members.funs(holder, site.name()).isEmpty();
-    return nested == null || shadowed ? NONE : constructor(nested, site.args());
+    return found == null && nested != null && members.isEmpty()
+        ? constructor(nested, site.args())
+        : Resolved.to(found);
   }
 
-  private Resolved memberCall(Ty type, Site site) {
-    Fun member = overloads.pick(ctx.members.funs(type.owner, site.name()), site.args());
-    if (member != null) {
-      return new Resolved(member, null, false);
-    }
-    if (ctx.members.prop(type.owner, site.name()) != null) {
-      return NONE;
-    }
-    boolean bindable = overloads.anyBindable(ctx.members.funs(type.owner, site.name()), site.args());
-    return bindable ? NONE : extension(type, site);
+  private Resolved memberCall(Ty type, Owner owner, Site site) {
+    List<Fun> members = ctx.members.funs(owner, site.name());
+    boolean shadowed =
+        ctx.members.prop(owner, site.name()) != null || Overloads.anyBindable(members, site.args());
+    Fun member = overloads.pick(members, site.args());
+    return shadowed ? Resolved.to(member) : extension(type, site);
+  }
+
+  private Resolved extension(Ty receiver, Site site) {
+    return Resolved.to(functions.extension(receiver, site));
   }
 
   private Resolved bare(KtCallExpression call, Site site) {
-    if (localFunction(call, site.name())) {
-      return NONE;
+    if (declaredLocally(call, site.name())) {
+      return Resolved.NONE;
     }
-    Resolved implicit = implicitReceiver(call, site);
-    if (implicit != null) {
-      return implicit;
+    Resolved found = onImplicitReceiver(call, site);
+    if (found != null) {
+      return found;
     }
-    for (Bindings.Level level : ctx.bindings.levels(call)) {
-      Resolved found = atLevel(level, site);
+    Bindings.Enclosing enclosing = ctx.bindings.enclosing(call);
+    for (Bindings.Level level : enclosing.levels()) {
+      found =
+          level instanceof TypeLevel type
+              ? inType(type, site)
+              : onReceiver((ExtensionLevel) level, site);
       if (found != null) {
-        return found;
+        return level.blurred() ? Resolved.NONE : found;
       }
     }
-    return levelsBlurred(call) ? NONE : topLevel(call, site);
+    return enclosing.blurred() ? Resolved.NONE : topLevel(call, site);
   }
 
-  private Resolved implicitReceiver(KtCallExpression call, Site site) {
-    KtLambdaExpression lambda = receiverLambda(call);
-    KtExpression receiver = lambda == null ? null : ctx.lambdas.implicitReceiver(lambda);
-    Ty type = receiver == null ? Ty.UNKNOWN : ctx.typer.typeOf(receiver);
-    if (!type.project()) {
+  private static boolean declaredLocally(KtCallExpression call, String name) {
+    for (PsiElement p = call.getParent(); p != null; p = p.getParent()) {
+      if (p instanceof KtBlockExpression block && Ps.declaresFunction(block, name)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private @Nullable Resolved onImplicitReceiver(KtCallExpression call, Site site) {
+    KtExpression receiver = implicitReceiver(call);
+    Owner owner = ctx.typer.typeOf(receiver).owner;
+    if (receiver == null || owner == null) {
       return null;
     }
-    List<Fun> members = ctx.members.funs(type.owner, site.name());
-    Fun found = overloads.pick(members, site.args());
+    Fun found = overloads.pick(ctx.members.funs(owner, site.name()), site.args());
     if (found != null) {
-      return Resolved.through(found, receiver);
+      return new Resolved(found, null, false, new Implicit(receiver, false));
     }
-    boolean member = !members.isEmpty() || ctx.members.prop(type.owner, site.name()) != null
-        || ctx.hierarchy.external(type.owner);
-    return member ? Resolved.hidden(receiver) : null;
+    return mayHave(owner, site.name())
+        ? new Resolved(null, null, false, new Implicit(receiver, true))
+        : null;
   }
 
-  private KtLambdaExpression receiverLambda(KtCallExpression call) {
+  private @Nullable KtExpression implicitReceiver(KtCallExpression call) {
     for (PsiElement p = call.getParent(); p != null; p = p.getParent()) {
-      if (p instanceof KtLambdaExpression && ctx.lambdas.receiver((KtLambdaExpression) p)) {
-        return (KtLambdaExpression) p;
+      if (p instanceof KtLambdaExpression lambda && ctx.lambdas.receiver(lambda)) {
+        return Lambdas.implicitReceiver(lambda);
       }
     }
     return null;
   }
 
-  private Resolved atLevel(Bindings.Level level, Site site) {
-    if (level.extension() != null) {
-      return receiverCall(level, site);
-    }
+  private boolean mayHave(Owner owner, String name) {
+    return ctx.members.hasMember(owner, name) || ctx.hierarchy.external(owner);
+  }
+
+  private @Nullable Resolved inType(TypeLevel level, Site site) {
     Owner owner = level.owner();
-    if (!level.instance() && !(owner.psi instanceof KtObjectDeclaration)) {
-      return companionCall(owner, site, level.blurred());
-    }
-    List<Fun> members = ctx.members.funs(owner, site.name());
-    Fun found = overloads.pick(members, site.args());
-    if (found != null) {
-      return level.blurred() ? NONE : new Resolved(found, null, level.thisLevel());
-    }
-    if (!members.isEmpty() || ctx.members.prop(owner, site.name()) != null || ctx.hierarchy.external(owner)) {
-      return NONE;
-    }
-    return companionCall(owner, site, level.blurred());
-  }
-
-  private boolean levelsBlurred(KtCallExpression call) {
-    for (PsiElement p = call.getParent(); p != null; p = p.getParent()) {
-      if (p instanceof KtLambdaExpression && ctx.lambdas.receiver((KtLambdaExpression) p)
-          || p instanceof KtObjectLiteralExpression) {
-        return true;
+    if (level.holdsInstance()) {
+      Fun found = overloads.pick(ctx.members.funs(owner, site.name()), site.args());
+      if (found != null) {
+        return new Resolved(found, null, level.innermost(), null);
       }
-      if (p instanceof KtClassOrObject && ctx.index.byPsi.get(p) == null) {
-        return true;
+      if (mayHave(owner, site.name())) {
+        return Resolved.NONE;
       }
     }
-    return false;
+    Owner companion = owner.companion();
+    Fun shared =
+        companion == null
+            ? null
+            : overloads.pick(ctx.members.funs(companion, site.name()), site.args());
+    return shared == null ? null : Resolved.to(shared);
   }
 
-  private Resolved companionCall(Owner owner, Site site, boolean blurred) {
-    if (owner.companion == null) {
-      return null;
+  private @Nullable Resolved onReceiver(ExtensionLevel level, Site site) {
+    Owner receiver = ctx.names.resolve(level.receiver(), site.source()).owner;
+    if (receiver == null) {
+      return Resolved.NONE;
     }
-    Fun found = overloads.pick(ctx.members.funs(owner.companion, site.name()), site.args());
-    return found == null ? null : blurred ? NONE : new Resolved(found, null, false);
-  }
-
-  private Resolved receiverCall(Bindings.Level level, Site site) {
-    Ty receiver = ctx.names.resolve(level.extension().getReceiverTypeReference(), site.source());
-    if (!receiver.project()) {
-      return NONE;
-    }
-    List<Fun> members = ctx.members.funs(receiver.owner, site.name());
+    List<Fun> members = ctx.members.funs(receiver, site.name());
     Fun found = overloads.pick(members, site.args());
     if (found != null) {
-      return level.blurred() ? NONE : new Resolved(found, null, true);
+      return new Resolved(found, null, true, null);
     }
-    return !members.isEmpty() || ctx.hierarchy.external(receiver.owner) ? NONE : null;
+    boolean unseen = !members.isEmpty() || ctx.hierarchy.external(receiver);
+    return unseen ? Resolved.NONE : null;
   }
 
-  public List<Fun> plainTopLevel(String name, Source source) {
+  List<Fun> plainTopLevel(String name, Source source) {
     return functions.plain(name, source);
-  }
-
-  private Resolved extension(Ty receiver, Site site) {
-    Fun found = functions.extension(receiver, site);
-    return found == null ? NONE : new Resolved(found, null, false);
   }
 
   private Resolved topLevel(KtCallExpression call, Site site) {
     List<Fun> plain = plainTopLevel(site.name(), site.source());
     Owner type = ctx.names.lookup(site.name(), call, site.source());
-    boolean isType = type != null && !type.module() && ctx.typer.constructible(type);
-    if (isType && !plain.isEmpty()) {
-      return NONE;
+    if (type != null && type.constructible()) {
+      return plain.isEmpty() ? constructor(type, site.args()) : Resolved.NONE;
     }
-    if (isType) {
-      return constructor(type, site.args());
-    }
-    Fun found = overloads.pick(plain, site.args());
-    return found == null ? NONE : new Resolved(found, null, false);
+    return Resolved.to(overloads.pick(plain, site.args()));
   }
 
   public Resolved constructor(Owner type, List<Arity.Arg> args) {
-    return new Resolved(overloads.pick(type.constructors, args), type, false);
-  }
-
-  private boolean localFunction(KtCallExpression call, String name) {
-    for (PsiElement p = call.getParent(); p != null; p = p.getParent()) {
-      if (p instanceof KtBlockExpression && Ps.declaresFunction((KtBlockExpression) p, name)) {
-        return true;
-      }
-    }
-    return false;
+    return new Resolved(overloads.pick(type.constructors, args), type, false, null);
   }
 }

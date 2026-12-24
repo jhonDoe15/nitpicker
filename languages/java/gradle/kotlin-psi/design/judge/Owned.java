@@ -1,9 +1,8 @@
 package nitpicker.kotlinpsi.design.judge;
 
-import nitpicker.kotlinpsi.design.Ctx;
+import nitpicker.kotlinpsi.design.declare.Mutables;
 import nitpicker.kotlinpsi.design.model.Prop;
-import nitpicker.kotlinpsi.design.resolve.Binding;
-import nitpicker.kotlinpsi.design.syntax.Mutables;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -13,16 +12,8 @@ import org.jetbrains.kotlin.psi.*;
 public final class Owned {
   private Owned() {}
 
-  public static boolean created(Prop prop) {
-    if (prop.delegated) {
-      KtExpression delegate = prop.psi instanceof KtProperty ? ((KtProperty) prop.psi).getDelegateExpression() : null;
-      return Mutables.lazyCreated(prop.owner.source, delegate);
-    }
-    return Mutables.created(prop.owner.source, prop.init);
-  }
-
   public static boolean mutable(Ctx ctx, Prop prop) {
-    if (!prop.field || !created(prop)) {
+    if (!prop.field || !Mutables.created(prop)) {
       return false;
     }
     return !prop.isVar || onlyMutableAssigned(ctx, prop);
@@ -49,8 +40,7 @@ public final class Owned {
     }
     KtExpression left = Ps.parens(expression.getLeft());
     if (left instanceof KtNameReferenceExpression) {
-      Binding binding = ctx.bindings.bind((KtNameReferenceExpression) left);
-      return binding.kind == Binding.Kind.FIELD && !binding.receiver && binding.prop == prop;
+      return ctx.bindings.bind((KtNameReferenceExpression) left).field() == prop;
     }
     return left instanceof KtDotQualifiedExpression && onThis((KtDotQualifiedExpression) left, prop);
   }

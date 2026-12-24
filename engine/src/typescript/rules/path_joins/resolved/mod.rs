@@ -1,13 +1,17 @@
 //! `resolved-paths.mts`: `const real = realpathSync(joined)` followed, after nothing but path values, by a
-//! check that leaves when `real` is outside and reaches it in no other way first.
+//! check that leaves when `real` is outside and reaches it in no other way first, or by an `if` that is the only
+//! place that uses it once it is known to be inside.
+mod bindings;
+
 use super::Scope;
-use super::containment::{Check, EXITS};
+use super::containment::{Check, Containment, EXITS};
 use super::guard_calls::calls_throwing_guard;
 use super::references::references_of;
 use super::text_of;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
+use oxc_semantic::SymbolId;
 
 fn within(node: Node, outer: Node) -> bool {
     node.start() >= outer.start() && node.end() <= outer.end()
@@ -15,6 +19,10 @@ fn within(node: Node, outer: Node) -> bool {
 
 fn is_handed_on(identifier: Node) -> bool {
     identifier.parent().is_some_and(|parent| parent.is("CallExpression") && parent.nodes("arguments").contains(&identifier))
+}
+
+fn branch_of(guard: Node) -> Option<(Node, Node)> {
+    guard.is("IfStatement").then(|| Some((guard.node("test")?, guard.node("consequent")?))).flatten()
 }
 
 impl<'s> Scope<'_, '_, 's> {
@@ -52,33 +60,62 @@ impl<'s> Scope<'_, '_, 's> {
             })
     }
 
-    fn uses_before_known_inside(&self, check: &Check<'_, '_, '_, 's>, guard: Node<'s>) -> bool {
-        let (Some(test), Some(consequent)) = (guard.node("test").filter(|_| guard.is("IfStatement")), guard.node("consequent")) else { return false };
-        let operands = check.outside_operands(test);
+    fn uses_early(&self, check: &Check<'_, '_, '_, 's>, test: Node<'s>, wanted: Containment) -> bool {
+        let operands = check.check_operands(test, wanted);
         let last_check = operands.iter().rposition(|(_, checks)| *checks).unwrap_or(0);
         let early: Vec<Node> = operands[..last_check].iter().filter(|(_, checks)| !checks).map(|(node, _)| *node).collect();
-        references_of(self.scopes, check.variable).into_iter().any(|(reference, _)| {
-            let identifier = reference.identifier;
-            early.iter().any(|node| within(identifier, *node)) || (within(identifier, consequent) && is_handed_on(identifier))
-        })
+        references_of(self.scopes, check.variable)
+            .into_iter()
+            .any(|(reference, _)| early.iter().any(|node| within(reference.identifier, *node)))
+    }
+
+    fn uses_before_known_inside(&self, check: &Check<'_, '_, '_, 's>, guard: Node<'s>) -> bool {
+        let Some((test, consequent)) = branch_of(guard) else { return false };
+        self.uses_early(check, test, Containment::Outside)
+            || references_of(self.scopes, check.variable)
+                .into_iter()
+                .any(|(reference, _)| within(reference.identifier, consequent) && is_handed_on(reference.identifier))
+    }
+
+    /// The variable and the constants between it and its check that are built from it.
+    fn derived_from(&self, variable: SymbolId, statements: &[Node<'s>]) -> Vec<SymbolId> {
+        let mut derived = vec![variable];
+        for declarator in statements.iter().flat_map(|statement| statement.nodes("declarations")) {
+            let Some(init) = declarator.node("init") else { continue };
+            let reads = derived.iter().any(|known| {
+                references_of(self.scopes, *known).into_iter().any(|(reference, _)| within(reference.identifier, init))
+            });
+            let declared = declarator.node("id").and_then(|id| variable_of(self.scopes, id));
+            derived.extend(declared.filter(|_| reads));
+        }
+        derived
+    }
+
+    fn used_only_inside(&self, check: &Check<'_, '_, '_, 's>, guard: Node<'s>, derived: &[SymbolId], resolved: Node<'s>) -> bool {
+        let Some((test, consequent)) = branch_of(guard) else { return false };
+        check.proves(test, Containment::Inside)
+            && !self.uses_early(check, test, Containment::Inside)
+            && derived.iter().flat_map(|known| references_of(self.scopes, *known)).all(|(reference, _)| {
+                let start = reference.identifier.start();
+                (resolved.start() <= start && start < test.end()) || within(reference.identifier, consequent)
+            })
     }
 
     pub fn is_checked_once_resolved(&self, sink: Node<'s>, argument: Node<'s>) -> bool {
         if self.realpath_name(sink).is_none() || sink.list("arguments").first().copied().flatten() != Some(argument) {
             return false;
         }
-        let value = sink.parent().filter(|parent| parent.is("AwaitExpression")).unwrap_or(sink);
-        let Some(declarator) = value.parent().filter(|parent| parent.is("VariableDeclarator")) else { return false };
-        let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else { return false };
-        let constant = |declaration: &Node| text_of(*declaration, "kind").as_deref() == Some("const") && declaration.nodes("declarations").len() == 1;
-        let Some(declaration) = declarator.parent().filter(constant) else { return false };
-        let (Some(variable), Some(block)) = (variable_of(self.scopes, id), declaration.parent()) else { return false };
+        let Some((variable, statement)) = self.bound_once(sink) else { return false };
+        let Some(block) = statement.parent() else { return false };
         let statements = block.nodes(if block.is("SwitchCase") { "consequent" } else { "body" });
-        let Some(at) = statements.iter().position(|statement| *statement == declaration) else { return false };
+        let Some(at) = statements.iter().position(|known| *known == statement) else { return false };
         let check = Check { scope: self, variable };
-        let guard = statements[at + 1..].iter().find(|statement| !self.only_derives_paths(**statement));
-        guard.is_some_and(|guard| {
-            (check.leaves_when_outside(*guard, &EXITS) || calls_throwing_guard(&check, *guard)) && !self.uses_before_known_inside(&check, *guard)
-        })
+        let later = &statements[at + 1..];
+        let Some(at) = later.iter().position(|statement| !self.only_derives_paths(*statement)) else { return false };
+        let guard = later[at];
+        if check.leaves_when_outside(guard, &EXITS) || calls_throwing_guard(&check, guard) {
+            return !self.uses_before_known_inside(&check, guard);
+        }
+        self.used_only_inside(&check, guard, &self.derived_from(variable, &later[..at]), statement)
     }
 }
