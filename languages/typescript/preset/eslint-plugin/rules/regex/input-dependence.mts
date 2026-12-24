@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, stringValue, type SourceContext } from '../analysis/constant-resolution.mts';
-import { isNode, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -44,20 +44,10 @@ function isEscape(node: Node): boolean {
   return isNamedEscape(node) || isRegExpEscape(node) || isInlineEscape(node);
 }
 
-function valueChildren(visitorKeys: SourceCode['visitorKeys'], node: Node): Node[] {
+function valueChildren(node: Node): Node[] {
   return node.type === AST_NODE_TYPES.ConditionalExpression
     ? [node.consequent, node.alternate]
-    : childNodes(visitorKeys, node);
-}
-
-function childNodes(visitorKeys: SourceCode['visitorKeys'], node: Node): Node[] {
-  const keys = visitorKeys[node.type] ?? [];
-  return keys
-    .flatMap((key): unknown[] => {
-      const child: unknown = Reflect.get(node, key) ?? [];
-      return Array.isArray(child) ? child : [child];
-    })
-    .filter(isNode);
+    : nodeChildren(node);
 }
 
 function isNameOnly(parent: Node | undefined, node: Node): boolean {
@@ -69,10 +59,7 @@ function isNameOnly(parent: Node | undefined, node: Node): boolean {
   );
 }
 
-function referencedIdentifiers(
-  visitorKeys: SourceCode['visitorKeys'],
-  root: Node,
-): TSESTree.Identifier[] | undefined {
+function referencedIdentifiers(root: Node): TSESTree.Identifier[] | undefined {
   const pending: { node: Node; parent: Node | undefined }[] = [{ node: root, parent: undefined }];
   const identifiers: TSESTree.Identifier[] = [];
   for (const { node, parent } of pending) {
@@ -84,7 +71,7 @@ function referencedIdentifiers(
     }
     appendAll(
       pending,
-      valueChildren(visitorKeys, node).map((child) => ({ node: child, parent: node })),
+      valueChildren(node).map((child) => ({ node: child, parent: node })),
     );
   }
   return identifiers;
@@ -102,6 +89,11 @@ function boundValue(definition: TSESLint.Scope.Definitions.VariableDefinition): 
     : undefined;
 }
 
+function parameterValue(node: Parameters<typeof callbackReceiverOf>[0]): Next {
+  const receiver = callbackReceiverOf(node);
+  return receiver === undefined ? { input: true } : { value: receiver };
+}
+
 function nextValue(context: SourceContext, identifier: TSESTree.Identifier): Next {
   const variable = findVariable(context, identifier, identifier.name);
   const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
@@ -109,8 +101,7 @@ function nextValue(context: SourceContext, identifier: TSESTree.Identifier): Nex
     return {};
   }
   if (definition.type === DefinitionType.Parameter) {
-    const receiver = callbackReceiverOf(definition.node);
-    return receiver === undefined ? { input: true } : { value: receiver };
+    return parameterValue(definition.node);
   }
   if (definition.type !== DefinitionType.Variable || MODULE_SCOPES.has(variable.scope.type)) {
     return {};
@@ -119,8 +110,7 @@ function nextValue(context: SourceContext, identifier: TSESTree.Identifier): Nex
 }
 
 function nextNodes(context: SourceContext, current: Node, depth: number): Next[] {
-  const identifiers =
-    depth > MAX_DEPTH ? [] : referencedIdentifiers(context.sourceCode.visitorKeys, current);
+  const identifiers = depth > MAX_DEPTH ? [] : referencedIdentifiers(current);
   return (identifiers ?? []).map((identifier) => nextValue(context, identifier));
 }
 

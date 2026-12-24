@@ -2,6 +2,7 @@ import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-es
 import type TypeScript from 'typescript';
 import { chainOf } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { moduleOfFile } from './emitter-creations.mts';
 import {
   isChainableMethod,
@@ -25,15 +26,14 @@ type IdentifierParameter = TypeScript.ParameterDeclaration & {
 type BodiedFunction = TypeScript.FunctionLikeDeclaration & { readonly body: TypeScript.Node };
 
 function chainedReceiver(expression: TypeScript.Expression): TypeScript.Expression {
-  return (
-    chainOf<TypeScript.Expression>(expression, (current) =>
-      ts.isCallExpression(current) &&
-      ts.isPropertyAccessExpression(current.expression) &&
-      isChainableMethod(current.expression.name.text)
-        ? current.expression.expression
-        : undefined,
-    ).at(-1) ?? expression
+  const chain = chainOf<TypeScript.Expression>(expression, (current) =>
+    ts.isCallExpression(current) &&
+    ts.isPropertyAccessExpression(current.expression) &&
+    isChainableMethod(current.expression.name.text)
+      ? current.expression.expression
+      : undefined,
   );
+  return lastOf(chain, expression);
 }
 
 function tsNameOf(expression: TypeScript.Expression): string | undefined {

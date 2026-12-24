@@ -7,15 +7,19 @@ import { isCommentValue, isFileText } from './file-text.mts';
 const LINE_ENDING_AWARE = /\\r|\\u2028|EOL|splitlines|\blines\(/u;
 const SEARCHES = new Set(['indexOf', 'lastIndexOf']);
 
+function isNewlineLiteral(node: TSESTree.Literal): boolean {
+  return (
+    node.value === '\n' ||
+    ('regex' in node && node.regex.pattern === '\\n' && node.regex.flags === '')
+  );
+}
+
 function isNewlineArgument(node: TSESTree.Node | undefined): boolean {
   if (node === undefined) {
     return false;
   }
   if (node.type === AST_NODE_TYPES.Literal) {
-    return (
-      node.value === '\n' ||
-      ('regex' in node && node.regex.pattern === '\\n' && node.regex.flags === '')
-    );
+    return isNewlineLiteral(node);
   }
   return (
     node.type === AST_NODE_TYPES.TemplateLiteral &&

@@ -22,6 +22,7 @@ import {
   typeormDeclaration,
   type Relation,
 } from './relations/typeorm-schema.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 
 type Services = ParserServicesWithTypeInformation;
 export type QueryOrigin = {
@@ -58,25 +59,42 @@ export function lazyRelation(services: Services, member: TSESTree.Node): Relatio
   return tsLazyRelation(services.program, services.esTreeNodeToTSNodeMap.get(member));
 }
 
+function parameterSymbol(
+  checker: TypeScript.TypeChecker,
+  fn: TsFunction,
+  index: number,
+): TypeScript.Symbol | undefined {
+  const name = fn.parameters[index]?.name;
+  return name !== undefined && ts.isIdentifier(name)
+    ? checker.getSymbolAtLocation(name)
+    : undefined;
+}
+
+function relationAt(
+  program: TypeScript.Program,
+  node: TypeScript.Node,
+  parameter: TypeScript.Symbol | undefined,
+): (Relation & { readonly access: string }) | undefined {
+  if (!ts.isAwaitExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+    return undefined;
+  }
+  const member = node.expression;
+  const owner = program.getTypeChecker().getSymbolAtLocation(member.expression);
+  const relation = owner === parameter ? tsLazyRelation(program, member) : undefined;
+  return relation === undefined ? undefined : { ...relation, access: member.getText() };
+}
+
 function awaitedRelation(
   program: TypeScript.Program,
   fn: TsFunction,
   index: number,
 ): (Relation & { readonly access: string }) | undefined {
-  const name = fn.parameters[index]?.name;
-  const checker = program.getTypeChecker();
-  const parameter =
-    name !== undefined && ts.isIdentifier(name) ? checker.getSymbolAtLocation(name) : undefined;
+  const parameter = parameterSymbol(program.getTypeChecker(), fn, index);
   const pending: TypeScript.Node[] = parameter === undefined ? [] : [fn.body];
   for (const node of pending) {
-    const member = ts.isAwaitExpression(node) ? node.expression : undefined;
-    const isParameter =
-      member !== undefined &&
-      ts.isPropertyAccessExpression(member) &&
-      checker.getSymbolAtLocation(member.expression) === parameter;
-    const relation = isParameter ? tsLazyRelation(program, member) : undefined;
-    if (relation !== undefined && member !== undefined) {
-      return { ...relation, access: member.getText() };
+    const found = relationAt(program, node, parameter);
+    if (found !== undefined) {
+      return found;
     }
     ts.forEachChild(node, (child) => {
       pending.push(child);
@@ -127,6 +145,14 @@ function queryCall(
   return value?.type === AST_NODE_TYPES.Identifier ? constantQuery(context, value, loop) : value;
 }
 
+function isFinder(method: string): boolean {
+  return FINDERS.has(method) || WHERE_FINDERS.has(method) || method === 'getMany';
+}
+
+function isManagerMethod(declaration: TypeScript.Declaration): boolean {
+  return fieldOf(fieldOf(parentOf(declaration), 'name'), 'text') === 'EntityManager';
+}
+
 export function originQuery(
   context: Context,
   services: Services,
@@ -140,21 +166,16 @@ export function originQuery(
   if (callee.computed) {
     return undefined;
   }
-  const method = nameOf(callee.property) ?? '';
-  const known = FINDERS.has(method) || WHERE_FINDERS.has(method) || method === 'getMany';
+  const method = String(nameOf(callee.property));
   const checker = services.program.getTypeChecker();
-  const declaration = known
+  const declaration = isFinder(method)
     ? typeormDeclaration(checker, services.esTreeNodeToTSNodeMap.get(callee.property))
     : undefined;
   if (declaration === undefined) {
     return undefined;
   }
-  const owner = parentOf(declaration);
-  const managed =
-    owner !== undefined &&
-    (ts.isClassLike(owner) || ts.isInterfaceDeclaration(owner)) &&
-    owner.name?.text === 'EntityManager';
-  return { call, method, label: estreeCallView(call, undefined).label, options: managed ? 1 : 0 };
+  const options = isManagerMethod(declaration) ? 1 : 0;
+  return { call, method, label: estreeCallView(call, undefined).label, options };
 }
 
 function namesRelation(element: TSESTree.Node | undefined, relation: string): boolean {

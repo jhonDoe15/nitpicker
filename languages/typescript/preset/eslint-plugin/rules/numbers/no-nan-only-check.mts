@@ -5,6 +5,7 @@ import {
   soleInitializer,
   unwrap,
 } from '../support/flow/guard-forms.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'nanOnly';
 
@@ -21,17 +22,20 @@ const GUARD_PARENTS = new Set<string>([
 ]);
 const FINITE_CHECK = /isFinite|Infinity|parseInt|Math\.(?:min|max)\(|Number\.is(?:Safe)?Integer/u;
 
+function numberMethod(callee: TSESTree.Node): string | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.Identifier &&
+    callee.object.name === NUMBER &&
+    callee.property.type === AST_NODE_TYPES.Identifier
+    ? callee.property.name
+    : undefined;
+}
+
 function nanArgument(node: TSESTree.CallExpression): TSESTree.Node | undefined {
   const { callee } = node;
   const global = callee.type === AST_NODE_TYPES.Identifier && callee.name === 'isNaN';
-  const member =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    callee.object.name === NUMBER &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'isNaN';
   const [argument] = node.arguments;
-  return (global || member) && node.arguments.length === 1 && argument !== undefined
+  return (global || numberMethod(callee) === 'isNaN') && node.arguments.length === 1
     ? argument
     : undefined;
 }
@@ -60,15 +64,9 @@ function probedName(node: TSESTree.Node): string | undefined {
   return inner?.type === AST_NODE_TYPES.Identifier ? inner.name : undefined;
 }
 
-function isFilterProbe(node: TSESTree.Node): boolean {
-  const name = probedName(node);
-  const callback = enclosingFunction(node);
+function isFirstFilterArgument(callback: TSESTree.Node): boolean {
   const call = callback.parent;
   return (
-    name !== undefined &&
-    callback.type === AST_NODE_TYPES.ArrowFunctionExpression &&
-    callback.params[0]?.type === AST_NODE_TYPES.Identifier &&
-    callback.params[0].name === name &&
     call?.type === AST_NODE_TYPES.CallExpression &&
     call.arguments[0] === callback &&
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -77,17 +75,34 @@ function isFilterProbe(node: TSESTree.Node): boolean {
   );
 }
 
+function isFilterProbe(node: TSESTree.Node): boolean {
+  const name = probedName(node);
+  const callback = enclosingFunction(node);
+  return (
+    name !== undefined &&
+    callback.type === AST_NODE_TYPES.ArrowFunctionExpression &&
+    callback.params[0]?.type === AST_NODE_TYPES.Identifier &&
+    callback.params[0].name === name &&
+    isFirstFilterArgument(callback)
+  );
+}
+
 function isParse(node: TSESTree.CallExpression): boolean {
   const { callee } = node;
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return PARSER_NAMES.has(callee.name);
   }
+  return numberMethod(callee) === 'parseFloat';
+}
+
+function binaryCanBeInfinite(value: TSESTree.BinaryExpression): boolean {
+  if (value.operator === '/') {
+    return !isNonZeroLiteral(value.right);
+  }
   return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    callee.object.name === NUMBER &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'parseFloat'
+    (value.operator === '*' || value.operator === '**') &&
+    !isLiteral(value.left) &&
+    !isLiteral(value.right)
   );
 }
 
@@ -99,46 +114,40 @@ function canBeInfinite(node: TSESTree.Node): boolean {
   if (value.type === AST_NODE_TYPES.UnaryExpression) {
     return value.operator === '+' && !isLiteral(value.argument) && !isDateCast(value.argument);
   }
-  if (value.type !== AST_NODE_TYPES.BinaryExpression) {
-    return false;
-  }
-  if (value.operator === '/') {
-    return !isNonZeroLiteral(value.right);
-  }
-  return (
-    (value.operator === '*' || value.operator === '**') &&
-    !isLiteral(value.left) &&
-    !isLiteral(value.right)
-  );
+  return value.type === AST_NODE_TYPES.BinaryExpression && binaryCanBeInfinite(value);
 }
 
 function isNonZeroLiteral(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'number' && node.value !== 0;
 }
 
-function isGuardPosition(node: TSESTree.Node): boolean {
-  const chain = [node];
-  for (const current of chain) {
-    const above = current.parent;
-    if (
-      above !== undefined &&
-      ((above.type === AST_NODE_TYPES.UnaryExpression && above.operator === '!') ||
-        above.type === AST_NODE_TYPES.LogicalExpression)
-    ) {
-      chain.push(above);
-    }
-  }
-  const top = chain.at(-1) ?? node;
-  const { parent } = top;
-  if (parent === undefined || !GUARD_PARENTS.has(parent.type)) {
-    return false;
-  }
-  return !(
+function isWrapper(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === '!') ||
+    node.type === AST_NODE_TYPES.LogicalExpression
+  );
+}
+
+function isUntestedPart(parent: TSESTree.Node, top: TSESTree.Node): boolean {
+  return (
     (parent.type === AST_NODE_TYPES.IfStatement ||
       parent.type === AST_NODE_TYPES.ConditionalExpression ||
       parent.type === AST_NODE_TYPES.WhileStatement) &&
     parent.test !== top
   );
+}
+
+function isGuardPosition(node: TSESTree.Node): boolean {
+  const chain = [node];
+  for (const current of chain) {
+    const above = current.parent;
+    if (above !== undefined && isWrapper(above)) {
+      chain.push(above);
+    }
+  }
+  const top = lastOf(chain, node);
+  const { parent } = top;
+  return parent !== undefined && GUARD_PARENTS.has(parent.type) && !isUntestedPart(parent, top);
 }
 
 function enclosingFunction(node: TSESTree.Node): TSESTree.Node {
@@ -165,6 +174,24 @@ function isBounded(text: string, name: string): boolean {
   return new RegExp(`\\b${escaped}\\b\\s*[<>]|[<>]=?\\s*${escaped}\\b`, 'u').test(text);
 }
 
+function reportedName(
+  context: Readonly<TSESLint.RuleContext<MessageId, readonly unknown[]>>,
+  node: TSESTree.CallExpression,
+  argument: TSESTree.Node,
+): string | undefined {
+  const source =
+    argument.type === AST_NODE_TYPES.Identifier ? soleInitializer(context, argument) : argument;
+  if (source === undefined || !canBeInfinite(source) || isFilterProbe(argument)) {
+    return undefined;
+  }
+  const text = context.sourceCode.getText(enclosingFunction(node));
+  const name = context.sourceCode.getText(argument);
+  const checked =
+    FINITE_CHECK.test(text) ||
+    (argument.type === AST_NODE_TYPES.Identifier && isBounded(text, name));
+  return checked ? undefined : name;
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -184,22 +211,10 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         if (argument === undefined || !isGuardPosition(node)) {
           return;
         }
-        const source =
-          argument.type === AST_NODE_TYPES.Identifier
-            ? soleInitializer(context, argument)
-            : argument;
-        if (source === undefined || !canBeInfinite(source) || isFilterProbe(argument)) {
-          return;
+        const name = reportedName(context, node, argument);
+        if (name !== undefined) {
+          context.report({ node, messageId: 'nanOnly', data: { name } });
         }
-        const text = context.sourceCode.getText(enclosingFunction(node));
-        const name = context.sourceCode.getText(argument);
-        if (
-          FINITE_CHECK.test(text) ||
-          (argument.type === AST_NODE_TYPES.Identifier && isBounded(text, name))
-        ) {
-          return;
-        }
-        context.report({ node, messageId: 'nanOnly', data: { name } });
       },
     };
   },

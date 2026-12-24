@@ -27,6 +27,11 @@ tester.run('no-newline-only-line-split', rule, {
     'export const lines = ["a", "b"].join("\\n").split("\\n");',
     `${IMPORT}export function f(path: string) { const text = path; return text.split("\\n"); }`,
     'export const lines = cache.get("x").split("\\n");',
+    `${IMPORT}export const lines = readerFor("utf8")("a.txt").split("\\n");`,
+    `${IMPORT}export const text: string = text.trim(); export const lines = text.split("\\n");`,
+    'export const lines = nodeAt(0).value.split("\\n");',
+    `${IMPORT}export const end = readFileSync("a.txt", "utf8").indexOf();`,
+    `${IMPORT}export const end = readFileSync("a.txt", "utf8").indexOf(\`,\`);`,
   ],
   invalid: [
     flagged(`${IMPORT}export const lines = readFileSync("a.txt", "utf8").split("\\n");`),
@@ -48,6 +53,7 @@ tester.run('no-newline-only-line-split', rule, {
       `${IMPORT}export const text = readFileSync("a.txt", "utf8"); export const end = text.lastIndexOf("\\n");`,
     ),
     flagged(`${IMPORT}export const lines = readFileSync("a.txt", "utf8").split(/\\n/);`),
+    flagged(`${IMPORT}export const end = readFileSync("a.txt", "utf8").indexOf(\`\\n\`);`),
     flagged(
       'export async function load() { return (await Bun.file("a.txt").text()).split("\\n"); }',
     ),

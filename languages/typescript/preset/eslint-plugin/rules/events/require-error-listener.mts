@@ -167,10 +167,8 @@ function checkConnection(scope: EmitterScope, node: CallLike): void {
   if (listener === undefined || socket?.type !== AST_NODE_TYPES.Identifier) {
     return;
   }
-  const variable = scope.context.sourceCode
-    .getDeclaredVariables(listener)
-    .find((entry) => entry.name === socket.name);
-  if (variable !== undefined) {
+  const declared = scope.context.sourceCode.getDeclaredVariables(listener);
+  for (const variable of declared.filter((entry) => entry.name === socket.name)) {
     check(scope, { node: socket, name: socket.name, references: variableReferences(variable) });
   }
 }

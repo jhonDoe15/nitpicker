@@ -4,8 +4,15 @@ import { nameOf } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { chainArguments, chainFrom, outerCalls, type Call } from '../builders/chain-execution.mts';
-import { descendants, isTestedLoop, type LoopNode, type VisitorKeys } from '../loop-shapes.mts';
+import {
+  descendants,
+  isTestedLoop,
+  type TestedLoop,
+  type LoopNode,
+  type VisitorKeys,
+} from '../loop-shapes.mts';
 import { bodyDeclaredNames, itemNames, referencedNames } from './loop-names.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 const PAGE_KEYS = new Set(['take', 'limit', 'batchSize', 'pageSize', 'perPage', 'first', 'size']);
 const PAGE_METHODS = new Set(['take', 'limit', 'top']);
@@ -25,13 +32,12 @@ function isPageKey(node: TSESTree.Node): boolean {
 }
 
 function takesPage(call: Call, visitorKeys: VisitorKeys): boolean {
-  const limited = outerCalls(call).some((outer) => {
-    const callee = outer.type === AST_NODE_TYPES.CallExpression ? outer.callee : undefined;
-    return (
-      callee?.type === AST_NODE_TYPES.MemberExpression &&
-      PAGE_METHODS.has(nameOf(callee.property) ?? '')
-    );
-  });
+  const limited = outerCalls(call).some(
+    (outer) =>
+      outer.type === AST_NODE_TYPES.CallExpression &&
+      outer.callee.type === AST_NODE_TYPES.MemberExpression &&
+      PAGE_METHODS.has(String(nameOf(outer.callee.property))),
+  );
   return (
     limited ||
     chainArguments(call).some((argument) =>
@@ -40,15 +46,20 @@ function takesPage(call: Call, visitorKeys: VisitorKeys): boolean {
   );
 }
 
+function identifierName(node: TSESTree.Node | undefined): string | undefined {
+  return node?.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
+}
+
 function resultName(call: Call): string | undefined {
-  const top = chainFrom(call).at(-1) ?? call;
+  const top = lastOf(chainFrom(call), call);
   const value = top.parent?.type === AST_NODE_TYPES.AwaitExpression ? top.parent : top;
   const holder = value.parent;
   if (holder?.type === AST_NODE_TYPES.VariableDeclarator && holder.init === value) {
-    return holder.id.type === AST_NODE_TYPES.Identifier ? holder.id.name : undefined;
+    return identifierName(holder.id);
   }
-  const target = holder?.type === AST_NODE_TYPES.AssignmentExpression ? holder.left : undefined;
-  return target?.type === AST_NODE_TYPES.Identifier ? target.name : undefined;
+  return identifierName(
+    holder?.type === AST_NODE_TYPES.AssignmentExpression ? holder.left : undefined,
+  );
 }
 
 function measuresEmptiness(test: TSESTree.Node, name: string, visitorKeys: VisitorKeys): boolean {
@@ -77,8 +88,8 @@ function leaves(node: TSESTree.Node, tested: ReadonlySet<string>, keys: VisitorK
   );
 }
 
-function endsOnEmpty(loop: LoopNode, name: string, visitorKeys: VisitorKeys): boolean {
-  const test = 'test' in loop ? (loop.test ?? undefined) : undefined;
+function endsOnEmpty(loop: TestedLoop, name: string, visitorKeys: VisitorKeys): boolean {
+  const test = loop.test ?? undefined;
   const tested = test === undefined ? new Set<string>() : referencedNames(test, visitorKeys);
   if (test !== undefined && measuresEmptiness(test, name, visitorKeys)) {
     return true;
@@ -109,7 +120,7 @@ function usesLoopState(call: Call, loop: LoopNode, visitorKeys: VisitorKeys): bo
   );
 }
 
-function isPageRead(call: Call, loop: LoopNode, visitorKeys: VisitorKeys): string | undefined {
+function isPageRead(call: Call, loop: TestedLoop, visitorKeys: VisitorKeys): string | undefined {
   const name = resultName(call);
   const drains =
     name !== undefined &&
@@ -119,7 +130,7 @@ function isPageRead(call: Call, loop: LoopNode, visitorKeys: VisitorKeys): strin
   return drains ? name : undefined;
 }
 
-function drainResults(loop: LoopNode, visitorKeys: VisitorKeys): ReadonlySet<string> {
+function drainResults(loop: TestedLoop, visitorKeys: VisitorKeys): ReadonlySet<string> {
   return cachedValue(drained, loop, () => {
     const names = descendants(loop.body, visitorKeys, isFunction)
       .filter(isCall)

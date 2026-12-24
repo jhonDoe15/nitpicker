@@ -8,6 +8,7 @@ import { chainOf, depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { booleanParts } from './boolean-leaves.mts';
 import { isNarrowingLeaf } from './narrowing-leaf.mts';
 import { isTestOf } from './test-positions.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Source = Parameters<typeof skeletonOf<undefined>>[1];
 
@@ -48,7 +49,7 @@ function topOf(node: TSESTree.Node): TSESTree.Node {
   const chain = chainOf(node, (current) =>
     isConnective(current.parent) ? current.parent : undefined,
   );
-  return chain.at(-1) ?? node;
+  return lastOf(chain, node);
 }
 
 export const rule: TSESLint.RuleModule<
@@ -72,10 +73,12 @@ export const rule: TSESLint.RuleModule<
   create(context) {
     const { sourceCode } = context;
     const seen = new WeakSet<TSESTree.Node>();
+    const written = ({ range = [0, 0] }: { range?: readonly [number, number] | undefined }) =>
+      sourceCode.text.slice(...range);
     const source: Source = {
       rootContext: undefined,
       children: () => undefined,
-      text: ({ range = [0, 0] }) => singleLine(sourceCode.text.slice(...range)),
+      text: (leaf) => singleLine(written(leaf)),
     };
 
     function check(node: TSESTree.Node): void {
@@ -92,9 +95,7 @@ export const rule: TSESLint.RuleModule<
       });
       if (found !== undefined) {
         const keepsText = !holdsTypeSyntax(top) && sourceCode.getCommentsInside(top).length === 0;
-        const text = renderSkeleton(found.skeleton, undefined, ({ term: leaf }) =>
-          sourceCode.text.slice(...(leaf.range ?? [0, 0])),
-        );
+        const text = renderSkeleton(found.skeleton, undefined, ({ term: leaf }) => written(leaf));
         context.report({
           node: top,
           messageId: 'shorter',

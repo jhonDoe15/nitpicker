@@ -51,6 +51,58 @@ function isLoopCall(node: Call, found: EnclosingLoop, context: Context): boolean
   );
 }
 
+function isExempt(node: Call, found: EnclosingLoop, effect: Effect, context: Context): boolean {
+  return (
+    effect.kind === 'message' ||
+    passesChunk(node, found, context) ||
+    isRelayMark(node, context) ||
+    isEntityFactory(node, context) ||
+    isUnexecutedBuilder(node, context)
+  );
+}
+
+type Repeated = { readonly found: EnclosingLoop; readonly effect: Effect };
+
+function repeatedEffect(node: Call, context: Context): Repeated | undefined {
+  const found = enclosingLoop(node, context);
+  if (found === undefined || !isLoopCall(node, found, context)) {
+    return undefined;
+  }
+  const effect = ioEffect(node, context);
+  return effect === undefined || isExempt(node, found, effect, context)
+    ? undefined
+    : { found, effect };
+}
+
+function report(
+  context: Context,
+  node: Call,
+  descriptor: TSESLint.ReportDescriptor<MessageIds>,
+  advice: Advice,
+): void {
+  const batchable = node.type === AST_NODE_TYPES.CallExpression && isBatchable(advice);
+  const suggestion = batchable ? batchSuggestion(context, node) : undefined;
+  context.report(suggestion === undefined ? descriptor : suggestible(descriptor, suggestion));
+}
+
+function reportRepeated(context: Context, node: Call, { found, effect }: Repeated): void {
+  const concurrent = found.concurrent === true || isPushedForConcurrency(node, context.sourceCode);
+  const reportedByOuter = outerCalls(node).some((outer) => ioKind(outer, context) === effect.kind);
+  if ((concurrent && effect.kind === 'remote') || reportedByOuter) {
+    return;
+  }
+  const advice = adviceOf(node, found, context);
+  const descriptor = {
+    node,
+    messageId: messageIdOf(effect, concurrent, advice),
+    data: {
+      callee: describePath(effect.path),
+      form: batchForm(String(effect.path[0]), calleeOrigin(node, context)?.pkg),
+    },
+  };
+  report(context, node, descriptor, advice);
+}
+
 export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
   meta: {
     type: 'problem',
@@ -64,42 +116,10 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
   },
   create(context) {
     function check(node: Call): void {
-      const { sourceCode } = context;
-      const found = enclosingLoop(node, context);
-      const effect =
-        found !== undefined && isLoopCall(node, found, context)
-          ? ioEffect(node, context)
-          : undefined;
-      const exempt =
-        found === undefined ||
-        effect === undefined ||
-        effect.kind === 'message' ||
-        passesChunk(node, found, context) ||
-        isRelayMark(node, context) ||
-        isEntityFactory(node, context) ||
-        isUnexecutedBuilder(node, context);
-      if (exempt) {
-        return;
+      const repeated = repeatedEffect(node, context);
+      if (repeated !== undefined) {
+        reportRepeated(context, node, repeated);
       }
-      const concurrent = found.concurrent === true || isPushedForConcurrency(node, sourceCode);
-      const reportedByOuter = outerCalls(node).some(
-        (outer) => ioKind(outer, context) === effect.kind,
-      );
-      if ((concurrent && effect.kind === 'remote') || reportedByOuter) {
-        return;
-      }
-      const advice = adviceOf(node, found, context);
-      const descriptor = {
-        node,
-        messageId: messageIdOf(effect, concurrent, advice),
-        data: {
-          callee: describePath(effect.path),
-          form: batchForm(effect.path[0] ?? '', calleeOrigin(node, context)?.pkg),
-        },
-      };
-      const batchable = node.type === AST_NODE_TYPES.CallExpression && isBatchable(advice);
-      const suggestion = batchable ? batchSuggestion(context, node) : undefined;
-      context.report(suggestion === undefined ? descriptor : suggestible(descriptor, suggestion));
     }
     return { CallExpression: check, TaggedTemplateExpression: check };
   },

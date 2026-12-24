@@ -14,9 +14,9 @@ import type { Checker, Finding, Kind, Problem } from '../problem-types.mts';
 import { schemaProblems } from './schema-fields.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
+type Check = { readonly kind: Kind; readonly form: string };
 type Role = {
-  readonly kind?: Kind | undefined;
-  readonly form?: string | undefined;
+  readonly check?: Check | undefined;
   readonly coerces: boolean;
   readonly castsBoolean: boolean;
 };
@@ -88,12 +88,9 @@ function decoratorRole(decorator: TypeScript.Decorator): Role {
     return COERCING;
   }
   if (isFromPackage(call.base, CLASS_VALIDATOR)) {
-    return {
-      kind: call.name === undefined ? undefined : VALIDATOR_KINDS[call.name],
-      form: `@${call.name ?? ''}()`,
-      coerces: false,
-      castsBoolean: false,
-    };
+    const kind = VALIDATOR_KINDS[String(call.name)];
+    const form = `@${String(call.name)}()`;
+    return { ...INERT, check: kind === undefined ? undefined : { kind, form } };
   }
   if (isFromPackage(call.base, CLASS_TRANSFORMER)) {
     return transformerRole(call);
@@ -103,13 +100,12 @@ function decoratorRole(decorator: TypeScript.Decorator): Role {
 
 function propertyProblem(property: TypeScript.PropertyDeclaration): Problem | undefined {
   const roles = decoratorsOf(property).map((decorator) => decoratorRole(decorator));
-  const kinds = roles.filter((role) => role.kind !== undefined);
-  const present = new Set(kinds.map((role) => role.kind));
-  const kind = KIND_ORDER.find((name) => present.has(name));
-  if (kind === undefined || roles.some((role) => role.coerces)) {
+  const checks = roles.map((role) => role.check).filter((check) => check !== undefined);
+  const [first] = KIND_ORDER.flatMap((name) => checks.filter((check) => check.kind === name));
+  if (first === undefined || roles.some((role) => role.coerces)) {
     return undefined;
   }
-  const form = kinds.find((role) => role.kind === kind)?.form ?? '';
+  const { kind, form } = first;
   return kind === BOOLEAN && roles.some((role) => role.castsBoolean)
     ? { kind, cast: true, form: '@Type(() => Boolean)', library: VALIDATOR_PACKAGE }
     : { kind, form, library: VALIDATOR_PACKAGE };
@@ -221,17 +217,20 @@ function aliasedName(declaration: TypeScript.Node | undefined): TypeScript.Entit
     : undefined;
 }
 
+function declaredBy(name: TypeScript.EntityName, checker: Checker): TypeScript.Node | undefined {
+  const identifier = ts.isQualifiedName(name) ? name.right : name;
+  return ts.isIdentifier(identifier) && (checker !== undefined || identifier === name)
+    ? declarationOf(identifier, checker)
+    : undefined;
+}
+
 function classDeclaration(
   name: TypeScript.EntityName,
   checker: Checker,
 ): TypeScript.ClassDeclaration | undefined {
   const pending = [name];
   for (const current of pending) {
-    const identifier = ts.isQualifiedName(current) ? current.right : current;
-    const declaration =
-      ts.isIdentifier(identifier) && (checker !== undefined || identifier === current)
-        ? declarationOf(identifier, checker)
-        : undefined;
+    const declaration = declaredBy(current, checker);
     if (declaration !== undefined && ts.isClassDeclaration(declaration)) {
       return declaration;
     }

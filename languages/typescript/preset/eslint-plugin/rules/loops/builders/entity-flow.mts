@@ -121,40 +121,39 @@ function declaredFlow(
     : undefined;
 }
 
-function operandFlow(parent: TSESTree.Node, node: TSESTree.Node, walk: Walk): Flow {
-  if (parent.type === AST_NODE_TYPES.CallExpression) {
+function operandFlow(parent: TSESTree.Node | undefined, node: TSESTree.Node, walk: Walk): Flow {
+  if (parent?.type === AST_NODE_TYPES.CallExpression) {
     return parent.callee === node ? undefined : argumentFlow(parent, walk.context, walk.seen);
   }
-  if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-    return parent.init === node ? declaredFlow(parent, walk.context, walk.seen) : undefined;
+  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
+    return declaredFlow(parent, walk.context, walk.seen);
   }
-  if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
-    return parent.right === node ? assignedFlow(parent.left, walk.context, walk.seen) : undefined;
-  }
-  return undefined;
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression
+    ? assignedFlow(parent.left, walk.context, walk.seen)
+    : undefined;
+}
+
+function discardedFlow({ operator }: TSESTree.UnaryExpression): Flow {
+  return operator === 'void' ? [] : undefined;
 }
 
 function stepOf(node: TSESTree.Node, first: boolean, walk: Walk): Flow {
   const { parent } = node;
-  if (parent === undefined) {
-    return undefined;
-  }
-  if (WRAPPERS.has(parent.type)) {
+  if (parent !== undefined && WRAPPERS.has(parent.type)) {
     return [parent];
   }
-  if (parent.type === AST_NODE_TYPES.MemberExpression) {
-    return memberFlow(parent, node);
+  switch (parent?.type) {
+    case AST_NODE_TYPES.MemberExpression:
+      return memberFlow(parent, node);
+    case AST_NODE_TYPES.ReturnStatement:
+      return returnFlow(node, first);
+    case AST_NODE_TYPES.ArrowFunctionExpression:
+      return callbackFlow(parent);
+    case AST_NODE_TYPES.UnaryExpression:
+      return discardedFlow(parent);
+    default:
+      return operandFlow(parent, node, walk);
   }
-  if (parent.type === AST_NODE_TYPES.ReturnStatement) {
-    return returnFlow(node, first);
-  }
-  if (parent.type === AST_NODE_TYPES.ArrowFunctionExpression) {
-    return parent.body === node ? callbackFlow(parent) : undefined;
-  }
-  if (parent.type === AST_NODE_TYPES.UnaryExpression) {
-    return parent.operator === 'void' ? [] : undefined;
-  }
-  return operandFlow(parent, node, walk);
 }
 
 export function staysEntity(call: TSESTree.CallExpression, context: Context): boolean {

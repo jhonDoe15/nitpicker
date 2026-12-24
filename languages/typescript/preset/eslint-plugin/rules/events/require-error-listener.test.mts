@@ -128,6 +128,22 @@ const leaks: CaseRow[] = [
     'import tls from "node:tls"; export function serve(options) { return tls.createServer(options, (socket) => { socket.end("bye"); }); }',
     missing('socket'),
   ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path, cached) { const stream = cached || createReadStream(path); stream.resume(); }',
+    missing('stream'),
+  ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path) { const stream = createReadStream(path); use(stream.path); }',
+    missing('stream'),
+  ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path, helpers, key) { const stream = createReadStream(path); helpers[key](stream); factory()(stream); globalUse(stream); }',
+    missing('stream'),
+  ],
+  [
+    'import net from "node:net"; export function serve() { net.createServer().on("connection", (socket) => socket.write("hi")); }',
+    missing('socket'),
+  ],
 ];
 
 tester.run('require-error-listener', rule, {
@@ -171,6 +187,10 @@ tester.run('require-error-listener', rule, {
     'import { createReadStream } from "node:fs"; function watch(stream) { stream.on("error", fail); } export function open(path) { const stream = createReadStream(path); watch(stream); stream.resume(); }',
     'import { spawn } from "node:child_process"; import { supervise } from "./supervise.js"; export function run() { const child = spawn("ls"); supervise(child); }',
     'import { WebSocketServer } from "ws"; export function serve() { const server = new WebSocketServer({ port: 1 }); server.on("connection", (socket) => socket.send("hi")); }',
+    'import { createReadStream } from "node:fs"; export function open(path) { stream = createReadStream(path); }',
+    'import { createReadStream } from "node:fs"; export function open(path) { this.stream = createReadStream(path); }',
+    'import { createReadStream } from "node:fs"; export function open(path, cache) { cache.stream = createReadStream(path); }',
+    'export function serve() { let server; server.on("connection", (socket) => socket.write("hi")); }',
   ],
   invalid: leaks.map(([code, errors]) => ({ code, errors })),
 });
