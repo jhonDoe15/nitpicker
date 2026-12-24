@@ -565,9 +565,26 @@ then read again for every chunk and the message can be long:
 - all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
   where it is emptied afterwards.
 
-It stays silent where the new chunk is tested for the separator before the search, where bytes are joined only once
-enough have arrived, where the length is remembered, where a limit of at most 1 MiB (or one the file does not show)
-stops, leaves or cuts, and in test files. A stream handed on through another file is not followed.
+Names are resolved by symbol: a variable that holds a length, or a function of the file that returns or is handed
+one, says nothing about another of the same name. Members of other objects than `this` are matched by their name. A
+number read with `Number`, `parseInt` or unary plus is a length only where the code that reads it names
+`Content-Length` or runs only for it. A mask, a shift of 8 bits or more or `Math.min` with a small number leaves it
+short. For text, functions of the file that the handler calls are read too, two calls deep.
+
+It stays silent:
+
+- where the chunk is tested first: `includes`, `indexOf`, `lastIndexOf`, `endsWith`, a pattern's `test`, its last
+  element, or a count of bytes;
+- where the length is remembered: the search stands behind a test of it, or in a branch or `case` that stores it and
+  moves the state that chose the branch;
+- where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
+  conditional, an assertion, a count that runs down, or keeping the last part;
+- where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
+  it sets after reading;
+- where bytes are only collected: nothing cuts them, resets them or takes a part;
+- in test files.
+
+A stream handed on through another file is not followed.
 
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 

@@ -130,24 +130,14 @@ impl<'b> Lines<'_, 'b> {
 
     /// A parameter that is handed a line by a call in the file.
     fn is_passed_one(&self, symbol: SymbolId, depth: usize) -> bool {
-        let Some((name, position)) = self.parameter(symbol) else { return false };
-        self.sources.index.calls.iter().copied().any(|call| {
-            let called = match call.callee.get_inner_expression() {
-                Expression::Identifier(found) => found.name == name,
-                _ => method(call)
-                    .is_some_and(|(found, object)| found == name && matches!(object, Expression::ThisExpression(_))),
-            };
-            called
-                && call
-                    .arguments
-                    .get(position)
-                    .and_then(Argument::as_expression)
-                    .is_some_and(|line| self.one(line, depth + 1))
+        let Some((function, position)) = self.parameter(symbol) else { return false };
+        self.sources.index.calls_to.get(&function).into_iter().flatten().any(|call| {
+            call.arguments.get(position).and_then(Argument::as_expression).is_some_and(|line| self.one(line, depth + 1))
         })
     }
 
-    /// The name of the function a parameter belongs to, and where it stands.
-    fn parameter(&self, symbol: SymbolId) -> Option<(&'b str, usize)> {
+    /// The function a parameter belongs to, and where it stands.
+    fn parameter(&self, symbol: SymbolId) -> Option<(NodeId, usize)> {
         let nodes = self.sources.nodes.semantic.nodes();
         let declared = self.sources.nodes.semantic.scoping().symbol_declaration(symbol);
         let parameter: NodeId = [declared]
@@ -157,14 +147,7 @@ impl<'b> Lines<'_, 'b> {
         let list = nodes.parent_node(parameter);
         let AstKind::FormalParameters(parameters) = list.kind() else { return None };
         let position = parameters.items.iter().position(|each| each.span == nodes.kind(parameter).span())?;
-        let function = nodes.parent_node(list.id());
-        let name = match (function.kind(), nodes.parent_kind(function.id())) {
-            (AstKind::Function(function), _) if function.id.is_some() => function.id.as_ref()?.name.as_str(),
-            (_, AstKind::MethodDefinition(method)) => self.sources.nodes.text(method.key.span()),
-            (_, AstKind::VariableDeclarator(declarator)) => declarator.id.get_binding_identifier()?.name.as_str(),
-            _ => return None,
-        };
-        Some((name, position))
+        Some((nodes.parent_node(list.id()).id(), position))
     }
 }
 

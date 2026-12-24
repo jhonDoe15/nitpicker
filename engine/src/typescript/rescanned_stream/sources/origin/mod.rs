@@ -1,12 +1,16 @@
 //! Where a stream is from, by what its name was made of or typed as, with imports resolved.
+mod declared;
+mod typed;
+
 use super::Sources;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, BindingPattern, Expression, IdentifierReference, ImportDeclarationSpecifier, Statement, TSType,
-    TSTypeName,
+    Argument, BindingPattern, Expression, IdentifierReference, ImportDeclarationSpecifier, Statement,
+    StaticMemberExpression,
 };
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
+use typed::of_type;
 
 const MAX_DEPTH: usize = 4;
 const LISTENERS: [&str; 4] = ["on", "once", "addListener", "prependListener"];
@@ -34,7 +38,7 @@ fn required<'b>(expression: &'b Expression<'b>) -> Option<&'b str> {
 
 impl<'b> Sources<'b> {
     /// The module a name was imported or required from, and the name it has there.
-    pub(super) fn imported(&self, symbol: SymbolId) -> Option<(&'b str, &'b str)> {
+    pub(in super::super) fn imported(&self, symbol: SymbolId) -> Option<(&'b str, &'b str)> {
         let name = self.nodes.semantic.scoping().symbol_name(symbol);
         let span = self.nodes.semantic.scoping().symbol_span(symbol);
         if let Some(declarator) = self.nodes.declarator(symbol) {
@@ -61,7 +65,7 @@ impl<'b> Sources<'b> {
     }
 
     /// The module and the name of a function that is called: `spawn(..)` or `net.connect(..)`.
-    fn called(&self, callee: &'b Expression<'b>) -> Option<(&'b str, &'b str)> {
+    pub(super) fn called(&self, callee: &'b Expression<'b>) -> Option<(&'b str, &'b str)> {
         match callee.get_inner_expression() {
             Expression::Identifier(name) => self.imported(self.nodes.symbol(name)?),
             Expression::StaticMemberExpression(member) => {
@@ -84,8 +88,9 @@ impl<'b> Sources<'b> {
             return None;
         }
         match stream.get_inner_expression() {
-            Expression::StaticMemberExpression(member) => self.member_origin(member, depth),
+            Expression::StaticMemberExpression(member) => self.member_origin(stream, member, depth),
             Expression::Identifier(name) => self.name_origin(name, depth),
+            Expression::PrivateFieldExpression(_) => self.held_origin(stream, depth),
             Expression::NewExpression(made) => {
                 let (module, name) = self.called(&made.callee)?;
                 (module == "net" && name == "Socket").then_some(Origin::Local)
@@ -115,7 +120,12 @@ impl<'b> Sources<'b> {
         }
     }
 
-    fn member_origin(&self, member: &'b oxc_ast::ast::StaticMemberExpression<'b>, depth: usize) -> Option<Origin> {
+    fn member_origin(
+        &self,
+        whole: &'b Expression<'b>,
+        member: &'b StaticMemberExpression<'b>,
+        depth: usize,
+    ) -> Option<Origin> {
         let property = member.property.name.as_str();
         let object = member.object.get_inner_expression();
         if let Expression::Identifier(owner) = object
@@ -128,72 +138,40 @@ impl<'b> Sources<'b> {
         {
             return Some(Origin::Local);
         }
+        if matches!(object, Expression::ThisExpression(_)) {
+            return self.held_origin(whole, depth);
+        }
         let output = matches!(property, "stdout" | "stderr");
         (output && (self.holds_child(object, depth) || self.declares_stream(object, property))).then_some(Origin::Local)
+    }
+
+    /// A stream that a member of the class holds, by its type or by what it is set to.
+    fn held_origin(&self, held: &'b Expression<'b>, depth: usize) -> Option<Origin> {
+        let typed = self.typed(held).and_then(of_type);
+        typed.or_else(|| self.values(held).into_iter().find_map(|value| self.origin_within(value, depth + 1)))
     }
 
     fn holds_child(&self, holder: &'b Expression<'b>, depth: usize) -> bool {
         if self.is_child(holder) {
             return true;
         }
-        match holder {
-            Expression::Identifier(name) => {
-                let Some(symbol) = self.nodes.symbol(name) else { return false };
-                let made = self.nodes.declarator(symbol).and_then(|declarator| declarator.init.as_ref());
-                made.is_some_and(|made| self.is_child(made) || depth < MAX_DEPTH && self.holds_child(made, depth + 1))
-                    || self.typed(symbol).is_some_and(|found| found == ("child_process", "ChildProcess"))
-                    || self.assigned(&self.named(name)).into_iter().any(|value| self.is_child(value))
-            }
-            Expression::StaticMemberExpression(member) => {
-                self.assigned(&self.member(member)).into_iter().any(|value| self.is_child(value))
-            }
-            _ => false,
+        if depth > MAX_DEPTH {
+            return false;
         }
-    }
-
-    /// What a place is set to anywhere in the file.
-    fn assigned(&self, place: &Option<super::Place>) -> Vec<&'b Expression<'b>> {
-        let values = self.index.assignments.iter().copied().filter_map(|assignment| {
-            let target = match &assignment.left {
-                oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(name) => self.named(name),
-                oxc_ast::ast::AssignmentTarget::StaticMemberExpression(member) => self.member(member),
-                _ => None,
-            };
-            (place.is_some() && target == *place).then_some(&assignment.right)
-        });
-        values.collect()
-    }
-
-    /// The imported type a name is declared with.
-    fn typed(&self, symbol: SymbolId) -> Option<(&'b str, &'b str)> {
-        let nodes = self.nodes.semantic.nodes();
-        let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
-        let written =
-            [declared].into_iter().chain(nodes.ancestor_ids(declared)).take(2).find_map(|id| match nodes.kind(id) {
-                AstKind::FormalParameter(parameter) => parameter.type_annotation.as_deref(),
-                AstKind::VariableDeclarator(declarator) => declarator.type_annotation.as_deref(),
-                _ => None,
-            })?;
-        let TSType::TSTypeReference(reference) = &written.type_annotation else { return None };
-        match &reference.type_name {
-            TSTypeName::IdentifierReference(name) => self.imported(self.nodes.symbol(name)?),
-            _ => None,
-        }
+        self.typed(holder).is_some_and(|found| found == ("child_process", "ChildProcess"))
+            || self.values(holder).into_iter().any(|value| self.holds_child(value, depth + 1))
     }
 
     fn name_origin(&self, name: &IdentifierReference, depth: usize) -> Option<Origin> {
         let symbol = self.nodes.symbol(name)?;
-        match self.typed(symbol) {
-            Some(("net" | "tls", "Socket" | "TLSSocket")) | Some(("fs", "ReadStream")) => return Some(Origin::Local),
-            Some(("http" | "https" | "http2", "IncomingMessage")) => return Some(Origin::Http),
-            _ => {}
+        if let Some(found) = self.symbol_type(symbol).and_then(of_type) {
+            return Some(found);
         }
         if let Some(made) = self.nodes.declarator(symbol).and_then(|declarator| declarator.init.as_ref()) {
             return self.origin_within(made, depth + 1);
         }
         self.callback_origin(symbol)
     }
-
     /// A parameter of the function that `createServer`, `get` or `request` calls back.
     fn callback_origin(&self, symbol: SymbolId) -> Option<Origin> {
         let nodes = self.nodes.semantic.nodes();
@@ -224,39 +202,18 @@ impl<'b> Sources<'b> {
         if depth > MAX_DEPTH {
             return None;
         }
-        let nodes = self.nodes.semantic.nodes();
-        if let AstKind::CallExpression(call) = nodes.parent_kind(function)
+        if let Some(listeners) = self.index.listeners.get(&function) {
+            return listeners.iter().find_map(|listener| (position == 0).then(|| self.origin(listener.stream))?);
+        }
+        if let AstKind::CallExpression(call) = self.nodes.semantic.nodes().parent_kind(function)
             && let Some(stream) = listened(call)
         {
             return if position == 0 { self.origin(stream) } else { None };
         }
-        let name = self.function_name(function)?;
-        self.index.calls.iter().copied().find_map(|call| {
-            if let Some(stream) = listened(call) {
-                let handler = call.arguments.get(1).and_then(Argument::as_expression)?;
-                return (names(bound(handler), name) && position == 0).then(|| self.origin(stream)).flatten();
-            }
-            names(&call.callee, name).then_some(())?;
+        self.index.calls_to.get(&function)?.iter().find_map(|call| {
             let passed = call.arguments.get(position).and_then(Argument::as_expression)?;
             self.chunk_within(passed, depth + 1).and_then(|chunk| chunk.origin)
         })
-    }
-
-    fn function_name(&self, function: NodeId) -> Option<&'b str> {
-        let nodes = self.nodes.semantic.nodes();
-        if let AstKind::Function(function) = nodes.kind(function)
-            && let Some(id) = &function.id
-        {
-            return Some(id.name.as_str());
-        }
-        match nodes.parent_kind(function) {
-            AstKind::VariableDeclarator(declarator) => {
-                declarator.id.get_binding_identifier().map(|id| id.name.as_str())
-            }
-            AstKind::MethodDefinition(method) => Some(self.nodes.text(method.key.span())),
-            AstKind::PropertyDefinition(property) => Some(self.nodes.text(property.key.span())),
-            _ => None,
-        }
     }
 }
 
@@ -265,26 +222,4 @@ fn listened<'b>(call: &'b oxc_ast::ast::CallExpression<'b>) -> Option<&'b Expres
     let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return None };
     let data = matches!(call.arguments.first(), Some(Argument::StringLiteral(event)) if event.value == "data");
     (data && LISTENERS.contains(&member.property.name.as_str())).then_some(&member.object)
-}
-
-/// The function of `handler.bind(this)`.
-fn bound<'b>(handler: &'b Expression<'b>) -> &'b Expression<'b> {
-    match handler.get_inner_expression() {
-        Expression::CallExpression(call) => match call.callee.get_inner_expression() {
-            Expression::StaticMemberExpression(member) if member.property.name == "bind" => &member.object,
-            _ => handler,
-        },
-        other => other,
-    }
-}
-
-/// `name` or `this.name`.
-fn names(expression: &Expression, name: &str) -> bool {
-    match expression.get_inner_expression() {
-        Expression::Identifier(found) => found.name == name,
-        Expression::StaticMemberExpression(member) => {
-            matches!(member.object, Expression::ThisExpression(_)) && member.property.name == name
-        }
-        _ => false,
-    }
 }

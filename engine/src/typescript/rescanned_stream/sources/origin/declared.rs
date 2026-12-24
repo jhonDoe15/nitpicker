@@ -4,6 +4,16 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, PropertyKey, TSSignature, TSType, TSTypeAnnotation, TSTypeName};
 use oxc_span::GetSpan;
 
+/// A number, a boolean, nothing, or one of a few strings that are written out.
+fn is_fixed_size(written: &TSType) -> bool {
+    match written {
+        TSType::TSNumberKeyword(_) | TSType::TSBooleanKeyword(_) | TSType::TSLiteralType(_) => true,
+        TSType::TSNullKeyword(_) | TSType::TSUndefinedKeyword(_) => true,
+        TSType::TSUnionType(union) => union.types.iter().all(is_fixed_size),
+        _ => false,
+    }
+}
+
 impl<'b> Sources<'b> {
     /// The name of the type that `transport` or `this.transport` is written with.
     fn written_type(&self, holder: &Expression) -> Option<&'b str> {
@@ -69,12 +79,12 @@ impl<'b> Sources<'b> {
     }
 
     /// Whether a value of the type is a few numbers and booleans, so its text stays short.
-    pub(in super::super) fn holds_only_numbers(&self, written: &'b TSType<'b>) -> bool {
+    pub(in crate::typescript::rescanned_stream) fn holds_only_numbers(&self, written: &'b TSType<'b>) -> bool {
         self.members(written).is_some_and(|members| {
             members.iter().all(|each| {
                 let TSSignature::TSPropertySignature(property) = each else { return false };
                 let written = property.type_annotation.as_deref().map(|written| &written.type_annotation);
-                matches!(written, Some(TSType::TSNumberKeyword(_) | TSType::TSBooleanKeyword(_)))
+                written.is_some_and(is_fixed_size)
             })
         })
     }

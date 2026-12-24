@@ -123,3 +123,49 @@ cases! {
     functions_that_hand_the_chunk_to_each_other
     text_or_bytes_turned_into_text_first
 }
+
+cases! {
+    review_found, "review/found.txt",
+    m13_drained_by_another_method
+    m22_a_tree_of_doubled_names_must_end_in_time
+    m23_readline_like_on_data_of_a_named_pipe_in_class_with_socket_field
+    n1_qualified_socket_type
+    n3_string_decoder
+    n2_socket_in_a_typed_field
+    n4_unary_plus
+    q1_kept_in_a_private_field
+    q2_a_length_that_a_function_of_the_file_returns
+    q3_a_socket_the_class_opens_itself
+    q5_a_shift_that_leaves_32_bits
+}
+
+cases! {
+    review_silent, "review/silent.txt",
+    m1_two_classes_with_a_method_of_one_name
+    m2_a_part_size_with_the_name_of_a_length_elsewhere
+    m3_a_part_size_from_the_settings_beside_a_content_length_that_is_sent
+    m4_a_length_of_24_bits_read_from_a_word
+    m5_a_length_masked_to_16_bits
+    m6_an_assert_holds_the_length
+    m7_a_limit_in_a_helper_of_the_file
+    m8_a_state_machine_with_a_switch
+    m9_a_state_flag_beside_the_length
+    m10_read_once
+    m11_min_with_a_small_limit
+    m12_a_limit_on_every_byte_kept_by_a_ternary
+    m14_end_in_a_loop_condition_of_another_function
+    m15_stopped_after_the_first_line
+    m16_settled_flag_after_the_first_line
+    m17_a_guard_that_finds_the_place_in_the_chunk
+    m18_a_limit_tested_against_the_line
+    m19_a_small_union_event
+    m20_a_byte_limit_checked_with_byteLength_of_Buffer
+    m21_a_remaining_budget
+    p5_small_limit_with_else
+    p6_regex_guard_on_chunk
+    p7_last_byte_guard
+    p14_cut_from_the_length
+    p11_a_body_with_a_limit_from_the_environment
+    p12_a_body_only_collected_with_progress
+    q4_a_listener_that_runs_once
+}

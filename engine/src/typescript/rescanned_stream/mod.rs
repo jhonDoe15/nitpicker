@@ -4,7 +4,9 @@ mod adds;
 mod long;
 mod looks;
 mod message;
+mod once;
 mod sources;
+mod waits;
 
 use crate::typescript::ParsedFile;
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
@@ -18,7 +20,7 @@ const EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "c
 fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     let nodes = Nodes::of(parsed.program);
     let sources = Sources::of(&nodes);
-    let lengths = long::Lengths::of(&nodes, parsed.text);
+    let lengths = long::Lengths::of(&sources, parsed.text);
     let mut rows = BTreeMap::new();
     for add in adds::all(&sources) {
         if add.chunk.origin.is_none() && !lengths.awaits(&sources, &add.place) {
@@ -26,7 +28,8 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
         }
         let looks = looks::Looks::of(&sources, &lengths, &add);
         let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else { continue };
-        if long::is_bounded(&sources, &lengths, &add) {
+        let collected = add.join != adds::Join::Text && once::is_only_collected(&sources, &add);
+        if collected || once::waits_for_one(&sources, &add) || long::is_bounded(&sources, &lengths, &add) {
             continue;
         }
         if let Some(message) = message::of(&add, &looks, reason) {

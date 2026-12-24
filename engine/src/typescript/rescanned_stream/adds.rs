@@ -1,9 +1,7 @@
 //! The places that add a chunk to text or bytes which live longer than the chunk.
 use super::sources::{Chunk, Place, Sources};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, AssignmentExpression, AssignmentTarget, BindingPattern, CallExpression, Expression, NewExpression,
-};
+use oxc_ast::ast::{Argument, AssignmentExpression, BindingPattern, CallExpression, Expression, NewExpression};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator};
@@ -114,18 +112,10 @@ fn added<'b>(sources: &Sources<'b>, assignment: &'b AssignmentExpression<'b>, pl
     }
 }
 
-fn target_place(sources: &Sources, target: &AssignmentTarget) -> Option<Place> {
-    match target {
-        AssignmentTarget::AssignmentTargetIdentifier(name) => sources.named(name),
-        AssignmentTarget::StaticMemberExpression(member) => sources.member(member),
-        _ => None,
-    }
-}
-
 pub fn all<'b>(sources: &Sources<'b>) -> Vec<Add> {
     let found = sources.nodes.semantic.nodes().iter().filter_map(|node| {
         let AstKind::AssignmentExpression(assignment) = node.kind() else { return None };
-        let place = target_place(sources, &assignment.left)?;
+        let place = sources.target(&assignment.left)?;
         let (join, others) = added(sources, assignment, &place)?;
         let chunk = others.iter().find_map(|part| sources.chunk(part))?;
         let region = sources.region(node.id())?;

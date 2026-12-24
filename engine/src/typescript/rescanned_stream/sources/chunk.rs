@@ -43,11 +43,19 @@ impl<'b> Sources<'b> {
             Expression::Identifier(name) if name.name == "String" => self.chunk_within(first?, depth + 1),
             Expression::StaticMemberExpression(member) => match member.property.name.as_str() {
                 "decode" => self.chunk_within(first?, depth + 1),
+                "write" if self.is_decoder(&member.object) => self.chunk_within(first?, depth + 1),
                 "toString" | "slice" | "subarray" | "substring" => self.chunk_within(&member.object, depth + 1),
                 _ => None,
             },
             _ => None,
         }
+    }
+
+    fn is_decoder(&self, expression: &'b Expression<'b>) -> bool {
+        self.values(expression).into_iter().any(|value| {
+            let Expression::NewExpression(made) = value.get_inner_expression() else { return false };
+            self.called(&made.callee) == Some(("string_decoder", "StringDecoder"))
+        })
     }
 
     fn named_chunk(&self, name: &IdentifierReference, depth: usize) -> Option<Chunk> {
