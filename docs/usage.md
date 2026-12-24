@@ -4585,6 +4585,28 @@ To run the policy on ESLint itself, set the engine:
 { "tools": { "eslint": { "engine": "eslint" } } }
 ```
 
+### Type-aware linter
+
+oxlint runs the lint rules that need types in a second program, tsgolint. tsrs, the
+[TypeScript compiler](#typescript-compiler) nitpicker installs, has a linter for the same rules that
+took about 70% less CPU time on 24 Backstage packages. To use it:
+
+```json
+{ "tools": { "eslint": { "typedLinter": "tsrs" } } }
+```
+
+It is not the default, because it is a release candidate (nitpicker pins its exact version) and its
+findings differ a little. It follows newer releases of tsgolint than the one nitpicker installs. On
+those packages 75 of about 11,100 findings were new and 23 were gone. Two differences are known to be
+wrong:
+
+- `no-deprecated` can report a key of an object literal that only another type of a union deprecates.
+- `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
+
+nitpicker runs tsgolint instead, and says so in the notes of the report, on Windows, when no tsrs is installed
+and for a pass in which the tsrs linter fails. The setting works with either `compiler` and has no
+effect with `"engine": "eslint"`.
+
 ### Type check engine
 
 The `typescript-typecheck` analyzer type checks with TypeScript 7, the native compiler, which is
@@ -4724,7 +4746,7 @@ With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error
 install, and the engine's type-aware checks run without types, as when no TypeScript 7 compiler is
 installed. The type check uses `compiler` only with the `native` engine; the engine's type-aware
 checks use it with either engine. Stryker's mutant checks and the type-aware lint rules that oxlint
-runs keep TypeScript 7.
+runs keep TypeScript 7, unless [tsrs lints](#type-aware-linter).
 
 ### TypeScript project config
 

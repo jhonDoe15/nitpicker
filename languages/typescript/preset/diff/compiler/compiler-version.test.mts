@@ -66,6 +66,18 @@ describe('the compiler part of analyzer versions', () => {
     expect(version).toBe(`structure@1;TSRS_BINARY=${binary}@4:${String(mtimeMs)}`);
   });
 
+  it('names the linter inside tsrs in the versions of the lint checks when the config chooses it', () => {
+    const analyzers = [analyzer('eslint-lint'), analyzer('structure')];
+    const policy = {
+      tools: { eslint: { typedLinter: 'tsrs' }, typescript: { compiler: 'tsgo' } },
+    };
+
+    expect(versionsOf(analyzers, policy)).toEqual([
+      `eslint-lint@1;lint=tsrs@${TSRS_VERSION}`,
+      'structure@1',
+    ]);
+  });
+
   it('leaves tsgo runs, test runs and other languages alone', () => {
     const analyzers = [
       analyzer('structure'),

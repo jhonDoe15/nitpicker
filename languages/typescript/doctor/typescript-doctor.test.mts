@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { noteReplacedTool } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
 import { typescriptDoctor } from './typescript-doctor.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-doctor-typescript-'));
@@ -43,13 +44,13 @@ describe('the TypeScript checks of nitpicker doctor', () => {
   it('checks every tool when the analyzers are not known', () => {
     const found = typescriptDoctor({ projectRoot: root, config: {}, environment: {} });
 
-    expect(found.find(({ name }) => name === 'tsgolint')?.status).toBe('ok');
+    expect(found.find(({ name }) => name === 'type-aware lint')?.status).toBe('ok');
   });
 
   it('leaves tsgolint out when ESLint lints', () => {
     const found = checks({ tools: { eslint: { engine: 'eslint' } } });
 
-    expect(found.get('tsgolint')?.found).toBe('ESLint lints instead');
+    expect(found.get('type-aware lint')?.found).toBe('ESLint lints instead');
   });
 
   it.skipIf(process.platform === 'win32')('follows the compiler a run would take', () => {
@@ -67,6 +68,18 @@ describe('the TypeScript checks of nitpicker doctor', () => {
       found: 'tsrs (TSRS_BINARY) cannot start (exited with status 3); tsgo is used',
       override: '"tools.typescript.compiler" in the config',
     });
+  });
+
+  it.skipIf(process.platform === 'win32')('names the linter of the type-aware rules', () => {
+    const working = { TSRS_BINARY: script('tsrs', 0) };
+    const chosen = { tools: { eslint: { typedLinter: 'tsrs' } } };
+
+    expect(checks({}, working).get('type-aware lint')?.found).toBe(
+      `tsgolint at ${tsgolintBinary()}`,
+    );
+    expect(checks(chosen, working).get('type-aware lint')?.found).toBe(
+      `tsrs at ${working.TSRS_BINARY}`,
+    );
   });
 
   it('shows a tool that was replaced', () => {

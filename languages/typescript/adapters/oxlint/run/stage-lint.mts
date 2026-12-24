@@ -2,14 +2,14 @@ import { availableParallelism } from 'node:os';
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import { type LintResult, type Naming, diagnosticsOf } from '../plan/oxlint-shapes.mts';
 import { eslintShapedResults } from '../oxlint-diagnostics.mts';
-import { oxlintBinary, spawnJsonAsync, tsgolintBinary } from '../oxlint-process.mts';
+import { oxlintBinary, spawnJsonAsync } from '../oxlint-process.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
-import { collectorSettings } from '../programs/collector-settings.mts';
+import { withTypedLinter } from '../programs/typed-linter/typed-linter.mts';
 import type { ReplayHook } from './replay/replay-pass.mts';
 import { type FanOut, stepFanOut } from '../../../../../shared/processes/memory/leased-fan-out.mts';
 
@@ -193,35 +193,38 @@ async function lintStage(
   },
   spawnReport: ReportSpawner,
 ): Promise<LintResult[]> {
-  const typeAwareEnvironment = typeAware
-    ? { OXLINT_TSGOLINT_PATH: tsgolintBinary(), ...collectorSettings(environment) }
-    : {};
+  function lintChunk(chunk: readonly string[]): (linter: Environment) => Promise<LintResult[]> {
+    return async (linter) => {
+      const report = await spawnReport(
+        [
+          oxlintBinary(),
+          '--config',
+          configPath,
+          '--format',
+          'json',
+          '--no-ignore',
+          '--disable-nested-config',
+          '--report-unused-disable-directives',
+          ...(typeAware ? ['--type-aware'] : []),
+          ...chunk,
+        ],
+        {
+          cwd: stage,
+          env: { ...environment, ...linter },
+          context: 'oxlint',
+          timeoutMs,
+          acceptedStatuses: [0, 1],
+        },
+      );
+      return eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk });
+    };
+  }
   const results: LintResult[] = [];
   for (const chunk of argumentChunks(files)) {
-    const report = await spawnReport(
-      [
-        oxlintBinary(),
-        '--config',
-        configPath,
-        '--format',
-        'json',
-        '--no-ignore',
-        '--disable-nested-config',
-        '--report-unused-disable-directives',
-        ...(typeAware ? ['--type-aware'] : []),
-        ...chunk,
-      ],
-      {
-        cwd: stage,
-        env: { ...environment, ...typeAwareEnvironment },
-        context: 'oxlint',
-        timeoutMs,
-        acceptedStatuses: [0, 1],
-      },
-    );
+    const lint = lintChunk(chunk);
     appendAll(
       results,
-      eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk }),
+      typeAware ? await withTypedLinter({ stage, environment }, lint) : await lint({}),
     );
   }
   return results;

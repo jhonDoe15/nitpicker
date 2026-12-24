@@ -9,6 +9,8 @@ import { installedDependencies } from '../adapters/dependency-graph/installed-de
 import { detectPackageManager } from '../adapters/dependency-graph/dependency-install/detect.mts';
 import { missingDependenciesMessage } from '../adapters/dependency-graph/dependency-install/install.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
+import { tsrsForLint } from '../adapters/oxlint/programs/typed-linter/typed-linter.mts';
+import { typedLinterOf } from '../adapters/oxlint/programs/typed-linter/typed-linter-setting.mts';
 import {
   compilerSetting,
   nativeCompilerPath,
@@ -18,7 +20,7 @@ import {
 import { versionChecks } from './version-checks.mts';
 
 const JSCPD = 'jscpd';
-const TSGOLINT = 'tsgolint';
+const TYPED_LINT = 'type-aware lint';
 
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
@@ -63,14 +65,18 @@ function duplicatesCheck({ environment }: DoctorProject): DoctorCheck {
   });
 }
 
-function typedLintCheck({ config }: DoctorProject): DoctorCheck {
+function typedLintCheck({ config, environment }: DoctorProject): DoctorCheck {
   const override = '"tools.eslint.engine" in the config';
   if (fieldOf(fieldOf(config.tools, 'eslint'), 'engine') === 'eslint') {
-    return { name: TSGOLINT, status: 'skipped', found: 'ESLint lints instead', override };
+    return { name: TYPED_LINT, status: 'skipped', found: 'ESLint lints instead', override };
   }
-  return checked(TSGOLINT, override, () => {
+  return checked(TYPED_LINT, override, () => {
+    const tsrs = typedLinterOf(config) === 'tsrs' ? tsrsForLint(environment) : undefined;
+    if (tsrs !== undefined && 'file' in tsrs) {
+      return whenStarts(tsrs.file, ok(`tsrs at ${tsrs.file}`));
+    }
     const file = tsgolintBinary();
-    return whenStarts(file, ok(`${file} starts`), ['--help']);
+    return whenStarts(file, ok(`tsgolint at ${file}`), ['--help']);
   });
 }
 
@@ -90,6 +96,6 @@ export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[]
     ...versionChecks(project),
     used('TypeScript compiler', ['typescript-typecheck'], compilerCheck),
     used(JSCPD, ['duplicates'], duplicatesCheck),
-    used(TSGOLINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
+    used(TYPED_LINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
   ];
 }
