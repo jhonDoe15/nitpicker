@@ -1,0 +1,135 @@
+import path from 'node:path';
+import type TypeScript from 'typescript';
+import { describe, expect, it } from 'vitest';
+import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
+import { typescriptApi } from '../../typed/typescript-program.mts';
+import { preEmitDiagnostics } from '../typescript-program.mts';
+
+const writtenProject = temporaryProjectMaker('nitpicker-older-lookups-');
+
+const COMMONJS = { module: 'commonjs', target: 'es2020' };
+
+function compilerOf(version: string): typeof TypeScript {
+  const ts = typescriptApi();
+  return version.startsWith('6.')
+    ? ts
+    : {
+        ...ts,
+        parseJsonConfigFileContent: (json: unknown, ...rest) => {
+          const parsed = ts.parseJsonConfigFileContent(json, ...rest);
+          return { ...parsed, options: { esModuleInterop: false, ...parsed.options } };
+        },
+      };
+}
+
+async function check(
+  version: string,
+  compilerOptions: object,
+  files: Readonly<Record<string, string>>,
+): Promise<string[]> {
+  const root = writtenProject({
+    'package.json': '{}',
+    'node_modules/typescript/package.json': JSON.stringify({ version }),
+    'packages/app/tsconfig.json': JSON.stringify({
+      compilerOptions: { noEmit: true, strict: true, skipLibCheck: true, ...compilerOptions },
+      include: ['src'],
+    }),
+    ...files,
+  });
+  const projectRoot = path.join(root, 'packages/app');
+  const diagnostics = await preEmitDiagnostics({
+    ts: compilerOf(version),
+    engine: 'native',
+    configPath: path.join(projectRoot, 'tsconfig.json'),
+    configName: 'tsconfig.json',
+    projectRoot,
+    projectNative: undefined,
+  });
+  return diagnostics.map(
+    ({ code, file, start }) =>
+      `${path.basename(file?.fileName ?? '')}:${String(start)} TS${String(code)}`,
+  );
+}
+
+describe('a deep import that the exports of a package hide', () => {
+  const files = {
+    'node_modules/deep/package.json': '{"name":"deep","exports":{".":"./index.js"}}',
+    'node_modules/deep/lib/inner.d.ts': 'export declare const inner: number;\n',
+    'packages/app/src/a.ts':
+      'import { inner } from "deep/lib/inner";\nexport const a: number = inner;\n',
+  };
+
+  it('resolves as in the CommonJS default of a compiler below TypeScript 6', async () => {
+    expect(await check('5.9.3', COMMONJS, files)).toEqual([]);
+  });
+
+  it('resolves where the config names node10, on any version', async () => {
+    const node = { module: 'esnext', target: 'es2020', moduleResolution: 'node' };
+
+    expect(await check('6.0.3', { ...node, ignoreDeprecations: '6.0' }, files)).toEqual([]);
+  });
+
+  it('stays unresolved from TypeScript 6 on and where the config names bundler', async () => {
+    const bundler = { ...COMMONJS, module: 'esnext', moduleResolution: 'bundler' };
+
+    expect(await check('6.0.3', COMMONJS, files)).toEqual(['a.ts:22 TS2307']);
+    expect(await check('5.9.3', bundler, files)).toEqual(['a.ts:22 TS2307']);
+  });
+});
+
+describe('a library that an installed package replaces', () => {
+  const files = {
+    'node_modules/@typescript/lib-dom/package.json':
+      '{"name":"@typescript/lib-dom","types":"index.d.ts"}',
+    'node_modules/@typescript/lib-dom/index.d.ts': 'declare const replaced: number;\n',
+    'packages/app/src/a.ts': 'export const a: number = replaced;\n',
+  };
+  const options = { ...COMMONJS, lib: ['es2020', 'dom'] };
+
+  it('is used by default only below TypeScript 6', async () => {
+    expect(await check('5.9.3', options, files)).toEqual([]);
+    expect(await check('6.0.3', options, files)).toEqual(['a.ts:25 TS2304']);
+  });
+
+  it('is left out where the config says so', async () => {
+    const without = { ...options, libReplacement: false };
+
+    expect(await check('5.9.3', without, files)).toEqual(['a.ts:25 TS2304']);
+  });
+});
+
+describe('a callable module imported as a namespace', () => {
+  const files = {
+    'node_modules/callable/package.json': '{"name":"callable","types":"index.d.ts"}',
+    'node_modules/callable/index.d.ts':
+      'declare function f(x: number): string;\ndeclare namespace f { const v: number }\nexport = f;\n',
+    'packages/app/src/calls.ts':
+      'import * as f from "callable";\nexport const kept: string = f(1);\nexport const mapped = [1].map(f)[0];\nexport const wrong: string = f("no");\n',
+    'packages/app/src/other.ts':
+      'import { mapped } from "./calls";\nexport const text: string | undefined = mapped;\nexport const broken: number = "no";\n',
+  };
+  const REAL = ['calls.ts:133 TS2345'];
+  const byName = (findings: string[]) => findings.toSorted();
+
+  it('is called as the older compiler allows, keeping the real errors', async () => {
+    expect(byName(await check('5.9.3', { ...COMMONJS, ignoreDeprecations: '6.0' }, files))).toEqual(
+      [...REAL, 'other.ts:95 TS2322'],
+    );
+  });
+
+  it('is called where the config turns esModuleInterop off, on any version', async () => {
+    const off = { ...COMMONJS, esModuleInterop: false, ignoreDeprecations: '6.0' };
+
+    expect(byName(await check('6.0.3', off, files))).toEqual([...REAL, 'other.ts:95 TS2322']);
+  });
+
+  it.each([
+    { version: '6.0.3', options: COMMONJS },
+    { version: '5.9.3', options: { ...COMMONJS, esModuleInterop: true } },
+    { version: '5.9.3', options: { module: 'nodenext' } },
+  ])('is not callable with interop: $version $options', async ({ version, options }) => {
+    expect(await check(version, options, files)).toContainEqual(
+      expect.stringMatching(/^calls\.ts:\d+ TS2349$/u),
+    );
+  });
+});

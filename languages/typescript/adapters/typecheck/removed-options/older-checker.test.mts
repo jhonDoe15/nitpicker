@@ -48,6 +48,8 @@ describe('the mutation checker of a project on an older TypeScript', () => {
         noImplicitAny: true,
         importsNotUsedAsValues: null,
         noUncheckedSideEffectImports: false,
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
         strict: false,
         module: 'preserve',
         useDefineForClassFields: false,

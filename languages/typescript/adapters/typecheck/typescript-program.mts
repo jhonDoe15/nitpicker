@@ -8,15 +8,18 @@ import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import {
   nativeDiagnostics,
   ownNativeDiagnostics,
   settledDiagnostics,
 } from './native-diagnostics.mts';
+import { settledByOwnCompiler } from './interop/namespace-imports.mts';
 import { servedCollected } from './served/served-diagnostics.mts';
 import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
   changedByTypescript7,
+  hasNoInterop,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
 import { knownToCompiler } from './removed-options/older-compiler.mts';
@@ -41,6 +44,8 @@ export type PreEmitResult = {
   readonly diagnostics: Diagnostics;
   readonly files?: ProgramFiles | undefined;
 };
+
+type NativeResult = PreEmitResult & { readonly callingFiles?: ReadonlySet<string> };
 
 export type PreEmitRequest = {
   readonly ts: typeof TypeScript;
@@ -147,7 +152,7 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
       ? withTypescript7Options(configPath, async () => bundledDiagnostics(bundledRequest))
       : bundledDiagnostics(bundledRequest));
     if (native.unsupported !== true) {
-      return native;
+      return projectNative === undefined ? withOwnInterop(native, request) : native;
     }
   }
   if (projectNative !== undefined) {
@@ -161,6 +166,22 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
     });
   }
   return { diagnostics: projectDiagnostics(ts, { configPath, projectRoot, reportsFile }) };
+}
+
+function withOwnInterop(
+  { callingFiles, ...native }: NativeResult,
+  { ts, configPath, projectRoot, reportsFile }: PreEmitRequest,
+): PreEmitResult {
+  if (callingFiles === undefined || !hasNoInterop(configPath)) {
+    return native;
+  }
+  const own = valueOr(
+    () => projectDiagnostics(ts, { configPath, projectRoot, reportsFile }),
+    undefined,
+  );
+  return own === undefined
+    ? native
+    : { ...native, diagnostics: settledByOwnCompiler(native.diagnostics, own, callingFiles) };
 }
 
 function compilerServer(

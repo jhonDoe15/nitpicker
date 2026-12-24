@@ -93,7 +93,13 @@ describe('the defaults of a project below TypeScript 6', () => {
     expect(JSON.parse(given)).toEqual({
       references: [{ path: './lib' }],
       extends: './referencing.json',
-      compilerOptions: { types: ['*'], module: 'preserve', useDefineForClassFields: false },
+      compilerOptions: {
+        types: ['*'],
+        module: 'preserve',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
+        useDefineForClassFields: false,
+      },
     });
   });
 

@@ -11,7 +11,7 @@ import {
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
 import { parsedByOlderApi } from '../../../typescript-api/older-config/older-config.mts';
-import { olderDefaults } from '../project-defaults/older-defaults.mts';
+import { importsWithoutInterop, olderDefaults } from '../project-defaults/older-defaults.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
@@ -59,6 +59,11 @@ export function changedByTypescript7(
     options !== undefined &&
     (removedOptions(options).length > 0 || baseUrlOf(options) !== undefined)
   );
+}
+
+export function hasNoInterop(configPath: string, ts: typeof TypeScript = typescriptApi()): boolean {
+  const options = parsedOptions(configPath, ts);
+  return options !== undefined && importsWithoutInterop(configPath, options);
 }
 
 export function needsOlderCompiler(
