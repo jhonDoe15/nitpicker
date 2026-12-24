@@ -103,4 +103,26 @@ describe('collectWorkingTreeChanges in a project folder', () => {
       },
     ]);
   });
+
+  it('reads a project folder whose name is a Git pattern as that folder alone', () => {
+    const { root } = createGitRepository(
+      { 'app[1]/a.txt': 'a\n', app1: 'b\n' },
+      { baseRef: 'base' },
+    );
+    fixtureGit(root, ['checkout', '-q', '-b', 'topic']);
+    writeFiles(root, { 'app[1]/a.txt': 'committed\n', app1: 'committed\n' });
+    commit(root, 'edit both');
+    writeFiles(root, { 'app[1]/new.txt': 'new\n' });
+
+    const { changes } = collectWorkingTreeChanges({
+      repositoryRoot: root,
+      projectRoot: path.join(root, 'app[1]'),
+      baseRef: 'base',
+    });
+
+    expect(changes.map(({ repositoryPath }) => repositoryPath)).toEqual([
+      'app[1]/a.txt',
+      'app[1]/new.txt',
+    ]);
+  });
 });

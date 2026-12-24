@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import {
@@ -161,7 +161,7 @@ export function engineExtraction(
   if (request.files.length === 0) {
     return new Map();
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-import-graph-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-import-graph-'));
   try {
     return readExtraction(runIn(folder, binary, request));
   } catch (error) {

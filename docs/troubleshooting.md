@@ -1079,6 +1079,9 @@ binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/m
 so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
 off or missing is a run note only. Either way the step's findings are missing from the run.
 
+The unused code check is the exception: knip answers it whenever the engine cannot, so none of its findings are
+missing. A note that `The dead code checks ran in knip instead` means that the engine failed.
+
 **Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
 nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the
 binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its

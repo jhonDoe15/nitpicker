@@ -63,9 +63,9 @@ public final class Psi {
     return name != null && names.contains(name);
   }
 
-  public static @Nullable KtExpression receiverOf(KtCallExpression call) {
-    return call.getParent() instanceof KtQualifiedExpression qualified
-            && qualified.getSelectorExpression() == call
+  public static @Nullable KtExpression receiverOf(KtExpression selector) {
+    return selector.getParent() instanceof KtQualifiedExpression qualified
+            && qualified.getSelectorExpression() == selector
         ? qualified.getReceiverExpression()
         : null;
   }
@@ -118,18 +118,21 @@ public final class Psi {
   public static List<Object> arguments(KtCallExpression call) {
     List<Object> list = new ArrayList<>();
     for (ValueArgument argument : call.getValueArguments()) {
-      list.add(
-          m(
-              "name",
-              argumentName(argument),
-              "text",
-              clip(argument.getArgumentExpression()),
-              "spread",
-              argument.getSpreadElement() != null,
-              "lambda",
-              argument instanceof KtLambdaArgument));
+      list.add(argument(argument));
     }
     return list;
+  }
+
+  public static Map<String, Object> argument(ValueArgument argument) {
+    return m(
+        "name",
+        argumentName(argument),
+        "text",
+        clip(argument.getArgumentExpression()),
+        "spread",
+        argument.getSpreadElement() != null,
+        "lambda",
+        argument instanceof KtLambdaArgument);
   }
 
   private static @Nullable String argumentName(ValueArgument argument) {

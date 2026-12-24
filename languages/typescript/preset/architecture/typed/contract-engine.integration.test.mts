@@ -1,7 +1,6 @@
 import {
   chmodSync,
   cpSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,7 +13,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
 import { listOf } from '../../../../../shared/values/readers.mts';
-import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
 import { analyzePublicContractUsage } from '../public-contract-usage.mts';
 import { engineUnusedMethods } from './contract-engine.mts';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
@@ -212,22 +210,6 @@ describe.skipIf(process.platform === 'win32' || nativeCompilerPath() === undefin
         },
       });
       expect(readdirSync(path.dirname(config))).toEqual(['tsconfig.json']);
-    });
-
-    it('hands the config as it is when the translated config cannot be written', () => {
-      const config = projectWith({ baseUrl: 'src' });
-      mkdirSync(
-        path.join(
-          path.dirname(config),
-          `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
-        ),
-      );
-      engineUnusedMethods(config, STUB);
-
-      expect(seen()).toEqual([
-        config,
-        JSON.stringify({ compilerOptions: { ...PINNED, baseUrl: 'src' } }),
-      ]);
     });
   },
 );

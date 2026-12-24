@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { type Dirent, lstatSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { isAbsent } from '../../filesystem.mts';
 import { insideFolder } from '../../paths/contained-path.mts';
 import { byText } from '../../text-order/by-text.mts';
 
 export const RUN_FILE_PREFIX = '.nitpicker-diff-';
 const UNKNOWN_DIGEST = '';
+const NO_TIME = -1;
+const FOLDER_MARK = /^d\d+:/u;
 
 const COARSE_RACY_WINDOW_MS = 1000;
 const FINE_RACY_WINDOW_MS = 50;
@@ -17,7 +20,14 @@ export function isRunFile(relative: string): boolean {
 }
 
 export function timeOf(file: string): number {
-  return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? -1;
+  try {
+    return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? NO_TIME;
+  } catch (error) {
+    if (isAbsent(error)) {
+      return NO_TIME;
+    }
+    throw error;
+  }
 }
 
 export function racyWindowOf(time: number): number {
@@ -50,6 +60,15 @@ function listedEntries(folder: string): Listed {
   } catch {
     return { kind: 'unreadable' };
   }
+}
+
+export function folderMarks(folder: string): string[] {
+  const listed = listedEntries(folder);
+  return 'entries' in listed ? listed.entries.filter((entry) => FOLDER_MARK.test(entry)) : [];
+}
+
+export function nameOfMark(mark: string): string {
+  return mark.replace(FOLDER_MARK, '');
 }
 
 function entryDigest(folder: string): string {

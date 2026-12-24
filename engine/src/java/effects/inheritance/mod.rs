@@ -2,7 +2,7 @@
 //! field of the base class misses its update while a method the subclass still inherits answers from that field.
 //! "Elsewhere" is a call of the same method on another object, or a field of the subclass with the same name; an
 //! override that only skips the update is often deliberate and is not reported.
-mod state;
+pub(super) mod state;
 
 use super::flow::method::MethodFlow;
 use super::flow::program::{Program, is_abstract};

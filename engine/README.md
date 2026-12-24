@@ -908,7 +908,8 @@ Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct
 keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
 once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
 over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
+same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
+looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
 next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
@@ -1210,6 +1211,15 @@ definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `decla
 `definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
 Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
 web-tree-sitter and the TypeScript scanner as before.
+
+### Unused code reports (`src/typescript/knip/`)
+
+The dead-code check asks `typescript-knip-report --dir <package> --config <knip config JSON file>...` for knip's reports
+of a package, one per config, from a port of the parts of knip it uses. The answer is
+`{"reports": [{"issues": [...]}], "handBack": null}`, or `{"handBack": [reasons]}` when one config needs something the
+port does not read exactly as knip does; knip then answers all of them, as it does when the engine is off
+(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`), missing or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
+instead when the engine is missing or fails.
 
 ## Near-duplicate units (`src/near/units/`)
 

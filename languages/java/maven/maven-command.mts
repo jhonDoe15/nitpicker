@@ -1,7 +1,7 @@
 import type { SpawnSyncReturns } from 'node:child_process';
+import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-folder.mts';
 import { spawnSyncWithOutputFile } from '../../../core/tooling/output-file/output-file.mts';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { JVM_NOISE } from '../../../shared/messages/jvm/jvm-noise.mts';
 import { wrapperTarget } from '../adapters/gradle-wrapper/gradle-command.mts';
@@ -250,7 +250,7 @@ export function runJava({
   spawn = spawnWithOutputFile,
   timeoutMs = commandTimeoutMs(),
 }: JavaRunRequest): SpawnSyncReturns<string> {
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-java-'));
   try {
     const argumentFile = path.join(directory, 'arguments');
     const tokens = [
