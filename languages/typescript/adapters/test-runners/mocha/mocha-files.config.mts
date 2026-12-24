@@ -9,7 +9,7 @@ async function keepFilesUnique(script: string) {
   }
 }
 
-export async function mochaHooks(): Promise<object> {
-  await keepFilesUnique(process.argv[1] ?? '');
+export async function mochaHooks(argv: readonly string[] = process.argv): Promise<object> {
+  await keepFilesUnique(argv[1] ?? '');
   return {};
 }

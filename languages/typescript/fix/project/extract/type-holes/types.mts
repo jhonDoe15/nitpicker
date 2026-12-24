@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { normalizedText } from '../syntax.mts';
-import type { AlignEnv, Both } from '../typed/extract-types.mts';
+import { paired, type AlignEnv, type Both } from '../typed/extract-types.mts';
 import { recordTypeHole, typePairProblem } from '../typed/typed-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -20,19 +20,16 @@ const SIMPLE_KEYWORDS = new Set([
   ts.SyntaxKind.UnknownKeyword,
 ]);
 
-type TypeList = {
-  readonly test: (node: TypeScript.Node) => boolean;
-  readonly listOf: (node: TypeScript.Node) => TypeScript.Node[];
-};
+type PartsOf = (x: TypeScript.Node, y: TypeScript.Node) => Both<TypeScript.Node>[] | undefined;
 
 function listSpec<N extends TypeScript.Node>(
   test: (node: TypeScript.Node) => node is N,
   listOf: (node: N) => TypeScript.Node[],
-): TypeList {
-  return { test, listOf: (node) => (test(node) ? listOf(node) : []) };
+): PartsOf {
+  return (x, y) => (test(x) && test(y) ? zipped(listOf(x), listOf(y)) : undefined);
 }
 
-const LISTS: readonly TypeList[] = [
+const LISTS: readonly PartsOf[] = [
   listSpec(ts.isUnionTypeNode, (node) => [...node.types]),
   listSpec(ts.isIntersectionTypeNode, (node) => [...node.types]),
   listSpec(ts.isTupleTypeNode, (node) => [...node.elements]),
@@ -48,17 +45,11 @@ function zipped(
   left: readonly TypeScript.Node[],
   right: readonly TypeScript.Node[],
 ): Both<TypeScript.Node>[] | undefined {
-  return left.length === right.length
-    ? left.flatMap((node, index) => {
-        const other = right[index];
-        return other === undefined ? [] : [[node, other] as const];
-      })
-    : undefined;
+  return left.length === right.length ? paired(left, right) : undefined;
 }
 
 function listParts(x: TypeScript.Node, y: TypeScript.Node): Both<TypeScript.Node>[] | undefined {
-  const spec = LISTS.find(({ test }) => test(x) && test(y));
-  return spec === undefined ? undefined : zipped(spec.listOf(x), spec.listOf(y));
+  return LISTS.map((partsOf) => partsOf(x, y)).find((parts) => parts !== undefined);
 }
 
 function referenceParts(

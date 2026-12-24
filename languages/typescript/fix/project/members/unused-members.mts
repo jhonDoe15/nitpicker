@@ -31,11 +31,6 @@ import type {
 
 const ts = typescriptApi();
 
-const RULES: Readonly<Record<string, string>> = {
-  'unused-prop': 'component',
-  'unused-option': 'function',
-};
-
 function registryOf(
   context: FixContext,
   project: Project,
@@ -67,23 +62,34 @@ function registryOf(
   };
 }
 
+function variableValue(
+  statement: TypeScript.Statement,
+  name: string,
+): TypeScript.Expression | undefined {
+  const [only] = ts.isVariableStatement(statement) ? statement.declarationList.declarations : [];
+  return only !== undefined && ts.isIdentifier(only.name) && only.name.text === name
+    ? only.initializer
+    : undefined;
+}
+
+function isNamedFunction(
+  statement: TypeScript.Statement,
+  name: string,
+): statement is TypeScript.FunctionDeclaration {
+  return ts.isFunctionDeclaration(statement) && statement.name?.text === name;
+}
+
 function functionNodeOf(
   sourceFile: TypeScript.SourceFile | undefined,
   name: string,
 ): TypeScript.FunctionLikeDeclaration | undefined {
   for (const statement of sourceFile?.statements ?? []) {
-    if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
+    if (isNamedFunction(statement, name)) {
       return statement;
     }
-    const [only] = ts.isVariableStatement(statement) ? statement.declarationList.declarations : [];
-    const init = only?.initializer;
-    if (
-      only !== undefined &&
-      ts.isIdentifier(only.name) &&
-      only.name.text === name &&
-      init !== undefined
-    ) {
-      return ts.isArrowFunction(init) || ts.isFunctionExpression(init) ? init : undefined;
+    const value = variableValue(statement, name);
+    if (value !== undefined) {
+      return ts.isArrowFunction(value) || ts.isFunctionExpression(value) ? value : undefined;
     }
   }
   return undefined;
@@ -103,7 +109,7 @@ function removeMember(project: Project, declaration: TypeScript.Node): ReplaceEd
   return replaceEdit(name, [start, declaration.end], '');
 }
 
-function destructuringEdit(
+export function destructuringEdit(
   project: Project,
   { target, member }: { readonly target: UnusedTarget; readonly member: string },
 ): { readonly declined?: string; readonly edit?: ReplaceEdit } {
@@ -132,7 +138,17 @@ function destructuringEdit(
   return {};
 }
 
-function planFinding(
+function memberProblem(
+  { declined: refused, edit }: ReturnType<typeof destructuringEdit>,
+  untyped: boolean,
+): string | undefined {
+  if (refused !== undefined) {
+    return refused;
+  }
+  return untyped && edit === undefined ? 'is not in a destructured parameter' : undefined;
+}
+
+export function planFinding(
   context: FixContext,
   project: Project,
   {
@@ -146,12 +162,10 @@ function planFinding(
   },
 ): Planned {
   const own = destructuringEdit(project, { target, member });
-  if (own.declined !== undefined) {
-    return declined(`${target.name}.${member} ${own.declined}`);
-  }
   const untyped = ts.isBindingElement(memberDeclaration);
-  if (untyped && own.edit === undefined) {
-    return declined(`${target.name}.${member} is not in a destructured parameter`);
+  const problem = memberProblem(own, untyped);
+  if (problem !== undefined) {
+    return declined(`${target.name}.${member} ${problem}`);
   }
   const removal = untyped ? undefined : removeMember(project, memberDeclaration);
   if (![removal?.path ?? target.path, target.path].every((name) => context.accepts(name))) {
@@ -162,23 +176,27 @@ function planFinding(
   return unsafe === undefined ? { edits } : declined(unsafe);
 }
 
-function targetFor(
-  registry: UnusedRegistry,
-  {
-    name,
-    finding,
-    kind,
-  }: { readonly name: string; readonly finding: ToolFinding; readonly kind: string },
-): UnusedTarget | undefined {
-  for (const candidate of registry.targets) {
-    if (candidate.name === name && candidate.path === finding.path && candidate.kind === kind) {
-      return candidate;
-    }
-  }
-  return undefined;
+export function locatedMember(
+  { targets }: { readonly targets: readonly UnusedTarget[] },
+  finding: { readonly path: string; readonly symbol: string },
+  kind: string,
+): {
+  readonly target: UnusedTarget;
+  readonly member: string;
+  readonly memberDeclaration: TypeScript.Node;
+}[] {
+  const [name = '', member = ''] = finding.symbol.split('.');
+  const target = targets.find(
+    (candidate) =>
+      candidate.name === name && candidate.path === finding.path && candidate.kind === kind,
+  );
+  const memberDeclaration = target?.members.get(member);
+  return target === undefined || memberDeclaration === undefined
+    ? []
+    : [{ target, member, memberDeclaration }];
 }
 
-function recipeFor(rule: string): ProjectRecipe {
+function recipeFor(rule: string, kind: string): ProjectRecipe {
   return {
     id: `typescript-${rule}`,
     rules: [{ tool: 'structure', rule }],
@@ -193,20 +211,12 @@ function recipeFor(rule: string): ProjectRecipe {
         for (const finding of findings.filter(
           (found) => found.rule === rule && changed.has(found.path),
         )) {
-          const [name = '', member = ''] = finding.symbol.split('.');
-          const target = targetFor(registry, { name, finding, kind: RULES[rule] ?? '' });
-          const memberDeclaration = target?.members.get(member);
-          if (target === undefined || memberDeclaration === undefined) {
-            continue;
+          const line = Number(finding.location?.line);
+          const at = { tool: finding.tool, rule, path: finding.path, line };
+          for (const located of locatedMember(registry, finding, kind)) {
+            const planned = planFinding(context, project, located);
+            recordPlan(result, { planned, finding: at, rule });
           }
-          const line = finding.location?.line ?? 1;
-          const planned = planFinding(context, project, {
-            target,
-            member,
-            memberDeclaration,
-          });
-          const located = { tool: finding.tool, rule, path: finding.path, line };
-          recordPlan(result, { planned, finding: located, rule });
         }
         return result;
       });
@@ -214,5 +224,5 @@ function recipeFor(rule: string): ProjectRecipe {
   };
 }
 
-export const unusedPropRecipe = recipeFor('unused-prop');
-export const unusedOptionRecipe = recipeFor('unused-option');
+export const unusedPropRecipe = recipeFor('unused-prop', 'component');
+export const unusedOptionRecipe = recipeFor('unused-option', 'function');

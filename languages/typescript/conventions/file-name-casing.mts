@@ -61,9 +61,9 @@ export function fileNameParts(file: string): {
   readonly base: string;
   readonly stem: string[];
 } {
-  const name = file.split(/[\\/]/).pop() ?? '';
+  const name = file.slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1);
   const segments = name.split('.');
-  return { name, base: segments[0] ?? '', stem: segments.slice(0, -1) };
+  return { name, base: segments.slice(0, 1).join(''), stem: segments.slice(0, -1) };
 }
 
 export function fittingCasings(base: string): string[] {
@@ -96,17 +96,23 @@ function isHookFile(base: string, text: string | undefined): boolean {
   return HOOK_NAME.test(base) && (text === undefined || exportsName(text, base));
 }
 
+function isFrameworkBase(base: string): boolean {
+  return (
+    FRAMEWORK_PREFIX.test(base) ||
+    ROUTE_SYNTAX.test(base) ||
+    RESERVED_BASES.has(base) ||
+    PASCAL_CASE.test(base) ||
+    LOCALE_CODE.test(base)
+  );
+}
+
 function isExemptName(file: string, text: string | undefined): boolean {
   const { base, stem } = fileNameParts(file);
   return (
     base === '' ||
-    FRAMEWORK_PREFIX.test(base) ||
-    ROUTE_SYNTAX.test(base) ||
-    RESERVED_BASES.has(base) ||
+    isFrameworkBase(base) ||
     stem.slice(1).includes('config') ||
-    PASCAL_CASE.test(base) ||
     isHookFile(base, text) ||
-    LOCALE_CODE.test(base) ||
     stem.some(isGeneratedSegment)
   );
 }

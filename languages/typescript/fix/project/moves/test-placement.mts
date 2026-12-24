@@ -39,19 +39,19 @@ function importersOf(project: Project, target: string): string[] {
   );
 }
 
-function testRootOf(context: FixContext): string {
+export function testRootOf(context: FixContext): string {
   const layout = layoutOf(context.inputs);
   return existingRoots(context.projectRoot, layout.testRoots)[0] ?? layout.testRoots[0] ?? '';
 }
 
-function helperOptions(
+export function helperOptions(
   context: FixContext,
 ): { readonly colocated: true } | { readonly testRoot: string } {
   const layout = layoutOf(context.inputs);
   return layout.colocatedTests ? { colocated: true } : { testRoot: testRootOf(context) };
 }
 
-function helperTarget(context: FixContext, name: string): string {
+export function helperTarget(context: FixContext, name: string): string {
   const layout = layoutOf(context.inputs);
   if (layout.colocatedTests) {
     return path.posix.join(path.posix.dirname(name), SUPPORT_DIRECTORY, path.posix.basename(name));
@@ -109,7 +109,7 @@ export const noUncollectedTestsRecipe = lintRecipe({
     planFileMove(context, project, { from: name, to: uncollectedTarget(name) }),
 });
 
-function integrationTarget(context: FixContext, name: string): string {
+export function integrationTarget(context: FixContext, name: string): string {
   const layout = layoutOf(context.inputs);
   const unitRoot = layout.testRoots.find((root) => name.startsWith(`${root}/unit/`));
   if (unitRoot !== undefined) {

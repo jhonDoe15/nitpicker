@@ -73,16 +73,11 @@ function coveringNode(
   end: number,
 ): TSESTree.Node | undefined {
   const first = sourceCode.getNodeByRangeIndex(start);
-  const chain = isNode(first) ? [first] : [];
-  for (const node of chain) {
-    if (node.range[0] <= start && node.range[1] >= end) {
-      return node;
-    }
-    if (node.parent !== undefined) {
-      chain.push(node.parent);
-    }
-  }
-  return undefined;
+  return isNode(first)
+    ? [...sourceCode.getAncestors(first), first].findLast(
+        ({ range }) => range[0] <= start && range[1] >= end,
+      )
+    : undefined;
 }
 
 function offset(sourceCode: SourceCode, line: number, column: number): number {

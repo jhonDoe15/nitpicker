@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { lstatIfExists } from '../../../../core/tooling/policy-links.mts';
 import { realpathSync } from 'node:fs';
 import { normalizedRelativePath as snapshotRelativePath } from '../static-checks/arguments.mts';
@@ -36,8 +37,9 @@ export function validatedContainedFile(
   context: string,
 ): { readonly normalizedPath: string; readonly canonicalPath: string } {
   const normalizedPath = normalizedRelativePath(relativePath, context);
-  const resolvedPath = path.resolve(root, normalizedPath);
-  assertContainedPath(root, resolvedPath, context);
+  const resolvedPath = containedPath(path.resolve(root), normalizedPath, {
+    outside: () => `${context} must stay within ${root}`,
+  });
   const entry = lstatIfExists(resolvedPath);
   if (entry === undefined || !entry.isFile() || entry.isSymbolicLink()) {
     throw new Error(`${context} must resolve to a regular file within its root`);

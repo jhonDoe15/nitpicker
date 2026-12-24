@@ -26,8 +26,11 @@ type Formatted = {
 type Formatter = (sources: ReadonlyMap<string, string>) => Formatted;
 type PrettierFile = FixFile & { readonly basePath?: string };
 
-function prettierCheck(): { readonly config: string; readonly ignore: string } {
-  const found = staticChecks.find((check) => check.name === 'prettier-format');
+export function prettierCheck(checks: typeof staticChecks): {
+  readonly config: string;
+  readonly ignore: string;
+} {
+  const found = checks.find((check) => check.name === 'prettier-format');
   if (found === undefined) {
     throw new Error('The prettier-format check is not defined');
   }
@@ -37,7 +40,7 @@ function prettierCheck(): { readonly config: string; readonly ignore: string } {
   };
 }
 
-const prettierPolicy = prettierCheck();
+const prettierPolicy = prettierCheck(staticChecks);
 
 const RUNNER = fileURLToPath(
   checkoutModuleUrl(new URL('./prettier-base/prettier-base-runner.mjs', import.meta.url)),
@@ -56,7 +59,7 @@ function reportedResults(stdout: string): readonly unknown[] {
   }
 }
 
-function parseResults(stdout: string, expectedCount: number): readonly unknown[] {
+export function parseResults(stdout: string, expectedCount: number): readonly unknown[] {
   const results = reportedResults(stdout);
   if (results.length !== expectedCount) {
     throw new Error(
@@ -134,10 +137,8 @@ export function prettierFixStep(
       mergeBaseSha,
       files,
       format: prettierFormatter(settings, 'prettier-fix', (name) => name),
-      formatBase: prettierFormatter(
-        settings,
-        'prettier-base-check',
-        (name) => basePaths.get(name) ?? name,
+      formatBase: prettierFormatter(settings, 'prettier-base-check', (name) =>
+        String(basePaths.get(name)),
       ),
       keepLineEndings: false,
       tool: 'prettier',
