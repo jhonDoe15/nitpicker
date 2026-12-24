@@ -109,6 +109,15 @@ describe('loadCheckKey', () => {
     expect(loadCheckKey(TOOLS, [main])).not.toBe(loadCheckKey(TOOLS, [other]));
   });
 
+  it('ends on rulesets that refer to each other', () => {
+    const root = projectWith({});
+    const [first, second] = ['first.xml', 'second.xml'].map((name) => path.join(root, name));
+    writeFileSync(String(first), `<ruleset><rule ref="${String(second)}/X"/></ruleset>`);
+    writeFileSync(String(second), `<ruleset><rule ref="${String(first)}/X"/></ruleset>`);
+
+    expect(loadCheckKey(TOOLS, [String(first)])).toMatch(/^pmd-load-[\da-f]{64}$/u);
+  });
+
   it('tells the JDK, the PMD jars and the order of the rulesets apart', () => {
     const { plan, rulesets } = moduleIn(projectWith({}), 'app');
     const keys = [

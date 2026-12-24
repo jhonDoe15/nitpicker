@@ -27,9 +27,12 @@ function referencedFiles(text: string): string[] {
   return [...new Set(files)].toSorted((left, right) => right.length - left.length);
 }
 
-function rulesetDigest(file: string): string {
+function rulesetDigest(file: string, holders: readonly string[] = []): string {
   const text = readFileSync(file, 'utf8');
-  const references = referencedFiles(text).map((name) => ({ name, digest: rulesetDigest(name) }));
+  const inside = [...holders, file];
+  const references = referencedFiles(text)
+    .filter((name) => !inside.includes(name))
+    .map((name) => ({ name, digest: rulesetDigest(name, inside) }));
   return digest([
     references.reduce(
       (kept, reference) => kept.replaceAll(reference.name, reference.digest),
@@ -43,5 +46,5 @@ export function loadCheckKey(
   { javaHome, pmdClasspath }: KeyParts,
   rulesets: readonly string[],
 ): string {
-  return `pmd-load-${digest([javaHome, ...pmdClasspath, '', ...rulesets.map(rulesetDigest)])}`;
+  return `pmd-load-${digest([javaHome, ...pmdClasspath, '', ...rulesets.map((file) => rulesetDigest(file))])}`;
 }
