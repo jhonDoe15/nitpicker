@@ -7,6 +7,9 @@ import { byText } from '../../text-order/by-text.mts';
 export const RUN_FILE_PREFIX = '.nitpicker-diff-';
 const UNKNOWN_DIGEST = '';
 
+const COARSE_RACY_WINDOW_MS = 1000;
+const FINE_RACY_WINDOW_MS = 50;
+const WHOLE_SECOND_MS = 1000;
 const DIGEST_LENGTH = 22;
 
 export function isRunFile(relative: string): boolean {
@@ -15,6 +18,14 @@ export function isRunFile(relative: string): boolean {
 
 export function timeOf(file: string): number {
   return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? -1;
+}
+
+export function racyWindowOf(time: number): number {
+  return time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
+}
+
+export function isRacy(time: number, stampedAt: number): boolean {
+  return time >= stampedAt - racyWindowOf(time);
 }
 
 type Listed = { readonly entries: string[] } | { readonly kind: 'unreadable' };

@@ -5,14 +5,13 @@ import { solverBudget } from '../../logic/sync/budget.mts';
 import { hasModels } from '../../logic/models/models.mts';
 import { key } from '../../logic/terms.mts';
 import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
-import { depthFirst } from '../../traversal.mts';
 import { coercionSites } from './coercions.mts';
 import { afterEffects, conditionTerm, effectsOf, fact, mutableNames, namesOf } from './facts.mts';
 import { conditionChecks } from './flow.mts';
 import { enumConstants } from './flow/arms/arms.mts';
 import { withValueEquality } from './flow/values/equals.mts';
 import { lambdaStatements } from './flow/nested.mts';
-import { isChain, sitesIn } from './flow/sites.mts';
+import { chainOperands, isChain, sitesIn } from './flow/sites.mts';
 import { stableNames } from './flow/stability.mts';
 import { declaredTypes } from './models/types.mts';
 import { shadowedNames } from './predicate-reading/shadowing.mts';
@@ -61,14 +60,6 @@ function reasonFor(facts: readonly Fact[], query: Term, { verdict, solver }: Pro
   const decidingTerm = deciding !== undefined && 'term' in deciding ? deciding.term : undefined;
   const terms = decidingTerm === undefined ? [query] : [query, decidingTerm];
   return `${deciding?.reason ?? TOGETHER}${helperNote(terms)}`;
-}
-
-function chainOperands(chain: FlowNode): FlowNode[] {
-  return [
-    ...depthFirst(chain, (node: FlowNode) =>
-      node.kind === 'binary' && node.value === chain.value ? node.children : [],
-    ),
-  ].filter((node) => node.kind !== 'binary' || node.value !== chain.value);
 }
 
 function armFacts(scan: Scan, earlier: readonly FlowNode[] = []): Fact[] {
@@ -196,7 +187,7 @@ function checkCoercions(scan: Scan, root: FlowNode | undefined, facts: readonly 
   if (scan.slipsOnly || root === undefined) {
     return;
   }
-  for (const site of coercionSites(root, scan.scope)) {
+  for (const site of coercionSites(root, scan.flow)) {
     check(scan, site.node, {
       facts: [...facts, ...site.facts],
       part: VALUE_PART,

@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { isFunctionNode } from '../caches/scope-names.mts';
 import { isProbeOrOptions, mentionsLocalHelper } from './local-auth-listeners.mts';
 import { isServer, serverBindings } from './server-origins.mts';
-import { staticMethod } from '../typed/node-views.mts';
+import { isTextLiteral, staticMethod } from '../typed/node-views.mts';
 
 const LOCAL_HOSTS = new Set(['electron', 'vscode']);
 const LOCAL_PATH = /(?:^|\/)(?:cli|electron|desktop|extension)(?:\/|\.)/u;
@@ -21,10 +21,6 @@ function hasHost(argument: TSESTree.CallExpressionArgument | undefined): boolean
     );
   }
   return false;
-}
-
-function isTextLiteral(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
 }
 
 function listensWithoutHost(call: TSESTree.CallExpression): boolean {

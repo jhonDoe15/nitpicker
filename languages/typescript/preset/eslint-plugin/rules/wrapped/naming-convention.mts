@@ -205,9 +205,11 @@ export const rule: TSESLint.RuleModule<MessageId, Options, WrappedDocs> = {
   ...filtered,
   meta: {
     ...filtered.meta,
-    ...(filtered.meta.docs === undefined
-      ? {}
-      : { docs: { ...filtered.meta.docs, requiresTypeChecking: false } }),
+    docs: {
+      description: 'Enforce one naming style per kind of name',
+      ...filtered.meta.docs,
+      requiresTypeChecking: false,
+    },
   },
   create(context) {
     return filtered.create(withSyntaxServices(context));

@@ -70,6 +70,19 @@ describe.skipIf(!pythonE2eEnabled)('decided-condition over Python functions', ()
     ]);
   });
 
+  it('leaves bool() alone after a call that can change the attribute', () => {
+    const text = [
+      'def changed(order, reset):',
+      '    return order.paid and reset(order) and bool(order.paid)',
+      'def unchanged(order, reset):',
+      '    return reset(order) and order.paid and bool(order.paid)',
+    ].join('\n');
+
+    expect(decided(text)).toEqual([
+      '4: `bool(order.paid)` is always true here: it is only reached when `order.paid` is true',
+    ]);
+  });
+
   it('reports bool() of an attribute or after an and that the test decides', () => {
     const text = [
       'def attr(o):',

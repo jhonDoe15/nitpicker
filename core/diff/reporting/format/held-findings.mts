@@ -1,6 +1,6 @@
 import { singleLine } from './text.mts';
 import { withoutRoute } from './rule-groups/rule-groups.mts';
-import { ANSI, pluralize, style } from '../console/style.mts';
+import { ANSI, pluralize, style } from '../style/style.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 

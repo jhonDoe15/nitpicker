@@ -1,11 +1,11 @@
 import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
-import { reexportSteps } from '../facts/fact-graph.mts';
+import { reexportSteps } from '../facts/graph/fact-graph.mts';
 import { featureFinding, productionImports, sortedBy } from './feature-boundaries.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactImport, FactModule } from '../facts/typed/fact-types.mts';
-import type { ReexportStep } from '../facts/fact-graph.mts';
+import type { ReexportStep } from '../facts/graph/fact-graph.mts';
 import type { FeatureContext, RoleLike, RoleOf } from './typed/role-types.mts';
 
 type Hit = ReexportStep & { readonly via: readonly string[] };

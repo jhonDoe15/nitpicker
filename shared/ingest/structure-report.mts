@@ -3,7 +3,7 @@ import path from 'node:path';
 import { declarationLine, hash, nameFreeHash, repeatsInSource } from '../rules/finding-parts.mts';
 import { evaluateStructure } from '../rules/structure.mts';
 import type { Finding } from '../values/findings.mts';
-import { isRecord } from '../rules/facts/checks.mts';
+import { isRecord } from '../rules/facts/shape/checks.mts';
 import { parseJson } from '../values/readers.mts';
 import type {
   SourceCache,

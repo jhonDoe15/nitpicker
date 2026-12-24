@@ -24,12 +24,11 @@ describe('prepareSarif', () => {
         identityKey: () => 'subject',
       },
     );
-    expect(prepared).toMatchObject({
-      runs: [
-        {
-          results: [{ locations: [{ physicalLocation: { artifactLocation: { uri: file } } }] }],
-        },
-      ],
-    });
+    const result = {
+      level: 'warning',
+      locations: [{ physicalLocation: { artifactLocation: { uri: file } } }],
+      partialFingerprints: { 'nitpicker/subject': 'subject' },
+    };
+    expect(prepared).toEqual({ runs: [{ results: [result] }] });
   });
 });

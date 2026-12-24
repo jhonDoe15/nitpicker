@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/checks.mts';
+import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/shape/checks.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../shared/values/readers.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;

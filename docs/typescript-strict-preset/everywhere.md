@@ -1124,13 +1124,13 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   constructor) or received as a parameter or parameter property; a limiter imported from a file of
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
-  `as const`, `satisfies` and `!`), the values of a TypeScript `enum`, `slice` or `splice` with an
-  explicit size (`urls.slice(i, i + SIZE)`), and `for...of` over `chunk(xs, 20)`-style calls
-  (`chunk`, `chunked`, `chunks`, `splitEvery`, `cluster`, `batch`). A worker pool is bounded by
-  its count: `Array.from({ length: workers }, ...)` and `for (let i = 0; i < workers; i++)` pass,
-  while a count taken from a collection (`xs.length`, `xs.size`) stays a fan-out over `xs`. A
-  concurrency constant that no limiter uses, a limiter built inside the callback and
-  `pLimit(Infinity)` bound nothing. The message names the collection, the call and the target, and
+  `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), and `for...of` over
+  `chunk(xs, 20)`-style calls (`chunk`, `chunked`, `chunks`, `splitEvery`, `cluster`, `batch`). A
+  worker pool is bounded by its count: `Array.from({ length: workers }, ...)` and `for (let i = 0;
+  i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs.size`) stays a
+  fan-out over `xs`. A concurrency constant that no limiter uses, a limiter built inside the
+  callback and `pLimit(Infinity)` bound nothing. The message names the collection, the call and the target, and
   the limiter, chunked and batch forms. Limits: a helper in another file is not followed, an array
   built with `reduce` or promises wrapped in `new Promise(...)` are not traced, an imported
   limiter is recognized by its name only, a client that arrives untyped through a parameter or an
@@ -2673,8 +2673,8 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   ```
 
   `process`, `require`, `module` and `undefined` must be the globals (an import of `node:process`
-  counts) and `pathToFileURL` and `realpathSync` the imports from `node:url` and `node:fs`, not a
-  local binding of the same name. Any other condition, such as `import.meta.env.DEV`, a bare
+  counts) and `pathToFileURL` and `realpathSync` the imports from `node:url` and `node:fs`, by name
+  or through the module (`url.pathToFileURL`), not a local binding of the same name. Any other condition, such as `import.meta.env.DEV`, a bare
   `import.meta.url`, a call or a comma expression inside the comparison, is still reported.
 
 - `nitpicker/no-production-console` reports every reference to `console`, not only calls:

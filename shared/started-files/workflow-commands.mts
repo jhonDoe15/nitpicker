@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isRecord } from '../rules/facts/checks.mts';
+import { isRecord } from '../rules/facts/shape/checks.mts';
 import { parseWithModule } from '../values/parse-module.mts';
 import { fieldOf, listOf } from '../values/readers.mts';
 

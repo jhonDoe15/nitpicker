@@ -69,6 +69,7 @@ tester.run('no-unvalidated-schema-field typed declarations', rule, {
   valid: cases([
     "import { IsOptional } from 'class-validator'; class Dto { @(this.pick()) @IsOptional() name?: string; }",
     `${TYPIA} typia.assert<{ tags: Array }>(input);`,
+    `${TYPIA} typia.assert<${'{ a: '.repeat(8)}unknown${' }'.repeat(8)}>(input);`,
     "import * as t from 'typia'; t<{ meta: unknown }>(input);",
   ]),
   invalid: [

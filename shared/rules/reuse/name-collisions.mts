@@ -2,7 +2,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../values/findings.mts';
-import { groupBy, reexportSteps, type ReexportStep } from '../facts/fact-graph.mts';
+import { groupBy, reexportSteps, type ReexportStep } from '../facts/graph/fact-graph.mts';
 import type { FactImport } from '../facts/typed/fact-types.mts';
 import type { ReuseDefinition } from '../facts/typed/reuse-module-types.mts';
 import { listPaths, reuseFinding } from './reuse-finding.mts';

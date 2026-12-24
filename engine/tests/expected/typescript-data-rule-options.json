@@ -430,5 +430,14 @@
   "This reads `asset` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
   5,
   31
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v7/0.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  2,
+  9,
+  "This reads `album` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  2,
+  53
  ]
 ]

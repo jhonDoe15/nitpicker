@@ -129,5 +129,19 @@ tester.run('no-expanding-replacement-string with an authored replacement', rule,
       "export function fill(text: string, name: string) { const table = { a: name }; return text.replace('a', table.a); }",
       expanding('replace', 'table.a'),
     ),
+    ...[
+      '{ const [[, alias]] = [[1, text]]; return text.replace(/a/, alias); }',
+      '{ const [, alias] = PAIRS[0]!; return text.replace(/a/, alias); }',
+      '{ return PAIRS.reduce(([, alias]) => text.replace(/a/, alias)); }',
+      '{ return PAIRS.map((other, [, alias]) => text.replace(/a/, alias)); }',
+      '{ return each(([, alias]) => text.replace(/a/, alias)); }',
+      '{ return PAIRS.map(function ([, alias]) { return text.replace(/a/, alias); }); }',
+      '{ return SHORT.map(([, alias]) => text.replace(/a/, alias)); }',
+    ].map((body) =>
+      typed(
+        `const PAIRS: any = [[1, '$&']]; const SHORT: any = [[1]]; declare const each: any;\nexport function fill(text: string): any ${body}`,
+        expanding('replace', 'alias'),
+      ),
+    ),
   ],
 });

@@ -7,7 +7,7 @@ import {
 } from '../../configuration/project-checks/preset-detection.mts';
 import { undeclaredProjects } from '../discovery/detect.mts';
 import { listRepositoryFiles } from '../discovery/repository-files.mts';
-import { projectsSuggestion } from '../run/messages.mts';
+import { projectsSuggestion } from '../messages/messages.mts';
 
 function presetOf(absolute: string): string | undefined {
   return scriptProjectPreset({}, absolute) ?? detectedPreset(absolute)?.preset;

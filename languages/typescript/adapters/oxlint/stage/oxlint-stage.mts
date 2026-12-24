@@ -30,6 +30,8 @@ export type StageConfig = {
   readonly typeAware: boolean;
 };
 
+type WrittenConfig = StageConfig & { readonly loadsPlugins: boolean };
+
 type OxlintConfig = {
   readonly plugins: readonly string[];
   readonly jsPlugins: readonly string[];
@@ -156,6 +158,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       ...compilerOptions,
       ...Object.fromEntries(unset.map((option) => [option, null])),
       noEmit: true,
+      checkers: 1,
     },
   });
 }
@@ -178,7 +181,7 @@ export function writeStageConfigs({
 }: {
   readonly stage: string;
   readonly translation: Translation;
-}): StageConfig[] {
+}): WrittenConfig[] {
   const bridge = checkoutModuleUrl(new URL('../oxlint-bridge.mjs', import.meta.url)).href;
   const jsPlugins = translation.plugins.map((plugin) => {
     writeFileSync(
@@ -202,7 +205,8 @@ export function writeStageConfigs({
     const config = stageConfig(partition, pluginsUsedBy(partition, plugins));
     writeFileSync(configPath, JSON.stringify(config, null, 2));
     writeFileSync(nativeConfigPath, JSON.stringify(nativeConfig(config, bridgedRulePrefixes)));
-    return { configPath, nativeConfigPath, files: partition.files, typeAware };
+    const loadsPlugins = config.jsPlugins.length > 0;
+    return { configPath, nativeConfigPath, files: partition.files, typeAware, loadsPlugins };
   });
 }
 

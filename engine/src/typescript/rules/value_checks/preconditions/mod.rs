@@ -31,10 +31,8 @@ fn mismatch(scopes: &Scopes, precondition: &Precondition) -> Option<(String, Str
     let names = precondition.checked.map(operand_names).unwrap_or_default();
     let message = precondition.message.as_deref()?;
     let named = scope::named_in_scope(scopes, precondition.at, message)?;
-    if names.is_empty() {
-        return None;
-    }
-    let subject = names.iter().find(|name| *name != "this").map_or("", String::as_str);
+    let checked: Vec<&str> = names.iter().filter(|name| *name != "this").map(String::as_str).collect();
+    let subject = checked.first()?;
     let words: Vec<String> = words_of(message).iter().map(|word| normalized(word)).collect();
     let mentioned = names.iter().any(|name| name != "this" && words.contains(&normalized(name)));
     let redundant = mentioned || is_derived_from(scopes, precondition.at, subject, &named);
@@ -43,7 +41,6 @@ fn mismatch(scopes: &Scopes, precondition: &Precondition) -> Option<(String, Str
     if redundant || describing || known {
         return None;
     }
-    let checked: Vec<&str> = names.iter().filter(|name| *name != "this").map(String::as_str).collect();
     Some((checked.join("."), named))
 }
 
