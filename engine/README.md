@@ -526,8 +526,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
-- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
+- Nine engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
@@ -541,7 +541,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
   shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
   checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
-  never goes into. When the engine does not run,
+  never goes into. `ServiceConstraintsNotValidated` prints as `pmd/ServiceConstraintsNotValidated` and reports constraints
+  on the parameters of a bean that is not `@Validated`. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
