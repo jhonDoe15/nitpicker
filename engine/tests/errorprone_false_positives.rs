@@ -372,3 +372,44 @@ class T {
 fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
     assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]);
 }
+
+const JACKSON: [(&str, &str); 4] = [
+    ("com/fasterxml/jackson/annotation/JsonProperty.java", "package com.fasterxml.jackson.annotation; public @interface JsonProperty { String value(); }"),
+    ("com/fasterxml/jackson/annotation/JsonIgnore.java", "package com.fasterxml.jackson.annotation; public @interface JsonIgnore {}"),
+    ("com/fasterxml/jackson/annotation/JsonAnyGetter.java", "package com.fasterxml.jackson.annotation; public @interface JsonAnyGetter {}"),
+    ("com/fasterxml/jackson/databind/annotation/JsonSerialize.java", "package com.fasterxml.jackson.databind.annotation; public @interface JsonSerialize {}"),
+];
+
+const MIXIN: &str = "package e;
+
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+class Provider {
+  Object register() { return NetworkMixIn.class; }
+
+  private abstract static class NetworkMixIn {
+    @JsonProperty(\"mcc\") abstract Integer getCountry();
+    @JsonIgnore abstract String getCarrier();
+    @JsonAnyGetter abstract Object getOthers();
+    @JsonSerialize abstract Object getTowers();
+    abstract String getPlain();
+    @Deprecated abstract String getOld();
+  }
+
+  private static class JsonHelper {
+    private String spare() { return \"\"; }
+  }
+
+  Object helper = new JsonHelper();
+}
+";
+
+#[test]
+fn unused_method_skips_methods_that_jackson_reads_by_their_annotation() {
+    let mut files = JACKSON.to_vec();
+    files.push(("e/Provider.java", MIXIN));
+    assert_eq!(lines("UnusedMethod", &files, &[]), vec![16, 17, 21]);
+}
