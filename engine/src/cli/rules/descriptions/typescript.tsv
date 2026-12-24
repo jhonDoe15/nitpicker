@@ -251,6 +251,7 @@ no-unbounded-query-array	eslint/nitpicker/no-unbounded-query-array	Disallow a ru
 no-unchecked-positional-element	eslint/nitpicker/no-unchecked-positional-element	Disallow unchecked array elements taken from a parameter in untyped JavaScript.
 no-unchecked-response-json	eslint/nitpicker/no-unchecked-response-json	Check the status of a fetch response before reading its body as JSON.
 no-unchecked-url-sink	eslint/nitpicker/no-unchecked-url-sink	Require a runtime URL used as a link, frame source or navigation target to be checked for an http(s) scheme.
+no-undefined-orm-filter	eslint/nitpicker/no-undefined-orm-filter	Report a teardown bulk write filtered by a value that is still unset when setup fails.
 no-uncleared-shared-mock	eslint/nitpicker/no-uncleared-shared-mock	Report a mock shared by the tests of a file whose calls are counted and never cleared.
 no-uncleared-timeout	eslint/nitpicker/no-uncleared-timeout	Require a setTimeout started per call or per event to be cleared when its work finishes or its owner goes away.
 no-unclosed-file-descriptor	eslint/nitpicker/no-unclosed-file-descriptor	Require a file descriptor or FileHandle from open to be closed.
