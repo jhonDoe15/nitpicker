@@ -37,16 +37,8 @@ export function isAlive(pid: number | undefined): boolean {
   return attempt(() => process.kill(pid, SIGNAL_ALIVE)).ok;
 }
 
-function procCommand(pid: number): string {
-  const file = path.resolve(PROC, String(pid), 'cmdline');
-  if (!file.startsWith(PROC + path.sep)) {
-    return '';
-  }
-  return readFileSync(file, 'utf8');
-}
-
 function commandOf(pid: number): string {
-  const proc = attempt(() => procCommand(pid));
+  const proc = attempt(() => readFileSync(path.join(PROC, String(pid), 'cmdline'), 'utf8'));
   if (proc.ok) {
     return proc.value;
   }
@@ -69,8 +61,8 @@ export function forgetHost(dir: string, key: string): void {
 
 export function stopHost(dir: string, key: string): void {
   const pid = hostPid(dir, key);
-  if (pid !== undefined && isHostProcess(pid) && !attempt(() => process.kill(pid, 'SIGKILL')).ok) {
-    rmSync(hostFile(dir, key, READY), { force: true });
+  if (pid !== undefined && isHostProcess(pid)) {
+    attempt(() => process.kill(pid, 'SIGKILL'));
   }
   forgetHost(dir, key);
 }

@@ -75,6 +75,7 @@ describe('hasRelativePath', () => {
     [['--format', 'sarif', '--dir', path.join(cwd, 'src')], false],
     [['--rulesets', '/rules/a.xml,/rules/b.xml'], false],
     [['-c', 'missing'], false],
+    [['-c', '../elsewhere'], true],
   ])('for %j is %s', (args, relative) => {
     expect(hasRelativePath(args, cwd)).toBe(relative);
   });

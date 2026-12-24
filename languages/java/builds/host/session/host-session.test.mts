@@ -1,10 +1,18 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
-import { startToolHosts } from './host-session.mts';
+import { startToolHosts, stopAllHosts, warnOff } from './host-session.mts';
 import { HOST_CONFIG_FILE, hostCap } from '../config/host-config.mts';
 import { HOSTS_OFF_VARIABLE, HOSTS_VARIABLE } from '../config/host-environment.config.mts';
 
@@ -95,6 +103,22 @@ describe('startToolHosts', () => {
     ]);
   });
 
+  it('passes a given java on to the compiler', () => {
+    startToolHosts({ ...request(2), java: '/jdk/bin/java' })?.stop();
+
+    expect(compile).toHaveBeenCalledWith(expect.objectContaining({ java: '/jdk/bin/java' }));
+  });
+
+  it('runs without hosts when the hosts directory belongs to another user', () => {
+    const uid = vi.spyOn(process, 'getuid').mockReturnValue(-1);
+
+    expect(startToolHosts(request(3))).toBeUndefined();
+    expect(warnings.mock.calls.map(([text]) => String(text)).join('')).toContain(
+      'is not a private directory owned by this user',
+    );
+    uid.mockRestore();
+  });
+
   it('creates the hosts directory for its owner alone', () => {
     const run = request(3);
     const hosts = startToolHosts(run);
@@ -102,5 +126,25 @@ describe('startToolHosts', () => {
     hosts?.stop();
 
     expect(mode).toBe(0o700);
+  });
+});
+
+describe('warnOff', () => {
+  it('prints a reason that is not an error as it is', () => {
+    warnOff('no memory', { write: warnings });
+
+    expect(warnings).toHaveBeenLastCalledWith(expect.stringContaining('off: no memory)'));
+  });
+});
+
+describe('stopAllHosts', () => {
+  it('forgets the hosts that left a ready file and keeps every other file', () => {
+    const { work } = request(2);
+    writeFileSync(path.join(work, 'a.ready'), '999999999');
+    writeFileSync(path.join(work, 'config.json'), '{}');
+
+    stopAllHosts(work);
+
+    expect(readdirSync(work)).toEqual(['config.json']);
   });
 });

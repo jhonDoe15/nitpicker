@@ -15,3 +15,9 @@ describe('the host wire format', () => {
     expect(decode(encode(['abc', 'def']).subarray(0, length))).toBeUndefined();
   });
 });
+
+describe('decode of a message still arriving', () => {
+  it('waits while an earlier frame is cut off', () => {
+    expect(decode(encode(['abc', 'def']).subarray(0, 13))).toBeUndefined();
+  });
+});

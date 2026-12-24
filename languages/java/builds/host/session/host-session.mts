@@ -72,7 +72,7 @@ function privateDirectoryAt(directory: string): void {
 
 export function warnOff(reason: unknown, warn: HostRequest['warn']): void {
   const text = reason instanceof Error ? reason.message : String(reason);
-  const firstLine = text.split('\n')[0] ?? '';
+  const firstLine = textOf(text.split('\n')[0]);
   traceHosting('off', firstLine);
   warn.write(
     `nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ${firstLine})\n`,

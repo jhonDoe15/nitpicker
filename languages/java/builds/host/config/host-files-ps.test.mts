@@ -1,0 +1,42 @@
+import type * as Fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { describe, expect, it, vi } from 'vitest';
+import { HOST_MAIN_CLASS } from './host-config.mts';
+import { isHostProcess } from './host-files.mts';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  return {
+    ...actual,
+    readFileSync: () => {
+      throw new Error('this system has no /proc');
+    },
+  };
+});
+
+describe('isHostProcess without /proc', () => {
+  it('knows no host when there is no ps either', () => {
+    vi.stubEnv('PATH', '');
+
+    expect(isHostProcess(process.pid)).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it('reads the command line from ps instead', async () => {
+    const host = spawn('sh', ['-c', 'read _', HOST_MAIN_CLASS], {
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    try {
+      await vi.waitFor(
+        () => {
+          expect(isHostProcess(host.pid)).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
+
+      expect(isHostProcess(process.pid)).toBe(false);
+    } finally {
+      host.kill('SIGKILL');
+    }
+  });
+});
