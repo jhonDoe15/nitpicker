@@ -76,7 +76,7 @@ function declaredType(node: ClassNode, field: string): string | undefined {
 function forwardsTo(member: TypeScript.ClassElement): string | undefined {
   if (
     !ts.isMethodDeclaration(member) ||
-    hasModifier(member, ts.SyntaxKind.StaticKeyword) ||
+    hasKeyword(member, ts.SyntaxKind.StaticKeyword) ||
     !member.parameters.every(({ name }) => ts.isIdentifier(name))
   ) {
     return undefined;
