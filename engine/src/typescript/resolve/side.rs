@@ -30,16 +30,27 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
         return Some(with_parsed_as(path, "", source_type_of(path), run));
     }
     let mut run = Some(run);
-    let mut read = |source_type| {
-        with_parsed_as(path, text, source_type, |parsed| {
-            clean(parsed).then(|| run.take().map(|run| run(parsed))).flatten()
-        })
-    };
-    let found = read(source_type_of(path));
+    let found = read_as(path, text, source_type_of(path), &mut run);
     match found.is_none() && !is_typescript(path) {
-        true => read(SourceType::tsx()),
+        true => read_as(path, text, SourceType::tsx(), &mut run),
         false => found,
     }
+}
+
+/// `with_side_parsed` for a file that is only read as oxc takes its extension: JSX or types in a `.js` file do not
+/// parse.
+pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
+    let has_jsx = [".jsx", ".tsx"].iter().any(|ending| path.to_ascii_lowercase().ends_with(ending));
+    read_as(path, text, source_type_of(path).with_standard(!has_jsx), &mut Some(run))
+}
+
+fn read_as<R>(
+    path: &str,
+    text: &str,
+    source_type: SourceType,
+    run: &mut Option<impl FnOnce(&ParsedFile) -> R>,
+) -> Option<R> {
+    with_parsed_as(path, text, source_type, |parsed| clean(parsed).then(|| run.take().map(|run| run(parsed))).flatten())
 }
 
 /// Notes that a rule needed a side file it could not read, so the file being linted goes back to the JavaScript rules.

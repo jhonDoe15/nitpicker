@@ -18,7 +18,6 @@ type FunctionNode =
 export type Bounds = {
   readonly wrapsInFunction: (call: Invocation, fn: TSESTree.Node) => boolean;
   readonly acquiresIn: (fn: FunctionNode) => boolean;
-  readonly limiterAt: (callee: TSESTree.Node, root: TSESTree.Node) => boolean;
   readonly isUnboundedPMap: (call: TSESTree.CallExpression) => boolean;
 };
 
@@ -49,7 +48,7 @@ function hasLimitArgument(creation: Creation): boolean {
 
 function limiter(
   makers: readonly string[],
-  valid: (creation: Creation) => boolean,
+  valid: (creation: Creation) => boolean = hasLimitArgument,
   types: readonly string[] = [],
 ): ClientSpec {
   return {
@@ -75,7 +74,7 @@ const LIMITERS = new Map<string, ClientSpec>([
   ['p-throttle', limiter([DEFAULT], (creation) => hasProperty(creation?.arguments[0], 'limit'))],
   ['async-sema', limiter(['Sema', 'RateLimit'], hasLimitArgument)],
   ['async-mutex', limiter(['Semaphore', 'Mutex'], () => true)],
-  ['p-map', limiter([], () => false)],
+  ['p-map', limiter([])],
   ['limiter', limiter(['RateLimiter'], (creation) => creation?.arguments[0] !== undefined)],
 ]);
 
@@ -217,7 +216,6 @@ export function createBounds(context: Context): Bounds {
   return {
     wrapsInFunction: (call, fn) => wrapsInFunction(scope, call, fn),
     acquiresIn: (fn) => acquiresIn(scope, fn),
-    limiterAt: (callee, root) => limiterAt(scope, callee, root),
     isUnboundedPMap: (call) => isUnboundedPMap(moduleRef, call),
   };
 }

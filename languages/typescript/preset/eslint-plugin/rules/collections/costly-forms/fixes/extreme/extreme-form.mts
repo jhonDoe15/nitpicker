@@ -69,9 +69,8 @@ export function extremeForm(call: TSESTree.CallExpression): ExtremeForm | undefi
 export function hasOptionalContinuation(node: TSESTree.Node): boolean {
   const next = node.parent;
   return (
-    (next?.type === AST_NODE_TYPES.MemberExpression ||
-      next?.type === AST_NODE_TYPES.CallExpression) &&
+    next?.type === AST_NODE_TYPES.MemberExpression &&
     next.optional &&
-    unwrapped(next.type === AST_NODE_TYPES.MemberExpression ? next.object : next.callee) === node
+    unwrapped(next.object) === node
   );
 }

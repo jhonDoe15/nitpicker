@@ -1,3 +1,5 @@
+import path from 'node:path';
+import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { displayedLibrary } from './container-apis.mts';
@@ -119,4 +121,24 @@ describe('service locator support', () => {
   it('refuses to write a test project file outside its folder', () => {
     expect(() => write('..', '')).toThrow(new Error('.. is outside ' + root));
   });
+});
+
+const helperFile = path.join(root, FILE);
+const programCase = path.join(root, 'src/shared/program-case.ts');
+write(
+  'src/shared/program-case.ts',
+  "import { rename } from './edges';\nexport const made = rename('mailer');\n",
+);
+
+typescriptRuleTester({
+  programs: [ts.createProgram([programCase], { strict: true, noEmit: true })],
+}).run('no-service-locator in a program made without a tsconfig', rule, {
+  valid: [],
+  invalid: [
+    {
+      filename: programCase,
+      code: "import { rename } from './edges';\nexport const made = rename('mailer');\n",
+      errors: wrapper('rename', MAIL, helperFile),
+    },
+  ],
 });

@@ -1,6 +1,6 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { ts } from '../../typed/typescript-views.mts';
+import { declarationsOf, ts } from '../../typed/typescript-views.mts';
 import { baseIdentifier } from '../../../../../typescript-api/syntax/base-identifier.mts';
 import { nameOf, topLevelImport, type ImportBinding } from './import-bindings.mts';
 
@@ -142,7 +142,7 @@ function checkedDeclaration(
     symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
       ? checker.getAliasedSymbol(symbol)
       : symbol;
-  return (target?.declarations ?? []).find(
+  return declarationsOf(target).find(
     (declaration) =>
       ts.isClassDeclaration(declaration) ||
       ts.isVariableDeclaration(declaration) ||

@@ -94,8 +94,9 @@ function argumentIdentifiers(
   call: Site['call'],
   visitorKeys: SourceCode['visitorKeys'],
 ): TSESTree.Identifier[] {
-  const pending: TSESTree.Node[] =
-    call.type === AST_NODE_TYPES.CallExpression ? [...call.arguments] : [];
+  const pending: TSESTree.Node[] = [call]
+    .filter((each) => each.type === AST_NODE_TYPES.CallExpression)
+    .flatMap((each) => each.arguments);
   for (const node of pending) {
     appendAll(pending, childrenOf(node, visitorKeys));
   }

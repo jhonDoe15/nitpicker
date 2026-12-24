@@ -35,7 +35,7 @@ function calleeName(node: TSESTree.CallExpression): string | undefined {
 function isStorage(node: TSESTree.Node): boolean {
   const value = unwrapOf(node, ASSERTION_FORMS);
   if (value.type === AST_NODE_TYPES.MemberExpression && !value.computed) {
-    return STORAGES.has(nameOf(value.property) ?? '');
+    return STORAGES.has(String(nameOf(value.property)));
   }
   return STORAGES.has(nameOf(value) ?? '');
 }

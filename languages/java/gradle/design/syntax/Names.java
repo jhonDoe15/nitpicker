@@ -21,7 +21,6 @@ public final class Names {
     return switch (type) {
       case IdentifierTree identifier -> identifier.getName().toString();
       case MemberSelectTree select -> selectText(select);
-      case WildcardTree wildcard -> "?";
       default -> sourceText(type);
     };
   }
@@ -84,6 +83,10 @@ public final class Names {
     return names;
   }
 
+  public static boolean isInferred(@Nullable Tree type) {
+    return type == null || "var".equals(type.toString());
+  }
+
   public static boolean isThis(Tree tree) {
     return tree instanceof IdentifierTree identifier && identifier.getName().contentEquals("this");
   }
@@ -132,7 +135,7 @@ public final class Names {
   }
 
   public static String capitalize(String name) {
-    return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    return Character.toUpperCase(name.charAt(0)) + name.substring(1);
   }
 
   public static String compact(Tree tree) {
@@ -150,6 +153,6 @@ public final class Names {
 
   public static String annotationName(AnnotationTree annotation) {
     List<String> parts = segments(annotation.getAnnotationType());
-    return parts.isEmpty() ? "" : parts.get(parts.size() - 1);
+    return parts.get(parts.size() - 1);
   }
 }

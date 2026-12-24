@@ -220,3 +220,16 @@ describe('TypeScript compiler', () => {
     );
   });
 });
+
+describe('the linter of the type-aware rules', () => {
+  it.each(['tsgolint', 'tsrs'])('accepts %s next to the engine', (typedLinter) => {
+    const tools = { eslint: { engine: 'oxlint', typedLinter } };
+    expect(validateConfig({ tools })).toEqual({ tools });
+  });
+
+  it('rejects another one', () => {
+    expect(() => validateConfig({ tools: { eslint: { typedLinter: 'tsc' } } })).toThrow(
+      '"tools.eslint.typedLinter" must be "tsgolint" or "tsrs".',
+    );
+  });
+});

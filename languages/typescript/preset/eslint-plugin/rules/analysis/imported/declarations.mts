@@ -61,7 +61,7 @@ function functionFrom(
     return undefined;
   }
   const source = readStamped(sources, resolved.path, parsedFile);
-  const declaration = source === undefined ? undefined : functionNamed(source, name);
+  const declaration = source && functionNamed(source, name);
   return declaration === undefined ? undefined : { file: resolved.path, declaration };
 }
 

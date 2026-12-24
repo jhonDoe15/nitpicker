@@ -48,16 +48,12 @@ function sameValue(value: MaybeOrigin): MaybeOrigin {
   return value;
 }
 
-function firstValue(values: MaybeOrigin[]): MaybeOrigin {
-  return values[0];
-}
-
 function goalFor(
   parent: { readonly depth: number },
   node: TSESTree.Node | undefined,
   value: MaybeOrigin,
 ): Goal {
-  return { node, depth: parent.depth + 1, value, children: [], combine: firstValue };
+  return { node, depth: parent.depth + 1, value, children: [] };
 }
 
 function follow(pending: Goal[], goal: Goal, link: Link): void {
@@ -91,7 +87,7 @@ function expandIdentifier(frame: Frame, identifier: TSESTree.Identifier): void {
   const ref = moduleRef(env, identifier, identifier.name);
   if (ref !== undefined) {
     const spec = env.clientSpec(ref.source);
-    goal.value = spec === undefined ? undefined : { ...ref, spec };
+    goal.value = spec && { ...ref, spec };
     return;
   }
   const variable = findVariable(env.context, identifier, identifier.name);
@@ -186,9 +182,7 @@ function resolveOrigin(env: Env, node: TSESTree.Node): MaybeOrigin {
     expand(env, goals, goal);
   }
   for (const goal of goals.toReversed()) {
-    if (goal.children.length > 0) {
-      goal.value = goal.combine(goal.children.map((child) => child.value));
-    }
+    goal.value = goal.combine?.(goal.children.map((child) => child.value)) ?? goal.value;
   }
   return goals[0]?.value;
 }

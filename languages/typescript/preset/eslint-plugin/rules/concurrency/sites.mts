@@ -6,7 +6,7 @@ import {
   resolveFunction,
 } from '../analysis/constant-resolution.mts';
 import { memberName, staticKey, type Context } from '../security/security-values.mts';
-import { ancestorsOf, chainOf } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, isUndeclared } from '../typed/node-views.mts';
 import { descendants, skipped } from './io-origin.mts';
 import type { Invocation } from './origins/origin-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -35,7 +35,7 @@ function isGlobalPromise(context: Context, node: TSESTree.Node): boolean {
   return (
     target.type === AST_NODE_TYPES.Identifier &&
     target.name === 'Promise' &&
-    (findVariable(context, target, 'Promise')?.defs.length ?? 0) === 0
+    isUndeclared(context.sourceCode, target)
   );
 }
 
@@ -62,7 +62,7 @@ export function combinatorName(
 }
 
 function readsSize(node: TSESTree.Node): node is TSESTree.MemberExpression {
-  return node.type === AST_NODE_TYPES.MemberExpression && SIZES.has(memberName(node) ?? '');
+  return node.type === AST_NODE_TYPES.MemberExpression && SIZES.has(String(memberName(node)));
 }
 
 function sizeOwner(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {

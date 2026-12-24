@@ -2,25 +2,36 @@
 //! (`typescript/get-imports-and-exports.ts`) with the export, import and member visitors of `typescript/visitors/`.
 //! The file's exports with their position, type and JSDoc tags, the exports that alias another (`duplicates`), and
 //! what it imports from each project file in knip's import maps. A construct whose handling is not ported here, such as
-//! a TypeScript namespace, CommonJS exports or a namespace import used as a plain value, hands the workspace back
-//! to knip.
+//! CommonJS exports or a custom element, hands the workspace back to knip.
+mod calls;
+mod declarators;
+mod members;
+mod namespaces;
+mod scopes;
+
 use super::imports::{Named, Names, Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, Resolution, is_builtin, with_side_parsed};
+use crate::typescript::resolve::{Modules, Resolution, is_builtin, with_named_parsed};
+use calls::Callers;
+use declarators::spread_names;
+use members::Last;
+use namespaces::{is_module, is_plain};
 use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, BindingPattern, Class, ClassType, ComputedMemberExpression, Declaration,
-    ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
-    ExportFromDeclaration, ExportNamedDeclaration, Expression, ExpressionStatement, ForInStatement, ForOfStatement,
-    Function, FunctionType, ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, JSXElement, JSXFragment,
-    JSXMemberExpression, JSXMemberExpressionObject, ModuleExportName, ObjectPropertyKind, Program, PropertyKey,
-    Statement, StaticMemberExpression, TSEnumDeclaration, TSEnumMemberName, TSExportAssignment,
-    TSExternalModuleDeclaration, TSGlobalDeclaration, TSImportEqualsDeclaration, TSImportType, TSNamespaceDeclaration,
-    TSNamespaceExportDeclaration, TSQualifiedName, TSTypeName, TSTypeQuery, TSTypeQueryExprName, TSTypeReference,
+    ArrayExpressionElement, ArrowFunctionExpression, BindingPattern, CatchClause, Class, ClassType,
+    ComputedMemberExpression, Declaration, ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration,
+    ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, Expression, ExpressionStatement,
+    ForInStatement, ForOfStatement, ForStatementLeft, Function, FunctionType, IdentifierReference, ImportDeclaration,
+    ImportDeclarationSpecifier, ImportExpression, JSXMemberExpression, JSXMemberExpressionObject, ModuleExportName,
+    ObjectExpression, PrivateFieldExpression, Program, Statement, StaticMemberExpression, TSClassImplements,
+    TSEnumDeclaration, TSEnumMemberName, TSExportAssignment, TSExternalModuleDeclaration, TSGlobalDeclaration,
+    TSImportEqualsDeclaration, TSImportType, TSInterfaceHeritage, TSNamespaceDeclaration, TSNamespaceExportDeclaration,
+    TSQualifiedName, TSTypeName, TSTypeParameterInstantiation, TSTypeQuery, TSTypeQueryExprName, TSTypeReference,
     TaggedTemplateExpression, VariableDeclaration, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 use oxc_syntax::scope::ScopeFlags;
+use scopes::Scopes;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -31,7 +42,6 @@ pub(super) const SIDE_EFFECTS: &str = "__side-effects";
 pub(super) const LOADER: &str = "__loader-default";
 const DEFAULT: &str = "default";
 const ALIAS_TAG: &str = "@alias";
-const TEMPLATE_REQUIRE: &str = "a template literal in require()";
 
 pub(super) type Files = BTreeSet<PathBuf>;
 type ByName = BTreeMap<String, Files>;
@@ -39,8 +49,8 @@ type ByNameAndAlias = BTreeMap<String, ByName>;
 
 /// knip's `ImportMaps` (`types/module-graph.ts`): what one or more files import from a file, each name with the
 /// files that import it.
-#[derive(Default, Clone, Debug)]
-pub(super) struct Maps {
+#[derive(Default, Clone, Debug, PartialEq)]
+pub(in crate::typescript::knip) struct Maps {
     pub refs: BTreeSet<String>,
     pub enumerated: BTreeSet<String>,
     pub import: ByName,
@@ -88,7 +98,7 @@ fn add_alias(map: &mut ByNameAndAlias, name: &str, alias: &str, file: &Path) {
 
 /// knip's `SYMBOL_TYPE` values that the export checks tell apart.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Kind {
+pub(in crate::typescript::knip) enum Kind {
     Unknown,
     Function,
     Class,
@@ -96,6 +106,7 @@ pub(super) enum Kind {
     Interface,
     Enum,
     Variable,
+    Namespace,
 }
 
 impl Kind {
@@ -107,16 +118,16 @@ impl Kind {
 
 /// A name at a place in the file, as knip reports it: `pos` in UTF-16 code units, `line` and `col` from 1.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Spot {
+pub(in crate::typescript::knip) struct Spot {
     pub name: String,
     pub pos: usize,
     pub line: usize,
     pub col: usize,
 }
 
-/// A member of an exported enum, as `extractEnumMembers` reads it.
+/// A member of an exported enum or namespace, as `extractEnumMembers` and `extractNamespaceMembers` read it.
 #[derive(Debug)]
-pub(super) struct Member {
+pub(in crate::typescript::knip) struct Member {
     pub spot: Spot,
     pub tags: BTreeSet<String>,
     pub refs_in_file: bool,
@@ -124,7 +135,7 @@ pub(super) struct Member {
 
 /// knip's `Export`, with what the export checks read of it.
 #[derive(Debug)]
-pub(super) struct Export {
+pub(in crate::typescript::knip) struct Export {
     pub kind: Kind,
     pub spot: Spot,
     pub tags: BTreeSet<String>,
@@ -136,17 +147,21 @@ pub(super) struct Export {
 
 /// What `getImportsAndExports` answers for a project file, for the export checks.
 #[derive(Default, Debug)]
-pub(super) struct Facts {
+pub(in crate::typescript::knip) struct Facts {
     pub exports: Vec<Export>,
     pub duplicates: Vec<Vec<Spot>>,
     pub internal: BTreeMap<PathBuf, Maps>,
     pub packages: Vec<Package>,
+    /// The files that `child_process` calls name (`imports.entryFiles`) and the scripts they run (`scripts`).
+    pub entries: Vec<PathBuf>,
+    pub scripts: Vec<String>,
+    /// What the import list does not cover, so the dependency checks go back to knip.
     pub unclassified: Vec<String>,
     pub names: Names,
 }
 
 impl Facts {
-    pub(super) fn export(&self, name: &str) -> Option<&Export> {
+    pub(in crate::typescript::knip) fn export(&self, name: &str) -> Option<&Export> {
         self.exports.iter().find(|item| item.spot.name == name)
     }
 }
@@ -238,6 +253,15 @@ struct Local {
     imported: String,
     target: PathBuf,
     namespace: bool,
+    dynamic: bool,
+}
+
+/// How a project file is read: whether its exports count (`skipExportsAnalysis`) and whether the knex plugin reads
+/// its calls.
+#[derive(Clone, Copy)]
+pub(in crate::typescript::knip) struct Reading {
+    pub skip_exports: bool,
+    pub knex: bool,
 }
 
 /// The local declarations knip follows from a call (`localDeclarations`), by kind and span.
@@ -258,20 +282,32 @@ enum How {
 }
 
 /// The facts of `file`, or why the workspace goes back to knip.
-pub(super) fn facts(file: &Path, skip_exports: bool, modules: &Modules) -> Result<Facts, String> {
+pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules: &Modules) -> Result<Facts, String> {
     let path = file.to_string_lossy();
     let text = std::fs::read_to_string(file).map_err(|_| format!("unread {path}"))?;
     if text.contains("customElement") || text.contains("CustomElementRegistry") {
         return Err(format!("custom elements in {path}"));
     }
-    let answer = with_side_parsed(&path, &text, |parsed| {
-        let mut collector = Collector::new(file, parsed.text, modules, skip_exports, parsed.program);
+    let answer = with_named_parsed(&path, &text, |parsed| {
+        if comments_import(parsed.program, parsed.text) {
+            return Err(format!("import type in a comment in {path}"));
+        }
+        let mut collector = Collector::new(file, parsed.text, modules, options, parsed.program);
         collector.static_imports(parsed.program);
         collector.visit_program(parsed.program);
         collector.follow_calls(parsed.program);
         collector.finish()
     });
     answer.unwrap_or_else(|| Err(format!("not parsed {path}")))
+}
+
+/// Whether a block comment holds an `import()` type, which `extractImportsFromComments` reads.
+pub(in crate::typescript::knip) fn comments_import(program: &Program, text: &str) -> bool {
+    let mut blocks = program.comments.iter().filter(|comment| comment.is_block());
+    blocks.any(|comment| {
+        text.get(comment.span.start as usize..comment.span.end as usize)
+            .is_some_and(|comment| comment.contains("import("))
+    })
 }
 
 struct Collector<'s> {
@@ -284,21 +320,28 @@ struct Collector<'s> {
     lines: Lines,
     tags: Tags,
     locals: HashMap<String, Local>,
+    recorded: HashMap<String, (String, PathBuf)>,
     facts: Facts,
     aliased: Vec<(String, Vec<Spot>)>,
     specifier_names: HashSet<String>,
     declared: HashMap<String, Kind>,
     decls: HashMap<String, (DeclKind, u32, u32)>,
-    depth: usize,
     destructured: HashSet<String>,
     bare: HashSet<String>,
     referenced_in: HashMap<String, BTreeSet<String>>,
     pending: Vec<Pending>,
     seen: Vec<HashSet<String>>,
     handled_imports: HashSet<u32>,
-    uses: HashMap<String, usize>,
-    consumed: HashMap<String, usize>,
-    bindings: HashMap<String, usize>,
+    is_module: Option<bool>,
+    knex: bool,
+    callers: Callers,
+    scopes: Scopes,
+    spaces: Vec<Span>,
+    chained: HashSet<Span>,
+    aliases: HashMap<String, Vec<(String, PathBuf)>>,
+    accessed: HashSet<String>,
+    containers: HashMap<String, HashMap<String, String>>,
+    accessed_containers: HashSet<(String, String)>,
     package_locals: HashSet<String>,
     exportable: HashMap<String, (String, Site)>,
     member_refs: HashSet<(String, String)>,
@@ -306,7 +349,7 @@ struct Collector<'s> {
 }
 
 impl<'s> Collector<'s> {
-    fn new(file: &'s Path, text: &'s str, modules: &'s Modules, skip_exports: bool, program: &Program) -> Self {
+    fn new(file: &'s Path, text: &'s str, modules: &'s Modules, options: Reading, program: &Program) -> Self {
         let name = file.to_string_lossy();
         let js = [".js", ".mjs", ".cjs", ".jsx"].iter().any(|ending| name.ends_with(ending));
         Collector {
@@ -315,25 +358,32 @@ impl<'s> Collector<'s> {
             js,
             dts: [".d.ts", ".d.cts", ".d.mts"].iter().any(|ending| name.ends_with(ending)),
             modules,
-            skip_exports,
+            skip_exports: options.skip_exports,
             lines: Lines::new(text),
             tags: Tags::new(program, text),
             locals: HashMap::new(),
-            facts: Facts { names: Names::new(program, text), ..Facts::default() },
+            recorded: HashMap::new(),
+            facts: Facts::default(),
             aliased: Vec::new(),
             specifier_names: HashSet::new(),
             declared: HashMap::new(),
             decls: HashMap::new(),
-            depth: 0,
             destructured: HashSet::new(),
             bare: HashSet::new(),
             referenced_in: HashMap::new(),
             pending: Vec::new(),
             seen: Vec::new(),
             handled_imports: HashSet::new(),
-            uses: HashMap::new(),
-            consumed: HashMap::new(),
-            bindings: HashMap::new(),
+            is_module: is_module(program, text),
+            knex: options.knex,
+            callers: Callers::default(),
+            scopes: Scopes::default(),
+            spaces: Vec::new(),
+            chained: HashSet::new(),
+            aliases: HashMap::new(),
+            accessed: HashSet::new(),
+            containers: HashMap::new(),
+            accessed_containers: HashSet::new(),
             package_locals: HashSet::new(),
             exportable: HashMap::new(),
             member_refs: HashSet::new(),
@@ -344,12 +394,6 @@ impl<'s> Collector<'s> {
     fn unsure(&mut self, reason: &str) {
         if self.trouble.is_none() {
             self.trouble = Some(format!("{reason} in {}", self.file.display()));
-        }
-    }
-
-    fn hand_back(&mut self, reason: &str) {
-        if !self.facts.unclassified.iter().any(|name| name == reason) {
-            self.facts.unclassified.push(reason.to_string());
         }
     }
 
@@ -445,19 +489,12 @@ impl<'s> Collector<'s> {
     }
 
     fn maps_of_local(&mut self, name: &str) -> Option<&mut Maps> {
-        let target = self.locals.get(name)?.target.clone();
-        Some(self.facts.internal.entry(target).or_default())
+        let target = &self.locals.get(name)?.target;
+        self.facts.internal.get_mut(target)
     }
 
     fn is_namespace(&self, name: &str) -> bool {
         self.locals.get(name).is_some_and(|local| local.namespace)
-    }
-
-    /// A use of a namespace import that knip's visitors read; any other use makes the file `Unsure`.
-    fn consume(&mut self, name: &str) {
-        if self.is_namespace(name) {
-            *self.consumed.entry(name.to_string()).or_default() += 1;
-        }
     }
 
     fn add_ref(&mut self, local: &str, reference: String) {
@@ -469,13 +506,6 @@ impl<'s> Collector<'s> {
     fn add_enumerated(&mut self, local: &str) {
         if let Some(maps) = self.maps_of_local(local) {
             maps.enumerated.insert(local.to_string());
-        }
-    }
-
-    fn add_opaque(&mut self, local: &str) {
-        let file = self.file;
-        if let Some(maps) = self.maps_of_local(local) {
-            add(&mut maps.import, OPAQUE, file);
         }
     }
 
@@ -508,7 +538,7 @@ impl<'s> Collector<'s> {
                 ImportDeclarationSpecifier::ImportSpecifier(it) => (export_name(&it.imported), it.local.name),
             };
             let local = local.to_string();
-            *self.bindings.entry(local.clone()).or_default() += 1;
+            self.callers.import(specifier, entry);
             let alias = (local != imported).then_some(local.as_str());
             let type_only = import.import_kind.is_type()
                 || matches!(entry, ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type());
@@ -523,7 +553,13 @@ impl<'s> Collector<'s> {
             }
             if let Some(target) = &target {
                 let namespace = imported == STAR;
-                self.locals.insert(local.clone(), Local { imported, target: target.clone(), namespace });
+                if !namespace {
+                    let is_default = matches!(entry, ImportDeclarationSpecifier::ImportDefaultSpecifier(_));
+                    let recorded = if is_default { local.clone() } else { imported.clone() };
+                    self.recorded.insert(local.clone(), (recorded, target.clone()));
+                }
+                self.locals
+                    .insert(local.clone(), Local { imported, target: target.clone(), namespace, dynamic: false });
             }
         }
     }
@@ -573,8 +609,37 @@ impl<'s> Collector<'s> {
                 (false, true) => add(&mut maps.re_export, &imported, file),
             }
         }
-        self.consume(local);
         true
+    }
+
+    /// `export default x` of an imported `x`; knip names a namespace by its `*` here.
+    fn re_export_default(&mut self, local: &str) {
+        let Some(imported) = self.locals.get(local).map(|found| found.imported.clone()) else { return };
+        let file = self.file;
+        if let Some(maps) = self.maps_of_local(local) {
+            match imported == DEFAULT {
+                true => add(&mut maps.re_export, DEFAULT, file),
+                false => add_alias(&mut maps.re_export_as, &imported, DEFAULT, file),
+            }
+        }
+    }
+
+    /// `handleExportAssignment`.
+    fn export_assignment(&mut self, export: &TSExportAssignment) {
+        let tags = self.tags.at(export.span.start);
+        let mut re_export = false;
+        if let Expression::Identifier(name) = &export.expression
+            && self.locals.contains_key(name.name.as_str())
+        {
+            re_export = true;
+            let (name, file) = (name.name.to_string(), self.file);
+            if let Some(maps) = self.maps_of_local(&name) {
+                add_alias(&mut maps.re_export_as, &name, DEFAULT, file);
+                maps.refs.insert(name);
+            }
+        }
+        let at = export.expression.span().start;
+        self.add_export(DEFAULT, Kind::Unknown, at, re_export, tags, Vec::new());
     }
 
     fn alias_export(&mut self, original: &str, alias: &str, at: u32) {
@@ -629,7 +694,12 @@ impl<'s> Collector<'s> {
                 let members = self.enum_members(declaration);
                 self.add_export(&name, Kind::Enum, declaration.id.span.start, false, tags, members);
             }
-            _ => self.unsure("an exported namespace or import alias"),
+            Declaration::TSNamespaceDeclaration(declaration) if is_plain(declaration) => {
+                let name = declaration.id.name.to_string();
+                let members = self.namespace_members(declaration, "");
+                self.add_export(&name, Kind::Namespace, declaration.id.span.start, false, tags, members);
+            }
+            _ => {}
         }
     }
 
@@ -687,10 +757,8 @@ impl<'s> Collector<'s> {
         if let Some(Expression::Identifier(init)) = &declarator.init {
             re_export = self.re_export_local(init.name.as_str(), name);
         }
-        if let Some(Expression::ObjectExpression(object)) = &declarator.init
-            && spreads_import(object, &self.locals)
-        {
-            self.unsure("an export that spreads an import");
+        if let Some(Expression::ObjectExpression(object)) = &declarator.init {
+            re_export = self.spread_exports(object, name);
         }
         self.add_export(name, Kind::Unknown, at, re_export, tags.clone(), Vec::new());
         match (&declarator.type_annotation, &declarator.init) {
@@ -711,6 +779,21 @@ impl<'s> Collector<'s> {
         }
     }
 
+    /// The imports an exported object spreads are re-exported below its name.
+    fn spread_exports(&mut self, object: &ObjectExpression, name: &str) -> bool {
+        let mut spreads = Vec::new();
+        spread_names(object, name, &mut spreads);
+        spreads.retain(|(local, _)| self.locals.contains_key(local));
+        let file = self.file;
+        for (local, path) in &spreads {
+            if let Some(maps) = self.maps_of_local(local) {
+                add_alias(&mut maps.re_export_as, local, path, file);
+            }
+            self.accessed.insert(name.to_string());
+        }
+        !spreads.is_empty()
+    }
+
     /// `handleExportNamed` for `export { a, b as c }` without a source.
     fn export_specifiers(&mut self, export: &ExportNamedDeclaration) {
         let tags = self.tags.at(export.span.start);
@@ -718,13 +801,29 @@ impl<'s> Collector<'s> {
             let local = identifier_name(&specifier.local);
             let Some(exported) = identifier_name(&specifier.exported).or_else(|| local.clone()) else { continue };
             let type_only = export.export_kind.is_type() || specifier.export_kind.is_type();
-            if local.as_ref().is_some_and(|local| self.package_locals.contains(local)) {
-                self.facts.unclassified.push("an export of an imported package binding".to_string());
-            }
             let re_export = local.as_ref().is_some_and(|local| self.re_export_local(local, &exported));
             let kind = if type_only { Kind::Type } else { Kind::Unknown };
             self.add_export(&exported, kind, specifier.exported.span().start, re_export, tags.clone(), Vec::new());
             self.specifier_names.insert(exported);
+        }
+    }
+
+    /// The `staticExports` loop for `export { a }` of an imported `a`: the module record lists it as an export of the
+    /// module it comes from, with a default import under its local name.
+    fn recorded_exports(&mut self, export: &ExportNamedDeclaration) {
+        let file = self.file;
+        for specifier in &export.specifiers {
+            let local = export_name(&specifier.local);
+            if self.package_locals.contains(&local) {
+                self.facts.unclassified.push("an export of an imported package binding".to_string());
+            }
+            let Some((imported, target)) = self.recorded.get(&local) else { continue };
+            let exported = export_name(&specifier.exported);
+            let maps = self.facts.internal.entry(target.clone()).or_default();
+            match *imported == exported {
+                true => add(&mut maps.re_export, imported, file),
+                false => add_alias(&mut maps.re_export_as, imported, &exported, file),
+            }
         }
     }
 
@@ -761,7 +860,7 @@ impl<'s> Collector<'s> {
     fn export_default(&mut self, export: &ExportDefaultDeclaration) {
         let tags = self.tags.at(export.span.start);
         let (kind, at) = match &export.declaration {
-            ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
+            ExportDefaultDeclarationKind::FunctionDeclaration(function) if function.body.is_some() => {
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
                 self.collect(DEFAULT, signature_only, |collector| collector.visit_function(function, flags));
@@ -778,7 +877,7 @@ impl<'s> Collector<'s> {
             ExportDefaultDeclarationKind::Identifier(identifier) => {
                 let name = identifier.name.to_string();
                 let kind = self.declared.get(&name).copied().unwrap_or(Kind::Unknown);
-                self.re_export_local(&name, DEFAULT);
+                self.re_export_default(&name);
                 let original = self.facts.export(&name).is_some();
                 if !tags.contains(ALIAS_TAG) && !self.specifier_names.contains(&name) && original {
                     self.alias_export(&name, DEFAULT, identifier.span.start);
@@ -818,24 +917,7 @@ impl<'s> Collector<'s> {
     }
 
     fn finish(mut self) -> Result<Facts, String> {
-        let consumed = |name: &String| self.consumed.get(name).copied().unwrap_or(0);
-        let mut values = self.uses.iter().filter(|(name, count)| consumed(*name) != **count);
-        if let Some((name, _)) = values.next() {
-            let reason = format!("namespace import {name} used as a value");
-            self.unsure(&reason);
-        }
-        let shadowed = self.locals.keys().find(|name| self.bindings.get(*name).copied().unwrap_or(0) > 1).cloned();
-        if let Some(name) = shadowed {
-            self.unsure(&format!("import {name} shadowed"));
-        }
-        let rebound = self
-            .facts
-            .exports
-            .iter()
-            .find(|item| !item.members.is_empty() && self.bindings.get(&item.spot.name).copied().unwrap_or(0) > 1);
-        if let Some(name) = rebound.map(|item| item.spot.name.clone()) {
-            self.unsure(&format!("enum {name} bound more than once"));
-        }
+        self.settle_aliases();
         if let Some(trouble) = self.trouble {
             return Err(trouble);
         }
@@ -847,281 +929,52 @@ impl<'s> Collector<'s> {
             item.referenced_in = self.referenced_in.get(&item.spot.name).cloned().unwrap_or_default();
             item.refs_in_file = self.bare.contains(&item.spot.name);
         }
+        if !self.facts.scripts.is_empty() {
+            self.facts.unclassified.push("a script of a call".to_string());
+            self.facts.names.gaps.push("a script of a call");
+        }
         self.facts.packages.sort_by_key(|item| item.phase);
         self.facts.names.named.sort_by_key(|item| item.phase);
         self.facts.duplicates = self.aliased.into_iter().map(|(_, spots)| spots).collect();
         Ok(self.facts)
     }
-
-    fn member(&mut self, object: &Expression, property: Option<&str>, computed: bool) {
-        if let Expression::Identifier(root) = object {
-            let name = root.name.to_string();
-            if !self.locals.contains_key(&name) {
-                if let Some(property) = property
-                    && !computed
-                {
-                    self.member_refs.insert((name, property.to_string()));
-                }
-                return;
-            }
-            match property {
-                Some(property) => self.add_ref(&name, format!("{name}.{property}")),
-                None if computed && self.is_namespace(&name) => self.add_opaque(&name),
-                None => return,
-            }
-            self.consume(&name);
-            return;
-        }
-        let Some(property) = property else { return };
-        let mut parts = vec![property.to_string()];
-        let mut current = object;
-        while let Expression::StaticMemberExpression(inner) = current {
-            parts.insert(0, inner.property.name.to_string());
-            current = &inner.object;
-            if parts.len() > 3 {
-                return;
-            }
-        }
-        if let Expression::Identifier(root) = current
-            && self.locals.contains_key(root.name.as_str())
-        {
-            let name = root.name.to_string();
-            self.add_ref(&name, format!("{name}.{}", parts.join(".")));
-        } else if let Expression::Identifier(root) = current
-            && !computed
-        {
-            self.push_member_paths(root.name.as_str(), &parts);
-        }
-    }
-
-    fn rooted_in_import(&self, expression: &Expression) -> bool {
-        match expression {
-            Expression::Identifier(root) => self.locals.contains_key(root.name.as_str()),
-            Expression::StaticMemberExpression(member) => self.rooted_in_import(&member.object),
-            _ => false,
-        }
-    }
-
-    fn push_member_paths(&mut self, root: &str, parts: &[String]) {
-        for end in 1..=parts.len() {
-            self.member_refs.insert((root.to_string(), parts[..end].join(".")));
-        }
-    }
-
-    fn mark_if_namespace(&mut self, expression: &Expression) {
-        if let Expression::Identifier(name) = expression
-            && self.is_namespace(name.name.as_str())
-        {
-            let name = name.name.to_string();
-            self.add_ref(&name, name.clone());
-            self.consume(&name);
-        }
-    }
-
-    /// `handleCallExpression` for the calls that change the import maps.
-    fn call(&mut self, call: &oxc_ast::ast::CallExpression) {
-        if let Expression::Identifier(callee) = &call.callee
-            && callee.name == "require"
-            && let [Argument::TemplateLiteral(_)] = call.arguments.as_slice()
-        {
-            self.hand_back(TEMPLATE_REQUIRE);
-            self.facts.names.gap(TEMPLATE_REQUIRE);
-            return;
-        }
-        if let Expression::Identifier(callee) = &call.callee
-            && callee.name == "require"
-            && let [Argument::StringLiteral(literal)] = call.arguments.as_slice()
-        {
-            if let Some(specifier) = literal.value.as_str() {
-                let site = Site::new(literal.span.start, false, Phase::Walk);
-                self.add_import(specifier, Some(DEFAULT), None, None, How::Plain, site);
-            }
-            return;
-        }
-        if let Expression::StaticMemberExpression(member) = &call.callee
-            && matches!(&member.object, Expression::Identifier(object) if object.name == "Object")
-            && matches!(member.property.name.as_str(), "keys" | "values" | "entries" | "getOwnPropertyNames")
-        {
-            for argument in &call.arguments {
-                let Argument::Identifier(name) = argument else { continue };
-                let name = name.name.to_string();
-                match self.is_namespace(&name) {
-                    true => self.add_opaque(&name),
-                    false => {
-                        self.add_ref(&name, name.clone());
-                        self.add_enumerated(&name);
-                    }
-                }
-                self.consume(&name);
-            }
-            return;
-        }
-        for argument in &call.arguments {
-            match argument {
-                Argument::Identifier(_) => self.mark_if_namespace(argument.to_expression()),
-                Argument::ArrowFunctionExpression(arrow) if arrow.is_expression() => self.loader(arrow),
-                Argument::ArrayExpression(array) => {
-                    for element in &array.elements {
-                        if let Some(expression) = element_expression(element) {
-                            self.mark_if_namespace(expression);
-                        }
-                    }
-                }
-                Argument::ObjectExpression(object) => {
-                    for property in &object.properties {
-                        match property {
-                            ObjectPropertyKind::ObjectProperty(it) if !it.computed => self.mark_if_namespace(&it.value),
-                            ObjectPropertyKind::SpreadProperty(it) => self.mark_if_namespace(&it.argument),
-                            ObjectPropertyKind::ObjectProperty(_) => {}
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// `() => import('./x')` passed to a call: a loader import of the default export.
-    fn loader(&mut self, arrow: &oxc_ast::ast::ArrowFunctionExpression) {
-        let Some(body) = arrow.get_expression() else { return };
-        let body = match body {
-            Expression::AwaitExpression(waited) => &waited.argument,
-            other => other,
-        };
-        if let Expression::ImportExpression(import) = body
-            && let Some(specifier) = string_value(&import.source)
-        {
-            self.handled_imports.insert(import.span.start);
-            let site = Site::new(import.source.span().start, false, Phase::Walk);
-            self.add_import(&specifier, None, None, None, How::Loader, site);
-        }
-    }
-
-    /// The object pattern branch of `handleVariableDeclarator`: `const { a } = Local` and `const { a } = Local.b.c` use
-    /// the members `a` of an imported name, and the defaults of the pattern use imported names.
-    fn destructure(&mut self, declarator: &VariableDeclarator, init: &Expression) {
-        let BindingPattern::ObjectPattern(pattern) = &declarator.id else { return };
-        let mut path: Vec<String> = Vec::new();
-        let mut current = init;
-        while let Expression::StaticMemberExpression(member) = current {
-            path.insert(0, member.property.name.to_string());
-            current = &member.object;
-        }
-        if let Expression::Identifier(root) = current
-            && let Some(found) = self.locals.get(root.name.as_str())
-        {
-            let (imported, namespace) = (found.imported.clone(), found.namespace);
-            let name = root.name.to_string();
-            let first = if namespace { name.clone() } else { imported };
-            let prefix = std::iter::once(first).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
-            let plain = path.is_empty();
-            for property in &pattern.properties {
-                if let PropertyKey::StaticIdentifier(key) = &property.key {
-                    self.add_ref(&name, format!("{prefix}.{}", key.name));
-                }
-            }
-            if namespace && plain {
-                if pattern.rest.is_some() {
-                    self.add_opaque(&name);
-                }
-                self.consume(&name);
-            }
-        }
-        for property in &pattern.properties {
-            let BindingPattern::AssignmentPattern(assigned) = &property.value else { continue };
-            let Expression::Identifier(default) = &assigned.right else { continue };
-            let name = default.name.to_string();
-            if self.locals.contains_key(&name) {
-                match self.is_namespace(&name) {
-                    true => self.add_opaque(&name),
-                    false => self.add_ref(&name, name.clone()),
-                }
-                self.consume(&name);
-            }
-        }
-    }
-
-    /// `handleVariableDeclarator` for `require` bindings; bindings of `import()` go back to knip.
-    fn declarator(&mut self, declarator: &VariableDeclarator) {
-        let Some(init) = &declarator.init else { return };
-        if let (BindingPattern::BindingIdentifier(_), Expression::Identifier(source)) = (&declarator.id, init)
-            && self.locals.contains_key(source.name.as_str())
-            && !self.is_namespace(source.name.as_str())
-        {
-            return self.unsure("an alias of an import");
-        }
-        let unwrapped = match init {
-            Expression::AwaitExpression(waited) => &waited.argument,
-            other => other,
-        };
-        if matches!(unwrapped, Expression::ImportExpression(_)) || is_promise_all(unwrapped) {
-            return self.unsure("a binding of import()");
-        }
-        let Expression::CallExpression(call) = init else { return self.destructure(declarator, init) };
-        let (required, argument_at) = match (&call.callee, call.arguments.as_slice()) {
-            (Expression::Identifier(callee), [Argument::StringLiteral(literal)]) if callee.name == "require" => {
-                (literal.value.as_str(), literal.span.start)
-            }
-            (Expression::Identifier(callee), [Argument::TemplateLiteral(_)]) if callee.name == "require" => {
-                self.hand_back(TEMPLATE_REQUIRE);
-                self.facts.names.gap(TEMPLATE_REQUIRE);
-                return;
-            }
-            _ => return self.destructure(declarator, init),
-        };
-        let Some(specifier) = required else { return };
-        let site = Site::new(argument_at, false, Phase::Walk);
-        match &declarator.id {
-            BindingPattern::BindingIdentifier(id) => {
-                self.add_import(specifier, Some(DEFAULT), Some(id.name.as_str()), None, How::Plain, site);
-            }
-            BindingPattern::ObjectPattern(pattern) => {
-                if pattern.rest.is_some() {
-                    return self.unsure("a rest binding of require()");
-                }
-                for property in &pattern.properties {
-                    let imported = match &property.key {
-                        PropertyKey::StaticIdentifier(key) => Some(key.name.to_string()),
-                        PropertyKey::StringLiteral(key) => key.value.as_str().map(String::from),
-                        _ => None,
-                    };
-                    let local = match &property.value {
-                        BindingPattern::BindingIdentifier(id) => Some(id.name.to_string()),
-                        _ => imported.clone(),
-                    };
-                    let alias = local.filter(|local| Some(local) != imported.as_ref());
-                    let site = Site::new(property.key.span().start, false, Phase::Walk);
-                    self.add_import(specifier, imported.as_deref(), alias.as_deref(), None, How::Plain, site);
-                }
-            }
-            _ => self.add_import(specifier, None, None, None, How::Plain, site),
-        }
-    }
 }
 
 impl<'a> Visit<'a> for Collector<'_> {
-    fn visit_import_declaration(&mut self, _it: &ImportDeclaration<'a>) {}
+    fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
+        if self.knex {
+            self.knex_import(it);
+        }
+    }
 
     fn visit_export_declaration(&mut self, it: &ExportDeclaration<'a>) {
-        if !self.skip_exports {
+        if self.reads_exports(it.span) {
             self.export_declaration(it);
         }
         walk::walk_export_declaration(self, it);
     }
 
     fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
-        self.name_exported_imports(it);
-        if !self.skip_exports {
+        if !self.in_namespace(it.span.start, it.span.end) {
+            self.recorded_exports(it);
+            self.name_exported_imports(it);
+        }
+        if self.reads_exports(it.span) {
             self.export_specifiers(it);
         }
         walk::walk_export_named_declaration(self, it);
     }
 
     fn visit_export_from_declaration(&mut self, it: &ExportFromDeclaration<'a>) {
-        self.export_from(it);
+        if !self.in_namespace(it.span.start, it.span.end) {
+            self.export_from(it);
+        }
     }
 
     fn visit_export_all_declaration(&mut self, it: &ExportAllDeclaration<'a>) {
+        if self.in_namespace(it.span.start, it.span.end) {
+            return;
+        }
         let Some(specifier) = it.source.value.as_str() else { return self.unsure("a module name") };
         let namespace = it.exported.as_ref().map(export_name);
         let site = Site::new(it.source.span.start, it.export_kind.is_type(), Phase::Export);
@@ -1129,46 +982,53 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_export_default_declaration(&mut self, it: &ExportDefaultDeclaration<'a>) {
-        if !self.skip_exports {
+        if self.reads_exports(it.span) {
             self.export_default(it);
         }
         walk::walk_export_default_declaration(self, it);
     }
 
-    fn visit_ts_export_assignment(&mut self, _it: &TSExportAssignment<'a>) {
-        self.unsure("export =");
+    fn visit_ts_export_assignment(&mut self, it: &TSExportAssignment<'a>) {
+        if self.reads_exports(it.span) {
+            self.export_assignment(it);
+        }
+        walk::walk_ts_export_assignment(self, it);
     }
 
     fn visit_ts_namespace_export_declaration(&mut self, _it: &TSNamespaceExportDeclaration<'a>) {
         self.unsure("export as namespace");
     }
 
-    fn visit_ts_import_equals_declaration(&mut self, _it: &TSImportEqualsDeclaration<'a>) {
-        self.unsure("import =");
+    fn visit_ts_import_equals_declaration(&mut self, it: &TSImportEqualsDeclaration<'a>) {
+        self.import_equals(it);
+        walk::walk_ts_import_equals_declaration(self, it);
     }
 
-    fn visit_ts_namespace_declaration(&mut self, _it: &TSNamespaceDeclaration<'a>) {
-        self.unsure("a namespace");
+    fn visit_ts_namespace_declaration(&mut self, it: &TSNamespaceDeclaration<'a>) {
+        self.spaces.push(it.span);
+        walk::walk_ts_namespace_declaration(self, it);
     }
 
-    fn visit_ts_external_module_declaration(&mut self, _it: &TSExternalModuleDeclaration<'a>) {
-        self.unsure("a module declaration");
+    fn visit_ts_external_module_declaration(&mut self, it: &TSExternalModuleDeclaration<'a>) {
+        self.augmentation(it);
+        walk::walk_ts_external_module_declaration(self, it);
     }
 
-    fn visit_ts_global_declaration(&mut self, _it: &TSGlobalDeclaration<'a>) {
-        self.unsure("a global declaration");
+    fn visit_ts_global_declaration(&mut self, it: &TSGlobalDeclaration<'a>) {
+        self.spaces.push(it.span);
+        walk::walk_ts_global_declaration(self, it);
     }
 
     fn visit_block_statement(&mut self, it: &oxc_ast::ast::BlockStatement<'a>) {
-        self.depth += 1;
+        self.scopes.enter(it.span);
         walk::walk_block_statement(self, it);
-        self.depth -= 1;
+        self.scopes.leave();
     }
 
     fn visit_function_body(&mut self, it: &oxc_ast::ast::FunctionBody<'a>) {
-        self.depth += 1;
+        self.scopes.enter(it.span);
         walk::walk_function_body(self, it);
-        self.depth -= 1;
+        self.scopes.leave();
     }
 
     fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
@@ -1177,8 +1037,24 @@ impl<'a> Visit<'a> for Collector<'_> {
         {
             self.declared.insert(id.name.to_string(), Kind::Function);
             self.decls.insert(id.name.to_string(), (DeclKind::Function, it.span.start, it.span.end));
+            self.scopes.declare(id.name.as_str());
+        }
+        if let Some(body) = &it.body {
+            self.scopes.hide_parameters(&it.params, body.span);
         }
         walk::walk_function(self, it, flags);
+    }
+
+    fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
+        self.scopes.hide_parameters(&it.params, it.body.span());
+        walk::walk_arrow_function_expression(self, it);
+    }
+
+    fn visit_catch_clause(&mut self, it: &CatchClause<'a>) {
+        if let Some(BindingPattern::BindingIdentifier(id)) = it.param.as_ref().map(|param| &param.pattern) {
+            self.scopes.hide(id.name.as_str(), it.body.span);
+        }
+        walk::walk_catch_clause(self, it);
     }
 
     fn visit_class(&mut self, it: &Class<'a>) {
@@ -1195,10 +1071,11 @@ impl<'a> Visit<'a> for Collector<'_> {
         for declarator in &it.declarations {
             if let BindingPattern::BindingIdentifier(id) = &declarator.id {
                 self.declared.insert(id.name.to_string(), Kind::Variable);
-                if self.depth == 0 {
+                if self.scopes.is_top_level() {
                     let span = (declarator.span.start, declarator.span.end);
                     self.decls.insert(id.name.to_string(), (DeclKind::Variable, span.0, span.1));
                 }
+                self.scopes.declare(id.name.as_str());
             }
         }
         walk::walk_variable_declaration(self, it);
@@ -1211,6 +1088,9 @@ impl<'a> Visit<'a> for Collector<'_> {
 
     fn visit_variable_declarator(&mut self, it: &VariableDeclarator<'a>) {
         self.declarator(it);
+        if self.knex {
+            self.knex_declarator(it);
+        }
         walk::walk_variable_declarator(self, it);
     }
 
@@ -1228,24 +1108,15 @@ impl<'a> Visit<'a> for Collector<'_> {
 
     fn visit_call_expression(&mut self, it: &oxc_ast::ast::CallExpression<'a>) {
         self.call(it);
+        if self.knex {
+            self.knex_call(it);
+        }
         walk::walk_call_expression(self, it);
     }
 
     fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {
-        if matches!(&it.tag, Expression::Identifier(tag) if tag.name == "$") {
-            self.facts.names.gap("a shell script in a $ template");
-        }
+        self.shell(it);
         walk::walk_tagged_template_expression(self, it);
-    }
-
-    fn visit_jsx_element(&mut self, it: &JSXElement<'a>) {
-        self.facts.names.jsx(self.file);
-        walk::walk_jsx_element(self, it);
-    }
-
-    fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
-        self.facts.names.jsx(self.file);
-        walk::walk_jsx_fragment(self, it);
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
@@ -1259,48 +1130,46 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_static_member_expression(&mut self, it: &StaticMemberExpression<'a>) {
-        self.member(&it.object, Some(it.property.name.as_str()), false);
+        self.member(&it.object, Last::Static(it.property.name.to_string()), it.span);
         walk::walk_static_member_expression(self, it);
     }
 
     fn visit_computed_member_expression(&mut self, it: &ComputedMemberExpression<'a>) {
-        let property = string_value(&it.expression);
-        if property.is_some() && self.rooted_in_import(&it.object) && !matches!(&it.object, Expression::Identifier(_)) {
-            self.unsure("a computed member of an import member");
-        }
-        self.member(&it.object, property.as_deref(), true);
+        let last = string_value(&it.expression).map_or(Last::Computed, Last::Literal);
+        self.member(&it.object, last, it.span);
         walk::walk_computed_member_expression(self, it);
     }
 
-    fn visit_spread_element(&mut self, it: &oxc_ast::ast::SpreadElement<'a>) {
-        if let Expression::Identifier(name) = &it.argument
-            && self.locals.contains_key(name.name.as_str())
-            && !self.is_namespace(name.name.as_str())
-        {
-            self.unsure("a spread of an import");
-        }
-        walk::walk_spread_element(self, it);
+    fn visit_private_field_expression(&mut self, it: &PrivateFieldExpression<'a>) {
+        self.member(&it.object, Last::Private, it.span);
+        walk::walk_private_field_expression(self, it);
     }
 
     fn visit_jsx_member_expression(&mut self, it: &JSXMemberExpression<'a>) {
-        if let JSXMemberExpressionObject::IdentifierReference(object) = &it.object
-            && self.locals.contains_key(object.name.as_str())
-        {
-            let name = object.name.to_string();
-            self.add_ref(&name, format!("{name}.{}", it.property.name));
-            self.consume(&name);
+        if let JSXMemberExpressionObject::IdentifierReference(object) = &it.object {
+            self.add_ref(object.name.as_str(), format!("{}.{}", object.name, it.property.name));
         }
         walk::walk_jsx_member_expression(self, it);
     }
 
     fn visit_for_in_statement(&mut self, it: &ForInStatement<'a>) {
-        self.iterated(&it.right);
+        self.iterated(&it.left, &it.right, it.body.span());
         walk::walk_for_in_statement(self, it);
     }
 
     fn visit_for_of_statement(&mut self, it: &ForOfStatement<'a>) {
-        self.iterated(&it.right);
+        self.iterated(&it.left, &it.right, it.body.span());
         walk::walk_for_of_statement(self, it);
+    }
+
+    fn visit_ts_interface_heritage(&mut self, it: &TSInterfaceHeritage<'a>) {
+        self.heritage(&it.type_name);
+        self.visit_type_arguments(it.type_arguments.as_deref());
+    }
+
+    fn visit_ts_class_implements(&mut self, it: &TSClassImplements<'a>) {
+        self.heritage(&it.expression);
+        self.visit_type_arguments(it.type_arguments.as_deref());
     }
 
     fn visit_ts_qualified_name(&mut self, it: &TSQualifiedName<'a>) {
@@ -1311,31 +1180,32 @@ impl<'a> Visit<'a> for Collector<'_> {
             left = &inner.left;
         }
         if let TSTypeName::IdentifierReference(root) = left
-            && self.locals.contains_key(root.name.as_str())
+            && !self.is_shadowed(root.name.as_str(), root.span.start)
         {
             let name = root.name.to_string();
             for end in 1..=parts.len() {
-                self.add_ref(&name, format!("{name}.{}", parts[..end].join(".")));
+                let path = parts[..end].join(".");
+                match self.locals.contains_key(&name) {
+                    true => self.add_ref(&name, format!("{name}.{path}")),
+                    false => {
+                        self.member_refs.insert((name.clone(), path));
+                    }
+                }
             }
-            if matches!(&it.left, TSTypeName::IdentifierReference(_)) {
-                self.consume(&name);
-            }
-        } else if let TSTypeName::IdentifierReference(root) = left {
-            self.push_member_paths(root.name.as_str(), &parts);
         }
         walk::walk_ts_qualified_name(self, it);
     }
 
     fn visit_ts_type_reference(&mut self, it: &TSTypeReference<'a>) {
         if let TSTypeName::IdentifierReference(name) = &it.type_name {
-            self.type_name_ref(name.name.as_str());
+            self.type_name_ref(name);
         }
         walk::walk_ts_type_reference(self, it);
     }
 
     fn visit_ts_type_query(&mut self, it: &TSTypeQuery<'a>) {
         if let TSTypeQueryExprName::IdentifierReference(name) = &it.expr_name {
-            self.type_name_ref(name.name.as_str());
+            self.type_name_ref(name);
         }
         walk::walk_ts_type_query(self, it);
     }
@@ -1347,33 +1217,38 @@ impl<'a> Visit<'a> for Collector<'_> {
         }
         walk::walk_ts_import_type(self, it);
     }
-
-    fn visit_identifier_reference(&mut self, it: &oxc_ast::ast::IdentifierReference<'a>) {
-        if self.is_namespace(it.name.as_str()) {
-            *self.uses.entry(it.name.to_string()).or_default() += 1;
-        }
-    }
-
-    fn visit_binding_identifier(&mut self, it: &oxc_ast::ast::BindingIdentifier<'a>) {
-        *self.bindings.entry(it.name.to_string()).or_default() += 1;
-    }
 }
 
 impl Collector<'_> {
-    fn iterated(&mut self, right: &Expression) {
+    /// Whether knip reads the exports of a node at `span` (`skipExports`, `isInNamespace`).
+    fn reads_exports(&self, span: Span) -> bool {
+        !self.skip_exports && !self.in_namespace(span.start, span.end)
+    }
+
+    /// The left side of a loop hides names in its body; a namespace that is iterated is used whole.
+    fn iterated(&mut self, left: &ForStatementLeft, right: &Expression, body: Span) {
+        if let ForStatementLeft::VariableDeclaration(declaration) = left {
+            for declarator in &declaration.declarations {
+                self.scopes.hide_pattern(&declarator.id, body);
+            }
+        }
         if let Expression::Identifier(name) = right
             && self.is_namespace(name.name.as_str())
+            && !self.is_shadowed(name.name.as_str(), name.span.start)
         {
-            let name = name.name.to_string();
-            self.add_opaque(&name);
-            self.consume(&name);
+            self.add_opaque(name.name.as_str());
         }
     }
 
-    fn type_name_ref(&mut self, name: &str) {
-        if self.locals.contains_key(name) {
-            self.add_ref(name, name.to_string());
-            self.consume(name);
+    fn type_name_ref(&mut self, name: &IdentifierReference) {
+        if !self.is_shadowed(name.name.as_str(), name.span.start) {
+            self.add_ref(name.name.as_str(), name.name.to_string());
+        }
+    }
+
+    fn visit_type_arguments(&mut self, arguments: Option<&TSTypeParameterInstantiation>) {
+        if let Some(arguments) = arguments {
+            self.visit_ts_type_parameter_instantiation(arguments);
         }
     }
 }
@@ -1429,24 +1304,6 @@ fn has_return_type(expression: &Expression) -> bool {
         Expression::FunctionExpression(function) => function.return_type.is_some(),
         _ => false,
     }
-}
-
-fn spreads_import(object: &oxc_ast::ast::ObjectExpression, locals: &HashMap<String, Local>) -> bool {
-    object.properties.iter().any(|property| match property {
-        ObjectPropertyKind::SpreadProperty(spread) => {
-            matches!(&spread.argument, Expression::Identifier(name) if locals.contains_key(name.name.as_str()))
-        }
-        ObjectPropertyKind::ObjectProperty(it) => {
-            matches!(&it.value, Expression::ObjectExpression(inner) if spreads_import(inner, locals))
-        }
-    })
-}
-
-fn is_promise_all(expression: &Expression) -> bool {
-    let Expression::CallExpression(call) = expression else { return false };
-    let Expression::StaticMemberExpression(member) = &call.callee else { return false };
-    let promise = matches!(&member.object, Expression::Identifier(object) if object.name == "Promise");
-    promise && member.property.name == "all"
 }
 
 /// The assignments `handleExpressionStatement` reads as CommonJS exports in a JavaScript file.

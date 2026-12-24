@@ -146,3 +146,14 @@ typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
     },
   ],
 });
+
+typescriptRuleTester().run('no-stale-retry-after-conflict: a transaction function', rule, {
+  valid: cases([
+    inFunction(
+      LOOP(
+        'await transactional(async (session) => { const fresh = await session.findOne(id); await session.save(fresh); });',
+      ),
+    ),
+  ]),
+  invalid: [],
+});

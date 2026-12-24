@@ -23,7 +23,7 @@ function calleeName(node: TSESTree.CallExpression): string | undefined {
 function methodOf(node: TSESTree.CallExpression): [TSESTree.Node, string] | undefined {
   const { callee } = node;
   return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-    ? [callee.object, nameOf(callee.property) ?? '']
+    ? [callee.object, callee.property.name]
     : undefined;
 }
 

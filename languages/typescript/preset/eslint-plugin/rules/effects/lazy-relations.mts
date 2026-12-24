@@ -81,7 +81,7 @@ function relationAt(
   const member = node.expression;
   const owner = program.getTypeChecker().getSymbolAtLocation(member.expression);
   const relation = owner === parameter ? tsLazyRelation(program, member) : undefined;
-  return relation === undefined ? undefined : { ...relation, access: member.getText() };
+  return relation && { ...relation, access: member.getText() };
 }
 
 function awaitedRelation(

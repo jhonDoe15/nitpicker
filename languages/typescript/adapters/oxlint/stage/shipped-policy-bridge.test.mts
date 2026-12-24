@@ -14,7 +14,7 @@ import {
 import { ENGINE_PLUGIN_RULES } from '../../../preset/eslint-plugin/engine/engine-rules.mts';
 import type { Translation } from '../plan/oxlint-shapes.mts';
 import { bridgedPlugin } from '../oxlint-bridge.mts';
-import { writeStageConfigs } from './oxlint-stage.mts';
+import { STAGE_DIRECTORY, writeStageConfigs } from './oxlint-stage.mts';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
 const SHIPPED_POLICIES = [
@@ -31,7 +31,7 @@ const DIRECT_PLUGINS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ['vitest', policyPlugin('@vitest/eslint-plugin')],
 ]);
 const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-shipped-bridge-'));
-mkdirSync(path.join(stage, '.nitpicker-oxlint'));
+mkdirSync(path.join(stage, STAGE_DIRECTORY));
 
 afterAll(() => {
   rmSync(stage, { recursive: true, force: true });

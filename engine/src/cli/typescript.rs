@@ -3,7 +3,7 @@ use super::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::typescript;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// Reads `--files <list> [--out <file>]`: each line of the list is the path to read, a tab, the path to report.
@@ -25,6 +25,44 @@ pub fn listed_files(command: &'static str, rest: &[String]) -> (Vec<(String, Str
         })
         .collect();
     (files, out)
+}
+
+/// The arguments of a check that reads a whole project: `--project <folder> --files <list> --out <file>`.
+pub struct ListedProject {
+    pub out: String,
+    pub project: PathBuf,
+    /// The listed files that the check considers, relative to the project, sorted and each once.
+    pub names: Vec<String>,
+}
+
+impl ListedProject {
+    pub fn read(command: &'static str, rest: &[String], considered: impl Fn(&str) -> bool) -> ListedProject {
+        let mut arguments = Args::new(command, rest);
+        let (mut out, mut project, mut files) = (None, None, None);
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--out" => out = Some(arguments.value("--out")),
+                "--project" => project = Some(arguments.value("--project")),
+                "--files" => files = Some(arguments.value("--files")),
+                other => arguments.unknown(other),
+            }
+        }
+        let out = arguments.required(out, "--out");
+        let project = arguments.required(project, "--project");
+        let list = arguments.required(files, "--files");
+        let project = std::path::absolute(&project).unwrap_or_else(|_| project.clone().into());
+        let listed = args::read(&list);
+        let mut names: Vec<String> =
+            listed.lines().map(|line| line.trim().replace('\\', "/")).filter(|name| considered(name)).collect();
+        names.sort();
+        names.dedup();
+        ListedProject { out, project, names }
+    }
+}
+
+/// How a file is reported: relative to the project, with forward slashes.
+pub fn shown(file: &Path, project: &Path) -> String {
+    file.strip_prefix(project).unwrap_or(file).to_string_lossy().replace('\\', "/")
 }
 
 /// `typescript-estree <file>`: the ESTree JSON of one file.

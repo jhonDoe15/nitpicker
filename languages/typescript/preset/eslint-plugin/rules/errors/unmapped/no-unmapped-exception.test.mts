@@ -236,3 +236,14 @@ typescriptRuleTester().run('no-unmapped-exception without type information', rul
   valid: ['class A { a() { throw new Denied(); } }'],
   invalid: [],
 });
+
+const LONG_CALL_LIST = Array.from({ length: 201 }, (_, at) => `step${String(at)}`);
+
+tester.run('no-unmapped-exception: a handler that calls very many functions', rule, {
+  valid: [
+    typed(
+      `${LONG_CALL_LIST.map((name) => `function ${name}() { ${name === 'step200' ? 'throw new errors.PermissionDenied();' : ''} }`).join('\n')}\n@Controller() export class AD { @Get() a() { ${LONG_CALL_LIST.map((name) => `${name}();`).join(' ')} } }`,
+    ),
+  ],
+  invalid: [],
+});

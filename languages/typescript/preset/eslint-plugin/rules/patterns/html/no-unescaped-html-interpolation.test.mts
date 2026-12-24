@@ -137,3 +137,13 @@ tester.run('no-unescaped-html-interpolation with other value shapes', rule, {
     flagged('export const a = (t: string) => build()(`<p>${t}</p>`);', 't'),
   ],
 });
+
+tester.run('no-unescaped-html-interpolation: a value changed by an update', rule, {
+  valid: [],
+  invalid: [
+    flagged(
+      'export function f(t: string) { let count = t; count++; return `<p>${count}</p><b></b>`; }',
+      'count',
+    ),
+  ],
+});

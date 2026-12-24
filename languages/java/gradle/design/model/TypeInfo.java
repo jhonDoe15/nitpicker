@@ -11,8 +11,7 @@ public final class TypeInfo {
     private static Name of(ClassTree tree, Unit unit, @Nullable TypeInfo outer) {
       String simple = tree.getSimpleName().toString();
       String qualified = outer == null ? simple : outer.name.qualified + "." + simple;
-      String fqn =
-          outer == null ? Names.qualify(unit.pkg, simple) : outer.name.fqn + "." + simple;
+      String fqn = outer == null ? Names.qualify(unit.pkg, simple) : outer.name.fqn + "." + simple;
       return new Name(simple, qualified, fqn, Names.typeVars(tree.getTypeParameters()));
     }
   }
@@ -90,7 +89,6 @@ public final class TypeInfo {
   private void readField(VariableTree variable, List<MethodInfo.Param> components) {
     if (isEnum()
         && variable.getInitializer() instanceof NewClassTree
-        && variable.getType() != null
         && variable.getType().toString().equals(name.simple)) {
       cases.add(variable.getName().toString());
       return;

@@ -9,6 +9,7 @@ import { hasTypeInformation } from '../promises/cannot-reject.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 import { logicalOperands } from '../analysis/static-shapes.mts';
 import { ancestorsOf, chainOf, type SourceCode } from '../typed/node-views.mts';
+import { declarationsOf } from '../typed/typescript-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import {
   isLiteralValue,
@@ -100,7 +101,7 @@ function isWrittenInProject(
 ): boolean {
   const { program } = services;
   const symbol = alias ?? services.getSymbolAtLocation(subject);
-  const declarations = (symbol?.declarations ?? []).filter(
+  const declarations = declarationsOf(symbol).filter(
     (declaration) =>
       alias !== undefined || ('type' in declaration && declaration.type !== undefined),
   );

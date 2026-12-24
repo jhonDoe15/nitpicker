@@ -152,3 +152,12 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     },
   ],
 });
+
+tester.run('no-cleanup-skipped-on-failure: assignments between the releases', rule, {
+  valid: [inClass('await this.a.close(); this.state = next();')],
+  invalid: [
+    invalid(inClass, 'await this.a.close(); this.state = next(); await this.b.close();', [
+      { messageId: 'sequential' },
+    ]),
+  ],
+});

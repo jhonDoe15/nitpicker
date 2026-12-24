@@ -65,9 +65,6 @@ function isGlobal(
 
 function isDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   const target = aliasTarget(sourceCode, node);
-  if (constInitOf(sourceCode, target) !== undefined) {
-    return false;
-  }
   if (target.type === AST_NODE_TYPES.Identifier) {
     return isGlobal(sourceCode, target, documentNames);
   }

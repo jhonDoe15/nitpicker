@@ -34,7 +34,15 @@ function isParameter(sourceCode: SourceCode, identifier: TSESTree.Identifier): b
   );
 }
 
-function isDestructuredFromParameter(sourceCode: SourceCode, definition: Definition): boolean {
+type DestructuredDefinition = TSESLint.Scope.Definitions.VariableDefinition & {
+  readonly node: { readonly init: TSESTree.Identifier };
+};
+type PropDefinition = TSESLint.Scope.Definitions.ParameterDefinition | DestructuredDefinition;
+
+function isDestructuredFromParameter(
+  sourceCode: SourceCode,
+  definition: Definition,
+): definition is DestructuredDefinition {
   return (
     definition.type === DefinitionType.Variable &&
     definition.node.id.type === AST_NODE_TYPES.ObjectPattern &&
@@ -43,7 +51,10 @@ function isDestructuredFromParameter(sourceCode: SourceCode, definition: Definit
   );
 }
 
-function isPropDefinition(sourceCode: SourceCode, definition: Definition): boolean {
+function isPropDefinition(
+  sourceCode: SourceCode,
+  definition: Definition,
+): definition is PropDefinition {
   return (
     definition.type === DefinitionType.Parameter ||
     isDestructuredFromParameter(sourceCode, definition)
@@ -65,16 +76,16 @@ function destructuredKey(binding: TSESTree.Identifier): string {
 function propDefinition(
   sourceCode: SourceCode,
   identifier: TSESTree.Identifier,
-): Definition | undefined {
-  return variableNamed(sourceCode, identifier)?.defs.find((candidate) =>
-    isPropDefinition(sourceCode, candidate),
+): PropDefinition | undefined {
+  return variableNamed(sourceCode, identifier)?.defs.find(
+    (candidate): candidate is PropDefinition => isPropDefinition(sourceCode, candidate),
   );
 }
 
 function functionName(fn: TSESTree.Node): string | undefined {
-  const id = 'id' in fn ? fn.id : undefined;
-  if (id) {
-    return nameOf(id);
+  const own = nameOf('id' in fn && fn.id);
+  if (own !== undefined) {
+    return own;
   }
   return fn.parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     fn.parent.id.type === AST_NODE_TYPES.Identifier
@@ -82,22 +93,21 @@ function functionName(fn: TSESTree.Node): string | undefined {
     : undefined;
 }
 
-function ownerFunction(sourceCode: SourceCode, definition: Definition): TSESTree.Node | undefined {
-  if (definition.type === DefinitionType.Parameter) {
-    return definition.node;
-  }
-  return definition.type === DefinitionType.Variable &&
-    definition.node.init?.type === AST_NODE_TYPES.Identifier
-    ? variableNamed(sourceCode, definition.node.init)?.defs.at(0)?.node
-    : undefined;
+function ownerFunction(
+  sourceCode: SourceCode,
+  definition: PropDefinition,
+): TSESTree.Node | undefined {
+  return definition.type === DefinitionType.Parameter
+    ? definition.node
+    : variableNamed(sourceCode, definition.node.init)?.defs.at(0)?.node;
 }
 
-function isHookInput(sourceCode: SourceCode, definition: Definition): boolean {
+function isHookInput(sourceCode: SourceCode, definition: PropDefinition): boolean {
   const owner = ownerFunction(sourceCode, definition);
   return owner !== undefined && hookFunctionName.test(functionName(owner) ?? '');
 }
 
-function isCallbackProp(sourceCode: SourceCode, definition: Definition): boolean {
+function isCallbackProp(sourceCode: SourceCode, definition: PropDefinition): boolean {
   return (
     (definition.name.type === AST_NODE_TYPES.Identifier &&
       callbackName.test(destructuredKey(definition.name))) ||

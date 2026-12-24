@@ -40,7 +40,9 @@ function unitSites(
 }
 
 function describeEffect(site: Site, tag: string): string {
-  return describePath(site.effects.get(tag) ?? []);
+  return describePath(
+    [...site.effects].filter(([name]) => name === tag).flatMap(([, path]) => path),
+  );
 }
 
 function beforeCommit(

@@ -42,7 +42,7 @@ type OxlintConfig = {
 
 const ts = typescriptApi();
 
-const STAGE_DIRECTORY = '.nitpicker-oxlint';
+export const STAGE_DIRECTORY = '.nitpicker-oxlint';
 
 export function hideNestedTypeScriptConfigs(
   stage: string,
