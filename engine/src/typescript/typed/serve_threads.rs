@@ -24,11 +24,11 @@ pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<
             let call = quiet.begin();
             scope.spawn(move || {
                 let (answer, kept) = served(&line, idle);
+                let spare = keep(idle, kept);
                 if let Ok(mut output) = output.lock() {
                     let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json")).and_then(|()| output.flush());
                     drop(written);
                 }
-                let spare = keep(idle, kept);
                 drop((answer, spare));
                 crate::release_freed_memory();
                 drop(call);

@@ -47,3 +47,12 @@ fn leaves_an_idle_compiler_running() {
     assert!(channel.is_usable());
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn stops_a_compiler_that_goes_silent_part_way_through_a_batch() {
+    let (folder, mut channel) = scripted_compiler("part", &format!("{ANSWER}\nexec sleep 30"), Duration::from_millis(200));
+    let error = channel.request_many("m", &vec![Vec::new(); 2]).unwrap_err();
+    assert_eq!(error, "m: the compiler has not answered for 0.2 seconds");
+    assert!(!channel.is_usable());
+    std::fs::remove_dir_all(folder).unwrap();
+}

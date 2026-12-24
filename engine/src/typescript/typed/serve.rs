@@ -1,6 +1,6 @@
-//! One compiler server for the typed checks of many projects. A run starts `typescript-typed-serve` once and
+//! Compiler servers for the typed checks of many projects. A run starts `typescript-typed-serve` once and
 //! writes each call's arguments to its input, one JSON line per call; the server stays up between calls, so a
-//! file that several projects' programs hold is parsed once. A call started with `--server <address>` hands
+//! file that the programs of calls running one after another hold is parsed once. A call started with `--server <address>` hands
 //! its arguments to the run that listens there and waits for the answer; when nothing listens, it runs alone.
 use super::Options;
 use crate::typescript::types::compiler;
@@ -88,7 +88,6 @@ impl Kept {
         server.references.forget();
         Kept { compiler: compiler.to_path_buf(), version, server }
     }
-
 }
 
 pub fn parse(args: &[String]) -> Result<Request, String> {

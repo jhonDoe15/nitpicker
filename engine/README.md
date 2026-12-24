@@ -1182,7 +1182,7 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 loaded once and types both checks ask about are computed once.
 
 A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
-several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
@@ -1200,8 +1200,7 @@ takes the idle compiler, or starts another when none is idle, and one compiler s
 others stop with their call, so a call that runs beside another parses its program from nothing. The compiler's
 JSON-RPC mode (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made
 a question cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way)
-stops it. A compiler that sends nothing for 10 minutes while a question waits is stopped, and the call's error says
-so. When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
+stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
 frees the last package's program and types between packages and while the run goes on after its last call; the next
 call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
 value that is no number leaves 2 s), and 0 never closes the project. Each compiler records the files it read, so a
