@@ -49,7 +49,7 @@ impl Lower<'_> {
     }
 
     pub(super) fn receiver(&mut self, field: &str, target: Node, object: Option<Node>) -> Option<bool> {
-        if let Some(mine) = self.known.get(&target.id()) {
+        if let Some(mine) = self.known(target) {
             let elsewhere = |object: Node| !matches!(object.kind(), "this" | "super") && !self.own_object(Some(object));
             return mine.then(|| object.is_some_and(elsewhere));
         }

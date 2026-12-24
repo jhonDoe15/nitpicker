@@ -107,3 +107,83 @@ class Accounts {
     let found = java(&[("Account.java", ACCOUNT), ("Accounts.java", controller)], &[]);
     assert_eq!(found.field("Account", "balance")["open"], json!("serialized"));
 }
+
+#[test]
+fn a_write_to_a_class_of_the_same_name_stays_with_its_owner() {
+    let near = "package p;
+class Outer {
+    static class Account { int balance; }
+    void take(Account mine, p.Account theirs) {
+        mine.balance = 1;
+        ((Account) mine).balance = 2;
+        theirs.balance = 3;
+    }
+}";
+    let found = java(&[("Account.java", ACCOUNT), ("Outer.java", near)], &[]);
+    let lines: Vec<u64> =
+        found.writes("Account", "balance").iter().map(|write| write["line"].as_u64().expect("line")).collect();
+    assert_eq!(lines, [7]);
+}
+
+#[test]
+fn a_private_field_is_not_opened_by_an_unresolved_receiver_elsewhere() {
+    let own = "package p; class Own { private int total; void add() { total = 1; } }";
+    let far = "package p; class Far { void take() { Missing.current().total = 2; } }";
+    let found = java(&[("Own.java", own), ("Far.java", far)], &[]);
+    assert_eq!(found.field("Own", "total")["open"], json!(null));
+}
+
+#[test]
+fn a_private_field_of_a_class_named_beside_reflection_is_open() {
+    let own = "package p; public class Own { private int total; void add() { total = 1; } }";
+    let far = "package p; class Far { Object f() throws Exception { return Own.class.getDeclaredField(\"total\"); } }";
+    let found = java(&[("Own.java", own), ("Far.java", far)], &[]);
+    assert_eq!(found.field("Own", "total")["open"], json!("reflective"));
+}
+
+#[test]
+fn a_value_that_leaves_through_any_expression_is_shared() {
+    let other = "package p;
+class Bank {
+    Object a(Account x) { return switch (x.shown) { case 1 -> x.notes; default -> null; }; }
+    void b(Account x) { if (x.kept instanceof java.util.ArrayList<String> list) list.clear(); }
+    void c(Account x) { java.util.function.Consumer<String> add = x.added::add; }
+}";
+    let account = "package p;
+import java.util.List;
+public class Account { int shown; List<String> notes; List<String> kept; List<String> added; }";
+    let found = java(&[("Account.java", account), ("Bank.java", other)], &[]);
+    for field in ["notes", "kept", "added"] {
+        assert_eq!(found.field("Account", field)["shared"], json!(true), "{field}");
+    }
+}
+
+#[test]
+fn a_statically_imported_write_opens_the_field() {
+    let holder = "package p; public class Holder { public static int count; }";
+    let other = "package q; import static p.Holder.count; class Bank { void f() { count = 1; } }";
+    let found = java(&[("Holder.java", holder), ("Bank.java", other)], &[]);
+    assert_eq!(found.field("Holder", "count")["open"], json!("unknown-receiver"));
+}
+
+#[test]
+fn a_type_a_binding_library_can_fill_is_open_with_the_types_it_holds() {
+    let order = "package p; public class Order { int total; Line line; }";
+    let line = "package p; public class Line { int size; }";
+    let mapped = "package p; @OrderMapper interface Orders { Order read(String text); }";
+    let client = "package p;
+import org.springframework.web.client.RestTemplate;
+class Client { Object f(RestTemplate rest) { return rest.getForObject(\"/a\", Order.class); } }";
+    for caller in [("Orders.java", mapped), ("Client.java", client)] {
+        let found = java(&[("Order.java", order), ("Line.java", line), caller], &[]);
+        assert_eq!(found.field("Order", "total")["open"], json!("serialized"));
+        assert_eq!(found.field("Line", "size")["open"], json!("serialized"));
+    }
+}
+
+#[test]
+fn a_file_that_does_not_parse_keeps_the_fields_it_names_open() {
+    let broken = "class Broken { void f( { account.balance = 1; }";
+    let found = java(&[("Account.java", ACCOUNT), ("Broken.java", broken)], &[]);
+    assert_eq!(found.field("Account", "balance")["open"], json!("visible"));
+}

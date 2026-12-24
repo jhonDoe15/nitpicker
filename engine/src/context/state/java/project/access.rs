@@ -1,5 +1,5 @@
 use crate::context::state::java::openness::written;
-use crate::engine::source::{SourceFile, parent, walk};
+use crate::engine::source::{SourceFile, children, parent, walk};
 use crate::java::types::expr::Receiver;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::Type;
@@ -25,7 +25,7 @@ struct Scan<'a> {
     file: &'a SourceFile,
     scope: &'a FileScope,
     resolver: Resolver<'a>,
-    imported: HashSet<&'a str>,
+    imported: HashSet<String>,
     any_imported: bool,
 }
 
@@ -76,13 +76,15 @@ fn reference(node: Node) -> bool {
     }
 }
 
-fn static_imports(file: &SourceFile) -> (HashSet<&str>, bool) {
+fn static_imports(file: &SourceFile) -> (HashSet<String>, bool) {
     let (mut names, mut any) = (HashSet::new(), false);
-    for line in file.text.lines().filter_map(|line| line.trim().strip_prefix("import static ")) {
-        match line.split(';').next().unwrap_or_default().trim().rsplit('.').next() {
+    for import in children(file.tree.root_node()).into_iter().filter(|node| node.kind() == "import_declaration") {
+        let words: Vec<&str> = file.text_of(import).split_whitespace().collect();
+        let [_, "static", path @ ..] = words.as_slice() else { continue };
+        match path.concat().trim_end_matches(';').rsplit('.').next() {
             Some("*") => any = true,
             Some(name) => {
-                names.insert(name);
+                names.insert(name.to_string());
             }
             None => {}
         }

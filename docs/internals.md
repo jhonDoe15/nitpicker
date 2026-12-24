@@ -905,9 +905,10 @@ Java settings resolve types as in `call-sites`.
   local class, opens the field (`unrecognised`).
 - A field stays `visible` when a file that was not read names it, or when it is public or protected in a published
   file. A non-private field named in a string literal, or of a class named by a file that uses reflection, is
-  `reflective`.
+  `reflective`. A private field is `reflective` when a file that uses reflection names its class, and only the accesses
+  of its own file can open it through a receiver that does not resolve.
 - The fields of a class that a framework or data binder can fill are `serialized`: parameters of annotated methods, of
-  annotated parameters and of `*Mapper` types, type tokens, mapper calls, and, in a project that names a binding
+  annotated parameters and of types annotated `*Mapper` (with the return types of such methods), type tokens, mapper calls, and, in a project that names a binding
   library, class literals that are passed on; with the classes their fields hold.
 
 Not seen: a library that writes a field by reflection from a name it builds at run time.

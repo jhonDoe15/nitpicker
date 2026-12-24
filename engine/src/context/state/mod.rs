@@ -162,6 +162,9 @@ pub fn run(args: &[String]) {
     }
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let names = listed_in(&list);
+    if !whole && !(published.is_empty() && other.is_empty()) {
+        usage("--other and --published need --whole-project");
+    }
     if whole && language != "java" {
         usage("--whole-project needs --language java");
     }

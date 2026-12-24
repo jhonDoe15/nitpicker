@@ -19,7 +19,7 @@ impl Lower<'_> {
         match node.kind() {
             "identifier" => {
                 let name = self.text(node);
-                let inherited = self.known.get(&node.id()) == Some(&true);
+                let inherited = self.known(node) == Some(true);
                 let bare = inherited || (!self.foreign && self.local(name).is_none() && self.fields.contains(name));
                 bare.then(|| (name.to_string(), None))
             }
@@ -42,7 +42,7 @@ impl Lower<'_> {
     }
 
     pub(super) fn own_access(&self, node: Node, object: Option<Node>) -> bool {
-        self.own_object(object) || (object.is_none() && self.known.get(&node.id()) == Some(&true))
+        self.own_object(object) || (object.is_none() && self.known(node) == Some(true))
     }
 
     fn origin(&self, node: Node) -> Option<Origin> {

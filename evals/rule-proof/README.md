@@ -26,7 +26,7 @@ Write it before building the rule.
 | `rules`      | Rule ids under proof.                                                                                                                                                                                            |
 | `expect`     | What should improve, for readers.                                                                                                                                                                                |
 | `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.         |
-| `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
+| `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{classpath}` (the pinned jars), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
 | `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                   |
 | `cases`      | See below.                                                                                                                                                                                                       |
 

@@ -1,7 +1,7 @@
 use crate::context::state::facts::{Body, Open, writes};
 use crate::context::state::java::Lower;
 use crate::context::state::java::expressions::escapes;
-use crate::engine::source::{ParentTable, SourceFile, parent};
+use crate::engine::source::{SourceFile, parent};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -51,24 +51,25 @@ fn inside(node: Node, range: Option<(usize, usize)>) -> bool {
     range.is_some_and(|(start, end)| node.start_byte() >= start && node.end_byte() <= end)
 }
 
-pub fn of(
-    file: &SourceFile,
-    path: Option<&str>,
-    owner: &str,
-    declaration: Option<(usize, usize)>,
-    hits: &[Hit],
-) -> External {
-    let _parents = ParentTable::of(file.tree.root_node());
+pub struct Owner<'a> {
+    pub name: &'a str,
+    pub full_name: &'a str,
+    pub path: Option<&'a str>,
+    pub declaration: Option<(usize, usize)>,
+}
+
+pub fn of<'f>(file: &'f SourceFile, targets: &'f HashMap<usize, String>, owner: &Owner, hits: &[Hit]) -> External {
     let fields = hits.iter().map(|hit| hit.name.clone()).collect();
-    let mut lower = Lower::new(file, owner.to_string(), fields);
+    let mut lower = Lower::new(file, owner.name.to_string(), fields);
     lower.foreign = true;
-    lower.known = hits.iter().map(|hit| (hit.node.id(), true)).collect();
+    lower.targets = Some(targets);
+    lower.full_name = Some(owner.full_name.to_string());
     let (mut bodies, mut seen) = (Vec::new(), HashSet::new());
     for hit in hits {
         if escapes(file, hit.node) {
             lower.shared.insert(hit.name.clone());
         }
-        if inside(hit.node, declaration) {
+        if inside(hit.node, owner.declaration) {
             continue;
         }
         let Some(item) = member(hit.node).filter(|item| seen.insert(item.id())) else { continue };
@@ -80,7 +81,7 @@ pub fn of(
     for body in &mut bodies {
         body.construction = false;
         body.deferred = true;
-        body.file = path.map(str::to_string);
+        body.file = owner.path.map(str::to_string);
     }
     let Lower { opened, shared, written, accounted, .. } = lower;
     External { bodies, opened, shared, written, accounted }

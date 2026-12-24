@@ -2,7 +2,7 @@ mod writes;
 
 use super::Lower;
 use crate::context::state::facts::{Body, Step};
-use crate::engine::source::{SourceFile, named_children, parent};
+use crate::engine::source::{SourceFile, named_children, parent, walk};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -69,12 +69,25 @@ fn simple(kind: &str) -> &str {
     plain.rsplit('.').next().unwrap_or(plain)
 }
 
+fn matched(selector: Node) -> bool {
+    let Some(switch) = parent(selector).filter(|holder| holder.kind() == "switch_expression") else { return false };
+    let mut found = false;
+    walk(switch, |node| found |= matches!(node.kind(), "pattern" | "type_pattern" | "record_pattern"));
+    found
+}
+
 pub(super) fn escapes(file: &SourceFile, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "argument_list" | "return_statement" | "variable_declarator" | "array_initializer" | "array_access" => true,
         "lambda_expression" => holder.child_by_field_name("body") == Some(node),
-        "parenthesized_expression" | "cast_expression" | "ternary_expression" => escapes(file, holder),
+        "method_reference" | "yield_statement" | "throw_statement" => true,
+        "expression_statement" => parent(holder).is_some_and(|rule| rule.kind() == "switch_rule"),
+        "instanceof_expression" => {
+            holder.child_by_field_name("name").is_some() || holder.child_by_field_name("pattern").is_some()
+        }
+        "parenthesized_expression" => matched(holder) || escapes(file, holder),
+        "cast_expression" | "ternary_expression" => escapes(file, holder),
         "assignment_expression" => holder.child_by_field_name("right") == Some(node),
         "method_invocation" => {
             let name = holder.child_by_field_name("name").map_or("", |it| file.text_of(it));

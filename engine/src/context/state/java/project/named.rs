@@ -63,7 +63,11 @@ impl Mentions {
         for file in files {
             quoted(file, fields, &mut found.quoted);
             if reflective(file) {
-                found.reflected.extend(words(&file.text).map(str::to_string));
+                walk(file.tree.root_node(), |node| {
+                    if matches!(node.kind(), "identifier" | "type_identifier") {
+                        found.reflected.insert(file.text_of(node).to_string());
+                    }
+                });
             }
         }
         found

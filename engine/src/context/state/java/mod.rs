@@ -24,7 +24,8 @@ struct Lower<'f> {
     written: HashSet<String>,
     foreign: bool,
     accounted: HashSet<usize>,
-    known: HashMap<usize, bool>,
+    targets: Option<&'f HashMap<usize, String>>,
+    full_name: Option<String>,
 }
 
 pub fn of(file: &SourceFile) -> Vec<Declared> {
@@ -66,8 +67,14 @@ impl<'f> Lower<'f> {
             written: HashSet::new(),
             foreign: false,
             accounted: HashSet::new(),
-            known: HashMap::new(),
+            targets: None,
+            full_name: None,
         }
+    }
+
+    fn known(&self, node: Node) -> Option<bool> {
+        let target = self.targets?.get(&node.id())?;
+        Some(self.full_name.as_ref() == Some(target))
     }
 
     fn text(&self, node: Node) -> &'f str {

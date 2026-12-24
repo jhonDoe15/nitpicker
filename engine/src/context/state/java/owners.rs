@@ -142,7 +142,7 @@ pub(super) struct Project<'p> {
     pub targets: &'p HashMap<usize, String>,
 }
 
-fn one(file: &SourceFile, declaration: Node, kind: OwnerKind, project: Option<&Project>) -> Lowered {
+fn one<'f>(file: &'f SourceFile, declaration: Node, kind: OwnerKind, project: Option<&Project<'f>>) -> Lowered {
     let name = declaration.child_by_field_name("name").map_or("", |it| &file.text[it.byte_range()]).to_string();
     let fields: HashSet<String> = members(declaration)
         .into_iter()
@@ -153,11 +153,8 @@ fn one(file: &SourceFile, declaration: Node, kind: OwnerKind, project: Option<&P
         .collect();
     let full_name = project.and_then(|project| declared_name(file, project.scope, declaration));
     let mut lower = Lower::new(file, name.clone(), fields);
-    if let Some(project) = project {
-        let mine = |target: &String| full_name.as_ref() == Some(target);
-        lower.known = project.targets.iter().map(|(node, target)| (*node, mine(target))).collect();
-        lower.accounted = lower.known.iter().filter(|(_, mine)| !**mine).map(|(node, _)| *node).collect();
-    }
+    lower.targets = project.map(|project| project.targets);
+    lower.full_name = full_name.clone();
     let (fields, initial) = field_list(&mut lower, declaration, project.is_some());
     let mut bodies = vec![initial];
     let own = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
@@ -185,7 +182,7 @@ fn one(file: &SourceFile, declaration: Node, kind: OwnerKind, project: Option<&P
     Lowered { declared, full_name, range, opened, shared, written, accounted }
 }
 
-pub(super) fn lowered(file: &SourceFile, project: Option<&Project>) -> Vec<Lowered> {
+pub(super) fn lowered<'f>(file: &'f SourceFile, project: Option<&Project<'f>>) -> Vec<Lowered> {
     let _parents = ParentTable::of(file.tree.root_node());
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
