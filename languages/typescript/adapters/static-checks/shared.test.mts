@@ -7,7 +7,7 @@ import { policyPath, runNodeTool } from './shared.mts';
 
 const temporaryDirectory = realDirectoryMaker(afterAll);
 
-function run(projectRoot: string) {
+function run(projectRoot: string, acceptedStatus = 99) {
   return runNodeTool({
     options: {
       analyzerName: 'prettier-format',
@@ -24,7 +24,7 @@ function run(projectRoot: string) {
     },
     relativeToolPath: 'prettier/bin/prettier.cjs',
     toolArguments: ['--version'],
-    acceptedStatuses: [99],
+    acceptedStatuses: [acceptedStatus],
   });
 }
 
@@ -33,6 +33,10 @@ describe('a tool of a static check', () => {
     const missing = path.join(temporaryDirectory('nitpicker-static-tool-'), 'missing');
 
     expect(() => run(missing)).toThrow(/ENOENT/u);
+  });
+
+  it('returns the result of a status it accepts', () => {
+    expect(run(PACKAGE_ROOT, 0).status).toBe(0);
   });
 
   it('refuses a status it does not accept', () => {

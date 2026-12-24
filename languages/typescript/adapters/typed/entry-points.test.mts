@@ -19,6 +19,13 @@ describe('a module that lacks what it is loaded for', () => {
     );
   });
 
+  it('is not the case for Prettier itself', async () => {
+    await expect(importPrettier(import.meta.resolve('prettier'))).resolves.toHaveProperty(
+      'getFileInfo',
+      expect.any(Function),
+    );
+  });
+
   it('is not Prettier', async () => {
     await expect(importPrettier(MODULE)).rejects.toThrow(
       new TypeError(`${MODULE} is not the Prettier API`),
