@@ -1835,9 +1835,13 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   the variable in an `if` that returns, throws, `continue`s or `break`s before the call, or wraps
   the call in the `if`'s passing branch (`nitpicker/no-unsafe-path-join`:
   `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) return ...`, or
-  `if (path.relative(base, full).startsWith('..')) throw ...`). The prefix must end in a
+  `if (path.relative(base, full).startsWith('..')) throw ...`, or the same with
+  ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
+  because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. A parameter as the first segment is the base and is fine
+  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  the variable in an earlier statement and throws when the path is outside (an `async` one must be
+  awaited); a function imported from another file is not followed. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
