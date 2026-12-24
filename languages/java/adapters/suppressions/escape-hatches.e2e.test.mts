@@ -15,7 +15,6 @@ describe.skipIf(!enabled)('Java preset escape hatches without an opt-in', () => 
   it("ignores inline Checkstyle suppressions and the project's configs without an opt-in", () => {
     expect(result.failed).toBe(true);
     expect(ofFile(result, 'Bad.java')).toEqual([
-      'errorprone DefaultCharset Bad.java',
       'errorprone EmptyCatch Bad.java',
       'google-java-format format Bad.java',
       'pit mutant-nocoverage Bad.java',

@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Finding, RunNote } from '../../values/findings.mts';
+import { listOf } from '../../values/readers.mts';
 import {
   type EngineNotice,
   engineFailureFindings,
@@ -8,6 +9,7 @@ import {
   NO_ENGINE_REASON,
   type NoticeStep,
   noticeFor,
+  storedNoticeOf,
 } from './engine-notices.mts';
 
 type Scopes = AsyncLocalStorage<Map<string, EngineNotice>>;
@@ -66,6 +68,15 @@ export function noteEngineNotice(notice: EngineNotice): void {
   }
 }
 
+export function noteStoredNotices(stored: unknown): void {
+  for (const entry of listOf(stored)) {
+    const notice = storedNoticeOf(entry);
+    if (notice !== undefined) {
+      noteEngineNotice(notice);
+    }
+  }
+}
+
 export function noteMissingEngine(step: NoticeStep, reason = NO_ENGINE_REASON): void {
   noteEngineNotice(noticeFor(step, reason));
 }
@@ -113,6 +124,15 @@ export async function withEngineNotices<Value>(
 ): Promise<Noticed<Value>> {
   const notices = new Map<string, EngineNotice>();
   return noticed(await scopes.run(notices, run), notices, tool);
+}
+
+export function collectEngineNotices<Value>(run: () => Value): {
+  readonly value: Value;
+  readonly notices: readonly EngineNotice[];
+} {
+  const notices = new Map<string, EngineNotice>();
+  const value = scopes.run(notices, run);
+  return { value, notices: [...notices.values()] };
 }
 
 export function withEngineNoticesSync<Value>(run: () => Value): Noticed<Value> {

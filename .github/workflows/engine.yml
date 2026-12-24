@@ -18,6 +18,7 @@ on:
       - 'languages/java/adapters/near-duplicates/tree/**'
       - 'shared/engine/**'
       - 'shared/engine-checks/**'
+      - 'shared/library-behaviours/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
       - 'shared/logic/**'

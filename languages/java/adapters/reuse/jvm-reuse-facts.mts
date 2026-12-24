@@ -256,7 +256,7 @@ export function readReusePart(
   const exceptions = policy.exceptions ?? [];
   return {
     findings: [
-      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, listOf(exceptions)),
+      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, policy),
       ...findingsOf(
         callUntyped(sharedFactFindings, facts, {
           language: kotlin ? 'kotlin' : 'java',

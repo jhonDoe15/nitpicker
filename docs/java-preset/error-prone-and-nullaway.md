@@ -918,6 +918,10 @@ no fixture.
   on z/OS, the same literal encodes to other bytes, and the skip hides that difference. On the engine,
   `spotbugs/DM_DEFAULT_ENCODING` leaves out the same calls (#5139), so the finding does not come back under SpotBugs'
   name; `--spotbugs-exact` keeps SpotBugs' answer.
+- `DefaultCharset` and `spotbugs/DM_DEFAULT_ENCODING` (#6170): not reported for a module whose target release is 18 or
+  later. Such a module cannot run on an older JDK, and since JDK 18 the default charset is UTF-8 whatever the locale is.
+  A JVM started with another `-Dfile.encoding`, such as `COMPAT` or `ISO-8859-1`, still gets another default; that
+  option is not read, so nothing is reported there.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of

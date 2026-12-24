@@ -53,7 +53,9 @@ function moduleText(module: XmlElement): string {
 export function containersIn(root: XmlElement): XmlElement[] {
   const containers = [root];
   for (const container of containers) {
-    containers.push(...container.children.filter(isContainer));
+    for (const child of container.children.filter(isContainer)) {
+      containers.push(child);
+    }
   }
   return containers;
 }

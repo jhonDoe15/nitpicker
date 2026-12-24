@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
+import { noteStoredNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { readReusePart, withSharedUsage } from '../../adapters/reuse/jvm-reuse-facts.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
 import {
@@ -43,7 +44,8 @@ type Started = {
   readonly since: number;
   readonly part: string;
 };
-type Settled = { readonly part: unknown; readonly failure?: unknown };
+type Result = { readonly part: unknown; readonly notices: unknown };
+type Settled = { readonly result: Result | undefined; readonly failure?: unknown };
 type ReviewOptions<Project> = {
   readonly projects: readonly Project[];
   readonly kotlin: boolean;
@@ -191,13 +193,13 @@ function awaitStatus(run: Started): boolean {
   return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;
 }
 
-function readResult(folder: string, request: string): unknown {
+function readResult(folder: string, request: string): Result | undefined {
   const result: unknown = JSON.parse(readFileSync(path.join(folder, RESULT_FILE), 'utf8'));
   const stamps = JSON.stringify(fieldOf(result, 'stamps'));
   if (stamps !== JSON.stringify(sourceStamps(request))) {
     return undefined;
   }
-  return fieldOf(result, 'part');
+  return { part: fieldOf(result, 'part'), notices: fieldOf(result, 'notices') };
 }
 
 function takeAhead(request: string): unknown {
@@ -207,7 +209,9 @@ function takeAhead(request: string): unknown {
     return undefined;
   }
   try {
-    return settled(run, request).part;
+    const { result } = settled(run, request);
+    noteStoredNotices(result?.notices);
+    return result?.part;
   } finally {
     stop(run);
   }
@@ -219,9 +223,9 @@ export function takeReuseAhead(request: string): ReusePart | undefined {
 
 function settled(run: Started, request: string): Settled {
   try {
-    return { part: awaitStatus(run) ? readResult(run.folder, request) : undefined };
+    return { result: awaitStatus(run) ? readResult(run.folder, request) : undefined };
   } catch (error) {
-    return { part: undefined, failure: error };
+    return { result: undefined, failure: error };
   }
 }
 

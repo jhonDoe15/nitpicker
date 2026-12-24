@@ -25,6 +25,7 @@ import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './form
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
+import { withoutSettledCharset } from './sarif/releases/default-charset.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
@@ -136,7 +137,8 @@ function readModuleFindings(
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
   return () => {
-    const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+    const reported = withoutSettledCharset(findings, fieldOf(context[MANIFEST], 'compiler'));
+    const effects = listOf(callUntyped(withEffectsFindings, context, reported));
     return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
   };
 }

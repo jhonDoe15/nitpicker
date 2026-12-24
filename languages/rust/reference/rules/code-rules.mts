@@ -167,6 +167,14 @@ export const CODE_RULES: readonly RuleText[] = [
       'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',
   },
   {
+    rule: 'no-opposite-lock-order',
+    summary:
+      'Two methods of one type, or two runs of one method, that take the same two `Mutex` or `RwLock` fields of `self` (std, parking_lot, tokio) in opposite orders, the second while the first is held.',
+    why: 'When two threads or tasks run the two methods at the same moment, each holds the lock the other waits for, and neither goes on. Tests that run the methods one after the other pass.',
+    allowed:
+      'Take the two locks in one order in every method, or drop the first guard before the second lock. Methods with `&mut self` and private helpers that only those call, locks that both sides only read, methods that a common third lock keeps apart, and `init` methods are not reported.',
+  },
+  {
     rule: 'no-silent-error-drop',
     summary:
       'The error of a call made for what it changes thrown away: a file write, rename or copy, writing to a `File`, a `Command`, or a function of the project that returns a `Result`, behind `let _ =`, `.ok();`, a default, `drop`, an empty failure branch or a task nobody keeps.',
