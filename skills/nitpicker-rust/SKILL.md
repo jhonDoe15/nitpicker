@@ -100,6 +100,8 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`structure/decided-condition`, `structure/shorter-condition`). Fix the condition.
 - `structure/shallow-module` (report-only) names a module whose `pub` items mostly hand their
   arguments on to another layer. Do not add such a forwarding module.
+- `structure/repeated-policy-decision` (report-only) names variants of one enum that two files treat as one case.
+  Give the enum one function that answers it.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
 - `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
   `reqwest`. Use the one the crate already uses.
