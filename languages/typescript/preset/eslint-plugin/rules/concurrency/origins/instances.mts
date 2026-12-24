@@ -50,10 +50,7 @@ export function typeOrigin(
 }
 
 export function parameterOrigin(env: Env, name: TSESTree.Node): MaybeOrigin {
-  const parameter = name.type === AST_NODE_TYPES.AssignmentPattern ? name.left : name;
-  const typed =
-    name.type === AST_NODE_TYPES.Identifier || name.type === AST_NODE_TYPES.AssignmentPattern;
-  return typeOrigin(env, typed ? annotationOf(parameter) : undefined);
+  return typeOrigin(env, annotationOf(name));
 }
 
 function derivedBy(base: InstanceOrigin, target: TSESTree.Node): MaybeOrigin {

@@ -9,6 +9,7 @@ import { installedDependencies } from '../adapters/dependency-graph/installed-de
 import { detectPackageManager } from '../adapters/dependency-graph/dependency-install/detect.mts';
 import { missingDependenciesMessage } from '../adapters/dependency-graph/dependency-install/install.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
+import { typedLinterOf } from '../adapters/oxlint/programs/typed-linter/typed-linter-choice.mts';
 import {
   compilerSetting,
   nativeCompilerPath,
@@ -18,8 +19,9 @@ import {
 import { versionChecks } from './version-checks.mts';
 
 const JSCPD = 'jscpd';
-const TSGOLINT = 'tsgolint';
+const TYPED_LINT = 'type-aware lint';
 
+const LINTER_SETTING = '"tools.eslint.typedLinter" in the config';
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
 function dependenciesCheck({ projectRoot }: DoctorProject): DoctorCheck {
@@ -63,14 +65,25 @@ function duplicatesCheck({ environment }: DoctorProject): DoctorCheck {
   });
 }
 
-function typedLintCheck({ config }: DoctorProject): DoctorCheck {
+function typedLintCheck({ config, environment }: DoctorProject): DoctorCheck {
   const override = '"tools.eslint.engine" in the config';
   if (fieldOf(fieldOf(config.tools, 'eslint'), 'engine') === 'eslint') {
-    return { name: TSGOLINT, status: 'skipped', found: 'ESLint lints instead', override };
+    return { name: TYPED_LINT, status: 'skipped', found: 'ESLint lints instead', override };
   }
-  return checked(TSGOLINT, override, () => {
+  return checked(TYPED_LINT, LINTER_SETTING, () => {
+    const linter = typedLinterOf(config, environment);
+    if (linter.name === 'tsrs') {
+      return whenStarts(linter.file, ok(`tsrs at ${linter.file}`));
+    }
     const file = tsgolintBinary();
-    return whenStarts(file, ok(`${file} starts`), ['--help']);
+    const { insteadOfTsrs } = linter;
+    return whenStarts(
+      file,
+      insteadOfTsrs === undefined
+        ? ok(`tsgolint at ${file}`)
+        : { status: 'replaced', found: `${insteadOfTsrs}; tsgolint is used` },
+      ['--help'],
+    );
   });
 }
 
@@ -90,6 +103,6 @@ export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[]
     ...versionChecks(project),
     used('TypeScript compiler', ['typescript-typecheck'], compilerCheck),
     used(JSCPD, ['duplicates'], duplicatesCheck),
-    used(TSGOLINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
+    used(TYPED_LINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
   ];
 }

@@ -143,10 +143,7 @@ function report(
 }
 
 function reportStep(tracker: Tracker, step: Step, messageId: MessageId): void {
-  const { callee } = step.call;
-  if (callee.type === AST_NODE_TYPES.MemberExpression) {
-    report(tracker, callee.property, { messageId, form: stepForm(tracker.context, step) });
-  }
+  report(tracker, step.property, { messageId, form: stepForm(tracker.context, step) });
 }
 
 function checkChain(tracker: Tracker, node: TSESTree.CallExpression): void {

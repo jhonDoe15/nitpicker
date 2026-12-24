@@ -37,18 +37,16 @@ public final class Prepare {
 
   private static void markAccessors(TypeInfo type) {
     for (MethodInfo method : type.methods) {
-      if (method.tree == null
-          || method.isConstructor()
-          || method.isStatic()
-          || !method.params.isEmpty()) {
-        continue;
-      }
-      String returned = Names.returnedName(method.body());
+      String returned = mayRead(method) ? Names.returnedName(method.body()) : null;
       FieldInfo field = returned == null ? null : type.field(returned);
       if (field != null && !field.isStatic) {
         method.markAccessor(field.name);
       }
     }
+  }
+
+  private static boolean mayRead(MethodInfo method) {
+    return !(method.isConstructor() || method.isStatic()) && method.params.isEmpty();
   }
 
   private static void addRecordAccessors(TypeInfo type) {
@@ -97,14 +95,14 @@ public final class Prepare {
   }
 
   private static boolean isSetter(MethodInfo method) {
-    if (method.tree == null
-        || !method.name.startsWith("set")
+    BlockTree body = method.body();
+    if (!method.name.startsWith("set")
         || method.params.size() != 1
-        || method.tree.getBody() == null
-        || method.tree.getBody().getStatements().size() != 1) {
+        || body == null
+        || body.getStatements().size() != 1) {
       return false;
     }
-    StatementTree statement = method.tree.getBody().getStatements().get(0);
+    StatementTree statement = body.getStatements().get(0);
     return statement instanceof ExpressionStatementTree expression
         && expression.getExpression() instanceof AssignmentTree;
   }

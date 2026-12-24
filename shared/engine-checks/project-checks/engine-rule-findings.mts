@@ -38,7 +38,13 @@ export type ProjectCheckRules = {
   readonly subjectOf: (row: unknown) => string;
 };
 
-export function messageOf(row: unknown): string {
+type SingleRuleCheck = {
+  readonly rule: string;
+  readonly label: string;
+  readonly unchecked: string;
+};
+
+function messageOf(row: unknown): string {
   return textOf(fieldOf(row, 'message'));
 }
 
@@ -102,4 +108,14 @@ export function engineRuleFindings(
   }
   const rows = check.runs.flatMap((run) => engineRows(request, run, hooks));
   return rowFindings(request, check, rows);
+}
+
+export function singleRuleFindings(
+  request: ProjectCheckRequest,
+  { rule, label, unchecked }: SingleRuleCheck,
+  hooks: EngineHooks,
+): Finding[] {
+  const step = { step: rule, tool: 'structure', label, unchecked };
+  const runs = [{ step, command: [rule], files: request.files }];
+  return engineRuleFindings(request, { ids: [rule], subjectOf: messageOf, runs }, hooks);
 }

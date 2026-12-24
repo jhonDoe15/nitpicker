@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { chainOf, isNode, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { chainOf, isNode, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import { memberKeyOf } from '../typed/syntax-views.mts';
 import { savedValuesOf } from './atomic-updates/saved-values.mts';
 import { reportedNode, ruleModule, withReportFilter, type Context } from './report-filter.mts';
@@ -80,8 +80,8 @@ function overlaps(read: readonly string[], written: readonly string[]): boolean 
     .every((key, index) => key === written[index] || key === ANY_KEY || written[index] === ANY_KEY);
 }
 
-function propertyName(key: TSESTree.Node): string {
-  return nameOf(key) ?? String(key.type === AST_NODE_TYPES.Literal ? key.value : undefined);
+function propertyName(key: TSESTree.PropertyNameNonComputed): string {
+  return key.type === AST_NODE_TYPES.Identifier ? key.name : String(key.value);
 }
 
 function patternStep(

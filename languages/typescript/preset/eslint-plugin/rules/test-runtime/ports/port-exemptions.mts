@@ -39,9 +39,7 @@ function descendants(context: SourceContext, root: TSESTree.Node): TSESTree.Node
 function expectsFailure(context: SourceContext, node: TSESTree.Node): boolean {
   return ancestorsOf(node).some(
     (ancestor) =>
-      (isExpectCall(ancestor) &&
-        ancestor.type === AST_NODE_TYPES.CallExpression &&
-        ancestor.arguments.some((argument) => contains(argument, node))) ||
+      (isExpectCall(ancestor) && ancestor.arguments.some((argument) => contains(argument, node))) ||
       (ancestor.type === AST_NODE_TYPES.TryStatement &&
         contains(ancestor.block, node) &&
         descendants(context, ancestor.block).some(isFailCall)),

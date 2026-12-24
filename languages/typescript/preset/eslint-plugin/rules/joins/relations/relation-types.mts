@@ -147,8 +147,8 @@ function innerList(types: Types, plain: TypeScript.Type): TypeScript.Type | unde
   return rows === undefined ? undefined : types.checker.getTypeOfSymbol(rows);
 }
 
-function listElement(types: Types, type: TypeScript.Type): TypeScript.Type | undefined {
-  const pending = [type];
+function listElement(types: Types, type: TypeScript.Type | undefined): TypeScript.Type | undefined {
+  const pending = [type].filter((each) => each !== undefined);
   for (const current of pending) {
     const plain = types.checker.getNonNullableType(current);
     if (types.checker.isArrayType(plain)) {
@@ -165,7 +165,7 @@ function listElement(types: Types, type: TypeScript.Type): TypeScript.Type | und
 
 export function resultEntity(types: Types, call: TSESTree.Node): TypeScript.Type | undefined {
   const type = typeOf(types, call);
-  return listElement(types, types.checker.getAwaitedType(type) ?? type);
+  return listElement(types, types.checker.getAwaitedType(type));
 }
 
 export function declaredInPackage(

@@ -1,6 +1,5 @@
 //! What a callee name stands for: its declaration through aliases and shorthand properties, the function with a
 //! body that declaration holds, and the package a declaration belongs to.
-use super::super::packages::package_from_path;
 use super::super::views::At;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
@@ -62,12 +61,12 @@ fn ambient_module(declaration: &At) -> Option<String> {
 }
 
 /// `declarationPackage`: `lib` for the default library, the module an ambient module declaration names, or the
-/// package of a `node_modules` file.
+/// package its file belongs to.
 pub fn declaration_package(types: &mut Types, declaration: &At) -> Option<String> {
     if types.file_origin(&declaration.path).default_library {
         return Some("lib".to_string());
     }
-    ambient_module(declaration).or_else(|| package_from_path(&declaration.path))
+    ambient_module(declaration).or_else(|| types.declaring_package(&declaration.path))
 }
 
 fn required_module(declaration: &At) -> Option<String> {

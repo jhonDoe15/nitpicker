@@ -42,6 +42,7 @@ const TYPEORM = [
   'declare const alias: string;',
   'declare const extra: object;',
   'declare const loose: any;',
+  'declare const endless: { find(options: object): { then(done: (rows: unknown) => void): void; relations: string } };',
 ].join('\n');
 const SEQUELIZE = [
   "import { Cart, Fee, Payment, Refund, Shipment } from './shapes';",

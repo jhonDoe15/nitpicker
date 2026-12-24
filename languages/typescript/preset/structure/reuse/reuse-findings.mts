@@ -10,6 +10,7 @@ import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
 import { clientEnvFindings } from '../../../../../shared/engine-checks/project-checks/client-env.mts';
 import { listItemFetchFindings } from '../../../../../shared/engine-checks/project-checks/list-item-fetches.mts';
+import { requestValidationFindings } from '../../../../../shared/engine-checks/project-checks/request-validation.mts';
 import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
 import {
   exceptionMatcher,
@@ -185,6 +186,7 @@ export function reuseFindings(
     ...statedValueFindings(sources),
     ...listItemFetchFindings(sources),
     ...clientEnvFindings(sources),
+    ...requestValidationFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),

@@ -146,3 +146,22 @@ ruleTester.run('no-io-in-loop', ioInLoop, {
     },
   ],
 });
+
+ruleTester.run('no-io-in-loop: tagged queries, nested patterns and picked methods', ioInLoop, {
+  valid: cases([
+    "import { sql } from 'kysely'; for (const [first, ...rest] of pairs) { sql`select ${first}`; }",
+    'while (queue[0]) { const [{ id }, ...others] = read(); use(id, others); }',
+    'while (await queue[step]()) { use(queue); }',
+  ]),
+  invalid: [],
+});
+
+ruleTester.run('no-io-in-loop: batches that are combined right away', ioInLoop, {
+  valid: [],
+  invalid: [
+    {
+      code: 'async function run(groups) { for (const group of groups) { const all = group.map((id) => db.query(id)); await Promise.all(all); use(all); } }',
+      errors: 1,
+    },
+  ],
+});

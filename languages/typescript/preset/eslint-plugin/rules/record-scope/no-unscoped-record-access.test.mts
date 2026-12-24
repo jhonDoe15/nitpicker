@@ -14,7 +14,7 @@ const STORE = [
   'export interface Command { notificationId: string; environmentId: string; subscriberId: string }',
 ].join('\n');
 
-const COPIES = Array.from({ length: 40 }, (_, index) => String(index));
+const COPIES = Array.from({ length: 60 }, (_, index) => String(index));
 const CONVENTIONS = [
   "import { messageRepository, noteRepository, prisma } from './store';",
   ...COPIES.map(
@@ -104,4 +104,20 @@ tester.run('no-unscoped-record-access', rule, {
     ...body(code),
     errors: [{ messageId: 'unscoped' as const }],
   })),
+});
+
+tester.run('no-unscoped-record-access: decorated handlers', rule, {
+  valid: [
+    body(
+      'declare function AdminOnly(): MethodDecorator; export class Notes { @AdminOnly() find(c: Command) { return messageRepository.findOne({ _id: c.notificationId }); } }',
+    ),
+  ],
+  invalid: [
+    {
+      ...body(
+        'declare function Param(name: string): ParameterDecorator; export class Notes { find(@Param("id") id: string) { return messageRepository.findOne({ _id: id }); } }',
+      ),
+      errors: 1,
+    },
+  ],
 });

@@ -14,6 +14,8 @@ export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
 export const UNAWAITED_ASYNC_RULE = 'UnawaitedAsyncVerificationInTest';
 /** Reads each test source for git run with the parent environment. */
 export const GIT_ENVIRONMENT_RULE = 'GitWithInheritedEnvironmentInTest';
+/** Reads the jobs a context test runs, and the settings files beside the sources. */
+export const LIVE_JOB_RULE = 'LiveScheduledJobInTest';
 export const ENGINE_RUN = 'pmd-engine-run.json';
 const XPATH_RULE_KIND = '_XPath';
 
@@ -39,6 +41,7 @@ export function engineRuleArguments({
     PRIVATE_REFLECTION_RULE,
     UNAWAITED_ASYNC_RULE,
     GIT_ENVIRONMENT_RULE,
+    LIVE_JOB_RULE,
   ];
   return mainSources.length === 0
     ? ['--rules', always.join(',')]

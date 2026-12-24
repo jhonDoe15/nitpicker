@@ -128,6 +128,15 @@ describe('the reply of a hosted run', () => {
     expect(readdirSync(host.hosts).filter((name) => name.endsWith(READY))).toEqual([]);
   });
 
+  it('fails when JSON null does not read as null', () => {
+    const parse = JSON.parse.bind(JSON);
+    vi.spyOn(JSON, 'parse').mockImplementation((text: string): unknown =>
+      text === 'null' ? 1 : parse(text),
+    );
+
+    expect(() => call('echo')).toThrow(new TypeError('JSON null is not null'));
+  });
+
   it('leaves the tool to the caller when the host is busy', () => {
     expect(call('busy')).toBeUndefined();
     expect(readFileSync(trace, 'utf8')).toBe('fallback probe.Probe\n');

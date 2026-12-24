@@ -186,20 +186,18 @@ function numericEntries(context: SourceContext, root: NumericEntry): readonly Nu
   return entries;
 }
 
-function combined(node: MaybeNode, left: number, right: number): number | undefined {
-  return node?.type === AST_NODE_TYPES.BinaryExpression
-    ? NUMBER_OPERATORS[node.operator]?.(left, right)
-    : undefined;
+function signed(node: MaybeNode, value: number): number {
+  return node?.type === AST_NODE_TYPES.UnaryExpression && node.operator === '-' ? -value : value;
 }
 
 function applied(node: MaybeNode, [left, right]: readonly number[]): number | undefined {
   if (left === undefined) {
     return undefined;
   }
-  if (node?.type === AST_NODE_TYPES.UnaryExpression) {
-    return node.operator === '-' ? -left : left;
+  if (node?.type === AST_NODE_TYPES.BinaryExpression && right !== undefined) {
+    return NUMBER_OPERATORS[node.operator]?.(left, right);
   }
-  return right === undefined ? undefined : combined(node, left, right);
+  return signed(node, left);
 }
 
 function numericValue(

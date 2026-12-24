@@ -14,6 +14,7 @@ export type Engine = {
   readonly gate: string;
   readonly javac: string;
   readonly valgrind: string;
+  readonly compiler: string | undefined;
   readonly environment: Readonly<NodeJS.ProcessEnv>;
 };
 
@@ -111,6 +112,16 @@ function javaArgs({ engine, found }: Target): string[] {
   ];
 }
 
+function typesArgs({ engine, found }: Target, selection: Selection): string[] {
+  if (found.project === undefined || selection !== PROVEN) {
+    return [];
+  }
+  if (engine.compiler === undefined) {
+    throw new Error('a proof with types needs the TypeScript 7 compiler: run npm ci');
+  }
+  return ['--compiler', engine.compiler, '--project', found.project];
+}
+
 function languageCall(target: Target, scratch: string, selection: Selection): Call {
   const { proof, found } = target;
   const out = path.join(scratch, 'report.json');
@@ -122,8 +133,19 @@ function languageCall(target: Target, scratch: string, selection: Selection): Ca
   const command = typescript ? 'typescript-lint' : proof.language;
   const java = proof.language === 'java' ? javaArgs(target) : [];
   const rules = ruleArgs(target, selection);
+  const types = typesArgs(target, selection);
   return {
-    args: [command, '--files', list, ...rules, '--out', out, ...proof.engineArgs, ...java],
+    args: [
+      command,
+      '--files',
+      list,
+      ...rules,
+      '--out',
+      out,
+      ...proof.engineArgs,
+      ...java,
+      ...types,
+    ],
     out,
   };
 }

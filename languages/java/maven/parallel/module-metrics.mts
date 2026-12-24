@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
-import { compiledProgram } from '../programs/helper-programs.mts';
+import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { relativeTo } from '../paths/module-paths.mts';
@@ -62,7 +62,10 @@ function runStructureWithJdk(
     const classes = callUntyped(compiledProgram, {
       tool: STRUCTURE_TOOL,
       name: 'structure-metrics',
-      sources: [path.join(GRADLE_DIRECTORY, 'StructureMetrics.java')],
+      sources: [
+        path.join(GRADLE_DIRECTORY, 'StructureMetrics.java'),
+        ...programSources(path.join(GRADLE_DIRECTORY, 'structure'), { recursive: true }),
+      ],
       version: '1',
       libraries: [],
       cwd: module.basedir,

@@ -4,7 +4,7 @@ import type { Context } from '../security/security-values.mts';
 import { estreeRunsWithCaller } from '../support/flow/sync-callbacks.mts';
 import { callEffects, describePath, mayPublish } from '../support/io-effects.mts';
 import { isRelayPublish } from './relays.mts';
-import { publishesAfterCommit, type Site } from './write-sites.mts';
+import { publishesAfterCommit, writeInOpenTransaction, type Site } from './write-sites.mts';
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -40,11 +40,24 @@ function unitSites(
 }
 
 function describeEffect(site: Site, tag: string): string {
-  return describePath(site.effects.get(tag) ?? []);
+  return describePath(
+    [...site.effects].filter(([name]) => name === tag).flatMap(([, path]) => path),
+  );
+}
+
+function beforeCommit(
+  publish: Site,
+  writes: readonly [Site, ...Site[]],
+  context: Context,
+): { readonly messageId: 'insideTransaction' | 'dualWrite'; readonly write: Site } {
+  const open = writeInOpenTransaction(publish, writes, context);
+  return open === undefined
+    ? { messageId: 'dualWrite', write: writes[0] }
+    : { messageId: 'insideTransaction', write: open };
 }
 
 export const rule: TSESLint.RuleModule<
-  'dualWrite' | 'afterCommit',
+  'dualWrite' | 'afterCommit' | 'insideTransaction',
   [],
   { readonly requiresTypeChecking: boolean }
 > = {
@@ -67,6 +80,12 @@ export const rule: TSESLint.RuleModule<
         'change is no longer published, but a crash between the commit and the publish loses the message.',
         `${OUTBOX} An exception fits only when a lost message is acceptable.`,
       ].join(' '),
+      insideTransaction: [
+        'This publishes {{message}} inside the open transaction that writes {{write}}: a consumer that',
+        'starts before the commit does not find the change, and after a rollback it acts on one that',
+        `never happened. ${OUTBOX}`,
+        'Where a lost message is acceptable, publish after the transaction commits.',
+      ].join(' '),
     },
   },
   create(context) {
@@ -80,13 +99,15 @@ export const rule: TSESLint.RuleModule<
       if (firstWrite === undefined || publish === undefined) {
         return;
       }
-      const afterCommit = publishesAfterCommit(publish, writes, { context, unit });
+      const { messageId, write } = publishesAfterCommit(publish, writes, { context, unit })
+        ? { messageId: 'afterCommit' as const, write: firstWrite }
+        : beforeCommit(publish, [firstWrite, ...writes], context);
       context.report({
         node: publish.call,
-        messageId: afterCommit ? 'afterCommit' : 'dualWrite',
+        messageId,
         data: {
           message: describeEffect(publish, MESSAGE),
-          write: describeEffect(firstWrite, WRITE),
+          write: describeEffect(write, WRITE),
         },
       });
     }

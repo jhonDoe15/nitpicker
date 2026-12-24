@@ -441,9 +441,9 @@ jobs:
           # The change that adds a project has no project on the base to compare with.
           git cat-file -e "$base:$PROJECT/nitpicker.config.json" || exit 0
           sources=("$PROJECT")
-          # The Java helpers share languages/java with the TypeScript adapters.
+          # The Java helpers share languages/java with the TypeScript adapters, and their tests read the engine's.
           if [ "$PROJECT" = languages/java ]; then
-            sources=("$PROJECT/gradle" "$PROJECT/helper-tests" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json")
+            sources=("$PROJECT/gradle" "$PROJECT/helper-tests" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json" engine/tests/fixtures/cpd engine/tests/fixtures/cpd-errors engine/tests/fixtures/java-structure engine/tests/expected/cpd.txt engine/tests/expected/java-structure.json engine/tests/expected/java-structure-classes.json)
           fi
           if ! git diff --quiet "$base" HEAD -- "${sources[@]}"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v7.1.0

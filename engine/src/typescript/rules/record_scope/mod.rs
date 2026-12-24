@@ -1,8 +1,8 @@
 //! `no-unscoped-record-access`: a query that takes a record's id from the request but leaves out the owner field
 //! that most of the project's queries on the same model carry.
-mod ownership;
+pub mod ownership;
 mod requests;
-mod sites;
+pub mod sites;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::program_index::{report_node, root_of};

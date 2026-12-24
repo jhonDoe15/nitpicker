@@ -64,3 +64,8 @@ tester.run('no-secret-in-log', rule, {
     { code: 'logger.info(ready ? token : "none");', errors: [logged('token')] },
   ].map((test) => ({ filename, ...test })),
 });
+
+tester.run('no-secret-in-log: values returned by calls on calls', rule, {
+  valid: ['logger.info(mask().hide(token));'],
+  invalid: [],
+});

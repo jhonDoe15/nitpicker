@@ -5,6 +5,7 @@ import { detachLocalGitVariables } from '../../core/diff/git/environment/local-v
 import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { parseArgs } from 'node:util';
 import { fieldOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
+import { nativeCompilerPath } from '../../languages/typescript/adapters/typed-engine/compiler-binary.mts';
 import type { Engine, Selection } from './calls.mts';
 import { gateOthers } from './gate/gate.mts';
 import { evidenceOf, evidenceText, keyed, type CaseRun, type Evidence } from './evaluate.mts';
@@ -215,28 +216,33 @@ export function runProof(setup: Setup, verb: string, folder: string): number {
   return checked(setup, evidence, textIn(folder, 'evidence.json'));
 }
 
+function engineOf(
+  root: string,
+  chosen: string | undefined,
+  environment: NodeJS.ProcessEnv,
+): Setup['engine'] {
+  const built = path.join(root, 'engine/target/release/nitpicker-engine');
+  return {
+    binary: path.resolve(chosen ?? (environment['NITPICKER_ENGINE'] || built)),
+    xpathRules: path.join(root, 'engine/tests/rules/all.json'),
+    root,
+    gate: path.join(root, 'core/cli.mts'),
+    javac: path.join(environment['JAVA_HOME'] ? `${environment['JAVA_HOME']}/bin` : '', 'javac'),
+    valgrind: environment['VALGRIND'] || 'valgrind',
+    compiler: nativeCompilerPath(),
+    environment,
+  };
+}
+
 export function setupOf(
   root: string,
   engine: string | undefined,
   cache: string | undefined,
 ): Setup {
-  const javaHome = process.env['JAVA_HOME'] || undefined;
   const environment = { ...process.env };
   detachLocalGitVariables(environment);
-  const binary =
-    engine ||
-    process.env['NITPICKER_ENGINE'] ||
-    path.join(root, 'engine/target/release/nitpicker-engine');
   return {
-    engine: {
-      binary: path.resolve(binary),
-      xpathRules: path.join(root, 'engine/tests/rules/all.json'),
-      root,
-      gate: path.join(root, 'core/cli.mts'),
-      javac: javaHome === undefined ? 'javac' : path.join(javaHome, 'bin', 'javac'),
-      valgrind: process.env['VALGRIND'] || 'valgrind',
-      environment,
-    },
+    engine: engineOf(root, engine, environment),
     store: {
       cache: path.resolve(cache || path.join(homedir(), '.cache/nitpicker-rule-proof')),
       environment,

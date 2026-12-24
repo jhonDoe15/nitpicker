@@ -1,25 +1,18 @@
 import type { ParserServicesWithTypeInformation, TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
+import { ts, untypedExpression } from '../typed/typescript-views.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 
-type SkipOuterExpressions = {
-  readonly skipOuterExpressions: (node: TypeScript.Node) => TypeScript.Node;
-};
-
-function hasSkipOuterExpressions(value: unknown): value is SkipOuterExpressions {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'skipOuterExpressions' in value &&
-    typeof value.skipOuterExpressions === 'function'
-  );
-}
-
-function skipOuterExpressions(node: TypeScript.Node): TypeScript.Node {
-  return hasSkipOuterExpressions(ts) ? ts.skipOuterExpressions(node) : node;
+function innerExpression(node: TypeScript.Node): TypeScript.Node {
+  const chain = [untypedExpression(node)];
+  for (const current of chain) {
+    if (ts.isExpressionWithTypeArguments(current)) {
+      chain.push(untypedExpression(current.expression));
+    }
+  }
+  return lastOf(chain, node);
 }
 
 export function hasTypeInformation(
@@ -99,7 +92,7 @@ function functionOf(
   declaration: TypeScript.Declaration,
 ): TypeScript.FunctionLikeDeclaration | undefined {
   const fn = isInitialized(declaration)
-    ? declaration.initializer && skipOuterExpressions(declaration.initializer)
+    ? declaration.initializer && innerExpression(declaration.initializer)
     : declaration;
   return fn !== undefined && ts.isFunctionLike(fn) && 'body' in fn ? fn : undefined;
 }
@@ -112,7 +105,7 @@ function returnsPromise(checker: TypeScript.TypeChecker, node: TypeScript.Node):
   return (
     ts.isReturnStatement(node) &&
     node.expression !== undefined &&
-    !ts.isAwaitExpression(skipOuterExpressions(node.expression)) &&
+    !ts.isAwaitExpression(innerExpression(node.expression)) &&
     isThenable(checker, node.expression)
   );
 }
@@ -199,7 +192,7 @@ function symbolOf(
   if (!ts.isElementAccessExpression(callee)) {
     return checker.getSymbolAtLocation(callee);
   }
-  const key = skipOuterExpressions(callee.argumentExpression);
+  const key = innerExpression(callee.argumentExpression);
   if (!ts.isStringLiteralLike(key)) {
     return checker.getSymbolAtLocation(callee);
   }
@@ -224,7 +217,7 @@ export function calleeCannotReject(
   checker: TypeScript.TypeChecker,
   callee: TypeScript.Node,
 ): boolean {
-  const inner = skipOuterExpressions(callee);
+  const inner = innerExpression(callee);
   if (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)) {
     return isCatchingFunction(checker, inner);
   }

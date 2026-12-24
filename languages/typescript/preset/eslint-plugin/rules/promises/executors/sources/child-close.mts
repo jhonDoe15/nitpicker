@@ -26,7 +26,7 @@ function isStarter(context: SourceContext, callee: TSESTree.Node): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
-    STARTERS.has(memberName(callee) ?? '') &&
+    STARTERS.has(String(memberName(callee))) &&
     importOf(context, callee.object) !== undefined
   );
 }

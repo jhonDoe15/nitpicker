@@ -1,0 +1,338 @@
+{
+  "id": "optional-orm-filter",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 17,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [
+    "admin-dashboard-id-passed-in"
+  ],
+  "cases": [
+    {
+      "name": "admin-reads-every-history",
+      "kind": "fix",
+      "total": 5,
+      "findings": [
+        {
+          "key": "973118f8ced6",
+          "rule": "no-optional-orm-filter",
+          "file": "recall-app/app/api/debate-sessions/route.ts",
+          "line": 70,
+          "message": "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "8ee873859f2e",
+          "rule": "no-optional-orm-filter",
+          "file": "recall-app/app/conversation-lab/history/page.tsx",
+          "line": 24,
+          "message": "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "8507fe4ff7fc",
+          "rule": "no-optional-orm-filter",
+          "file": "recall-app/app/debate-lab/history/[id]/page.tsx",
+          "line": 43,
+          "message": "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "1d3c25d5525e",
+          "rule": "no-optional-orm-filter",
+          "file": "recall-app/app/debate-lab/history/page.tsx",
+          "line": 30,
+          "message": "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "3d9c1611ec0e",
+          "rule": "no-optional-orm-filter",
+          "file": "recall-app/app/speak-up/history/page.tsx",
+          "line": 24,
+          "message": "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "admin-dashboard-id-passed-in",
+      "kind": "fix",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "access-checks-without-a-user",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "c903a0f46832",
+          "rule": "no-optional-orm-filter",
+          "file": "src/app/api/comments/[commentId]/DELETE.ts",
+          "line": 31,
+          "message": "`user?.id` can be `undefined` here. Prisma then leaves the `sourceUserId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "9cbd856fe151",
+          "rule": "no-optional-orm-filter",
+          "file": "src/app/api/comments/[commentId]/verifyAccessToComment.ts",
+          "line": 9,
+          "message": "`user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "6eddc6c2e4ea",
+          "rule": "no-optional-orm-filter",
+          "file": "src/app/api/posts/[postId]/verifyAccessToPost.ts",
+          "line": 9,
+          "message": "`user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "9df3341af8fd",
+          "rule": "no-optional-orm-filter",
+          "file": "src/app/api/users/[userId]/notifications/[notificationId]/PATCH.ts",
+          "line": 15,
+          "message": "`user?.id` can be `undefined` here. Prisma then leaves the `targetUserId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "orders-of-every-user",
+      "kind": "fix",
+      "total": 6,
+      "findings": [
+        {
+          "key": "b1c3c28f51a2",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/order.actions.ts",
+          "line": 415,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "f0572cd15814",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/order.actions.ts",
+          "line": 422,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "99eb7c091d4a",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/review.actions.ts",
+          "line": 128,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "926cc3f07a31",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 108,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "d0a4faca3c67",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 136,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a1e61d2e4e1",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 164,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "prostore",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "b1c3c28f51a2",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/order.actions.ts",
+          "line": 284,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "f0572cd15814",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/order.actions.ts",
+          "line": 291,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "99eb7c091d4a",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/review.actions.ts",
+          "line": 121,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "926cc3f07a31",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 108,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "d0a4faca3c67",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 136,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a1e61d2e4e1",
+          "rule": "no-optional-orm-filter",
+          "file": "lib/actions/user.actions.ts",
+          "line": 164,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "event-planner",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "757b717f268f",
+          "rule": "no-optional-orm-filter",
+          "file": "app/api/dashboard/events/route.ts",
+          "line": 10,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        },
+        {
+          "key": "d556805d1730",
+          "rule": "no-optional-orm-filter",
+          "file": "app/api/dashboard/rsvps/route.ts",
+          "line": 10,
+          "message": "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "papermark",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "slugy",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "typeorm-shop",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3d828edebbc8",
+          "rule": "no-optional-orm-filter",
+          "file": "src/seed/user.seed.ts",
+          "line": 19,
+          "message": "`process.env.ADMIN_EMAIL` can be `undefined` here. TypeORM then leaves the `email` condition out, and `findOne` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "typeorm-notes",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

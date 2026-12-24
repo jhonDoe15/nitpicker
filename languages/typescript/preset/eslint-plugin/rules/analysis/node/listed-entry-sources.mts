@@ -37,7 +37,7 @@ function isUtf8(value: unknown): boolean {
 
 type RequireCall = TSESTree.CallExpression & { readonly callee: TSESTree.Identifier };
 
-function isRequireCall(init: TSESTree.Node | undefined): init is RequireCall {
+function isRequireCall(init: TSESTree.VariableDeclarator['init']): init is RequireCall {
   return (
     init?.type === AST_NODE_TYPES.CallExpression &&
     init.callee.type === AST_NODE_TYPES.Identifier &&
@@ -52,7 +52,7 @@ function isGlobal(sourceCode: SourceCode, identifier: TSESTree.Identifier): bool
 
 function isRequireFrom(
   sourceCode: SourceCode,
-  init: TSESTree.Node | undefined,
+  init: TSESTree.VariableDeclarator['init'],
   modules: ReadonlySet<string>,
 ): boolean {
   if (!(isRequireCall(init) && isGlobal(sourceCode, init.callee))) {
@@ -79,7 +79,7 @@ function importedDefinition(
   }
   return (
     definition.type === DefinitionType.Variable &&
-    isRequireFrom(sourceCode, definition.node.init ?? undefined, modules)
+    isRequireFrom(sourceCode, definition.node.init, modules)
   );
 }
 
@@ -112,11 +112,10 @@ function isModuleCall(
   modules: ReadonlySet<string>,
 ): boolean {
   const callee = call.callee;
-  const identifier = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
-  if (identifier.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  const variable = variableNamed(scope.sourceCode, identifier);
+  const variable = [callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee]
+    .filter((node) => node.type === AST_NODE_TYPES.Identifier)
+    .flatMap((identifier) => variableNamed(scope.sourceCode, identifier))
+    .at(0);
   const definition = soleDefinition(variable);
   return (
     variable !== undefined &&

@@ -216,3 +216,15 @@ tester.run('timeout-abandons-operation', rule, {
     },
   ],
 });
+
+tester.run('timeout-abandons-operation: functions declared without a body', rule, {
+  valid: [
+    'declare function deadline(ms: number): Promise<never>; export const run = () => Promise.race([sendPayment(), deadline(10)]);',
+  ],
+  invalid: [
+    {
+      code: `declare function sendPayment(): Promise<void>; ${REJECT_AFTER}export const run = () => Promise.race([sendPayment(), rejectAfter(10)]);`,
+      errors: abandoned(REJECT_AFTER_CALL, 'sendPayment'),
+    },
+  ],
+});

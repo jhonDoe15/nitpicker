@@ -10,10 +10,10 @@ import { SUPPORTED_PRESETS } from '../validate.mts';
 import {
   ORDERED_PRECEDENCE_TOOLS,
   PRECEDENCE_LAYERS,
+  choiceOf,
   engineOf,
   nitpickerFirstReason,
   toolSettingKeysOf,
-  TYPESCRIPT_COMPILER,
 } from '../tool-settings.mts';
 import { enumeration, positiveInteger, projectPath, type JsonSchema } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';
@@ -129,11 +129,8 @@ function settingSchema(tool: string, key: string): JsonSchema {
   if (key === 'timeouts') {
     return timeouts;
   }
-  if (key === 'compiler') {
-    return enumeration(TYPESCRIPT_COMPILER.meaning, TYPESCRIPT_COMPILER.values);
-  }
-  const engine = engineOf(tool);
-  return enumeration(textOf(engine?.meaning), textsOf(engine?.values));
+  const setting = choiceOf(key) ?? engineOf(tool);
+  return enumeration(textOf(setting?.meaning), textsOf(setting?.values));
 }
 
 function allToolSettings() {

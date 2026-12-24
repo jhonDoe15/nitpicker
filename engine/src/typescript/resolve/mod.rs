@@ -6,7 +6,7 @@ mod named;
 mod side;
 
 pub use classify::{Resolution, is_builtin};
-pub use side::{note_unread, take_unread, with_side_parsed};
+pub use side::{note_unread, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
 use std::collections::{HashMap, HashSet};
@@ -170,6 +170,12 @@ impl Modules {
             return None;
         }
         project.resolved(specifier, containing).filter(|(_, external)| !external).map(|(file, _)| file)
+    }
+
+    /// Whether a `paths` pattern of the project of `containing` takes `specifier`, or the project cannot be read.
+    pub fn is_mapped(&self, specifier: &str, containing: &Path) -> bool {
+        let project = containing.parent().and_then(|directory| self.usable(directory));
+        project.is_none_or(|project| project.is_pattern(specifier))
     }
 
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.
