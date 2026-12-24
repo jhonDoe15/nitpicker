@@ -1,12 +1,28 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompoundAssignmentTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Set;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.resolve.Typer;
+import nitpicker.designfacts.scope.Site;
+import nitpicker.designfacts.syntax.MutableTypes;
+import nitpicker.designfacts.syntax.Names;
 
 public final class Mutability {
   private final Typer typer;
