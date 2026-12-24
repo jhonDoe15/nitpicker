@@ -8,6 +8,7 @@ type ScriptState = {
   buffer: string;
   depth: number;
 };
+type ScriptPart = { readonly text: string; readonly isComment: boolean };
 type LastCode = { readonly before: string; readonly spaced: boolean };
 
 const OPENERS = new Set(['(', '[']);
@@ -17,8 +18,8 @@ const TOKEN = new RegExp(
   [
     String.raw`"""[\s\S]*?(?:"""|$)`,
     String.raw`'''[\s\S]*?(?:'''|$)`,
-    String.raw`"(?:\\[\s\S]|[^"\\])*(?:"|$)`,
-    String.raw`'(?:\\[\s\S]|[^'\\])*(?:'|$)`,
+    String.raw`"(?:\\[\s\S]|[^"\\\n])*"`,
+    String.raw`'(?:\\[\s\S]|[^'\\\n])*'`,
     String.raw`//[^\n]*`,
     String.raw`/\*[\s\S]*?(?:\*/|$)`,
     String.raw`[\s\S]`,
@@ -65,8 +66,8 @@ function nextCode(last: LastCode, token: string): LastCode {
     : { before: wordBefore(last, token), spaced: false };
 }
 
-export function gradleTokens(text: string): string[] {
-  const tokens: string[] = [];
+function scriptParts(text: string): ScriptPart[] {
+  const parts: ScriptPart[] = [];
   let last: LastCode = { before: '', spaced: false };
   let position = 0;
   function draw(): { readonly token: string; readonly isSlashy: boolean } | undefined {
@@ -79,12 +80,23 @@ export function gradleTokens(text: string): string[] {
     return { token, isSlashy: slashy !== undefined };
   }
   for (const { token, isSlashy } of drawnItems(draw)) {
-    if (isSlashy || !COMMENT.test(token)) {
-      tokens.push(token);
+    const isComment = !isSlashy && COMMENT.test(token);
+    parts.push({ text: token, isComment });
+    if (!isComment) {
       last = nextCode(last, token);
     }
   }
-  return tokens;
+  return parts;
+}
+
+export function gradleTokens(text: string): string[] {
+  return scriptParts(text).flatMap((part) => (part.isComment ? [] : [part.text]));
+}
+
+export function withoutGradleComments(text: string): string {
+  return scriptParts(text)
+    .map((part) => (part.isComment ? ' ' : part.text))
+    .join('');
 }
 
 function normalized(text: string): string {
