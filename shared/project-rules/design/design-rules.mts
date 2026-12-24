@@ -13,9 +13,9 @@ export const DESIGN_RULE_IDS = {
   shallowModule: 'shallow-module',
   refusedMember: 'refused-member',
   unusedResult: 'unused-result',
-  needlessParameter: 'needless-parameter',
   repeatedCallerStep: 'repeated-caller-step',
   unreadResultField: 'unread-result-field',
+  needlessParameter: 'needless-parameter',
   passThroughModule: 'pass-through-module',
 };
 
