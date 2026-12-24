@@ -26,6 +26,15 @@ public final class Pairs {
     return time.split(":")[1];
   }
 
+  public static String artifact(String coordinates) {
+    return coordinates.split(":")[1];
+  }
+
+  public static String groupAndArtifact(String coordinates) {
+    String[] parts = coordinates.split(":");
+    return parts[0] + parts[1]; // violation: PairSplitDropsRest
+  }
+
   public static String first(String header) {
     return header.split(":")[0];
   }

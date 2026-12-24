@@ -43,6 +43,7 @@ tester.run('no-repeated-call', rule, {
     `export function f(key: string) { return delete lookup(key)!.enabled && lookup(key); }${LOOKUP}`,
     `export function f(key: string) { return lookup(key)!.has(audit()) && lookup(key); }${LOOKUP}\ndeclare function audit(): string;`,
     `export function f(key: string) { if (lookup(key)) { return; } return lookup(key); }${LOOKUP}`,
+    `export function f(key: string) { if (lookup(key)) {} return lookup(key); }${LOOKUP}`,
     `export function f(key: string) { if (lookup(key)) { let later; later = key; return later; } return undefined; }${LOOKUP}`,
     `export function f(key: string) { if (lookup(key)) { for (;;) break; } return undefined; }${LOOKUP}`,
     `export function f(key: string) { return position(key) !== -1 && position(key); }\ndeclare function position(key: string): number;`,

@@ -1,7 +1,8 @@
 package nitpicker.kotlinpsi.catches;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -252,8 +253,8 @@ final class Handler {
     return name instanceof KtNameReferenceExpression && "isActive".equals(nameOf(name));
   }
 
-  private boolean isCaught(KtExpression expression) {
-    KtExpression plain = KtPsiUtil.safeDeparenthesize(expression);
+  private boolean isCaught(@Nullable KtExpression expression) {
+    KtExpression plain = expression == null ? null : KtPsiUtil.safeDeparenthesize(expression);
     return plain instanceof KtNameReferenceExpression && caught.equals(nameOf(plain));
   }
 }

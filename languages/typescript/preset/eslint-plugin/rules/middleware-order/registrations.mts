@@ -72,26 +72,36 @@ function parses(argument: TSESTree.Node, parsers: ReadonlySet<string>): boolean 
   );
 }
 
-function stepOf(call: TSESTree.CallExpression, method: string, parsers: ReadonlySet<string>): Step {
-  const first = call.arguments[0];
-  const pathed = first !== undefined && isPath(first);
-  const handlers: TSESTree.Node[] = call.arguments.slice(pathed ? 1 : 0);
-  if (method === ROUTE) {
-    return { kind: ROUTE, call, handlers: [call] };
-  }
+type Registered = {
+  readonly call: TSESTree.CallExpression;
+  readonly pathed: boolean;
+  readonly handlers: TSESTree.Node[];
+};
+
+function usedStep({ call, pathed, handlers }: Registered, parsers: ReadonlySet<string>): Step {
   const parsing = handlers.filter((handler) => parses(handler, parsers)).length;
-  if (method === 'use' && parsing > 0 && (pathed || parsing < handlers.length)) {
+  if (parsing > 0 && (pathed || parsing < handlers.length)) {
     return { kind: 'scoped' };
   }
   const router = handlers.some(
     (handler) => handler.type === AST.Identifier && handler.name.toLowerCase().includes('rout'),
   );
-  if (method !== 'use' || pathed || router) {
+  if (pathed || router) {
     return { kind: ROUTE, call, handlers };
   }
-  return handlers.some((handler) => parses(handler, parsers))
-    ? { kind: 'parser', call }
-    : { kind: 'use', handlers };
+  return parsing > 0 ? { kind: 'parser', call } : { kind: 'use', handlers };
+}
+
+function stepOf(call: TSESTree.CallExpression, method: string, parsers: ReadonlySet<string>): Step {
+  if (method === ROUTE) {
+    return { kind: ROUTE, call, handlers: [call] };
+  }
+  const first = call.arguments[0];
+  const pathed = first !== undefined && isPath(first);
+  const handlers: TSESTree.Node[] = call.arguments.slice(pathed ? 1 : 0);
+  return method === 'use'
+    ? usedStep({ call, pathed, handlers }, parsers)
+    : { kind: ROUTE, call, handlers };
 }
 
 function registers(call: TSESTree.CallExpression, method: string): boolean {

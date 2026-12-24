@@ -414,6 +414,12 @@ describe('ingestCrap', () => {
     expect(ingest([defined(util)])).toEqual([]);
   });
 
+  it('leaves out a method without a body, which no test can cover', () => {
+    const [util] = structure().filter((e) => e['name'] === 'Calc.Util.Util');
+
+    expect(ingest([{ ...util, privateEmptyConstructor: false, declaration: true }])).toEqual([]);
+  });
+
   it('rejects malformed input', () => {
     expect(() => ingest([{ name: 'A.a', file: 'a' }])).toThrow(
       new TypeError('Structure entry without complexity: A.a'),

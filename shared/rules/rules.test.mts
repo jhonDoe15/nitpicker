@@ -85,6 +85,15 @@ describe('structure rule on neutral function metrics', () => {
     ]);
   });
 
+  it('does not fail the parameters of a query spelled by the method name', () => {
+    expect(enforced({ parameters: 4, declaration: true, derivedQuery: true })).toEqual([]);
+    expect(enforced({ parameters: 4, declaration: true })).toEqual(['function-parameters-limit']);
+  });
+
+  it('checks nothing but the parameters of a method without a body', () => {
+    expect(enforced({ parameters: 1, declaration: true, lines: 60 })).toEqual([]);
+  });
+
   it('does not fail the parameters of a handler whose parameters are all framework-bound', () => {
     expect(enforced({ parameters: 4, boundParameters: true })).toEqual([]);
     expect(enforced({ parameters: 4, boundParameters: false })).toEqual([

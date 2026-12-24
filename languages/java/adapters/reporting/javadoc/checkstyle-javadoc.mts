@@ -1,18 +1,12 @@
 import path from 'node:path';
-import { checkstyleRuleName } from '../../catalog/checkstyle-names.mts';
-import { readJavaDocTokens } from '../doc-comments/java-doc-comments.mts';
-import { skipSpace } from '../doc-comments/doc-scopes.mts';
-import type { JavaFinding } from '../typed/java-values.mts';
+import { checkstyleRuleName } from '../../../catalog/checkstyle-names.mts';
+import { readJavaDocTokens } from '../../doc-comments/java-doc-comments.mts';
+import { skipSpace } from '../../doc-comments/doc-scopes.mts';
+import { isLayoutRule } from '../../../messages/rule-messages.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
 
-const LAYOUT = new Set([
-  'JavadocContentLocation',
-  'JavadocLeadingAsteriskAlign',
-  'JavadocMissingLeadingAsterisk',
-  'JavadocParagraph',
-  'JavadocTagContinuationIndentation',
-  'RequireEmptyLineBeforeBlockTagGroup',
-  'SingleLineJavadoc',
-]);
+const JAVADOC_RULE = /Javadoc|BlockTag/u;
+const PARAGRAPH = 'JavadocParagraph';
 const NO_DECLARATION =
   /^(?:$|[;{}]|(?:package|import|return|throw|if|while|switch|for|try|assert)\b)/u;
 
@@ -44,7 +38,7 @@ function commentsByLine(source: string): Map<number, Comment> {
 
 const SUMMARY = 'SummaryJavadoc';
 const INLINE_IDENTIFIER = /^\{@(?:code|link)\s/u;
-const IDENTIFIER = /^[a-z][\w$]*(?:[A-Z_]|[.-][\w$])/u;
+const IDENTIFIER = /^[a-z][\w$]*(?:[A-Z_]|(?<=[\w$]{2})\.[\w$]{2})/u;
 
 function reviewSummary(finding: JavaFinding, text: string): JavaFinding[] {
   const start = text
@@ -59,11 +53,15 @@ function reviewSummary(finding: JavaFinding, text: string): JavaFinding[] {
     : [finding];
 }
 
+function isJavadocLayout(rule: string): boolean {
+  return rule === PARAGRAPH || (JAVADOC_RULE.test(rule) && isLayoutRule('checkstyle', rule));
+}
+
 function needsComment(rule: string, finding: JavaFinding): boolean {
   if (rule === SUMMARY) {
     return finding.message === 'Forbidden summary fragment.';
   }
-  return LAYOUT.has(rule) && path.basename(finding.path) !== 'package-info.java';
+  return isJavadocLayout(rule) && path.basename(finding.path) !== 'package-info.java';
 }
 
 export function reviewJavadoc(

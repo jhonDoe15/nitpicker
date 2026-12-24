@@ -1,7 +1,7 @@
 package nitpicker.designfacts.model;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.VariableTree;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
 
 public final class FieldInfo {
