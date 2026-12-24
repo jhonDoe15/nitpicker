@@ -1,14 +1,16 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { chainOf } from '../../../../shared/traversal.mts';
 import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { errorCode } from '../../typed/error-text.mts';
 
+function parentOf(full: string): string | undefined {
+  const parent = path.dirname(full);
+  return parent === full ? undefined : parent;
+}
+
 function nearestExisting(full: string): string {
-  let current = full;
-  while (!existsSync(current) && path.dirname(current) !== current) {
-    current = path.dirname(current);
-  }
-  return current;
+  return chainOf(full, parentOf).find((folder) => existsSync(folder)) ?? path.parse(full).root;
 }
 
 function isLink(full: string): boolean {

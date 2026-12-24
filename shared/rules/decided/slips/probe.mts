@@ -7,6 +7,7 @@ import { nodeText } from '../flow/exits.mts';
 import { slipCandidates } from './candidates.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { textOf as valueText } from '../../../values/readers.mts';
+import { chainEnd } from '../../../traversal.mts';
 import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../../logic/typed/term-types.mts';
 import type {
@@ -51,13 +52,10 @@ function shownInputs(found: string): string {
 }
 
 function membersRead(found: string): string {
-  let read = found;
-  let before: string;
-  do {
-    before = read;
-    read = before.replaceAll(MEMBER_READ, '$<owner>.$<field>');
-  } while (read !== before);
-  return read;
+  return chainEnd(found, (read: string) => {
+    const next = read.replaceAll(MEMBER_READ, '$<owner>.$<field>');
+    return next === read ? undefined : next;
+  });
 }
 
 function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): Query | undefined {
