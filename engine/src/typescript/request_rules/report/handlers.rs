@@ -205,7 +205,7 @@ impl Judge<'_> {
     fn judge(&mut self, parameter: &Parameter, application: &Application, puts_pipes: bool) {
         match parameter.bound.transport {
             Transport::Socket if parameter.has_pipe => self.checked(parameter, &application.signs),
-            Transport::Socket if behaviours::installed_for(GATEWAYS, &parameter.file.path) == Answer::Holds => {
+            Transport::Socket if behaviours::for_source(GATEWAYS, &parameter.file.path) == Answer::Holds => {
                 self.at_handler(parameter, application, messages::gateway);
             }
             Transport::Socket => {}

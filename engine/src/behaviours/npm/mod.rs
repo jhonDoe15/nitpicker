@@ -1,4 +1,10 @@
-//! The version of an installed npm package, found next to the declaration file the compiler resolved.
+//! The version of an npm package: found next to the declaration file the compiler resolved, or for a source file.
+#[cfg(test)]
+mod cases;
+mod lockfiles;
+mod ranges;
+pub mod source;
+
 use std::path::{Component, Path, PathBuf};
 
 const NODE_MODULES: &str = "/node_modules/";
@@ -28,17 +34,7 @@ pub fn package_version(declaration_file: &str, name: &str) -> Option<String> {
     if !folder.starts_with(&base) || folder == base {
         return None;
     }
-    version_in(&folder)
-}
-
-fn version_in(folder: &Path) -> Option<String> {
     let text = std::fs::read_to_string(folder.join("package.json")).ok()?;
     let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
     manifest.get("version").and_then(|version| version.as_str()).map(str::to_string)
-}
-
-/// The version of the package that `file` gets: the nearest `node_modules/<name>` above it.
-pub fn installed_version(file: &Path, name: &str) -> Option<String> {
-    let mut folders = file.ancestors().skip(1).map(|folder| folder.join("node_modules").join(name));
-    version_in(&folders.find(|folder| folder.join("package.json").is_file())?)
 }

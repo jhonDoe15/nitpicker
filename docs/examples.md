@@ -52,6 +52,9 @@ npm install --save-dev nitpicker typescript @types/node
 npx nitpicker
 ```
 
+Until the package is on npm, put the URL of the release tarball in place of `nitpicker`: see
+[From a GitHub release](usage.md#from-a-github-release).
+
 A failing run lists each violated rule once, with its advice, the places and the `exceptions` entry
 that would accept it, in the order to fix them (format, type check, lint, structure, then tests,
 coverage, CRAP and mutation). This is the sample of the [README](../README.md): one new file with a

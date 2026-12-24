@@ -175,3 +175,24 @@ import { OrdersController } from './orders.controller';
 @Module({ controllers: [OrdersController] })
 export class OrdersModule {}
 !!! src/main.ts @ NestFactory.create | unpiped Order
+=== a_type_of_the_file_named_like_a_helper_is_its_own
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Order } from './order';
+class Partial<T> {
+  value: T;
+}
+@Controller('orders')
+export class OrdersController {
+  @Post() create(@Body() order: Partial<Order>) {}
+}

@@ -15,8 +15,10 @@ pub use marks::{Decorator, Pipe};
 use marks::{marks, used_pipe};
 use oxc_ast::ast::{Class, ClassElement, PropertyDefinition};
 use oxc_span::{GetSpan, Span};
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 pub use written::{Base, Form};
 use written::{bases, held};
 
@@ -59,6 +61,8 @@ pub struct FileFacts {
     pub piping: HashSet<String>,
     pub links: Links,
     pub names_pipe: bool,
+    /// It declares something under the name of a helper, which its types then mean.
+    pub declares_helper: bool,
 }
 
 pub fn may_bind(text: &str) -> bool {
@@ -88,6 +92,11 @@ fn handles(mark: &Decorator) -> bool {
     )
 }
 
+/// A class or type of the file under the name of one of TypeScript's helpers.
+static OWN_HELPER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:class|interface|type)\s+(?:Partial|Pick|Omit|Readonly|Required)\b").expect("pattern")
+});
+
 impl Source for FileFacts {
     fn read(path: &Path, text: &str) -> Option<FileFacts> {
         with_side_parsed(&path.to_string_lossy(), text, |parsed| {
@@ -98,6 +107,7 @@ impl Source for FileFacts {
                 piping: HashSet::new(),
                 links: Links::of(parsed),
                 names_pipe: text.contains("Pipe"),
+                declares_helper: OWN_HELPER.is_match(text),
             };
             for class in parsed.program.body.iter().filter_map(class_of) {
                 facts.class(parsed, class);

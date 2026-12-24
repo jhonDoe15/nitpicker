@@ -119,7 +119,9 @@ impl FileFacts {
         };
         let is_parameter = names.iter().any(|name| type_parameters.contains(name));
         let is_own = ["Partial", "Pick", "Omit", "Readonly", "Required"];
-        let has_own_helper = is_own.iter().any(|helper| self.links.imports.contains_key(*helper));
+        let is_built = matches!(found.form, Form::Mapped(..) | Form::Extended(_));
+        let has_own_helper =
+            is_own.iter().any(|helper| self.links.imports.contains_key(*helper)) || (is_built && self.declares_helper);
         (!is_parameter && !has_own_helper).then_some(found)
     }
 }

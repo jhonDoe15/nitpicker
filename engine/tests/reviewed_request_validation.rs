@@ -11,4 +11,5 @@ request_cases! { CASES:
     a_last_field_without_a_semicolon_is_not_a_check_by_hand,
     module_settings_that_stand_in_a_name_are_unclear,
     a_module_built_as_an_object_is_followed,
+    a_type_of_the_file_named_like_a_helper_is_its_own,
 }
