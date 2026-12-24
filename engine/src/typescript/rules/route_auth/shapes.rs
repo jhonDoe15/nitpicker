@@ -39,7 +39,8 @@ fn is_public_name(name: Option<&str>) -> bool {
     bypass || words.iter().any(|word| PUBLIC_WORDS.contains(&word.as_str()))
 }
 
-fn key_name(property: Node) -> Option<String> {
+/// `keyName`: the name of a property key, written plain or quoted.
+pub fn key_name(property: Node) -> Option<String> {
     if !property.is("Property") {
         return None;
     }

@@ -1,7 +1,7 @@
 //! `iterations.mts`: callback iterations, `for...of` loops and indexed `for` loops over arrays whose element type
 //! has a deleted or visibility flag, and whether each skips the flagged elements.
 use super::flags::{Flag, assigns_flag, flag_of, mentions_flag};
-use super::including::{Slot, includes_deleted, parameter_slot};
+use super::including::{Slot, includes_deleted, inner_receiver, parameter_slot};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{breadth_first, is_callback, member_name, text_of, without_parentheses};
 use crate::typescript::rules::queries::soft_delete::columns::is_helper_name;
@@ -44,13 +44,23 @@ fn calls_helper_on(body: &At, element_names: &[String]) -> bool {
     })
 }
 
+/// `destructuresFlag`: the item is taken apart by a pattern that reads the flag, under any name.
+fn destructures_flag(element: &At, name: &str) -> bool {
+    let pattern = if element.is(k::PARAMETER) { element.child("name") } else { Some(element.clone()) };
+    pattern.is_some_and(|pattern| pattern.is(k::OBJECT_BINDING_PATTERN) && mentions_flag(&pattern, name))
+}
+
+fn callback_reads(callback: &At, name: &str) -> bool {
+    callback.child("body").is_some_and(|body| mentions_flag(&body, name)) || callback.listed("parameters").iter().any(|parameter| destructures_flag(parameter, name))
+}
+
 fn call_guards(call: &At, name: &str) -> bool {
     let callee = call.child("expression");
     let method = callee.as_ref().and_then(member_name);
     let arguments = call.listed("arguments");
     let callback = arguments.iter().find(|argument| is_callback(argument));
     let named = method.or_else(|| callee.filter(|callee| callee.is(k::IDENTIFIER)).and_then(|callee| callee.text()));
-    callback.and_then(|callback| callback.child("body")).is_some_and(|body| mentions_flag(&body, name))
+    callback.is_some_and(|callback| callback_reads(callback, name))
         || is_helper_name(named.as_deref())
         || arguments.iter().any(is_helper_reference)
 }
@@ -61,7 +71,8 @@ fn receiver_guards(receiver: &At, name: &str) -> bool {
         if call_guards(&node, name) {
             return true;
         }
-        current = node.child("expression").filter(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION)).and_then(|callee| callee.child("expression")).map(|inner| without_parentheses(&inner));
+        let outer = || node.child("expression").filter(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION)).and_then(|callee| callee.child("expression"));
+        current = inner_receiver(&node).or_else(outer).map(|inner| without_parentheses(&inner));
     }
     false
 }
@@ -81,10 +92,18 @@ fn describe(types: &mut Types, element: &At, parts: Parts, element_names: &[Stri
     if assigns_flag(&parts.body, flag.name) {
         return None;
     }
-    let guarded = flag.narrowed || mentions_flag(&parts.body, flag.name) || calls_helper_on(&parts.body, element_names) || receiver_guards(&parts.receiver, flag.name);
+    let guarded = flag.narrowed || mentions_flag(&parts.body, flag.name) || destructures_flag(element, flag.name) || calls_helper_on(&parts.body, element_names) || receiver_guards(&parts.receiver, flag.name);
     let includes_deleted = includes_deleted(types, &parts.receiver);
     let slot = parameter_slot(types, &parts.receiver);
     Some(Iteration { node: parts.node, kind: parts.kind, flag, guarded, element: kind, includes_deleted, slot })
+}
+
+/// `nameOf`: the declared name, or the rest binding of a pattern, which holds the other fields of the item.
+fn item_names(declaration: &At) -> Vec<String> {
+    match declaration.child("name").filter(|name| name.is(k::OBJECT_BINDING_PATTERN)) {
+        Some(pattern) => pattern.listed("elements").iter().filter(|element| element.child("dotDotDotToken").is_some()).flat_map(identifier_name).collect(),
+        None => identifier_name(declaration),
+    }
 }
 
 fn identifier_name(declaration: &At) -> Vec<String> {
@@ -145,19 +164,17 @@ fn callback_iteration(types: &mut Types, node: &At) -> Option<Iteration> {
         return None;
     }
     let body = callback.child("body")?;
-    let names = identifier_name(&parameter);
+    let names = item_names(&parameter);
     describe(types, &parameter, Parts { node: node.clone(), body, receiver, kind: method }, &names)
 }
 
 fn loop_iteration(types: &mut Types, node: &At) -> Option<Iteration> {
     let initializer = node.child("initializer").filter(|initializer| initializer.is(k::VARIABLE_DECLARATION_LIST))?;
     let declaration = initializer.listed("declarations").into_iter().next()?;
-    let names = identifier_name(&declaration);
-    if names.is_empty() {
-        return None;
-    }
+    let names = item_names(&declaration);
     let parts = Parts { node: node.clone(), body: node.child("statement")?, receiver: node.child("expression")?, kind: "for...of".to_string() };
-    describe(types, &declaration, parts, &names)
+    let pattern = declaration.child("name").filter(|name| !name.is(k::IDENTIFIER));
+    describe(types, pattern.as_ref().unwrap_or(&declaration), parts, &names)
 }
 
 fn iteration_at(types: &mut Types, node: &At) -> Option<Iteration> {

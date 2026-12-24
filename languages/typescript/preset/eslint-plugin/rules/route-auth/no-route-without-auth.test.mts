@@ -94,6 +94,22 @@ typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
       "import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { 'schema': {}, preHandler: requireAuth }, async () => {});",
       MIDDLEWARE,
     ),
+    ...["'preHandler'", '"onRequest"', "['preHandler']"].map((key) =>
+      valid(
+        `import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { ${key}: requireAuth }, handler);`,
+        MIDDLEWARE,
+      ),
+    ),
+    valid(
+      `${express}function mount(app: express.Express) { app.get('/orders', requireAuth, handler); }`,
+      MIDDLEWARE,
+    ),
+    ...['http.Express', 'other.Router', 'express.Request', 'express.core.Express'].map((type) =>
+      valid(
+        `${express}import http from 'node:http';\nfunction mount(api: ${type}) { api.get('/orders', handler); }`,
+        MIDDLEWARE,
+      ),
+    ),
     valid(`${express}app.use(requireAuth);\napp.get('/orders', (req, res) => {});`, MIDDLEWARE),
     valid(
       `${express}app.use('/api', requireAuth);\napp.post('/api/orders', (req, res) => {});`,
@@ -153,6 +169,16 @@ typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
       MIDDLEWARE,
       'missingMiddleware',
     ),
+    invalid(
+      "import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { [options.key]: requireAuth, 'preHandler': limiter, 'config': requireAuth }, handler);",
+      MIDDLEWARE,
+      'missingMiddleware',
+    ),
+    ...[
+      "import express from 'express';\nfunction mount(app: express.Express) { app.get('/orders', handler); }",
+      "import * as express from 'express';\nfunction mount(app: express.Router) { app.get('/orders', handler); }",
+      "import fastify from 'fastify';\nfunction mount(app: fastify.FastifyInstance) { app.get('/orders', handler); }",
+    ].map((code) => invalid(code, MIDDLEWARE, 'missingMiddleware')),
     invalid(
       "import Fastify from 'fastify';\nconst app = Fastify();\napp.register(async (instance) => { instance.get('/orders', async () => {}); });",
       MIDDLEWARE,

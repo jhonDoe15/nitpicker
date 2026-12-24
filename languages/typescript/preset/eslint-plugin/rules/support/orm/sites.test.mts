@@ -37,6 +37,34 @@ function writes(expression: string, site: string) {
   return found(`writes(${expression});`, site);
 }
 
+const BUILDER_TABLES = {
+  writes: {
+    'userRepo.createQueryBuilder().delete().execute()': 'typeorm:user',
+    'userRepo.createQueryBuilder().update({ name }).execute()': 'typeorm:user',
+    'userRepo.createQueryBuilder().delete().from(tables[key]).execute()': 'typeorm:?',
+    'userRepo.createQueryBuilder().delete().from(Order).execute()': 'typeorm:order',
+    'userRepo.createQueryBuilder().update(tables[key]).execute()': 'typeorm:?',
+    'repos[name].createQueryBuilder().delete().execute()': 'typeorm:?',
+    'userRepo.createQueryBuilder().update(makeValues()).execute()': 'typeorm:user',
+    'source.createQueryBuilder().insert().into("users").values(row).execute()': 'typeorm:user',
+    'source.createQueryBuilder().update("orders").set(row).execute()': 'typeorm:order',
+    'knex("users").insert(row)': 'knex:user',
+  },
+  reads: {
+    'userRepo.createQueryBuilder("u").getMany()': 'typeorm:user',
+    'db.select().from(tables[key])': 'drizzle:?',
+    'source.createQueryBuilder().from("users", "u").getMany()': 'typeorm:user',
+  },
+};
+
+typescriptRuleTester().run('ormSite for the table a builder names', rule, {
+  valid: [],
+  invalid: [
+    ...Object.entries(BUILDER_TABLES.writes).map(([code, site]) => writes(code, site)),
+    ...Object.entries(BUILDER_TABLES.reads).map(([code, site]) => reads(code, site)),
+  ],
+});
+
 typescriptRuleTester().run('ormSite for query builders', rule, {
   valid: [],
   invalid: [
