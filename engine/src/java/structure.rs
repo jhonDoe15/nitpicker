@@ -518,7 +518,10 @@ impl<'a, 't> Collector<'a, 't> {
     }
 
     fn visit_method(&mut self, node: Node<'t>, owner: &str) {
-        let Some(body) = node.child_by_field_name("body") else { return };
+        if has_modifier(node, "native") {
+            return;
+        }
+        let body = node.child_by_field_name("body");
         let name = if node.kind() == "method_declaration" {
             self.file.text_of(node.child_by_field_name("name").expect("name")).to_string()
         } else {
@@ -527,7 +530,9 @@ impl<'a, 't> Collector<'a, 't> {
         let own = declared(self.file, node.child_by_field_name("type_parameters"));
         self.report(node, body, owner, &name, &own);
         self.scopes.push(own);
-        self.nested(body, owner, &format!("{owner}.{name}"));
+        if let Some(body) = body {
+            self.nested(body, owner, &format!("{owner}.{name}"));
+        }
         self.scopes.pop();
     }
 
@@ -556,8 +561,9 @@ impl<'a, 't> Collector<'a, 't> {
         (kind, Arrays::of(parameter))
     }
 
-    fn report(&mut self, node: Node<'t>, body: Node<'t>, owner: &str, name: &str, own: &[(String, Option<Node<'t>>)]) {
-        let (counted, complexity) = measure(self.file, body, 0);
+    fn report(&mut self, node: Node<'t>, body: Option<Node<'t>>, owner: &str, name: &str, own: &[(String, Option<Node<'t>>)]) {
+        let nothing = || (Body::default(), Complexity { file: self.file, branches: 0 });
+        let (counted, complexity) = body.map_or_else(nothing, |body| measure(self.file, body, 0));
         let mut variables: Variables = HashMap::new();
         for (scope_name, bound) in self.scopes.iter().flatten().chain(own.iter()) {
             variables.insert(scope_name.clone(), *bound);
@@ -571,6 +577,9 @@ impl<'a, 't> Collector<'a, 't> {
             erased.push(Value::String(arrays.erased(self.file, kind, &variables)));
         }
         let mut extra = vec![("parameterTypes", Value::Array(erased))];
+        if body.is_none() {
+            extra.push(("declaration", Value::Bool(true)));
+        }
         if is_private_empty_constructor(node, parameters.len()) {
             extra.push(("privateEmptyConstructor", Value::Bool(true)));
         }
@@ -579,6 +588,9 @@ impl<'a, 't> Collector<'a, 't> {
         }
         if super::bound_parameters::all_bound(self.file, &parameters) {
             extra.push(("boundParameters", Value::Bool(true)));
+        }
+        if super::bound_parameters::derived_query(self.file, node) {
+            extra.push(("derivedQuery", Value::Bool(true)));
         }
         let metrics = Metrics {
             name: format!("{owner}.{name}"),
@@ -702,13 +714,15 @@ impl<'a, 't> Collector<'a, 't> {
     }
 }
 
+fn has_modifier(node: Node, word: &str) -> bool {
+    children(node).iter().any(|part| part.kind() == "modifiers" && children(*part).iter().any(|own| own.kind() == word))
+}
+
 fn is_private_empty_constructor(node: Node, parameters: usize) -> bool {
     if node.kind() == "method_declaration" || parameters != 0 {
         return false;
     }
-    let private = children(node)
-        .iter()
-        .any(|part| part.kind() == "modifiers" && children(*part).iter().any(|word| word.kind() == "private"));
+    let private = has_modifier(node, "private");
     let body = node.child_by_field_name("body");
     private
         && body.is_some_and(|body| {

@@ -1,11 +1,12 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.List;
 import java.util.Map;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
 
@@ -24,7 +25,7 @@ public final class Initializers {
     return value instanceof KtCallExpression ? nameOf(((KtCallExpression) value).getCalleeExpression()) : null;
   }
 
-  public static String argument(KtProperty property) {
+  public static @Nullable String argument(KtProperty property) {
     KtExpression value = property.getInitializer();
     if (value instanceof KtQualifiedExpression) {
       value = ((KtQualifiedExpression) value).getSelectorExpression();

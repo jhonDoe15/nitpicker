@@ -146,12 +146,16 @@ function isSafeMember(target: TSESTree.MemberExpression): boolean {
   );
 }
 
+function binaryOperands(target: TSESTree.BinaryExpression): readonly Node[] {
+  return target.operator !== '+' || isMarkupFragment(target) ? [] : operandsOf(target, '+');
+}
+
 function compoundOperands(target: Node): readonly Node[] | undefined {
   if (target.type === AST_NODE_TYPES.TemplateLiteral) {
     return isMarkupFragment(target) ? [] : target.expressions;
   }
   if (target.type === AST_NODE_TYPES.BinaryExpression) {
-    return target.operator !== '+' || isMarkupFragment(target) ? [] : operandsOf(target, '+');
+    return binaryOperands(target);
   }
   if (target.type === AST_NODE_TYPES.ConditionalExpression) {
     return [target.consequent, target.alternate];

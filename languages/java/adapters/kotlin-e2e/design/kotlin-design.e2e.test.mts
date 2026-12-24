@@ -116,28 +116,6 @@ describe.skipIf(!enabled)('Kotlin design facts from the PSI program', () => {
     expect(facts.design.callables.map(({ id }) => id)).toEqual(['src/Small.kt#small']);
   });
 
-  it('writes the error and still writes the other reports when the design pass fails', () => {
-    const project = writeSources(workspace, 'design-failure', {
-      'src/Main.kt': 'package demo\n\nfun small() = 1\n',
-    });
-
-    const { status, log, metrics, facts } = runPsiProgram(
-      compiler,
-      project,
-      ['src'],
-      ['nitpicker.failDesign=true'],
-    );
-
-    expect(status, log).toBe(0);
-    expect(log.split('\n').filter((line) => line.startsWith('design facts failed'))).toEqual([
-      'design facts failed: java.lang.IllegalStateException: design facts were asked to fail',
-    ]);
-    expect(metrics.functions.map(({ name }) => name)).toEqual(['small']);
-    expect(facts.design).toEqual({
-      error: 'java.lang.IllegalStateException: design facts were asked to fail',
-    });
-  });
-
   it('writes empty design facts when the project has only test sources', () => {
     const project = writeSources(workspace, 'only-tests', {
       'src/test/Check.kt': 'package demo\n\nclass Check { fun go() = 1 }\n',

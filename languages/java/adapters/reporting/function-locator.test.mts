@@ -23,4 +23,23 @@ describe('the source a function locator reads', () => {
 
     expect(locate(GONE, 2)).toEqual({ name: 'Gone.f' });
   });
+
+  it('names a Kotlin function in the Kotlin preset only', () => {
+    const unit = { file: 'Gone.kt', name: 'Gone.f', start: 1, end: 3 };
+    const metrics = { functions: [unit], files: [] };
+    const reportRoot = trees({ 'kotlin-metrics.json': JSON.stringify(metrics) });
+    const named = [true, false].map((kotlin) =>
+      functionUnitLocator({ projectRoot: trees({}), reportRoot, kotlin })('Gone.kt', 2),
+    );
+
+    expect(named).toEqual([{ name: 'Gone.f' }, undefined]);
+  });
+
+  it('does not name a method without a body', () => {
+    const unit = { file: GONE, name: 'Gone.f', start: 1, end: 3, declaration: true };
+    const reportRoot = trees({ 'structure.json': JSON.stringify([unit]) });
+    const locate = functionUnitLocator({ projectRoot: trees({}), reportRoot, kotlin: false });
+
+    expect(locate(GONE, 2)).toBeUndefined();
+  });
 });

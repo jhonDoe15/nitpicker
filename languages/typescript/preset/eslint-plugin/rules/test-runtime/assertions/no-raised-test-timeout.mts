@@ -124,7 +124,10 @@ function isFactoryCall(callee: TSESTree.Node): boolean {
   );
 }
 
-function isHookCall(root: string | undefined, callee: TSESTree.Node): boolean {
+function isHookCall(
+  root: string | undefined,
+  callee: TSESTree.Node,
+): callee is TSESTree.Identifier {
   return root !== undefined && TEST_HOOKS.has(root) && callee.type === AST_NODE_TYPES.Identifier;
 }
 
@@ -132,10 +135,7 @@ const RUNNERS = new Set(
   '@jest/globals @playwright/test bun:test mocha node:test vitest'.split(' '),
 );
 
-function isOtherFunction(context: SourceContext, callee: TSESTree.Node): boolean {
-  if (callee.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
+function isOtherFunction(context: SourceContext, callee: TSESTree.Identifier): boolean {
   const definition = findVariable(context, callee, callee.name)?.defs[0];
   const declaration = definition?.parent;
   return (
@@ -154,6 +154,17 @@ function registersCallback(context: SourceContext, node: TSESTree.CallExpression
   );
 }
 
+function registersHook(
+  context: SourceContext,
+  node: TSESTree.CallExpression,
+  root: string | undefined,
+): boolean {
+  return (
+    isHookCall(root, node.callee) &&
+    (!isOtherFunction(context, node.callee) || registersCallback(context, node))
+  );
+}
+
 function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): TimeoutNode[] {
   const global = globalTimeouts(context, node);
   if (global !== undefined) {
@@ -166,10 +177,7 @@ function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): Ti
   if (isFactoryCall(node.callee)) {
     return [];
   }
-  if (
-    isHookCall(root, node.callee) &&
-    (!isOtherFunction(context, node.callee) || registersCallback(context, node))
-  ) {
+  if (registersHook(context, node, root)) {
     return node.arguments
       .slice(1, 2)
       .flatMap((argument) => argumentTimeouts(context, argument, true));

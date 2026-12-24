@@ -1,5 +1,248 @@
 [
  {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.move",
+  "start": 8,
+  "end": 8,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.move(int, int, int, T)",
+  "parameterTypes": [
+   "int",
+   "int",
+   "int",
+   "Number"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.load",
+  "start": 10,
+  "end": 10,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Declared.load(K)",
+  "parameterTypes": [
+   "Object"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.equals",
+  "start": 14,
+  "end": 15,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Declared.equals(Object)",
+  "parameterTypes": [
+   "Object"
+  ],
+  "declaration": true,
+  "override": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.findFirstByNameAndAgeAndCityAndZip",
+  "start": 18,
+  "end": 18,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.findFirstByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true,
+  "derivedQuery": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.countByNameAndAgeAndCityAndZip",
+  "start": 20,
+  "end": 20,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.countByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true,
+  "derivedQuery": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.findOrder",
+  "start": 22,
+  "end": 22,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.findOrder(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.getByte",
+  "start": 24,
+  "end": 24,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.getByte(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.findByNameAndAgeAndCityAndZip",
+  "start": 26,
+  "end": 27,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.findByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.named",
+  "start": 29,
+  "end": 30,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.named(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true,
+  "boundParameters": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Orders.readByNameAndAgeAndCityAndZip",
+  "start": 32,
+  "end": 34,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Orders.readByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Users.findByNameAndAgeAndCityAndZip",
+  "start": 38,
+  "end": 38,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Users.findByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true,
+  "derivedQuery": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Finder.findByNameAndAgeAndCityAndZip",
+  "start": 42,
+  "end": 42,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Declared.Finder.findByNameAndAgeAndCityAndZip(String, int, String, String)",
+  "parameterTypes": [
+   "String",
+   "int",
+   "String",
+   "String"
+  ],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Declared.java",
+  "name": "Declared.Finder.fetch",
+  "start": 44,
+  "end": 44,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "Declared.Finder.fetch(String, String)",
+  "parameterTypes": [
+   "String",
+   "String"
+  ],
+  "declaration": true
+ },
+ {
   "file": "src/main/java/demo/Flow.java",
   "name": "Flow.chain",
   "start": 8,
@@ -291,6 +534,20 @@
  },
  {
   "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Base.make",
+  "start": 83,
+  "end": 83,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.Base.make()",
+  "parameterTypes": [],
+  "declaration": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
   "name": "Shapes.Derived.make",
   "start": 90,
   "end": 93,
@@ -317,6 +574,20 @@
   "parameterTypes": [
    "int"
   ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Limits.cap",
+  "start": 103,
+  "end": 103,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.Limits.cap()",
+  "parameterTypes": [],
+  "declaration": true
  },
  {
   "file": "src/main/java/demo/Shapes.java",

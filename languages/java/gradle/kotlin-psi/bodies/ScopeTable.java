@@ -1,9 +1,10 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
 
 final class ScopeTable {
   private final Map<Frame, Integer> ids = new IdentityHashMap<>();
@@ -14,7 +15,7 @@ final class ScopeTable {
     details.computeIfAbsent(frame, key -> new LinkedHashMap<>()).putAll(detail);
   }
 
-  Integer id(Frame frame) {
+  @Nullable Integer id(@Nullable Frame frame) {
     if (frame == null) {
       return null;
     }
@@ -22,7 +23,7 @@ final class ScopeTable {
     if (known != null) {
       return known;
     }
-    id(frame.parent);
+    id(frame.parent());
     int id = frames.size();
     ids.put(frame, id);
     frames.add(frame);
@@ -32,9 +33,9 @@ final class ScopeTable {
   List<Object> entries() {
     List<Object> entries = new ArrayList<>();
     for (Frame frame : frames) {
-      Integer parent = frame.parent == null ? null : ids.get(frame.parent);
+      Integer parent = frame.parent() == null ? null : ids.get(frame.parent());
       Map<String, Object> entry = m("id", ids.get(frame), "parent", parent);
-      for (Map.Entry<String, Object> pair : frame.data.entrySet()) {
+      for (Map.Entry<String, Object> pair : frame.data().entrySet()) {
         if (!"supers".equals(pair.getKey())) {
           entry.put(pair.getKey(), pair.getValue());
         }
