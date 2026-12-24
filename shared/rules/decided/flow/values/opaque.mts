@@ -9,7 +9,7 @@ const SINGLE = new Set(['float', 'Float']);
 const VALUE_LITERALS = new Set(['number', 'char', 'boolean', 'null']);
 const SINGLETON_LITERALS = new Set(['null', 'enum']);
 const ARITHMETIC = new Set(['-', '*', '/', '%', '<<', '>>', '>>>', '&', '|', '^']);
-const RELATIONS = new Set(['==', '!=', '<', '<=', '>', '>=']);
+const RELATIONS = new Set(['==', '!=', '===', '!==', '<', '<=', '>', '>=']);
 const NULLABLE = /\?$/u;
 const NUMBER_SUFFIX = /[lfd]$/iu;
 
@@ -66,16 +66,18 @@ function isIdentityTest(node: FlowNode, scope: OpaqueScope): boolean {
         );
 }
 
+function isUntypedNumberEquality(node: FlowNode, scope: OpaqueScope): boolean {
+  return scope.kotlin && node.value?.length === 2 && isUntypedNumberTest(node, scope);
+}
+
 export function isOpaqueComparison(node: FlowNode, scope: OpaqueScope): boolean {
-  if (!scope.references || node.kind !== 'binary' || node.equal === true) {
-    return false;
-  }
-  if (!isOneOf(RELATIONS, node.value) && node.value !== '===' && node.value !== '!==') {
+  const compares = node.kind === 'binary' && isOneOf(RELATIONS, node.value);
+  if (!scope.references || !compares || node.equal === true) {
     return false;
   }
   return (
     isIdentityTest(node, scope) ||
     isRoundedForFloat(node, scope) ||
-    (scope.kotlin && node.value?.length === 2 && isUntypedNumberTest(node, scope))
+    isUntypedNumberEquality(node, scope)
   );
 }

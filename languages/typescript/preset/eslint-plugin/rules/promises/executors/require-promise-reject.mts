@@ -25,6 +25,7 @@ type Guard = {
   readonly closing: ReadonlySet<string>;
 };
 
+const ERROR_EVENT = 'error';
 const ALLOWED =
   "`new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.";
 
@@ -38,7 +39,7 @@ const MESSAGES = {
 function errorReceivers(sources: readonly ExecutorSource[]): Set<string> {
   return new Set(
     sources.flatMap((source) =>
-      source.kind === 'listener' && source.event === 'error' ? [source.receiver] : [],
+      source.kind === 'listener' && source.event === ERROR_EVENT ? [source.receiver] : [],
     ),
   );
 }
@@ -49,7 +50,7 @@ function errorListeners(context: Context, found: PromiseExecutor): Set<string> {
       .filter(isListenerCall)
       .filter(
         ({ arguments: [event] }) =>
-          event?.type === AST_NODE_TYPES.Literal && event.value === 'error',
+          event?.type === AST_NODE_TYPES.Literal && event.value === ERROR_EVENT,
       )
       .map(({ callee }) => context.sourceCode.getText(callee.object)),
   );
@@ -61,7 +62,7 @@ function isGuarded(
 ): boolean {
   if (source.kind !== 'callback') {
     return (
-      source.event === 'error' ||
+      source.event === ERROR_EVENT ||
       receivers.has(source.receiver) ||
       (source.event === 'close' &&
         closing.has(source.receiver) &&

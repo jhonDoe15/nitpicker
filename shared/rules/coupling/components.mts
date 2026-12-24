@@ -1,3 +1,5 @@
+import { present } from '../../near-duplicates/tree/nodes.mts';
+
 type ComponentEdge = { readonly source: string; readonly target: string };
 
 function adjacencyOf(
@@ -17,7 +19,7 @@ function unvisitedNeighbors(
   adjacency: ReadonlyMap<string, ReadonlySet<string>>,
   visited: ReadonlySet<string>,
 ): string[] {
-  return [...(adjacency.get(current) ?? [])].filter((neighbor) => !visited.has(neighbor));
+  return [...present(adjacency.get(current))].filter((neighbor) => !visited.has(neighbor));
 }
 
 function componentSize(

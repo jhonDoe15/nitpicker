@@ -1,4 +1,4 @@
-import { describePackageManager } from './install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import type { InitProject } from '../init-types.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';

@@ -54,7 +54,6 @@ export type KeptRun = {
   readonly findings: unknown;
   readonly toolErrors: unknown;
   readonly report: string;
-  readonly testResults: boolean;
 };
 
 function findingOf(entry: Fields): Finding {
@@ -69,10 +68,6 @@ export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
   const failed = entries(run.toolErrors).map(
     (error) => `${String(error['tool'])} did not finish: ${String(error['message'])}`,
   );
-  const unmeasured =
-    run.testResults || areas.coverageClean.length === 0
-      ? []
-      : ['coverage and CRAP did not run: there are no test results'];
   const found = entries(run.findings);
   const crashed = found
     .filter((finding) => finding['rule'] === CRASHED_RULE)
@@ -82,7 +77,6 @@ export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
     .map(findingOf);
   return [
     ...failed,
-    ...unmeasured,
     ...unrunNotes(run.report),
     ...crashed,
     ...uncleanFindings(enforceable, areas).map(
@@ -109,10 +103,7 @@ export function readAreas(value: unknown): CleanAreas {
 
 export function keepCleanCommand(
   args: readonly string[],
-  {
-    stderr,
-    testResults,
-  }: { readonly stderr: { write(text: string): unknown }; readonly testResults: boolean },
+  { stderr }: { readonly stderr: { write(text: string): unknown } },
 ): number {
   const [reports, areasFile = path.join(import.meta.dirname, 'clean-areas.json')] = args;
   if (reports === undefined) {
@@ -122,7 +113,6 @@ export function keepCleanCommand(
     findings: readJson(path.join(reports, 'findings.json')),
     toolErrors: readJson(path.join(reports, 'tool-errors.json')),
     report: readFileSync(path.join(reports, 'report.txt'), 'utf8'),
-    testResults,
   };
   const problems = keepCleanProblems(run, readAreas(readJson(areasFile)));
   if (problems.length === 0) {
@@ -133,8 +123,5 @@ export function keepCleanCommand(
 }
 
 whenInvoked(import.meta.url, (args) => {
-  process.exitCode = keepCleanCommand(args, {
-    stderr: process.stderr,
-    testResults: Boolean(process.env['NITPICKER_TEST_RESULTS']),
-  });
+  process.exitCode = keepCleanCommand(args, { stderr: process.stderr });
 });

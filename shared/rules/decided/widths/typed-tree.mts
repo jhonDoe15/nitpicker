@@ -122,15 +122,16 @@ function typedUnary(node: FlowNode): FlowNode {
     : node;
 }
 
-function typedMember(node: FlowNode): FlowNode {
+function limitedType(node: FlowNode): WidthLabel | undefined {
   const owner = present(node.children[0]);
-  const label =
-    owner.kind === 'name' && owner.binding === 'free' && owner.value !== undefined
-      ? LIMITS.get(owner.value)
-      : undefined;
-  if (label === undefined || (node.value !== 'MAX_VALUE' && node.value !== 'MIN_VALUE')) {
-    return node.model === 'size' ? tagged(node, 'int') : node;
+  if (owner.kind !== 'name' || owner.binding !== 'free' || owner.value === undefined) {
+    return undefined;
   }
+  const isLimit = node.value === 'MAX_VALUE' || node.value === 'MIN_VALUE';
+  return isLimit ? LIMITS.get(owner.value) : undefined;
+}
+
+function limitLiteral(node: FlowNode, label: WidthLabel): FlowNode {
   const limit = node.value === 'MAX_VALUE' ? maximumOf(label) : minimumOf(label);
   return tagged(
     {
@@ -145,22 +146,32 @@ function typedMember(node: FlowNode): FlowNode {
   );
 }
 
+function typedMember(node: FlowNode): FlowNode {
+  const label = limitedType(node);
+  if (label !== undefined) {
+    return limitLiteral(node, label);
+  }
+  return node.model === 'size' ? tagged(node, 'int') : node;
+}
+
 function isMath(callee: FlowNode): boolean {
   const owner = callee.children[0];
   return callee.kind === 'member' && owner?.kind === 'name' && isOneOf(MATH, owner.value);
 }
 
-function typedCall(node: FlowNode): FlowNode {
-  if (node.model === 'size' || node.model === 'index') {
-    return tagged(node, 'int');
-  }
+function conversionTarget(callee: FlowNode, argumentCount: number): WidthLabel | undefined {
+  const isAccess = callee.kind === 'member' && argumentCount === 0;
+  return isAccess && callee.value !== undefined ? CONVERSIONS.get(callee.value) : undefined;
+}
+
+function typedConversion(node: FlowNode, callee: FlowNode, target: WidthLabel): FlowNode {
+  const from = labelOf(present(callee.children[0]));
+  return from === undefined ? node : tagged(node, target, { operation: 'cast' });
+}
+
+function typedMathCall(node: FlowNode): FlowNode {
   const [rawCallee, ...args] = node.children;
   const callee = present(rawCallee);
-  const converted = callee.value === undefined ? undefined : CONVERSIONS.get(callee.value);
-  if (converted !== undefined && callee.kind === 'member' && args.length === 0) {
-    const from = labelOf(present(callee.children[0]));
-    return from === undefined ? node : tagged(node, converted, { operation: 'cast' });
-  }
   const labels = args.map((arg) => labelOf(arg));
   if (!isMath(callee) || labels.some((label) => label === undefined)) {
     return node;
@@ -170,6 +181,16 @@ function typedCall(node: FlowNode): FlowNode {
   }
   const isExtreme = (callee.value === 'min' || callee.value === 'max') && args.length === 2;
   return isExtreme ? tagged(node, promotedLabel(present(labels[0]), present(labels[1]))) : node;
+}
+
+function typedCall(node: FlowNode): FlowNode {
+  if (node.model === 'size' || node.model === 'index') {
+    return tagged(node, 'int');
+  }
+  const [rawCallee, ...args] = node.children;
+  const callee = present(rawCallee);
+  const target = conversionTarget(callee, args.length);
+  return target === undefined ? typedMathCall(node) : typedConversion(node, callee, target);
 }
 
 function typedCast(node: FlowNode, kotlin: boolean): FlowNode {

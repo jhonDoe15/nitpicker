@@ -6,6 +6,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Folders that keep changing together usually share knowledge that has no single owner, so every change has to touch both.',
     undefined,
   ],
+  'library-copy': [
+    'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
+    'The project tests and maintains code that it already has, and each file tends to get its own copy.',
+    'Delete the function and call the one of the library. A library the package does not use yet is never suggested.',
+  ],
   'conflicting-default': [
     'One setting read with two different literal defaults in one module, such as a placeholder default of `10` in one `@Value` and `100` in another.',
     'When nothing sets the key, two parts of the program run with two values.',

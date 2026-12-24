@@ -201,6 +201,12 @@ function noted(id: string, request: DecisionQuestion): unknown {
   return found;
 }
 
+function shareAnswer(id: string, reply: SolverReply | undefined): void {
+  if (reply?.result !== undefined && reply.failure === undefined) {
+    shared.current().keep(id, reply.result);
+  }
+}
+
 function settled(id: string, askSolver: () => SolverReply | undefined): unknown {
   const found = ahead.find(id) ?? shared.current().find(id);
   const reply = found === undefined ? askSolver() : undefined;
@@ -208,9 +214,7 @@ function settled(id: string, askSolver: () => SolverReply | undefined): unknown 
   if (result !== undefined) {
     answers.keep(id, result);
   }
-  if (reply?.result !== undefined && reply.failure === undefined) {
-    shared.current().keep(id, reply.result);
-  }
+  shareAnswer(id, reply);
   return result;
 }
 

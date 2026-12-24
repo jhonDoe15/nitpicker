@@ -67,13 +67,17 @@ function runtimeReachability(
   return { direct, visited };
 }
 
+function visitsFrom(edges: Edges, from: Visit): Visit[] {
+  return (edges.get(from.target) ?? []).map((edge) => ({
+    target: targetOf(edge),
+    usedTypeOnlyEdge: from.usedTypeOnlyEdge || kindOf(edge) === TYPE_ONLY,
+  }));
+}
+
 function typeOnlyProductionReachability(test: string, { edges, isProduction }: Scope): string[] {
   const visited = new Set<string>();
   const production = new Set<string>();
-  const pending: Visit[] = (edges.get(test) ?? []).map((edge) => ({
-    target: targetOf(edge),
-    usedTypeOnlyEdge: kindOf(edge) === TYPE_ONLY,
-  }));
+  const pending = visitsFrom(edges, { target: test, usedTypeOnlyEdge: false });
   for (const current of pending) {
     const key = `${current.target}\0${String(current.usedTypeOnlyEdge)}`;
     if (visited.has(key)) {
@@ -83,12 +87,7 @@ function typeOnlyProductionReachability(test: string, { edges, isProduction }: S
     if (current.usedTypeOnlyEdge && isProduction(current.target)) {
       production.add(current.target);
     }
-    for (const edge of edges.get(current.target) ?? []) {
-      pending.push({
-        target: targetOf(edge),
-        usedTypeOnlyEdge: current.usedTypeOnlyEdge || kindOf(edge) === TYPE_ONLY,
-      });
-    }
+    appendAll(pending, visitsFrom(edges, current));
   }
   return [...production].sort();
 }

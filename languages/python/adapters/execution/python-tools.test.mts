@@ -176,11 +176,12 @@ describe('running the tools', () => {
     const both = contextFor(root, { sourceRoots: ['src', 'lib', 'missing'] });
     runPythonTools(both.context);
     expect(readReport(both.reportRoot, 'coveragerc')).toBe(coverageRc(root, ['src', 'lib']));
+    const reported = calls('coverage', 'json').length;
 
     const none = contextFor(root, { sourceRoots: ['missing'] });
     expect(runPythonTools(none.context)).toEqual([]);
     expect(readReport(none.reportRoot, 'coverage.json')).toBe('{"files":{}}');
-    expect(calls('coverage', 'json')).toHaveLength(1);
+    expect(calls('coverage', 'json')).toHaveLength(reported);
   });
   it('names each failing step with its command and output', () => {
     const calls = ['ruff format', 'coverage run', 'mypy', 'python'];

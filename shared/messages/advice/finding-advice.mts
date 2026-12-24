@@ -47,6 +47,43 @@ function sameExceptionEntry(left: unknown, right: unknown): boolean {
   return JSON.stringify(left, sortedKeys) === JSON.stringify(right, sortedKeys);
 }
 
+function printedRouteProblems(
+  exception: unknown,
+  exceptionList: unknown,
+  route: ReturnType<typeof routeFields>,
+): string[] {
+  if (route.exception === undefined) {
+    return ['exception is set, but the message prints no exception sentence'];
+  }
+  return sameExceptionEntry(exception, route.exception) && exceptionList === route.exceptionList
+    ? []
+    : [
+        `exception ${JSON.stringify(exception)} in "${String(exceptionList)}" differs from the entry the message prints`,
+      ];
+}
+
+function exceptionProblems(
+  exception: unknown,
+  exceptionList: unknown,
+  route: ReturnType<typeof routeFields>,
+): string[] {
+  return [
+    ...(isExceptionEntry(exception)
+      ? []
+      : ['exception must have a rule, a non-empty paths array and a reason']),
+    ...(typeof exceptionList === 'string' && EXCEPTION_LISTS.includes(exceptionList)
+      ? []
+      : [
+          `exception needs exceptionList: ${EXCEPTION_LISTS.map((list) => `"${list}"`).join(' or ')}`,
+        ]),
+    ...printedRouteProblems(exception, exceptionList, route),
+  ];
+}
+
+function loneListProblems(exceptionList: unknown): string[] {
+  return exceptionList === undefined ? [] : ['exceptionList needs exception, the entry to add'];
+}
+
 export function adviceProblems({
   message,
   allowedForm,
@@ -58,28 +95,9 @@ export function adviceProblems({
     ...(allowedForm === undefined || message.includes(textOf(allowedForm))
       ? []
       : [`allowedForm is not part of the message: ${textOf(allowedForm)}`]),
-    ...(exception === undefined && exceptionList !== undefined
-      ? ['exceptionList needs exception, the entry to add']
-      : []),
-    ...(exception !== undefined && !isExceptionEntry(exception)
-      ? ['exception must have a rule, a non-empty paths array and a reason']
-      : []),
-    ...(exception !== undefined &&
-    !(typeof exceptionList === 'string' && EXCEPTION_LISTS.includes(exceptionList))
-      ? [
-          `exception needs exceptionList: ${EXCEPTION_LISTS.map((list) => `"${list}"`).join(' or ')}`,
-        ]
-      : []),
-    ...(exception !== undefined && route.exception === undefined
-      ? ['exception is set, but the message prints no exception sentence']
-      : []),
-    ...(exception !== undefined &&
-    route.exception !== undefined &&
-    (!sameExceptionEntry(exception, route.exception) || exceptionList !== route.exceptionList)
-      ? [
-          `exception ${JSON.stringify(exception)} in "${String(exceptionList)}" differs from the entry the message prints`,
-        ]
-      : []),
+    ...(exception === undefined
+      ? loneListProblems(exceptionList)
+      : exceptionProblems(exception, exceptionList, route)),
   ];
 }
 

@@ -1,6 +1,6 @@
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { repositoryRootOf } from '../../../../core/init/detection/repository.mts';
+import { repositoryRootOf } from '../../../../core/init/support/repository.mts';
 import { TEMPORARY_WORKTREE_PREFIX } from '../../../../core/diff/git/repository/worktree.mts';
 import { containedPath } from './dependency-install/contained-path.mts';
 import { manifestDirectories } from './dependency-install/members.mts';

@@ -81,24 +81,28 @@ function configTargets(projectRoot: string, file: string): string[] {
   return (Array.isArray(target) ? listOf(target) : [target]).filter(isText);
 }
 
-function buildsOf(projectRoot: string, file: string): MuslBuild[] {
-  if (CARGO_CONFIG.test(file)) {
-    return configTargets(projectRoot, file).some((target) => MUSL_TARGET.test(target))
-      ? [
-          {
-            file,
-            directory: path.posix.dirname(path.posix.dirname(file)),
-            names: [],
-            manifests: [],
-            wholeWorkspace: false,
-          },
-        ]
-      : [];
-  }
+function configBuilds(projectRoot: string, file: string): MuslBuild[] {
+  return configTargets(projectRoot, file).some((target) => MUSL_TARGET.test(target))
+    ? [
+        {
+          file,
+          directory: path.posix.dirname(path.posix.dirname(file)),
+          names: [],
+          manifests: [],
+          wholeWorkspace: false,
+        },
+      ]
+    : [];
+}
+
+function isBuildFile(file: string): boolean {
   const base = path.posix.basename(file);
+  return DOCKERFILE.test(base) || BUILD_FILES.test(base);
+}
+
+function fileBuilds(projectRoot: string, file: string): MuslBuild[] {
   const workflow = WORKFLOW.test(file);
-  const buildScript = workflow || DOCKERFILE.test(base) || BUILD_FILES.test(base);
-  if (!buildScript) {
+  if (!(workflow || isBuildFile(file))) {
     return [];
   }
   const text = readSmallText(projectRoot, file);
@@ -109,6 +113,10 @@ function buildsOf(projectRoot: string, file: string): MuslBuild[] {
   return workflow && text.includes('working-directory')
     ? builds.filter(({ names, manifests }) => names.length > 0 || manifests.length > 0)
     : builds;
+}
+
+function buildsOf(projectRoot: string, file: string): MuslBuild[] {
+  return CARGO_CONFIG.test(file) ? configBuilds(projectRoot, file) : fileBuilds(projectRoot, file);
 }
 
 export function muslBuilds(projectRoot: string, files: readonly string[]): MuslBuild[] {

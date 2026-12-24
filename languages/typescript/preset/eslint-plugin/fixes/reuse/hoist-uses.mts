@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { isWrittenMember } from '../../rules/analysis/mutations/changed-uses.mts';
 import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { globalScopeOf } from '../edits/names.mts';
 import { removingStatement, type FixPlan } from '../support/ranges.mts';
@@ -19,15 +20,6 @@ const FORMATTER_METHODS = new Set([
   'selectRange',
 ]);
 
-function isWritten(member: TSESTree.MemberExpression): boolean {
-  const outer = member.parent;
-  return (
-    (outer.type === AST_NODE_TYPES.AssignmentExpression && outer.left === member) ||
-    outer.type === AST_NODE_TYPES.UpdateExpression ||
-    (outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'delete')
-  );
-}
-
 function isReadOnlyMember(node: TSESTree.Node): boolean {
   const { parent } = node;
   if (
@@ -39,7 +31,7 @@ function isReadOnlyMember(node: TSESTree.Node): boolean {
   ) {
     return false;
   }
-  return !isWritten(parent);
+  return !isWrittenMember(parent);
 }
 
 function localUses(

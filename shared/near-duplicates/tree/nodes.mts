@@ -75,6 +75,14 @@ export function isOneOf(set: ReadonlySet<string>, value: string | undefined): bo
   return value !== undefined && set.has(value);
 }
 
+export function negationOf(node: TreeNode): TreeNode | undefined {
+  return node.kind === 'unary' && node.value === '!' ? node.children[0] : undefined;
+}
+
+export function onlyStatement(block: TreeNode | undefined): TreeNode | undefined {
+  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
+}
+
 export function present<Value>(value: Value | undefined): Value {
   if (value === undefined) {
     throw new TypeError('near-duplicate tree: a node the tree shape guarantees is missing');

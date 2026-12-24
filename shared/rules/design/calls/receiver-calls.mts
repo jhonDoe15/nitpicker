@@ -5,6 +5,23 @@ import type {
   DesignType,
 } from '../typed/design-types.mts';
 
+type Received = {
+  readonly receiver: string;
+  readonly owner: DesignType;
+  readonly call: DesignCallEntry['calls'][number];
+};
+
+function receivedCall(
+  call: NonNullable<DesignCallable['calls']>[number],
+  index: DesignIndex,
+): Received | undefined {
+  const member = index.callable(call.target);
+  const owner = member?.owner === undefined ? undefined : index.type(member.owner);
+  return member !== undefined && call.receiver !== undefined && owner !== undefined
+    ? { receiver: call.receiver, owner, call: { ...call, member, owner } }
+    : undefined;
+}
+
 function groupedCalls(
   callable: DesignCallable,
   index: DesignIndex,
@@ -12,12 +29,12 @@ function groupedCalls(
 ): DesignCallEntry[] {
   const groups = new Map<string, DesignCallEntry>();
   for (const call of callable.calls ?? []) {
-    const member = index.callable(call.target);
-    const owner = member?.owner === undefined ? undefined : index.type(member.owner);
-    if (member !== undefined && call.receiver !== undefined && owner !== undefined) {
-      const key = keyOf(call.receiver, owner);
-      const entry = groups.get(key) ?? { receiver: call.receiver, owner, calls: [] };
-      entry.calls.push({ ...call, member, owner });
+    const received = receivedCall(call, index);
+    if (received !== undefined) {
+      const { receiver, owner } = received;
+      const key = keyOf(receiver, owner);
+      const entry = groups.get(key) ?? { receiver, owner, calls: [] };
+      entry.calls.push(received.call);
       groups.set(key, entry);
     }
   }

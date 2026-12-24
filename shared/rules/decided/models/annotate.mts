@@ -1,11 +1,11 @@
 import { isOneOf, present, rebuild } from '../../../near-duplicates/tree/nodes.mts';
 import { isCollectionKind, kindOfType } from './types.mts';
 import { textOf } from '../../../values/readers.mts';
+import { builtinModel, INDEX, typeOfName } from './builtins.mts';
 import type { ModelName } from '../../../logic/typed/term-types.mts';
 import type { FlowNode, ModelScope } from '../typed/decided-types.mts';
 
 const STRING = 'string';
-const INDEX = 'index';
 const LENGTH = 'length';
 const IS_EMPTY = 'isEmpty';
 const ARRAY = 'array';
@@ -60,11 +60,14 @@ function sizeOf(
     : { ...call, kind: 'call', children: [member], model: 'size' };
 }
 
+function isSearchable(kind: string | undefined): boolean {
+  return kind === STRING || isCollectionKind(kind);
+}
+
 function isEmptiness(call: FlowNode, callee: FlowNode, scope: ModelScope): string | undefined {
   const kind = receiverKind(callee.children[0], scope);
-  const sized = kind === STRING || isCollectionKind(kind);
   const isEmpty = callee.value === IS_EMPTY || callee.value === 'isNotEmpty';
-  return sized && isEmpty && call.children.length === 1 ? kind : undefined;
+  return isSearchable(kind) && isEmpty && call.children.length === 1 ? kind : undefined;
 }
 
 function emptiness(
@@ -95,18 +98,21 @@ function isKotlinAbs(callee: FlowNode, scope: ModelScope): boolean {
   return scope.kotlin && (text === 'kotlin.math.abs' || (text === 'abs' && callee.kind === 'name'));
 }
 
+function isFloatAbsolute(callee: FlowNode, args: readonly FlowNode[], scope: ModelScope): boolean {
+  if (callee.value !== 'abs' || args.length !== 1 || !isFloatArgument(present(args[0]), scope)) {
+    return false;
+  }
+  return (callee.kind === 'member' && isMathCall(callee)) || isKotlinAbs(callee, scope);
+}
+
 function modelOfCall(call: FlowNode, scope: ModelScope): ModelName | undefined {
   const [rawCallee, ...args] = call.children;
   const callee = present(rawCallee);
-  if (callee.value === 'abs' && args.length === 1 && isFloatArgument(present(args[0]), scope)) {
-    return (callee.kind === 'member' && isMathCall(callee)) || isKotlinAbs(callee, scope)
-      ? 'absolute'
-      : undefined;
+  if (isFloatAbsolute(callee, args, scope)) {
+    return 'absolute';
   }
-  if (callee.value === 'random' && args.length === 0 && isMathCall(callee)) {
-    return 'random';
-  }
-  return undefined;
+  const isRandom = callee.value === 'random' && args.length === 0 && isMathCall(callee);
+  return isRandom ? 'random' : undefined;
 }
 
 function readsOf(kind: string | undefined): ReadonlySet<string> {
@@ -119,6 +125,10 @@ function readsOf(kind: string | undefined): ReadonlySet<string> {
   return isCollectionKind(kind) ? COLLECTION_READS : new Set();
 }
 
+function isSizeRead(name: string | undefined, kind: string): boolean {
+  return (name === 'size' && isCollectionKind(kind)) || (name === LENGTH && kind === STRING);
+}
+
 function modelOfMember(call: FlowNode, scope: ModelScope): ModelName | undefined {
   const [rawCallee, ...args] = call.children;
   const callee = present(rawCallee);
@@ -126,18 +136,13 @@ function modelOfMember(call: FlowNode, scope: ModelScope): ModelName | undefined
   if (kind === undefined) {
     return undefined;
   }
-  const isSize = callee.value === 'size' && isCollectionKind(kind);
-  if (args.length === 0 && (isSize || (callee.value === LENGTH && kind === STRING))) {
+  if (args.length === 0 && isSizeRead(callee.value, kind)) {
     return 'size';
   }
-  if (isOneOf(INDEX_SEARCHES, callee.value) && (kind === STRING || isCollectionKind(kind))) {
+  if (isOneOf(INDEX_SEARCHES, callee.value) && isSearchable(kind)) {
     return INDEX;
   }
   return args.length === 0 && isOneOf(readsOf(kind), callee.value) ? 'stable' : undefined;
-}
-
-function typeOfName(node: FlowNode, scope: ModelScope): string | undefined {
-  return node.value === undefined ? undefined : scope.types.get(node.value);
 }
 
 function getterKey(callee: FlowNode, scope: ModelScope): string | undefined {
@@ -155,56 +160,12 @@ function modelOfGetter(call: FlowNode, scope: ModelScope): ModelName | undefined
   return key !== undefined && scope.getters.has(key) ? 'stable' : undefined;
 }
 
-const PYTHON_BUILTINS: Readonly<Record<string, ModelName>> = { len: 'size', abs: 'absolute' };
-const GO_BUILTINS: Readonly<Record<string, ModelName>> = { len: 'size', cap: 'size' };
-const GO_SEARCHES = new Set(['Index', 'LastIndex', 'IndexByte', 'LastIndexByte', 'IndexRune']);
-const GO_FUNCTION_SEARCHES = new Set(['IndexFunc', 'LastIndexFunc', 'IndexAny', 'LastIndexAny']);
-const GO_BYTE_PACKAGES = new Set(['strings', 'bytes']);
-const PYTHON_SEARCHES = new Set(['find', 'rfind']);
-const PYTHON_STRINGS = new Set(['str']);
-
-function isGoSearch(callee: FlowNode): boolean {
-  const owner = callee.kind === 'member' ? callee.children[0] : undefined;
-  if (owner?.kind !== 'name' || owner.binding !== 'free') {
-    return false;
-  }
-  return (
-    (isOneOf(GO_BYTE_PACKAGES, owner.value) &&
-      (isOneOf(GO_SEARCHES, callee.value) || isOneOf(GO_FUNCTION_SEARCHES, callee.value))) ||
-    (owner.value === 'slices' && (callee.value === 'Index' || callee.value === 'IndexFunc'))
-  );
+function withModel(call: FlowNode, model: ModelName | undefined): FlowNode {
+  return model === undefined ? call : { ...call, model };
 }
 
-function isPythonSearch(callee: FlowNode, scope: ModelScope): boolean {
-  const receiver = callee.kind === 'member' ? callee.children[0] : undefined;
-  const type = receiver?.kind === 'name' ? typeOfName(receiver, scope) : undefined;
-  return isOneOf(PYTHON_SEARCHES, callee.value) && isOneOf(PYTHON_STRINGS, type);
-}
-
-function builtinModel(call: FlowNode, scope: ModelScope): ModelName | undefined {
-  const [rawCallee, ...args] = call.children;
-  const callee = present(rawCallee);
-  if (scope.go && isGoSearch(callee)) {
-    return INDEX;
-  }
-  if (scope.python && isPythonSearch(callee, scope)) {
-    return INDEX;
-  }
-  const isBuiltin = callee.kind === 'name' && callee.binding === 'free' && args.length === 1;
-  const builtins = scope.python ? PYTHON_BUILTINS : GO_BUILTINS;
-  if (!((scope.python || scope.go) && isBuiltin)) {
-    return undefined;
-  }
-  const builtin = callee.text ?? callee.value;
-  return builtin !== undefined && Object.hasOwn(builtins, builtin) ? builtins[builtin] : undefined;
-}
-
-function annotatedCall(call: FlowNode, scope: ModelScope): FlowNode {
+function annotatedJvmCall(call: FlowNode, scope: ModelScope): FlowNode {
   const callee = present(call.children[0]);
-  if (scope.python || scope.go) {
-    const model = builtinModel(call, scope);
-    return model === undefined ? call : { ...call, model };
-  }
   const kind = callee.kind === 'member' ? isEmptiness(call, callee, scope) : undefined;
   if (kind !== undefined) {
     return emptiness(call, callee, [kind, scope]);
@@ -213,7 +174,13 @@ function annotatedCall(call: FlowNode, scope: ModelScope): FlowNode {
     modelOfCall(call, scope) ??
     (callee.kind === 'member' ? modelOfMember(call, scope) : undefined) ??
     modelOfGetter(call, scope);
-  return model === undefined ? call : { ...call, model };
+  return withModel(call, model);
+}
+
+function annotatedCall(call: FlowNode, scope: ModelScope): FlowNode {
+  return scope.python || scope.go
+    ? withModel(call, builtinModel(call, scope))
+    : annotatedJvmCall(call, scope);
 }
 
 function annotatedMember(member: FlowNode, scope: ModelScope): FlowNode {

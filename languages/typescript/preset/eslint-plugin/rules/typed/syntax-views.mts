@@ -290,3 +290,10 @@ export function chainRootName(node: TSESTree.Node): string | undefined {
   }).at(-1);
   return root?.type === AST_NODE_TYPES.Identifier ? root.name : undefined;
 }
+
+export function onlySpread(list: TSESTree.ArrayExpression): TSESTree.Node | undefined {
+  const [only] = list.elements;
+  return list.elements.length === 1 && only?.type === AST_NODE_TYPES.SpreadElement
+    ? only.argument
+    : undefined;
+}

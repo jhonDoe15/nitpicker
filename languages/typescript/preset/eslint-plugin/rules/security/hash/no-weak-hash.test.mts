@@ -13,6 +13,7 @@ tester.run('no-weak-hash', noWeakHash, {
     ...[
       "import { createHash } from 'node:crypto'; function cacheKey(url) { return createHash('md5').update(url).digest('hex'); }",
       "import { createHash } from 'node:crypto'; const shardOf = (id) => createHash('sha1').update(id).digest()[0];",
+      "import { createHash } from 'node:crypto'; const store = { 'plain': () => 1, cacheKey: (id) => createHash('sha1').update(id).digest() };",
     ].map((code) => ({ code })),
     'import * as CryptoJS from "crypto-js"; export const id = (s, k) => CryptoJS.HmacSHA1(s, k);',
     'const subtle = crypto.subtle; export const key = (raw) => subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);',
@@ -48,6 +49,8 @@ tester.run('no-weak-hash', noWeakHash, {
       "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function verifyPassword(input) { const cacheKey = (x) => createHash('md5').update(x).digest('hex'); return cacheKey(input); }",
       "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function cacheKey(k, d) { return createSign('sha1').update(d).sign(k); }",
       "import { createHash, createSign, pbkdf2Sync } from 'node:crypto'; function shardOf(a, b) { return pbkdf2Sync(a, b, 1, 16, 'md5'); }",
+      "import { createHash } from 'node:crypto'; const store = { 'cacheKey': (id) => createHash('md5').update(id).digest() };",
+      "import { createHash } from 'node:crypto'; const store = { ['cacheKey']: (id) => createHash('md5')['update'](id).digest() };",
     ].map((code) => ({ code, errors: [{ messageId: 'weakHash' }] })),
     {
       code: `${CRYPTO} export const id = (s) => createHash("md5").update(s).digest("hex");`,

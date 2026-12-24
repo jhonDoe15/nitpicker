@@ -10,18 +10,15 @@ const COORDINATE_NAME = /coordinates?$|^gav$/iu;
 const SECOND_PART = 1;
 const KEY_PREFIX = /([:=])["'`]$/u;
 
+function receiverName(receiver: TSESTree.Node): string | undefined {
+  return nameOf(receiver.type === AST_NODE_TYPES.MemberExpression ? receiver.property : receiver);
+}
+
 function isCoordinateRead(split: SplitCall | undefined): boolean {
   if (split?.separator !== ':') {
     return false;
   }
-  const { receiver } = split;
-  const name =
-    receiver.type === AST_NODE_TYPES.Identifier
-      ? receiver.name
-      : receiver.type === AST_NODE_TYPES.MemberExpression
-        ? nameOf(receiver.property)
-        : undefined;
-  return COORDINATE_NAME.test(name ?? '');
+  return COORDINATE_NAME.test(receiverName(split.receiver) ?? '');
 }
 
 type PatternElement = TSESTree.ArrayPattern['elements'][number];

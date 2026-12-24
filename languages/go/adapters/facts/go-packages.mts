@@ -11,7 +11,7 @@ export function directoryOf(file: string): string {
 }
 
 function isFetchable(module: string) {
-  return (module.split('/')[0] ?? '').includes('.');
+  return /^[^/]*\./u.test(module);
 }
 
 function mostCommon(values: readonly string[]) {

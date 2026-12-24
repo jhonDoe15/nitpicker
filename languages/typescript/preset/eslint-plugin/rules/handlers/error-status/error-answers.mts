@@ -216,10 +216,10 @@ function handsOver(node: TSESTree.Node, name: string): boolean {
  * one, or the function around it sets a status as a statement of its own.
  */
 export function statusSetAround(clause: TSESTree.CatchClause, name: string): boolean {
-  const owner = ancestorsOf(clause).find(isFunction) ?? clause;
+  const owners = ancestorsOf(clause).filter(isFunction).slice(0, 1);
   return (
     [...inside(clause.body)].some((node) => setsStatus(node) || handsOver(node, name)) ||
-    [...inside(owner)].some(isBareStatus)
+    owners.some((owner) => [...inside(owner)].some(isBareStatus))
   );
 }
 

@@ -100,27 +100,31 @@ function armSites({ node, extra }: Site, flow: Flow): Site[] {
   });
 }
 
+function leadSites({ node, within, extra }: Pending, root: FlowNode): Site[] {
+  if (node.kind === 'conditional' || (node !== root && node.kind === 'if')) {
+    return [{ node: present(node.children[0]), extra }];
+  }
+  return isChain(node) && within !== node.value ? [{ node, extra }] : [];
+}
+
+function pendingBelow(site: Pending, flow: Flow): Pending[] {
+  const { node } = site;
+  const within = isChain(node) ? textOf(node.value) : '';
+  const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
+  return placesBelow(site, flow).map((place) => ({
+    node: place.node,
+    within,
+    extra: [...place.extra, ...(branches[node.children.indexOf(place.node) - 1] ?? [])],
+  }));
+}
+
 export function sitesIn(root: FlowNode, flow: Flow): Site[] {
   const sites: Site[] = [];
   const pending: Pending[] = [{ node: root, within: '', extra: [] }];
-  for (const site of pending) {
-    const { node, within, extra } = site;
-    if (node.kind === 'conditional' || (node !== root && node.kind === 'if')) {
-      sites.push({ node: present(node.children[0]), extra });
-    } else if (isChain(node) && within !== node.value) {
-      sites.push({ node, extra });
-    }
-    appendAll(sites, armSites(site, flow));
-    const chain = isChain(node) ? textOf(node.value) : '';
-    const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
-    appendAll(
-      pending,
-      placesBelow(site, flow).map((place) => {
-        const told = branches[node.children.indexOf(place.node) - 1] ?? [];
-        const known = told.length === 0 ? place.extra : [...place.extra, ...told];
-        return { node: place.node, within: chain, extra: known };
-      }),
-    );
+  for (const item of pending) {
+    appendAll(sites, leadSites(item, root));
+    appendAll(sites, armSites(item, flow));
+    appendAll(pending, pendingBelow(item, flow));
   }
   return sites;
 }

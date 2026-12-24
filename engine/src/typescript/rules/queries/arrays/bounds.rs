@@ -65,7 +65,7 @@ fn is_subquery<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
         return true;
     }
     let value = if target.is("Identifier") { const_init(scopes, target).unwrap_or(target) } else { target };
-    chain_steps(value).steps.iter().any(|step| has(&QUERY_STEPS, step.name.clone()))
+    chain_steps(value).steps.iter().any(|step| has(&QUERY_STEPS, step.name.clone()) && copied_source(step.call).is_none())
 }
 
 /// `isRuntimeArray`: whether `node` holds an array whose length is only known at run time.
@@ -86,10 +86,16 @@ pub fn is_runtime_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, needs_evide
     is_array_making(Some(target))
 }
 
+fn copied_source(call: Node) -> Option<Node> {
+    let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression") && member_name(*callee).as_deref() == Some("from"))?;
+    callee.node("object").map(unwrapped).filter(|owner| owner.name().as_deref() == Some("Array"))?;
+    call.nodes("arguments").first().copied().map(unwrapped).filter(|source| !source.is("ObjectExpression"))
+}
+
 fn same_size_source(node: Node) -> Option<Node> {
     if node.is("CallExpression") {
         let callee = unwrapped(node.node("callee")?);
-        return if callee.is("MemberExpression") && has(&SIZE_KEEPING, member_name(callee)) { callee.node("object").map(unwrapped) } else { None };
+        return if callee.is("MemberExpression") && has(&SIZE_KEEPING, member_name(callee)) { callee.node("object").map(unwrapped) } else { copied_source(node) };
     }
     if node.is("ArrayExpression") {
         let elements = node.list("elements");
@@ -153,7 +159,8 @@ fn chunked_loop(node: Node) -> bool {
 fn decorator_name(decorator: Node) -> String {
     let Some(expression) = decorator.node("expression").map(unwrapped) else { return String::new() };
     let callee = if expression.is("CallExpression") { expression.node("callee").map(unwrapped) } else { Some(expression) };
-    callee.filter(|callee| callee.is("Identifier")).and_then(|callee| callee.name()).map(|name| name.into_owned()).unwrap_or_default()
+    let name = callee.and_then(|callee| if callee.is("MemberExpression") { member_name(callee) } else { callee.name().map(|name| name.into_owned()) });
+    name.unwrap_or_default()
 }
 
 fn decorated(function: Node) -> bool {

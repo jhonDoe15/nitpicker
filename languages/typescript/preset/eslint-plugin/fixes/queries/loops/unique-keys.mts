@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
-import { constDefinition } from '../../../rules/typed/syntax-views.mts';
+import { constDefinition, onlySpread } from '../../../rules/typed/syntax-views.mts';
 
 function isNamed(node: TSESTree.Node, owner: string, method: string): boolean {
   return (
@@ -35,15 +35,6 @@ function isUniqueKeys(context: Context, node: TSESTree.Node): boolean {
   );
 }
 
-function isUniqueSpread(context: Context, node: TSESTree.ArrayExpression): boolean {
-  const [only] = node.elements;
-  return (
-    node.elements.length === 1 &&
-    only?.type === AST_NODE_TYPES.SpreadElement &&
-    isUniqueKeys(context, only.argument)
-  );
-}
-
 function isCopyOfUnique(context: Context, node: TSESTree.CallExpression): boolean {
   const [argument] = node.arguments;
   return (
@@ -56,7 +47,8 @@ function isCopyOfUnique(context: Context, node: TSESTree.CallExpression): boolea
 
 function isUniqueList(context: Context, node: TSESTree.Node | undefined): boolean {
   if (node?.type === AST_NODE_TYPES.ArrayExpression) {
-    return isUniqueSpread(context, node);
+    const source = onlySpread(node);
+    return source !== undefined && isUniqueKeys(context, source);
   }
   if (node?.type !== AST_NODE_TYPES.CallExpression) {
     return false;

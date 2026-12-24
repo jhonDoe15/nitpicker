@@ -7,6 +7,7 @@ import { REPOSITORY_INPUTS } from '../input-sets/inputs.mts';
 import { layerReportsDigest, layersFolder, TEST_LAYERS_VARIABLE } from './layers/layer-reports.mts';
 import type { Environment } from '../processes/environment.mts';
 import type { CheckAnalyzer, CheckAnalyzerOptions, InvocationContext } from './check-types.mts';
+import { engineEnvironment } from '../engine/engine-environment.config.mts';
 
 const sharedRoot = path.resolve(import.meta.dirname, '..');
 const HYGIENE_RUNNER = 'hygiene/runner.mjs';
@@ -97,7 +98,7 @@ function hygieneArguments(context: InvocationContext, environment: Environment):
 
 export function createHygieneAnalyzers(
   entryPath: string,
-  environment: Environment = process.env,
+  environment: Environment = engineEnvironment(),
 ): CheckAnalyzer[] {
   return [
     createCheckAnalyzer({
