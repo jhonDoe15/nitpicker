@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RuleFinding } from '../../test-support/facts.mts';
+import type { Loose } from '../../test-support/loose-facts.mts';
+import { file, fn, property } from '../../test-support/loose-facts.mts';
 import { routed, run } from '../../test-support/facts.mts';
 import { recordedFiles } from '../../test-support/loose-facts.mts';
 import { recursiveMapUpdateFindings } from './recursive-map-update.mts';
@@ -119,6 +121,54 @@ describe('recursive map updates in Kotlin', () => {
         recursiveMapUpdateFindings,
         files.map((entry) => ({ ...entry, test: true })),
       ),
+    ).toEqual([]);
+  });
+});
+
+describe('recursive map updates outside a class', () => {
+  const lambda = { id: 2, parent: 1, k: 'lambda', host: 'computeIfAbsent', qualifier: 'cache' };
+  const compute = { line: 2, scope: 1, name: 'computeIfAbsent', receiver: 'cache' };
+  const invoke = (scope: number, name: string, receiver?: string) => ({
+    line: 3,
+    scope,
+    name,
+    receiver,
+    arguments: [],
+  });
+  const found = (invocations: Loose[], scopes: Loose[], overrides: Loose = {}) =>
+    run(recursiveMapUpdateFindings, [
+      file({
+        scopes,
+        invocations: [{ ...compute, arguments: [] }, ...invocations],
+        locals: [],
+        ...overrides,
+      }),
+    ]).map(({ symbol }) => symbol);
+
+  it('reports a change of a top level map with no enclosing function', () => {
+    const scopes = [{ ...lambda, parent: undefined }];
+
+    expect(found([invoke(2, 'put', 'cache')], scopes)).toEqual(['.cache']);
+  });
+
+  it('follows a top level helper that writes the map, not one that writes its own local', () => {
+    const scopes = [
+      { id: 1, k: 'fun', name: 'load', line: 1 },
+      lambda,
+      { id: 3, k: 'fun', name: 'evict', line: 8 },
+    ];
+    const functions = [fn('load', { line: 1 }), fn('evict', { line: 8 })];
+    const calls = [invoke(2, 'evict')];
+    const write = invoke(3, 'clear', 'cache');
+    const properties = [property('cache', '')];
+
+    expect(found([...calls, write], scopes, { functions, properties })).toEqual(['load.cache']);
+    expect(
+      found([...calls, write], scopes, {
+        functions,
+        properties,
+        locals: [{ name: 'cache', scope: 3, line: 8 }],
+      }),
     ).toEqual([]);
   });
 });

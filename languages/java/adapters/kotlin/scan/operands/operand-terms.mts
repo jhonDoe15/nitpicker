@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { chainFrom, depthFirst } from '../typed/typed-scan.mts';
 import { expressionRanges } from './expression-ranges.mts';
 import { rangeTree } from './expression-trees.mts';
@@ -118,7 +119,10 @@ export function expressionForest(scanned: Scanned): Forest {
 }
 
 export function unwrapped(forest: Forest, node: Tree): Tree {
-  return chainFrom<Tree>(node, (current: Tree) => soleGroup(forest, current)).at(-1) ?? node;
+  return chainFrom<Tree>(node, (current: Tree) => soleGroup(forest, current)).reduce(
+    (_, current) => current,
+    node,
+  );
 }
 
 function nodeTokens(forest: Forest, node: Tree): Token[] {
@@ -160,12 +164,12 @@ export function nodeKey(forest: Forest, node: Tree): string {
   }
   const sides = [keyText(forest, inner.left), keyText(forest, inner.right)];
   if (inner.operator === '>' || inner.operator === '>=') {
-    return `${sides[1] ?? ''} ${MIRRORED.get(inner.operator) ?? ''} ${sides[0] ?? ''}`;
+    return `${textOf(sides[1])} ${textOf(MIRRORED.get(inner.operator))} ${textOf(sides[0])}`;
   }
   const ordered = SYMMETRIC.has(inner.operator)
     ? sides.toSorted((left, right) => left.localeCompare(right))
     : sides;
-  return `${ordered[0] ?? ''} ${inner.operator} ${ordered[1] ?? ''}`;
+  return `${textOf(ordered[0])} ${inner.operator} ${textOf(ordered[1])}`;
 }
 
 function isCall(tokens: Token[], index: number): boolean {

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { SIMPLER_BOOLEAN_LOGIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { ends, isBlockStatement, standsFree } from './kotlin-context.mts';
@@ -74,7 +75,7 @@ function literalBranch(code: string): Branch | undefined {
   return {
     length: match[0].length + closed.length,
     returns: match[2] !== undefined,
-    literal: match[3] ?? '',
+    literal: textOf(match[3]),
   };
 }
 
@@ -92,9 +93,11 @@ function literalPair(
   if (elseMatch !== null) {
     const tail = afterFirst.slice(elseMatch[0].length);
     const second = literalBranch(tail);
-    const valid =
-      second !== undefined && second.returns === first.returns && ends(tail.slice(second.length));
-    const end = code.length - tail.length + (second?.length ?? 0);
+    if (second === undefined) {
+      return undefined;
+    }
+    const valid = second.returns === first.returns && ends(tail.slice(second.length));
+    const end = code.length - tail.length + second.length;
     return valid ? { first, second, returns: first.returns, end } : undefined;
   }
   const next =
@@ -118,7 +121,7 @@ function booleanReturn(scanned: PrintScan, { start, open, close }: Head): Report
     pair === undefined ||
     pair.first.literal === pair.second.literal ||
     !foldable(condition) ||
-    !(pair.returns || standsFree(scanned.code, start, pair.end ?? 0))
+    !(pair.returns || standsFree(scanned.code, start, Number(pair.end)))
   ) {
     return undefined;
   }
@@ -127,7 +130,7 @@ function booleanReturn(scanned: PrintScan, { start, open, close }: Head): Report
 }
 
 function thenBranchEnd(code: string, close: number): { end: number; block: boolean } | undefined {
-  const start = close + 1 + (/^\s*/.exec(code.slice(close + 1))?.[0].length ?? 0);
+  const start = code.length - code.slice(close + 1).trimStart().length;
   if (code[start] === '{') {
     return { end: closingIndex(code, start) + 1, block: true };
   }
@@ -218,7 +221,7 @@ function factoredFindings(scanned: PrintScan): Report[] {
   }));
   const values = [...code.matchAll(RETURN_VALUE), ...code.matchAll(ASSIGNED_VALUE)]
     .map((match) => {
-      const value = match[1] ?? '';
+      const value = textOf(match[1]);
       const start = match.index + match[0].length - value.length;
       return { start, end: start + valueLength(value) };
     })

@@ -3,6 +3,7 @@ import type { ImportFact } from './typed/kotlin-fact-types.mts';
 
 const NULLABLE = /\?$/u;
 const GENERIC_ARGUMENTS = /<.*$/u;
+const QUALIFIER = /^.*\./u;
 
 export type Grouping<K, V> = { groups: Map<K, V[]>; append: (key: K, value: V) => void };
 
@@ -27,8 +28,8 @@ export function bareType(type: string | undefined): string {
   return compactType(type).replace(NULLABLE, '');
 }
 
-export function simpleTypeName(type: string | undefined): string | undefined {
-  return bareType(type).replace(GENERIC_ARGUMENTS, '').split('.').at(-1);
+export function simpleTypeName(type: string | undefined): string {
+  return bareType(type).replace(GENERIC_ARGUMENTS, '').replace(QUALIFIER, '');
 }
 
 export function insideClass(owner: string, qualified: string): boolean {

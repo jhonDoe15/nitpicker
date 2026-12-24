@@ -70,19 +70,18 @@ function isSharedVariable(update: UpdateFact, site: SuspensionSite): boolean {
   return !update.viaThis && topLevel?.var === true && !topLevel.delegated;
 }
 
-function readsTargetBefore(update: UpdateFact, calls: ValueItem[]): boolean {
-  const [firstCall] = calls;
-  const first = firstCall === undefined ? -1 : update.value.indexOf(firstCall);
+function readsTargetBefore(update: UpdateFact, first: ValueItem): boolean {
   return update.value
-    .slice(0, first)
+    .slice(0, update.value.indexOf(first))
     .some((item) => item.k === 'read' && item.name === update.target);
 }
 
 function staleInside(update: UpdateFact, calls: ValueItem[]): boolean {
-  if (calls.length === 0) {
+  const [first] = calls;
+  if (first === undefined) {
     return false;
   }
-  return update.operator !== '=' || (!update.branching && readsTargetBefore(update, calls));
+  return update.operator !== '=' || (!update.branching && readsTargetBefore(update, first));
 }
 
 const NO_SOURCE: Source = Object.freeze({ reads: [], call: undefined });
