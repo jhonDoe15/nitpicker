@@ -1,0 +1,1394 @@
+{
+  "id": "coerced-env-boolean",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 158,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "env-kill-switches",
+      "kind": "fix",
+      "total": 6,
+      "findings": [
+        {
+          "key": "9c6ae0124066",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 15,
+          "message": "LLM_STREAM arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "e4df2f06f941",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 19,
+          "message": "MOCK_LLM_FOLLOW_UP arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "701158b15583",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 20,
+          "message": "FF_CODE_EXECUTION_ENABLED arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "f9635de4fde1",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 52,
+          "message": "FF_PLAYGROUND_CONSOLE_ENABLED arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "fcfd534c48ff",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 59,
+          "message": "FF_LLM_PREP_STREAMING_ENABLED arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "c2be4a9559de",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config.ts",
+          "line": 64,
+          "message": "FF_PLAYGROUND_ASK_SENSEI_ENABLED arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "2184af1c9d26",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 6,
+          "message": "Object Literal Property name `DATABASE_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e849a40a69a2",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 7,
+          "message": "Object Literal Property name `SESSION_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "eb28e0fb72d4",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 8,
+          "message": "Object Literal Property name `GITHUB_CLIENT_ID` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "87d3b2bc2056",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 9,
+          "message": "Object Literal Property name `GITHUB_CLIENT_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8b4b5c191854",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 10,
+          "message": "Object Literal Property name `GITHUB_CALLBACK_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "76a403b7cb68",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 11,
+          "message": "Object Literal Property name `LLM_BASE_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4960d54280b1",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 12,
+          "message": "Object Literal Property name `LLM_API_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "13953209e73c",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 13,
+          "message": "Object Literal Property name `LLM_MODEL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "50ebbcb6d9df",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 14,
+          "message": "Object Literal Property name `LLM_ADAPTER_FORMAT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d92fe3d5409e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 15,
+          "message": "Object Literal Property name `LLM_STREAM` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1706aaefd4a1",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 16,
+          "message": "Object Literal Property name `MOCK_LLM_STREAM_DELAY_MS` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "78f88c908202",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 17,
+          "message": "Object Literal Property name `MOCK_LLM_VERDICT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8d23b6be02bc",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 18,
+          "message": "Object Literal Property name `MOCK_LLM_RESPONSE_TOKENS` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "88b79f021e3a",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 19,
+          "message": "Object Literal Property name `MOCK_LLM_FOLLOW_UP` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "30f0342ce83e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 20,
+          "message": "Object Literal Property name `FF_CODE_EXECUTION_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "188709392792",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 21,
+          "message": "Object Literal Property name `PISTON_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "38faf13a26cb",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 22,
+          "message": "Object Literal Property name `PISTON_MAX_CONCURRENT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "65c9489c050b",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 23,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3d7e8bd96ef8",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 24,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3dc40c00b10a",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 25,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c25ca95f4f96",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 26,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "30d81020c196",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 27,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "02ecc5287ac6",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 28,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6ba28c4649b4",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 29,
+          "message": "Object Literal Property name `PISTON_RUN_TIMEOUT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e89413b271f5",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 30,
+          "message": "Object Literal Property name `PISTON_COMPILE_TIMEOUT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0908f4798d8b",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 31,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f49360ace8bb",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 32,
+          "message": "Object Literal Property name `SCROLL_EXEC_MAX_CONCURRENT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b7ef45733c00",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 33,
+          "message": "Object Literal Property name `SCROLL_EXEC_USER_PER_MINUTE` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bb3258d8ee5c",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 34,
+          "message": "Object Literal Property name `DRAWHAUS_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0b090af9dcbd",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 35,
+          "message": "Object Literal Property name `RESEND_API_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ec2eda320feb",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 36,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dce1cbd92a8a",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 37,
+          "message": "Object Literal Property name `RESEND_FROM_EMAIL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6aa8e69a182f",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 38,
+          "message": "Object Literal Property name `CRON_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8ef4cc799ebe",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 39,
+          "message": "Object Literal Property name `CREATOR_GITHUB_ID` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "29bfc2161b0c",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 40,
+          "message": "Object Literal Property name `API_PORT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "40eac4d19e6f",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 41,
+          "message": "Object Literal Property name `WEB_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "61364493bfd4",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 42,
+          "message": "Object Literal Property name `NODE_ENV` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "66982e797a7e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 43,
+          "message": "Object Literal Property name `SENTRY_DSN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "85b3102d9e8f",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 44,
+          "message": "Object Literal Property name `SENTRY_ENVIRONMENT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "80f476d04563",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 44,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "23f3267e567d",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 45,
+          "message": "Object Literal Property name `SENTRY_TRACES_SAMPLE_RATE` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "23af8aa65ac1",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 46,
+          "message": "Object Literal Property name `SENTRY_RELEASE` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "662f9c469df1",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 47,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1a5b65a58427",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 48,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ab82b65914aa",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 49,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7bda8921ffea",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 50,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d66084c9f6a3",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 51,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "77f2c2c2c68b",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 52,
+          "message": "Object Literal Property name `FF_PLAYGROUND_CONSOLE_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3e099bcdd4e1",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 53,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4821ef1c0676",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 54,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "962c5d0e3d21",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 55,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a6ab5b5b6a40",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 56,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bd467ef45f5e",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 57,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f6c25a89b1d9",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 58,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c83bb9eecc85",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 59,
+          "message": "Object Literal Property name `FF_LLM_PREP_STREAMING_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7813c08296d5",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 60,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9f8d7687bfac",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 61,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1e5a041b769f",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 62,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "96f4ff52db7c",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 63,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e33b7a323264",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 64,
+          "message": "Object Literal Property name `FF_PLAYGROUND_ASK_SENSEI_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5015b7506d75",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 65,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "180e1a437457",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 66,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8213fafcafc0",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 67,
+          "message": "Object Literal Property name `PLAYGROUND_ASK_SENSEI_DAILY_QUOTA` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a8fb38ad92cb",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 68,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7755bc7281f6",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 69,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7e916c2061c0",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 70,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "022bfcd54062",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 71,
+          "message": "Object Literal Property name `PLAYGROUND_RATE_LIMIT_ANON_PER_MIN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3f2c776cb54b",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 72,
+          "message": "Object Literal Property name `PLAYGROUND_RATE_LIMIT_ANON_PER_DAY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bc21a6ea8f56",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 73,
+          "message": "Object Literal Property name `PLAYGROUND_RATE_LIMIT_AUTHED_PER_MIN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "718e0cc78e69",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 74,
+          "message": "Object Literal Property name `PLAYGROUND_RATE_LIMIT_AUTHED_PER_DAY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "016d5fa421ef",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 75,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bfc6e424b13e",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 76,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4f01d240fb9a",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 77,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e3985bea33f9",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 78,
+          "message": "Object Literal Property name `PLAYGROUND_DAILY_QUOTA_GLOBAL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0027095a62d7",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 79,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5831dd4a313e",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 80,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bd2e2da512fe",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 81,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "af44fdf18ece",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 82,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "06a17cabafd0",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 83,
+          "message": "Object Literal Property name `TURNSTILE_SECRET_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7c702c201198",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 84,
+          "message": "Object Literal Property name `TURNSTILE_SITE_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "aa2046c006cd",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 85,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6362be36c33a",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 86,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4754306fb943",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 87,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e207eff616a0",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 88,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0272a78aae07",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 89,
+          "message": "Object Literal Property name `METRICS_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0987032403c9",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config.ts",
+          "line": 92,
+          "message": "lines for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2c4e42ad33e8",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config.ts",
+          "line": 92,
+          "message": "statements for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5de392cb5798",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config.ts",
+          "line": 92,
+          "message": "parameters for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "766a6b269317",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config.ts",
+          "line": 92,
+          "message": "maxControlNesting for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b788a61fe0e8",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 93,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ee9742bfb4a4",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 94,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d693b7771711",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 95,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "00fd9db89495",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 96,
+          "message": "Object Literal Property name `METRICS_TOKEN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bf9d10fd6ff1",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 97,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dbe36efdcc7e",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config.ts",
+          "line": 98,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4ec07e546324",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config.ts",
+          "line": 99,
+          "message": "Object Literal Property name `SCROLL_FRAME_ORIGINS` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "env-flags-cannot-turn-off",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "be94bab42436",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 29,
+          "message": "NEWSLETTER_DOUBLE_OPT_IN arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "d8c895fda410",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 45,
+          "message": "S3_FORCE_PATH_STYLE arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        },
+        {
+          "key": "6da9e08d47f0",
+          "rule": "no-uncoerced-request-input",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 67,
+          "message": "SEARCH_HIGHLIGHT_ENABLED arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "aeaee84277ce",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 4,
+          "message": "Object Literal Property name `NODE_ENV` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "60425a66eadc",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 7,
+          "message": "Object Literal Property name `PORT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ec8d105ae6c7",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 8,
+          "message": "Object Literal Property name `DATABASE_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4738e27ba8c7",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 9,
+          "message": "Object Literal Property name `REDIS_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6379119b4111",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 10,
+          "message": "Object Literal Property name `JWT_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2a810b69825d",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 11,
+          "message": "Object Literal Property name `JWT_EXPIRES_IN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b8935cf0f150",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 12,
+          "message": "Object Literal Property name `JWT_REFRESH_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1354419a4461",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 13,
+          "message": "Object Literal Property name `JWT_REFRESH_EXPIRES_IN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e7ae4f4e87c1",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 14,
+          "message": "Object Literal Property name `CORS_ORIGINS` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3c91b80a0db5",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "parameters for <anonymous>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "648585dd8c53",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "statements for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7a92ee9a4c4a",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "lines for <anonymous>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7b50271f64f6",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "parameters for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "88dfe2b71211",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "statements for <anonymous>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a0f9e595cc4d",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "lines for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ad300c294bb7",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "maxControlNesting for <anonymous>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bdcea602ea45",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 17,
+          "message": "maxControlNesting for <anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "64c36d213267",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 18,
+          "message": "Object Literal Property name `THROTTLE_TTL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e620f11aa1d5",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 19,
+          "message": "Object Literal Property name `THROTTLE_LIMIT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "202cced4ad38",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 20,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b57036c2c8c4",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 21,
+          "message": "Object Literal Property name `RESEND_API_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "321433df2855",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 22,
+          "message": "Object Literal Property name `MAIL_FROM` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4a3a4556548d",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 23,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3ecad5fe0031",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 24,
+          "message": "Object Literal Property name `STRIPE_SECRET_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ddfe1686fc6e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 25,
+          "message": "Object Literal Property name `STRIPE_WEBHOOK_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "542c345aabbb",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 26,
+          "message": "Object Literal Property name `STRIPE_CURRENCY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bb2c29bf2f2a",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 27,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "326a71bd2159",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 28,
+          "message": "Object Literal Property name `NEWSLETTER_PROVIDER` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "327a755c7e3a",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 29,
+          "message": "Object Literal Property name `NEWSLETTER_DOUBLE_OPT_IN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cf1e72788861",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 30,
+          "message": "Object Literal Property name `MAILCHIMP_API_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b69e254f051c",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 31,
+          "message": "Object Literal Property name `MAILCHIMP_AUDIENCE_ID` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9c44f383fa7c",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 32,
+          "message": "Object Literal Property name `MAILCHIMP_WEBHOOK_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "71f05f87ec9e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 33,
+          "message": "Object Literal Property name `KLAVIYO_API_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3184a9e27051",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 34,
+          "message": "Object Literal Property name `KLAVIYO_LIST_ID` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dbd821733d33",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 35,
+          "message": "Object Literal Property name `KLAVIYO_WEBHOOK_SECRET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9e08954e35a5",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 36,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "33c5d4408af0",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 37,
+          "message": "Object Literal Property name `PUBLIC_WEB_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a59dde94db6e",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 38,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "81acbd636f6e",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 39,
+          "message": "Object Literal Property name `S3_ENDPOINT` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4a9f9dc76fe0",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 40,
+          "message": "Object Literal Property name `S3_ACCESS_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "84e2dd1d0f68",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 41,
+          "message": "Object Literal Property name `S3_SECRET_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "26e5bbeaacdd",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 42,
+          "message": "Object Literal Property name `S3_BUCKET` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "02ed99850470",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 43,
+          "message": "Object Literal Property name `S3_REGION` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "092e9fe4f700",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 44,
+          "message": "Object Literal Property name `S3_PUBLIC_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "06efc23f9cea",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 45,
+          "message": "Object Literal Property name `S3_FORCE_PATH_STYLE` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0b1d13793be1",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 46,
+          "message": "Object Literal Property name `UPLOAD_MAX_BYTES` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8215eda451e7",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 47,
+          "message": "Object Literal Property name `UPLOAD_ALLOWED_MIMES` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0b13a401fb3c",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 50,
+          "message": "parameters for <anonymous#2>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1377e34b5427",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 50,
+          "message": "lines for <anonymous#2>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bb29dba52501",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 50,
+          "message": "maxControlNesting for <anonymous#2>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d204436368c3",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 50,
+          "message": "statements for <anonymous#2>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "39008e940792",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 53,
+          "message": "lines for <anonymous#2>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "73f0e8ff621c",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 53,
+          "message": "statements for <anonymous#2>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e53963e8a803",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 53,
+          "message": "maxControlNesting for <anonymous#2>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ed91127b6431",
+          "rule": "structure/function-structure",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 53,
+          "message": "parameters for <anonymous#2>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ce4ac9da2ad3",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 56,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8f0eea4ab105",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 57,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2189c7097361",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 58,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e01fd7251d1d",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 59,
+          "message": "Object Literal Property name `SEARCH_PROVIDER` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4292ab50d3d7",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 60,
+          "message": "Object Literal Property name `SEARCH_FTS_LANGUAGE` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "19c8c9bcc67f",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 61,
+          "message": "Object Literal Property name `SEARCH_MAX_QUERY_LENGTH` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "86c54379b0c8",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/api/src/config/configuration.ts",
+          "line": 67,
+          "message": "Object Literal Property name `SEARCH_HIGHLIGHT_ENABLED` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "response-schemas-stay-silent",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

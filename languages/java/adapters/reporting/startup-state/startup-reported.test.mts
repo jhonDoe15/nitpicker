@@ -184,7 +184,7 @@ ${BEAN}public class Lark { static int spotted; ${HOOK} void poised() {
     expect(kept(files, probes)).toEqual(markers(probes));
   });
 
-  it('keeps every Play start job, which may schedule itself again', () => {
+  it('keeps a Play start job that schedules itself again, and no other', () => {
     const job = (name: string, body: string): string => `package quokka;
 @play.jobs.OnApplicationStart
 public class ${name} extends play.jobs.Job {
@@ -196,13 +196,12 @@ public class ${name} extends play.jobs.Job {
 }
 `;
     const files = { 'Kettle.java': job('Kettle', 'in(30);'), 'Tandemo.java': job('Tandemo', '') };
-    const probes = ['Kettle', 'Tandemo'].map((name): Probe => [
-      'write',
-      `${name}.java`,
-      'gear = String',
-    ]);
+    const probes: Probe[] = [
+      ['write', 'Kettle.java', 'gear = String'],
+      ['write', 'Tandemo.java', 'gear = String'],
+    ];
 
-    expect(kept(files, probes)).toEqual(markers(probes));
+    expect(kept(files, probes)).toEqual(markers(probes.slice(0, 1)));
   });
 
   it('keeps a hook that may hand work to another thread, each way on its own', () => {

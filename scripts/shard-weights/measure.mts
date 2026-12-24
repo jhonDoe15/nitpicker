@@ -126,7 +126,7 @@ function readCosts(file: string): { costs: Seconds } {
 function parseOptions(argv: readonly string[]): Options {
   const pairs = Array.from(
     { length: Math.ceil(argv.length / 2) },
-    (_, pair) => [argv[pair * 2] ?? '', argv[pair * 2 + 1]] as const,
+    (_, pair) => [String(argv[pair * 2]), argv[pair * 2 + 1]] as const,
   );
   const values = new Map(
     pairs
@@ -169,11 +169,8 @@ function fixtureProject(
   if (!isFixtureKind(kind)) {
     throw new Error('Pass --project <dir> or --fixture self|consumer|generated');
   }
-  const temporary =
-    options.keep === undefined
-      ? mkdtempSync(path.join(tmpdir(), `nitpicker-weights-${kind}-`))
-      : undefined;
-  const project = options.keep ?? temporary ?? '';
+  const project = options.keep ?? mkdtempSync(path.join(tmpdir(), `nitpicker-weights-${kind}-`));
+  const temporary = options.keep === undefined ? project : undefined;
   mkdirSync(project, { recursive: true });
   buildFixture(kind, project, shell);
   return { project, temporary };
