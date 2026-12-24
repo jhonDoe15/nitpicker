@@ -14,6 +14,7 @@ export const HYGIENE_RULE_IDS = {
   migrationHardcodedName: 'migration-hardcoded-name',
   migrationChanged: 'migration-changed',
   migrationNotNull: 'migration-not-null',
+  persistedEnumChanged: 'persisted-enum-changed',
   startSchemaPush: 'start-schema-push',
   foreignKeyIndex: 'foreign-key-index',
   fieldLimitMismatch: 'field-limit-mismatch',
@@ -134,6 +135,13 @@ export const HYGIENE_RULES: RuleEntry[] = [
     check: REPOSITORY_HYGIENE,
     limit:
       'a bounded string column (`VARCHAR(n)`, `@Column(length = n)`, Prisma `@db.VarChar(n)`, TypeORM, Drizzle, SQLAlchemy, GORM) written from a request with no validation bound at or below `n`, a validation bound or pattern that admits more than the column holds, or an OpenAPI or JSON Schema bound that disagrees with the validation of the same field',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.persistedEnumChanged,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'an enum that a JPA entity stores, changed so that stored rows read as another constant or no longer load, with no migration of the change rewriting the column',
     enforcedBy: EVERY_LANGUAGE,
   },
   {

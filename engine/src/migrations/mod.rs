@@ -7,6 +7,7 @@ mod sql;
 
 use crate::cli::args;
 use crate::engine::report;
+use crate::persisted::{self, Source};
 use layout::{Migration, Runner};
 use scope::Config;
 use serde_json::{Map, Value, json};
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 const PASS: &str = "migrations";
 
 struct Tree {
+    sources: Vec<Source>,
     migrations: Vec<changed::Version>,
     configs: Vec<Config>,
 }
@@ -46,6 +48,16 @@ fn tree(root: &str, list: &str) -> Tree {
             })
         })
         .collect();
+    let sources = names
+        .iter()
+        .filter(|name| is_source(name))
+        .filter_map(|name| {
+            Some(Source {
+                path: name.clone(),
+                text: read(name)?,
+            })
+        })
+        .collect();
     let mut migrations: Vec<changed::Version> = names
         .iter()
         .filter_map(|name| layout::migration(name))
@@ -61,9 +73,38 @@ fn tree(root: &str, list: &str) -> Tree {
         .collect();
     migrations.sort_by(|left, right| layout::order(&left.migration, &right.migration));
     Tree {
+        sources,
         migrations,
         configs,
     }
+}
+
+fn is_source(name: &str) -> bool {
+    !layout::in_tests(name)
+        && !name.contains("src/test/")
+        && [".java", ".sql", ".xml", ".yaml", ".yml"]
+            .iter()
+            .any(|end| name.ends_with(end))
+}
+
+fn enums(base: &Tree, head: &Tree) -> Vec<Value> {
+    let old: std::collections::HashMap<&str, &str> = base
+        .sources
+        .iter()
+        .map(|source| (source.path.as_str(), source.text.as_str()))
+        .collect();
+    let changes: Vec<&Source> = head
+        .sources
+        .iter()
+        .filter(|source| old.get(source.path.as_str()) != Some(&source.text.as_str()))
+        .filter(|source| {
+            !source.path.ends_with(".java") || layout::migration(&source.path).is_some()
+        })
+        .collect();
+    persisted::findings(&base.sources, &head.sources, &changes)
+        .iter()
+        .map(|found| finding(&found.file, persisted::RULE, found.line, &found.message))
+        .collect()
 }
 
 fn uses_sqlx(configs: &[Config], path: &str) -> bool {
@@ -164,6 +205,7 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
 pub fn findings(base: (&str, &str), head: (&str, &str)) -> Vec<Value> {
     let (base, head) = (tree(base.0, base.1), tree(head.0, head.1));
     let mut found = not_null(&base, &head);
+    found.extend(enums(&base, &head));
     let edits = changed::changed(&base.migrations, &head.migrations);
     let tolerated = |change: &changed::Changed| {
         let flyway = base.migrations.iter().any(|old| {
