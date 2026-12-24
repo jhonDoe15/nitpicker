@@ -3,7 +3,7 @@
   "language": "java",
   "runner": "effects",
   "rules": ["StaticIoAccess"],
-  "expect": "Reports a Spring component that does database, remote or message I/O through a static method or a static instance of its own module, which no other engine rule reports. Nothing for pure static helpers or for a static method that is handed the client. No wrong reports. Not compared with the Java tools: the Java gate comparison, which builds the sample, was not run.",
+  "expect": "Reports a Spring component that does database, remote or message I/O through a static method or a static instance of its own module, which the other effects rules do not report. Nothing for pure static helpers or for a static method that is handed the client. No wrong reports. Not compared with the Java tools: the Java gate comparison, which builds the sample, was not run.",
   "cases": [
     {
       "name": "xxl-job-admin",

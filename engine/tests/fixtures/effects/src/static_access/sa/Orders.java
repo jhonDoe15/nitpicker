@@ -10,7 +10,13 @@ public class Orders {
     private static final HttpClient OWN = HttpClient.newHttpClient();
     private final HttpClient injected;
 
-    public Orders(HttpClient injected) {
+    private final Store rows;
+
+    private final Table table;
+
+    public Orders(HttpClient injected, Store rows, Table table) {
+        this.table = table;
+        this.rows = rows;
         this.injected = injected;
     }
 
@@ -46,6 +52,29 @@ public class Orders {
                 throw new IllegalStateException(failure);
             }
         });
+    }
+
+    void cycleFirst(HttpRequest request) throws Exception {
+        Cycle.first(request, 1);
+    }
+
+    void cycleSecond(HttpRequest request) throws Exception {
+        Cycle.second(request, 1);
+    }
+
+    void handedToStaticHolder(HttpRequest request) throws Exception {
+        Handed.SENDER.send(injected, request);
+        Ops.OP.run(rows);
+        Ops.TABLE.run(table);
+        Handed.stored(rows);
+        Handed.throughEnum(injected, request);
+        Handed.wrapping(injected, request);
+        Handed.orElse(injected, request);
+    }
+
+    void replaceable(HttpRequest request) throws Exception {
+        Seam.settable(request);
+        Seam.perThread(request);
     }
 
     void freshClient(HttpRequest request) throws Exception {

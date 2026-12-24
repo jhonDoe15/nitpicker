@@ -32,7 +32,7 @@ function baseState({ method, field, reader }: BaseStateFact): string {
 
 function staticAccess({ method, holder, kind, path }: StaticAccessFact): string {
   return [
-    `Make what ${code(holder)} holds a bean and inject it:`,
+    `Inject what does this I/O instead of reaching it through ${code(holder)}:`,
     `${code(`${method}()`)} ${callPath(path)}, which reaches ${kind} I/O through a static field,`,
     'so no constructor shows the dependency and no test or configuration can replace it.',
   ].join(' ');

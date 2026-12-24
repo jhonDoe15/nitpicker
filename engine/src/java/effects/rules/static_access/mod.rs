@@ -1,18 +1,20 @@
 //! `StaticIoAccess` (#5059): a Spring component does database, remote or message I/O through a static method or a
 //! statically held instance of this module, so the dependency is in no constructor and nothing can replace it. The
 //! I/O has to go through state held in a static field: a static method that is handed the client, or builds one for
-//! the call, is left alone.
+//! the call, is left alone, and so is a call that is handed a client, a `ThreadLocal`, or a static field a
+//! non-private method sets from its parameter.
+mod values;
+
 use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::code::opcodes::{ARETURN, GETFIELD, GETSTATIC, INVOKESTATIC};
+use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::races::beans;
-use crate::java::effects::flow::method::{MethodFlow, Sources};
-use crate::java::effects::flow::origins::Origins;
+use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{Program, is_abstract};
 use crate::java::effects::kinds::summaries::{Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
 use crate::java::effects::report::Report;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -24,19 +26,37 @@ struct Access<'a> {
     program: &'a Program,
     summaries: &'a Summaries,
     through: HashMap<(String, bool), bool>,
+    open: HashSet<(String, bool)>,
+    cut: bool,
 }
 
 fn top_level(name: &str) -> &str {
     name.split_once('$').map_or(name, |(outer, _)| outer)
 }
 
+/// Whether the method is static, or is the body of a lambda written in static methods only.
+fn static_context(flow: &MethodFlow) -> bool {
+    let name = &*flow.def().name;
+    let written_in = match name.strip_prefix("lambda$") {
+        Some(rest) => rest.split('$').next(),
+        None => name.split_once("$lambda").map(|(outer, _)| outer),
+    };
+    let Some(outer) = written_in else { return flow.def().access & ACC_STATIC != 0 };
+    match outer {
+        "static" => true,
+        "new" => false,
+        _ => {
+            let mut same = flow.owner.class.methods.iter().filter(|method| *method.name == *outer).peekable();
+            same.peek().is_some() && same.all(|method| method.access & ACC_STATIC != 0)
+        }
+    }
+}
+
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let mut access = Access { program, summaries, through: HashMap::new() };
+    let mut access = Access { program, summaries, through: HashMap::new(), open: HashSet::new(), cut: false };
     for flow in program.all() {
-        let def = flow.def();
-        let static_context = def.access & ACC_STATIC != 0 && !def.name.contains("lambda$");
         let component = beans::stereotype(&program.index, &flow.owner.class);
-        if flow.external || static_context || !component || !flow.analyzed() {
+        if flow.external || !component || !flow.analyzed() || static_context(&flow) {
             continue;
         }
         for index in 0..flow.len() {
@@ -61,16 +81,27 @@ impl Access<'_> {
 
     /// The other class of this module whose static member gives the call its I/O.
     fn holder(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>) -> Option<Arc<str>> {
+        if self.handed(flow, index) {
+            return None;
+        }
         let (holder, through) = if flow.is(index, INVOKESTATIC) {
             (call.owner.clone(), self.through(call, false, 0))
         } else {
-            let holder = self.from_static(flow, flow.receiver(index), 0)?;
-            let through = self.without_body(call) || self.through(call, true, 0);
-            (holder, through)
+            let holder = self.from_static(flow, flow.receiver(index))?;
+            (holder, self.without_body(call) || self.through(call, true, 0))
         };
         let mine = top_level(&holder) == top_level(flow.owner_name())
             || self.program.index.is_subtype(flow.owner_name(), &holder);
         (through && !mine && self.ours(&holder)).then_some(holder)
+    }
+
+    fn ours(&self, class: &str) -> bool {
+        self.program.index.node(class).is_some() && !self.program.index.is_external(class)
+    }
+
+    fn body(&self, call: &Member) -> Option<Rc<MethodFlow>> {
+        let (declaring, method) = self.program.declaration(&call.owner, &call.name, &call.desc)?;
+        self.program.body(&declaring, method)
     }
 
     /// Whether no body says what the call works on: a library, interface or abstract method.
@@ -80,77 +111,42 @@ impl Access<'_> {
             .is_none_or(|(declaring, method)| is_abstract(declaring.method(method)))
     }
 
-    fn ours(&self, class: &str) -> bool {
-        self.program.index.node(class).is_some() && !self.program.index.is_external(class)
-    }
-
-    /// Whether a value comes out of a static field of this module, directly, through an accessor or through calls on
-    /// what came out; the class that has the field or the accessor.
-    fn from_static(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>, depth: usize) -> Option<Arc<str>> {
-        if depth > CHAIN {
-            return None;
-        }
-        Origins::new(flow).identity(value).terminals.items().iter().find_map(|at| {
-            let at = *at as usize;
-            if flow.is(at, GETSTATIC) {
-                return flow.field(at).map(|field| field.owner.clone()).filter(|owner| self.ours(owner));
-            }
-            let call = flow.call(at)?;
-            if !flow.is(at, INVOKESTATIC) {
-                return self.from_static(flow, flow.receiver(at), depth + 1);
-            }
-            (self.ours(&call.owner) && self.gives_static(call)).then(|| call.owner.clone())
-        })
-    }
-
-    /// Whether a static method returns what a static field of this module holds.
-    fn gives_static(&self, call: &Member) -> bool {
-        let Some(body) = self.body(call) else { return false };
-        let origins = Origins::new(&body);
-        (0..body.len()).filter(|at| body.is(*at, ARETURN)).any(|at| {
-            origins.identity(body.top(at)).terminals.items().iter().any(|from| body.is(*from as usize, GETSTATIC))
-        })
-    }
-
-    fn body(&self, call: &Member) -> Option<Rc<MethodFlow>> {
-        let (declaring, method) = self.program.declaration(&call.owner, &call.name, &call.desc)?;
-        self.program.body(&declaring, method)
-    }
-
     /// Whether the method does I/O on state held statically: a static field, or, when it runs on a statically held
-    /// instance, that instance's own fields.
+    /// instance, that instance's own fields. A `false` that rests on a method still being looked at, or on the depth
+    /// limit, is not kept.
     fn through(&mut self, call: &Member, held: bool, depth: usize) -> bool {
         let key = (format!("{}.{}{}", call.owner, call.name, call.desc), held);
         if let Some(known) = self.through.get(&key) {
             return *known;
         }
-        let Some(body) = self.body(call).filter(|body| body.analyzed() && depth <= CHAIN) else { return false };
-        self.through.insert(key.clone(), false);
-        let found = (0..body.len()).any(|at| {
-            let Some(next) = body.call(at) else { return false };
-            if self.io(&body, at, next).is_none() {
-                return false;
-            }
-            if body.is(at, INVOKESTATIC) {
-                return self.through(next, false, depth + 1);
-            }
-            let receiver = body.receiver(at);
-            self.from_static(&body, receiver, 0).is_some()
-                || held && self.own_field(&body, body.receiver(at))
-                || held && self.is_this(&body, body.receiver(at)) && self.through(next, true, depth + 1)
-        });
-        self.through.insert(key, found);
+        if depth > CHAIN || self.open.contains(&key) {
+            self.cut = true;
+            return false;
+        }
+        let Some(body) = self.body(call).filter(|body| body.analyzed()) else { return false };
+        let before = std::mem::replace(&mut self.cut, false);
+        self.open.insert(key.clone());
+        let found = (0..body.len()).any(|at| self.site(&body, at, held, depth));
+        self.open.remove(&key);
+        if found || !self.cut {
+            self.through.insert(key, found);
+        }
+        self.cut |= before;
         found
     }
 
-    fn is_this(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
-        flow.def().access & ACC_STATIC == 0 && Origins::new(flow).identity(value).parameters.contains(0)
-    }
-
-    /// Whether a value comes out of a field of `this`, directly or through calls on what came out.
-    fn own_field(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
-        Origins::new(flow).depends_on(value, |at| {
-            flow.is(at, GETFIELD) && flow.operands(at).first().is_some_and(|object| self.is_this(flow, Some(object)))
-        })
+    fn site(&mut self, body: &Rc<MethodFlow>, at: usize, held: bool, depth: usize) -> bool {
+        let Some(next) = body.call(at) else { return false };
+        if self.io(body, at, next).is_none() || self.handed(body, at) {
+            return false;
+        }
+        if body.is(at, INVOKESTATIC) {
+            return self.through(next, false, depth + 1);
+        }
+        if self.from_static(body, body.receiver(at)).is_some() {
+            return self.without_body(next) || self.through(next, true, depth + 1);
+        }
+        held && (self.own_field(body, body.receiver(at))
+            || self.is_this(body, body.receiver(at)) && self.through(next, true, depth + 1))
     }
 }

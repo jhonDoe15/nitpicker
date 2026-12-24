@@ -28,6 +28,9 @@ fn only_io_through_statically_held_state_is_reported() {
         .collect();
     found.sort();
     let expected = [
+        ("Composed.send", "Https", "remote"),
+        ("Orders.cycleFirst", "Cycle", "remote"),
+        ("Orders.cycleSecond", "Cycle", "remote"),
         ("Orders.inLambda", "Https", "remote"),
         ("Orders.singleton", "Gateway", "remote"),
         ("Orders.staticClient", "Https", "remote"),
