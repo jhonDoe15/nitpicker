@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { SQL_STRING_BUILDING } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
@@ -62,7 +63,7 @@ function callSink(code: string, offset: number): boolean {
     return false;
   }
   const call = CALL_BEFORE.exec(code.slice(0, open + 1));
-  return call !== null && isSinkCall(call[1], call[2] ?? '');
+  return call !== null && isSinkCall(call[1], textOf(call[2]));
 }
 
 function variableSink(code: string, name: string): boolean {
@@ -75,7 +76,7 @@ function variableSink(code: string, name: string): boolean {
     const call = CALL_BEFORE.exec(code.slice(0, open + 1));
     const { parts } = splitArguments(code, open);
     const isArgument = parts.some((part) => code.slice(part.start, part.end).trim() === name);
-    return call !== null && isArgument && isSinkCall(call[1], call[2] ?? '');
+    return call !== null && isArgument && isSinkCall(call[1], textOf(call[2]));
   });
 }
 
@@ -83,7 +84,7 @@ function sinkOf(scanned: Scanned, start: number): boolean {
   const assigned = ASSIGNED_BEFORE.exec(scanned.code.slice(0, start));
   return (
     callSink(scanned.code, start) ||
-    (assigned !== null && variableSink(scanned.code, assigned[1] ?? ''))
+    (assigned !== null && variableSink(scanned.code, textOf(assigned[1])))
   );
 }
 

@@ -1,6 +1,6 @@
 {
   "id": "migration-changed",
-  "comparedWith": "every other engine rule",
+  "comparedWith": "every other engine rule, and what the gate reports with repository-hygiene",
   "status": "supported",
   "reasons": [],
   "counts": {

@@ -8148,6 +8148,96 @@
   103
  ],
  [
+  "no-weak-hash/97.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  80,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  97
+ ],
+ [
+  "no-weak-hash/98.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  85,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  102
+ ],
+ [
+  "no-weak-hash/99.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  80,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  97
+ ],
+ [
+  "no-weak-hash/100.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  99,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  116
+ ],
+ [
+  "no-weak-hash/101.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  109,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  126
+ ],
+ [
+  "no-weak-hash/102.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  116,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  133
+ ],
+ [
+  "no-weak-hash/103.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  108,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  125
+ ],
+ [
+  "no-weak-hash/104.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  124,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  141
+ ],
+ [
+  "no-weak-hash/105.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  100,
+  "sha1 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  118
+ ],
+ [
+  "no-weak-hash/106.ts",
+  "nitpicker/no-weak-hash",
+  1,
+  99,
+  "md5 is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+  1,
+  129
+ ],
+ [
   "require-client-timeout/39.ts",
   "nitpicker/require-client-timeout",
   1,

@@ -3,7 +3,8 @@ export type FormFinding = {
   readonly rule: string;
   readonly message?: string | undefined;
   readonly path?: string | undefined;
-  readonly location?: { readonly line?: number | undefined } | undefined;
+  readonly location?:
+    { readonly line?: number | undefined; readonly column?: number | undefined } | undefined;
 };
 type OwnerSite = {
   readonly owner?: string | undefined;

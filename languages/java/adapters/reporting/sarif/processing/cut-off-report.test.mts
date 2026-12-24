@@ -117,3 +117,12 @@ describe('a PMD report that was cut off while writing a processing error', () =>
     );
   });
 });
+
+describe('a cut after the last whole error', () => {
+  it('stops at the end of that error, whatever older errors follow', () => {
+    const whole = '            { "message": { "text": "First" } }]';
+    const stale = ' tail of an older report "message": { "text": "Older"';
+
+    expect(messageTextOf(cutOffSarifReport(`${HEAD}${whole}${stale}`))).toBe('First');
+  });
+});

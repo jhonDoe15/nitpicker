@@ -21,6 +21,7 @@ import {
   packageSource,
   weakNamedImports,
 } from './hash-sources.mts';
+import { derivesStableKey } from './stable/stable-key.mts';
 
 type MessageIds = 'weakHash' | 'weakHmac' | 'weakPackage';
 type Reported = { readonly algorithm: string; readonly hmac: boolean };
@@ -40,7 +41,7 @@ function reportedAtProperty(scope: Scope, leaf: TSESTree.Node): boolean {
 }
 
 function report({ context }: Scope, node: TSESTree.Node, { algorithm, hmac }: Reported): void {
-  if (hmac && !isMessageDigest(algorithm)) {
+  if (hmac ? !isMessageDigest(algorithm) : derivesStableKey(context.sourceCode, node)) {
     return;
   }
   const messageId = hmac ? 'weakHmac' : 'weakHash';

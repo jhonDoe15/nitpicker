@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, literalAt } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -39,7 +40,10 @@ export function cookiePrefixes(scanned: Scanned): { rule: string; offset: number
 
 function localLookups(code: string): { rule: string; offset: number }[] {
   return [...code.matchAll(LOCAL_EXTENSION)].flatMap((declared) => {
-    const uses = new RegExp(String.raw`${TABLE}${escapeRegExp(declared[1] ?? '')}\s*[\]),]`, 'gi');
+    const uses = new RegExp(
+      String.raw`${TABLE}${escapeRegExp(textOf(declared[1]))}\s*[\]),]`,
+      'gi',
+    );
     const from = declared.index + declared[0].length;
     return [...code.slice(from).matchAll(uses)].map((use) => ({
       rule: RULE,

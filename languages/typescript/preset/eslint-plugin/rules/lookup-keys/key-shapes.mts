@@ -9,14 +9,18 @@ import {
 const DELIMITER = /^[^\p{L}\p{N}\s]{1,2}$/u;
 const MIN_PARTS = 2;
 
+function isDelimiterText(text: string): boolean {
+  return !text.includes('\0') && DELIMITER.test(text);
+}
+
 function isDelimiter(node: TSESTree.Node): boolean {
-  return DELIMITER.test(stringValue(node) ?? '');
+  return isDelimiterText(stringValue(node) ?? '');
 }
 
 function templateParts(node: TSESTree.TemplateLiteral): readonly TSESTree.Node[] | undefined {
   const separated = node.quasis.some(
     (quasi, index) =>
-      index > 0 && index < node.quasis.length - 1 && DELIMITER.test(quasi.value.cooked ?? ''),
+      index > 0 && index < node.quasis.length - 1 && isDelimiterText(quasi.value.cooked ?? ''),
   );
   return separated && node.expressions.length >= MIN_PARTS ? node.expressions : undefined;
 }

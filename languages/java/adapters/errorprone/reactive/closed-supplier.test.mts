@@ -96,3 +96,21 @@ describe('a stream that stays reported', () => {
     expect(flagged(body, { header: 'import my.Flux;\n' })).toBe(false);
   });
 });
+
+describe('a cleanup that is no lambda', () => {
+  it('does not close the stream', () => {
+    expect(flagged('Flux.using(() -> Files.list(dir), Flux::fromStream, cleanup)')).toBe(false);
+  });
+
+  it('does not spare a supplier that returns nothing', () => {
+    expect(flagged('Flux.using(() -> { Files.list(dir); }, Flux::fromStream, Stream::close)')).toBe(
+      false,
+    );
+  });
+});
+
+describe('a supplier that is no lambda', () => {
+  it('is not spared', () => {
+    expect(flagged('Flux.using(Files.list(dir), Flux::fromStream, Stream::close)')).toBe(false);
+  });
+});

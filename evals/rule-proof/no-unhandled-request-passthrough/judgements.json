@@ -1,0 +1,26 @@
+{
+  "9e45d5d726b3": {
+    "verdict": "true",
+    "reason": "The setup listens with 'warn'; unmatched fetches reached localhost and broke the run, which upstream fixed by switching to 'error'."
+  },
+  "7c3a79b01fb4": {
+    "verdict": "unrelated",
+    "reason": "Says the setup call runs at module load, not what the call lets through."
+  },
+  "72352a6bfe55": {
+    "verdict": "unrelated",
+    "reason": "About a comment on the line."
+  },
+  "1efe32ac0cfd": {
+    "verdict": "true",
+    "reason": "listen() with no options in the test setup: unmatched requests go to the network."
+  },
+  "4db6bfd783c0": {
+    "verdict": "true",
+    "reason": "listen() with no options in the test setup: unmatched requests go to the network."
+  },
+  "a67b44770da4": {
+    "verdict": "true",
+    "reason": "listen() with no options in the test setup: unmatched requests go to the network."
+  }
+}

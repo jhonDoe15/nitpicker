@@ -7,8 +7,8 @@ import { manifestDirectories } from './dependency-install/members.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
+import { LOCAL_DEPENDENCY_SPECIFIER } from '../../../../shared/patterns/text-patterns.mts';
 
-const LOCAL_SPEC = /^(?:file|link|portal):(?<target>.+)$/u;
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -39,7 +39,9 @@ function manifestTargets(root: string, directory: string): string[] {
   const manifest = parsedManifest(manifestFile);
   return DEPENDENCY_FIELDS.flatMap((field) => Object.values(fieldsOf(fieldOf(manifest, field))))
     .map((spec) =>
-      typeof spec === 'string' ? LOCAL_SPEC.exec(spec)?.groups?.['target'] : undefined,
+      typeof spec === 'string'
+        ? LOCAL_DEPENDENCY_SPECIFIER.exec(spec)?.groups?.['target']
+        : undefined,
     )
     .filter((target) => target !== undefined && !path.isAbsolute(target))
     .map((target) => path.resolve(root, directory, target ?? ''));

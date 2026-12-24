@@ -4,7 +4,9 @@
 use super::raised_fix::raised_timeout_fix;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
+use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use crate::typescript::rules::whole_lists::json_text::is_named_member;
@@ -96,6 +98,27 @@ fn is_factory_call(callee: Node) -> bool {
     member.is_some_and(|member| TEST_FACTORY_MEMBERS.contains(&member.as_ref()))
 }
 
+const RUNNERS: [&str; 6] = ["@jest/globals", "@playwright/test", "bun:test", "mocha", "node:test", "vitest"];
+
+/// Whether the name is declared in the file, or imported from a module that is not a test runner.
+fn is_other_function<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
+    let Some(definition) = defs(env.scopes, callee).into_iter().next() else { return false };
+    let source = definition.node.parent().and_then(|declaration| declaration.node("source")).and_then(|source| source.text("value").map(|value| value.into_owned()));
+    !(definition.kind == DefKind::ImportBinding && source.is_some_and(|source| RUNNERS.contains(&source.as_str())))
+}
+
+fn registers_callback<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {
+    let Some(first) = call.nodes("arguments").first().copied() else { return false };
+    if is_function_node(first) {
+        return true;
+    }
+    defs(env.scopes, first).into_iter().next().is_some_and(|definition| match definition.kind {
+        DefKind::FunctionName => true,
+        DefKind::Variable => definition.node.node("init").is_some_and(is_function_node),
+        _ => false,
+    })
+}
+
 fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
     if let Some(global) = global_timeouts(env, call) {
         return global;
@@ -109,7 +132,7 @@ fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
         return Vec::new();
     }
     let arguments = call.nodes("arguments");
-    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) {
+    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) && (!is_other_function(env, callee) || registers_callback(env, call)) {
         return arguments.get(1).into_iter().flat_map(|argument| argument_timeouts(env, *argument, true)).collect();
     }
     if !(is_test_function(root.as_deref()) && arguments.iter().any(|argument| is_function_node(*argument))) {

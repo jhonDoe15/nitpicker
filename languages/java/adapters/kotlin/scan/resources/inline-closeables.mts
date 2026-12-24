@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNCLOSED_INLINE_RESOURCE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { afterGroup, closingIndex, inImport } from '../kotlin-source.mts';
 import { LOOKBEHIND, chainStart, openedCloseables, segmentBefore } from './closeable-calls.mts';
@@ -106,10 +107,10 @@ function memberEnd(code: string, from: number): number {
 function nextUse(code: string, span: Span): Use {
   const member = NEXT_MEMBER.exec(code.slice(span.end));
   if (member !== null) {
-    if (CLOSING.has(member[1] ?? '')) {
+    if (CLOSING.has(textOf(member[1]))) {
       return { kind: 'owned' };
     }
-    if (MEMBER_WRAPPERS.has(member[1] ?? '')) {
+    if (MEMBER_WRAPPERS.has(textOf(member[1]))) {
       return {
         kind: 'wrapped',
         span: { start: span.start, end: memberEnd(code, span.end + member[0].length) },

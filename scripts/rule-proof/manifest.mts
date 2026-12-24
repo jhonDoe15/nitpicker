@@ -26,6 +26,7 @@ export type Case = {
   readonly patch: string | undefined;
   readonly classpath: readonly Jar[];
   readonly processors: boolean;
+  readonly gateFiles: readonly string[];
 };
 
 export type Language = 'java' | 'typescript' | 'rust';
@@ -38,6 +39,8 @@ export type Proof = {
   readonly runner: Runner;
   readonly command: readonly string[];
   readonly engineArgs: readonly string[];
+  readonly gate: readonly string[];
+  readonly fact: boolean;
   readonly rules: readonly string[];
   readonly cases: readonly Case[];
 };
@@ -60,6 +63,7 @@ const OWN_COMMAND: Readonly<Record<Runner, boolean>> = {
 };
 const COMMIT = /^[0-9a-f]{40}$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
+const ANALYZER = /^[a-z][a-z-]*$/u;
 
 function required(condition: boolean, message: string): void {
   if (!condition) {
@@ -146,6 +150,7 @@ function caseOf(value: unknown): Case {
     patch: patch === undefined ? undefined : inside(textOf(patch), what),
     classpath: listOf(fieldOf(value, 'classpath')).map((jar) => jarOf(jar, what)),
     processors: fieldOf(value, 'processors') === true,
+    gateFiles: textsOf(fieldOf(value, 'gateFiles')).map((file) => inside(file, what)),
   };
   required(/^(?:https|file):\/\//u.test(one.repo), `${what}: repo must be an https URL`);
   required(one.commit !== '', `${what}: commit must be 40 hex digits`);
@@ -174,6 +179,8 @@ export function proofOf(text: string, folder: string): Proof {
     runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`),
     command: textsOf(fieldOf(value, 'command')),
     engineArgs: textsOf(fieldOf(value, 'engineArgs')),
+    gate: textsOf(fieldOf(value, 'gate')),
+    fact: fieldOf(value, 'fact') === true,
     rules: textsOf(fieldOf(value, 'rules')),
     cases: listOf(fieldOf(value, 'cases')).map(caseOf),
   };
@@ -184,6 +191,11 @@ export function proofOf(text: string, folder: string): Proof {
     `${id}: two cases share a name`,
   );
   requireRunner(proof);
+  required(!proof.fact || proof.gate.length === 0, `${id}: a fact is not compared with the gate`);
+  required(
+    proof.gate.every((name) => ANALYZER.test(name)),
+    `${id}: gate takes analyzer names`,
+  );
   return proof;
 }
 

@@ -2,11 +2,13 @@
 //! and as HMAC over MD5.
 mod calls;
 mod sources;
+mod stable_key;
 
 use self::calls::{CRYPTO_JS_WEAK, Finding, Scope, is_hash_property, weak_leaves};
 use self::sources::{
     hmac_package_algorithm, is_hmac_argument, is_hmac_options, is_message_digest, is_weak_package, package_source, weak_named_imports,
 };
+use self::stable_key::derives_stable_key;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::module_values::{bindings_of, is_module_value};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
@@ -31,8 +33,9 @@ fn weak_package(name: &str) -> String {
 
 type Found = Vec<(u32, u32, String)>;
 
-fn report(found: &mut Found, node: Node, algorithm: &str, hmac: bool) {
-    if hmac && !is_message_digest(algorithm) {
+fn report(found: &mut Found, text: &str, node: Node, algorithm: &str, hmac: bool) {
+    let exempt = if hmac { !is_message_digest(algorithm) } else { derives_stable_key(text, node) };
+    if exempt {
         return;
     }
     let message = if hmac { weak_hmac(algorithm) } else { weak_hash(algorithm) };
@@ -62,7 +65,7 @@ impl<'s> Scope<'_, '_, 's> {
             }
         }
         for algorithm in names {
-            report(found, node, &algorithm, finding.hmac);
+            report(found, self.text, node, &algorithm, finding.hmac);
         }
     }
 
@@ -72,7 +75,7 @@ impl<'s> Scope<'_, '_, 's> {
             found.push((node.start(), node.end(), weak_package(source.as_deref().unwrap_or_default())));
         }
         if let Some(algorithm) = hmac_package_algorithm(source.as_deref()) {
-            report(found, node, algorithm, true);
+            report(found, self.text, node, algorithm, true);
         }
     }
 
@@ -89,7 +92,7 @@ impl<'s> Scope<'_, '_, 's> {
             let hmac = !uses.is_empty() && uses.iter().all(|reference| reference.identifier.is("Identifier") && is_hmac_argument(reference.identifier));
             if hmac {
                 let algorithm = imported.strip_prefix("create").unwrap_or(&imported).to_lowercase();
-                report(found, specifier, &algorithm, true);
+                report(found, self.text, specifier, &algorithm, true);
             } else {
                 found.push((specifier.start(), specifier.end(), weak_package(&format!("{imported} from {source}"))));
             }
@@ -108,7 +111,7 @@ impl<'s> Scope<'_, '_, 's> {
         let Some(owner) = node.node("object").map(unwrapped) else { return };
         let algo = owner.is("MemberExpression") && member_name(owner).as_deref() == Some("algo");
         if algo && is_module_value(self.scopes, owner.node("object"), &self.crypto_js) {
-            report(found, node, &algorithm, self.is_crypto_js_hmac_key(node));
+            report(found, self.text, node, &algorithm, self.is_crypto_js_hmac_key(node));
         }
     }
 
@@ -125,7 +128,7 @@ impl<'s> Scope<'_, '_, 's> {
             }
         }
         for algorithm in names {
-            report(found, node, &algorithm, hmac);
+            report(found, self.text, node, &algorithm, hmac);
         }
     }
 }
@@ -133,7 +136,7 @@ impl<'s> Scope<'_, '_, 's> {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
-    let scope = Scope { scopes, crypto: bindings_of(program, CRYPTO_MODULES), crypto_js: bindings_of(program, CRYPTO_JS) };
+    let scope = Scope { scopes, text: context.file.text, crypto: bindings_of(program, CRYPTO_MODULES), crypto_js: bindings_of(program, CRYPTO_JS) };
     let mut found = Vec::new();
     for node in view.nodes() {
         match node.kind() {

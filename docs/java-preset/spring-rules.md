@@ -605,7 +605,8 @@ Elasticsearch modules; the other Spring Data rules know only the JPA annotations
 on interface methods are accepted, because Spring reads them for both proxy kinds.
 `SpringProxySelfCall` matches by name and argument count (a varargs method takes its fixed
 arguments or more). Between overloads of one count, a literal, a primitive or a `String` argument picks
-the one whose parameter types it is exactly, or rules out a primitive, boxed or `String` parameter it
+the one whose parameter types it is exactly, else the most specific one it reaches by widening (`a(int)` before
+`a(long)` for a `short`, `a(Object)` before `a(long)` for an `Integer`, a fixed one before a varargs one), or rules out a primitive, boxed or `String` parameter it
 cannot go to; any other argument type leaves every overload in. It skips a call from a method that already runs in a
 transaction (`@Transactional` on the method, or on the class for a method that is not private; not one with
 `SUPPORTS`, `NOT_SUPPORTED` or `NEVER` propagation) to a `@Transactional` method that would only join it:

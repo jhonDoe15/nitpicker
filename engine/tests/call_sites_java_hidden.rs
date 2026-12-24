@@ -99,3 +99,89 @@ fn a_future_has_no_catch_and_other_files_need_not_be_utf8() {
     assert_eq!(each(&facts, "A.later", "catch"), [Value::Null]);
     assert_eq!(function(&facts, "A.named")["incomplete"], "named in another file");
 }
+
+fn reason(facts: &Value, name: &str) -> String {
+    function(facts, name)["incomplete"].as_str().unwrap_or("complete").to_string()
+}
+
+#[test]
+fn a_project_interface_method_holds_the_calls_to_all_its_implementations() {
+    let source = "interface Store { String load(int id); }\n\
+                  class Db implements Store { @Override public String load(int id) { return \"\"; } }\n\
+                  class Cache implements Store { public String load(int key) { return \"\"; } }\n\
+                  class Use { void f(Store s, Db d) {\n\
+                  s.load(1);\n\
+                  d.load(2);\n\
+                  new Cache().load(3);\n\
+                  } }\n";
+    let facts = facts(source, None);
+    assert_eq!(reason(&facts, "Store.load"), "complete");
+    assert_eq!(each(&facts, "Store.load", "line"), [json!(5), json!(6), json!(7)]);
+    for joined in ["Db.load", "Cache.load"] {
+        assert_eq!(reason(&facts, joined), "judged with the method it implements");
+        assert_eq!(each(&facts, joined, "line"), Vec::<Value>::new());
+    }
+}
+
+#[test]
+fn a_family_the_framework_or_a_library_may_call_stays_unknown() {
+    let source = "interface Job { void run(); }\n\
+                  class Timed implements Job { @Scheduled public void run() {} }\n\
+                  interface Text { String toString(); }\n\
+                  interface Task extends Runnable { void run(); }\n\
+                  interface Sink { void put(int x); }\n\
+                  class Both implements Sink { public void put(int x) {} public void put(long x) {} }\n\
+                  class Plain { @Override public void missing() {} }\n";
+    let facts = facts(source, None);
+    assert_eq!(reason(&facts, "Job.run"), "annotated");
+    assert_eq!(reason(&facts, "Timed.run"), "annotated");
+    assert_eq!(reason(&facts, "Task.run"), "overrides");
+    assert_eq!(reason(&facts, "Text.toString"), "overrides");
+    assert_eq!(reason(&facts, "Sink.put"), "complete");
+    assert_eq!(reason(&facts, "Plain.missing"), "overrides");
+}
+
+#[test]
+fn a_service_annotation_alone_adds_no_caller() {
+    let source = "@Service class Orders { void place() {} public void close() {} }\n\
+                  @Entity class Pet { void addVisit() {} public String getName() { return \"\"; } }\n\
+                  @Path(\"/x\") class Api { public void list() {} }\n";
+    let facts = facts(source, None);
+    assert_eq!(reason(&facts, "Orders.place"), "complete");
+    assert_eq!(reason(&facts, "Orders.close"), "called by a framework or tool");
+    assert_eq!(reason(&facts, "Pet.addVisit"), "complete");
+    assert_eq!(reason(&facts, "Pet.getName"), "bean accessor");
+    assert_eq!(reason(&facts, "Api.list"), "called by a framework or tool");
+}
+
+#[test]
+fn generated_accessors_and_overloads_are_not_taken_for_written_methods() {
+    let source = "interface Priced { int price(); }\n\
+                  record Item(int price) implements Priced {}\n\
+                  class Fee implements Priced { public int price() { return 1; } }\n\
+                  class A { void f(int a) {} }\n\
+                  class B extends A { void f(String s) {} }\n\
+                  interface Box<T> { void put(T value); }\n\
+                  class Text implements Box<String> { public void put(String value) {} }\n\
+                  class Use { void g(B b) { b.f(\"x\"); } }\n";
+    let facts = facts(source, None);
+    assert_eq!(reason(&facts, "Priced.price"), "implemented by a generated method");
+    assert_eq!(reason(&facts, "Fee.price"), "implemented by a generated method");
+    assert_eq!(reason(&facts, "A.f"), "complete");
+    assert_eq!(each(&facts, "A.f", "line"), Vec::<Value>::new());
+    assert_eq!(each(&facts, "B.f", "line"), [json!(8)]);
+    assert_eq!(reason(&facts, "Text.put"), "judged with the method it implements");
+}
+
+#[test]
+fn methods_a_framework_finds_by_shape_stay_unknown() {
+    let source = "@Entity class Pet { protected String getName() { return \"\"; } void setName(String n) {} }\n\
+                  class Order { void afterUnmarshal(Object u, Object parent) {} }\n\
+                  @Mapper interface Pets { String toDto(String s); default String format(int d) { return \"\"; } }\n";
+    let facts = facts(source, None);
+    assert_eq!(reason(&facts, "Pet.getName"), "bean accessor");
+    assert_eq!(reason(&facts, "Pet.setName"), "bean accessor");
+    assert_eq!(reason(&facts, "Order.afterUnmarshal"), "called by a framework or tool");
+    assert_eq!(reason(&facts, "Pets.format"), "called by a framework or tool");
+    assert_eq!(reason(&facts, "Pets.toDto"), "complete");
+}

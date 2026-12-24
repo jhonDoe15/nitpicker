@@ -43,6 +43,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   worker (`nitpicker/no-worker-state-in-concurrent-tests`). Put those tests in `describe.sequential`.
 - Start test servers on port 0 and read the port they got (`server.address().port`), not a fixed port
   (`nitpicker/no-fixed-port-in-tests`).
+- Listen with `server.listen({ onUnhandledRequest: 'error' })` on an MSW server, so a request no handler
+  matches fails the test instead of reaching the network (`nitpicker/no-unhandled-request-passthrough`).
 - Sort directory listings and glob results before an ordered comparison
   (`expect(readdirSync(dir).sort()).toEqual([...])`): `nitpicker/no-listing-order-in-assertions`.
 - Do not assert a limit below one second on measured time, upper or lower

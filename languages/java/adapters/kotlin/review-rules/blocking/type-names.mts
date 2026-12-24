@@ -6,8 +6,10 @@ const resolverOf: (file: KotlinFile, declared: Set<string>) => (name: string) =>
   nameResolver;
 const plainTypeName: (text: string | undefined) => string = typeName;
 
+const QUALIFIER = /^.*\./su;
+
 export function lastSegment(name: string): string {
-  return name.split('.').at(-1) ?? name;
+  return name.replace(QUALIFIER, '');
 }
 
 export function resolverFor(file: KotlinFile, declared: Set<string>): BlockingResolver {

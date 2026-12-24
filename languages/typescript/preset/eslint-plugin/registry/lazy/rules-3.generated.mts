@@ -56,6 +56,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/recursion/guards/no-unguarded-recursion-entry.mts'),
   'no-unguarded-registry-delete': () =>
     import('../../rules/lifecycles/registry/no-unguarded-registry-delete.mts'),
+  'no-unhandled-request-passthrough': () =>
+    import('../../rules/test-runtime/network/no-unhandled-request-passthrough.mts'),
   'no-unhandled-url-parse': () => import('../../rules/parsing/no-unhandled-url-parse.mts'),
   'no-unhandled-void-promise': () => import('../../rules/promises/no-unhandled-void-promise.mts'),
   'no-unindexed-foreign-key': () => import('../../rules/foreign-keys/no-unindexed-foreign-key.mts'),
@@ -158,8 +160,4 @@ export const partLoaders: RuleLoaders = {
   'react-no-unstable-store-subscribe': () =>
     import('../../rules/react/stores/react-no-unstable-store-subscribe.mts'),
   'react-pure-state-updater': () => import('../../rules/react/state/react-pure-state-updater.mts'),
-  'react-single-styling-approach': () =>
-    import('../../rules/react/react-single-styling-approach.mts'),
-  'react-test-no-implementation-details': () =>
-    import('../../rules/react-tests/react-test-no-implementation-details.mts'),
 };
