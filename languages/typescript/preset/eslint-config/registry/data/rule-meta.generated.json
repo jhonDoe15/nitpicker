@@ -5655,7 +5655,7 @@
             },
             "schema": [],
             "messages": {
-              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value on every render for {{props}}, so the comparison never succeeds and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
+              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value for {{props}} on each render that makes it (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
             }
           }
         },
@@ -5668,8 +5668,9 @@
             },
             "schema": [],
             "messages": {
-              "reduxSelector": "This `useSelector` selector returns {{what}} on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
-              "zustandSelector": "This store selector returns {{what}} on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change."
+              "reduxSelector": "This `useSelector` selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+              "zustandSelector": "This store selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+              "connectSelector": "`{{prop}}` is {{what}}, made anew on each call of this function for `connect` that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component."
             }
           }
         },
@@ -6021,13 +6022,15 @@
             "type": "suggestion",
             "hasSuggestions": true,
             "docs": {
-              "description": "Disallow building an Intl formatter or an Ajv instance with fixed options on every call",
+              "description": "Disallow building an Intl formatter, a validator, a schema or a template again on every call",
               "requiresTypeChecking": false
             },
             "schema": [],
             "messages": {
               "perCall": "Build `{{ type }}` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
               "cacheValidator": "Do not share one `{{ type }}` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `{{ type }}` once next to that cache.",
+              "builtPerCall": "`{{ type }}` is built again on every call from parts that never change. Keep it in a constant of the module.",
+              "localePerItem": "`{{ method }}` with options builds a new `{{ formatter }}` for every element, which costs far more than formatting. Build one `{{ formatter }}` before the loop, or as a constant when the locale is fixed, and use it for every element.",
               "hoistFormatter": "Move the formatter to the module constant `{{ name }}`."
             }
           }
