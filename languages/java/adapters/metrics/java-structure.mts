@@ -6,7 +6,10 @@ import {
   readStructureFindings,
   STRUCTURE_TOOL,
 } from '../../../../shared/ingest/structure-report.mts';
-import { collectFileLimitFindings, evaluateFileLimits } from '../../../../shared/rules/file-limits.mts';
+import {
+  collectFileLimitFindings,
+  evaluateFileLimits,
+} from '../../../../shared/rules/file-limits.mts';
 import { javaFolderDepthFindings } from '../size/folder-depth.mts';
 import { withoutForwarderLines } from '../size/forwarder-counts.mts';
 import { javaLineLengthFindings } from '../size/line-length.mts';
