@@ -1,0 +1,196 @@
+=== a document found by Mongoose keeps the field
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function byId(req, res) {
+  const user = await User.findById(req.params.id);
+  «delete user.password»;
+  res.json(user);
+}
+export async function byMail(email) {
+  const user = await User.findOne({ email }).exec();
+  if (!user) return null;
+  «delete user.password»;
+  return user;
+}
+export async function changed(req, res) {
+  const user = await User.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  «delete user.password»;
+  res.json(user);
+}
+=== a document that was just created keeps the field
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function register(req, res) {
+  const user = new User(req.body);
+  await user.save();
+  «delete user.password»;
+  res.status(201).json(user);
+}
+export async function create(req, res) {
+  const user = await User.create(req.body);
+  «delete user.password»;
+  res.status(201).json(user);
+}
+export async function saved(body) {
+  const user = await new User(body).save();
+  «delete user.password»;
+  return user;
+}
+=== every document of a list keeps the field
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function list(_req, res) {
+  const users = await User.find();
+  users.forEach((user) => {
+    «delete user.password»;
+  });
+  res.json(users);
+}
+export async function mapped(_req, res) {
+  const users = await User.find({}).sort('name').limit(20);
+  res.json(
+    users.map((user) => {
+      «delete user.password»;
+      return user;
+    }),
+  );
+}
+export async function looped() {
+  const users = await User.find();
+  for (const user of users) {
+    «delete user.password»;
+  }
+  «delete users[0].email»;
+  return users;
+}
+export async function streamed(send) {
+  for await (const user of User.find().cursor()) {
+    «delete user.password»;
+    send(user);
+  }
+}
+=== the row arrives in a callback or in then
+--- versions
+mongoose 6.13.8
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export const old = (req, res, next) => {
+  User.findById(req.params.id, (error, user) => {
+    if (error) return next(error);
+    «delete user.password»;
+    res.json(user);
+  });
+};
+export const chained = (req, res, next) =>
+  User.findById(req.params.id)
+    .then((user) => {
+      «delete user.password»;
+      res.json(user);
+    })
+    .catch(next);
+export const executed = (req, res) => {
+  User.findOne({ email: req.body.email }).exec(function (error, user) {
+    «delete user.password»;
+    res.json(user);
+  });
+};
+=== an instance found or created by Sequelize keeps the field
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function byId(req, res) {
+  const user = await User.findByPk(req.params.id);
+  «delete user.password»;
+  res.json(user);
+}
+export async function byMail(email) {
+  const user = await User.findOne({ where: { email } });
+  «delete user.password»;
+  return user;
+}
+export async function register(req, res) {
+  const user = await User.create(req.body);
+  «delete user.password»;
+  res.status(201).json(user);
+}
+export async function sure(req, res) {
+  const [user, created] = await User.findOrCreate({ where: { email: req.body.email } });
+  «delete user.password»;
+  res.json({ user, created });
+}
+=== every instance of a Sequelize list keeps the field
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function list(_req, res) {
+  const users = await User.findAll({ limit: 20 });
+  for (const user of users) «delete user.password»;
+  res.json(users);
+}
+export async function page(req, res) {
+  const { rows, count } = await User.findAndCountAll({ offset: req.query.offset, limit: 20 });
+  rows.forEach((row) => «delete row.password»);
+  res.json({ rows, count });
+}
+=== a query option that does not make the row plain changes nothing
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/models/account.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+import { User as Account } from './models/account';
+export async function first(id) {
+  const user = await User.findByPk(id, { raw: false, attributes: ['id', 'name', 'password'] });
+  «delete user.password»;
+  return user;
+}
+export async function second(id) {
+  const account = await Account.findById(id).select('name password').lean(false);
+  «delete account.password»;
+  return account;
+}
+=== a field that the schema hides is there when the query asks for it or the row was just created
+--- src/models/member.ts
+import mongoose from 'mongoose';
+const memberSchema = new mongoose.Schema({ name: String, password: { type: String, select: false } });
+export default mongoose.model('Member', memberSchema);
+--- src/members.ts
+import Member from './models/member';
+export async function login(name) {
+  const member = await Member.findOne({ name }).select('+password');
+  «delete member.password»;
+  return member;
+}
+export async function register(body) {
+  const member = await Member.create(body);
+  «delete member.password»;
+  return member;
+}
+=== the query is made by a function of the project
+--- src/models/user.ts < mongoose
+--- src/queries.ts
+import { User } from './models/user';
+export const findUser = (id) => User.findById(id);
+export async function findByMail(email) {
+  const user = await User.findOne({ email });
+  if (!user) throw new Error('No such user');
+  return user;
+}
+--- src/users.ts
+import { findByMail, findUser } from './queries';
+export async function show(req, res) {
+  const user = await findUser(req.params.id);
+  «delete user.password»;
+  res.json(user);
+}
+export async function login(req, res) {
+  const user = await findByMail(req.body.email);
+  «delete user.password»;
+  res.json(user);
+}

@@ -188,6 +188,8 @@ nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <li
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
+    internal("row-change-without-effect", "changes to ORM rows that the library drops", "\
+nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
