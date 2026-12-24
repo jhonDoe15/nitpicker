@@ -1,5 +1,5 @@
 //! The structure facts of each Rust `fn` (free functions, and methods in `impl` and `trait` blocks): size,
-//! parameters, statements, control nesting, cyclomatic and cognitive complexity. A closure counts in the function
+//! parameters (without `self`), statements, control nesting, cyclomatic and cognitive complexity. A closure counts in the function
 //! it is written in; a `fn` written inside another is a function of its own, named after the one around it.
 //! Functions in a `#[cfg(test)]` module or file (`#![cfg(test)]`) or marked as tests are test code. Branches and
 //! closures inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as expressions.
@@ -93,7 +93,7 @@ fn item_functions(file: &SourceFile, item: Node, prefix: &str, test: bool, found
 }
 
 fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut Vec<Function>) {
-    let parameters = item.child_by_field_name("parameters").map_or(0, |list| named_children(list).iter().filter(|node| !SKIPPED.contains(&node.kind())).count() as u32);
+    let parameters = item.child_by_field_name("parameters").map_or(0, |list| named_children(list).iter().filter(|node| !SKIPPED.contains(&node.kind()) && !is_receiver(**node)).count() as u32);
     let mut counter = Counter { text: &file.text, shift: 0, nested: Vec::new(), cyclomatic: 1, cognitive: 0, statements: 0, max_control: 0 };
     if let Some(body) = item.child_by_field_name("body") {
         counter.visit(body, 0, 0, None);
@@ -117,6 +117,10 @@ fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut V
     for item in nested {
         item_functions(file, item, name, test, found);
     }
+}
+
+fn is_receiver(node: Node) -> bool {
+    node.kind() == "self_parameter" || node.child_by_field_name("pattern").is_some_and(|pattern| pattern.kind() == "self")
 }
 
 struct Counter<'t> {

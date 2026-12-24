@@ -87,6 +87,17 @@ describe('near-duplicate over near-duplicate units', () => {
     );
   });
 
+  it('advises a generic where the differing part is a type that cannot be passed', () => {
+    const [found] = findings(
+      unitsOf(COPIES.split('\n').slice(0, 20).join('\n'), { file: 'src/a.rs' }),
+    );
+
+    expect(found?.message).toContain('apart from 1 type (URL / URI).');
+    expect(found?.message).toContain(
+      'Extract one function for both types, generic or over a shared trait or supertype, and call it',
+    );
+  });
+
   it('gives the lines of a shared run on both sides', () => {
     expect(messageOf('jwtMiddleware')).toBe(
       `jwtMiddleware is a copy of jwkMiddleware (${FILE}:65) in lines 58-61 here and 67-70 there. Extract lines 58-61 into one function, and call it from both places. ${hint()}`,

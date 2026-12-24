@@ -1,0 +1,49 @@
+{
+  "issue": 4997,
+  "language": "rust",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/repeated-policy-decision-rust/probe.mts",
+    "{list}",
+    "{dir}",
+    "{out}"
+  ],
+  "rules": ["repeated-policy-decision"],
+  "expect": "Reports variants of one enum that two files treat as one case. No wrong reports.",
+  "cases": [
+    {
+      "name": "zola",
+      "kind": "sample",
+      "repo": "https://github.com/getzola/zola",
+      "commit": "9e243b4e303ef706175d7a9bb1310710d7eca2d3",
+      "files": ["Cargo.toml", "components/config", "components/site"]
+    },
+    {
+      "name": "just",
+      "kind": "sample",
+      "repo": "https://github.com/casey/just",
+      "commit": "5258f30542b5dc5bcffbfca44907327a8df744f8",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "starship",
+      "kind": "sample",
+      "repo": "https://github.com/starship/starship",
+      "commit": "05a25d180476c15c0491a51e932f442846ce4693",
+      "files": ["Cargo.toml", "src"]
+    },
+    {
+      "name": "meilisearch",
+      "kind": "sample",
+      "repo": "https://github.com/meilisearch/meilisearch",
+      "commit": "0c7f8f472f1ab978256a83c4825899bd53cba075",
+      "files": [
+        "Cargo.toml",
+        "crates/milli",
+        "crates/meilisearch-types",
+        "crates/meilisearch/Cargo.toml",
+        "crates/meilisearch/src"
+      ]
+    }
+  ]
+}

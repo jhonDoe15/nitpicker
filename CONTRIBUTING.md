@@ -350,14 +350,18 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
-The Go programs (`languages/go/inspect`, `languages/go/lint`) and the Python rules and fixers
-(`languages/python`) are projects of their own, each with its preset in a `nitpicker.config.json`.
-The `self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
-changed code, with mutation testing off, and the required `self-gate` check needs them. A folder
-is checked once the base of the run has its config. A changed line in a Python rule needs a
-`unittest` test under `languages/python/tests`: the end-to-end tests do not count as its coverage. To run one
-locally: `cd languages/python && node ../../core/cli.mts --base origin/integration`. The Java
-helpers (`languages/java/gradle`) have no build of their own yet and are not checked (#5109).
+The Go programs (`languages/go/inspect`, `languages/go/lint`), the Python rules and fixers
+(`languages/python`) and the Java helpers (`languages/java`, the sources under `gradle/`) are
+projects of their own, each with its preset in a `nitpicker.config.json`. The `self-gate-helpers`
+jobs run nitpicker inside each folder that the change touches, held to the changed code, with
+mutation testing off, and the required `self-gate` check needs them. A folder is checked once the
+base of the run has its config. A changed line in a Python rule needs a `unittest` test under
+`languages/python/tests`, and one in a Java helper a JUnit test under
+`languages/java/helper-tests`: the end-to-end
+tests do not count as coverage. To run one locally:
+`cd languages/python && node ../../core/cli.mts --base origin/integration`.
+`languages/java/build.gradle` compiles the helpers against the tool versions pinned in
+`gradle/nitpicker.init.gradle`.
 
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
@@ -378,12 +382,15 @@ or finish adds nothing, and a local `npm run check` has none of these counts, so
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
-The gate above judges only what a change adds. The `keep-clean` job, on each push to `integration`,
+The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
 `notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
 folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
 subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
+It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
+and then takes the newest push. Its run has no test results, so coverage and CRAP are off there and
+`coverageClean` has to stay empty until #5477 is done.
 
 ### Which tests a pull request runs
 

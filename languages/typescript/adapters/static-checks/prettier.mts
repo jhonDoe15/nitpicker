@@ -140,9 +140,12 @@ async function layeredFormattingFindings(
     liveProjectRoot: options.liveProjectRoot,
   };
   const configErrors: unknown[] = [];
+  function onConfigError(error: unknown): void {
+    configErrors.push(error);
+  }
   const perFile = await Promise.all(
     candidates.map(async (relativePath) => {
-      if (await isIgnoredByLayers(prettier, { ...layers, relativePath })) {
+      if (await isIgnoredByLayers(prettier, { ...layers, relativePath, onConfigError })) {
         return [];
       }
       const filepath = insideFolder(options.projectRoot, relativePath, 'Prettier source');
@@ -151,9 +154,7 @@ async function layeredFormattingFindings(
         ...layers,
         policyOptions,
         relativePath,
-        onConfigError: (error) => {
-          configErrors.push(error);
-        },
+        onConfigError,
       });
       const result = await formattedOrUnparsed(() =>
         prettier.format(source, { ...layered, filepath }),

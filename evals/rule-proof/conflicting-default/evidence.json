@@ -1,0 +1,183 @@
+{
+  "id": "conflicting-default",
+  "comparedWith": "every other engine rule, and what the gate reports with repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 11,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "conductor-summary-serialization",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a6bc5f91468e",
+          "rule": "conflicting-default",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 36,
+          "message": "The property `conductor.app.summary-input-output-json-serialization.enabled` defaults to `false` here and to `true` at common/src/main/java/com/netflix/conductor/common/utils/EnvUtils.java:19, so what it is depends on which code reads it. Give it one default, in one configuration file or constant.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "a85c05ce8dc2",
+          "rule": "GenericPackageName",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 13,
+          "message": "Generic package name.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "03541c29fe81",
+          "rule": "GenericTypeName",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 29,
+          "message": "Name this type for what it does (PriceRounder, OrderTotals), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared package under such a name. An exception fits only for a name a framework requires.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "47f09993941f",
+          "rule": "RequireExplicitNullMarking",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 29,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ce4b225f39e6",
+          "rule": "NonFinalStaticField",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 34,
+          "message": "[NonFinalStaticField] Static fields should almost always be final.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f130bd2f9317",
+          "rule": "SpringConstructorInjection",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 36,
+          "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "34101e1b5e6f",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.javadoc.SummaryJavadocCheck",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 44,
+          "message": "First sentence of Javadoc is missing an ending period.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f56742c70dd7",
+          "rule": "LogAndRethrow",
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "line": 59,
+          "message": "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "conductor-environment-prefix",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3a9df35abd6d",
+          "rule": "conflicting-default",
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "line": 29,
+          "message": "The property `conductor.environment.env.prefix` defaults to `CONDUCTOR_` here and to `CONDUCTOR_ENV_` at core/src/main/java/com/netflix/conductor/core/env/EnvVariableEnvironmentDAO.java:36, so what it is depends on which code reads it. Give it one default, in one configuration file or constant.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "0b2e8d31de64",
+          "rule": "RequireExplicitNullMarking",
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "line": 27,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c7f508b10cb7",
+          "rule": "SpringConstructorInjection",
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "line": 29,
+          "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9a2fae3a9bb2",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.javadoc.SummaryJavadocCheck",
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "line": 44,
+          "message": "Summary javadoc is missing.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "194238294ada",
+          "rule": "CompatibilityShim",
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "line": 47,
+          "message": "Deprecated code kept for compatibility.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "jetlinks-memory-watermark",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9c169c5f55d0",
+          "rule": "conflicting-default",
+          "file": "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/SystemUtils.java",
+          "line": 31,
+          "message": "The property `memory.watermark.duration` defaults to `500` here and to `5s` at jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/SystemUtils.java:27, so what it is depends on which code reads it. Give it one default, in one configuration file or constant.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "conductor-common-utils",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

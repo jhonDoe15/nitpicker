@@ -6,6 +6,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Folders that keep changing together usually share knowledge that has no single owner, so every change has to touch both.',
     undefined,
   ],
+  'conflicting-default': [
+    'One setting read with two different literal defaults in one module, such as a placeholder default of `10` in one `@Value` and `100` in another.',
+    'When nothing sets the key, two parts of the program run with two values.',
+    'Give the setting one default, in its configuration file or in one constant both reads use.',
+  ],
   'crap-score-limit': [
     'A function whose CRAP score (its complexity combined with how little of it the tests cover) is at or above the limit.',
     'Complex code that tests do not cover is the code most likely to break unnoticed.',
@@ -95,5 +100,10 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
     'Stop building the value, or make the callers handle what it says.',
+  ],
+  'only-end-to-end-covered': [
+    'A line that end-to-end tests run, that unit or integration coverage measures, and that neither runs. Read from the reports in `NITPICKER_TEST_LAYERS`; without it the rule does nothing.',
+    'End-to-end tests fail late and point at no particular line, so a mistake there costs more to find than in a unit or integration test.',
+    'Cover the behaviour in a unit or integration test where one can check it; keep the end-to-end test for what only the whole system shows.',
   ],
 };
