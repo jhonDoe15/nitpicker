@@ -34,6 +34,8 @@ function frameworkClassSelector({ react, nest }: FrameworkScope): Selector {
   };
 }
 
+const jumps = ':matches(ReturnStatement, ThrowStatement, ContinueStatement, BreakStatement)';
+
 const declarationSelectors = [
   {
     selector: 'TSEnumDeclaration',
@@ -57,14 +59,14 @@ const declarationSelectors = [
       'Declare named functions with the `function` keyword (`function name() {}`), not a function expression assigned to a variable.',
   },
   {
-    selector: 'IfStatement[alternate] > BlockStatement.consequent > ReturnStatement:last-child',
+    selector: `IfStatement[alternate] > BlockStatement.consequent > ${jumps}:last-child`,
     message:
-      'Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` block.',
+      'Return early instead of using `else` after a branch that always leaves: remove the `else` and put the remaining code after the `if` block.',
   },
   {
-    selector: 'IfStatement[alternate] > ReturnStatement.consequent',
+    selector: `IfStatement[alternate] > ${jumps}.consequent`,
     message:
-      'Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` statement.',
+      'Return early instead of using `else` after a branch that always leaves: remove the `else` and put the remaining code after the `if` statement.',
   },
   {
     selector: 'ConditionalExpression > ConditionalExpression',
