@@ -1,6 +1,12 @@
 import { lineEndingOf } from '../../../../../core/fix/typed/line-endings.mts';
 import { lineStartOf as untypedLineStartOf } from '../../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
-import type { TextEdit, TomlElement, TomlKey, TomlSection } from '../../typed/fix-types.mts';
+import type {
+  TextEdit,
+  TomlArray,
+  TomlElement,
+  TomlKey,
+  TomlSection,
+} from '../../typed/fix-types.mts';
 import { arrayElements } from './toml-scan.mts';
 
 const FOUR_SPACES = '    ';
@@ -17,7 +23,23 @@ function endOfContent(text: string, offset: number): number {
 }
 
 function indentOf(text: string, offset: number): string {
-  return text.slice(lineStartOf(text, offset), offset).replace(/[^ \t][\s\S]*$/u, '');
+  return text.slice(lineStartOf(text, offset)).replace(/[^ \t][\s\S]*$/u, '');
+}
+
+function itemIndentOf(text: string, { open, elements }: TomlArray): string {
+  const last = elements.at(-1);
+  return last === undefined || lineStartOf(text, last.start) <= open
+    ? indentOf(text, open) + FOUR_SPACES
+    : indentOf(text, last.start);
+}
+
+function fillMultiline(text: string, array: TomlArray, requirement: string): TextEdit {
+  const eol = lineEndingOf(text);
+  const start = array.open + 1;
+  const inserted = `${eol}${itemIndentOf(text, array)}${requirement},`;
+  return text.slice(start, array.close).trim() === ''
+    ? { start, end: array.close, text: `${inserted}${eol}${indentOf(text, array.close)}` }
+    : { start, end: start, text: inserted };
 }
 
 function quoted(requirement: string): string {
@@ -26,11 +48,11 @@ function quoted(requirement: string): string {
 
 function appendToMultiline(
   text: string,
-  { close, last }: { close: number; last: TomlElement },
+  { array, last }: { array: TomlArray; last: TomlElement },
   requirement: string,
 ): TextEdit {
-  const indent = indentOf(text, last.start);
-  const lineEnd = Math.min(endOfContent(text, last.end), close);
+  const indent = itemIndentOf(text, array);
+  const lineEnd = Math.min(endOfContent(text, last.end), array.close);
   const after = text.slice(last.end, lineEnd);
   const eol = lineEndingOf(text);
   if (/^[ \t]*,/u.test(after)) {
@@ -52,14 +74,12 @@ export function addToArray(
   const multiline = text.slice(array.open, array.close).includes('\n');
   const last = array.elements.at(-1);
   if (last === undefined) {
-    const eol = lineEndingOf(text);
-    const inserted = multiline
-      ? `${eol}${indentOf(text, key.lineStart) + FOUR_SPACES}${requirement},`
-      : requirement;
-    return { start: array.open + 1, end: array.open + 1, text: inserted };
+    return multiline
+      ? fillMultiline(text, array, requirement)
+      : { start: array.open + 1, end: array.open + 1, text: requirement };
   }
   if (multiline) {
-    return appendToMultiline(text, { close: array.close, last }, requirement);
+    return appendToMultiline(text, { array, last }, requirement);
   }
   return { start: last.end, end: last.end, text: `, ${requirement}` };
 }

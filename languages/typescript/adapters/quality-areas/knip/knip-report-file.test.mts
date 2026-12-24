@@ -4,6 +4,7 @@ import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.m
 import { testOptions } from '../../test-runners/typed/test-options.mts';
 import { type KnipProcesses, knipReportOf, knipReports } from './knip-run.mts';
 import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
+import { WITH_KNIP } from './runs/test-support/hosted-packages.mts';
 
 const tree = scratchTrees('knip-report-file-');
 
@@ -27,7 +28,11 @@ function knipWriting(reports: readonly (string | undefined)[], stdout: string) {
 
 async function reported(report: string | undefined, stdout = '') {
   const project = tree({ 'package.json': '{"name":"app"}' });
-  const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+  const options = testOptions({
+    projectRoot: project,
+    liveProjectRoot: project,
+    environment: WITH_KNIP,
+  });
   const [outcome] = await knipReports(options, [{}], { run: knipWriting([report], stdout) });
   return knipReportOf(outcome);
 }
@@ -36,7 +41,11 @@ type HostAnswer = Awaited<ReturnType<NonNullable<KnipProcesses['host']>>>;
 
 async function hostedReport(answer: Partial<HostAnswer> | undefined, report?: string) {
   const project = tree({ 'package.json': '{"name":"app"}' });
-  const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+  const options = testOptions({
+    projectRoot: project,
+    liveProjectRoot: project,
+    environment: WITH_KNIP,
+  });
   const [outcome] = await knipReports(options, [{}], {
     host: ({ args }) => {
       knipWriting([report], '')({ arguments_: args });
@@ -98,7 +107,11 @@ describe('the report knip writes to a file', () => {
 
   it('removes the config file and the report directory once knip has run', async () => {
     const project = tree({ 'package.json': '{"name":"app"}' });
-    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    const options = testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    });
     const seen: string[] = [];
     await knipReports(options, [{}, {}], {
       run: (request) => {
@@ -111,7 +124,11 @@ describe('the report knip writes to a file', () => {
 
   it('runs every config in one knip process and reports each run apart', async () => {
     const project = tree({ 'package.json': '{"name":"app"}' });
-    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    const options = testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    });
     const requests: Request[] = [];
     const outcomes = await knipReports(options, [{ entry: ['a.ts'] }, { entry: ['b.ts'] }], {
       run: (request) => {

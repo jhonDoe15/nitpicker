@@ -3,7 +3,7 @@ import path from 'node:path';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { answeredWith, capturedLint } from './capture/capture-lint.mts';
-import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
+import { engineLint, type EngineLint, type EngineLintHooks } from './engine/engine-lint.mts';
 import { argumentFileToken } from '../javac/javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
@@ -13,7 +13,7 @@ import {
   reusableWarnings,
   type Reuse,
 } from './lint-baseline.mts';
-import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
+import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from './lint-output.mts';
 import { posix, stageSources } from '../javac/lint-staging.mts';
 import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
@@ -195,13 +195,11 @@ function reuseOf(
   return { sources, kept };
 }
 
-type Answered = { readonly warnings: string; readonly handed: readonly string[] };
-
 function answeredLint(
   plan: LintPlan,
   sources: readonly string[],
   hooks: EngineLintHooks,
-): Answered | undefined {
+): EngineLint | undefined {
   return answeredWith(engineLint(plan, sources, hooks), sources, (files) =>
     capturedLint(plan, files),
   );
@@ -220,13 +218,14 @@ function lintChanged(
     }
     const narrowed = lintSources(plan, { sources: answered.handed, modular });
     if (narrowed.code === 0) {
-      writeReports(reports, kept + answered.warnings + narrowed.log);
+      const rest = withoutWarnings(narrowed.log, answered.needed);
+      writeReports(reports, kept + answered.warnings + rest);
       return;
     }
   }
   const result = lintSources(plan, { sources, modular });
   if (result.code === 0) {
-    writeReports(reports, kept + result.log);
+    writeReports(reports, kept + withoutWarnings(result.log, answered?.needed ?? []));
   } else {
     writeFileSync(failure, result.log);
   }

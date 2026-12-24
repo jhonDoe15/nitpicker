@@ -148,6 +148,7 @@ describe('the require-await guard', () => {
     ['returned outside any function', `${ONE}return one();\n`, BARE],
     ['passed on uncalled', `${ONE}export const use = [one];\n`, BARE],
     ['left as a promise', `${ONE}void one();\n`, BARE],
+    ['returned at the top level', `${ONE}return one();\n`, BARE],
     ['an awaited arrow', `const two = async () => 2;\nawait two();\n`, SUGGESTED],
     [
       'an annotated arrow',

@@ -4,7 +4,7 @@ import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { importSpecifier } from '../imports/retarget.mts';
 import { moduleReferences } from '../model/module-references.mts';
 import { withProject } from '../model/project-model.mts';
-import { declarationOf, removalEdit } from '../reuse/declarations.mts';
+import { removalEdit } from '../reuse/declarations.mts';
 import type {
   FixContext,
   Planned,
@@ -126,25 +126,67 @@ function importsFor(
     });
 }
 
+type MovedStatements = {
+  readonly name: string;
+  readonly target: string;
+  readonly statements: readonly TypeScript.Statement[];
+};
+
+function keptNeighbour(
+  statement: TypeScript.Statement,
+  symbols: readonly string[],
+): string | undefined {
+  if (!ts.isVariableStatement(statement)) {
+    return undefined;
+  }
+  return statement.declarationList.declarations
+    .map(({ name }) => name)
+    .find((name) => !(ts.isIdentifier(name) && symbols.includes(name.text)))
+    ?.getText();
+}
+
+function sharedStatement(exports: readonly Exported[]): string | undefined {
+  const symbols = exports.map(({ name }) => name);
+  return exports
+    .map(({ name, statement }) => ({ name, kept: keptNeighbour(statement, symbols) }))
+    .filter(({ kept }) => kept !== undefined)
+    .map(
+      ({ name, kept }) =>
+        `${name} is declared in one statement with ${String(kept)}, which has to stay`,
+    )
+    .at(0);
+}
+
+function movedText(project: Project, { name, target, statements }: MovedStatements): string {
+  const text = statements.map((statement) => statement.getText()).join('\n\n');
+  const header = importsFor(project, { name, target, text });
+  return `${[...header, ''].join('\n')}${text}\n`;
+}
+
+function targetProblem(context: FixContext, project: Project, target: string): string | undefined {
+  return context.accepts(target) && project.read(target) === undefined
+    ? undefined
+    : `${target} is taken or outside the files --fix covers`;
+}
+
 function planModule(
   context: FixContext,
   project: Project,
-  { name, symbols }: { readonly name: string; readonly symbols: readonly string[] },
+  { name, exports }: { readonly name: string; readonly exports: readonly Exported[] },
 ): Planned {
-  const sourceFile = project.sourceFile(name);
+  const symbols = exports.map((exported) => exported.name);
+  const statements = [...new Set(exports.map(({ statement }) => statement))];
   const target = supportPath(context, name);
-  if (!context.accepts(target) || project.read(target) !== undefined) {
-    return declined(`${target} is taken or outside the files --fix covers`);
+  const problem = sharedStatement(exports) ?? targetProblem(context, project, target);
+  if (problem !== undefined) {
+    return declined(problem);
   }
-  const declarations = symbols.flatMap((symbol) => declarationOf(sourceFile, symbol) ?? []);
-  const text = declarations.map(({ statement }) => statement.getText(sourceFile)).join('\n\n');
-  const header = importsFor(project, { name, target, text });
   const created: ProjectEdit = {
     type: 'write',
     path: target,
-    text: `${[...header, ''].join('\n')}${text}\n`,
+    text: movedText(project, { name, target, statements }),
   };
-  const removals = declarations.map(({ statement }) => removalEdit(name, statement));
+  const removals = statements.map((statement) => removalEdit(name, statement));
   const repoints = repointImport(context, project, { from: name, target, symbols });
   if (repoints.declined !== undefined) {
     return repoints;
@@ -181,13 +223,10 @@ export const testOnlyExportRecipe: ProjectRecipe = {
       const fixes: ProjectFix[] = [];
       const notes: string[] = [];
       for (const name of candidates) {
-        const judged = exportedDeclarations(project.sourceFile(name)).map(
-          ({ name: symbol, nameNode }) => ({
-            symbol,
-            nameNode,
-            ...judge(project, { name, nameNode, layout }),
-          }),
-        );
+        const judged = exportedDeclarations(project.sourceFile(name)).map((exported) => ({
+          ...exported,
+          ...judge(project, { name, nameNode: exported.nameNode, layout }),
+        }));
         const testOnly = judged.filter((entry) => entry.testOnly);
         const [first] = testOnly;
         if (first === undefined) {
@@ -197,8 +236,8 @@ export const testOnlyExportRecipe: ProjectRecipe = {
         const local = testOnly.find((entry) => entry.local);
         const planned: Planned =
           local === undefined
-            ? planModule(context, project, { name, symbols: testOnly.map((entry) => entry.symbol) })
-            : declined(`${local.symbol} is also used inside ${name}`);
+            ? planModule(context, project, { name, exports: testOnly })
+            : declined(`${local.name} is also used inside ${name}`);
         if (planned.edits === undefined) {
           notes.push(`--fix left ${name}:${String(line)} test-only-export: ${planned.declined}`);
         } else {

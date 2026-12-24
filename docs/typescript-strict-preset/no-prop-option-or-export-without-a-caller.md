@@ -32,7 +32,7 @@ from a real caller) and the `exceptions` entry that lifts it.
   each of them may read a different subset of it. A parameter typed by a type parameter is not
   judged either.
 - **Exports and modules only tests import** (`test-only-export`). Reported by the `dead-code` check
-  from knip itself: a second knip run with the normal config minus test and story files, test
+  from the same reports as unused code: a second one with the normal config minus test and story files, test
   entries and test-runner plugins, the Node.js plugin's `node --test` patterns among them (scripts
   in `package.json`, tool configs such as `vite.config.ts`, `bin` and `exports` stay entries) lists
   what production code does not use, and what the normal run does not list is used only by tests. That covers whole modules too: a module
@@ -76,7 +76,7 @@ from a real caller) and the `exceptions` entry that lifts it.
   prop; a package name resolves to the source file its `package.json` names, or else to the
   `index` of a source root, and `name/*` resolves into the source roots.
 - **Failures.** A `tsconfig` that TypeScript cannot read, or any other failure of the check, is a
-  tool error of `structure` (or of `dead-code` for the second knip run); the other findings of the
+  tool error of `structure` (or of `dead-code` for the second knip report); the other findings of the
   analyzer are still reported.
 - Exceptions use the rule ids `unused-prop`, `unused-option` and `test-only-export` with the file
   that declares the symbol.

@@ -110,11 +110,18 @@ function tomlSettings(text: string): CoverageSections | undefined {
       };
 }
 
-function settingsOf(candidate: CoverageProjectFile, text: string): CoverageSettings | undefined {
+function sectionsOf(root: string, candidate: CoverageProjectFile): CoverageSections | undefined {
+  const [entry] = readFileEntries(root, [candidate.name]);
+  if (entry === undefined) {
+    return undefined;
+  }
+  const [, text] = entry;
+  return candidate.prefixes.length === 0 ? tomlSettings(text) : iniSettings(text, candidate);
+}
+
+function settingsOf(root: string, candidate: CoverageProjectFile): CoverageSettings | undefined {
   const { name } = candidate;
-  const { value, error } = attempt(() =>
-    candidate.prefixes.length === 0 ? tomlSettings(text) : iniSettings(text, candidate),
-  );
+  const { value, error } = attempt(() => sectionsOf(root, candidate));
   if (error !== undefined) {
     throw Object.assign(new Error(`${name}: ${messageOf(error)}`, { cause: error }), {
       file: name,
@@ -132,11 +139,8 @@ function absoluteOmits(projectRoot: string, value: unknown): string[] {
 }
 
 export function readCoverageSettings(root: string): FoundCoverage | undefined {
-  const names = PROJECT_FILES.map(({ name }) => name);
-  const texts = new Map(readFileEntries(root, names));
   for (const candidate of PROJECT_FILES) {
-    const text = texts.get(candidate.name);
-    const settings = text === undefined ? undefined : settingsOf(candidate, text);
+    const settings = settingsOf(root, candidate);
     if (settings !== undefined) {
       return { file: candidate.name, ...settings };
     }
@@ -190,14 +194,10 @@ function projectSettings(context: CoverageContext): {
     }
     return { layers, found: value };
   }
-  const errorFile = fieldOf(error, 'file');
   const unreadable: UnreadableCoverage | undefined =
     error === undefined
       ? undefined
-      : {
-          file: typeof errorFile === 'string' ? errorFile : 'pyproject.toml',
-          unreadable: messageOf(error),
-        };
+      : { file: textOf(fieldOf(error, 'file')), unreadable: messageOf(error) };
   const found = requireProjectConfig(unreadable ?? value, {
     tool: COVERAGE_TOOL,
     looked: LOOKED,
