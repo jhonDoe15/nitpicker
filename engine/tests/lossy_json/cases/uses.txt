@@ -1,0 +1,259 @@
+=== a_date_method_is_called_on_a_value_that_stays_here
+--- load.ts
+import type { Ev } from './ev';
+export const year = async (response: Response) => {
+  const event = «(await response.json()) as Ev; //~ at:Date
+  return event.at.getFullYear();
+};
+=== dates_are_subtracted_or_compared_with_now
+--- load.ts
+import type { Ev } from './ev';
+export const newest = (text: string) => {
+  const events = «JSON.parse(text) as Ev[]; //~ at:Date
+  return events.sort((a, b) => b.at.valueOf() - a.at.valueOf()).map((event) => event.id);
+};
+export const isPast = (text: string) => {
+  const event = «JSON.parse(text) as Ev; //~ at:Date
+  return event.at < new Date();
+};
+=== a_set_is_asked_or_measured
+--- load.ts
+interface Filter { name: string; tags: Set<string>; seen: Map<string, number> }
+export const first = (text: string) => {
+  const filter = «JSON.parse(text) as Filter; //~ tags:Set
+  return filter.tags.has('first');
+};
+export const count = (text: string) => {
+  const filter = «JSON.parse(text) as Filter; //~ seen:Map
+  return filter.seen.size;
+};
+=== the_date_itself_goes_on
+--- load.ts
+import type { Ev } from './ev';
+export const at = async (response: Response) => {
+  const event = «(await response.json()) as Ev; //~ at:Date
+  return event.at;
+};
+=== the_value_goes_on_into_a_store_or_a_callback
+--- load.ts
+import type { Ev } from './ev';
+export const load = async (response: Response, onLoad: (event: Ev) => void) => {
+  const event = «(await response.json()) as Ev; //~ at:Date
+  onLoad(event);
+};
+=== nobody_reads_the_date_of_a_value_that_stays_here
+--- load.ts
+interface ApiError { message: string; timestamp: Date }
+export const fail = async (response: Response) => {
+  const body = (await response.json()) as ApiError;
+  throw new Error(body.message);
+};
+=== nobody_reads_the_date_of_rows_that_stay_here
+--- load.ts
+import type { Ev } from './ev';
+export const ids = async (response: Response) => {
+  const events: Ev[] = await response.json();
+  return events.filter((event) => event.id !== '').map((event) => event.id);
+};
+=== the_date_is_only_shown_as_text_or_asked_for
+--- load.ts
+import type { Ev } from './ev';
+export const label = (text: string) => {
+  const event = JSON.parse(text) as Ev;
+  return `${event.id}: ${event.at}`;
+};
+export const isPlanned = (text: string) => {
+  const event = JSON.parse(text) as Ev;
+  return event.at !== null && Boolean(event.at);
+};
+=== two_dates_of_the_value_compared_with_each_other_are_fine
+--- load.ts
+import type { Ev } from './ev';
+export const newest = (text: string) => {
+  const events = JSON.parse(text) as Ev[];
+  return events.sort((a, b) => (a.at < b.at ? 1 : -1)).map((event) => event.id);
+};
+=== the_value_only_goes_back_into_json
+--- app/api/events/route.ts
+import { NextResponse } from 'next/server';
+import type { Ev } from '../../../ev';
+export async function GET() {
+  const response = await fetch('https://example.com/events');
+  const events: Ev[] = await response.json();
+  return NextResponse.json(events);
+}
+export async function POST(request: Request) {
+  const event = (await request.json()) as Ev;
+  return fetch('https://example.com/events', { method: 'POST', body: JSON.stringify(event) });
+}
+=== prisma_and_mongoose_take_a_date_as_text
+--- save.ts
+import { PrismaClient } from '@prisma/client';
+import { model, Schema } from 'mongoose';
+import type { Ev } from './ev';
+const prisma = new PrismaClient();
+const EventModel = model('Event', new Schema({ id: String, at: Date }));
+export async function save(request: Request) {
+  const data = (await request.json()) as Ev;
+  await prisma.event.create({ data });
+}
+export async function keep(request: Request) {
+  const event = (await request.json()) as Ev;
+  await EventModel.create(event);
+}
+=== drizzle_calls_a_method_of_the_date
+--- save.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import type { Ev } from './ev';
+const events = pgTable('events', { id: text('id').notNull(), at: timestamp('at').notNull() });
+const db = drizzle(process.env.DATABASE_URL!);
+export async function save(request: Request) {
+  const event = «(await request.json()) as Ev; //~ at:Date
+  await db.insert(events).values(event);
+}
+=== every_caller_of_a_function_of_this_file_converts
+--- load.ts
+import type { Ev } from './ev';
+async function read(): Promise<Ev> {
+  return (await fetch('/event')).json();
+}
+export async function load() {
+  const event = await read();
+  return { ...event, at: new Date(event.at) };
+}
+=== one_caller_of_a_function_of_this_file_does_not_convert
+--- load.ts
+import type { Ev } from './ev';
+async function read(): Promise<Ev> {
+  «return (await fetch('/event')).json(); //~ at:Date
+}
+export async function load() {
+  const event = await read();
+  return { ...event, at: new Date(event.at) };
+}
+export async function year() {
+  return (await read()).at.getFullYear();
+}
+=== an_exported_function_is_reported_although_a_caller_converts
+--- read.ts
+import type { Ev } from './ev';
+export async function read(): Promise<Ev> {
+  «return (await fetch('/event')).json(); //~ at:Date
+}
+--- load.ts
+import { read } from './read';
+export async function load() {
+  const event = await read();
+  return { ...event, at: new Date(event.at) };
+}
+=== tests_stories_and_mocks_are_left_alone
+--- load.test.ts
+import type { Ev } from './ev';
+export const load = (text: string) => JSON.parse(text) as Ev;
+--- load.stories.tsx
+import type { Ev } from './ev';
+export const load = (text: string) => JSON.parse(text) as Ev;
+--- mocks/load.ts
+import type { Ev } from '../ev';
+export const load = (text: string) => JSON.parse(text) as Ev;
+=== a_list_under_the_type_of_a_set_can_be_walked
+--- load.ts
+interface Filter { name: string; tags: Set<string> }
+export const names = (text: string) => {
+  const filter = JSON.parse(text) as Filter;
+  return [...filter.tags].join(', ');
+};
+=== a_private_method_whose_callers_convert_or_read_something_else_is_fine
+--- store.ts
+import type { Ev } from './ev';
+export class Store {
+  private read(): Ev { return JSON.parse(localStorage.getItem('event') ?? '{}'); }
+  event(): Ev {
+    const event = this.read();
+    return { ...event, at: new Date(event.at) };
+  }
+  id() { return this.read().id; }
+}
+=== the_database_client_comes_from_another_file
+--- db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+--- save.ts
+import { prisma } from './db';
+import type { Ev } from './ev';
+export async function add(request: Request, userId: string) {
+  const body = (await request.json()) as Ev;
+  await prisma.event.create({ data: { ...body, userId } });
+}
+export async function move(request: Request) {
+  const body = (await request.json()) as Ev;
+  await prisma.event.update({ where: { id: body.id }, data: { at: body.at } });
+}
+=== a_typeorm_repository_takes_a_date_as_text
+--- save.ts
+import type { Repository } from 'typeorm';
+import type { Ev } from './ev';
+export async function save(request: Request, events: Repository<Ev>) {
+  const body = (await request.json()) as Ev;
+  await events.save(body);
+}
+=== the_value_is_sent_on_as_json_or_logged
+--- send.ts
+import axios from 'axios';
+import type { Response as Reply } from 'express';
+import type { Ev } from './ev';
+export async function answer(response: Response, reply: Reply) {
+  const events = (await response.json()) as Ev[];
+  console.log(events);
+  reply.json(events);
+}
+export async function wrap(response: Response) {
+  const events = (await response.json()) as Ev[];
+  return Response.json({ events });
+}
+export async function forward(request: Request) {
+  const event = (await request.json()) as Ev;
+  await axios.post('https://example.com/events', event);
+}
+=== the_value_goes_to_a_function_that_never_needs_the_date
+--- show.ts
+import type { Ev } from './ev';
+export const store = (event: Ev) => localStorage.setItem('event', JSON.stringify(event));
+export const title = (event: Ev) => `Event ${event.id}`;
+--- load.ts
+import { store, title } from './show';
+import type { Ev } from './ev';
+export const load = async (response: Response) => {
+  const event = (await response.json()) as Ev;
+  store(event);
+  return title(event);
+};
+=== a_date_library_takes_the_text
+--- load.ts
+import { format } from 'date-fns';
+import dayjs from 'dayjs';
+import type { Ev } from './ev';
+export const one = async (response: Response) => {
+  const event = (await response.json()) as Ev;
+  return format(event.at, 'PP');
+};
+export const two = async (response: Response) => {
+  const event = (await response.json()) as Ev;
+  return dayjs(event.at).year();
+};
+=== other_kinds_are_used_in_a_way_that_text_allows
+--- load.ts
+interface Row { views: bigint; link: URL; file: Buffer }
+export const views = (text: string) => {
+  const row = JSON.parse(text) as Row;
+  return BigInt(row.views) + 1n;
+};
+export const open = (text: string) => {
+  const row = JSON.parse(text) as Row;
+  return fetch(row.link);
+};
+export const bytes = (text: string) => {
+  const row = JSON.parse(text) as Row;
+  return Buffer.from(row.file).length;
+};
