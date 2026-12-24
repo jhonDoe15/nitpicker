@@ -1,0 +1,197 @@
+mod call;
+mod field;
+mod function;
+
+pub use call::callee;
+
+use super::known::Known;
+use super::known::schema::key_name;
+use super::product::Product;
+use super::value::names;
+use crate::typescript::support::nodes::Nodes;
+use oxc_ast::AstKind;
+use oxc_ast::ast::{AssignmentTarget, Expression};
+use oxc_semantic::{NodeId, SymbolId};
+use oxc_span::{GetSpan, Span};
+use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, UnaryOperator};
+use std::collections::HashSet;
+
+#[derive(PartialEq)]
+pub enum Way {
+    Down,
+    Up,
+    Big,
+    Sent(&'static str),
+    Kept,
+    Compared,
+}
+
+pub struct Sink {
+    pub way: Way,
+    pub span: Span,
+    pub inner: Option<Span>,
+    pub cents: bool,
+    pub paid: bool,
+}
+
+#[derive(Default)]
+pub struct Walk {
+    pub sinks: Vec<Sink>,
+    pub rounded: bool,
+    divided: bool,
+    seen: HashSet<NodeId>,
+    followed: HashSet<SymbolId>,
+}
+
+impl Walk {
+    pub fn add(&mut self, way: Way, span: Span) {
+        let paid = matches!(way, Way::Sent(_));
+        self.sinks.push(Sink { way, span, inner: None, cents: false, paid });
+    }
+}
+
+pub struct Flow<'n, 'b> {
+    pub nodes: &'n Nodes<'b>,
+    pub known: &'n Known,
+}
+
+fn is_small(expression: &Expression) -> bool {
+    let below_one = |value: f64| value > 0.0 && value < 1.0;
+    matches!(expression.without_parentheses(), Expression::NumericLiteral(number) if below_one(number.value))
+}
+
+fn is_zero(expression: &Expression) -> bool {
+    matches!(expression.without_parentheses(), Expression::NumericLiteral(number) if number.value == 0.0)
+}
+
+impl<'b> Flow<'_, 'b> {
+    pub fn sinks(&self, product: &Product<'b>) -> Vec<Sink> {
+        let mut walk = Walk::default();
+        match product.in_place {
+            Some(AssignmentTarget::AssignmentTargetIdentifier(target)) => {
+                if let Some(symbol) = self.nodes.symbol(target) {
+                    self.variable(&mut walk, symbol, Some(product.span.end));
+                }
+            }
+            Some(target) => self.assigned(&mut walk, product.id, target),
+            None => self.up(&mut walk, product.id),
+        }
+        walk.sinks
+    }
+
+    pub fn variable(&self, walk: &mut Walk, symbol: SymbolId, after: Option<u32>) {
+        if !walk.followed.insert(symbol) {
+            return;
+        }
+        for used in self.nodes.uses(symbol).collect::<Vec<_>>() {
+            let span = self.nodes.semantic.nodes().kind(used).span();
+            if after.is_none_or(|end| span.start >= end) {
+                self.up(walk, used);
+            }
+        }
+    }
+
+    fn assigned(&self, walk: &mut Walk, id: NodeId, target: &AssignmentTarget<'b>) {
+        match target {
+            AssignmentTarget::AssignmentTargetIdentifier(name) => {
+                if let Some(symbol) = self.nodes.symbol(name) {
+                    self.variable(walk, symbol, None);
+                }
+            }
+            AssignmentTarget::StaticMemberExpression(member) => {
+                let object = match member.object.without_parentheses() {
+                    Expression::Identifier(object) => self.nodes.symbol(object),
+                    _ => None,
+                };
+                self.property(walk, id, member.property.name.as_str(), object);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn up(&self, walk: &mut Walk, id: NodeId) {
+        if walk.seen.insert(id) {
+            self.parent(walk, id);
+        }
+    }
+
+    fn parent(&self, walk: &mut Walk, id: NodeId) {
+        let here = self.nodes.semantic.nodes().kind(id).span();
+        let (above_id, above) = self.nodes.above(id);
+        match above {
+            AstKind::BinaryExpression(binary) => {
+                let is_left = binary.left.span().start <= here.start && here.end <= binary.left.span().end;
+                let other = if is_left { &binary.right } else { &binary.left };
+                match binary.operator {
+                    BinaryOperator::Addition if is_small(other) => walk.rounded = true,
+                    BinaryOperator::Division if is_left && !self.is_back(other) => {
+                        let before = std::mem::replace(&mut walk.divided, true);
+                        self.up(walk, above_id);
+                        walk.divided = before;
+                    }
+                    BinaryOperator::Addition
+                    | BinaryOperator::Subtraction
+                    | BinaryOperator::Multiplication => self.up(walk, above_id),
+                    BinaryOperator::BitwiseOR | BinaryOperator::ShiftRight if is_left && is_zero(other) => {
+                        self.cut(walk, above_id, Way::Down, above.span(), here);
+                    }
+                    operator if operator.is_equality() && self.is_paid(other) => walk.add(Way::Compared, here),
+                    _ => {}
+                }
+            }
+            AstKind::UnaryExpression(unary) => match unary.operator {
+                UnaryOperator::BitwiseNot => {
+                    let (outer_id, kind) = self.nodes.above(above_id);
+                    if matches!(kind, AstKind::UnaryExpression(outer) if outer.operator == UnaryOperator::BitwiseNot) {
+                        self.cut(walk, outer_id, Way::Down, kind.span(), here);
+                    }
+                }
+                UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus => self.up(walk, above_id),
+                _ => {}
+            },
+            AstKind::AssignmentExpression(assignment) => {
+                if matches!(assignment.operator, AssignmentOperator::Assign | AssignmentOperator::Addition) {
+                    self.assigned(walk, above_id, &assignment.left);
+                }
+            }
+            AstKind::VariableDeclarator(declarator) => {
+                let name = declarator.id.get_binding_identifier();
+                if let Some(symbol) = name.and_then(|name| name.symbol_id.get()) {
+                    self.variable(walk, symbol, None);
+                }
+            }
+            AstKind::ConditionalExpression(conditional) => {
+                if conditional.test.span() != here {
+                    self.up(walk, above_id);
+                }
+            }
+            AstKind::LogicalExpression(_)
+            | AstKind::ArrayExpression(_)
+            | AstKind::SpreadElement(_)
+            | AstKind::AwaitExpression(_) => self.up(walk, above_id),
+            AstKind::ObjectProperty(property) => {
+                if let Some(name) = key_name(&property.key) {
+                    self.property(walk, above_id, &name, None);
+                }
+            }
+            AstKind::JSXExpressionContainer(_) => self.attribute(walk, above_id, here),
+            AstKind::CallExpression(call) => self.call(walk, above_id, call, here),
+            AstKind::NewExpression(made) => self.made(walk, above_id, made),
+            AstKind::StaticMemberExpression(member) => self.member(walk, above_id, member),
+            AstKind::ReturnStatement(_) => self.returned(walk, above_id, here),
+            AstKind::ArrowFunctionExpression(_) => self.body(walk, above_id, here),
+            AstKind::ExpressionStatement(_) => self.statement(walk, above_id, here),
+            _ => {}
+        }
+    }
+
+    fn is_back(&self, divisor: &Expression) -> bool {
+        let hundred = matches!(divisor.without_parentheses(), Expression::NumericLiteral(n) if n.value == 100.0);
+        let name = match divisor.without_parentheses() {
+            Expression::Identifier(name) => Some(name.name.as_str()),
+            Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
+            _ => None,
+        };
+        hundred || name.is_some_and(names::is_priced)
+    }
+}

@@ -101,6 +101,7 @@
   "structure/stale-prop-copy": ["bug", "react"],
   "structure/lossy-json-type": ["bug"],
   "structure/skipped-request-validation": ["bug", "security"],
+  "structure/unrounded-cents": ["bug"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],

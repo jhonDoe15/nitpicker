@@ -252,14 +252,14 @@ Some rules report because of what a library does, and a library changes that bet
 lists such behaviours, each once, for both the engine, which compiles the file in (`engine/src/behaviours/`), and the
 TypeScript side (`library-behaviours.mts`). An entry is keyed by an id such as `mikro-orm/find-joins-collections`:
 
-| Field | Meaning |
-| --- | --- |
-| `ecosystem` | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`. |
-| `library` | The package whose version decides, not always the one the code imports. |
-| `versions` | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
-| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others. |
-| `source` | The proof: the versions that were run or read. |
-| `rules` | The ids of the rules that depend on it. The rule reference prints the range under each of them. |
+| Field                    | Meaning                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ecosystem`              | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`.                                                       |
+| `library`                | The package whose version decides, not always the one the code imports.                                                               |
+| `versions`               | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
+| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others.                                                              |
+| `source`                 | The proof: the versions that were run or read.                                                                                        |
+| `rules`                  | The ids of the rules that depend on it. The rule reference prints the range under each of them.                                       |
 
 A rule asks for the version one file uses, because a monorepo can hold several, and gets one of three answers:
 `holds`, `differs` or `unknown`. A rule that reports because of the behaviour reports only on `holds`. A version is
@@ -567,6 +567,23 @@ settings of one can silence the check in another, and one with a pipe hides that
 that calls class-validator counts as `forbidUnknownValues`. Tests, `e2e` folders and declaration files are not read;
 `example` folders and JavaScript files count only for what they say about pipes. It does not see `@Payload` and
 `@MessageBody` handlers, `Record`, `Map` and `Set` fields, and classes of installed packages.
+
+## Prices that become cents without rounding (`engine/src/typescript/unrounded_cents/`)
+
+`nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>` starts at each product with a factor
+of 100 and follows its value through variables, object fields, functions of the same file and the callbacks of `map`
+and `reduce`, until it is rounded or reaches a cut, `BigInt`, an amount field of a payment service, a name that says
+cents or an equality test. It needs no types. From each module that a file imports it reads which names are clients of a
+payment service, functions that round, the constant 100 and fields that a schema, decorator or Drizzle table declares as
+whole. It reads `Int` columns from `prisma/schema.prisma`.
+
+Names decide what the value is. A money word makes it a price. A general word such as `total` counts only beside an owner
+such as `order`, a target in cents or a payment. It stays silent for percentages, counts, values that are in cents
+already, prices of small units, and a function inside the product that it cannot read and that does not say price.
+
+It does not see a factor that depends on the currency, a helper in another file whose name says nothing about cents, or a
+client that a file hands on through another module. A whole-number field declared by a schema counts for every value of
+that name in the files that see the schema.
 
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 

@@ -31,6 +31,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
   ],
+  'unrounded-cents': [
+    'A price multiplied by 100 and cut off with `Math.floor`, `parseInt` or `| 0`, or sent, stored or compared as cents without `Math.round`.',
+    '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
+    'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
+  ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
     'The project tests and maintains code that it already has, and each file tends to get its own copy.',

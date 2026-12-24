@@ -38,6 +38,12 @@ const CHECKS = [
     unchecked: 'Validation rules on request classes that never run',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.unroundedCents,
+    label: 'the check for prices turned into cents without rounding',
+    unchecked: 'Prices turned into cents without rounding',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

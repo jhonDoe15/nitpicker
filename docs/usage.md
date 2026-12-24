@@ -2258,6 +2258,9 @@ remove it. The same rules run on every preset whose column in the
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.
+- `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
+  payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
+  prices lose a cent or are refused.
 
 These five do fail, because they are not a guess:
 

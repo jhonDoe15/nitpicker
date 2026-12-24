@@ -107,8 +107,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
+- A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
+  unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
-  ... }` that returns a failure result or a default, then the value is validated
+... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).
 - A temp directory or record id is not made unique by the clock alone: `fs.mkdtemp(path.join(os.tmpdir(), 'prefix-'))`
   and `crypto.randomUUID()`, or a timestamp next to a unique part (`nitpicker/no-time-only-unique-name`).
@@ -124,11 +126,11 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A guard that sends a response or calls `next`/`callback` returns right after it (`return res.status(400).json(...)`,
   `return next()`), so the code below does not run too (`nitpicker/no-send-without-return`).
 - A `catch` in a request handler that answers with `{ error }` gives the status too (`NextResponse.json({ error }, {
-  status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
+status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
   write `{ status: 200 }` (`nitpicker/no-error-response-without-status`).
 - Today's date for a person (the first value of a date field or filter, the value for a date that was not given) is
   formatted in their time zone, `new Intl.DateTimeFormat('en-CA').format(new Date())` or the date library's `format(new
-  Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the date in UTC and a day off for part of
+Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the date in UTC and a day off for part of
   every day (`nitpicker/no-utc-date-as-local-date`).
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
@@ -294,7 +296,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   rest after it, never one array of every row (`nitpicker/no-collected-stream-rows`).
 - Compile a glob once before a loop or `filter`, not per element: `const isMatch = picomatch(pattern)`
   or `new Minimatch(pattern)` outside, `isMatch(file)` inside; `path.matchesGlob`, `minimatch(file,
-  pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
+pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
 - Look an element up by a constant selector, or parse a constant URL, once before a loop, not on every
   pass (`nitpicker/no-constant-lookup-in-loop`).
 - Look an installed package or module file up once per process or per folder and keep the result, not with
@@ -307,7 +309,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   the node's whole subtree again with a recursive helper or climb to the root: act only at the outermost node, keep
   the answer per node, or pass the depth down (`nitpicker/no-recursive-walk-per-visited-node`).
 - Keep a result you test in a local instead of calling again to use it (`const found = lookup(key);
-  if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
+if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
 - Put cheap early exits first: map, filter or index a collection only after the `if (...) return` that does not
   need the value (`nitpicker/no-work-before-early-exit`).
 - Read and handle files one at a time (or through a bounded pool), not all into one array that a later
@@ -334,7 +336,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   chunks. Paging loops, retries, a call that takes a whole chunk and broker publishes pass
   (`nitpicker/no-io-in-loop`).
 - Start reads that do not use each other's results together: `const [user, orders] = await
-  Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
+Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
 - Await a promise started earlier where its result is first used, after the independent work, so the two
   overlap (`nitpicker/no-early-wait-on-started-work`).
 - Don't copy an accumulator array with `concat` on every step of `reduce` or a loop, nor copy a `reduce`
@@ -449,7 +451,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value put into an HTML string is escaped first, `<td>${escapeHtml(name)}</td>`
   (`nitpicker/no-unescaped-html-interpolation`).
 - A path, route, package or host is matched on whole segments, never by text prefix: `a === base ||
-  a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `new URL(x).hostname` for a URL
+a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `new URL(x).hostname` for a URL
   (`nitpicker/no-prefix-without-boundary`).
 - A suffix or prefix is removed with an anchored check, never a string `replace` (`name.replace('.git', '')`
   also hits `blog.git.io`): `name.replace(/\.git$/, '')`, `endsWith` with `slice`, or `url.port = next` on a parsed

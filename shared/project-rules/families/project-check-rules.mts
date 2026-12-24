@@ -7,6 +7,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
+  unroundedCents: 'unrounded-cents',
 };
 
 const SCRIPTS = {
@@ -60,6 +61,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_TYPESCRIPT,
       limit:
         'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type` and those of a class bound as a list, where `ValidationPipe` stands before the handler, and those of every request class when no file registers a pipe; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
+    },
+    {
+      id: ids.unroundedCents,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
     },
   ];
 }
