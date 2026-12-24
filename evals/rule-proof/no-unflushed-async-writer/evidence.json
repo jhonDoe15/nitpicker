@@ -1,0 +1,131 @@
+{
+  "id": "no-unflushed-async-writer",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "databend-local-put",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "40241e7a2844",
+          "rule": "no-unflushed-async-writer",
+          "file": "common/dal/src/impls/local.rs",
+          "line": 95,
+          "message": "The last write to `new_file` still runs on another thread when `new_file` is dropped: its error is never reported, and whoever opens the file next can find it short. Call `new_file.flush().await` after it.",
+          "verdict": "true"
+        },
+        {
+          "key": "cd3da0090c8b",
+          "rule": "no-unflushed-async-writer",
+          "file": "common/dal/src/impls/local.rs",
+          "line": 119,
+          "message": "The last write to `new_file` still runs on another thread when `new_file` is dropped: its error is never reported, and whoever opens the file next can find it short. Call `new_file.flush().await` after it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "nym-replay-filter",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "44e0e54a46ad",
+          "rule": "no-unflushed-async-writer",
+          "file": "nym-node/src/node/replay_protection/background_task.rs",
+          "line": 187,
+          "message": "The last write to `file` still runs on another thread when `file` is dropped: its error is never reported, and whoever opens the file next can find it short. Call `file.flush().await` after it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "windmill-docker-config",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e8cf72eb1129",
+          "rule": "no-unflushed-async-writer",
+          "file": "backend/windmill-worker/src/docker_v2.rs",
+          "line": 215,
+          "message": "The last write to `f` still runs on another thread when `f` is dropped: its error is never reported, and whoever opens the file next can find it short. Call `f.flush().await` after it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "modrinth-fetch",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5ca08c453ed5",
+          "rule": "no-unflushed-async-writer",
+          "file": "packages/app-lib/src/util/fetch.rs",
+          "line": 1243,
+          "message": "The last write to `file` still runs on another thread when `file` is dropped: its error is never reported, and whoever opens the file next can find it short. Call `file.flush().await` after it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "crates-io-smoke-test",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "32deb0daf552",
+          "rule": "no-unflushed-async-writer",
+          "file": "crates/crates_io_smoke_test/src/main.rs",
+          "line": 291,
+          "message": "`writer` is dropped without `flush().await`: Tokio's buffered writers cannot flush on drop, so the bytes still in the buffer are lost.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

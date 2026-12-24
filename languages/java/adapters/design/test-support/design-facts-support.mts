@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type DesignModule, produceDesignFacts } from '../producer/design-facts.mts';
+import { placesOf, withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 
 type Fact = { readonly id: string; readonly [field: string]: unknown };
@@ -35,8 +36,16 @@ export function fixtureRoot(name: string): string {
   return path.join(FIXTURES, name);
 }
 
+function isCall(value: unknown): value is { readonly target: string } {
+  return typeof fieldOf(value, 'target') === 'string';
+}
+
 function isFact(value: unknown): value is Fact {
   return typeof fieldOf(value, 'id') === 'string';
+}
+
+function withoutPlaces(fact: Fact): Fact {
+  return { ...fact, calls: listOf(fact['calls']).filter(isCall).map(withoutPlace) };
 }
 
 export function fixtureFacts(name: string, modules?: readonly DesignModule[]): FactsBundle {
@@ -46,10 +55,19 @@ export function fixtureFacts(name: string, modules?: readonly DesignModule[]): F
   });
   return {
     types: listOf(bundle['types']).filter(isFact),
-    callables: listOf(bundle['callables']).filter(isFact),
+    callables: listOf(bundle['callables']).filter(isFact).map(withoutPlaces),
     modules: [...listOf(bundle['modules'])],
     packages: [...listOf(bundle['packages'])],
   };
+}
+
+export function fixturePlaces(name: string, id: string): string[] {
+  const bundle = produceDesignFacts({
+    projectRoot: fixtureRoot(name),
+    modules: [{ dir: '', sourceRoots: [SOURCE_ROOT], published: false }],
+  });
+  const found = listOf(bundle['callables']).find((fact) => fieldOf(fact, 'id') === id);
+  return placesOf(listOf(fieldOf(found, 'calls')).filter(isCall));
 }
 
 function sourcePath(file: string, root: string = SOURCE_ROOT): string {

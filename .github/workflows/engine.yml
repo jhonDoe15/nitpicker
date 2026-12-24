@@ -133,6 +133,21 @@ jobs:
         env:
           NITPICKER_STRUCTURE_ENGINE: required
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
+      # The other TypeScript tests take whichever answers, so both are pinned here.
+      - name: Unused code checks through the engine
+        run: >-
+          npx vitest run --config vitest.config.mts
+          languages/typescript/adapters/quality-areas/knip
+          languages/typescript/preset/unused-api/integration/test-only-exports.test.mts
+        env:
+          NITPICKER_DEAD_CODE_ENGINE: required
+      - name: Unused code checks through knip
+        run: >-
+          npx vitest run --config vitest.config.mts
+          languages/typescript/adapters/quality-areas/knip
+          languages/typescript/preset/unused-api/integration/test-only-exports.test.mts
+        env:
+          NITPICKER_DEAD_CODE_ENGINE: 'off'
       - name: Java reuse facts through the engine
         run: npx vitest run --config vitest.config.mts languages/java/adapters/reuse languages/java/adapters/near-duplicates
         env:

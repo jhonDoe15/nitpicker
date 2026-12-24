@@ -748,7 +748,7 @@
  {
   "name": "PairSplitDropsRest",
   "file": "pmd-main-ruleset.xml",
-  "xpath": "\nlet $split := function($e) {\n      exists($e[self::MethodCall][@MethodName = 'split'][ArgumentList/@Size = 1]\n        [pmd-java:matchesSig('java.lang.String#split(java.lang.String)')]\n        [ArgumentList/StringLiteral[@Image = ('\":\"', '\"=\"')]]\n        [not(matches(string-join(*[1]/descendant-or-self::*/(@Name, @MethodName), ' '), 'time|clock|duration|ratio|aspect', 'i'))])\n    }\nreturn //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][\n  $split(*[1])\n  or *[1][self::VariableAccess][let $name := @Name return\n    ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]\n      [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]\n      [not(.//FieldAccess[@Name = 'length'][*[1][self::VariableAccess[@Name = $name]]])]]\n]\n",
+  "xpath": "\nlet $split := function($e) {\n      exists($e[self::MethodCall][@MethodName = 'split'][ArgumentList/@Size = 1]\n        [pmd-java:matchesSig('java.lang.String#split(java.lang.String)')]\n        [ArgumentList/StringLiteral[@Image = ('\":\"', '\"=\"')]]\n        [not(matches(string-join(*[1]/descendant-or-self::*/(@Name, @MethodName), ' '), 'time|clock|duration|ratio|aspect', 'i'))])\n    },\n    $coordinate := function($e) {\n      exists($e[ArgumentList/StringLiteral/@Image = '\":\"']\n        /*[1][matches(string-join((@Name, @MethodName), ''), 'coordinates?$|^gav$', 'i')])\n    }\nreturn //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][\n  *[1][$split(.) and not($coordinate(.))]\n  or *[1][self::VariableAccess][let $name := @Name return\n    ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]\n      [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]\n      [not(.//FieldAccess[@Name = 'length'][*[1][self::VariableAccess[@Name = $name]]])]]\n]\n",
   "message": "This reads the second part of a String.split on \":\" or \"=\", so a value that contains the separator (a URL, a message, a base64 =) loses everything after it, and a text without the separator throws ArrayIndexOutOfBoundsException. Split once with a limit: text.split(\":\", 2) and check the length, or cut at text.indexOf(\":\"). A format that cannot hold the separator twice takes an exceptions entry.",
   "suppress": "",
   "properties": {}
@@ -1329,7 +1329,7 @@
   "name": "StatPerListedEntry",
   "file": "pmd-main-ruleset.xml",
   "xpath": "\nlet $listing := function($node) {\n      exists($node/self::MethodCall[@MethodName = ('list', 'walk', 'newDirectoryStream')]\n          [*[1][self::TypeExpression][pmd-java:typeIs('java.nio.file.Files')]]\n        | $node/self::MethodCall[@MethodName = 'listFiles'][*[1][pmd-java:typeIs('java.io.File')]])\n    },\n    $source := function($node) {\n      exists($node/descendant-or-self::MethodCall[$listing(.)]\n        | $node/descendant-or-self::VariableAccess[@Name = ancestor::*[self::MethodDeclaration\n            or self::ConstructorDeclaration or self::Initializer][1]//VariableDeclarator[*[2][$listing(.)]]/VariableId/@Name])\n    },\n    $pathStats := ('isDirectory', 'isRegularFile', 'isSymbolicLink', 'size', 'getLastModifiedTime'),\n    $fileStats := ('isDirectory', 'isFile', 'length', 'lastModified'),\n    $steps := ('forEach', 'forEachOrdered', 'filter', 'map', 'flatMap', 'peek', 'anyMatch', 'allMatch', 'noneMatch',\n      'mapToLong', 'mapToInt', 'sorted', 'collect'),\n    $stat := function($call, $entry) {\n      exists($call[@MethodName = $pathStats][*[1][self::TypeExpression][pmd-java:typeIs('java.nio.file.Files')]]\n          [ArgumentList/*[1][self::VariableAccess][@Name = $entry]]\n        | $call[@MethodName = $fileStats][ArgumentList/@Size = 0]\n          [*[1][self::VariableAccess][@Name = $entry][pmd-java:typeIs('java.io.File')]\n           or *[1][self::MethodCall][@MethodName = 'toFile'][*[1][self::VariableAccess][@Name = $entry]]])\n    }\nreturn\n//ForeachStatement[$source(*[2])]\n  /*[3]//MethodCall[$stat(., ancestor::ForeachStatement[1]/LocalVariableDeclaration//VariableId/@Name)]\n|\n//MethodCall[@MethodName = $steps][$source(*[1])]/ArgumentList\n  /(LambdaExpression//MethodCall[$stat(., ancestor::LambdaExpression[last()]/LambdaParameterList//VariableId/@Name)]\n    | MethodReference[@MethodName = $pathStats][*[1][self::TypeExpression][pmd-java:typeIs('java.nio.file.Files')]]\n    | MethodReference[@MethodName = $fileStats][*[1][self::TypeExpression][pmd-java:typeIs('java.io.File')]])\n",
-  "message": "This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along.",
+  "message": "This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along. Those attributes describe a symbolic link itself, while Files.isRegularFile follows it: pass FileVisitOption.FOLLOW_LINKS to either method when linked files count, which also enters linked folders.",
   "suppress": "",
   "properties": {}
  },
@@ -1728,7 +1728,7 @@
  {
   "name": "SpringLiteConfiguration",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]\n",
+  "xpath": "\n//ClassDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'proxyBeanMethods']/BooleanLiteral[@True = false()])]\n  [../../ClassBody/MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]\n    or ../..[nitpicker:declaresBean()]]\n",
   "message": "Write @Configuration(proxyBeanMethods = false) and take dependencies as @Bean method parameters instead of calling other @Bean methods.",
   "suppress": "",
   "properties": {}
@@ -1970,10 +1970,15 @@
  {
   "name": "SpringScheduledFixedDelay",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]\n  /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]\n",
-  "message": "Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.",
+  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]\n  [$projectConcurrentSchedules = 'true'\n    or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::MethodDeclaration[1][nitpicker:runsAsync()]]\n  /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]\n",
+  "message": "Use fixedDelay and drop @Async, so the next run waits for the last one. Runs of this fixedRate task can overlap, and an @Async method returns before its work ends.",
   "suppress": "",
-  "properties": {}
+  "properties": {
+   "projectConcurrentSchedules": {
+    "type": "String",
+    "value": "false"
+   }
+  }
  },
  {
   "name": "SpringTransactionalAnnotation",

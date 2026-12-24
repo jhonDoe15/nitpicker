@@ -59,7 +59,8 @@ pub const GRAMMAR: Grammar = Grammar {
     parameter_type: "type",
     parameters: &[("parameter", Part::Field("pattern")), ("self_parameter", Part::This)],
     declares: &[("let_declaration", "pattern"), ("parameter", "pattern"), ("for_expression", "pattern"), ("let_condition", "pattern"), ("match_pattern", ""), ("closure_parameters", "")],
-    pattern_type: Some("type"),
+    pattern_reads: &["type", "condition"],
+    upper_case_constants: true,
     identifier: "identifier",
     fold: Fold::Words,
     quotes: &['"', '\'', '`'],
@@ -118,6 +119,14 @@ fn declaration(walker: &Walker, node: Node) -> TreeNode {
         value = walker.valued("expression", "let_else", node, vec![value, walker.block(otherwise, false)]);
     }
     walker.at("declare", node, vec![walker.type_of(node, "type"), walker.field(node, "pattern"), value])
+}
+
+/// What an arm matches, then its guard: a pattern cannot be passed as a value, and a part of the guard can.
+fn arm_pattern(walker: &Walker, pattern: Node) -> TreeNode {
+    let guard = pattern.child_by_field_name("condition");
+    let matched = walker.kids(pattern).into_iter().find(|kid| Some(*kid) != guard).map_or_else(none, |kid| walker.expression(kid));
+    let guard = guard.map_or_else(none, |guard| walker.expression(guard));
+    walker.snippet(walker.valued("expression", pattern.kind(), pattern, vec![matched, guard]), pattern)
 }
 
 fn operator(walker: &Walker, node: Node) -> String {
@@ -179,7 +188,7 @@ impl Hooks for RustHooks {
                 let mut children = vec![walker.field(node, "value")];
                 let arms = node.child_by_field_name("body").map(named_children).unwrap_or_default();
                 for arm in arms.into_iter().filter(|arm| arm.kind() == "match_arm") {
-                    let pattern = arm.child_by_field_name("pattern").map_or_else(none, |pattern| walker.opaque("expression", pattern));
+                    let pattern = arm.child_by_field_name("pattern").map_or_else(none, |pattern| arm_pattern(walker, pattern));
                     let value = arm.child_by_field_name("value").map_or_else(|| walker.at("block", arm, Vec::new()), |value| as_block(walker, value));
                     children.push(walker.valued("statement", "case", arm, vec![pattern, value]));
                 }

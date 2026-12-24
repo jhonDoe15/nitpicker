@@ -286,6 +286,26 @@ describe('reading the removed tests from git', () => {
     ).toEqual({ testsRemoved: true, removedTestTargets: undefined });
   });
 
+  it('reads the tests of a project folder whose name is a Git pattern, and no other', () => {
+    const { root } = repository();
+    writeFiles(root, {
+      'app[1].test.ts/a.test.ts': "it('one', () => {});\n",
+      'app1.test.ts': "it('two', () => {});\n",
+    });
+    commit(root, 'two projects');
+    const base = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+    fixtureGit(root, ['rm', '-q', 'app1.test.ts']);
+    commit(root, 'remove the test of the other');
+    const headSha = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+    const removed = ['app[1].test.ts', 'app1.test.ts'].map(
+      (projectRelativePath) =>
+        readTestRemoval({ repositoryRoot: root, mergeBaseSha: base, headSha, projectRelativePath })
+          .testsRemoved,
+    );
+
+    expect(removed).toEqual([false, true]);
+  });
+
   it('reports no removal when the tests only grew', () => {
     const { root, headSha } = repository();
 

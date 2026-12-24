@@ -23,7 +23,10 @@ impl Summaries {
     pub(super) fn reached_in(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Sum {
         let target = &call.target;
         let pruned = if self.pruning && depth < DEEPEST { self.pruned(program, call, fixed, depth) } else { None };
-        pruned.unwrap_or_else(|| self.of(program, &target.owner, &target.name, &target.desc))
+        pruned.unwrap_or_else(|| {
+            let own = self.of(program, &target.owner, &target.name, &target.desc);
+            self.with_replacing(program, call, own)
+        })
     }
 
     /// The summary of the call's target worked out again from its sites, leaving out those a literal the call

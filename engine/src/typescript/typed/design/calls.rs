@@ -212,6 +212,37 @@ fn has_instance_receiver(cx: &Cx, site: usize) -> bool {
     site.member.is_some_and(|member| !site.is_static && cx.table(site.node.file).kind(member) != K::CONSTRUCTOR)
 }
 
+/// How many steps statements hold: a `try` counts as what its body and its `finally` hold, an empty statement as none.
+fn steps_in(t: T, statements: &[u32]) -> usize {
+    let held = |block: Option<u32>| block.map_or(0, |block| steps_in(t, &t.listed(block, "statements")));
+    let steps = |statement: &u32| match t.kind(*statement) {
+        K::TRY_STATEMENT => held(t.child(*statement, "tryBlock")) + held(t.child(*statement, "finallyBlock")),
+        K::EMPTY_STATEMENT => 0,
+        _ => 1,
+    };
+    statements.iter().map(steps).sum()
+}
+
+/// The list a statement runs in and its place there: a `try` and its `finally` run as a part of the list around them.
+fn place_in(t: T, statement: u32) -> Option<(u32, usize)> {
+    let list = t.parent(statement).filter(|list| matches!(t.kind(*list), K::BLOCK | K::CASE_CLAUSE | K::DEFAULT_CLAUSE))?;
+    let statements = t.listed(list, "statements");
+    let at = steps_in(t, &statements[..statements.iter().position(|listed| *listed == statement)?]);
+    let Some(attempt) = t.parent(list).filter(|attempt| t.kind(*attempt) == K::TRY_STATEMENT) else { return Some((t.pos(list), at)) };
+    let before = if t.child(attempt, "finallyBlock") == Some(list) { steps_in(t, &t.listed(t.child(attempt, "tryBlock")?, "statements")) } else { 0 };
+    place_in(t, attempt).map(|(outer, from)| (outer, from + before + at))
+}
+
+/// `<list>:<index>` of a call that is a whole statement, also awaited, in brackets or behind `void` or `!`.
+fn statement_place(t: T, node: u32) -> Option<String> {
+    let mut value = node;
+    while let Some(parent) = t.parent(value).filter(|parent| matches!(t.kind(*parent), K::AWAIT_EXPRESSION | K::VOID_EXPRESSION | K::PARENTHESIZED_EXPRESSION | K::NON_NULL_EXPRESSION)) {
+        value = parent;
+    }
+    let statement = t.parent(value).filter(|statement| t.kind(*statement) == K::EXPRESSION_STATEMENT)?;
+    place_in(t, statement).map(|(list, at)| format!("{list}:{at}"))
+}
+
 fn call_fact(cx: &mut Cx, scope: &mut Scope, node: u32, target: usize) -> Found<Value> {
     let table = cx.table(scope.file);
     let t = &*table;
@@ -222,6 +253,9 @@ fn call_fact(cx: &mut Cx, scope: &mut Scope, node: u32, target: usize) -> Found<
     let mut fact = json!({ "target": cx.registry.sites[target].id, "line": call_line(t, node) });
     if let Some(receiver) = receiver {
         fact["receiver"] = json!(receiver);
+        if let Some(statement) = statement_place(t, node) {
+            fact["statement"] = json!(statement);
+        }
     }
     if is_in_finally(t, node, scope.root) {
         fact["cleanup"] = json!(true);

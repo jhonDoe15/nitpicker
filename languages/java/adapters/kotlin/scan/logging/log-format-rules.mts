@@ -4,7 +4,7 @@ import {
   LOG_EXCEPTION_FIRST,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
-import { insideLiteral, literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
+import { literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
 import { templatePieces } from '../security/sql-values.mts';
 import {
   IDENTIFIER,
@@ -52,9 +52,6 @@ export function operands(scanned: Scanned, { start, end }: Span): Span[] {
   let depth = 0;
   let from = start;
   for (const { index, 0: mark } of scanned.code.slice(start, end).matchAll(/[()[\]{}+]/gu)) {
-    if (insideLiteral(scanned, { start, end }, start + index)) {
-      continue;
-    }
     if (mark === '+' && depth === 0) {
       parts.push({ start: from, end: start + index });
       from = start + index + 1;

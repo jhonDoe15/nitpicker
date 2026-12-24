@@ -4011,9 +4011,13 @@ let $split := function($e) {
         [pmd-java:matchesSig('java.lang.String#split(java.lang.String)')]
         [ArgumentList/StringLiteral[@Image = ('":"', '"="')]]
         [not(matches(string-join(*[1]/descendant-or-self::*/(@Name, @MethodName), ' '), 'time|clock|duration|ratio|aspect', 'i'))])
+    },
+    $coordinate := function($e) {
+      exists($e[ArgumentList/StringLiteral/@Image = '":"']
+        /*[1][matches(string-join((@Name, @MethodName), ''), 'coordinates?$|^gav$', 'i')])
     }
 return //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][
-  $split(*[1])
+  *[1][$split(.) and not($coordinate(.))]
   or *[1][self::VariableAccess][let $name := @Name return
     ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]
       [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]
@@ -7685,7 +7689,7 @@ return
     </properties>
   </rule>
   <rule name="StatPerListedEntry" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along.">
+        message="This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along. Those attributes describe a symbolic link itself, while Files.isRegularFile follows it: pass FileVisitOption.FOLLOW_LINKS to either method when linked files count, which also enters linked folders.">
     <priority>3</priority>
     <properties>
       <property name="xpath">

@@ -21,16 +21,6 @@
       "reason": "These walks go one level down a syntax tree, a type or a JSON value per call, or one supertype up while visiting each type once, and the program runs with a 32 MB stack."
     },
     {
-      "rule": "pmd/LooseCoupling",
-      "paths": [
-        "gradle/design/resolve/Calls.java",
-        "gradle/design/resolve/References.java",
-        "gradle/design/scan/Mutations.java",
-        "gradle/design/scope/Branches.java"
-      ],
-      "reason": "IdentityHashMapUsage asks for these maps to be declared as IdentityHashMap, so no declaration passes both rules (#5702)."
-    },
-    {
       "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
       "paths": ["gradle/design/facts/Lombok.java"],
       "reason": "A lombok.config that cannot be read counts as one that renames the getters, so they are left out and not guessed."
@@ -159,6 +149,18 @@
       "rule": "pmd/SelfRecursion",
       "paths": ["gradle/kotlin-psi/json/Json.java"],
       "reason": "The writer goes one level down a JSON value per call, and the program runs with a 512 MB stack."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
+        "gradle/kotlin-psi/catches/Handler.java",
+        "gradle/kotlin-psi/facts/FactsCollector.java",
+        "gradle/kotlin-psi/facts/launches/UseLaunches.java",
+        "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
+        "gradle/kotlin-psi/facts/updates/ValueScan.java"
+      ],
+      "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
     },
     {
       "rule": "structure/near-duplicate",

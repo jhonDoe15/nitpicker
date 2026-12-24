@@ -124,7 +124,7 @@ export type CallableFact = {
   params?: readonly unknown[];
   returns?: string;
   forward?: unknown;
-  calls?: readonly { cleanup?: true }[];
+  calls?: readonly { target: string; cleanup?: true; statement?: string }[];
   references?: unknown;
   paramUses?: unknown;
   ownFields?: unknown;

@@ -208,6 +208,16 @@ const RULES: readonly RuleText[] = [
     allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
   },
   {
+    rule: 'no-unused-public-item',
+    summary:
+      'A `pub` function, method, type, trait, constant or static in the library of a package that is not published (`publish = false`), named nowhere else in the repository.',
+    why: 'rustc reports dead code only when no other crate could use it, so an unused `pub` item of a workspace library stays unseen. It is read, compiled and kept working for nobody.',
+    allowed:
+      'Delete it. Any mention of the name in another place of the repository silences the rule, and so do an attribute that may use the item (`#[no_mangle]`, `#[tauri::command]`), `#[allow(dead_code)]` and three or more constants of one type in a module.',
+    heldBack:
+      'Not run by the preset yet: some files of the projects it was tried on do not parse in the engine, so its proof is not complete (#4513, #5889).',
+  },
+  {
     rule: 'no-dangling-raw-pointer',
     summary:
       'A raw pointer into a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after the owner grew, was replaced or was dropped.',
@@ -215,6 +225,30 @@ const RULES: readonly RuleText[] = [
     allowed: 'Take the pointer after the last change, or keep an index.',
     heldBack:
       'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
+  },
+  {
+    rule: 'no-blocking-call-in-async',
+    summary:
+      '`std::thread::sleep`, or a `std::process::Command` run to its end, directly inside async code that runs on Tokio.',
+    why: 'Tokio runs many tasks on a few threads. A thread that sleeps or waits for a program runs none of them until it is done.',
+    allowed:
+      '`tokio::time::sleep(..).await`, `tokio::process::Command`, or `spawn_blocking`. The body of `#[tokio::main]` or of a `block_on`, tests, folders of command line tools and functions that print to the terminal are left alone. A blocking call inside a sync helper or closure is not seen.',
+  },
+  {
+    rule: 'no-unflushed-async-writer',
+    summary:
+      'A `tokio::fs::File`, or a Tokio `BufWriter` or `BufStream`, that is written and then dropped without `flush`.',
+    why: 'The last write to a Tokio file still runs in the background when `write_all` returns, and a buffered writer keeps its bytes until it is flushed. Dropping either loses the error or the bytes, and a reader may see a short file.',
+    allowed:
+      '`flush`, `shutdown`, `sync_all`, `sync_data` or `into_std` after the last write, `tokio::io::copy` into the writer, or handing the writer on. A `flush` on only some of the paths is accepted.',
+  },
+  {
+    rule: 'no-cancel-unsafe-select-in-loop',
+    summary:
+      'A `tokio::select!` in a loop with a branch that reads or writes in several steps, such as `read_exact` or `read_line`, on a value that outlives the turn.',
+    why: 'When another branch finishes first the future is dropped with the bytes it already took, so the next turn reads from the middle of a message. A `write_all` dropped this way has sent only a part.',
+    allowed:
+      'Keep the future across turns (`pin!` it outside the loop), read in its own task and select on a channel, or use a cancellation safe call such as `read_buf`. Not reported when every other branch leaves the loop or gives the `select!` a constant such as `None`.',
   },
 ];
 

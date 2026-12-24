@@ -12,17 +12,23 @@ import {
 const TEXT_METHODS = new Set(['match', 'matchAll', 'replace', 'replaceAll', 'split', 'search']);
 const REGEX_METHODS = new Set(['test', 'exec']);
 
-type Pair = [TSESTree.Node, TSESTree.Node | undefined];
+type Pair = [text: TSESTree.Node, regex: TSESTree.Node];
 
 function textAndRegex(
   method: string,
   object: TSESTree.Node,
-  first: TSESTree.Node | undefined,
+  first: TSESTree.Node,
 ): Pair | undefined {
   if (TEXT_METHODS.has(method)) {
     return [object, first];
   }
-  return REGEX_METHODS.has(method) ? [first ?? object, object] : undefined;
+  return REGEX_METHODS.has(method) ? [first, object] : undefined;
+}
+
+function regexUse({ callee, arguments: [first] }: TSESTree.CallExpression): Pair | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed && first !== undefined
+    ? textAndRegex(textOf(nameOf(callee.property)), callee.object, first)
+    : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'keywordRegex'> = {
@@ -40,17 +46,11 @@ export const rule: TSESLint.RuleModule<'keywordRegex'> = {
   create(context) {
     return {
       CallExpression(node) {
-        const { callee } = node;
-        if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
+        const use = regexUse(node);
+        if (use === undefined) {
           return;
         }
-        const method = textOf(nameOf(callee.property));
-        const [first] = node.arguments;
-        const pair = textAndRegex(method, callee.object, first);
-        if (pair === undefined || pair[1] === undefined || first === undefined) {
-          return;
-        }
-        const [text, regex] = pair;
+        const [text, regex] = use;
         const pattern = regexPattern(context, regex);
         if (
           pattern !== undefined &&

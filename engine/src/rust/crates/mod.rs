@@ -15,7 +15,7 @@
 //! A name the model cannot place resolves to `None`, and a rule treats that as "do not report", never as a guess.
 //! Every `Cargo.toml` and `Cargo.lock` is read once per run, every package is built once, and module files are
 //! parsed only when a lookup walks into them.
-mod manifest;
+pub(in crate::rust) mod manifest;
 mod modules;
 mod resolve;
 mod scope;
@@ -34,6 +34,7 @@ pub fn imports(
     scope::of(file, holder).imports
 }
 pub(in crate::rust) use resolve::Cache;
+pub(in crate::rust) use scope::{Scope, of_items};
 
 use std::path::{Component, Path, PathBuf};
 

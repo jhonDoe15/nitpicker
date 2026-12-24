@@ -1,6 +1,7 @@
 use crate::rust::rules::crates::model_of;
 use crate::rust::rules::per_item::batch::{varies, within};
 use crate::rust::rules::per_item::graph::called;
+use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::per_item::queries::library;
 use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
 
@@ -58,9 +59,7 @@ fn any_word(text: &str, words: &[&str]) -> bool {
 }
 
 fn within_crate(view: &View) -> Vec<String> {
-    let path = std::path::Path::new(&view.file.path).with_extension("");
-    let root = path.ancestors().skip(1).find(|folder| folder.join("Cargo.toml").is_file());
-    let inside = root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(&path);
+    let inside = in_package(view.file).1.with_extension("");
     inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect()
 }
 

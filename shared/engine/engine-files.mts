@@ -1,6 +1,6 @@
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { writePieces } from '../values/json/pieces/json-pieces.mts';
 import { findEngine } from './engine-binary.mts';
 import { runEngineSync } from './engine-run.mts';
@@ -68,7 +68,7 @@ function ranEngine<Result>(
   run: Run & { readonly binary: string },
   read: (out: string) => Result,
 ): Ran<Result> {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-structure-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-structure-'));
   try {
     return outputIn(folder, { command, ...run }, read);
   } finally {

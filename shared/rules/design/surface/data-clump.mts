@@ -72,6 +72,13 @@ const COORDINATE_NAMES = new Set(
   ]),
 );
 
+const TEXT_TYPES = new Set(['string', 'str', 'String']);
+const SCANNED_TEXT = /^(?:text|source|code|content|contents|input|haystack|str)$/iu;
+const SCAN_DELIMITER =
+  /^(?:pair|open|close|opener|closer|brackets?|delimiters?|separator|quote|needle)$/iu;
+const SCAN_POSITION =
+  /^(?:(?:open|close|start|end|from|to|begin)(?:Index|Offset|_index|_offset)?|index|offset|pos|position|at|cursor)$/iu;
+
 function parameterKeys(callable: DesignCallable): string[] {
   return (callable.params ?? [])
     .slice(0, MAX_PARAMS)
@@ -96,6 +103,19 @@ function isNumericKernel(keys: readonly string[]): boolean {
     const [name = '', type = ''] = key.split(': ');
     return NUMERIC_TYPES.has(type) && COORDINATE_NAMES.has(name.toLowerCase());
   });
+}
+
+function isTextScan(keys: readonly string[]): boolean {
+  const parts = keys.map((key) => key.split(': '));
+  const texts = parts.filter(([, type = '']) => TEXT_TYPES.has(type)).map(([name = '']) => name);
+  const numbers = parts.filter(([, type = '']) => NUMERIC_TYPES.has(type));
+  return (
+    texts.length + numbers.length === parts.length &&
+    numbers.length > 0 &&
+    numbers.every(([name = '']) => SCAN_POSITION.test(name)) &&
+    texts.some((name) => SCANNED_TEXT.test(name)) &&
+    texts.every((name) => SCANNED_TEXT.test(name) || SCAN_DELIMITER.test(name))
+  );
 }
 
 function candidateSets(sites: readonly ClumpSite[]): string[][] {
@@ -176,7 +196,8 @@ export function dataClumpFindings(index: DesignIndex, finding: DesignFinding): F
       support.length >= MIN_SITES &&
       modules >= MIN_MODULES &&
       !covered &&
-      !isNumericKernel(keys)
+      !isNumericKernel(keys) &&
+      !isTextScan(keys)
     ) {
       reported.push({ keys, support });
     }

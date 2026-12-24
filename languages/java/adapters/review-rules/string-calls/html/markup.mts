@@ -31,6 +31,7 @@ const TAGS =
   'option|p|pre|script|section|select|small|span|strong|style|svg|table|tbody|td|textarea|th|thead|' +
   'title|tr|u|ul';
 const MARKUP = new RegExp(`(?<![\\w)\\]])</?(?:${TAGS})(?=[\\s>/]|$|\\\\)`, 'u');
+const OPTION_PLACEHOLDER = /--[\w-]+[ =]<[\w-]+>/gu;
 const SAFE = /escape|encode|sanitize|html|quote|clean/iu;
 const NUMBERS = /^(?:length|size|count|toInt|toLong|ordinal)$/u;
 const TEMPLATE_PART = /\$\{([^}]*)\}|\$([\p{L}_][\p{L}\p{N}_]*)/gu;
@@ -39,7 +40,7 @@ const STOPS = new Set([',', ';', '=', 'return', '{', '}']);
 const TEXT_VERBS = /%(?:\d+\$)?[-+# ,(\d]*(?:\.\d+)?([a-zA-Z%])/gu;
 
 function isMarkupToken(token: Token | undefined): token is Token {
-  return token !== undefined && token.kind === 'string' && MARKUP.test(token.text);
+  return token?.kind === 'string' && MARKUP.test(token.text.replaceAll(OPTION_PLACEHOLDER, ''));
 }
 
 function isNumeric(only: Token | undefined, numbers: Numbers): boolean {

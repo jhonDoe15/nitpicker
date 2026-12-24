@@ -86,34 +86,45 @@ function isAllowedSite({ rule, path, location }: FormFinding, sites: ReadonlySet
   return location?.line !== undefined && sites.has(siteKey({ rule, path, line: location.line }));
 }
 
-function isAllowedForm(
+function isAllowedByPlace(
   finding: FormFinding,
-  { testFiles, supportFiles, sites, owners, lineOf }: FormContext,
+  { testFiles, supportFiles, sites, owners }: FormContext,
 ): boolean {
-  const { rule, message = '', path = '' } = finding;
+  const { rule, path = '' } = finding;
   if (testFiles.has(path) && TEST_FILE_NOISE.test(rule)) {
     return true;
   }
   if (isSupportSecurityFinding(finding, supportFiles) || isAllowedSite(finding, sites)) {
     return true;
   }
-  if (isOwnedOnItsLine(finding, owners)) {
-    return true;
+  return isOwnedOnItsLine(finding, owners);
+}
+
+function isStableKeyHash({ rule, path = '', location }: FormFinding, lineOf: LineOf): boolean {
+  if (rule !== WEAK_HASH_RULE || location?.line === undefined) {
+    return false;
   }
+  const { line, column } = location;
+  return derivesStableKey((each) => lineOf(path, each), { line, column });
+}
+
+function isAllowedByCode(finding: FormFinding, lineOf: LineOf): boolean {
+  const { rule, message = '' } = finding;
   if (
     lineMatches(finding, lineOf, { rule: COMMENTED_CODE_RULE, pattern: COMMENT_LABEL }) ||
-    lineMatches(finding, lineOf, { rule: CALENDAR_PARSE_RULE, pattern: CALENDAR_PARSE })
+    lineMatches(finding, lineOf, { rule: CALENDAR_PARSE_RULE, pattern: CALENDAR_PARSE }) ||
+    isStableKeyHash(finding, lineOf)
   ) {
     return true;
-  }
-  if (rule === WEAK_HASH_RULE && finding.location?.line !== undefined) {
-    const { line, column } = finding.location;
-    return derivesStableKey((each) => lineOf(path, each), { line, column });
   }
   if (rule === MAGIC_VALUE_RULE) {
     return isAllowedNumber(message);
   }
   return SHELL_RULES.has(rule) && message.includes(FIXED_COMMAND);
+}
+
+function isAllowedForm(finding: FormFinding, context: FormContext): boolean {
+  return isAllowedByPlace(finding, context) || isAllowedByCode(finding, context.lineOf);
 }
 
 export function withoutAllowedForms<T extends FormFinding>(

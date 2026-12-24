@@ -32,6 +32,18 @@ describe('workingTreeDigest', () => {
     expect(workingTreeDigest(root, path.join(root, OUTPUT))).toBe(before);
   });
 
+  it('leaves out only the output folder when its name is a Git pattern', () => {
+    const root = createGitRepository({ 'out[1]/a.ts': 'a\n', out1: 'a\n' }).root;
+    const digest = () => workingTreeDigest(root, 'out[1]');
+    const before = digest();
+    writeFiles(root, { 'out[1]/a.ts': 'b\n' });
+    const written = digest();
+    writeFiles(root, { out1: 'b\n' });
+
+    expect(written).toBe(before);
+    expect(digest()).not.toBe(before);
+  });
+
   it.each([
     ['an edited tracked file', { 'src/a.ts': 'export const a = 2;\n' }],
     ['a new untracked file', { 'src/b.ts': 'export const b = 1;\n' }],

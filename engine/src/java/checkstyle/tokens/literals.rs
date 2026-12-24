@@ -175,6 +175,11 @@ fn trailing_comment(file: &SourceFile, comments: &[Node], line: usize) -> bool {
         .is_empty()
 }
 
+fn starts_escape(text: &str, backslash: usize) -> bool {
+    let before = text.as_bytes()[..backslash].iter().rev();
+    before.take_while(|byte| **byte == b'\\').count() % 2 == 0
+}
+
 fn illegal_text(node: Node, text: &str, report: &mut Report) {
     static FORMAT: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let format = FORMAT.get_or_init(|| {
@@ -183,7 +188,7 @@ fn illegal_text(node: Node, text: &str, report: &mut Report) {
         )
         .expect("format")
     });
-    if !format.is_match(text) {
+    if !format.find_iter(text).any(|found| starts_escape(text, found.start())) {
         return;
     }
     let source = "com.puppycrawl.tools.checkstyle.checks.coding.IllegalTokenTextCheck";

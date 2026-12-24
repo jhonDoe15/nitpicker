@@ -63,7 +63,7 @@ function keyedSuggestion(site: WriteSite): WriteSuggestion | undefined {
     return undefined;
   }
   const plan = allOf([
-    imported.present ? undefined : imported.plan,
+    ...(imported.present ? [] : [imported.plan]),
     replacing(site.statement.range, block),
   ]);
   return plan && { messageId: 'batchWrite', plan };

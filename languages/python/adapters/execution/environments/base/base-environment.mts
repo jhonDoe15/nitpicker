@@ -1,6 +1,6 @@
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { insideProject } from '../../../../libraries/project-files.mts';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   trackTemporaryPath as untypedTrack,
@@ -76,7 +76,9 @@ function requirementsPlan(
     label: 'pip',
     steps: () => {
       const { lines, constraints } = safeRequirements(projectRoot, names);
-      const scratch = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-base-')));
+      const scratch = trackTemporaryPath(
+        mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-base-')),
+      );
       const requirementsFile = path.join(scratch, 'requirements.txt');
       writeLines(requirementsFile, lines, (line) => line);
       return {
@@ -106,7 +108,7 @@ function failure(step: InstallStep, result: SpawnResult, projectRoot: string): E
       TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,
     );
   }
-  const output = `${result.stderr}${result.stdout}`.trim().slice(-MESSAGE_TAIL);
+  const output = [result.stderr, result.stdout].join('').trim().slice(-MESSAGE_TAIL);
   return environmentError(
     `${step.command.join(' ')} failed for the base snapshot ${projectRoot} (${result.error?.message ?? `exit ${String(result.status)}`}): ${output || 'no output'}. The base needs its own environment because its dependency files differ from the head's (${INSTALL_HINTS[step.kind]})`,
     TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,

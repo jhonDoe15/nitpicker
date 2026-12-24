@@ -6,6 +6,7 @@ from checks.common import finding, shown, string_value
 RULE = "pair-split-drops-rest"
 SEPARATORS = {":", "="}
 CLOCK_NAME = re.compile(r"time|clock|duration|hhmm|ratio|aspect", re.I)
+COORDINATE_NAME = re.compile(r"coordinates?$|^gav$", re.I)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 
@@ -38,6 +39,15 @@ def pair_split(node):
     ):
         return None
     return node
+
+
+def coordinate_read(split, index):
+    receiver = split.func.value
+    return (
+        index_of(index) == "one"
+        and string_value(split.args[0]) == ":"
+        and bool(COORDINATE_NAME.search(last_name(receiver)))
+    )
 
 
 def index_of(node):
@@ -100,7 +110,7 @@ def check(context):
     found = []
     for node in ast.walk(context.tree):
         if isinstance(node, ast.Subscript) and pair_split(node.value):
-            if index_of(node.slice) is not None:
+            if index_of(node.slice) is not None and not coordinate_read(node.value, node.slice):
                 subject = shown(ast.unparse(node.value))
                 found.append(finding(context.path, RULE, subject, node))
     for name, assign in named_splits(context):

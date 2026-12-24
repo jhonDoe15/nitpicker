@@ -1,8 +1,10 @@
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { executeGradle } from './gradle-execution.mts';
 import { runGradle } from './gradle-process.mts';
@@ -236,6 +238,44 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
       stdout: '',
       stderr: '',
     });
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('a Gradle process on Windows', () => {
+  const tree = scratchTrees('nitpicker-taskkill-');
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', platform ?? { value: 'linux' });
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['taskkill ran', { taskkill: '#!/bin/sh\nexit 0\n' }, []],
+    ['taskkill could not be started', {}, [['SIGKILL']]],
+  ])('has its whole tree stopped after its deadline when %s', async (_case, files, killed) => {
+    const bin = tree(files);
+    for (const name of Object.keys(files)) {
+      chmodSync(path.join(bin, name), 0o755);
+    }
+    vi.stubEnv('PATH', bin);
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    vi.useFakeTimers();
+    const child = new FakeGradle(46);
+    const kill = vi.spyOn(child, 'kill');
+    const outcome = launched(child);
+
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await outcome).toEqual({
+      status: null,
+      signal: null,
+      error: { code: 'ETIMEDOUT', message: 'spawnSync gradle ETIMEDOUT' },
+      stdout: '',
+      stderr: '',
+    });
+    expect(kill.mock.calls).toEqual(killed);
   });
 });
 

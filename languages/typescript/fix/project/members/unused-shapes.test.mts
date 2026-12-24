@@ -24,6 +24,16 @@ describe('unusedOptionRecipe on each shape of function', () => {
     expect(fix(`${TYPE}${body}`).tree['src/run.ts']).toBe(`${KEPT_TYPE}${body}`);
   });
 
+  it('removes a member whose quoted name holds a dot, from the type and the pattern', () => {
+    const result = fix(
+      "export type Options = { retries?: number; 'a.b'?: string };\nexport const run = ({ retries, 'a.b': _ab }: Options) => retries;\n",
+    );
+
+    expect(result.tree['src/run.ts']).toBe(
+      `${KEPT_TYPE}export const run = ({ retries }: Options) => retries;\n`,
+    );
+  });
+
   it('removes a member written on its own line', () => {
     const body = 'export function run({ retries }: Options) {\n  return retries;\n}\n';
     const result = fix(

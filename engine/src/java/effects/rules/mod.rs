@@ -7,6 +7,7 @@ pub mod held_scope;
 pub mod loop_io;
 pub mod retry_write;
 pub mod static_access;
+pub mod uncommitted_row;
 
 use super::auth;
 use super::deleted::{SoftDelete, in_memory, query_filter};
@@ -45,7 +46,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     summaries.compute(program);
     let known = summaries.clone();
     program.set_io(Rc::new(move |program, flow, index| {
-        flow.call(index).is_some_and(|call| known.kind(program, &call.owner, &call.name, &call.desc).is_some())
+        flow.call(index).is_some_and(|call| known.may(program, &call.owner, &call.name, &call.desc))
     }));
     // The loop rule alone leaves out the branches a literal argument rules out.
     let pruning = Summaries::pruning(loop_io::runs::classifier());
@@ -72,6 +73,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     auth::run(program, report);
     inheritance::run(program, report);
     static_access::run(program, &summaries, report);
+    uncommitted_row::run(program, &summaries, &scopes, report);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

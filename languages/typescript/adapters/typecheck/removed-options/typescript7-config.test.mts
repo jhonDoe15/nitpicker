@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -135,6 +136,27 @@ describe('options TypeScript 7 removed', () => {
 
     expect(added.map((name) => isRunFile(name))).toEqual([true]);
     expect(readdirSync(root).filter((name) => name.includes('typescript7'))).toEqual([]);
+  });
+
+  it('gives runs of one config that overlap a translated config each', () => {
+    const configPath = writeConfig('tsconfig.overlapping.json', LEGACY);
+
+    const outer = withTypescript7Config(configPath, (project) => {
+      const inner = withTypescript7Config(configPath, (other) => other);
+      expect(inner).not.toBe(project);
+      return existsSync(project);
+    });
+
+    expect(outer).toBe(true);
+  });
+
+  it('runs on the config as it is when the translated one cannot be written', () => {
+    const configPath = writeConfig('tsconfig.unwritable.json', LEGACY);
+    const taken = path.join(root, 'taken');
+    mkdirSync(taken);
+
+    expect(withTypescript7Config(configPath, (project) => project, taken)).toBe(configPath);
+    expect(existsSync(taken)).toBe(true);
   });
 
   it('has no overrides for a config TypeScript cannot read or refuses', () => {

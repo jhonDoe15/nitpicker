@@ -270,6 +270,12 @@ describe('adding to every list shape', () => {
       '[project]\ndependencies = [\n  "a" # c\n]\n',
       '[project]\ndependencies = [\n  "a", # c\n  "x>=1"\n]\n',
     ],
+    ['[project]\ndependencies = ["a",\n]\n', '[project]\ndependencies = ["a",\n    "x>=1",\n]\n'],
+    ['[project]\ndependencies = ["a"\n]\n', '[project]\ndependencies = ["a",\n    "x>=1"\n]\n'],
+    ['[project]\ndependencies = [\n"a",\n]\n', '[project]\ndependencies = [\n"a",\n"x>=1",\n]\n'],
+    ['[project]\ndependencies = [\n]\n', '[project]\ndependencies = [\n    "x>=1",\n]\n'],
+    ['[project]\ndependencies = [\n\n]\n', '[project]\ndependencies = [\n    "x>=1",\n]\n'],
+    ['[project]\n  dependencies = [\n  ]\n', '[project]\n  dependencies = [\n      "x>=1",\n  ]\n'],
     ['[project]\ndependencies = [\n  "a"]', '[project]\ndependencies = [\n  "a",\n  "x>=1"]'],
     ['[tool.poetry.dependencies]', '[tool.poetry.dependencies]\nx = ">=1"\n'],
   ])('adds to %j', (text, expected) => {

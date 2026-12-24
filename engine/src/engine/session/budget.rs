@@ -37,20 +37,22 @@ impl Budget {
     pub fn admit(&self, kind: usize, estimate: &Estimate, running: &[Running]) -> Option<u64> {
         let footprint = self.footprint(kind, estimate);
         let parallel = std::thread::available_parallelism().map_or(1, usize::from);
-        let fits = running.is_empty() || (running.len() < parallel && in_use(running) + footprint <= self.limit);
+        let live = running.iter().filter(|unit| !unit.wanted.ended()).count();
+        let fits = live == 0 || (live < parallel && in_use(running) + footprint <= self.limit);
         fits.then_some(footprint)
     }
 
     /// Drops class path entries no unit named in `named` needs until the next unit (`head`) would fit, or, with
     /// nothing running, until the resident memory is inside the budget. Returns the entries and bytes dropped.
-    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: &HashSet<PathBuf>) -> (usize, u64) {
+    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: impl FnOnce() -> HashSet<PathBuf>) -> (usize, u64) {
         let wanted = in_use(running) + head.map_or(0, |(kind, estimate)| self.footprint(kind, estimate));
         if wanted <= self.limit {
             return (0, 0);
         }
         let free = wanted - self.limit;
+        let named = named();
         let dropped = kinds.iter().fold((0, 0), |(entries, bytes), units| {
-            let (more, freed) = units.evict(named, free.saturating_sub(bytes));
+            let (more, freed) = units.evict(&named, free.saturating_sub(bytes));
             (entries + more, bytes + freed)
         });
         if dropped.0 > 0 {
@@ -76,13 +78,13 @@ fn raw(estimate: &Estimate) -> u64 {
 
 /// The resident memory, and what the running units may still add on top of what they hold now.
 fn in_use(running: &[Running]) -> u64 {
-    let growing: u64 = running
-        .iter()
+    let live = || running.iter().filter(|unit| !unit.wanted.ended());
+    let growing: u64 = live()
         .map(|unit| unit.footprint.saturating_sub(unit.peak_rss.zip(unit.start_rss).map_or(0, |(peak, start)| peak.saturating_sub(start))))
         .sum();
     match resident() {
         Some(rss) => rss + growing,
-        None => running.iter().map(|unit| unit.footprint).sum(),
+        None => live().map(|unit| unit.footprint).sum(),
     }
 }
 
@@ -124,6 +126,7 @@ mod tests {
             in_flight: 1,
             alone: true,
             classes: 0,
+            wanted: crate::engine::cancel::Wanted::until(|| false),
         }
     }
 
@@ -132,8 +135,31 @@ mod tests {
         let budget = Budget { limit: 1, scales: vec![1.0] };
         assert!(budget.admit(0, &Estimate::default(), &[]).is_some());
         assert!(budget.admit(0, &Estimate::default(), &[running(BASE)]).is_none());
+        let abandoned = Running { wanted: crate::engine::cancel::Wanted::until(|| true), ..running(BASE) };
+        assert!(abandoned.wanted.ask());
+        assert!(budget.admit(0, &Estimate::default(), &[abandoned]).is_some());
         let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
-        assert!(std::thread::available_parallelism().map_or(1, usize::from) < 2 || roomy.admit(0, &Estimate::default(), &[running(BASE)]).is_some());
+        let parallel = std::thread::available_parallelism().map_or(1, usize::from);
+        assert!(parallel < 2 || roomy.admit(0, &Estimate::default(), &[running(BASE)]).is_some());
+        let left = || Running { wanted: crate::engine::cancel::Wanted::until(|| true), ..running(BASE) };
+        let mut units: Vec<Running> = (0..parallel).map(|_| left()).collect();
+        units.iter().for_each(|unit| assert!(unit.wanted.ask()));
+        units.push(running(BASE));
+        assert!(parallel < 2 || roomy.admit(0, &Estimate::default(), &units).is_some());
+    }
+
+    #[test]
+    fn the_named_entries_are_only_collected_when_some_must_go() {
+        let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
+        assert_eq!(roomy.relieve(&[], None, &[], || panic!("collected")), (0, 0));
+        let asked = std::cell::Cell::new(false);
+        let tight = Budget { limit: 1, scales: vec![1.0] };
+        let named = || {
+            asked.set(true);
+            HashSet::new()
+        };
+        assert_eq!(tight.relieve(&[], Some((0, &Estimate::default())), &[], named), (0, 0));
+        assert!(asked.get());
     }
 
     #[test]

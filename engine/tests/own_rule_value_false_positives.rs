@@ -115,3 +115,8 @@ fn a_self_call_that_runs_the_plain_overload_skips_no_proxy() {
 fn clearing_a_property_that_had_no_value_is_part_of_the_restore() {
     assert_reports_marked("GlobalStateLeakInTest", "Restores.java", "// reported");
 }
+
+#[test]
+fn one_part_of_coordinates_is_not_a_dropped_rest() {
+    assert_reports_marked("PairSplitDropsRest", "Coordinates.java", "// reported");
+}

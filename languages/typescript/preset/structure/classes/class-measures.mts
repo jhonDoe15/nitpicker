@@ -73,6 +73,25 @@ function declaredType(node: ClassNode, field: string): string | undefined {
   return type !== undefined && ts.isTypeReferenceNode(type) ? type.typeName.getText() : undefined;
 }
 
+type FieldCall = { readonly field: string; readonly method: string; readonly passed: string };
+
+function fieldCall(call: TypeScript.Expression | undefined): FieldCall | undefined {
+  if (call === undefined || !ts.isCallExpression(call)) {
+    return undefined;
+  }
+  const { expression: called } = call;
+  if (!(
+    ts.isPropertyAccessExpression(called) && ts.isPropertyAccessExpression(called.expression)
+  )) {
+    return undefined;
+  }
+  const { expression: owner, name: field } = called.expression;
+  const passed = call.arguments.map((argument) => argument.getText()).join();
+  return owner.kind === ts.SyntaxKind.ThisKeyword
+    ? { field: field.text, method: called.name.text, passed }
+    : undefined;
+}
+
 function forwardsTo(member: TypeScript.ClassElement): string | undefined {
   if (
     !ts.isMethodDeclaration(member) ||
@@ -81,22 +100,11 @@ function forwardsTo(member: TypeScript.ClassElement): string | undefined {
   ) {
     return undefined;
   }
-  const call = forwardedCall(member);
-  if (call === undefined || !ts.isCallExpression(call)) {
-    return undefined;
-  }
-  const called = call.expression;
-  if (!(
-    ts.isPropertyAccessExpression(called) && ts.isPropertyAccessExpression(called.expression)
-  )) {
-    return undefined;
-  }
-  const passed = call.arguments.map((argument) => argument.getText()).join();
+  const call = fieldCall(forwardedCall(member));
   const same =
-    called.name.text === member.name.getText() &&
-    called.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
-    passed === member.parameters.map(({ name }) => name.getText()).join();
-  return same ? called.expression.name.text : undefined;
+    call?.method === member.name.getText() &&
+    call.passed === member.parameters.map(({ name }) => name.getText()).join();
+  return same ? call.field : undefined;
 }
 
 function contracts(node: ClassNode): ReadonlySet<string> {

@@ -173,7 +173,7 @@ async function deadCode({
       baselineRoot: undefined,
       baselineMovesFile: undefined,
       mutationScope: undefined,
-      environment: {},
+      environment: process.env,
     };
     return (await runDeadCode(options)).filter(({ rule }) => rule === 'test-only-export');
   } finally {

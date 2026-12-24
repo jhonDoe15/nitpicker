@@ -50,3 +50,19 @@ export function walkedPaths(
     .filter((file) => path.basename(file) !== REPOSITORY_MARKER)
     .map((file) => posixRelative(root, file));
 }
+
+export function touchesSubmodule(
+  top: string,
+  submodules: ReadonlySet<string>,
+  folders: readonly string[],
+): boolean {
+  return folders.some((folder) => {
+    const absolute = path.join(top, ...folder.split('/'));
+    return [...submodules].some(
+      (submodule) =>
+        submodule === absolute ||
+        submodule.startsWith(`${absolute}${path.sep}`) ||
+        absolute.startsWith(`${submodule}${path.sep}`),
+    );
+  });
+}

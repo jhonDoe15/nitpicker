@@ -1,0 +1,10 @@
+{
+  "1c9e8b93afb7": {
+    "verdict": "true",
+    "reason": "Three exporters each begin, write and finish the same session, so one operation on the session could own the order and the cleanup."
+  },
+  "28589f8f62c4": {
+    "verdict": "unrelated",
+    "reason": "Asks for a null-marking annotation, not about the repeated steps."
+  }
+}

@@ -8,6 +8,7 @@ use super::files::{Globber, paths};
 use super::follow::handle;
 use super::inputs::override_of;
 use super::picomatch::{Options, Set as GlobSet};
+use super::resolve::Resolver;
 use super::scripts::text_join;
 use super::table::{FUNCTION, plugins as table};
 use super::unused_exports::Facts;
@@ -16,6 +17,8 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+pub(super) mod calls_of_files;
+mod specifiers;
 mod walk;
 
 #[cfg(test)]
@@ -31,7 +34,7 @@ pub(super) fn hand<T>(reason: impl Into<String>) -> Result<T, Hand> {
 }
 
 /// knip's `DEFAULT_EXTENSIONS` (`constants.ts`), without the dot.
-const EXTENSIONS: [&str; 8] = ["js", "mjs", "cjs", "jsx", "ts", "tsx", "mts", "cts"];
+pub(super) const EXTENSIONS: [&str; 8] = ["js", "mjs", "cjs", "jsx", "ts", "tsx", "mts", "cts"];
 
 /// The plugins whose `registerCompilers` may add file extensions (`WorkspaceWorker.registerCompilers`).
 const COMPILER_PLUGINS: &[&str] = &[
@@ -114,7 +117,19 @@ pub fn unused_files(dir: &Path, config: &Value, production: bool) -> Value {
 }
 
 fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Hand> {
-    let analysed = analysed(dir, config, production)?;
+    for key in ["include", "exclude"] {
+        if config.get(key).is_some() {
+            return hand(format!("config {key}"));
+        }
+    }
+    unused(&analysed(dir, config, production)?, config)
+}
+
+/// The project files that no entry reaches; none when the rule for them is off.
+pub(super) fn unused(analysed: &Analysed, config: &Value) -> Result<Vec<String>, Hand> {
+    if config["rules"]["files"] == "off" {
+        return Ok(Vec::new());
+    }
     let hidden = ignore_matchers(&analysed.cwd, config, &["ignore", "ignoreFiles"])?;
     let mut unused = Vec::new();
     for file in analysed.project.iter().filter(|file| !analysed.reached.contains(Path::new(file.as_str()))) {
@@ -140,6 +155,7 @@ pub(super) struct Analysed {
     pub unsettled: Vec<String>,
     pub globber: Globber,
     pub plugins: Value,
+    pub resolver: Resolver,
 }
 
 pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<Analysed, Hand> {
@@ -153,6 +169,7 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
     let Ok(real) = std::fs::canonicalize(dir) else { return hand("workspace folder") };
     let cwd = real.to_string_lossy().into_owned();
     let Some(globber) = Globber::new(&cwd) else { return hand("gitignore") };
+    let resolver = Resolver::new(&cwd, &manifest)?;
     let tree = Tree { cwd, globber };
     let sorted = sort_inputs(&tree, &manifest, plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice))?;
     let enabled = names(&plugins["enabled"]);
@@ -171,6 +188,7 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
         project: &project,
         skip_exports: &skip_exports,
         knex: enabled.iter().any(|name| name == "knex"),
+        resolver: &resolver,
         entry_exports: config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false),
     };
     let walked = walk(&tree, &manifest, &start)?;
@@ -178,7 +196,7 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
     project.extend(walked.added);
     let (reached, facts, unsettled) = (walked.reached, walked.facts, walked.unsettled);
     let Tree { cwd, globber } = tree;
-    Ok(Analysed { cwd, entries, project, reached, facts, unsettled, globber, plugins })
+    Ok(Analysed { cwd, entries, project, reached, facts, unsettled, globber, plugins, resolver })
 }
 
 /// The workspace folder as the globs see it, and its gitignore files.
@@ -214,10 +232,12 @@ fn incomplete(plugins: &Value) -> Result<(), Hand> {
 }
 
 /// What changes knip's project files or entry files in a way this port does not follow: knip config keys, the knip
-/// config file itself (an entry), compilers (more extensions) and a tsconfig that may map output to source folders
-/// (`augmentWorkspace` in `util/to-source-path.ts`).
+/// config file itself (an entry), compilers (more extensions) and a folder with workspaces of its own.
 fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) -> Result<(), Hand> {
-    for key in ["compilers", "asyncCompilers", "paths"] {
+    if manifest.get("workspaces").is_some() || dir.join("pnpm-workspace.yaml").exists() {
+        return hand("a workspace with workspaces");
+    }
+    for key in ["compilers", "syncCompilers", "asyncCompilers", "paths"] {
         if config.get(key).is_some() {
             return hand(format!("config {key}"));
         }
@@ -237,13 +257,6 @@ fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) ->
     }
     if let Some(name) = dependency_names(manifest).find(|name| COMPILER_DEPENDENCIES.contains(&name.as_str())) {
         return hand(format!("compiler for {name}"));
-    }
-    let tsconfig = dir.join("tsconfig.json");
-    if tsconfig.exists() {
-        let text = std::fs::read_to_string(&tsconfig).unwrap_or_default();
-        if text.is_empty() || text.contains("outDir") || text.contains("extends") {
-            return hand("tsconfig that may map output folders to sources");
-        }
     }
     Ok(())
 }
@@ -520,7 +533,7 @@ fn expand_wildcards(item: &str) -> String {
 
 /// `hasAcceptedExtension` and `isInNodeModules` of `ProjectPrincipal`, with no compilers.
 pub(super) fn accepted(path: &str) -> bool {
-    let extension = path.rsplit_once('.').map(|(_, extension)| extension);
+    let extension = Path::new(path).extension().and_then(std::ffi::OsStr::to_str);
     !path.contains("node_modules") && extension.is_some_and(|extension| EXTENSIONS.contains(&extension))
 }
 
@@ -556,7 +569,8 @@ fn reads_more(file: &Path) -> Option<&'static str> {
 /// (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
 /// `handleNewExpression` (`require.resolve`, `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads`
 /// Worker) and what `extractImportsFromComments` reads from comments, but for the `import()` types that the facts of a
-/// file look for. Read from the text, so a file that only mentions one goes back to knip too.
+/// file look for. Read from the text, so a file that only mentions one goes back to knip too. A call that the text hides
+/// behind a comment, type arguments or an optional chain is found by `calls_of_files`.
 fn more_reads(text: &str) -> Option<&'static str> {
     let plain = [
         ("import.meta.glob", "import glob"),

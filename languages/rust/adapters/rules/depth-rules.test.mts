@@ -31,8 +31,9 @@ const MESSAGE =
 
 const REPEATED_MESSAGE =
   '2 decisions over Method treat `Card` and `Paypal` as one case: src/lib.rs:4, ' +
-  'src/service.rs:4. That grouping is a rule of its own: online already answers it next to ' +
-  'Method; call it from the other places. If this is intended, add ' +
+  'src/service.rs:4. That grouping is a rule of its own: give Method one function that answers ' +
+  'it, and call it from each place, or call online if answering it is all that does. If this is ' +
+  'intended, add ' +
   '{"rule":"repeated-policy-decision","paths":["src/lib.rs"],"reason":"..."} to "exceptions" in ' +
   'nitpicker.config.json.';
 
