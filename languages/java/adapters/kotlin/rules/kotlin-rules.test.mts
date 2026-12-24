@@ -15,9 +15,9 @@ import {
   isBannedSuppression,
   isUnusedCodeSuppression,
   ONE_WAY_RULE_IDS,
-  ONE_WAY_RULES,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
+import { ONE_WAY_RULES } from '../scan/one-way/one-way-rules.mts';
 import { expectedMessage, kotlinRuleCases } from './test-support/kotlin-rule-cases.mts';
 import { fileURLToPath } from 'node:url';
 import { repeatedStringLiterals } from '../scan/literals/repeated-strings.mts';

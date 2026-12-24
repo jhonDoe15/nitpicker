@@ -1,5 +1,6 @@
 import type { GradleStatement } from '../typed/narrowing-types.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
+import { drawnItems } from '../../../../shared/traversal.mts';
 
 type ScriptState = {
   readonly statements: GradleStatement[];
@@ -68,11 +69,17 @@ export function gradleTokens(text: string): string[] {
   const tokens: string[] = [];
   let last: LastCode = { before: '', spaced: false };
   let position = 0;
-  while (position < text.length) {
+  function draw(): { readonly token: string; readonly isSlashy: boolean } | undefined {
+    if (position >= text.length) {
+      return undefined;
+    }
     const slashy = endsOperand(last.before) ? undefined : matchAt(SLASHY, text, position);
     const token = textOf(slashy ?? matchAt(TOKEN, text, position));
     position += token.length;
-    if (slashy !== undefined || !COMMENT.test(token)) {
+    return { token, isSlashy: slashy !== undefined };
+  }
+  for (const { token, isSlashy } of drawnItems(draw)) {
+    if (isSlashy || !COMMENT.test(token)) {
       tokens.push(token);
       last = nextCode(last, token);
     }

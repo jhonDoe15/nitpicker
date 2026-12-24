@@ -21,7 +21,7 @@ import { WEB_RULES } from './web/web.mts';
 import { WIRING_RULES } from './wiring/wiring.mts';
 import { STARTUP_RULES } from './lifecycle/startup-cleanup.mts';
 import { UNRELEASED_RULES } from './lifecycle/unreleased.mts';
-import { foreignKeyGate } from '../../../jpa/foreign-keys/key-gate.mts';
+import { foreignKeyGate } from '../../../schema/key-gate.mts';
 import { sequenceGate } from '../../../jpa/sequence-ids.mts';
 import type {
   AllOpen,

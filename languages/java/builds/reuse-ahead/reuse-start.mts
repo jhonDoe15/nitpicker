@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readOptions } from '../../adapters/options/java-read-options.mts';
 import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { moduleReviewRoots, moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
-import { relativeRoots } from '../../maven/module/module-paths.mts';
+import { relativeRoots } from '../../maven/paths/module-paths.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { filesUnder } from '../../../../shared/filesystem.mts';

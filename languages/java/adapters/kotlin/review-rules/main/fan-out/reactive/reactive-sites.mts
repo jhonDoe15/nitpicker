@@ -1,6 +1,10 @@
-import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-import type { InvocationFact, ScopeFact, SpringView } from '../../spring/typed/spring-shapes.mts';
-import { isFixed } from '../fan-out/sites.mts';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import type {
+  InvocationFact,
+  ScopeFact,
+  SpringView,
+} from '../../../spring/typed/spring-shapes.mts';
+import { isFixed } from '../sites.mts';
 
 const REACTOR_LIMIT = 256;
 const OPERATORS = new Set(['flatMap', 'flatMapSequential']);

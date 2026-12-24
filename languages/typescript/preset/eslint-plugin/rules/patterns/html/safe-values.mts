@@ -156,6 +156,9 @@ function compoundOperands(target: Node): readonly Node[] | undefined {
   if (target.type === AST_NODE_TYPES.ConditionalExpression) {
     return [target.consequent, target.alternate];
   }
+  if (target.type === AST_NODE_TYPES.AwaitExpression) {
+    return [target.argument];
+  }
   return target.type === AST_NODE_TYPES.LogicalExpression ? [target.left, target.right] : undefined;
 }
 

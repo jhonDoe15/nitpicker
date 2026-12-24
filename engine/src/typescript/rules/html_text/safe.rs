@@ -137,6 +137,7 @@ fn compound_operands(target: Node) -> Option<Vec<Node>> {
             Some(if !plus || is_markup_fragment(target) { Vec::new() } else { operands_of(target, "+") })
         }
         "ConditionalExpression" => Some(target.node("consequent").into_iter().chain(target.node("alternate")).collect()),
+        "AwaitExpression" => Some(target.node("argument").into_iter().collect()),
         "LogicalExpression" => Some(target.node("left").into_iter().chain(target.node("right")).collect()),
         _ => None,
     }

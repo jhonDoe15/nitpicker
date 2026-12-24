@@ -1,6 +1,6 @@
-import { QUERY_TYPES } from '../data/data-types.mts';
+import { QUERY_TYPES } from '../types/data-types.mts';
 import { entriesOf } from '../spring-scopes.mts';
-import { lastSegment } from '../../blocking/type-names.mts';
+import { lastSegment } from '../types/type-names.mts';
 import { ENTITY_MANAGER, JDBC, JOOQ_CONTEXT, JOOQ_RECORDS } from '../spring-types.mts';
 import type { Fqns, InvocationFact, SpringView } from '../typed/spring-shapes.mts';
 

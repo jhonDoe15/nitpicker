@@ -6,7 +6,7 @@ import {
   untrackTemporaryPath,
 } from '../../../../../core/tooling/temporary-files.mts';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
-import { relativeTo } from '../../module/module-paths.mts';
+import { relativeTo } from '../../paths/module-paths.mts';
 import type {
   EditorConfigFile,
   KotlinModule,

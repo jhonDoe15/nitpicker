@@ -21,7 +21,7 @@ import { pmdSafeRulesets } from '../../builds/rulesets/engine/safe/pmd-safe.mts'
 import { writeGuardRulesets } from '../../builds/rulesets/pmd-rulesets.mts';
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
-import { EMPTY_SARIF } from '../kotlin/tools/kotlin-files.mts';
+import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { type SourceModule, compilerOf } from '../compile-sets/compiler-types.mts';
 import { jdkHome } from '../programs/jdk-home.mts';

@@ -7,7 +7,7 @@ import { flatText, ruleEntry, splitFirstSentence } from '../typed/entry-views.mt
 import type { RuleEntry } from '../typed/entry-views.mts';
 import type { DetektText, ToolText } from '../typed/tool-text-types.mts';
 import { readToolText } from '../tool-text/tool-text.mts';
-import { ONE_WAY_RULES } from '../../adapters/kotlin/rules/kotlin-rules.mts';
+import { ONE_WAY_RULES } from '../../adapters/kotlin/scan/one-way/one-way-rules.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 type DetektRule = { ruleset: string; rule: string };

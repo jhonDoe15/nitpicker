@@ -1,4 +1,4 @@
-import { INHERITED_METHODS, JPA_QUERY, MODIFYING, NATIVE_QUERY } from '../data/data-types.mts';
+import { INHERITED_METHODS, JPA_QUERY, MODIFYING, NATIVE_QUERY } from '../types/data-types.mts';
 import { annotationIn } from '../spring-names.mts';
 import { entriesOf, has, report } from '../spring-scopes.mts';
 import { anyTransactional, helperCalls, inheritsTransactional, placeOf } from './scope.mts';

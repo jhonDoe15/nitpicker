@@ -55,6 +55,10 @@ impl Attributes {
         self.serde.iter().any(|entry| entry.key == key)
     }
 
+    pub fn aliases(&self) -> impl Iterator<Item = &str> {
+        self.serde.iter().filter(|entry| entry.key == "alias").filter_map(|entry| entry.value.as_deref())
+    }
+
     /// The value of a `#[serde(..)]` entry as deserializing reads it: `key = ".."`, or the
     /// `deserialize` part of `key(serialize = "..", deserialize = "..")`.
     pub fn value(&self, key: &str) -> Option<&str> {
