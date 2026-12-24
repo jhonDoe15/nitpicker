@@ -345,7 +345,12 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/architecture/runtime-dependency-boundaries.mts", "languages/typescript/preset/structure/component-stories.mts", "languages/typescript/preset/structure/reuse/project-files.mts", "languages/typescript/preset/unused-api/analyze.mts"],
+      "paths": [
+        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
+        "languages/typescript/preset/structure/component-stories.mts",
+        "languages/typescript/preset/structure/reuse/project-files.mts",
+        "languages/typescript/preset/unused-api/analyze.mts"
+      ],
       "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
     },
     {
@@ -355,12 +360,18 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/structure/test-support/reuse-project.mts", "languages/typescript/preset/unused-api/test-support/project.mts"],
+      "paths": [
+        "languages/typescript/preset/structure/test-support/reuse-project.mts",
+        "languages/typescript/preset/unused-api/test-support/project.mts"
+      ],
       "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",
-      "paths": ["languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts", "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"],
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts",
+        "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"
+      ],
       "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
     },
     {
@@ -375,7 +386,9 @@
     },
     {
       "rule": "nitpicker/no-known-value-widening",
-      "paths": ["languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"],
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"
+      ],
       "reason": "TypeScript types parent as always present, but a declaration built by the checker has none; the unknown value is narrowed by a guard."
     },
     {
@@ -543,9 +556,15 @@
       "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {
+      "rule": "slow-test",
+      "paths": ["languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts"],
+      "reason": "One --fix run against a git base, with the type-aware ESLint pass running on the change before and after fixing, is the thing under test. It takes about 16 seconds alone on a four-CPU machine and went over the 30-second limit in CI."
+    },
+    {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts",
         "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
         "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
